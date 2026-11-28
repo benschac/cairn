@@ -15,6 +15,7 @@ import { statusCommand } from "./commands/status.ts";
 import { serveCommand } from "./serve.ts";
 import { environmentLayer } from "./environment.ts";
 import { MainCheckout } from "./main-checkout.ts";
+import { CLI_VERSION, otlpLayer } from "./observability.ts";
 
 const cairn = Command.make("cairn").pipe(
   Command.withDescription("Turn a markdown PRD into a spec and a stack of branches"),
@@ -35,9 +36,10 @@ const cairn = Command.make("cairn").pipe(
 // Logs go to stderr so stdout holds only what a command prints.
 const logger = Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)]);
 
-Command.run(cairn, { version: "0.0.0" }).pipe(
+Command.run(cairn, { version: CLI_VERSION }).pipe(
   Effect.provide(
-    Layer.mergeAll(logger, MainCheckout.layer()).pipe(
+    // The tracer is provided around every command, so each span of a run reaches the endpoint, if one is set.
+    Layer.mergeAll(logger, otlpLayer, MainCheckout.layer()).pipe(
       Layer.provideMerge(environmentLayer),
       Layer.provideMerge(NodeServices.layer),
     ),

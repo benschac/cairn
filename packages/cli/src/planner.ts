@@ -526,6 +526,38 @@ interface CallDetail {
   readonly target?: string;
 }
 
+/** A call entry's numbers as `cairn.*` span attributes: none of them is prompt or reply text. */
+const spanAttributesOf = (entry: CallEntry) =>
+  Record.mapKeys(
+    Record.filter(
+      {
+        apiSeconds: entry.apiSeconds,
+        attempt: entry.attempt,
+        cacheRead: entry.cacheRead,
+        cacheWrite: entry.cacheWrite,
+        call: entry.call,
+        costUsd: entry.costUsd,
+        effort: entry.effort,
+        firstTokenSeconds: entry.firstTokenSeconds,
+        model: entry.model,
+        outcome: entry.outcome,
+        output: entry.output,
+        promptChars: entry.promptChars,
+        reason: entry.reason,
+        reasoning: entry.reasoning,
+        replyChars: entry.replyChars,
+        requestSeconds: entry.requestSeconds,
+        seconds: entry.seconds,
+        seq: entry.seq,
+        speed: entry.speed,
+        target: entry.target,
+        uncached: entry.uncached,
+      },
+      Predicate.isNotUndefined,
+    ),
+    (key) => `cairn.${key}`,
+  );
+
 const secondsFromMs = (ms: number | undefined) =>
   Option.getOrUndefined(Option.map(Option.fromUndefinedOr(ms), (millis) => millis / 1000));
 
@@ -561,26 +593,27 @@ const timedFor =
       const [elapsed, reply] = yield* Effect.timed(Effect.result(ask)).pipe(
         // A call the person interrupts is still a call that took the run's time.
         Effect.onInterrupt(() =>
-          Effect.flatMap(DateTime.now, (ended) =>
-            Effect.andThen(
-              RunLog.record({
-                attempt,
-                call,
-                effort: Option.getOrUndefined(effortFor(config, call)),
-                kind: "call",
-                model: Option.getOrUndefined(modelNameFor(config, call)),
-                outcome: "failed",
-                promptChars: String.length(prompt),
-                reason: detail.reason,
-                replyChars: 0,
-                seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
-                seq,
-                startedAt,
-                target: detail.target,
-              }),
-              RunLog.saved(seq, call, prompt, ""),
-            ),
-          ),
+          Effect.flatMap(DateTime.now, (ended) => {
+            const interrupted: CallEntry = {
+              attempt,
+              call,
+              effort: Option.getOrUndefined(effortFor(config, call)),
+              kind: "call",
+              model: Option.getOrUndefined(modelNameFor(config, call)),
+              outcome: "failed",
+              promptChars: String.length(prompt),
+              reason: detail.reason,
+              replyChars: 0,
+              seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
+              seq,
+              startedAt,
+              target: detail.target,
+            };
+            return RunLog.record(interrupted).pipe(
+              Effect.andThen(RunLog.saved(seq, call, prompt, "")),
+              Effect.andThen(Effect.annotateCurrentSpan(spanAttributesOf(interrupted))),
+            );
+          }),
         ),
       );
       const seconds = Duration.toSeconds(elapsed);
@@ -632,6 +665,8 @@ const timedFor =
       // The files are there before the entry that points to them.
       yield* RunLog.saved(seq, call, prompt, text);
       yield* RunLog.record(entry);
+      // The call's numbers are attributes of its span, never its prompt or reply.
+      yield* Effect.annotateCurrentSpan(spanAttributesOf(entry));
       yield* Effect.logInfo("Planner call").pipe(
         Effect.annotateLogs(
           Record.filter(
@@ -652,7 +687,7 @@ const timedFor =
         ),
       );
       return yield* Effect.fromResult(reply);
-    });
+    }).pipe(Effect.withSpan("Planner.call", { attributes: { "cairn.call": call } }));
 
 /**
  * The turn of a structured reply that did not decode, which `Chat.generateObject` leaves out of
