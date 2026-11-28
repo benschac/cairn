@@ -20,6 +20,9 @@ export default defineConfig(async () => ({
           CAIRN_DOMAIN: "hosted.test",
           CAIRN_AUTH: "email",
           CAIRN_BILLING: "managed",
+          // The spec's fixture plans: nothing in code depends on these numbers.
+          PLANS:
+            '{"free":{"members":3,"prds":3,"privatePrds":3,"publicPrds":null,"guestsPerPrd":5},"paid":[{"name":"team","priceId":"price_team","limits":{"prds":null,"privatePrds":null,"publicPrds":null,"guestsPerPrd":20}}],"graceDays":7}',
           AUTH_SECRET: "a-test-secret-that-signs-no-real-session",
           GITHUB_CLIENT_ID: "",
           GITHUB_CLIENT_SECRET: "",

@@ -33,6 +33,8 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     CAIRN_AUTH: Config.String("CAIRN_AUTH").pipe(Config.withDefault("github,google,email")),
     // `managed` puts a new workspace on the free plan; `off` puts every workspace on `self-hosted`.
     CAIRN_BILLING: Config.String("CAIRN_BILLING").pipe(Config.withDefault("managed")),
+    // The plans' limits as JSON (see spec.hosted-launch.entitlements); managed billing needs them.
+    PLANS: Config.String("PLANS").pipe(Config.withDefault("")),
     // Signs Better Auth's session cookies: made once, kept across deploys.
     AUTH_SECRET: Alchemy.makeRandom("AuthSecret"),
     GITHUB_CLIENT_ID: optionalSecret("GITHUB_CLIENT_ID"),

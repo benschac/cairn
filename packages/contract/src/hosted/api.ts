@@ -3,8 +3,9 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effec
 
 import { Slug } from "../manifest.ts";
 import { Access } from "./access.ts";
-import { InvalidInput, Unauthenticated } from "./errors.ts";
-import { DocumentId, UserId } from "./ids.ts";
+import { Entitlements } from "./entitlements.ts";
+import { InvalidInput, NotFound, Unauthenticated } from "./errors.ts";
+import { DocumentId, UserId, WorkspaceId } from "./ids.ts";
 import { Role, Workspace } from "./workspace.ts";
 
 /**
@@ -80,10 +81,24 @@ export class WorkspacesApi extends HttpApiGroup.make("workspaces")
   .middleware(Authentication) {}
 
 /**
+ * A workspace's entitlements, for its members. The request's principal comes from its session or
+ * agent token, so a revoked agent token is `Unauthenticated` and anyone else who is not a member gets
+ * the `NotFound` a workspace that does not exist gets.
+ */
+export class EntitlementsApi extends HttpApiGroup.make("entitlements").add(
+  HttpApiEndpoint.get("entitlements", "/api/workspaces/:id/entitlements", {
+    error: [NotFound, Unauthenticated],
+    params: { id: WorkspaceId },
+    success: Entitlements,
+  }),
+) {}
+
+/**
  * The hosted Worker's API. Each group joins with `.add` before `.middleware(DecodeFailures)`: a middleware
  * reaches only the endpoints already in the API.
  */
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(WorkspacesApi)
+  .add(EntitlementsApi)
   .middleware(DecodeFailures);
