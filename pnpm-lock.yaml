@@ -84,6 +84,9 @@ importers:
       '@cairn/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@cairn/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@effect/sql-d1':
         specifier: 4.1.6
         version: 4.1.6(effect@4.1.6)
