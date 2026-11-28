@@ -16,6 +16,7 @@ import {
   Console,
   Effect,
   HashSet,
+  Match,
   Option,
   Record,
   Result,
@@ -27,6 +28,8 @@ import {
 
 import { Planner } from "./planner.ts";
 import type { PlannerError } from "./planner.ts";
+import { RunLog } from "./run-log.ts";
+import type { IndexReason } from "./run-log.ts";
 import { CAIRN_DIRECTORY } from "./workspace.ts";
 
 /**
@@ -133,6 +136,21 @@ const knownProofsOf = Effect.fn("knownProofsOf")(function* (
 });
 
 /**
+ * Why `Planner.index` reads a section: no entry before, Cairn wrote it in this run (a rewrite that
+ * also changed the body counts as written), or its body changed since the entry was made.
+ */
+const reasonOf = (
+  input: SpecIndexInput,
+  previous: Readonly<Record<string, unknown>>,
+  id: SpecSectionId,
+): IndexReason =>
+  Match.value({ known: Record.has(previous, id), written: Array.contains(input.written, id) }).pipe(
+    Match.when({ known: false }, () => "new" as const),
+    Match.when({ written: true }, () => "written" as const),
+    Match.orElse(() => "edited" as const),
+  );
+
+/**
  * `spec.json` for `spec.md` and `manifest.json`. Code fills the derived fields from the files.
  * `Planner.index` fills the prose fields of each section that is new or named in `changed`; any
  * other section keeps the prose of its entry in `previous`. A test proves only statements the PRD
@@ -179,7 +197,12 @@ export const specIndexOf = Effect.fn("specIndexOf")(function* (
         {
           onNone: () =>
             planner
-              .index({ body: readOf(section.body), id: derived.id, title: section.title })
+              .index({
+                body: readOf(section.body),
+                id: derived.id,
+                reason: reasonOf(input, previous, derived.id),
+                title: section.title,
+              })
               .pipe(
                 Effect.flatMap((prose) => knownProofsOf(derived.id, known, prose)),
                 Effect.map((prose): IndexedSection => ({
@@ -216,7 +239,7 @@ export const specIndexOf = Effect.fn("specIndexOf")(function* (
     })),
     version: 1,
   };
-});
+}, RunLog.step("index"));
 
 /** `spec.json` as the file holds it: indented JSON ending in a newline. */
 export const specIndexText = (index: SpecIndex) =>

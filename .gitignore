@@ -16,3 +16,6 @@ dist/
 # Full upstream clones for agents to read; they carry their own lint configs. The
 # generated indexes beside them in .agent_sources/ are tracked.
 .agent_sources/github.com/
+
+# What each cairn plan run recorded: its entries and every call's prompt and reply.
+.cairn/runs/

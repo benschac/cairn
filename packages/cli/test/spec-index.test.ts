@@ -537,3 +537,45 @@ it.effect(
       ]);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "an index call says why it was read: new with no entry, written when Cairn wrote it, edited when only the body changed",
+  () =>
+    Effect.gen(function* () {
+      const manifest = yield* manifestOf();
+      const reasons = yield* Ref.make<ReadonlyArray<readonly [string, string]>>([]);
+      const seen = yield* Ref.make<ReadonlyArray<string>>([]);
+      const planner = Planner.of({
+        ...stubPlanner(seen, 1),
+        index: (target: IndexTarget) =>
+          Ref.update(reasons, Array.append([target.id, target.reason] as const)).pipe(
+            Effect.as(proseFor(target.id, 1)),
+          ),
+      });
+      const first = yield* specIndexOf(inputOf(manifest, specOf([1, 1, 1]))).pipe(
+        Effect.provideService(Planner, planner),
+      );
+      const firstReasons = yield* Ref.getAndSet(reasons, []);
+      const decode = Schema.decodeSync(SpecSectionId);
+      yield* specIndexOf(
+        inputOf(manifest, specOf([1, 1, 1, 1]), {
+          changed: [decode("spec.s0"), decode("spec.s2")],
+          previous: Option.some(first),
+          written: [decode("spec.s1"), decode("spec.s2")],
+        }),
+      ).pipe(Effect.provideService(Planner, planner));
+      const secondReasons = yield* Ref.get(reasons);
+      expect(Array.map(firstReasons, ([, reason]) => reason)).toEqual(["new", "new", "new"]);
+      expect(
+        Array.sort(
+          secondReasons,
+          Order.mapInput(String.Order, ([id]: readonly [string, string]) => id),
+        ),
+      ).toEqual([
+        ["spec.s0", "edited"],
+        ["spec.s1", "written"],
+        ["spec.s2", "written"],
+        ["spec.s3", "new"],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);

@@ -61,9 +61,12 @@ import type {
 } from "@cairn/core";
 import {
   Array,
+  Cause,
   Console,
+  DateTime,
   Duration,
   Effect,
+  Exit,
   FileSystem,
   HashMap,
   HashSet,
@@ -80,6 +83,7 @@ import {
   Runtime,
   Schema,
   String,
+  Stdio,
   Struct,
   Terminal,
   pipe,
@@ -99,8 +103,9 @@ import { replaceFile } from "../atomic-write.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { Git } from "../git.ts";
 import { Judge, JudgeError, fileInputsOf, inputHashesOf } from "../judge.ts";
+import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { livePlannerModels } from "../models.ts";
+import { effortFor, livePlannerModels } from "../models.ts";
 import { Planner, PlannerError } from "../planner.ts";
 import { changeLines, flagsOf, reportLines, targetName } from "../print-judgments.ts";
 import { stackLines, totalsLine } from "../print-stack.ts";
@@ -589,6 +594,7 @@ const refined = Effect.fn("plan.refined")(function* ({ config, told }: Inputs, i
     onNone: () => Effect.succeed(unjudged),
     onSome: (judge) =>
       refineWith(input, config).pipe(
+        RunLog.step("judge"),
         Effect.provideService(Judge, judge),
         Effect.catchTag("JudgeError", failedAs(unjudged)),
       ),
@@ -1612,7 +1618,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     first.drafted,
     Array.drop(first.drafted.tasks, Array.length(existing)),
     hotspotsOf(existing, fresh, config.conflicts),
-  );
+  ).pipe(RunLog.step("judge"));
   const retargeted = Array.appendAll(
     Array.map(checked.judgments, (judgment) =>
       judgment.target.kind === "draft"
@@ -1899,7 +1905,9 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
   const targets = yield* partsToDraft(prd, targetsOf(prd, only), config.judge);
   const drafted = yield* draftStatements(prd, targets, savePrd);
   const owners = Option.map(part, idsOfPart);
-  const judged = yield* judgeDrafts(drafted, options, savePrd, owners, config.judge);
+  const judged = yield* judgeDrafts(drafted, options, savePrd, owners, config.judge).pipe(
+    RunLog.step("judge"),
+  );
   return yield* askStatements(judged.prd, options, savePrd, owners, judged.notes);
 });
 
@@ -1910,7 +1918,9 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   items: ItemsMapped,
 ) {
   const { options } = inputs;
-  const { sections, wrote: specWritten } = yield* specStep(inputs, manifest, items);
+  const { sections, wrote: specWritten } = yield* specStep(inputs, manifest, items).pipe(
+    RunLog.step("spec"),
+  );
   const toDraft = options.spec ? Option.none() : yield* draftable(inputs, manifest);
   if (Option.isNone(toDraft)) {
     // A manifest on disk keeps its diagram true, so a spec that drifted from it is drawn again.
@@ -1924,7 +1934,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
     ? yield* confirm(DRAFT_QUESTION, options.yes || options.dryRun === true)
     : true;
   if (proceed) {
-    const planned = yield* tasksStep(inputs, manifest, toDraft.value);
+    const planned = yield* tasksStep(inputs, manifest, toDraft.value).pipe(RunLog.step("tasks"));
     return { ...planned, sections };
   }
   yield* Console.log(EDIT_SPEC);
@@ -1962,7 +1972,7 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
   const items = yield* mapStep(
     { config, judged, options, part, prd: assigned.markdown, told },
     manifest,
-  );
+  ).pipe(RunLog.step("map"));
   const prd = yield* statementsStep(
     config,
     options,
@@ -1970,7 +1980,7 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
     manifest,
     part,
     items.planned,
-  );
+  ).pipe(RunLog.step("statements"));
   const planned = yield* planSteps({ config, judged, options, part, prd, told }, manifest, items);
   const drafts = draftCountOf(prd, Option.map(part, idsOfPart));
   if (drafts > 0) {
@@ -1999,6 +2009,88 @@ const dryRun = Effect.fn("plan.dryRun")(function* (options: PlanOptions) {
     }),
   );
 });
+
+/** What an error says: its message, or the `reason` of a tagged error that has no message. */
+const messageOf = (error: unknown) =>
+  Option.firstSomeOf([
+    Option.liftPredicate(Predicate.isError(error) ? error.message : "", String.isNonEmpty),
+    Option.filter(
+      Option.fromUndefinedOr(Predicate.hasProperty(error, "reason") ? error.reason : undefined),
+      (reason): reason is string => Predicate.isString(reason) && String.isNonEmpty(reason),
+    ),
+  ]);
+
+/** How a run ended, and for a failure what its error says. */
+const endOf = (exit: Exit.Exit<unknown, unknown>) =>
+  Exit.match(exit, {
+    onFailure: (cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? { error: undefined, outcome: "interrupted" as const }
+        : {
+            error: Option.getOrElse(Option.map(messageOf(Cause.squash(cause)), Option.some), () =>
+              Option.some(Cause.pretty(cause)),
+            ).pipe(Option.getOrUndefined),
+            outcome: "failed" as const,
+          },
+    onSuccess: () => ({ error: undefined, outcome: "ok" as const }),
+  });
+
+/**
+ * Runs `effect` as a recorded run: a `start` entry first, and an `end` entry whatever happens to
+ * it, a failure and an interrupt included, so the run's file always ends (`spec.planning.telemetry.run-folder`).
+ */
+export const recorded = <A, E, R>(
+  options: PlanOptions,
+  config: CairnConfig,
+  effect: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const at = yield* DateTime.now;
+    const log = yield* Effect.serviceOption(RunLog);
+    const stdio = yield* Effect.serviceOption(Stdio.Stdio);
+    const argv = yield* Option.match(stdio, {
+      onNone: () => Effect.succeed(Array.empty<string>()),
+      onSome: (found) => found.args,
+    });
+    const { planner } = config;
+    yield* RunLog.record({
+      argv,
+      at,
+      cli: planner.source === "cli" ? planner.cli : undefined,
+      dryRun: options.dryRun === true,
+      effort: Option.getOrUndefined(
+        Option.liftPredicate(
+          Record.fromEntries(
+            Array.getSomes(
+              Array.map(["spec", "sections", "tasks"], (call) =>
+                Option.map(effortFor(config, call), (effort) => [call, effort] as const),
+              ),
+            ),
+          ),
+          Predicate.not(Record.isEmptyRecord),
+        ),
+      ),
+      kind: "start",
+      model: planner.model,
+      part: Option.getOrElse(Option.fromUndefinedOr(options.part), () => []),
+      provider: planner.source === "api" ? planner.provider : undefined,
+      run: Option.match(log, { onNone: () => "", onSome: (found) => found.run }),
+      small: planner.small,
+      source: planner.source,
+    });
+    return yield* effect.pipe(
+      Effect.onExit((exit) =>
+        Effect.flatMap(DateTime.now, (ended) =>
+          RunLog.record({
+            at: ended,
+            ...endOf(exit),
+            kind: "end",
+            seconds: Duration.toSeconds(DateTime.distance(at, ended)),
+          }),
+        ),
+      ),
+    );
+  });
 
 export const plan = Effect.fn("plan")(function* (options: PlanOptions) {
   if (options.dryRun === true) {
@@ -2118,9 +2210,22 @@ export const planCommand = Command.make(
           return gitLayer(root);
         }),
       );
-      yield* plan(options).pipe(
-        Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
+      // The run's folder is under the main checkout, so a linked worktree writes to the same place.
+      const runLog = Layer.unwrap(
+        Effect.gen(function* () {
+          const root = yield* (yield* MainCheckout).root;
+          return RunLog.folder(root);
+        }),
       );
+      // The planner, judge and git layers are built inside the recorded run, so a model that cannot
+      // be built or an ID that cannot be planned still ends the run's file.
+      yield* recorded(
+        options,
+        config,
+        plan(options).pipe(
+          Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
+        ),
+      ).pipe(Effect.provide(runLog));
     }).pipe(
       // The failures log their own message once; the runtime does not print them again.
       Effect.tapErrorTag(

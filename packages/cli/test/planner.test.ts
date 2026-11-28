@@ -7,7 +7,7 @@ import {
   TaskDraft,
   defaultConfig,
 } from "@cairn/contract";
-import type { Config } from "@cairn/contract";
+import { Config } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -22,7 +22,9 @@ import {
   Path,
   Predicate,
   Record,
+  Result,
   Schema,
+  Stream,
   String,
   Struct,
 } from "effect";
@@ -30,6 +32,8 @@ import { Chat, LanguageModel } from "effect/ai";
 import { TestClock, TestConsole } from "effect/testing";
 
 import { SmallLanguageModel } from "../src/models.ts";
+import { RunLog } from "../src/run-log.ts";
+import type { CallEntry } from "../src/run-log.ts";
 
 import { Planner, PlannerError, StatementDrafts, TaskDrafts } from "../src/planner.ts";
 import { Script, scripted, turnsOf, unreachable } from "./fixtures/scripted-language-model.ts";
@@ -484,7 +488,7 @@ const splitTask = (draft: TaskDraft, specText: string, reason: string) =>
       .pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk(specText))),
   );
 const indexOf = (id: SpecSectionId, title: string, body: string) =>
-  Planner.use((planner) => planner.index({ body, id, title }));
+  Planner.use((planner) => planner.index({ body, id, reason: "new", title }));
 
 it.effect.prop(
   "splitSection returns the model's markdown, and the prompt holds the section and the reason",
@@ -925,4 +929,184 @@ it.effect.prop(
       }),
     );
   },
+);
+
+/** The `call` entries the run has recorded, in the order they were recorded. */
+const callsRecorded = Effect.map(
+  RunLog.entries,
+  Array.filterMap((entry) => (entry.kind === "call" ? Result.succeed(entry) : Result.failVoid)),
+);
+
+const EMPTY_PROSE = encodeProse({
+  artifacts: [],
+  decisions: [],
+  requirements: [],
+  summary: "A section.",
+  tests: [],
+});
+
+it.effect(
+  "each model call records a call entry in seq order, and an index call names its section and why it was read",
+  () => {
+    const section = Schema.decodeSync(SpecSectionId)("spec.a");
+    return planning(
+      ["# Spec\n", EMPTY_PROSE, EMPTY_PROSE],
+      Effect.gen(function* () {
+        yield* Planner.use((planner) => planner.spec("prd"));
+        yield* Planner.use((planner) =>
+          planner.index({ body: "Body", id: section, reason: "edited", title: "A" }),
+        );
+        yield* Planner.use((planner) =>
+          planner.index({ body: "Body", id: section, reason: "written", title: "A" }),
+        );
+        const calls = yield* callsRecorded;
+        expect(
+          Array.map(calls, ({ attempt, call, outcome, reason, seq, target }) => ({
+            attempt,
+            call,
+            outcome,
+            reason,
+            seq,
+            target,
+          })),
+        ).toEqual([
+          { attempt: 1, call: "spec", outcome: "ok", reason: undefined, seq: 1, target: undefined },
+          { attempt: 1, call: "index", outcome: "ok", reason: "edited", seq: 2, target: section },
+          { attempt: 1, call: "index", outcome: "ok", reason: "written", seq: 3, target: section },
+        ]);
+        expect(Array.map(calls, ({ replyChars }) => replyChars)).toEqual([
+          String.length("# Spec\n"),
+          String.length(EMPTY_PROSE),
+          String.length(EMPTY_PROSE),
+        ]);
+      }).pipe(Effect.provide(RunLog.memory)),
+    );
+  },
+);
+
+it.effect(
+  "a reply that does not decode records a refused entry, and its retry one with attempt 2",
+  () => {
+    const section = Schema.decodeSync(SpecSectionId)("spec.a");
+    return planning(
+      ["not json", EMPTY_PROSE],
+      Effect.gen(function* () {
+        yield* Planner.use((planner) =>
+          planner.index({ body: "Body", id: section, reason: "new", title: "A" }),
+        );
+        const calls = yield* callsRecorded;
+        expect(
+          Array.map(calls, ({ attempt, outcome, reason }) => [attempt, outcome, reason]),
+        ).toEqual([
+          [1, "refused", "new"],
+          [2, "ok", "new"],
+        ]);
+        expect(Array.map(calls, ({ replyChars }) => replyChars)).toEqual([
+          String.length("not json"),
+          String.length(EMPTY_PROSE),
+        ]);
+      }).pipe(Effect.provide(RunLog.memory)),
+    );
+  },
+);
+
+it.effect("a call that cannot be made records a failed entry", () =>
+  planning(
+    [unreachable],
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(Planner.use((planner) => planner.spec("prd")));
+      expect(failure.call).toBe("spec");
+      const calls = yield* callsRecorded;
+      expect(
+        Array.map(calls, ({ call, outcome, replyChars }) => [call, outcome, replyChars]),
+      ).toEqual([["spec", "failed", 0]]);
+    }).pipe(Effect.provide(RunLog.memory)),
+  ),
+);
+
+/** A model that answers like the claude CLI one: text, then a finish part with usage and `cairn` metadata. */
+const reportingModel = Layer.effect(
+  LanguageModel.LanguageModel,
+  LanguageModel.make({
+    generateText: () =>
+      Effect.succeed([
+        { text: "# Spec\n", type: "text" as const },
+        {
+          metadata: {
+            cairn: {
+              apiMs: 800,
+              costUsd: 0.25,
+              durationMs: 900,
+              firstTokenMs: 300,
+              model: "ran",
+              requestMs: 50,
+              speed: "standard",
+            },
+          },
+          reason: "stop" as const,
+          type: "finish" as const,
+          usage: {
+            inputTokens: { cacheRead: 5, cacheWrite: 7, total: 14, uncached: 2 },
+            outputTokens: { reasoning: 1, total: 9 },
+          },
+        },
+      ]),
+    streamText: () => Stream.empty,
+  }),
+);
+
+it.effect(
+  "a call entry holds the usage, cost and timings of the reply, and the model and effort the config gives that call",
+  () => {
+    const config = Schema.decodeSync(Config)({
+      planner: { effort: { spec: "low" }, model: "big" },
+      version: 1,
+    });
+    return Planner.use((planner) => planner.spec("prd")).pipe(
+      Effect.andThen(callsRecorded),
+      Effect.map((calls) => {
+        expect(calls).toHaveLength(1);
+        const [call] = calls as ReadonlyArray<CallEntry>;
+        expect(call).toMatchObject({
+          apiSeconds: 0.8,
+          cacheRead: 5,
+          cacheWrite: 7,
+          call: "spec",
+          costUsd: 0.25,
+          effort: "low",
+          firstTokenSeconds: 0.3,
+          model: "big",
+          output: 9,
+          reasoning: 1,
+          requestSeconds: 0.05,
+          speed: "standard",
+          uncached: 2,
+        });
+      }),
+      Effect.provide(
+        Layer.merge(
+          Planner.layerWith(config).pipe(
+            Layer.provide(NodeServices.layer),
+            Layer.provideMerge(reportingModel),
+          ),
+          RunLog.memory,
+        ),
+      ),
+    );
+  },
+);
+
+it.effect("a call interrupted while waiting for the model still records an entry for it", () =>
+  planning(
+    [Effect.never],
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(Planner.use((planner) => planner.spec("prd")));
+      yield* Effect.yieldNow;
+      yield* Fiber.interrupt(fiber);
+      const calls = yield* callsRecorded;
+      expect(Array.map(calls, ({ call, outcome, seq }) => [call, outcome, seq])).toEqual([
+        ["spec", "failed", 1],
+      ]);
+    }).pipe(Effect.provide(RunLog.memory)),
+  ),
 );

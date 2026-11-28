@@ -113,7 +113,7 @@ export class SmallLanguageModel extends Context.Service<
  * The model name for a call: `planner.small` for the small calls when it is set, and
  * `planner.model` otherwise. None leaves the choice to the CLI.
  */
-export const modelNameFor = (config: CairnConfig, call: PlannerCall) =>
+export const modelNameFor = (config: Pick<CairnConfig, "planner">, call: string) =>
   Option.orElse(
     isSmallCall(call) ? Option.fromUndefinedOr(config.planner.small) : Option.none(),
     () => Option.fromUndefinedOr(config.planner.model),

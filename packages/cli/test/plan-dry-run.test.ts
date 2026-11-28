@@ -1,4 +1,4 @@
-import { TaskDraft } from "@cairn/contract";
+import { TaskDraft, defaultConfig } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -19,10 +19,11 @@ import {
 } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { plan } from "../src/commands/plan.ts";
+import { plan, recorded } from "../src/commands/plan.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { Planner } from "../src/planner.ts";
+import { Planner, PlannerError } from "../src/planner.ts";
+import { RunLog } from "../src/run-log.ts";
 import { totalsLine } from "../src/print-stack.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
@@ -206,4 +207,75 @@ it.prop(
       `planned ${sections} sections, ${tasks} tasks, ${errors} lint errors, ${flags} flags in ${seconds}s with cli codex ${model}`,
     );
   },
+);
+
+it.effect(
+  "a dry run records a step entry for the spec and for the tasks, in the order they ran",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { run } = yield* setup({ "prd.md": PRD });
+        yield* run();
+        const entries = yield* RunLog.entries;
+        const steps = Array.filterMap(entries, (entry) =>
+          entry.kind === "step" ? Result.succeed(entry.step) : Result.failVoid,
+        );
+        expect(Array.filter(steps, (step) => step === "spec" || step === "tasks")).toEqual([
+          "spec",
+          "tasks",
+        ]);
+      }).pipe(Effect.provide(RunLog.memory)),
+    ),
+);
+
+it.effect(
+  "a run whose planner fails records a start entry and an end entry with failed and the message",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(root, ".cairn"));
+        yield* fs.writeFileString(path.join(root, ".cairn", "prd.md"), PRD);
+        const failing = Layer.succeed(
+          Planner,
+          stubPlanner({
+            spec: () =>
+              Effect.fail(new PlannerError({ call: "spec", reason: "the model is down" })),
+          }),
+        );
+        const options = { dryRun: true, respec: false, spec: false, yes: false };
+        const result = yield* Effect.result(
+          recorded(options, defaultConfig, plan(options)).pipe(
+            Effect.provide(
+              Layer.mergeAll(
+                scriptedTerminal([], () => Effect.void),
+                failing,
+                MainCheckout.fixed(root),
+                Git.memory(),
+                ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
+              ),
+            ),
+          ),
+        );
+        expect(Result.isFailure(result)).toBe(true);
+        const entries = yield* RunLog.entries;
+        const kinds = Array.map(entries, (entry) => entry.kind);
+        expect([Array.head(kinds), Array.last(kinds)]).toEqual([
+          Option.some("start"),
+          Option.some("end"),
+        ]);
+        // The spec step failed, so it still recorded its wall time, and the tasks step never began.
+        const steps = Array.filterMap(entries, (entry) =>
+          entry.kind === "step" ? Result.succeed(entry.step) : Result.failVoid,
+        );
+        expect(Array.contains(steps, "spec")).toBe(true);
+        expect(Array.contains(steps, "tasks")).toBe(false);
+        const end = Array.findLast(entries, (entry) => entry.kind === "end");
+        expect(
+          Option.map(end, (entry) => entry.kind === "end" && [entry.outcome, entry.error]),
+        ).toEqual(Option.some(["failed", expect.stringContaining("the model is down")]));
+      }).pipe(Effect.provide(RunLog.memory)),
+    ),
 );

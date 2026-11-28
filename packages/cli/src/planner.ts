@@ -13,6 +13,7 @@ import {
   Array,
   Console,
   Context,
+  DateTime,
   Duration,
   Effect,
   FileSystem,
@@ -32,9 +33,12 @@ import {
   flow,
 } from "effect";
 import { AiError, Chat, LanguageModel, Prompt } from "effect/ai";
+import type { Response } from "effect/ai";
 
 import { Effort } from "./cli-model.ts";
-import { SmallLanguageModel, effortFor, isSmallCall } from "./models.ts";
+import { SmallLanguageModel, effortFor, isSmallCall, modelNameFor } from "./models.ts";
+import { Attempt, RunLog } from "./run-log.ts";
+import type { CallEntry, CallOutcome, IndexReason } from "./run-log.ts";
 
 /** Why a planner call failed: the model could not be reached, or its reply never decoded. */
 export class PlannerError extends Schema.TaggedError<
@@ -157,8 +161,12 @@ export const SplitDrafts = Schema.Struct({
 /** A draft as JSON text, for the `splitTask` prompt. */
 const DraftJson = Schema.fromJsonString(TaskDraft, { space: 2 });
 
-/** The part of a section `index` reads: its ID, to name the items, and its text. */
-export type IndexTarget = Pick<Section, "body" | "title"> & { readonly id: SpecSectionId };
+/** The part of a section `index` reads: its ID, to name the items, its text, and why it is read. */
+export type IndexTarget = Pick<Section, "body" | "title"> & {
+  readonly id: SpecSectionId;
+  /** Why it is read: it has no entry in `spec.json`, its body changed, or Cairn wrote it. */
+  readonly reason: IndexReason;
+};
 
 /** What `statements` asks the model for: one item for each target, with the drafts for it. */
 export const StatementDrafts = Schema.Struct({
@@ -492,28 +500,159 @@ const failed =
   (error: AiError.AiError | PlannerError | PromptError | Schema.SchemaError) =>
     Schema.is(PlannerError)(error) ? error : new PlannerError({ call, reason: error.message });
 
+/** What `claude` reported beside its answer, which the CLI model keeps in the finish part's `cairn` metadata. */
+const CairnMetadata = Schema.Struct({
+  cairn: Schema.Struct({
+    apiMs: Schema.optional(Schema.Finite),
+    costUsd: Schema.optional(Schema.Finite),
+    durationMs: Schema.optional(Schema.Finite),
+    firstTokenMs: Schema.optional(Schema.Finite),
+    model: Schema.optional(Schema.String),
+    requestMs: Schema.optional(Schema.Finite),
+    speed: Schema.optional(Schema.String),
+  }),
+});
+
+/** The part of a model response that `timed` reads: its text, its usage and its finish part's metadata. */
+interface Timeable {
+  readonly content: ReadonlyArray<{ readonly type: string; readonly metadata?: unknown }>;
+  readonly text: string;
+  readonly usage: Response.Usage;
+}
+
+/** What a call says about itself beyond its name: the section an `index` call reads, and why. */
+interface CallDetail {
+  readonly reason?: IndexReason;
+  readonly target?: string;
+}
+
+const secondsFromMs = (ms: number | undefined) =>
+  Option.getOrUndefined(Option.map(Option.fromUndefinedOr(ms), (millis) => millis / 1000));
+
+/** The text of a reply that did not decode, when the error kept it. */
+const refusedText = (error: unknown) =>
+  AiError.isAiError(error) && isDecodeFailure(error)
+    ? Match.value(error.reason).pipe(
+        Match.tag("StructuredOutputError", (reason) => reason.responseText),
+        Match.orElse(() => ""),
+      )
+    : "";
+
 /**
- * Logs one line when a model call ends: which call it was, how long it took, the sizes in
- * characters of the turn it sent and of the reply, and whether it failed. A retry is a model call
- * of its own, a follow-up turn of the same chat, so it has its own line. The line goes where the program's logger sends it: stderr for `cairn`.
+ * Records one model call when it ends: a `call` entry in the run log with its prompt and reply
+ * (`spec.planning.telemetry.run-folder`), and one log line with the call's name, how long it took,
+ * the sizes in characters of the turn it sent and of the reply, the tokens and cost when they are
+ * known, and whether it failed. A retry is a model call of its own, a follow-up turn of the same
+ * chat, so it has its own entry and line. The line goes where the program's logger sends it:
+ * stderr for `cairn`.
  */
-const timed =
+const timedFor =
+  (config: Pick<Config, "planner">) =>
   (call: PlannerError["call"]) =>
-  <A extends { readonly text: string }, E, R>(prompt: string, ask: Effect.Effect<A, E, R>) =>
-    Effect.timed(Effect.result(ask)).pipe(
-      Effect.tap(([elapsed, reply]) =>
-        Effect.logInfo("Planner call").pipe(
-          Effect.annotateLogs({
-            call,
-            outcome: Result.isSuccess(reply) ? "ok" : "failed",
-            promptChars: String.length(prompt),
-            replyChars: Result.isSuccess(reply) ? String.length(reply.success.text) : 0,
-            seconds: Number.round(Duration.toSeconds(elapsed), 1),
-          }),
+  <A extends Timeable, E, R>(
+    prompt: string,
+    ask: Effect.Effect<A, E, R>,
+    detail: CallDetail = {},
+  ) =>
+    Effect.gen(function* () {
+      const attempt = yield* Attempt;
+      const seq = yield* RunLog.next;
+      const startedAt = yield* DateTime.now;
+      const [elapsed, reply] = yield* Effect.timed(Effect.result(ask)).pipe(
+        // A call the person interrupts is still a call that took the run's time.
+        Effect.onInterrupt(() =>
+          Effect.flatMap(DateTime.now, (ended) =>
+            Effect.andThen(
+              RunLog.record({
+                attempt,
+                call,
+                effort: Option.getOrUndefined(effortFor(config, call)),
+                kind: "call",
+                model: Option.getOrUndefined(modelNameFor(config, call)),
+                outcome: "failed",
+                promptChars: String.length(prompt),
+                reason: detail.reason,
+                replyChars: 0,
+                seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
+                seq,
+                startedAt,
+                target: detail.target,
+              }),
+              RunLog.saved(seq, call, prompt, ""),
+            ),
+          ),
         ),
-      ),
-      Effect.flatMap(([, reply]) => Effect.fromResult(reply)),
-    );
+      );
+      const seconds = Duration.toSeconds(elapsed);
+      const answered = Result.isSuccess(reply);
+      const usage = answered ? Option.some(reply.success.usage) : Option.none();
+      const reported = answered
+        ? Option.flatMap(
+            Array.findFirst(reply.success.content, (part) => part.type === "finish"),
+            (part) => Schema.decodeUnknownOption(CairnMetadata)(part.metadata),
+          )
+        : Option.none();
+      const text = answered ? reply.success.text : refusedText(reply.failure);
+      const refused =
+        !answered && AiError.isAiError(reply.failure) && isDecodeFailure(reply.failure);
+      const outcome: CallOutcome = answered ? "ok" : refused ? "refused" : "failed";
+      const fromUsage = <B>(pick: (u: Response.Usage) => B | undefined) =>
+        Option.getOrUndefined(Option.flatMap(usage, (u) => Option.fromUndefinedOr(pick(u))));
+      const fromReported = <B>(
+        pick: (cairn: (typeof CairnMetadata.Type)["cairn"]) => B | undefined,
+      ) =>
+        Option.getOrUndefined(
+          Option.flatMap(reported, (r) => Option.fromUndefinedOr(pick(r.cairn))),
+        );
+      const entry: CallEntry = {
+        apiSeconds: secondsFromMs(fromReported((c) => c.apiMs)),
+        attempt,
+        cacheRead: fromUsage((u) => u.inputTokens.cacheRead),
+        cacheWrite: fromUsage((u) => u.inputTokens.cacheWrite),
+        call,
+        costUsd: fromReported((c) => c.costUsd),
+        effort: Option.getOrUndefined(effortFor(config, call)),
+        firstTokenSeconds: secondsFromMs(fromReported((c) => c.firstTokenMs)),
+        kind: "call",
+        model: Option.getOrUndefined(modelNameFor(config, call)),
+        outcome,
+        output: fromUsage((u) => u.outputTokens.total),
+        promptChars: String.length(prompt),
+        reason: detail.reason,
+        reasoning: fromUsage((u) => u.outputTokens.reasoning),
+        replyChars: String.length(text),
+        requestSeconds: secondsFromMs(fromReported((c) => c.requestMs)),
+        seconds,
+        seq,
+        speed: fromReported((c) => c.speed),
+        startedAt,
+        target: detail.target,
+        uncached: fromUsage((u) => u.inputTokens.uncached),
+      };
+      // The files are there before the entry that points to them.
+      yield* RunLog.saved(seq, call, prompt, text);
+      yield* RunLog.record(entry);
+      yield* Effect.logInfo("Planner call").pipe(
+        Effect.annotateLogs(
+          Record.filter(
+            {
+              cacheRead: entry.cacheRead,
+              cacheWrite: entry.cacheWrite,
+              call,
+              costUsd: entry.costUsd,
+              outcome: answered ? "ok" : "failed",
+              output: entry.output,
+              promptChars: entry.promptChars,
+              replyChars: answered ? entry.replyChars : 0,
+              seconds: Number.round(seconds, 1),
+              uncached: entry.uncached,
+            },
+            Predicate.isNotUndefined,
+          ),
+        ),
+      );
+      return yield* Effect.fromResult(reply);
+    });
 
 /**
  * The turn of a structured reply that did not decode, which `Chat.generateObject` leaves out of
@@ -689,6 +828,7 @@ export class Planner extends Context.Service<
             Effect.provideService(LanguageModel.LanguageModel, isSmallCall(call) ? small : model),
             Effect.provideService(Effort, effortFor(config, call)),
           );
+        const timed = timedFor(config);
         const prompts = yield* loadPrompts(config.judge.models, config.categories);
         const knownCategories = inCategories(config.categories);
 
@@ -700,7 +840,13 @@ export class Planner extends Context.Service<
 
         /** Asks again in `chat` after its last reply was refused; the follow-up carries only why. */
         const againIn = (call: PlannerError["call"], chat: Chat.Chat) => (errors: string) =>
-          prompts.retry(errors).pipe(Effect.flatMap(textIn(call, chat)));
+          prompts
+            .retry(errors)
+            .pipe(
+              Effect.flatMap((retry) =>
+                Effect.provideService(textIn(call, chat)(retry), Attempt, 2),
+              ),
+            );
 
         const spec = Effect.fn("Planner.spec")(
           function* (prd: string) {
@@ -740,7 +886,7 @@ export class Planner extends Context.Service<
               return written;
             }
             const again = yield* prompts.retry(Array.join(outside, "\n"));
-            const second = yield* drawnIn(chat)(again);
+            const second = yield* Effect.provideService(drawnIn(chat)(again), Attempt, 2);
             const left = outsideIn(second);
             return Array.isReadonlyArrayNonEmpty(left)
               ? yield* new PlannerError({ call: "sections", reason: Array.join(left, "\n") })
@@ -763,7 +909,10 @@ export class Planner extends Context.Service<
             Effect.catchIf(isDecodeFailure, (error) =>
               Ref.update(chat.history, (history) =>
                 Prompt.concat(history, refusedTurn(prompt, error)),
-              ).pipe(Effect.andThen(prompts.retry(error.message)), Effect.flatMap(ask(chat))),
+              ).pipe(
+                Effect.andThen(prompts.retry(error.message)),
+                Effect.flatMap((retry) => Effect.provideService(ask(chat)(retry), Attempt, 2)),
+              ),
             ),
           );
 
@@ -850,6 +999,7 @@ export class Planner extends Context.Service<
                     schema: indexProseOf(section.id),
                   })
                   .pipe(using("index")),
+                { reason: section.reason, target: section.id },
               ).pipe(Effect.map((response) => response.value));
             return yield* withRetry(chat, prompt, proseFor);
           },
