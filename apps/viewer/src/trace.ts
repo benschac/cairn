@@ -239,6 +239,7 @@ const isMarkVerdict = Schema.is(MarkVerdict);
 const judges = (target: JudgmentTarget, node: Node): boolean =>
   JudgmentTarget.match(target, {
     draft: () => false,
+    file: () => false,
     // A PRD section's `built` judgment marks that section.
     prd: ({ id }) => node.kind === "section" && String.Equivalence(node.id, id),
     // A judgment names a spec section id, a narrower brand than the viewer's SectionId.

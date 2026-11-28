@@ -482,6 +482,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
     );
     const result = yield* judge.judge(
       {
+        files: [],
         prdSections: [],
         sections,
         stack: PLACEHOLDER_STACK,
@@ -499,6 +500,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
     return Array.filterMap(result.judgments, (judgment) =>
       JudgmentTarget.match(judgment.target, {
         draft: () => Result.failVoid,
+        file: () => Result.failVoid,
         prd: () => Result.failVoid,
         section: (target) => Result.succeed(inRound(judgment, target)),
         stack: () => Result.failVoid,
