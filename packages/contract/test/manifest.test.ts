@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Array, Result, Schema } from "effect";
+import { Array, Result, Schema, String, Struct } from "effect";
 
 import repoManifest from "../../../.cairn/manifest.json" with { type: "json" };
 import { GateReason, Manifest, ManifestTask } from "../src/index.ts";
@@ -30,6 +30,18 @@ it("this repo's .cairn/manifest.json decodes", () => {
 
 it.prop("an old manifest, whose tasks have no category, decodes", [Manifest], ([manifest]) => {
   expect(refused(manifest, ({ category: _category, ...old }) => old)).toBe(false);
+});
+
+it.prop("a manifest without source decodes, and one with it keeps it", [Manifest], ([manifest]) => {
+  const bare = Struct.omit(encode(manifest), ["source"]);
+  expect(Result.isSuccess(decode(bare))).toBe(true);
+  const hash = String.repeat(64)("a");
+  expect(Result.getOrThrow(decode(Struct.assign(bare, { source: { prd: hash } }))).source).toEqual({
+    prd: hash,
+  });
+  expect(Result.isFailure(decode(Struct.assign(bare, { source: { prd: "not-a-hash" } })))).toBe(
+    true,
+  );
 });
 
 it.prop("a manifest round-trips through JSON", [Manifest], ([manifest]) => {
