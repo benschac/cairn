@@ -38,7 +38,7 @@ import {
 } from "../src/commands/plan.ts";
 import type { PlanOptions } from "../src/commands/plan.ts";
 import * as GitLive from "../src/git-live.ts";
-import type { Git } from "../src/git.ts";
+import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
 import { editedOf } from "../src/spec-index.ts";
@@ -263,6 +263,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
               Layer.provideMerge(scriptedPlanner({ drafts, sections, spec: SPEC, statements })),
             ),
             MainCheckout.fixed(root),
+            Git.memory(),
             ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
             judge,
             git,

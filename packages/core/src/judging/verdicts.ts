@@ -28,7 +28,10 @@ const isReasoning = Schema.is(Reasoning);
 
 const unsure = (message: string): Verdicted => ({ message, verdict: "unsure" });
 
-/** How each question is answered: a probability, a rating that is judged, or a choice. */
+/**
+ * How each question is answered: a probability, the `separable` probability, a rating
+ * that is judged, or a choice.
+ */
 const KIND = {
   buildable: "probability",
   built: "probability",
@@ -42,7 +45,10 @@ const KIND = {
   ordered: "probability",
   reasoning: "choice",
   size: "size",
-} as const satisfies { readonly [Q in JudgmentQuestion]: "choice" | "probability" | "size" };
+  separable: "separable",
+} as const satisfies {
+  readonly [Q in JudgmentQuestion]: "choice" | "probability" | "separable" | "size";
+};
 
 const probabilityVerdict = (answer: ProbabilityAnswer, { flag, pass }: Thresholds): Verdicted =>
   Number.isGreaterThanOrEqualTo(answer.probability, pass)
@@ -50,6 +56,26 @@ const probabilityVerdict = (answer: ProbabilityAnswer, { flag, pass }: Threshold
     : Number.isLessThan(answer.probability, flag)
       ? { message: `probability ${answer.probability} is below flag ${flag}`, verdict: "flag" }
       : unsure(`probability ${answer.probability} is between flag ${flag} and pass ${pass}`);
+
+/**
+ * Whether a hotspot's tasks change parts of the file that do not depend on each other: a yes
+ * reports "split the file" and a no "reorder the work", both as a `flag`; between them the hotspot
+ * is reported alone, `unsure`.
+ */
+const separableVerdict = (answer: ProbabilityAnswer, { flag, pass }: Thresholds): Verdicted =>
+  Number.isGreaterThanOrEqualTo(answer.probability, pass)
+    ? {
+        message: `split the file: probability ${answer.probability} is at or above pass ${pass}`,
+        verdict: "flag",
+      }
+    : Number.isLessThan(answer.probability, flag)
+      ? {
+          message: `reorder the work: probability ${answer.probability} is below flag ${flag}`,
+          verdict: "flag",
+        }
+      : unsure(
+          `a hotspot: probability ${answer.probability} is between flag ${flag} and pass ${pass}`,
+        );
 
 /** The probability of the answer's own label; none when the answer gives the label none. */
 const labelProbability = (answer: RateAnswer): Option.Option<number> =>
@@ -125,6 +151,8 @@ const wrongShape = (question: JudgmentQuestion): Verdicted =>
  * What an answer means (`spec.judging.verdicts`). Pure.
  *
  * - A probability: `pass` at or above `pass`, `flag` below `flag`, `unsure` between.
+ *   `separable` reports an action either way: `flag` with "split the file" at or above `pass`,
+ *   `flag` with "reorder the work" below `flag`, `unsure` with the hotspot alone between.
  * - `size`: `unsure` when its label's probability is below `minProbability`; otherwise `pass` for `right` and `flag` for the
  *   other labels, named in the message.
  * - `model` and `reasoning` choose rather than judge: `unsure` when the label's probability is
@@ -155,13 +183,16 @@ export const verdictOf = (
           ),
         ),
         Match.when("probability", () => wrongShape(question)),
+        Match.when("separable", () => wrongShape(question)),
         Match.exhaustive,
       ),
     ),
     Match.when(isProbability, (answer) =>
-      KIND[question] === "probability"
-        ? probabilityVerdict(answer, thresholds)
-        : wrongShape(question),
+      Match.value(KIND[question]).pipe(
+        Match.when("probability", () => probabilityVerdict(answer, thresholds)),
+        Match.when("separable", () => separableVerdict(answer, thresholds)),
+        Match.orElse(() => wrongShape(question)),
+      ),
     ),
     Match.exhaustive,
   );
