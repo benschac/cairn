@@ -6,6 +6,8 @@ import * as Redacted from "effect/Redacted";
 
 import type { PrdRoom } from "./src/room/room.ts";
 
+import { viewerAssets } from "./src/viewer-assets.ts";
+
 // Every deploy applies the migrations it has not applied yet, in the order of their numeric prefix.
 export const Database = Cloudflare.D1.Database("Database", { migrations: "./src/d1/migrations" });
 
@@ -25,6 +27,12 @@ export const Hosted = Cloudflare.Worker("Hosted", {
   compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
   // Retries the room calls of a revocation that failed (see spec.hosted-launch.room).
   crons: ["* * * * *"],
+  // The hosted viewer's build (`pnpm --filter @cairn/viewer run build:hosted`, which `deploy` runs first).
+  assets: {
+    directory: "../viewer/dist-hosted",
+    notFoundHandling: viewerAssets.notFoundHandling,
+    runWorkerFirst: viewerAssets.runWorkerFirst,
+  },
   env: {
     DB: Database,
     BLOBS: Blobs,
@@ -50,7 +58,10 @@ export const Hosted = Cloudflare.Worker("Hosted", {
 });
 
 /** The bindings the Worker receives, derived from the declaration above so the two cannot drift. */
-export type WorkerEnv = Cloudflare.InferEnv<typeof Hosted>;
+export type WorkerEnv = Cloudflare.InferEnv<typeof Hosted> & {
+  /** The assets binding, which `InferEnv` leaves out: it reads the `env` declaration only. */
+  readonly ASSETS: Fetcher;
+};
 
 export default Alchemy.Stack(
   "CairnHosted",

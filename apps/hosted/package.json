@@ -5,6 +5,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
+    "deploy": "pnpm --filter @cairn/viewer run build:hosted && alchemy deploy --stage prod --yes",
+    "plan": "pnpm --filter @cairn/viewer run build:hosted && alchemy plan --stage prod",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },

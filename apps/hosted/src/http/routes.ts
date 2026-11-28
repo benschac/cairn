@@ -6,6 +6,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { Auth, AuthenticationLive, AuthRoutes } from "../auth.ts";
 import { PlanSettings } from "../plans.ts";
 import { Principals } from "../principal.ts";
+import { ViewerAssetsRoute } from "./assets.ts";
 import { NoStore } from "./caching.ts";
 import { DecodeFailuresLive } from "./decode-failures.ts";
 import { EntitlementsLive } from "./entitlements.ts";
@@ -22,8 +23,8 @@ export const UnknownApiRoute = HttpRouter.add(
 
 /**
  * The Worker's routes around an `HttpApi` built with `HttpApiBuilder`: the catch-all under `/api/`, and
- * `no-store` on every response. Better Auth's handler and the viewer's static-asset fallback join
- * here as plain routes beside the API.
+ * `no-store` on every response. Better Auth's handler and the viewer's static-asset fallback are plain
+ * routes beside the API (see `Routes`).
  */
 export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
   Layer.mergeAll(api, UnknownApiRoute, NoStore).pipe(
@@ -32,15 +33,16 @@ export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
   );
 
 /**
- * The hosted API's routes, and Better Auth's under `/api/auth/`. They need the bindings, the account
- * settings and a `Mailer`, which `worker.ts` provides.
+ * The hosted API's routes, Better Auth's under `/api/auth/` and the viewer's files for every other
+ * `GET`. They need the bindings, the account settings and a `Mailer`, which `worker.ts` provides.
  */
 export const Routes = routesFor(
-  Layer.merge(
+  Layer.mergeAll(
     HttpApiBuilder.layer(HostedApi).pipe(
       Layer.provide(Layer.mergeAll(MeLive, SignInLive, WorkspacesLive, EntitlementsLive)),
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,
+    ViewerAssetsRoute,
   ),
 ).pipe(Layer.provide(Layer.merge(Auth.layer, PlanSettings.layer)));

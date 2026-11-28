@@ -2,9 +2,10 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 import { sharedTest } from "../../vitest.shared.ts";
+import { viewerAssets } from "./src/viewer-assets.ts";
 
 // The tests run inside workerd, with local D1 and R2 bindings and settings named as `alchemy.run.ts`
-// names them.
+// names them. The viewer's files are a small fixture directory, served by the same rules as the deploy.
 // The D1 migrations are read here, in Node, and applied by the tests through `applyD1Migrations`.
 export default defineConfig(async () => ({
   plugins: [
@@ -16,6 +17,13 @@ export default defineConfig(async () => ({
         d1Databases: ["DB"],
         r2Buckets: ["BLOBS"],
         durableObjects: { ROOMS: { className: "PrdRoom", useSQLite: true } },
+        assets: {
+          directory: "./test/viewer",
+          binding: "ASSETS",
+          run_worker_first: viewerAssets.runWorkerFirst,
+          routerConfig: { has_user_worker: true },
+          assetConfig: { not_found_handling: viewerAssets.notFoundHandling },
+        },
         bindings: {
           MIGRATIONS: await readD1Migrations("./src/d1/migrations"),
           CAIRN_DOMAIN: "hosted.test",
