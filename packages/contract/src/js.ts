@@ -2,57 +2,21 @@ import { execFileSync } from "node:child_process";
 import { closeSync, constants, fstatSync, openSync, readSync, writeSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-import { Array, Option, Result, Schema, SchemaIssue, String, pipe } from "effect";
+import { String } from "effect";
 
-import { Config } from "./config.ts";
-import { Event, EventJson } from "./events.ts";
-import { Manifest } from "./manifest.ts";
-import { type Trailers, formatTrailers } from "./trailers.ts";
+import { CairnContractError, encodeEventLine } from "./js-values.ts";
 
-export { formatTrailers };
-
-/** Thrown by the functions of `@cairn/contract/js`: `path` is the field that was refused, empty for the whole input. */
-export class CairnContractError extends Schema.TaggedError<
+export {
   CairnContractError,
-  { readonly brand: unique symbol }
->()("CairnContractError", {
-  message: Schema.String,
-  path: Schema.String,
-}) {}
-
-const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1();
-
-const fail = (error: Schema.SchemaError): never => {
-  const issue = pipe(
-    Array.head(formatIssue(error.issue).issues),
-    Option.getOrElse(() => ({ message: error.message, path: [] as ReadonlyArray<unknown> })),
-  );
-  throw new CairnContractError({
-    message: issue.message,
-    path: Array.join(Array.map(issue.path ?? [], globalThis.String), "."),
-  });
-};
-
-const parser =
-  <A>(schema: Schema.Decoder<A>) =>
-  (input: unknown): A =>
-    Result.match(Schema.decodeUnknownResult(schema)(input), {
-      onFailure: fail,
-      onSuccess: (value) => value,
-    });
-
-/** The decoded manifest, or a thrown `CairnContractError`. */
-export const parseManifest: (input: unknown) => Manifest = parser(Manifest);
-
-/** One line of `events.jsonl` as an event, or a thrown `CairnContractError`. */
-export const parseEvent: (line: string) => typeof EventJson.Type = parser(EventJson);
-
-/** The decoded configuration, defaults filled, or a thrown `CairnContractError`. */
-export const parseConfig: (input: unknown) => Config = parser(Config);
+  formatTrailers,
+  migrateManifest,
+  parseConfig,
+  parseEvent,
+  parseManifest,
+  trailerArgs,
+} from "./js-values.ts";
 
 const NEWLINE = 10;
-const decodeEvent: (input: unknown) => Event = parser(Event);
-const encodeEventLine = Schema.encodeSync(EventJson);
 
 /**
  * Appends one event to `events.jsonl` as a single `O_APPEND` write of one line, so concurrent
@@ -63,7 +27,7 @@ const encodeEventLine = Schema.encodeSync(EventJson);
  * A short write throws instead of leaving a torn line behind.
  */
 export const appendEvent = (path: string, event: unknown): void => {
-  const line = `${encodeEventLine(decodeEvent(event))}\n`;
+  const line = `${encodeEventLine(event)}\n`;
   const fd = openSync(path, constants.O_APPEND | constants.O_CREAT | constants.O_RDWR);
   try {
     const { size } = fstatSync(fd);
@@ -81,19 +45,6 @@ export const appendEvent = (path: string, event: unknown): void => {
   } finally {
     closeSync(fd);
   }
-};
-
-/** The trailer block as `--trailer` arguments for `git commit`, one pair per trailer line. */
-export const trailerArgs = (trailers: Trailers): ReadonlyArray<string> =>
-  Array.flatMap(String.split(formatTrailers(trailers), "\n"), (line) => ["--trailer", line]);
-
-const VersionOnly = Schema.Struct({ version: Schema.Literal(1) });
-const checkVersion = parser(VersionOnly);
-
-/** Version 1 is the only version, so this checks it and returns the input. */
-export const migrateManifest = (input: unknown): unknown => {
-  checkVersion(input);
-  return input;
 };
 
 /**

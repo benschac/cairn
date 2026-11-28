@@ -8,7 +8,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Effect, Schema, String } from "effect";
 
 import { Event, EventJson, Trailers, formatTrailers as coreFormat } from "../src/index.ts";
-import { CairnContractError, appendEvent, parseEvent, trailerArgs } from "../src/js.ts";
+import { CairnContractError, appendEvent, parseEvent, trailerArgs } from "@cairn/contract/js";
 
 const scratch = () =>
   join(realpathSync(mkdtempSync(join(tmpdir(), "cairn-append-"))), "events.jsonl");
@@ -66,7 +66,7 @@ it.effect(
     Effect.gen(function* () {
       const path = scratch();
       const script = join(path, "..", "writer.ts");
-      const module = join(import.meta.dirname, "../src/js.ts");
+      const module = import.meta.resolve("@cairn/contract/js");
       writeFileSync(
         script,
         `const { appendEvent } = await import(process.argv[4]);

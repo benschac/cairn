@@ -143,7 +143,11 @@ that.
   provides its Layer. `no-restricted-imports` in `oxlint.config.ts` refuses
   Node IO modules, `@effect/platform-*`, `@effect/sql-*`, `@effect/ai-*`,
   Effect's transport modules (`effect/http`, `effect/process`, ...) and the
-  CLI or the apps there, and core in contract. Rat-stack's reasoning is the
+  CLI or the apps there, and core in contract. The public
+  `@cairn/contract/js` adapter owns the Node calls for appending events and
+  locating the checkout. The hosted contract uses HTTP declarations for its
+  typed routes and error responses. The Worker runs the server.
+  Rat-stack's reasoning is the
   `/lore/hexagonal-architecture` page in `.agent_sources/ratstack/docs.txt`.
 
 - `apps/viewer`: the Effect UI viewer. A Schema-defined Model, fact-named

@@ -493,10 +493,11 @@ const boundaryCases = [
   [
     "core: the CLI and the apps",
     "packages/core/src/boundary-6.ts",
-    'import { serve } from "@cairn/cli/serve"\nimport { view } from "@cairn/viewer"\nimport { git } from "../../cli/src/git.ts"\nimport { serve as root } from "../../../packages/cli/src/serve.ts"\nexport const f = [serve, view, git, root]',
+    'import { serve } from "@cairn/cli/serve"\nimport { view } from "@cairn/viewer"\nimport { api } from "@cairn/hosted"\nimport { client } from "@cairn/client"\nimport { git } from "../../cli/src/git.ts"\nimport { serve as root } from "../../../packages/cli/src/serve.ts"\nexport const f = [serve, view, api, client, git, root]',
     [
       "@cairn/cli/serve",
       "@cairn/viewer",
+      "@cairn/hosted",
       "../../cli/src/git.ts",
       "../../../packages/cli/src/serve.ts",
     ],
@@ -514,10 +515,39 @@ const boundaryCases = [
     ["node:child_process"],
   ],
   [
-    "contract js entry: one git call",
+    "hosted endpoints: only HTTP API declarations",
+    "packages/contract/src/hosted/api.ts",
+    'import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiClient } from "effect/http-api"\nimport { HttpClient } from "effect/http"\nimport * as Builder from "effect/http-api/HttpApiBuilder"\nexport const f = [HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiClient, HttpClient, Builder]',
+    ["HttpApiClient from effect/http-api", "effect/http", "effect/http-api/HttpApiBuilder"],
+  ],
+  [
+    "hosted errors: only HTTP response declarations",
+    "packages/contract/src/hosted/errors.ts",
+    'import { HttpServerRespondable, HttpServerResponse, HttpClient } from "effect/http"\nimport { HttpApi } from "effect/http-api"\nimport * as Client from "effect/http/HttpClient"\nexport const f = [HttpServerRespondable, HttpServerResponse, HttpClient, HttpApi, Client]',
+    ["HttpClient from effect/http", "effect/http-api", "effect/http/HttpClient"],
+  ],
+  [
+    "contract JS entry: only the git lookup and synchronous event append",
     "packages/contract/src/js.ts",
-    'import { execFileSync } from "node:child_process"\nimport { readFileSync } from "node:fs"\nimport { lint } from "@cairn/core"\nexport const f = [execFileSync, readFileSync, lint]',
-    ["node:fs", "@cairn/core"],
+    'import { execFileSync } from "node:child_process"\nimport { readFileSync, writeSync } from "node:fs"\nimport { spawn } from "node:child_process"\nimport { readFile } from "node:fs/promises"\nimport { lint } from "@cairn/core"\nexport const f = [execFileSync, readFileSync, writeSync, spawn, readFile, lint]',
+    [
+      "readFileSync from node:fs",
+      "spawn from node:child_process",
+      "node:fs/promises",
+      "@cairn/core",
+    ],
+  ],
+  [
+    "core: orchestrator entry",
+    "packages/core/src/boundary-js.ts",
+    'import { appendEvent } from "@cairn/contract/js"\nimport { cairnDir } from "../../contract/src/js.ts"\nexport const f = [appendEvent, cairnDir]',
+    ["@cairn/contract/js", "../../contract/src/js.ts"],
+  ],
+  [
+    "contract: orchestrator entry",
+    "packages/contract/src/boundary-js.ts",
+    'import { appendEvent } from "./js.ts"\nexport const f = appendEvent',
+    ["./js.ts"],
   ],
   [
     "cli: adapters",
