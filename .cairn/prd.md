@@ -1120,6 +1120,22 @@ Clicking a task, in a spec card or in the stacks, opens its detail in a panel ov
 
 The demo site has no server, so it ships the patches of the commits in its trace and shows code the same way. It ships no sessions.
 
+### What I did today {#prd.viewer.today}
+
+The local viewer has a **Today** view for the current repository. It opens on the person's current calendar day, lets them pick an earlier date, and uses the checkout's configured Git author identity. Each entry describes a requirement change, work on a task, an unlinked commit, or a recorded human gate approval. The view reads the repository and prddd records on demand.
+
+- For authored work, use the Git author timestamp and the viewer's timezone. Read commits reachable from the current checkout, the plan's base branch, and its locally available task branches. Count a commit reached through several refs once. For recorded approvals, use the event timestamp and include an approval only when its actor can be matched to that identity. Show when identity or history is unavailable.
+- Compare committed PRD and spec changes with their preceding versions. Use stable IDs to identify added, edited, moved, or removed sections, tagged list items, and done-when statements. Show untagged edits under their enclosing section. Each change links to the commit diff and to its document anchor when available. Include the change even if the spec index and manifest have yet to reflect it.
+- Group a day's commits for the same task. Follow the commit trailers and spec links to the PRD requirements and link to the task, its commits, and any recorded session. Show unlinked commits by subject with their diff. A commit is evidence of work on a task. A claim about when a task was verified or landed needs its own timestamped evidence.
+- Show an empty state for a day with no matching activity and identify any missing sources that make the recap partial. Hosted activity across PRDs is part of the workspace-wide reporting in `prd.later`.
+
+Done when:
+
+- Draft: Opening Today shows my activity for my local calendar day. Picking yesterday shows yesterday's entries, including a commit I authored yesterday and rebased today. {#prd.viewer.today#v1}
+- Draft: After I commit a new PRD section with a draft done-when statement, both changes appear with a link to their commit diff, even before the next plan. An untagged edit appears under its enclosing section. {#prd.viewer.today#v2}
+- Draft: Two of my commits for one task appear in one entry with both diffs and its linked PRD requirement, even when multiple branches reach the same commits. A commit without a task link still opens its diff. {#prd.viewer.today#v3}
+- Draft: My recorded gate approval shows on the day I approved it. When the actor cannot be matched to me, the view shows that attribution is incomplete. A day with complete history and no matches shows that there was no recorded activity. {#prd.viewer.today#v4}
+
 ### Cost on the graph {#prd.viewer.cost}
 
 - In the task detail panel, below model and reasoning and before commits and code, show `Usage and cost` for the linked sessions (see session cost estimates): API-equivalent cost and attributable subscription allowance consumed. Expanding it lists sessions, actual models and reasoning, token categories, billed cost when known, optional allocated subscription cost, pricing sources and estimate coverage. Account-wide allowance is labelled separately. A task with no usage says `Usage unavailable`, not `$0`.
