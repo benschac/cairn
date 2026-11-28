@@ -1,5 +1,4 @@
 import { Session, Trace } from "@cairn/contract";
-import { Me } from "@cairn/contract/hosted";
 import { Duration, Effect, Match, Number, Option, Result, Schema, Stream, String } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
@@ -187,62 +186,18 @@ export const pollTrace = (
 ): Stream.Stream<Result.Result<Trace, string>, never, HttpClient.HttpClient> =>
   Stream.tick(interval).pipe(Stream.mapAccumEffect(Option.none<string>, pollOnce));
 
-// THE HOSTED SOURCE
-
-/** The sentence the viewer shows for a hosted load that did not arrive. */
-const hostedFailure = (reason: string) => `The workspace did not load: ${reason}`;
-
-/**
- * The hosted source's first load, and all it does so far: ask `GET /api/me` who is signed in and
- * decode the answer as the contract's `Me`. A network failure, an error status or a body that is
- * not a `Me` fails with the sentence the viewer shows. The hosted build has no plan to show, so
- * success is a trace with no PRD, no spec and no tasks. It reads nothing from the demo.
- * The app shell (`spec.hosted-launch.workspace-screens`) replaces this with the workspace and
- * document APIs.
- */
-export const loadHostedTrace: Effect.Effect<Trace, string, HttpClient.HttpClient> =
-  HttpClient.HttpClient.pipe(
-    Effect.flatMap((client) => client.get("/api/me")),
-    Effect.mapError((error) => hostedFailure(error.message)),
-    Effect.flatMap((response) =>
-      Number.isGreaterThanOrEqualTo(response.status, FIRST_ERROR_STATUS)
-        ? Effect.fail(hostedFailure(`HTTP ${response.status}`))
-        : response.json.pipe(
-            Effect.mapError((error) => error.message),
-            Effect.flatMap((json) =>
-              Schema.decodeUnknownEffect(Me)(json).pipe(Effect.mapError((error) => error.message)),
-            ),
-            Effect.mapError(hostedFailure),
-          ),
-    ),
-    Effect.flatMap(() =>
-      decodeTrace({
-        baseBranch: "main",
-        feature: "workspace",
-        judgments: [],
-        prd: { markdown: "", path: "", sections: [] },
-        sections: [],
-        spec: { markdown: "", path: "", sections: [] },
-        tasks: [],
-        version: 1,
-        warnings: [],
-      }).pipe(Effect.mapError(describeTraceError)),
-    ),
-  );
-
 // THE LOAD A SOURCE MAKES ONCE
 
 /**
- * The load a source makes once, for those that make one (`loadsOnce`): the demo's bundled trace or
- * the hosted service's first answer. A source never answers with another's data: each branch is
- * chosen by the build, and the demo's file is imported only on the demo's.
+ * The trace the demo loads once. No other source loads a trace once: `cairn serve` polls for one,
+ * and the hosted build has no plan until a document is open (its one load is `GET /api/me`, in
+ * `hosted/api.ts`). A source never answers with another's data: the demo's file is imported only
+ * on the demo's branch.
  */
 export const loadTraceOnce = (): Effect.Effect<Trace, string> =>
   __CAIRN_SOURCE__ === "demo"
     ? loadDemoTrace().pipe(Effect.mapError(describeTraceError))
-    : __CAIRN_SOURCE__ === "hosted"
-      ? loadHostedTrace.pipe(Effect.provide(FetchHttpClient.layer))
-      : Effect.fail("This build polls /api/trace and loads nothing once.");
+    : Effect.fail("This build loads no trace once.");
 
 /**
  * Fetch a session by ID from the sessions route and decode it. A failed fetch fails as

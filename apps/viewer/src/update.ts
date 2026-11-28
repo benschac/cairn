@@ -49,6 +49,7 @@ import {
   sharedLengthOf,
 } from "./links.ts";
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
+import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
 import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
 import { Message } from "./message.ts";
@@ -715,8 +716,15 @@ const chipClicked = (model: Model, id: PrdSectionId): Return => ({
 /** No buttons held: the pointer is up, whether or not its release was heard. */
 const NO_BUTTONS = 0;
 
+/**
+ * The next Model and Commands for a Message. The hosted build has its own screens and answers its
+ * own Messages (`hosted/update.ts`); the demo and `cairn serve` have the reader.
+ */
 export const update = (model: Model, message: Message): Return =>
-  pendingCancelled(model, message, updated(model, message));
+  Option.match(model.maybeHosted, {
+    onNone: () => pendingCancelled(model, message, updated(model, message)),
+    onSome: (hosted) => hostedUpdate(model, hosted, message),
+  });
 
 // THE ADDRESS
 
@@ -827,6 +835,8 @@ const updated = (model: Model, message: Message) =>
       model,
     }),
     CompletedNavigation: () => ({ model }),
+    // A hosted screen's fact reaches a build with no hosted screens only by mistake.
+    Hosted: () => ({ model }),
     // Back to the plan changes only the screen: what the reader holds stayed.
     ClickedBackToPlan: () => ({ model: UiStruct.evolve(model, { screen: () => Screen.Reader() }) }),
     // A card opens or closes alone, to the opposite of what it shows now.

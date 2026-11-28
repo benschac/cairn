@@ -1,29 +1,52 @@
-import { Array, Option, Result } from "effect";
+import { Array, Match, Option, Result } from "effect";
 
 import { Clipboard } from "./clipboard.ts";
-import { LinkNavigation, PresenceConnection, Screen, TraceData } from "./model.ts";
+import { Account, type HostedModel } from "./hosted/model.ts";
+import { HostedRoute, callbackErrorOf, routeOfUrl } from "./hosted/route.ts";
+import { LoadMe } from "./hosted/update.ts";
 import { noticeOf } from "./links.ts";
 import { currentSource } from "./load.ts";
-import { loadsOnce } from "./source.ts";
+import { LinkNavigation, PresenceConnection, Screen, TraceData } from "./model.ts";
 import { INITIAL_WIDTHS, Resize } from "./panes.ts";
 import { linkRoute } from "./route.ts";
 import { NO_SEARCH } from "./search.ts";
 import { LoadTrace, type Return } from "./update.ts";
-import type { Url } from "./url.ts";
+import { type Url } from "./url.ts";
+
+/** The hosted build at an address: nobody known yet, on the screen the address names. */
+const hostedAt = (url?: Url): HostedModel => ({
+  account: Account.Checking(),
+  maybeCallbackError: Option.flatMap(Option.fromUndefinedOr(url), callbackErrorOf),
+  maybeLast: Option.none(),
+  maybeRoute: Option.match(Option.fromUndefinedOr(url), {
+    onNone: () => Option.some(HostedRoute.Home()),
+    onSome: routeOfUrl,
+  }),
+});
 
 /**
  * The viewer as it starts at an address. A link in the address waits for the first trace, which
  * opens it; a path that is not a link opens nothing, under the notice that says why. With no address, as in a test, it starts at `/`.
+ * The hosted build has no trace to open a link in: it asks who is signed in, and its address is a
+ * route (`hosted/route.ts`).
  */
 export const init = (url?: Url): Return => {
+  const source = currentSource();
+  const isHosted = source.kind === "hosted";
   const opened = Option.match(Option.fromUndefinedOr(url), {
     onNone: () => Result.succeed([]),
-    onSome: linkRoute.parse,
+    onSome: (address) => (isHosted ? Result.succeed([]) : linkRoute.parse(address)),
   });
   return {
-    // The demo and the hosted service load once. Under cairn serve the first poll is the first load,
-    // so the bundled trace can never arrive after, and replace, a live one.
-    commands: loadsOnce(currentSource()) ? [LoadTrace.make()] : [],
+    // The demo loads its trace once, and the hosted service asks who is signed in once. Under cairn
+    // serve the first poll is the first load, so the bundled trace can never arrive after, and
+    // replace, a live one.
+    commands: Match.value(source.kind).pipe(
+      Match.when("demo", () => [LoadTrace.make()]),
+      Match.when("hosted", () => [LoadMe.make()]),
+      Match.when("local", () => []),
+      Match.exhaustive,
+    ),
     model: {
       diffStyle: "unified",
       detail: [],
@@ -42,6 +65,7 @@ export const init = (url?: Url): Return => {
         },
       ),
       maybeHovered: Option.none(),
+      maybeHosted: isHosted ? Option.some(hostedAt(url)) : Option.none(),
       maybeMeasuredWires: Option.none(),
       patches: {},
       sessions: {},

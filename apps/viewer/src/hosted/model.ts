@@ -1,0 +1,86 @@
+import { Me } from "@cairn/contract/hosted";
+import { UiSchema } from "@effect/ui";
+import { Schema } from "effect";
+
+import { HostedRoute } from "./route.ts";
+
+/** A way in that goes through a provider's own page. */
+export const Provider = Schema.Literals(["github", "google"]);
+export type Provider = typeof Provider.Type;
+
+/** A way into Cairn: a provider's page, or a link sent by email. */
+export const Way = Schema.Union([Provider, Schema.Literal("email")]);
+export type Way = typeof Way.Type;
+
+/** How the sign-in screen offers one way: its kind says which control it is, its label what it reads. */
+export interface WayOffer {
+  readonly kind: "provider" | "link";
+  readonly label: string;
+  /** What the screen calls it when it says the way is not turned on. */
+  readonly name: string;
+}
+
+/**
+ * Every way the viewer knows how to ask for. The screen draws a way from this table, so another
+ * provider is one entry here and one literal in `Provider`.
+ */
+export const WAYS: Record<Way, WayOffer> = {
+  email: { kind: "link", label: "Email me a link", name: "Email sign-in" },
+  github: { kind: "provider", label: "Continue with GitHub", name: "GitHub sign-in" },
+  google: { kind: "provider", label: "Continue with Google", name: "Google sign-in" },
+};
+
+/** The ways, in the order the sign-in screen lists them. */
+export const KNOWN_WAYS: ReadonlyArray<Way> = ["github", "google", "email"];
+
+/** What the first `GET /api/me` found: who is signed in, or which ways in the sign-in screen offers. */
+export const Identity = UiSchema.TaggedEnum({
+  SignedIn: { maybeLast: Schema.Option(Schema.String), me: Schema.toType(Me) },
+  SignedOut: { ways: Schema.Array(Way) },
+});
+export type Identity = typeof Identity.Type;
+
+/** Where a sign-in stands: nothing asked, a request on its way, a link sent, or a refusal to show. */
+export const SignInStatus = UiSchema.TaggedEnum({
+  Asking: {},
+  Idle: {},
+  Refused: { message: Schema.String },
+  Sent: { email: Schema.String },
+});
+export type SignInStatus = typeof SignInStatus.Type;
+
+/** The workspace switcher in the top bar: shut, listing the workspaces, or asking for a new one's name. */
+export const Switcher = UiSchema.TaggedEnum({
+  Closed: {},
+  Listing: {},
+  Naming: {
+    isCreating: Schema.Boolean,
+    maybeError: Schema.Option(Schema.String),
+    name: Schema.String,
+  },
+});
+export type Switcher = typeof Switcher.Type;
+
+/** The person at the page: not known yet, unreachable, signed out or signed in. */
+export const Account = UiSchema.TaggedEnum({
+  Checking: {},
+  Failed: { error: Schema.String },
+  SignedIn: { me: Schema.toType(Me), switcher: Switcher },
+  SignedOut: { email: Schema.String, status: SignInStatus, ways: Schema.Array(Way) },
+});
+export type Account = typeof Account.Type;
+
+/**
+ * What the hosted build holds beside the viewer's own Model: the account, and the screen the
+ * address names (none for a path the build has no screen for). It exists only when the source is
+ * hosted.
+ */
+export const HostedModel = Schema.Struct({
+  account: Account,
+  /** What Better Auth reported in the address the page opened at, when a sign-in sent the person back unsigned. */
+  maybeCallbackError: Schema.Option(Schema.String),
+  /** The workspace the person opened last, which `/` goes back to: what the browser kept, then each one they open. */
+  maybeLast: Schema.Option(Schema.String),
+  maybeRoute: Schema.Option(HostedRoute),
+});
+export type HostedModel = typeof HostedModel.Type;

@@ -1,0 +1,47 @@
+import { MyWorkspace } from "@cairn/contract/hosted";
+import { UiSchema } from "@effect/ui";
+import { Schema } from "effect";
+
+import { Refused } from "./api.ts";
+import { Identity, Provider } from "./model.ts";
+
+/**
+ * What happens on the hosted build's screens, named as facts. The viewer's `Message` holds one as
+ * `Hosted`, so the hosted update matches them all in one place and the reader's matches none.
+ */
+export const HostedMessage = UiSchema.TaggedEnum({
+  /** The sign-in screen's email field changed. */
+  ChangedEmail: { email: Schema.String },
+  /** The new workspace's name field changed. */
+  ChangedWorkspaceName: { name: Schema.String },
+  /** "Cancel" beside the new workspace's name. */
+  ClickedCancelNewWorkspace: {},
+  /** "New team workspace…" in the switcher. */
+  ClickedNewTeamWorkspace: {},
+  /** "Shared with you" in the switcher. */
+  ClickedSharedWithYou: {},
+  /** One of the sign-in screen's provider buttons. */
+  ClickedSignInWith: { provider: Provider },
+  /** The switcher's button in the top bar. */
+  ClickedSwitcher: {},
+  /** A workspace in the switcher. */
+  ClickedWorkspace: { id: Schema.String },
+  /** The browser stored (or refused to store) the workspace a person opened. */
+  CompletedRememberWorkspace: {},
+  /** `POST /api/workspaces`: the workspace it made, or why it did not. */
+  SettledCreateWorkspace: { result: Schema.Result(Schema.toType(MyWorkspace), Schema.String) },
+  /** The first `GET /api/me`: who is signed in, or the sentence that says it did not load. */
+  SettledLoadMe: { result: Schema.Result(Identity, Schema.String) },
+  /** The email link's request: sent, or refused. */
+  SettledMagicLink: { result: Schema.Result(Schema.Void, Refused) },
+  /** A provider's sign-in request: the provider's address to go to, or the refusal. */
+  SettledProviderSignIn: {
+    provider: Provider,
+    result: Schema.Result(Schema.String, Refused),
+  },
+  /** The sign-in screen's email form: "Email me a link", or Enter in the field. */
+  SubmittedEmail: {},
+  /** The new workspace's name form: "Create", or Enter in the field. */
+  SubmittedWorkspaceName: {},
+});
+export type HostedMessage = typeof HostedMessage.Type;

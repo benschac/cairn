@@ -222,6 +222,20 @@ it, and only there.
 naming rules say. Moving focus is a DOM Command over a selector (see Commands above) until the
 components step gives targets `Html.ref`s.
 
+## The hosted shell
+
+The hosted build (`--mode hosted`) is the same one component. `Model.maybeHosted` holds its
+`HostedModel` (`src/hosted/model.ts`: the account and the route); it is none under the demo and
+`cairn serve`, so their view and update run as they did. When it is some, `update` hands the
+Message to `hostedUpdate` (`src/hosted/update.ts`) and `view` draws `hostedView`, built from
+plain view functions (`src/hosted/view/`), not child components: a Scene runs only one component.
+A hosted screen's Messages are `HostedMessage` (`src/hosted/message.ts`), carried as
+`Message.Hosted({ message })`; `hostedMessage(fact)` wraps one, and a Command's body returns it. The
+Commands call `src/hosted/api.ts`, which takes the `HttpClient`; a Scene resolves each Command with
+the Message it would return, which is how `test/hosted/` stubs the API. A new hosted screen is a
+route in `route.ts`, its Messages in `message.ts`, its state in `model.ts`, its cases in `update.ts`
+and its view in `view/shellView.ts`.
+
 ## Tests
 
 - A Scene test starts `viewerScene(model)` from `test/fixtures.ts` (an `HtmlScene` on `Viewer`),

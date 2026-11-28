@@ -16,6 +16,7 @@ import { UiSchema } from "@effect/ui";
 import { Option, Result, Schema } from "effect";
 
 import { Clipboard } from "./clipboard.ts";
+import { HostedModel } from "./hosted/model.ts";
 import { Resize, StacksSizing, Widths } from "./panes.ts";
 import { SectionReader } from "./readers.ts";
 import { SearchState } from "./search.ts";
@@ -208,6 +209,8 @@ export const Model = Schema.Struct({
   /** A link waiting for the first trace, or for a patch or a session its steps read. */
   navigation: LinkNavigation,
   maybeHovered: Schema.Option(Node),
+  /** The hosted build's screens: its account and route. None in the demo and under `cairn serve`. */
+  maybeHosted: Schema.Option(HostedModel),
   /** What the reader's mount last measured for its curves; none until the three panes are in the page. */
   maybeMeasuredWires: Schema.Option(Measured),
   /** The patches the code view has asked for, by route path. A loaded one is never fetched again. */

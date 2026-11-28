@@ -7,6 +7,7 @@ import { copyLinksOf } from "../links.ts";
 import { Message } from "../message.ts";
 import { PresenceConnection, Screen, TraceData, loadedTraceOf, type Model } from "../model.ts";
 import { labelOf } from "../readers.ts";
+import { hostedView } from "../hosted/view/shellView.ts";
 import { codeView, type CodeMessages } from "./codeView.ts";
 import { readerView } from "./readerView.ts";
 
@@ -45,6 +46,12 @@ const alertView = (h: Html.H<Message>, error: string) => h.p.attr("role", "alert
  * The viewer's whole view: the reader or the code view, in `main`.
  */
 export const view = (h: Html.H<Message>, model: Model) =>
+  Option.match(model.maybeHosted, {
+    onNone: () => viewerView(h, model),
+    onSome: (hosted) => hostedView(h, hosted),
+  });
+
+const viewerView = (h: Html.H<Message>, model: Model) =>
   Screen.match(model.screen, {
     Reader: () => readerScreenView(h, model),
     Code: (code) =>

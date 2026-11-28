@@ -1559,3 +1559,126 @@ li[data-item] > p > .links-button {
 .stack > .segment[data-dimmed] {
   opacity: 0.3;
 }
+
+/*
+ * The hosted build's shell: its page, the sign-in card, the workspace switcher in the top bar and
+ * the form fields they share. They are built from the pieces above (topbar, btn, row, panel).
+ */
+.hosted {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.hosted-screen {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 20px;
+}
+
+.hosted-screen > h2 {
+  margin: 0 0 8px;
+  font-size: var(--t-2xl);
+}
+
+.topbar-user {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--t-s);
+  white-space: nowrap;
+}
+
+.switcher {
+  position: relative;
+  flex: none;
+}
+
+.switcher-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 240px;
+  padding: 6px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-l);
+  background-color: var(--card);
+  box-shadow: var(--lift-l);
+}
+
+.switcher-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.switcher-panel .row {
+  font-size: var(--t-m);
+}
+
+.switcher-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--t-s);
+}
+
+.field input {
+  padding: 6px 8px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-m);
+  background-color: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.field .btn {
+  align-self: flex-start;
+}
+
+.field [role="alert"] {
+  margin: 0;
+  color: var(--blocked-ink);
+}
+
+/* The sign-in card: one way in under another, centred under the top bar. */
+[data-sign-in] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100% - 40px, 360px);
+  margin: 48px auto 0;
+  padding: 20px;
+}
+
+[data-sign-in] > h2 {
+  margin: 0;
+  font-size: var(--t-xl);
+}
+
+[data-sign-in] > p {
+  margin: 0;
+  font-size: var(--t-s);
+}
+
+[data-sign-in] > .btn {
+  justify-content: center;
+}
+
+[data-sign-in] > [role="alert"] {
+  color: var(--blocked-ink);
+}

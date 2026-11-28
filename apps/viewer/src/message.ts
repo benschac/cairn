@@ -2,6 +2,7 @@ import { Presence, PrdSectionId, SectionId, Session, Sha, TaskId, Trace } from "
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
+import { HostedMessage } from "./hosted/message.ts";
 import { Density, DiffStyle } from "./model.ts";
 import { DividerKey, Pane } from "./panes.ts";
 import { Node } from "./trace.ts";
@@ -15,6 +16,8 @@ export const Message = UiSchema.TaggedEnum({
   ClickedLink: { request: UrlRequest },
   /** An address was written to the history, or the page was sent to one. */
   CompletedNavigation: {},
+  /** What happened on a hosted screen. Only the hosted build's update reads one. */
+  Hosted: { message: HostedMessage },
   /** The code view's "Back to the plan" button. */
   ClickedBackToPlan: {},
   /** One of the diff style toggle's two buttons. */
@@ -158,3 +161,6 @@ export const Message = UiSchema.TaggedEnum({
   SettledLoadTrace: { result: Schema.Result(Schema.toType(Trace), Schema.String) },
 });
 export type Message = typeof Message.Type;
+
+/** A hosted screen's fact, as the viewer's Message that carries it. */
+export const hostedMessage = (message: HostedMessage): Message => Message.Hosted({ message });

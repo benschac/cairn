@@ -1,0 +1,505 @@
+import type { Me } from "@cairn/contract/hosted";
+import { Command, UiStruct } from "@effect/ui";
+import { Array, Effect, Match, Option, Result, Schema, String } from "effect";
+import { FetchHttpClient } from "effect/http";
+
+import { hostedMessage, type Message } from "../message.ts";
+import type { Model } from "../model.ts";
+import { LoadUrl, PushUrl, ReplaceUrl } from "../route.ts";
+import type { Return } from "../update.ts";
+import { UrlRequest, hrefOfUrl } from "../url.ts";
+import {
+  NOT_FOUND,
+  createWorkspace,
+  fetchIdentity,
+  rememberWorkspace,
+  requestMagicLink,
+  signInWithProvider,
+  type Refused,
+} from "./api.ts";
+import { HostedMessage } from "./message.ts";
+import {
+  Account,
+  Identity,
+  Provider,
+  SignInStatus,
+  Switcher,
+  WAYS,
+  type HostedModel,
+  type Way,
+} from "./model.ts";
+import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
+
+// COMMANDS
+
+/** Asks `GET /api/me` who is signed in. The hosted build's one load. */
+export const LoadMe = Command.make("LoadMe", { args: {} }, () =>
+  fetchIdentity().pipe(
+    Effect.result,
+    Effect.map((result) => hostedMessage(HostedMessage.SettledLoadMe({ result }))),
+    Effect.provide(FetchHttpClient.layer),
+  ),
+);
+
+/** Asks Better Auth where to send the person to sign in with a provider. */
+export const SignInWithProvider = Command.make(
+  "SignInWithProvider",
+  { args: { callbackURL: Schema.String, provider: Provider } },
+  ({ callbackURL, provider }) =>
+    signInWithProvider(provider, callbackURL).pipe(
+      Effect.result,
+      Effect.map((result) =>
+        hostedMessage(HostedMessage.SettledProviderSignIn({ provider, result })),
+      ),
+      Effect.provide(FetchHttpClient.layer),
+    ),
+);
+
+/** Asks Better Auth to email a sign-in link. */
+export const RequestMagicLink = Command.make(
+  "RequestMagicLink",
+  { args: { callbackURL: Schema.String, email: Schema.String } },
+  ({ callbackURL, email }) =>
+    requestMagicLink(email, callbackURL).pipe(
+      Effect.result,
+      Effect.map((result) => hostedMessage(HostedMessage.SettledMagicLink({ result }))),
+      Effect.provide(FetchHttpClient.layer),
+    ),
+);
+
+/** Asks `POST /api/workspaces` for a team workspace. */
+export const CreateWorkspace = Command.make(
+  "CreateWorkspace",
+  { args: { name: Schema.String } },
+  ({ name }) =>
+    createWorkspace(name).pipe(
+      Effect.result,
+      Effect.map((result) => hostedMessage(HostedMessage.SettledCreateWorkspace({ result }))),
+      Effect.provide(FetchHttpClient.layer),
+    ),
+);
+
+/** Keeps the workspace a person opened, for the redirect from `/`. */
+export const RememberWorkspace = Command.make(
+  "RememberWorkspace",
+  { args: { id: Schema.String } },
+  ({ id }) =>
+    rememberWorkspace(id).pipe(
+      Effect.as(hostedMessage(HostedMessage.CompletedRememberWorkspace())),
+    ),
+);
+
+// THE MODEL
+
+const withHosted = (model: Model, hosted: HostedModel): Model =>
+  UiStruct.evolve(model, { maybeHosted: () => Option.some(hosted) });
+
+const withAccount = (model: Model, hosted: HostedModel, account: Account): Model =>
+  withHosted(model, UiStruct.evolve(hosted, { account: () => account }));
+
+/**
+ * Runs `step` for an account in state `tag`; in any other state the Message is a late answer or a
+ * click on something no longer drawn, and the Model stays as it is.
+ */
+const inAccount = <Tag extends Account["_tag"]>(
+  model: Model,
+  hosted: HostedModel,
+  tag: Tag,
+  step: (account: (typeof Account.cases)[Tag]["Type"]) => Return,
+): Return => (Account.is(tag)(hosted.account) ? step(hosted.account) : { model });
+
+/** The screen's address, for the page a sign-in sends the person back to. */
+const callbackOf = (hosted: HostedModel): string =>
+  Option.match(hosted.maybeRoute, { onNone: () => "/", onSome: pathOfRoute });
+
+// THE ADDRESS
+
+/**
+ * The workspace `/` goes to for a signed-in person: the one they last opened, if they still belong
+ * to it, else their personal workspace, else the first they have.
+ */
+const homeOf = (me: Me, maybeLast: Option.Option<string>): Option.Option<string> =>
+  Option.orElse(
+    Option.filter(maybeLast, (id) => Array.some(me.workspaces, (workspace) => workspace.id === id)),
+    () =>
+      Option.map(
+        Option.orElse(
+          Array.findFirst(me.workspaces, (workspace) => workspace.kind === "personal"),
+          () => Array.head(me.workspaces),
+        ),
+        (workspace) => workspace.id,
+      ),
+  );
+
+/** How the browser's history records a route: a new entry, the current entry changed, or not at all. */
+type Write = "none" | "push" | "replace";
+
+const writeOf = (write: Write, path: string) =>
+  Match.value(write).pipe(
+    Match.when("push", () => [PushUrl.make({ path })]),
+    Match.when("replace", () => [ReplaceUrl.make({ path })]),
+    Match.when("none", () => []),
+    Match.exhaustive,
+  );
+
+/**
+ * Opens `wanted`, written to the history as `write` says. A signed-in person's `/` goes on to their
+ * home workspace, replacing itself, and the switcher shuts. A route the history already shows is
+ * not pushed again.
+ */
+const opened = (
+  model: Model,
+  hosted: HostedModel,
+  wanted: Option.Option<HostedRoute>,
+  write: Write,
+): Return => {
+  const redirect = Option.flatMap(
+    Option.liftPredicate(hosted.account, Account.guards.SignedIn),
+    ({ me }) =>
+      Option.filter(homeOf(me, hosted.maybeLast), () =>
+        Option.exists(wanted, HostedRoute.guards.Home),
+      ),
+  );
+  const route = Option.match(redirect, {
+    onNone: () => wanted,
+    onSome: (id) => Option.some(workspaceRoute(id)),
+  });
+  const isShown = Option.exists(hosted.maybeRoute, (current) =>
+    Option.exists(route, (next) => pathOfRoute(current) === pathOfRoute(next)),
+  );
+  const how: Write = Option.isSome(redirect) ? "replace" : isShown ? "none" : write;
+  const account = Account.guards.SignedIn(hosted.account)
+    ? Account.SignedIn({ me: hosted.account.me, switcher: Switcher.Closed() })
+    : hosted.account;
+  // The workspace a signed-in person opens is the one `/` goes back to, however they got there.
+  const remembered = Option.filter(
+    Option.flatMap(route, workspaceOf),
+    (id) =>
+      Account.guards.SignedIn(account) &&
+      Array.some(account.me.workspaces, (workspace) => workspace.id === id),
+  );
+  return {
+    commands: Array.appendAll(
+      Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
+      Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+    ),
+    model: withHosted(
+      model,
+      UiStruct.evolve(hosted, {
+        account: () => account,
+        maybeLast: (last) => Option.orElse(remembered, () => last),
+        maybeRoute: () => route,
+      }),
+    ),
+  };
+};
+
+/** Back or Forward moved the address: the screen it names, written nowhere. */
+const addressChanged = (
+  model: Model,
+  hosted: HostedModel,
+  maybeRoute: Option.Option<HostedRoute>,
+): Return => opened(model, hosted, maybeRoute, "none");
+
+/**
+ * A click on an anchor. An address the build has a screen for opens in place; any other, and any
+ * address elsewhere, goes where the browser would take it.
+ */
+const linkClicked = (model: Model, hosted: HostedModel, request: UrlRequest): Return =>
+  UrlRequest.match(request, {
+    External: ({ href }) => ({ commands: [LoadUrl.make({ href })], model }),
+    Internal: ({ url }) =>
+      Option.match(routeOfUrl(url), {
+        onNone: () => ({ commands: [LoadUrl.make({ href: hrefOfUrl(url) })], model }),
+        onSome: (route) => opened(model, hosted, Option.some(route), "push"),
+      }),
+  });
+
+/** Escape shuts the switcher, which nothing else on a hosted screen listens for. */
+const escapePressed = (model: Model, hosted: HostedModel): Return =>
+  inAccount(model, hosted, "SignedIn", ({ me, switcher }) => ({
+    model: Switcher.guards.Closed(switcher)
+      ? model
+      : withAccount(model, hosted, Account.SignedIn({ me, switcher: Switcher.Closed() })),
+  }));
+
+// SIGNING IN
+
+/**
+ * What a sign-in that sent the person back unsigned says. Better Auth reports `INVALID_TOKEN` for
+ * an email link that was used or has expired (it works once, for five minutes).
+ */
+const callbackNoticeOf = (error: string): string =>
+  error === "INVALID_TOKEN"
+    ? "That link did not work. An email link works once and expires after five minutes. Ask for a new one."
+    : `Signing in did not go through (${error}).`;
+
+/** What a refused sign-in leaves on the screen: a way the server does not have is taken off it. */
+const refusedWith = (model: Model, hosted: HostedModel, way: Way, refused: Refused): Return =>
+  inAccount(model, hosted, "SignedOut", ({ email, ways }) => ({
+    model: withAccount(
+      model,
+      hosted,
+      refused.status === NOT_FOUND
+        ? Account.SignedOut({
+            email,
+            status: SignInStatus.Refused({ message: `${WAYS[way].name} is not turned on here.` }),
+            ways: Array.filter(ways, (offered) => offered !== way),
+          })
+        : Account.SignedOut({
+            email,
+            status: SignInStatus.Refused({ message: refused.message }),
+            ways,
+          }),
+    ),
+  }));
+
+/** Starts a request the sign-in screen made: `step` asks for it once a way is offered and none is under way. */
+const signInAsked = (
+  model: Model,
+  hosted: HostedModel,
+  way: Way,
+  command: (callbackURL: string) => NonNullable<Return["commands"]>[number],
+): Return =>
+  inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
+    Array.contains(ways, way) && !SignInStatus.guards.Asking(status)
+      ? {
+          commands: [command(callbackOf(hosted))],
+          model: withAccount(
+            model,
+            hosted,
+            Account.SignedOut({ email, status: SignInStatus.Asking(), ways }),
+          ),
+        }
+      : { model },
+  );
+
+// THE SWITCHER
+
+/** The Model for a switcher in `switcher`; ignored unless the account is signed in. */
+const inSwitcher = (
+  model: Model,
+  hosted: HostedModel,
+  step: (me: Me, switcher: Switcher) => Return,
+): Return => inAccount(model, hosted, "SignedIn", ({ me, switcher }) => step(me, switcher));
+
+const switcherSet = (model: Model, hosted: HostedModel, me: Me, switcher: Switcher): Return => ({
+  model: withAccount(model, hosted, Account.SignedIn({ me, switcher })),
+});
+
+// THE MESSAGES
+
+const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Return =>
+  HostedMessage.match(fact, {
+    ChangedEmail: ({ email }) =>
+      inAccount(model, hosted, "SignedOut", ({ status, ways }) => ({
+        model: withAccount(
+          model,
+          hosted,
+          Account.SignedOut({
+            email,
+            status: SignInStatus.guards.Asking(status) ? status : SignInStatus.Idle(),
+            ways,
+          }),
+        ),
+      })),
+    ChangedWorkspaceName: ({ name }) =>
+      inSwitcher(model, hosted, (me, switcher) =>
+        Switcher.guards.Naming(switcher) && !switcher.isCreating
+          ? switcherSet(
+              model,
+              hosted,
+              me,
+              Switcher.Naming({ isCreating: false, maybeError: Option.none(), name }),
+            )
+          : { model },
+      ),
+    ClickedCancelNewWorkspace: () =>
+      inSwitcher(model, hosted, (me, switcher) =>
+        Switcher.guards.Naming(switcher) && !switcher.isCreating
+          ? switcherSet(model, hosted, me, Switcher.Listing())
+          : { model },
+      ),
+    ClickedNewTeamWorkspace: () =>
+      inSwitcher(model, hosted, (me, switcher) =>
+        Switcher.guards.Listing(switcher)
+          ? switcherSet(
+              model,
+              hosted,
+              me,
+              Switcher.Naming({ isCreating: false, maybeError: Option.none(), name: "" }),
+            )
+          : { model },
+      ),
+    ClickedSharedWithYou: () =>
+      inAccount(model, hosted, "SignedIn", () =>
+        opened(model, hosted, Option.some(HostedRoute.Shared()), "push"),
+      ),
+    ClickedSignInWith: ({ provider }) =>
+      signInAsked(model, hosted, provider, (callbackURL) =>
+        SignInWithProvider.make({ callbackURL, provider }),
+      ),
+    ClickedSwitcher: () =>
+      inSwitcher(model, hosted, (me, switcher) =>
+        switcherSet(
+          model,
+          hosted,
+          me,
+          Switcher.guards.Closed(switcher) ? Switcher.Listing() : Switcher.Closed(),
+        ),
+      ),
+    ClickedWorkspace: ({ id }) =>
+      inSwitcher(model, hosted, (me) =>
+        Array.some(me.workspaces, (workspace) => workspace.id === id)
+          ? opened(model, hosted, Option.some(workspaceRoute(id)), "push")
+          : { model },
+      ),
+    CompletedRememberWorkspace: () => ({ model }),
+    // The workspace is made whatever the switcher shows by then: a person who shut it, or chose
+    // another workspace, while the request was out still has it. The form only changes if it is
+    // the one that asked.
+    SettledCreateWorkspace: ({ result }) =>
+      inSwitcher(model, hosted, (me, switcher) => {
+        const maybeAsking = Option.filter(
+          Option.liftPredicate(switcher, Switcher.guards.Naming),
+          ({ isCreating }) => isCreating,
+        );
+        return Result.match(result, {
+          onFailure: (message) =>
+            Option.match(maybeAsking, {
+              onNone: () => ({ model }),
+              onSome: ({ name }) =>
+                switcherSet(
+                  model,
+                  hosted,
+                  me,
+                  Switcher.Naming({ isCreating: false, maybeError: Option.some(message), name }),
+                ),
+            }),
+          onSuccess: (workspace) =>
+            switcherSet(
+              model,
+              hosted,
+              UiStruct.evolve(me, { workspaces: Array.append(workspace) }),
+              Option.isSome(maybeAsking) ? Switcher.Listing() : switcher,
+            ),
+        });
+      }),
+    SettledLoadMe: ({ result }) =>
+      inAccount(model, hosted, "Checking", () =>
+        Result.match(result, {
+          onFailure: (error) => ({
+            model: withAccount(model, hosted, Account.Failed({ error })),
+          }),
+          onSuccess: (identity) =>
+            Identity.match(identity, {
+              SignedIn: ({ maybeLast, me }) =>
+                opened(
+                  model,
+                  UiStruct.evolve(hosted, {
+                    account: () => Account.SignedIn({ me, switcher: Switcher.Closed() }),
+                    maybeLast: () => maybeLast,
+                  }),
+                  hosted.maybeRoute,
+                  "none",
+                ),
+              // A sign-in that sent the person back unsigned says why in the address.
+              SignedOut: ({ ways }) => ({
+                model: withAccount(
+                  model,
+                  hosted,
+                  Account.SignedOut({
+                    email: "",
+                    status: Option.match(hosted.maybeCallbackError, {
+                      onNone: () => SignInStatus.Idle(),
+                      onSome: (error) => SignInStatus.Refused({ message: callbackNoticeOf(error) }),
+                    }),
+                    ways,
+                  }),
+                ),
+              }),
+            }),
+        }),
+      ),
+    SettledMagicLink: ({ result }) =>
+      inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
+        SignInStatus.guards.Asking(status)
+          ? Result.match(result, {
+              onFailure: (refused) => refusedWith(model, hosted, "email", refused),
+              onSuccess: () => ({
+                model: withAccount(
+                  model,
+                  hosted,
+                  Account.SignedOut({
+                    email,
+                    status: SignInStatus.Sent({ email: String.trim(email) }),
+                    ways,
+                  }),
+                ),
+              }),
+            })
+          : { model },
+      ),
+    SettledProviderSignIn: ({ provider, result }) =>
+      inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
+        SignInStatus.guards.Asking(status)
+          ? Result.match(result, {
+              onFailure: (refused) => refusedWith(model, hosted, provider, refused),
+              // The page leaves for the provider's. If the browser brings it back as it was, the
+              // person can ask again, so the way is not left waiting.
+              onSuccess: (href) => ({
+                commands: [LoadUrl.make({ href })],
+                model: withAccount(
+                  model,
+                  hosted,
+                  Account.SignedOut({ email, status: SignInStatus.Idle(), ways }),
+                ),
+              }),
+            })
+          : { model },
+      ),
+    SubmittedEmail: () =>
+      inAccount(model, hosted, "SignedOut", ({ email }) =>
+        String.isNonEmpty(String.trim(email))
+          ? signInAsked(model, hosted, "email", (callbackURL) =>
+              RequestMagicLink.make({ callbackURL, email: String.trim(email) }),
+            )
+          : { model },
+      ),
+    SubmittedWorkspaceName: () =>
+      inSwitcher(model, hosted, (me, switcher) =>
+        Switcher.guards.Naming(switcher) &&
+        !switcher.isCreating &&
+        String.isNonEmpty(String.trim(switcher.name))
+          ? {
+              commands: [CreateWorkspace.make({ name: String.trim(switcher.name) })],
+              model: withAccount(
+                model,
+                hosted,
+                Account.SignedIn({
+                  me,
+                  switcher: Switcher.Naming({
+                    isCreating: true,
+                    maybeError: Option.none(),
+                    name: switcher.name,
+                  }),
+                }),
+              ),
+            }
+          : { model },
+      ),
+  });
+
+/**
+ * What a Message does on the hosted build. The reader's Messages do nothing here: the hosted build
+ * has no plan to read until a document is open, so a stale one (a hover, a pin, a trace that
+ * settles) is ignored rather than drawn on a screen that has no reader.
+ */
+export const hostedUpdate = (model: Model, hosted: HostedModel, message: Message): Return =>
+  Match.value(message).pipe(
+    Match.tag("Hosted", ({ message: fact }) => factUpdated(model, hosted, fact)),
+    Match.tag("ChangedUrl", ({ url }) => addressChanged(model, hosted, routeOfUrl(url))),
+    Match.tag("ClickedLink", ({ request }) => linkClicked(model, hosted, request)),
+    Match.tag("PressedEscape", () => escapePressed(model, hosted)),
+    Match.orElse(() => ({ model })),
+  );

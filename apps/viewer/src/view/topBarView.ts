@@ -34,6 +34,15 @@ const cairnLogoView = () =>
       stoneView("3.4", "2.2", "1.5", "0.35"),
     );
 
+/** The logo and the name, which open every bar the viewer draws. */
+export const brandView = (h: Html.H<Message>) =>
+  h.span
+    .class("topbar-brand")
+    .children(
+      cairnLogoView(),
+      h.h1.attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" })).children("Cairn"),
+    );
+
 /**
  * The bar over the reader: the logo and name, the feature the trace plans, the search, the models
  * switch and who else is here.
@@ -44,14 +53,7 @@ export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, prese
     .attr("data-topbar", "")
     .attr("style", styleText({ position: "relative", "z-index": "10" }))
     .children(
-      h.span
-        .class("topbar-brand")
-        .children(
-          cairnLogoView(),
-          h.h1
-            .attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" }))
-            .children("Cairn"),
-        ),
+      brandView(h),
       h.span.attr("data-feature", "").children(trace.feature),
       searchView(h, trace, model.search),
       switchView(h, {
