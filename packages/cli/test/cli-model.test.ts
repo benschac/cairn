@@ -319,6 +319,21 @@ it.effect(
       });
       expect(Option.map(finishOf(nulled), (part) => part.metadata)).toEqual(Option.some({}));
 
+      // A field of the wrong kind, or a fractional count, is unknown and does not cost the answer.
+      const wrong = yield* stubbed("claude", {
+        stdout:
+          '{"result":"ok","ttft_ms":"unknown","total_cost_usd":0.25,"usage":{"input_tokens":1.5,"output_tokens":4}}',
+      });
+      const odd = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+        Effect.provide(modelIn(wrong, "claude")),
+      );
+      expect(odd.text).toBe("ok");
+      expect(odd.usage.outputTokens.total).toBe(4);
+      expect(odd.usage.inputTokens.uncached).toBeUndefined();
+      expect(Option.map(finishOf(odd), (part) => part.metadata)).toEqual(
+        Option.some({ cairn: { costUsd: 0.25 } }),
+      );
+
       const two = yield* stubbed("claude", {
         stdout: '{"result":"x","total_cost_usd":0.5,"modelUsage":{"a":{},"b":{}}}',
       });

@@ -209,37 +209,39 @@ const versionOf = Effect.fn("CliLanguageModel.version")(function* (
 const SchemaJson = Schema.fromJsonString(Schema.Unknown);
 
 /** Claude Code's `--output-format json` result: the fields this reads. */
-/** A telemetry field claude may leave out or print as `null`; either way it is unknown. */
-const maybe = <S extends Schema.Top>(schema: S) => Schema.optionalKey(Schema.NullOr(schema));
-
-/** A decoded telemetry field as `undefined` when it was left out or `null`. */
-const known = <A>(value: A | null | undefined) =>
-  Option.getOrUndefined(Option.fromNullishOr(value));
-
 const ClaudeResult = Schema.fromJsonString(
   Schema.Struct({
-    duration_api_ms: maybe(Schema.Finite),
-    duration_ms: maybe(Schema.Finite),
     is_error: Schema.optionalKey(Schema.Boolean),
-    modelUsage: maybe(Schema.Record(Schema.String, Schema.Unknown)),
     result: Schema.optionalKey(Schema.String),
     structured_output: Schema.optionalKey(Schema.Unknown),
-    total_cost_usd: maybe(Schema.Finite),
-    time_to_request_ms: maybe(Schema.Finite),
-    ttft_ms: maybe(Schema.Finite),
-    usage: maybe(
-      Schema.Struct({
-        cache_creation_input_tokens: maybe(Schema.Finite),
-        cache_read_input_tokens: maybe(Schema.Finite),
-        input_tokens: maybe(Schema.Finite),
-        output_tokens: maybe(Schema.Finite),
-        speed: maybe(Schema.String),
-        output_tokens_details: maybe(Schema.Struct({ thinking_tokens: maybe(Schema.Finite) })),
-      }),
-    ),
+    // The numbers below are telemetry, read one by one in `finishOf`: one that is missing, `null`
+    // or not what it should be is unknown, and never costs the answer.
+    duration_api_ms: Schema.optionalKey(Schema.Unknown),
+    duration_ms: Schema.optionalKey(Schema.Unknown),
+    modelUsage: Schema.optionalKey(Schema.Unknown),
+    time_to_request_ms: Schema.optionalKey(Schema.Unknown),
+    total_cost_usd: Schema.optionalKey(Schema.Unknown),
+    ttft_ms: Schema.optionalKey(Schema.Unknown),
+    usage: Schema.optionalKey(Schema.Unknown),
   }),
 );
 type ClaudeResult = typeof ClaudeResult.Type;
+
+const Fields = Schema.Record(Schema.String, Schema.Unknown);
+
+/** `value` read as `schema`, or `None` when it is missing, `null` or not that. */
+const readAs = <S extends Schema.Decoder<unknown>>(schema: S, value: unknown) =>
+  Schema.decodeUnknownOption(schema)(value);
+
+/** The field `key` of `value` read as `schema`, or `None`. */
+const fieldAs = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  value: Option.Option<Readonly<Record<string, unknown>>>,
+  key: string,
+) =>
+  Option.flatMap(value, (fields) =>
+    Option.flatMap(Record.get(fields, key), (v) => readAs(schema, v)),
+  );
 
 /** The finish part of a call that reported nothing: codex's, and claude's when it printed no usage. */
 const emptyFinish = {
@@ -250,36 +252,40 @@ const emptyFinish = {
 
 /**
  * The finish part for a claude reply: its token counts as `Response.Usage`, and its timings, cost,
- * speed and model under the metadata key `cairn`. A field claude did not print, or printed as
- * `null`, stays out, and a total with a missing part is unknown, not a subtotal.
+ * speed and model under the metadata key `cairn`. A field claude did not print, printed as `null`
+ * or printed as something else stays out, and a total with a part missing is unknown, not a subtotal.
  */
 const finishOf = (result: ClaudeResult) => {
-  const usage = Option.fromNullishOr(result.usage);
-  const count = (pick: (u: NonNullable<ClaudeResult["usage"]>) => number | null | undefined) =>
-    Option.flatMap(usage, (u) => Option.fromNullishOr(pick(u)));
-  const uncached = count((u) => u.input_tokens);
-  const cacheRead = count((u) => u.cache_read_input_tokens);
-  const cacheWrite = count((u) => u.cache_creation_input_tokens);
-  const models = Record.keys(Option.getOrElse(Option.fromNullishOr(result.modelUsage), () => ({})));
+  const usage = readAs(Fields, result.usage);
+  const count = (key: string) => fieldAs(Schema.Int, usage, key);
+  const uncached = count("input_tokens");
+  const cacheRead = count("cache_read_input_tokens");
+  const cacheWrite = count("cache_creation_input_tokens");
+  const models = Option.map(readAs(Fields, result.modelUsage), Record.keys);
   const cairn = Record.filter(
     {
-      apiMs: known(result.duration_api_ms),
-      costUsd: known(result.total_cost_usd),
-      durationMs: known(result.duration_ms),
-      firstTokenMs: known(result.ttft_ms),
+      apiMs: Option.getOrUndefined(readAs(Schema.Finite, result.duration_api_ms)),
+      costUsd: Option.getOrUndefined(readAs(Schema.Finite, result.total_cost_usd)),
+      durationMs: Option.getOrUndefined(readAs(Schema.Finite, result.duration_ms)),
+      firstTokenMs: Option.getOrUndefined(readAs(Schema.Finite, result.ttft_ms)),
       // The model that ran is the one key of `modelUsage`; none or several leave it out.
       model: Option.getOrUndefined(
-        Option.filter(Array.head(models), () => Array.length(models) === 1),
+        Option.flatMap(models, (keys) =>
+          Option.filter(Array.head(keys), () => Array.length(keys) === 1),
+        ),
       ),
-      requestMs: known(result.time_to_request_ms),
-      speed: Option.getOrUndefined(Option.flatMap(usage, (u) => Option.fromNullishOr(u.speed))),
+      requestMs: Option.getOrUndefined(readAs(Schema.Finite, result.time_to_request_ms)),
+      speed: Option.getOrUndefined(fieldAs(Schema.String, usage, "speed")),
     },
     Predicate.isNotUndefined,
+  );
+  const details = Option.flatMap(usage, (fields) =>
+    Option.flatMap(Record.get(fields, "output_tokens_details"), (v) => readAs(Fields, v)),
   );
   return {
     reason: "stop",
     type: "finish",
-    ...(Record.isEmptyRecord(cairn) ? {} : { metadata: { cairn } }),
+    metadata: Record.isEmptyRecord(cairn) ? undefined : { cairn },
     usage: {
       inputTokens: {
         cacheRead: Option.getOrUndefined(cacheRead),
@@ -290,8 +296,8 @@ const finishOf = (result: ClaudeResult) => {
         uncached: Option.getOrUndefined(uncached),
       },
       outputTokens: {
-        reasoning: Option.getOrUndefined(count((u) => u.output_tokens_details?.thinking_tokens)),
-        total: Option.getOrUndefined(count((u) => u.output_tokens)),
+        reasoning: Option.getOrUndefined(fieldAs(Schema.Int, details, "thinking_tokens")),
+        total: Option.getOrUndefined(count("output_tokens")),
       },
     },
   } as const;
