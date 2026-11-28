@@ -1,8 +1,11 @@
+import { createHash } from "node:crypto";
+
 import {
   Config as ConfigSchema,
   Judgments,
   Manifest,
   PrdSectionId,
+  Sha256Hex,
   Slug,
   SpecSectionId,
 } from "@cairn/contract";
@@ -195,6 +198,10 @@ const BASE_BRANCH = "main";
 const FALLBACK_FEATURE = Schema.decodeSync(Slug)("plan");
 
 const ManifestJson = Schema.fromJsonString(Manifest, { space: 2 });
+
+/** The SHA-256 of the PRD's bytes, as the plan records it in the manifest. */
+const prdHashOf = (prd: string) =>
+  Sha256Hex.make(createHash("sha256").update(prd, "utf8").digest("hex"));
 const JudgmentsText = Schema.fromJsonString(Judgments, { space: 2 });
 
 /** The planner fields `--source`, `--provider` and `--model` replace for one run. */
@@ -1650,7 +1657,14 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const inPart = Option.map(part, idsOfPart);
   const isLater = (finding: Finding) => Option.exists(inPart, (ids) => notPlannedYet(ids, finding));
   const reviewed = (ordered: Array.NonEmptyReadonlyArray<ManifestTask>): Reviewed => {
-    const drafted: Manifest = { baseBranch, feature, tasks: ordered, version: 1 };
+    // The hash is of the PRD text the planner was given, not a later read of the file.
+    const drafted: Manifest = {
+      baseBranch,
+      feature,
+      source: { prd: prdHashOf(prd) },
+      tasks: ordered,
+      version: 1,
+    };
     // Every manifest write draws the stack diagram again, so lint reads the spec as it will be written.
     const drawn = withStackDiagram(spec, drafted);
     const found = lint(prd, drawn, Option.some(drafted), config);

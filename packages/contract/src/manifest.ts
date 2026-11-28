@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 import { VariantSchema } from "effect/schema";
 
 import { KEBAB, PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
+import { Sha256Hex } from "./judgments.ts";
 import { SessionId, Sha } from "./trailers.ts";
 
 export const TaskStatus = Schema.Literals([
@@ -122,9 +123,15 @@ export type ManifestTask = typeof ManifestTask.Type;
 export const TaskDraft = Task.extract(TaskFields, "draft");
 export type TaskDraft = typeof TaskDraft.Type;
 
+/** The PRD a plan was made from (`spec.hosted-launch.plan-source`): the SHA-256 of `prd.md`'s bytes when `cairn plan` ran. */
+export const PlanSource = Schema.Struct({ prd: Sha256Hex });
+export type PlanSource = typeof PlanSource.Type;
+
 export const Manifest = Schema.Struct({
   baseBranch: Schema.NonEmptyString,
   feature: Slug,
+  /** Absent in a manifest planned before the hash was recorded. */
+  source: Schema.optionalKey(PlanSource),
   tasks: Schema.NonEmptyArray(ManifestTask),
   version: Schema.Literal(1),
 });

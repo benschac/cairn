@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@cairn/contract";
 import type { Judgment } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
@@ -631,6 +633,21 @@ it.effect("a second run does not call Planner.spec and plans from the edited fil
       const after = yield* text("spec.md");
       expect(String.startsWith(edited)(after)).toBe(true);
       expect(after).toContain("cairn:stacks");
+    }),
+  ),
+);
+
+it.effect("the manifest records the SHA-256 of prd.md as it stands after the run", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run, text } = yield* setup({ "prd.md": PRD });
+      yield* run({ answers: ["y", "y"] });
+      const prd = yield* text("prd.md");
+      const manifestText = yield* text("manifest.json");
+      const manifest = yield* decodeManifest(manifestText);
+      expect(manifest.source).toEqual({
+        prd: createHash("sha256").update(prd, "utf8").digest("hex"),
+      });
     }),
   ),
 );

@@ -4,6 +4,12 @@
   "properties": {
     "baseBranch": { "type": "string", "minLength": 1 },
     "feature": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "source": {
+      "type": "object",
+      "properties": { "prd": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+      "required": ["prd"],
+      "additionalProperties": true
+    },
     "tasks": {
       "type": "array",
       "prefixItems": [
