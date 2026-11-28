@@ -4,6 +4,8 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
+import type { PrdRoom } from "./src/room/room.ts";
+
 // Every deploy applies the migrations it has not applied yet, in the order of their numeric prefix.
 export const Database = Cloudflare.D1.Database("Database", { migrations: "./src/d1/migrations" });
 
@@ -26,6 +28,9 @@ export const Hosted = Cloudflare.Worker("Hosted", {
   env: {
     DB: Database,
     BLOBS: Blobs,
+    // One `PrdRoom` per document, addressed by `idFromName(documentId)`, each with its own SQLite
+    // (the class is exported by `src/worker.ts`).
+    ROOMS: Cloudflare.DurableObject<PrdRoom>("PrdRoom"),
     MAIL: Mail,
     // The site's domain: sign-in runs on it, and mail comes from a subdomain of it.
     CAIRN_DOMAIN: Config.String("CAIRN_DOMAIN"),

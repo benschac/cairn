@@ -21,6 +21,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/platform-browser | 4.1.6 | 17 | 95 | `apps/viewer/node_modules/@effect/platform-browser/dist` |
 | @effect/platform-node | 4.1.6 | 30 | 69 | `node_modules/@effect/platform-node/dist` |
 | @effect/sql-d1 | 4.1.6 | 1 | 8 | `apps/hosted/node_modules/@effect/sql-d1/dist` |
+| @effect/sql-sqlite-do | 4.1.6 | 2 | 10 | `apps/hosted/node_modules/@effect/sql-sqlite-do/dist` |
 | @effect/sql-sqlite-node | 4.1.6 | 2 | 11 | `packages/cli/node_modules/@effect/sql-sqlite-node/dist` |
 | @effect/ui | 0.0.0 | 48 | 858 | `apps/viewer/node_modules/@effect/ui/dist` |
 | @effect/ui-kit | 0.0.0 | 48 | 441 | `apps/viewer/node_modules/@effect/ui-kit/dist` |
@@ -610,6 +611,15 @@ Declarations: `apps/hosted/node_modules/@effect/sql-d1/dist/<module>.d.ts`. Guid
 | Module | Exports | Lines | Summary |
 | --- | ---: | ---: | --- |
 | @effect/sql-d1/D1Client | 8 | 125 | Cloudflare D1 client implementation for Effect SQL, backed by a Workers `D1Database` binding. |
+
+## @effect/sql-sqlite-do@4.1.6
+
+Declarations: `apps/hosted/node_modules/@effect/sql-sqlite-do/dist/<module>.d.ts`. Guides: `apps/hosted/node_modules/@effect/sql-sqlite-do/AGENTS.md`, `apps/hosted/node_modules/@effect/sql-sqlite-do/ai-docs`, `apps/hosted/node_modules/@effect/sql-sqlite-do/README.md`.
+
+| Module | Exports | Lines | Summary |
+| --- | ---: | ---: | --- |
+| @effect/sql-sqlite-do/SqliteClient | 8 | 107 | Connects Effect SQL to SQLite storage inside Cloudflare Durable Objects. |
+| @effect/sql-sqlite-do/SqliteMigrator | 2 | 60 | Runs database migrations for Durable Object SQLite storage that uses Effect SQL. |
 
 ## @effect/sql-sqlite-node@4.1.6
 

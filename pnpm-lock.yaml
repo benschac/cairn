@@ -90,6 +90,9 @@ importers:
       '@effect/sql-d1':
         specifier: 4.1.6
         version: 4.1.6(effect@4.1.6)
+      '@effect/sql-sqlite-do':
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6)
       alchemy:
         specifier: 2.0.0-beta.87
         version: 2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(effect@4.1.6)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))(ws@8.23.0)
@@ -674,6 +677,11 @@ packages:
 
   '@effect/sql-d1@4.1.6':
     resolution: {integrity: sha512-7nn84oHJNRYBHZN3hneKr2/Tpwh2UXfP5+Mg6x+MHZT7WkLVIW8/BY0U8XG33d1RmeuQ3U+wwV90g5tsi8JJYQ==}
+    peerDependencies:
+      effect: ^4.1.6
+
+  '@effect/sql-sqlite-do@4.1.6':
+    resolution: {integrity: sha512-nJ6UgXsKXb4ytcCzoSjei9nistYfVvKt+VmtBD/am8HCpDaZCUmEWFIKCl8f0jgDbJJgGr2KfSNdwXHbhnHPtA==}
     peerDependencies:
       effect: ^4.1.6
 
@@ -3174,6 +3182,10 @@ snapshots:
   '@effect/sql-d1@4.1.6(effect@4.1.6)':
     dependencies:
       '@cloudflare/workers-types': 5.20261125.1
+      effect: 4.1.6
+
+  '@effect/sql-sqlite-do@4.1.6(effect@4.1.6)':
+    dependencies:
       effect: 4.1.6
 
   '@effect/sql-sqlite-node@4.1.6(effect@4.1.6)':
