@@ -238,6 +238,95 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+/** What claude 2.1.332 printed for `claude -p --safe-mode --tools "" --output-format json`, saved from a real call. */
+const CLAUDE_ENVELOPE =
+  '{"duration_api_ms":871,"stop_reason":"end_turn","session_id":"ef0cd822-cfac-473a-9e74-50c921ade9d6","total_cost_usd":0.0065009,"usage":{"input_tokens":2,"cache_creation_input_tokens":1593,"cache_read_input_tokens":649,"output_tokens":6,"output_tokens_details":{"thinking_tokens":0},"server_tool_use":{"web_search_requests":0,"web_fetch_requests":0},"service_tier":"standard","cache_creation":{"ephemeral_1h_input_tokens":1593,"ephemeral_5m_input_tokens":0},"inference_geo":"global","iterations":[{"input_tokens":2,"output_tokens":6,"cache_read_input_tokens":649,"cache_creation_input_tokens":1593,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":1593},"type":"message"}],"speed":"standard","fallback_credit":null},"modelUsage":{"claude-sonnet-5-5":{"inputTokens":2,"outputTokens":6,"cacheReadInputTokens":649,"cacheCreationInputTokens":1593,"webSearchRequests":0,"costUSD":0.0065009,"contextWindow":1000000,"maxOutputTokens":128000,"thinkingTokens":0,"cacheCreationEphemeral5mInputTokens":0,"cacheCreationEphemeral1hInputTokens":1593,"canonicalModel":"claude-sonnet-5-5","provider":"firstParty","costBasis":"list"}},"permission_denials":[],"terminal_reason":"completed","fast_mode_state":"off","fast_mode_disabled_reason":"sdk_opt_in_required","subagent_stats":{"spawned":0,"requested":{"background":0,"foreground":0,"unset":0},"started_in_background":0,"max_depth":0,"spawned_by_subagents":0,"completed":0,"failed":0,"killed":{"parent":0,"user":0,"system":0},"refused":{"depth_limit":0,"concurrency_limit":0,"budget":0},"by_type":{}},"safety_stops":0,"is_error":false,"num_turns":1,"subtype":"success","api_error_status":null,"result":"Hello!","ttft_ms":909,"type":"result","duration_ms":923,"uuid":"ecd2d5b2-de95-4af3-b00a-7c246603b44f","ttft_stream_ms":908,"time_to_request_ms":57,"first_content_frame_ms":908,"queued_turn_count":0,"result_index":0,"credential_expires_at":"2026-12-13T03:53:12.271Z"}';
+
+/** The finish part of a response, with its `cairn` metadata. */
+const finishOf = (response: LanguageModel.GenerateTextResponse<{}>) =>
+  Array.findFirst(response.content, (part) => part.type === "finish");
+
+it.effect(
+  "a claude reply's usage, timings, cost and model come back as the finish part's usage and cairn metadata",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* stubbed("claude", { stdout: CLAUDE_ENVELOPE });
+      const response = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+        Effect.provide(modelIn(dir, "claude")),
+      );
+      expect(response.text).toBe("Hello!");
+      expect(response.finishReason).toBe("stop");
+      expect(response.usage.inputTokens).toEqual({
+        cacheRead: 649,
+        cacheWrite: 1593,
+        total: 2244,
+        uncached: 2,
+      });
+      expect(response.usage.outputTokens).toEqual({
+        reasoning: 0,
+        text: undefined,
+        total: 6,
+      });
+      const finish = finishOf(response);
+      expect(Option.map(finish, (part) => part.metadata)).toEqual(
+        Option.some({
+          cairn: {
+            apiMs: 871,
+            costUsd: 0.0065009,
+            durationMs: 923,
+            firstTokenMs: 909,
+            model: "claude-sonnet-5-5",
+            requestMs: 57,
+            speed: "standard",
+          },
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "a claude reply that prints only its result still answers, with empty usage, and two models leave the model out",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* stubbed("claude", { stdout: '{"is_error":false,"result":"plain"}' });
+      const response = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+        Effect.provide(modelIn(dir, "claude")),
+      );
+      expect(response.text).toBe("plain");
+      expect(response.usage.inputTokens).toEqual({
+        cacheRead: undefined,
+        cacheWrite: undefined,
+        total: undefined,
+        uncached: undefined,
+      });
+      expect(response.usage.outputTokens.total).toBeUndefined();
+      expect(Option.map(finishOf(response), (part) => part.metadata)).toEqual(Option.some({}));
+
+      const two = yield* stubbed("claude", {
+        stdout: '{"result":"x","total_cost_usd":0.5,"modelUsage":{"a":{},"b":{}}}',
+      });
+      const several = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+        Effect.provide(modelIn(two, "claude")),
+      );
+      expect(Option.map(finishOf(several), (part) => part.metadata)).toEqual(
+        Option.some({ cairn: { costUsd: 0.5 } }),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a codex call's response has empty usage and no cairn metadata", () =>
+  Effect.gen(function* () {
+    const dir = yield* stubbed("codex", { stdout: "words" });
+    const response = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+      Effect.provide(modelIn(dir, "codex")),
+    );
+    expect(response.text).toBe("words");
+    expect(response.usage.inputTokens.total).toBeUndefined();
+    expect(response.usage.outputTokens.total).toBeUndefined();
+    expect(Option.map(finishOf(response), (part) => part.metadata)).toEqual(Option.some({}));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
   "a failed run is an error that carries the CLI's stderr, and a flag it lacks names its version",
   () =>
