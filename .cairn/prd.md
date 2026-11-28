@@ -953,6 +953,29 @@ Code and conversation link both ways:
 
 prddd reads Claude Code session logs first. Other agents' logs come with their adapters.
 
+### Public code from GitHub {#prd.code-view.github}
+
+Where prddd runs without a checkout, it reads a public repository's code from GitHub. The first place is the demo at prdtrace.com: it shows prddd's own repository, which is public, with no room and no sign-in. A hosted room reading a connected public repository will use the same path (see `prd.v2-multiplayer-on-cloudflare.code-and-sessions`); the demo does not wait for rooms.
+
+- The site's Worker answers the same requests as the local server's patch routes, `api/commits/<sha>` and `api/diffs/<base>/<head>`, with the same patches, so the code view fetches code the same way under `prd serve` and on the site. The Worker fetches each patch from GitHub's REST API when it is asked for, so every pushed commit can be read as soon as it is on GitHub. The demo build no longer ships patches as static files.
+- A reader needs no GitHub App, GitHub account, sign-in or personal access token.
+- Requests to GitHub carry prddd's OAuth app client ID and client secret, server-side. The normal allowance is 5,000 requests per hour per OAuth app, shared by every reader. The secret is an Alchemy config binding the owner manages; it is not in the repo, and it never appears in a browser response or a log. The hosted service does not rely on unauthenticated requests, which GitHub allows only 60 an hour per IP.
+- A commit's patch never changes, so the Worker caches each patch by repository and commit IDs and asks GitHub only on a miss. Opening the same diff again costs no request.
+- Before it serves a patch, cached or fetched, the Worker checks that the repository is still public, and keeps that answer for at most five minutes. Once a repository is private, no new reader gets its code from the cache; the pane says the code is no longer public.
+- The Worker follows GitHub's rate-limit and retry headers. An exhausted limit shows a temporary unavailable state and when to retry, never an empty diff. These are GitHub's normal primary limits, not fixed guarantees; secondary limits still apply. See [GitHub's REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+- Diffs use the recorded base and head commit IDs, with the same task and commit boundaries as the local code view. A commit GitHub does not have, such as one rebased away before it was pushed, shows as missing. A truncated, oversized or unavailable patch is labelled; a partial diff is never shown as complete.
+- Each file and hunk links to the same lines on GitHub at the commit it shows. A task whose branch has a pull request links to it from the task detail and the code view. A commit that has not been pushed shows as not pushed, with no diff and no GitHub link.
+- Sessions are not read this way. The demo says it has no sessions.
+- GitHub is the only git host read this way.
+
+Done when:
+
+- Draft: On prdtrace.com, signed out, opening a task from prddd's own plan shows its diff fetched from GitHub, and opening the same diff again makes no new request to GitHub. {#prd.code-view.github#v1}
+- Draft: Clicking a hunk's GitHub link opens the same lines on github.com at the commit the diff shows. {#prd.code-view.github#v2}
+- Draft: When GitHub's rate limit is exhausted, the diff pane says the code is temporarily unavailable and when to retry, instead of showing an empty diff. {#prd.code-view.github#v3}
+- Draft: A commit that GitHub does not have shows as missing, and a patch GitHub truncated is labelled incomplete. {#prd.code-view.github#v4}
+- Draft: No response the browser receives and no log line holds the OAuth app's client secret. {#prd.code-view.github#v5}
+
 ## Terminal view {#prd.terminal}
 
 `prd watch` shows where the run stands without leaving the terminal. It is a second reader of the Trace the viewer reads, the one `prd status --json` prints, and holds no state of its own. This terminal view is read-only: it starts, stops and retries nothing, because the orchestrator runs the tasks and prddd does not. Closing it changes nothing about the run, and any number of terminals and browsers can watch the same repo at once.
@@ -1341,7 +1364,7 @@ A person signs in to the application and owns or joins workspaces. The room rece
 
 ### Code and sessions in the room {#prd.v2-multiplayer-on-cloudflare.code-and-sessions}
 
-A team wants to see what each person's agents did: the diff of a task and the session that wrote it. Some of the people looking have no checkout, no git and no GitHub seat, only a browser. The room shows them both and keeps a copy of neither. Code and sessions live in the team's own git remote, and the room holds the pointers to them.
+A team wants to see what each person's agents did: the diff of a task and the session that wrote it. Some of the people looking have no checkout, no git and no GitHub seat, only a browser. The room shows them both and keeps no copy of private code or of sessions. Code and sessions live in the team's own git remote, and the room holds the pointers to them.
 
 Where they live:
 
@@ -1355,19 +1378,15 @@ Where they live:
 How the viewer gets them depends on where it runs:
 
 - The local viewer, from `prd serve`, reads the checkout and `cairn.db` as in v1. It fetches a teammate's session from the remote with the machine's own git credentials.
-- The hosted viewer has no checkout to read. For a public GitHub repository, the room's Worker fetches diffs directly from GitHub's REST API without requiring an App installation, a GitHub sign-in or a personal access token from the reader. prddd's document and code/session permissions still apply; anonymous PRD reading alone does not grant transcript access. Publicly available shared sessions use the same fetching path only when authorized for that audience.
+- The hosted viewer has no checkout to read. For a public GitHub repository, the room's Worker reads code as `prd.code-view.github` describes, without requiring an App installation, a GitHub sign-in or a personal access token from the reader. prddd's document and code/session permissions still apply; anonymous PRD reading alone does not grant transcript access. Publicly available shared sessions use the same fetching path only when authorized for that audience.
 - Public API requests are authenticated server-side by default. When a person has signed in with GitHub and prddd has a valid OAuth access token, the Worker uses that token: the normal REST allowance is 5,000 requests per hour per user, shared with other requests made on that user's behalf. Signing in alone does not raise the limit; the API request must carry the token.
-- For people signed in through Google or email, anonymous readers authorized for the public material, or anyone without a usable GitHub user token, the Worker fetches public data using prddd's OAuth app client ID and client secret. The normal allowance is 5,000 requests per hour per OAuth app, shared across these users. This requires no GitHub App installation and grants no private repository access. OAuth app secrets and user access tokens stay server-side and never appear in browser responses or logs.
+- For people signed in through Google or email, anonymous readers authorized for the public material, or anyone without a usable GitHub user token, the Worker uses prddd's OAuth app credentials, as `prd.code-view.github` describes. This grants no private repository access. User access tokens, like the OAuth app secret, stay server-side and never appear in browser responses or logs.
 - For a private repository, showing code is optional. The team installs a GitHub App on its personal account or organisation and grants access to selected repositories, with read-only Contents permission and GitHub's required Metadata permission. Connecting one of those repositories to a room explicitly enables its code access; signing in with GitHub alone does not grant it.
 - The Worker uses short-lived installation access tokens scoped to the connected repository. The App's private key and tokens never reach the browser. It passes fetched code and sessions to the browser and writes them to no storage and no log.
 - When a person opens a private diff or session without the required installation or repository access, the pane explains what is missing and offers to install the App or update its repository selection. A person who cannot install it on the organisation is sent to GitHub's request to an owner; prddd shows access as pending until GitHub grants it.
 - The App's webhooks tell the room when access changes: an installation created, deleted, suspended or unsuspended, repositories added to or removed from its selection, and an owner granting a request. The Worker checks each delivery's signature with the App's webhook secret and refuses one that does not match. A webhook only changes what the room shows about access. Every read still asks GitHub with a fresh installation token, so a late or lost delivery never grants access that GitHub has taken away.
-- Both paths respect GitHub's rate limits and retry guidance. An exhausted limit shows a temporary unavailable state and when to retry, rather than an empty diff or an installation requirement. Unauthenticated REST requests, if used as a fallback for public data, have only 60 requests per hour per originating IP; the hosted service does not depend on that allowance for normal use. These are GitHub's normal primary limits, not fixed guarantees: Enterprise allowances can differ, secondary limits still apply, and the Worker follows the response rate-limit and retry headers. See [GitHub's REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
-- Diffs use the recorded base and head commit IDs, with the same task and commit boundaries as the local code view. A missing commit or a truncated, oversized or unavailable patch is labelled explicitly; a partial diff is never presented as complete.
-- Each file and hunk in a diff links to the same lines on GitHub at the commit it shows, so a reader can follow the code to where it lives. A task whose branch has a pull request links to it from the task detail and the code view. GitHub decides who can open a link into a private repository. A commit that has not been pushed has no GitHub link.
-- The public demo at prdtrace.com has no room and no sign-in. It shows prddd's own repository, which is public, through the same server-side path: the site's Worker fetches each diff from GitHub with prddd's OAuth app credentials, and the code view shows it with its GitHub links. This path does not wait for rooms.
+- Private reads follow the same rules as public ones in `prd.code-view.github`: GitHub's rate limits and retry headers, with an exhausted limit shown as temporarily unavailable rather than as an empty diff or an installation requirement; the recorded base and head commits, with a missing commit or an incomplete patch labelled; and links to GitHub for each file, hunk and pull request. GitHub decides who can open a link into a private repository. Enterprise allowances can differ. A private patch is never cached.
 - The PRD, the spec, statuses, notes and presence need no App.
-- A commit that has not been pushed shows as not pushed, with no diff.
 
 Who sees them:
 
@@ -1378,7 +1397,7 @@ Who sees them:
 What prddd can read:
 
 - PRDs, specs, revisions, notes, statuses and events are stored in the room, and attachments or large snapshots may be in R2, so the hosted service can read that content at rest. D1 holds account, workspace, access and billing metadata. Code and session logs remain excluded from those stores. Cloudflare encrypts stored data at rest, and a team on the hosted service is offered a data processing agreement.
-- Code and sessions pass through the room's Worker on the way to the browser, so the hosted room could read them in passing. It keeps neither. Disconnecting a private repository, removing it from the installation, or uninstalling or suspending the App stops subsequent private code and session reads. Content already delivered to a browser cannot be taken back. Public repositories remain readable through the public API.
+- Code and sessions pass through the room's Worker on the way to the browser, so the hosted room could read them in passing. It keeps no private code and no session; public patches are cached as `prd.code-view.github` describes. Disconnecting a private repository, removing it from the installation, or uninstalling or suspending the App stops subsequent private code and session reads. Content already delivered to a browser cannot be taken back. Public repositories remain readable through the public API.
 - A team that accepts neither runs the room in its own Cloudflare account with `alchemy deploy`, with a GitHub App it registered itself. prddd's hosted service then never sees the repo.
 - The App's ID and private key are Alchemy config bindings, like the OAuth client secrets. None is in the repo.
 - GitHub is the only git host the hosted viewer reads at first.
@@ -1399,8 +1418,6 @@ Done when:
 - A public repository becoming private stops unauthenticated code access and offers the private-repository connection flow without exposing previously fetched code to new readers.
 - A rate-limited request or an incomplete GitHub patch shows its specific limitation and never appears as a complete, empty diff.
 - After `prd session unshare` on a shared session, a teammate's viewer and the room both show it as not shared, and the command says to rotate any secret the log held.
-- Draft: On prdtrace.com, with no sign-in, opening a task from prddd's own plan shows its diff fetched from GitHub.
-- Draft: Clicking a hunk's GitHub link opens the same lines on github.com at the commit the diff shows.
 - Draft: After the App is uninstalled in GitHub's settings, the room shows the repository as disconnected without anyone opening a diff, and a new private diff request is refused with a way to reconnect.
 
 ### Multiplayer acceptance criteria {#prd.v2-multiplayer-on-cloudflare.multiplayer-acceptance-criteria}
