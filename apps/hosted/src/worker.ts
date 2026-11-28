@@ -25,6 +25,9 @@ const memoMap = Layer.makeMemoMapUnsafe();
 const web = HttpRouter.toWebHandler(Routes.pipe(Layer.provide(services)), { memoMap });
 const runtime = ManagedRuntime.make(services, { memoMap });
 
+// The Durable Object class the Worker hosts: `alchemy.run.ts` binds it as `ROOMS`.
+export { PrdRoom } from "./room/room.ts";
+
 /** What the cron trigger runs every minute. The retry of failed room calls joins it (spec.hosted-launch.room). */
 const tick = Effect.void;
 

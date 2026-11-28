@@ -15,6 +15,7 @@ export default defineConfig(async () => ({
         compatibilityFlags: ["nodejs_compat"],
         d1Databases: ["DB"],
         r2Buckets: ["BLOBS"],
+        durableObjects: { ROOMS: { className: "PrdRoom", useSQLite: true } },
         bindings: {
           MIGRATIONS: await readD1Migrations("./src/d1/migrations"),
           CAIRN_DOMAIN: "hosted.test",
