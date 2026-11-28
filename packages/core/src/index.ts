@@ -108,6 +108,7 @@ export {
   type UnknownPartIds,
   type UnknownPartReason,
 } from "./part.ts";
+export { Action, Decision, Facts, Level, decide, denialOf } from "./policy.ts";
 export {
   indexOf,
   type IndexTask,
