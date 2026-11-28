@@ -107,6 +107,7 @@ import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { effortFor, livePlannerModels } from "../models.ts";
 import { Planner, PlannerError } from "../planner.ts";
+import { breakdownLines, breakdownOf } from "../print-run.ts";
 import { changeLines, flagsOf, reportLines, targetName } from "../print-judgments.ts";
 import { stackLines, totalsLine } from "../print-stack.ts";
 import { refineWith } from "../refine.ts";
@@ -339,7 +340,9 @@ const reply = Effect.fn("plan.reply")(function* (question: string, yes: boolean)
   }
   const terminal = yield* Terminal.Terminal;
   yield* terminal.display(`${question} `);
+  // The time the person takes to answer is the run's waiting time, not its model or local time.
   const answer = yield* terminal.readLine.pipe(
+    RunLog.waited(question),
     Effect.catchTag("QuitError", () => Effect.succeed("")),
   );
   return String.toLowerCase(String.trim(answer));
@@ -2010,6 +2013,27 @@ const dryRun = Effect.fn("plan.dryRun")(function* (options: PlanOptions) {
   );
 });
 
+/** Prints the run's breakdown to stderr, and the folder it was written to. A run with no log prints nothing. */
+const printBreakdown = (log: Option.Option<{ readonly directory: string }>) =>
+  Effect.flatMap(RunLog.entries, (entries) =>
+    Array.isReadonlyArrayNonEmpty(entries)
+      ? Effect.forEach(
+          Array.appendAll(
+            breakdownLines(breakdownOf(entries)),
+            Option.match(
+              Option.filter(log, ({ directory }) => String.isNonEmpty(directory)),
+              {
+                onNone: () => [],
+                onSome: ({ directory }) => [`Run folder: ${directory}`],
+              },
+            ),
+          ),
+          (line) => Console.error(line),
+          { discard: true },
+        )
+      : Effect.void,
+  );
+
 /** What an error says: its message, or the `reason` of a tagged error that has no message. */
 const messageOf = (error: unknown) =>
   Option.firstSomeOf([
@@ -2087,7 +2111,7 @@ export const recorded = <A, E, R>(
             kind: "end",
             seconds: Duration.toSeconds(DateTime.distance(at, ended)),
           }),
-        ),
+        ).pipe(Effect.andThen(printBreakdown(log))),
       ),
     );
   });

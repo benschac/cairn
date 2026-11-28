@@ -21,6 +21,7 @@ import {
   DateTime,
   Duration,
   Effect,
+  Exit,
   FileSystem,
   Function,
   HashMap,
@@ -30,6 +31,7 @@ import {
   Path,
   Predicate,
   Record,
+  Ref,
   Result,
   Schedule,
   Schema,
@@ -40,6 +42,7 @@ import { AiError, Decision, DecisionModel } from "effect/ai";
 
 import { MainCheckout } from "./main-checkout.ts";
 import { judgingAvailable, liveDecisionModel } from "./models.ts";
+import { RunLog } from "./run-log.ts";
 import { loadSpecIndex } from "./workspace.ts";
 
 /**
@@ -388,18 +391,53 @@ export class Judge extends Context.Service<
       Effect.gen(function* () {
         const decisionModel = yield* DecisionModel.DecisionModel;
 
-        const retried = <A, R>(call: Effect.Effect<A, AiError.AiError, R>) =>
-          call.pipe(
-            Effect.retry({
-              schedule: providerDelay,
-              times: RATE_LIMIT_RETRIES,
-              while: isRateLimit,
-            }),
-            Effect.provideService(DecisionModel.DecisionModel, decisionModel),
-          );
+        /**
+         * Runs a `DecisionModel` request with its rate-limit retries, and records a `call` entry
+         * for each try (`spec.planning.telemetry.breakdown`): the gateway reports no tokens or cost
+         * to Cairn, so those are left out.
+         */
+        const retried = <A, R>(target: string, call: Effect.Effect<A, AiError.AiError, R>) =>
+          Effect.gen(function* () {
+            const tries = yield* Ref.make(0);
+            const attempt = Effect.gen(function* () {
+              const number = yield* Ref.updateAndGet(tries, (count) => count + 1);
+              const seq = yield* RunLog.next;
+              const startedAt = yield* DateTime.now;
+              const entry = {
+                attempt: number,
+                call: "judge",
+                kind: "call",
+                model: config.judge.model,
+                seq,
+                startedAt,
+                target,
+              } as const;
+              // One finalizer sees every way a request can end: an answer, an `AiError`, a defect
+              // or an interrupt, and the retry policy still sees the original exit.
+              return yield* call.pipe(
+                Effect.onExit((exit) =>
+                  Effect.flatMap(DateTime.now, (ended) =>
+                    RunLog.record({
+                      ...entry,
+                      outcome: Exit.isSuccess(exit) ? "ok" : "failed",
+                      seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
+                    }),
+                  ),
+                ),
+              );
+            });
+            return yield* attempt.pipe(
+              Effect.retry({
+                schedule: providerDelay,
+                times: RATE_LIMIT_RETRIES,
+                while: isRateLimit,
+              }),
+              Effect.provideService(DecisionModel.DecisionModel, decisionModel),
+            );
+          });
 
         const asked = (request: Request) =>
-          retried(request.ask).pipe(
+          retried(nameOf(request.target), request.ask).pipe(
             Effect.mapError(
               (error) => new JudgeError({ reason: error.message, target: request.target }),
             ),
@@ -444,7 +482,7 @@ export class Judge extends Context.Service<
           return yield* Effect.forEach(
             inputs,
             ({ input, label }) =>
-              retried(DecisionModel.decideSettled(definition, { input })).pipe(
+              retried(label, DecisionModel.decideSettled(definition, { input })).pipe(
                 Effect.map(({ outcomes }) => outcomes),
                 Effect.mapError(
                   (error) =>

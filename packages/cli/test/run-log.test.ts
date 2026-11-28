@@ -153,3 +153,23 @@ it.effect("RunLog.folder keeps the run in memory when the folder cannot be made"
     expect(Array.length(entries)).toBe(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect("a wait records how long the read took, answer or end of input alike", () =>
+  Effect.gen(function* () {
+    yield* RunLog.waited("Write it?\nSecond line")(TestClock.adjust("7 seconds"));
+    yield* Effect.flip(
+      RunLog.waited("Again?")(
+        TestClock.adjust("2 seconds").pipe(Effect.andThen(Effect.fail("quit"))),
+      ),
+    );
+    const entries = yield* RunLog.entries;
+    expect(
+      Array.filterMap(entries, (entry) =>
+        entry.kind === "wait" ? Result.succeed([entry.question, entry.seconds]) : Result.failVoid,
+      ),
+    ).toEqual([
+      ["Write it?", 7],
+      ["Again?", 2],
+    ]);
+  }).pipe(Effect.provide(RunLog.memory)),
+);

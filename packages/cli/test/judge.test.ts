@@ -44,6 +44,7 @@ import { AiError, Decision, DecisionModel } from "effect/ai";
 import { TestClock } from "effect/testing";
 
 import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";
+import { RunLog } from "../src/run-log.ts";
 
 /**
  * Nothing here reads a key or touches the network. The decision model is `DecisionModel.make`
@@ -958,4 +959,78 @@ it.effect("ask sends no more than four requests at once", () =>
     const asked = yield* seenCount;
     expect([most, asked]).toEqual([4, 9]);
   }).pipe(Effect.provide(judging({ takes: Duration.seconds(1) }))),
+);
+
+/** The `judge` calls the run has recorded: each one's target, attempt and outcome. */
+const judgeCalls = Effect.map(
+  RunLog.entries,
+  Array.filterMap((entry) =>
+    entry.kind === "call" && entry.call === "judge"
+      ? Result.succeed([entry.target, entry.attempt, entry.outcome] as const)
+      : Result.failVoid,
+  ),
+);
+
+it.effect("each request of judge and ask is recorded as a judge call with its target", () =>
+  Effect.gen(function* () {
+    const judge = yield* Judge;
+    yield* judge.judge(stackOnly, none);
+    yield* judge.ask(Numbered, [
+      { input: { n: 1 }, label: "prd.cli.doctor" },
+      { input: { n: 2 }, label: "prd.cli.lint" },
+    ]);
+    const calls = yield* judgeCalls;
+    expect(calls).toEqual([
+      ["the stack", 1, "ok"],
+      ["prd.cli.doctor", 1, "ok"],
+      ["prd.cli.lint", 1, "ok"],
+    ]);
+    const entries = yield* RunLog.entries;
+    expect(Array.map(entries, (entry) => (entry.kind === "call" ? entry.seq : 0))).toEqual([
+      1, 2, 3,
+    ]);
+  }).pipe(Effect.provide(Layer.merge(judging({ probability: tenths }), RunLog.memory))),
+);
+
+it.effect("a rate-limit retry is recorded as attempt 2, after a failed attempt 1", () =>
+  Effect.gen(function* () {
+    const judge = yield* Judge;
+    const fiber = yield* Effect.forkChild(judge.ask(Numbered, labelled([7])));
+    yield* TestClock.adjust(Duration.seconds(30));
+    yield* Fiber.join(fiber);
+    const calls = yield* judgeCalls;
+    expect(Array.map(calls, ([, attempt, outcome]) => [attempt, outcome])).toEqual([
+      [1, "failed"],
+      [2, "ok"],
+    ]);
+  }).pipe(
+    Effect.provide(
+      Layer.merge(
+        judging({ failures: [rateLimited(Duration.seconds(30))], probability: tenths }),
+        RunLog.memory,
+      ),
+    ),
+  ),
+);
+
+it.effect(
+  "a judge call names the configured judge model, and one that is interrupted is still recorded",
+  () =>
+    Effect.gen(function* () {
+      const judge = yield* Judge;
+      const fiber = yield* Effect.forkChild(judge.ask(Numbered, labelled([7])));
+      yield* Effect.yieldNow;
+      yield* Fiber.interrupt(fiber);
+      const entries = yield* RunLog.entries;
+      const calls = Array.filterMap(entries, (entry) =>
+        entry.kind === "call"
+          ? Result.succeed([entry.call, entry.outcome, entry.model])
+          : Result.failVoid,
+      );
+      expect(calls).toEqual([["judge", "failed", defaults.judge.model]]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(judging({ probability: tenths, takes: Duration.seconds(10) }), RunLog.memory),
+      ),
+    ),
 );

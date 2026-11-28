@@ -83,8 +83,8 @@ export const CallEntry = Schema.Struct({
   costUsd: Schema.optional(Seconds),
   speed: Schema.optional(Schema.String),
   outcome: CallOutcome,
-  promptChars: Count,
-  replyChars: Count,
+  promptChars: Schema.optional(Count),
+  replyChars: Schema.optional(Count),
 });
 
 export type CallEntry = typeof CallEntry.Type;
@@ -212,6 +212,26 @@ export class RunLog extends Context.Service<RunLog, RunLogShape>()("@cairn/cli/R
               seconds: Duration.toSeconds(DateTime.distance(startedAt, end)),
               startedAt,
               step: name,
+            }),
+          ),
+        ),
+      );
+
+  /**
+   * Runs `read`, the person's answer to `question`, and records a `wait` entry with how long it
+   * took, the answer or the end of input alike. The entry names the question's first line.
+   */
+  static readonly waited =
+    (question: string) =>
+    <A, E, R>(read: Effect.Effect<A, E, R>) =>
+      Effect.flatMap(DateTime.now, (startedAt) =>
+        Effect.onExit(read, () =>
+          Effect.flatMap(DateTime.now, (answered) =>
+            RunLog.record({
+              kind: "wait",
+              question: Option.getOrElse(Array.head(String.split(question, "\n")), () => question),
+              seconds: Duration.toSeconds(DateTime.distance(startedAt, answered)),
+              startedAt,
             }),
           ),
         ),

@@ -39,6 +39,8 @@ import { inputsOf } from "@cairn/core";
 
 import { Git } from "../src/git.ts";
 import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";
+import { breakdownOf } from "../src/print-run.ts";
+import { RunLog } from "../src/run-log.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
 import { targetName } from "../src/print-judgments.ts";
@@ -726,5 +728,42 @@ it.effect("the judgments of the spec step survive the tasks step in judgments.js
       // A section judged in the first run is kept once, not once per run.
       expect(askedOf(second.judgments)).toEqual(Array.dedupe(askedOf(second.judgments)));
     }),
+  ),
+);
+
+it.effect(
+  "a run that answers both questions records two wait entries, shown on the waiting row and in no step's model time",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { run } = yield* setup({ "prd.md": PRD });
+        const { result } = yield* run({ answers: ["y", "y"] });
+        expect(Result.isSuccess(result)).toBe(true);
+        const entries = yield* RunLog.entries;
+        const waits = Array.filterMap(entries, (entry) =>
+          entry.kind === "wait" ? Result.succeed(entry.question) : Result.failVoid,
+        );
+        expect(waits).toEqual([DRAFT_QUESTION, WRITE_QUESTION]);
+        const rows = breakdownOf(entries);
+        const waiting = Array.findFirst(rows, (row) => row.name === "waiting");
+        expect(Option.map(waiting, (row) => row.calls)).toEqual(Option.some(0));
+        const waitedFor = Array.reduce(entries, 0, (sum, entry) =>
+          entry.kind === "wait" ? sum + entry.seconds : sum,
+        );
+        expect(Option.map(waiting, (row) => row.wall)).toEqual(Option.some(waitedFor));
+        // The planner is scripted, so no step made a model call to spend time in.
+        expect(Array.every(rows, (row) => row.model === 0)).toBe(true);
+      }).pipe(Effect.provide(RunLog.memory)),
+    ),
+);
+
+it.effect("--yes asks nothing and records no wait", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run } = yield* setup({ "prd.md": PRD });
+      yield* run({ options: { yes: true } });
+      const entries = yield* RunLog.entries;
+      expect(Array.some(entries, (entry) => entry.kind === "wait")).toBe(false);
+    }).pipe(Effect.provide(RunLog.memory)),
   ),
 );

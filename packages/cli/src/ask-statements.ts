@@ -32,6 +32,7 @@ import { TerminalCapabilities } from "effect/cli";
 
 import { Judge } from "./judge.ts";
 import { Planner } from "./planner.ts";
+import { RunLog } from "./run-log.ts";
 
 /** What `cairn plan` asks about each draft statement. */
 export const DRAFT_QUESTION = "Is this what you meant? [a]ccept, [r]ewrite, [d]elete, [s]kip:";
@@ -592,7 +593,7 @@ export const askStatements = Effect.fn("askStatements")(function* <E, R>(
   /** The next line the person types: none at the end of input. */
   const line = (question: string) =>
     terminal.display(`${question} `).pipe(
-      Effect.andThen(terminal.readLine),
+      Effect.andThen(terminal.readLine.pipe(RunLog.waited(question))),
       Effect.map((typed) => Option.some(String.trim(typed))),
       Effect.catchTag("QuitError", () => Effect.succeed(Option.none<string>())),
     );

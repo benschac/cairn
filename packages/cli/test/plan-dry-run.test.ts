@@ -279,3 +279,53 @@ it.effect(
       }).pipe(Effect.provide(RunLog.memory)),
     ),
 );
+
+it.effect(
+  "a run prints its breakdown and its folder to stderr when it ends, and a failed run does too",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(root, ".cairn"));
+        yield* fs.writeFileString(path.join(root, ".cairn", "prd.md"), PRD);
+        const options = { dryRun: true, respec: false, spec: false, yes: false };
+        const services = Layer.mergeAll(
+          scriptedTerminal([], () => Effect.void),
+          Layer.succeed(
+            Planner,
+            stubPlanner({
+              spec: () =>
+                Effect.fail(new PlannerError({ call: "spec", reason: "the model is down" })),
+            }),
+          ),
+          MainCheckout.fixed(root),
+          Git.memory(),
+          ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
+        );
+        yield* Effect.result(
+          recorded(options, defaultConfig, plan(options)).pipe(
+            Effect.provide(Layer.merge(services, RunLog.folder(root))),
+          ),
+        );
+        const lines = yield* TestConsole.errorLines;
+        const text = Array.filter(lines, Predicate.isString);
+        expect(
+          Array.some(
+            text,
+            (line) => String.startsWith("step")(line) && String.includes("model")(line),
+          ),
+        ).toBe(true);
+        expect(Array.some(text, (line) => String.startsWith("total")(line))).toBe(true);
+        const folder = Array.findFirst(text, String.startsWith("Run folder: "));
+        expect(Option.isSome(folder)).toBe(true);
+        const where = Option.getOrElse(
+          Option.map(folder, String.replace("Run folder: ", "")),
+          () => "",
+        );
+        const written = yield* fs.readFileString(path.join(where, "run.jsonl"));
+        expect(String.includes('"kind":"end"')(written)).toBe(true);
+      }),
+    ),
+);

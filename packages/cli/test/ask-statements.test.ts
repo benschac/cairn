@@ -33,6 +33,7 @@ import { Judge } from "../src/judge.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
+import { RunLog } from "../src/run-log.ts";
 import { Recorder } from "./fixtures/recorder.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
@@ -767,5 +768,19 @@ it.effect("a list item's drafts stay in its one nested Done when list when one i
       );
       expect(prd).not.toContain(NAMED);
     }),
+  ),
+);
+
+it.effect("each answer to a draft statement is recorded as a wait", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run } = yield* setup(PRD);
+      yield* run({ answers: ["s", "s"], drafts: TWO });
+      const entries = yield* RunLog.entries;
+      const waits = Array.filterMap(entries, (entry) =>
+        entry.kind === "wait" ? Result.succeed(entry.question) : Result.failVoid,
+      );
+      expect(waits).toEqual([DRAFT_QUESTION, DRAFT_QUESTION]);
+    }).pipe(Effect.provide(RunLog.memory)),
   ),
 );
