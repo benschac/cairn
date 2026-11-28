@@ -38,6 +38,7 @@ import {
   HttpServerResponse,
 } from "effect/http";
 
+import { kindsOfOrganization, personalWorkspaceOf, usersWithId } from "./d1/queries.ts";
 import { HostedEnv } from "./env.ts";
 import { Mailer, type Mail } from "./mailer.ts";
 
@@ -200,11 +201,8 @@ export const createWorkspace = Effect.fn("createWorkspace")(function* (input: {
 
 /** Whether `owner` has a personal workspace. */
 const hasPersonalWorkspace = Effect.fn("hasPersonalWorkspace")(function* (owner: UserId) {
-  const sql = yield* D1Client.D1Client;
-  const existing = yield* sql<{ readonly id: string }>`
-    select w.id from workspaces w join member m on m.organizationId = w.organization_id
-    where m.userId = ${owner} and w.kind = 'personal' limit 1`;
-  return Array.isReadonlyArrayNonEmpty(existing);
+  const existing = yield* personalWorkspaceOf(owner);
+  return Option.isSome(existing);
 });
 
 /**
@@ -233,17 +231,13 @@ export const ensurePersonalWorkspace = Effect.fn("ensurePersonalWorkspace")(func
 export const ensurePersonalWorkspaceOf = Effect.fn("ensurePersonalWorkspaceOf")(function* (
   userId: string,
 ) {
-  const sql = yield* D1Client.D1Client;
-  const users = yield* sql<{ readonly id: string; readonly name: string; readonly email: string }>`
-    select id, name, email from user where id = ${userId}`;
+  const users = yield* usersWithId(userId);
   yield* Effect.forEach(users, ensurePersonalWorkspace, { discard: true });
 });
 
 /** Whether an organization is a personal workspace, which has one member and invites no one. */
 const isPersonal = Effect.fn("isPersonal")(function* (organizationId: string) {
-  const sql = yield* D1Client.D1Client;
-  const rows = yield* sql<{ readonly kind: string }>`
-    select kind from workspaces where organization_id = ${organizationId}`;
+  const rows = yield* kindsOfOrganization(organizationId);
   return Array.some(rows, (row) => row.kind === "personal");
 });
 

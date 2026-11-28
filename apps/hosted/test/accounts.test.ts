@@ -1,4 +1,5 @@
 import {
+  DocumentId,
   InvalidInput,
   Me,
   MyWorkspace,
@@ -29,6 +30,7 @@ import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { vi } from "vitest";
 
+import { grantsOf, membershipsOf } from "../src/d1/queries.ts";
 import {
   AccountSettings,
   authOptions,
@@ -610,6 +612,63 @@ layer(services)("accounts and workspaces", (it) => {
         ),
       ).toEqual([["email"], ["email", "github"]]);
       expect(Array.map([noSecrets, unknown], Result.isFailure)).toEqual([true, true]);
+    }),
+  );
+
+  it.effect("a row outside its schema fails the read instead of being returned", () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const sql = yield* SqlClient.SqlClient;
+      const at = "2026-11-28T00:00:00.000Z";
+      /** A user and the workspace they are a member of, with the kind, role and access given as stored. */
+      const seed = Effect.fn("seed")(function* (kind: string, role: string) {
+        const user = randomId("u");
+        const org = randomId("org");
+        const workspace = randomId("w");
+        yield* sql`insert into user (id, name, email, emailVerified, createdAt, updatedAt) values (${user}, 'Seed', ${address("seed")}, 1, ${at}, ${at})`;
+        yield* sql`insert into organization (id, name, slug, createdAt) values (${org}, 'Seed', ${org}, ${at})`;
+        yield* sql`insert into member (id, organizationId, userId, role, createdAt) values (${randomId("mem")}, ${org}, ${user}, ${role}, ${at})`;
+        yield* sql`insert into workspaces (id, organization_id, kind, name, created_at) values (${workspace}, ${org}, ${kind}, 'Seed', ${at})`;
+        return { user: UserId.make(user), workspace };
+      });
+
+      const valid = yield* seed("team", "admin");
+      const listed = yield* membershipsOf(valid.user);
+      expect(Array.map(listed, ({ id, kind, role }) => [id, kind, role])).toEqual([
+        [valid.workspace, "team", "admin"],
+      ]);
+
+      const unknownKind = yield* seed("shared", "owner");
+      const unknownKindRead = yield* Effect.result(membershipsOf(unknownKind.user));
+      expect(Result.isFailure(unknownKindRead)).toBe(true);
+      const unknownRole = yield* seed("team", "viewer");
+      const unknownRoleRead = yield* Effect.result(membershipsOf(unknownRole.user));
+      expect(Result.isFailure(unknownRoleRead)).toBe(true);
+
+      // A grant whose access is not one of the four.
+      const documentId = DocumentId.make(randomId("doc"));
+      yield* sql`insert into documents (id, workspace_id, title, visibility, member_access, current_prd, created_by, created_at, updated_at) values (${documentId}, ${valid.workspace}, 'Doc', 'private', 'edit', '', ${valid.user}, ${at}, ${at})`;
+      const outsider = UserId.make(randomId("u"));
+      yield* sql`insert into document_grants (document_id, user_id, access, granted_by, at) values (${documentId}, ${outsider}, 'read', ${valid.user}, ${at})`;
+      const granted = yield* grantsOf(outsider);
+      expect(Array.map(granted, ({ access }) => access)).toEqual(["read"]);
+      const stranger = UserId.make(randomId("u"));
+      yield* sql`insert into document_grants (document_id, user_id, access, granted_by, at) values (${documentId}, ${stranger}, 'own', ${valid.user}, ${at})`;
+      const refused = yield* Effect.result(grantsOf(stranger));
+      expect(Result.isFailure(refused)).toBe(true);
+    }),
+  );
+
+  it.effect("/api/me is a 500, not a workspace, when a stored row is outside its schema", () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const cookie = yield* signIn(address("bad"));
+      const before = yield* me(cookie);
+      expect(Array.length(before.body.workspaces)).toBe(1);
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update workspaces set kind = 'shared' where id = ${before.body.workspaces[0]?.id}`;
+      const after = yield* send("/api/me", { headers: { cookie } });
+      expect(after.status).toBe(500);
     }),
   );
 
