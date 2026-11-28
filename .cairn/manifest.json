@@ -6813,6 +6813,111 @@
       "commits": [],
       "sessions": [],
       "category": "feature"
+    },
+    {
+      "id": "t263",
+      "title": "Read what each claude call used from its JSON reply",
+      "prdSections": ["prd.planning.telemetry"],
+      "specSections": ["spec.planning.telemetry.cli-usage"],
+      "files": ["packages/cli/src/cli-model.ts", "packages/cli/test/cli-model.test.ts"],
+      "branch": "cairn-mvp/263-read-what-each-claude-call-used",
+      "parent": null,
+      "dependsOn": [],
+      "worktree": "wt-75",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t264",
+      "title": "Write each run's calls to .cairn/runs",
+      "prdSections": ["prd.planning.telemetry"],
+      "specSections": ["spec.planning.telemetry.run-folder"],
+      "files": [
+        "packages/cli/src/run-log.ts",
+        "packages/cli/src/planner.ts",
+        "packages/cli/src/spec-index.ts",
+        "packages/cli/src/commands/plan.ts",
+        ".gitignore",
+        "packages/cli/test/run-log.test.ts",
+        "packages/cli/test/planner.test.ts",
+        "packages/cli/test/plan-dry-run.test.ts"
+      ],
+      "branch": "cairn-mvp/264-write-each-runs-calls-to-cairn-runs",
+      "parent": "t263",
+      "dependsOn": ["t263"],
+      "worktree": "wt-75",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t265",
+      "title": "Record waits and judge calls, and print a run's breakdown",
+      "prdSections": ["prd.planning.telemetry"],
+      "specSections": ["spec.planning.telemetry.breakdown"],
+      "files": [
+        "packages/cli/src/print-run.ts",
+        "packages/cli/src/judge.ts",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/test/print-run.test.ts",
+        "packages/cli/test/judge.test.ts",
+        "packages/cli/test/plan.test.ts"
+      ],
+      "branch": "cairn-mvp/265-record-waits-and-print-a-runs-breakdown",
+      "parent": "t264",
+      "dependsOn": ["t264"],
+      "worktree": "wt-75",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t266",
+      "title": "Export a run's spans over OpenTelemetry",
+      "prdSections": ["prd.planning.telemetry"],
+      "specSections": ["spec.planning.telemetry.otlp"],
+      "files": [
+        "packages/cli/src/observability.ts",
+        "packages/cli/src/main.ts",
+        "packages/cli/src/planner.ts",
+        "packages/cli/test/observability.test.ts"
+      ],
+      "branch": "cairn-mvp/266-export-a-runs-spans-over-opentelemetry",
+      "parent": "t265",
+      "dependsOn": ["t265"],
+      "worktree": "wt-75",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
     }
   ]
 }

@@ -327,6 +327,25 @@ A PRD holds more than one feature, and a person usually wants one of them built 
 - Stale sections and tasks are reported across the whole plan, as on any run. The questions about done-when statements, and the spec sections planning again writes again, stay inside the part.
 - An ID that no heading or list item in `prd.md` has is refused before anything is planned, and the refusal names it.
 
+### Measuring a run {#prd.planning.telemetry}
+
+A person tuning `cairn plan` needs to know where a run's time and money went, read from the run itself rather than guessed. Every run records what it did, a dry run included.
+
+- Each model call records the step that made it, the section or target it was about, the model and effort it ran with, when it started and how long it took, how long the model took to send its first token, how much of the call was the provider's own time, its tokens (uncached input, cache read, cache write, output, and the thinking within the output), its cost as the provider reports it, and whether it succeeded, failed or was sent back. A number the provider does not report is unknown, never zero.
+- Each index call also says why the section was read: it is new, it was edited since it was last read, or Cairn wrote it in this run.
+- Judge calls are recorded the same way, with the target they judged.
+- Time spent waiting for the person at a question is recorded apart from model time, so a run's length can be read without the person's reading time in it.
+- A run writes its record to `.cairn/runs/`, one folder per run with one line per event, and saves each call's prompt and reply beside it. The folder is not committed: it holds the PRD and spec text and stays on the machine. A saved prompt can be sent again with other settings to compare them without planning again.
+- When a run ends, whether it succeeded, failed or was a dry run, it prints a breakdown: for each step the number of calls, its wall time, the time spent in model calls, the local time, the tokens and the cost; then the time spent waiting for the person and the total.
+- When an OpenTelemetry endpoint is configured, the run's spans are exported to it as well, so a run can be read as a timeline. No span holds prompt or reply text.
+
+Done when:
+
+- Draft: After `cairn plan --dry-run`, `.cairn/runs/` holds a new run with one line for each model call, each naming its step, model, effort, seconds, time to first token, tokens and cost, with the call's prompt and reply saved beside it. {#prd.planning.telemetry#v1}
+- Draft: A run's breakdown shows the time spent waiting at each question apart from the model time of each step. {#prd.planning.telemetry#v2}
+- Draft: A call whose provider reports no cost records its cost as unknown, and the breakdown marks its cost total as partial. {#prd.planning.telemetry#v3}
+- Draft: With an OpenTelemetry endpoint set, each model call of a run is exported as a span under the span of its step, and no span holds prompt text. {#prd.planning.telemetry#v4}
+
 ## Done when {#prd.done-when}
 
 A person and an agent can read the same PRD section and picture different things. A test does not settle that, because the agent writes the test from its own picture. What settles it is a sentence both can read, saying what a person would see when the section works, agreed before anything is built. Cairn calls that a done-when statement. It drafts the ones the PRD lacks, asks the person whether each is what they meant, and carries them to the spec's tests, the tasks and the agents that build them.

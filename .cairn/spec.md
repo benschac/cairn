@@ -1696,6 +1696,13 @@ flowchart BT
     direction BT
     t262["t262 · 262-count-review-findings-per-verified-task<br/>Count review findings per verified task<br/>wt-74"]
   end
+  subgraph s142["Stack 142 · planning"]
+    direction BT
+    t263["t263 · 263-read-what-each-claude-call-used<br/>Read what each claude call used from its JSON reply<br/>wt-75"]
+    t264["t264 · 264-write-each-runs-calls-to-cairn-runs<br/>Write each run's calls to .cairn/runs<br/>wt-75"]
+    t265["t265 · 265-record-waits-and-print-a-runs-breakdown<br/>Record waits and judge calls, and print a run's breakdown<br/>wt-75"]
+    t266["t266 · 266-export-a-runs-spans-over-opentelemetry<br/>Export a run's spans over OpenTelemetry<br/>wt-75"]
+  end
   main --> t1
   main --> t2
   t1 --> t3
@@ -2163,8 +2170,12 @@ flowchart BT
   t259 -.-> t261
   t149 -.-> t262
   t259 -.-> t262
+  main --> t263
+  t263 --> t264
+  t264 --> t265
+  t265 --> t266
   class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262 sonnet
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
   class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95
@@ -2664,6 +2675,82 @@ Tests, in `plan-part.test.ts`, with the scripted `Planner` and `Judge` in a temp
 - `cairn plan prd.nope` exits 1 naming `prd.nope`, and leaves `.cairn/` byte for byte unchanged. So does `cairn plan spec.x`.
 - A draft statement under `prd.a` is not asked about in a `prd.b` run.
 - A stale section outside the part is still reported.
+
+### Run telemetry {#spec.planning.telemetry}
+
+- Implements: `prd.planning.telemetry`
+- Depends on: `spec.planning.planner-service`, `spec.models`, `spec.planning.cairn-plan`
+
+Every `cairn plan` run, a dry run included, records what each model call cost in time, tokens and money, and how long the person took at each question. Four pieces build it: the CLI model reports what a call used, a `RunLog` service writes the run's folder, the run records judge calls and the person's waits and prints a breakdown, and its spans go to an OpenTelemetry endpoint when one is set. The records live in `packages/cli`; nothing in `contract` or `core` changes, because no other package reads them.
+
+#### Usage from the agent CLI {#spec.planning.telemetry.cli-usage}
+
+- Implements: `prd.planning.telemetry`
+- Files: `packages/cli/src/cli-model.ts`, `packages/cli/test/cli-model.test.ts`
+
+`claude -p --output-format json` already prints what a call used beside `result`, and `ClaudeResult` drops it. On claude 2.1.332 the fields are `usage.input_tokens`, `usage.cache_read_input_tokens`, `usage.cache_creation_input_tokens`, `usage.output_tokens`, `usage.output_tokens_details.thinking_tokens`, `total_cost_usd`, `duration_ms`, `duration_api_ms`, `ttft_ms`, `time_to_request_ms`, `speed` and `modelUsage`, an object keyed by the model that ran. `ClaudeResult` reads each of them as optional, so a CLI that stops printing one still answers.
+
+- `generateText` returns a `finish` part after the text part, as a provider layer does: reason `"stop"` and a `Response.Usage` whose `inputTokens` has `uncached`, `cacheRead`, `cacheWrite` and `total` (their sum) and whose `outputTokens` has `total` and `reasoning`, the thinking tokens. A count claude did not print stays `undefined`.
+- The rest goes in the finish part's metadata under the key `cairn`: `costUsd`, `durationMs`, `apiMs`, `firstTokenMs` (`ttft_ms`), `requestMs` (`time_to_request_ms`), `speed`, and `model`, the one key of `modelUsage`, left out when it has none or several.
+- `codex exec` prints no usage, so a codex call's finish part has empty usage and no `cairn` metadata. Reading codex's `--json` events is later work.
+
+Tests, with the stub CLIs: a claude stub that prints the 2.1.332 envelope gives a response whose `usage` holds each count and whose finish metadata holds each timing, the cost and the model; a claude stub that prints only `result` still answers, with empty usage; a codex stub's response has empty usage.
+
+#### The run folder {#spec.planning.telemetry.run-folder}
+
+- Implements: `prd.planning.telemetry`
+- Files: `packages/cli/src/run-log.ts`, `packages/cli/src/planner.ts`, `packages/cli/src/spec-index.ts`, `packages/cli/src/commands/plan.ts`, `.gitignore`, `packages/cli/test/run-log.test.ts`, `packages/cli/test/planner.test.ts`, `packages/cli/test/plan-dry-run.test.ts`
+- Depends on: `spec.planning.telemetry.cli-usage`
+
+`RunLog` is a `Context.Service` in `run-log.ts` with three operations: `record(entry)` appends a `RunEntry`, `saved(seq, call, prompt, reply)` keeps a call's prompt and reply, and `entries` returns what the run has recorded so far.
+
+- `RunLog.folder(root)` is the live layer. Built, it makes `.cairn/runs/<run>/` under `root`, where `<run>` is the start time in UTC as `YYYYMMDD-HHmmss` and four random hex digits, and appends each entry to `run.jsonl` there as one line of JSON as it is recorded. A call's prompt and reply go in `calls/<seq>-<call>.prompt.txt` and `calls/<seq>-<call>.reply.txt`.
+- `RunLog.memory` keeps the entries in a `Ref` and writes nothing. When no layer is provided, `RunLog` is a `Context.Reference` whose default records nothing, so every other command and the existing tests need no change.
+- `planCommand` provides `RunLog.folder` around `plan`, built from the main checkout's root. A dry run gives `plan` an in-memory `.cairn/`, but the layer took the real `FileSystem` when it was built, so a dry run's folder is still written to disk.
+- `.gitignore` lists `.cairn/runs/`.
+
+`RunEntry` is a `Schema.Union` of structs tagged by `kind`. Every number in an entry is optional: an unknown is left out, never written as 0.
+
+| `kind`  | Fields                                                                                                                                                                                                                                                                                             |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start` | `run`, `at`, `argv`, `part`, `dryRun`, the planner's `source`, `cli` or `provider`, `model`, `small`, and the effort of each call that has one                                                                                                                                                     |
+| `step`  | `step` (`map`, `statements`, `spec`, `index`, `tasks` or `judge`), `startedAt`, `seconds`                                                                                                                                                                                                          |
+| `call`  | `seq`, `call` (a planner call or `judge`), `target`, `reason`, `attempt`, `model`, `effort`, `startedAt`, `seconds`, `apiSeconds`, `firstTokenSeconds`, `requestSeconds`, `uncached`, `cacheRead`, `cacheWrite`, `output`, `reasoning`, `costUsd`, `speed`, `outcome`, `promptChars`, `replyChars` |
+| `wait`  | `question`, `startedAt`, `seconds` (see `spec.planning.telemetry.breakdown`)                                                                                                                                                                                                                       |
+| `end`   | `at`, `seconds`, `outcome` (`ok`, `failed` or `interrupted`), and the error's message when it failed                                                                                                                                                                                               |
+
+- `Planner`'s `timed` records a `call` entry for each model call and saves its prompt and reply. It reads the counts from `response.usage` and the timings and cost from the `cairn` finish metadata. An API provider's response has usage but no `cairn` metadata, so its cost and timings are unknown. `model` is `modelNameFor(config, call)` and `effort` is `effortFor(config, call)`; `seconds` is the wall time Cairn measured. The log line `timed` writes gains the token counts and the cost.
+- `outcome` is `ok`, `failed` for a call that did not answer, or `refused` for a reply that did not decode and was sent back. The turn that follows it is its own entry with `attempt` 2.
+- `target` is the section ID of an `index` call and is left out for the other planner calls. `reason` is the `index` call's: `new` for a section with no entry in `spec.json`, `edited` for one in `changed`, `written` for one in `written`. `IndexTarget` gains the reason, which `specIndexOf` fills.
+- `plan.ts` runs each step inside `RunLog.step(name)`, which records a `step` entry with the step's wall time when it ends. `planCommand` records `start` first and `end` on exit, through `Effect.onExit`, so a run that fails or is interrupted still ends its file.
+
+Tests: a property that every `RunEntry` decodes from the JSON line it encodes to; with `RunLog.memory` and the scripted planner, a dry run records one `call` entry for each scripted call in `seq` order, each `index` call with its target and reason; a scripted reply that does not decode records a `refused` entry and then one with `attempt` 2; `RunLog.folder` in a temporary directory writes a `run.jsonl` whose lines decode, and each call's prompt and reply files; a run whose planner fails records an `end` entry with `failed` and the message.
+
+#### Waits, judging and the breakdown {#spec.planning.telemetry.breakdown}
+
+- Implements: `prd.planning.telemetry`
+- Files: `packages/cli/src/print-run.ts`, `packages/cli/src/judge.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/test/print-run.test.ts`, `packages/cli/test/judge.test.ts`, `packages/cli/test/plan.test.ts`
+- Depends on: `spec.planning.telemetry.run-folder`
+
+- `reply` in `plan.ts` times the read of the person's answer and records a `wait` entry with the question's first line. `--yes` asks nothing and records none.
+- `Judge`'s `retried` records a `call` entry for each `DecisionModel` request: `call` `judge`, the target's name or the input's label as `target`, the wall seconds, the `outcome`, and `attempt` counting its rate-limit retries. The gateway reports no tokens or cost to Cairn, so those are unknown.
+- `breakdownOf(entries)` in `print-run.ts` is a pure function that returns one row per step, in the order the steps ran, then a `waiting` row and a `total` row. A row has `calls`, `wall` (the step's seconds), `model` (the time covered by at least one of its calls, so concurrent index calls are not counted twice), `local` (the wall time covered by none of its calls and no wait), the summed token counts and the summed cost. A sum with an unknown in it is partial, and the row says how many calls were unknown. `total` is the `end` entry's seconds.
+- `cairn plan` prints the breakdown as a table to stderr when the run ends, ok or not, followed by the run folder's path. A dry run prints it after its totals line.
+
+Tests: properties of `breakdownOf` over generated entries: `model` and `local` never exceed `wall`; a step's calls are counted once each; a cost sum is partial exactly when one of its calls has no `costUsd`. With the scripted terminal, a run that answers both questions records two `wait` entries, and its breakdown shows them on the `waiting` row and in no step's `model`. A scripted judge's requests are recorded as `judge` calls with their targets, and a rate-limit retry as `attempt` 2.
+
+#### OpenTelemetry export {#spec.planning.telemetry.otlp}
+
+- Implements: `prd.planning.telemetry`
+- Files: `packages/cli/src/observability.ts`, `packages/cli/src/main.ts`, `packages/cli/src/planner.ts`, `packages/cli/test/observability.test.ts`
+- Depends on: `spec.planning.telemetry.run-folder`
+
+- `observability.ts` exports `otlpLayer`, built from `Config`. When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, it is `OtlpTracer.layer` with the URL `<endpoint>/v1/traces`, the resource `serviceName` `cairn` and the CLI's version, and the headers `OTEL_EXPORTER_OTLP_HEADERS` gives as comma-separated `key=value` pairs, over `OtlpSerialization.layerJson` and `FetchHttpClient.layer`. Unset, it is `Layer.empty`, so no request is made. `main.ts` provides it around every command.
+- The spans are the ones Effect already makes: each `Effect.fn` (`plan.specStep`, `Planner.index`, `Judge.ask` and the rest) and the `LanguageModel` spans of `effect/ai`, with their `gen_ai.*` attributes. `timed` annotates the current span with the numbers of its `call` entry as `cairn.*` attributes: the call, target, reason, attempt, tokens, cost and timings.
+- No span attribute holds prompt or reply text, and no event does.
+- An endpoint that cannot be reached does not fail the command.
+
+Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: each model call's span is a descendant of its step's span and carries its `cairn.*` attributes; no attribute value of any span contains a line of the scripted prompts or replies; with `OTEL_EXPORTER_OTLP_HEADERS` set to `a=1,b=2`, the layer's headers are those two; with no endpoint, `otlpLayer` adds no tracer.
 
 ## Lint {#spec.lint}
 
