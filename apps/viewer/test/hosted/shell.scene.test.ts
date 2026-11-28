@@ -1,4 +1,5 @@
 import { TaskId } from "@cairn/contract";
+import { WaysIn } from "@cairn/contract/hosted";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { Array, Effect, Option, Result, Schema, String } from "effect";
@@ -28,6 +29,7 @@ import {
   ACME,
   PERSONAL,
   answering,
+  answeringEach,
   decodeWorkspace,
   inHostedBuild,
   meOf,
@@ -233,6 +235,8 @@ it.effect('"Shared with you" lists what was shared, and the switcher opens it', 
 
 const offered = Schema.Array(Way);
 
+const encodeWays = Schema.encodeSync(Schema.fromJsonString(WaysIn));
+
 it.effect.prop("a signed-out person sees only the ways in that are on", [offered], ([listed]) =>
   inHostedBuild(
     Effect.gen(function* () {
@@ -436,19 +440,66 @@ it.effect.prop(
     ),
 );
 
-it.effect("a 401 from /api/me is a person who has not signed in, not an error", () =>
+const signedOutReply = {
+  body: '{"code":"unauthenticated","message":"Sign in first."}',
+  status: 401,
+};
+
+it.effect.prop(
+  "a 401 from /api/me is a person who has not signed in, and the screen offers the ways the server reported",
+  [offered],
+  ([listed]) =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const ways = Array.dedupe(listed);
+        yield* answeringEach({
+          "/api/me": signedOutReply,
+          "/api/sign-in-ways": { body: encodeWays({ ways }), status: 200 },
+        });
+        const loaded = yield* Effect.result(
+          fetchIdentity().pipe(Effect.provide(FetchHttpClient.layer)),
+        );
+        expect(loaded).toEqual(Result.succeed(Identity.SignedOut({ ways })));
+        const s = yield* HtmlScene.make(Viewer, viewerProps);
+        s.resolve(LoadMe, settledLoad(loaded));
+        s.expect(data("sign-in")).toExist();
+        s.expect(byRole("alert")).toBeAbsent();
+        Array.forEach(KNOWN_WAYS, (way) =>
+          Array.contains(ways, way)
+            ? s.expect(data("way", way)).toExist()
+            : s.expect(data("way", way)).toBeAbsent(),
+        );
+        s.expect(byRole("button")).toHaveCount(Array.length(ways));
+      }),
+    ),
+);
+
+it.effect("ways that cannot be loaded fail the load, and the screen offers none", () =>
   inHostedBuild(
-    Effect.gen(function* () {
-      yield* answering('{"code":"unauthenticated","message":"Sign in first."}', 401);
-      const loaded = yield* Effect.result(
-        fetchIdentity().pipe(Effect.provide(FetchHttpClient.layer)),
-      );
-      expect(loaded).toEqual(Result.succeed(Identity.SignedOut({ ways: KNOWN_WAYS })));
-      const s = yield* HtmlScene.make(Viewer, viewerProps);
-      s.resolve(LoadMe, settledLoad(loaded));
-      s.expect(data("sign-in")).toExist();
-      s.expect(byRole("alert")).toBeAbsent();
-    }),
+    Effect.forEach(
+      [
+        { body: "nope", status: 500 },
+        { body: "{}", status: 200 },
+        { body: '{"ways":["github","twitter"]}', status: 200 },
+      ],
+      (reply) =>
+        Effect.gen(function* () {
+          yield* answeringEach({ "/api/me": signedOutReply, "/api/sign-in-ways": reply });
+          const loaded = yield* Effect.result(
+            fetchIdentity().pipe(Effect.provide(FetchHttpClient.layer)),
+          );
+          expect(loaded).toEqual(
+            Result.fail(
+              expect.stringMatching(/^The workspace did not load: (?!The workspace did not load)/u),
+            ),
+          );
+          const s = yield* HtmlScene.make(Viewer, viewerProps);
+          s.resolve(LoadMe, settledLoad(loaded));
+          s.expect(byRole("alert")).toExist();
+          s.expect(data("sign-in")).toBeAbsent();
+          s.expect(byRole("button")).toHaveCount(0);
+        }),
+    ),
   ),
 );
 

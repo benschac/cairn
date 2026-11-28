@@ -67,9 +67,25 @@ export const NewWorkspace = Schema.Struct({
 });
 export type NewWorkspace = typeof NewWorkspace.Type;
 
+/**
+ * A way in. Each one an operator turns on in `CAIRN_AUTH` needs its own secrets. The order here is
+ * the order the sign-in screen lists them in, and the order `GET /api/sign-in-ways` answers in.
+ */
+export const Way = Schema.Literals(["github", "google", "email"]);
+export type Way = typeof Way.Type;
+
+/** What `GET /api/sign-in-ways` returns: the ways the operator turned on, in the order of `Way`. */
+export const WaysIn = Schema.Struct({ ways: Schema.Array(Way) });
+export type WaysIn = typeof WaysIn.Type;
+
 export class MeApi extends HttpApiGroup.make("me")
   .add(HttpApiEndpoint.get("me", "/api/me", { success: Me }))
   .middleware(Authentication) {}
+
+/** Open to a person who has not signed in: the sign-in screen asks which ways in are on. */
+export class SignInApi extends HttpApiGroup.make("signIn").add(
+  HttpApiEndpoint.get("ways", "/api/sign-in-ways", { success: WaysIn }),
+) {}
 
 export class WorkspacesApi extends HttpApiGroup.make("workspaces")
   .add(
@@ -99,6 +115,7 @@ export class EntitlementsApi extends HttpApiGroup.make("entitlements").add(
  */
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
+  .add(SignInApi)
   .add(WorkspacesApi)
   .add(EntitlementsApi)
   .middleware(DecodeFailures);

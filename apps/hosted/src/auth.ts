@@ -7,6 +7,7 @@ import {
   Unauthenticated,
   User,
   UserId,
+  Way,
   newId,
   randomId,
   type Workspace,
@@ -41,10 +42,6 @@ import {
 import { kindsOfOrganization, personalWorkspaceOf, usersWithId } from "./d1/queries.ts";
 import { HostedEnv } from "./env.ts";
 import { Mailer, type Mail } from "./mailer.ts";
-
-/** A way in. Each one an operator turns on in `CAIRN_AUTH` needs its own secrets. */
-export const Way = Schema.Literals(["github", "google", "email"]);
-export type Way = typeof Way.Type;
 
 /** What the deployment's settings say about accounts. */
 export interface AccountSettingsShape {

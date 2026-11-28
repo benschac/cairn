@@ -1,4 +1,4 @@
-import { Me } from "@cairn/contract/hosted";
+import { Me, Way } from "@cairn/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
@@ -8,9 +8,9 @@ import { HostedRoute } from "./route.ts";
 export const Provider = Schema.Literals(["github", "google"]);
 export type Provider = typeof Provider.Type;
 
-/** A way into Cairn: a provider's page, or a link sent by email. */
-export const Way = Schema.Union([Provider, Schema.Literal("email")]);
-export type Way = typeof Way.Type;
+// A way into Cairn: a provider's page, or a link sent by email. The contract declares them, and the
+// Worker reports which are on.
+export { Way };
 
 /** How the sign-in screen offers one way: its kind says which control it is, its label what it reads. */
 export interface WayOffer {
@@ -31,7 +31,7 @@ export const WAYS: Record<Way, WayOffer> = {
 };
 
 /** The ways, in the order the sign-in screen lists them. */
-export const KNOWN_WAYS: ReadonlyArray<Way> = ["github", "google", "email"];
+export const KNOWN_WAYS: ReadonlyArray<Way> = Way.literals;
 
 /** What the first `GET /api/me` found: who is signed in, or which ways in the sign-in screen offers. */
 export const Identity = UiSchema.TaggedEnum({

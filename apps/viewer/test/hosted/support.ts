@@ -1,5 +1,5 @@
 import { Me, MyWorkspace } from "@cairn/contract/hosted";
-import { Effect, Option, Result, Schema } from "effect";
+import { Effect, Option, Record, Result, Schema } from "effect";
 import { vi } from "vitest";
 
 import { HostedMessage } from "../../src/hosted/message.ts";
@@ -21,6 +21,21 @@ export const answering = (body: string, status: number) =>
   Effect.sync(() => {
     vi.stubGlobal("location", new URL("https://cairn.test/"));
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(body, { status })));
+  });
+
+/** A server that answers each path with its own reply, and any other path `404`, on a page that has an origin. */
+export const answeringEach = (
+  replies: Readonly<Record<string, { readonly body: string; readonly status: number }>>,
+) =>
+  Effect.sync(() => {
+    vi.stubGlobal("location", new URL("https://cairn.test/"));
+    vi.stubGlobal("fetch", (url: URL | string) => {
+      const reply = Option.getOrElse(Record.get(replies, new URL(String(url)).pathname), () => ({
+        body: "",
+        status: 404,
+      }));
+      return Promise.resolve(new Response(reply.body, { status: reply.status }));
+    });
   });
 
 const workspaceOf = (id: string, name: string, kind: "personal" | "team") => ({

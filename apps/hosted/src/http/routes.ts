@@ -10,6 +10,7 @@ import { NoStore } from "./caching.ts";
 import { DecodeFailuresLive } from "./decode-failures.ts";
 import { EntitlementsLive } from "./entitlements.ts";
 import { MeLive } from "./me.ts";
+import { SignInLive } from "./sign-in.ts";
 import { WorkspacesLive } from "./workspaces.ts";
 
 /** Any method on a path under `/api/` that no route claims: `NotFound`, in the error shape. */
@@ -37,7 +38,7 @@ export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
 export const Routes = routesFor(
   Layer.merge(
     HttpApiBuilder.layer(HostedApi).pipe(
-      Layer.provide(Layer.mergeAll(MeLive, WorkspacesLive, EntitlementsLive)),
+      Layer.provide(Layer.mergeAll(MeLive, SignInLive, WorkspacesLive, EntitlementsLive)),
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,

@@ -1,4 +1,4 @@
-import { Me } from "@cairn/contract/hosted";
+import { Me, Way } from "@cairn/contract/hosted";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Predicate, Result, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
@@ -13,7 +13,7 @@ import {
   requestMagicLink,
   signInWithProvider,
 } from "../../src/hosted/api.ts";
-import { Identity, KNOWN_WAYS, Provider } from "../../src/hosted/model.ts";
+import { Identity, Provider } from "../../src/hosted/model.ts";
 import { ACME, PERSONAL, decodeWorkspace, meOf } from "./support.ts";
 
 // The hosted build's API client against a stub server that records what it was sent.
@@ -27,8 +27,10 @@ interface Sent {
 const textOf = (body: unknown): string =>
   Predicate.isUint8Array(body) ? new TextDecoder().decode(body) : String(body);
 
-/** A server that answers each request with `reply`, and the requests it got. */
-const serving = (reply: () => Response) => {
+const asksForWays = (url: string) => new URL(url).pathname === "/api/sign-in-ways";
+
+/** A server that answers each request with `reply` of its address, and the requests it got. */
+const serving = (reply: (url: string) => Response) => {
   const sent: Array<Sent> = [];
   vi.stubGlobal("location", new URL("https://cairn.test/"));
   vi.stubGlobal("fetch", (url: URL | string, init: RequestInit = {}) => {
@@ -37,7 +39,7 @@ const serving = (reply: () => Response) => {
       method: Option.getOrElse(Option.fromNullishOr(init.method), () => "GET"),
       url: String(url),
     });
-    return Promise.resolve(reply());
+    return Promise.resolve(reply(String(url)));
   });
   return sent;
 };
@@ -194,16 +196,57 @@ it.effect("a body that is no Me fails the load with its reason", () =>
   ),
 );
 
-it.effect(
-  "a 401 gives the ways the screen offers, which are every way it knows until the server says",
-  () =>
+it.effect.prop(
+  "a 401 loads GET /api/sign-in-ways, and gives the ways the screen offers in the order the server listed them",
+  [Schema.Array(Way)],
+  ([ways]) =>
     unstubbed(
       Effect.gen(function* () {
-        serving(() => json({ code: "unauthenticated", message: "Sign in first." }, 401));
+        const sent = serving((url) =>
+          asksForWays(url)
+            ? json({ ways })
+            : json({ code: "unauthenticated", message: "Sign in first." }, 401),
+        );
         const identity = yield* running(fetchIdentity());
-        assert(identity).toEqual(Identity.SignedOut({ ways: KNOWN_WAYS }));
+        assert(identity).toEqual(Identity.SignedOut({ ways }));
+        assert(Array.map(sent, ({ method, url }) => `${method} ${url}`)).toEqual([
+          "GET https://cairn.test/api/me",
+          "GET https://cairn.test/api/sign-in-ways",
+        ]);
       }),
     ),
+);
+
+it.effect("a person who is signed in never asks which ways are on", () =>
+  unstubbed(
+    Effect.gen(function* () {
+      const sent = serving(() => new Response(encodeMe(meOf([PERSONAL])), { status: 200 }));
+      vi.stubGlobal("localStorage", { getItem: () => null });
+      yield* running(fetchIdentity());
+      assert(Array.map(sent, ({ url }) => url)).toEqual(["https://cairn.test/api/me"]);
+    }),
+  ),
+);
+
+it.effect("ways that cannot be loaded fail the load with the reason, and offer none", () =>
+  unstubbed(
+    Effect.gen(function* () {
+      const unauthenticated = json({ code: "unauthenticated", message: "Sign in first." }, 401);
+      const replies = [
+        () => new Response("nope", { status: 503 }),
+        () => json({ ways: ["github", "twitter"] }),
+        () => json({}),
+        () => Response.error(),
+      ];
+      yield* Effect.forEach(replies, (reply) =>
+        Effect.gen(function* () {
+          serving((url) => (asksForWays(url) ? reply() : unauthenticated.clone()));
+          const error = yield* Effect.flip(running(fetchIdentity()));
+          assert(error).toMatch(/^The workspace did not load: (?!The workspace did not load)/u);
+        }),
+      );
+    }),
+  ),
 );
 
 it.effect.prop(

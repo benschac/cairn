@@ -6,6 +6,7 @@ import {
   Unauthenticated,
   NewWorkspace,
   UserId,
+  WaysIn,
   randomId,
 } from "@cairn/contract/hosted";
 import { expect, layer } from "@effect/vitest";
@@ -123,6 +124,31 @@ const settingsFor = (ways: string, githubId: string, githubSecret: string) =>
     ),
     Effect.result,
   );
+
+/** The Worker's routes for a deployment whose `CAIRN_AUTH` is `auth`, its settings decoded from its bindings. */
+const deployedWith = (auth: string) => {
+  const bindings = HostedEnv.layer(
+    Struct.assign(env, {
+      CAIRN_AUTH: auth,
+      GITHUB_CLIENT_ID: "id",
+      GITHUB_CLIENT_SECRET: "secret",
+      GOOGLE_CLIENT_ID: "id",
+      GOOGLE_CLIENT_SECRET: "secret",
+    }),
+  );
+  return HttpRouter.toWebHandler(
+    Routes.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          bindings,
+          AccountSettings.layer.pipe(Layer.provide(bindings)),
+          Mailer.test(outbox),
+        ),
+      ),
+      Layer.provide(ReportedFailures),
+    ),
+  );
+};
 
 /** A Better Auth callback that does nothing. */
 const none = () => Promise.resolve();
@@ -670,6 +696,36 @@ layer(services)("accounts and workspaces", (it) => {
       const after = yield* send("/api/me", { headers: { cookie } });
       expect(after.status).toBe(500);
     }),
+  );
+
+  it.effect(
+    "GET /api/sign-in-ways answers a signed-out request with the ways CAIRN_AUTH turns on, in a fixed order",
+    () =>
+      Effect.gen(function* () {
+        yield* migrate;
+        const cases = [
+          { auth: "email, github", answered: ["github", "email"] },
+          { auth: "google,github", answered: ["github", "google"] },
+          { auth: "email,google", answered: ["google", "email"] },
+          { auth: "email", answered: ["email"] },
+          { auth: "", answered: [] },
+        ];
+        yield* Effect.forEach(cases, ({ answered, auth }) =>
+          Effect.acquireUseRelease(
+            Effect.sync(() => deployedWith(auth)),
+            (deployment) =>
+              Effect.gen(function* () {
+                const response = yield* Effect.promise(() =>
+                  deployment.handler(new Request(`${origin}/api/sign-in-ways`)),
+                );
+                const { body, status } = yield* answer(WaysIn)(response);
+                expect([status, body.ways]).toEqual([200, answered]);
+                expect(response.headers.get("cache-control")).toBe("no-store");
+              }),
+            (deployment) => Effect.promise(() => deployment.dispose()),
+          ),
+        );
+      }),
   );
 
   it.effect("the D1 migrations hold every table and column Better Auth needs", () =>

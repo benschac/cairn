@@ -1,11 +1,11 @@
-import { Me, MyWorkspace, NewWorkspace } from "@cairn/contract/hosted";
+import { Me, MyWorkspace, NewWorkspace, WaysIn } from "@cairn/contract/hosted";
 import { Effect, Number, Option, Schema } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
-import { Identity, KNOWN_WAYS, Provider, type Way } from "./model.ts";
+import { Identity, Provider, type Way } from "./model.ts";
 
-// The hosted build's calls to its Worker: `GET /api/me` and `POST /api/workspaces` of the hosted
-// contract, and the two sign-in routes of Better Auth, which the Worker mounts under `/api/auth/`
+// The hosted build's calls to its Worker: `GET /api/me`, `GET /api/sign-in-ways` and `POST /api/workspaces` of
+// the hosted contract, and the two sign-in routes of Better Auth, which the Worker mounts under `/api/auth/`
 // (spec.hosted-launch.accounts-and-workspaces). Each takes the `HttpClient` it runs on.
 
 /** The status from which a response is a refusal. */
@@ -56,13 +56,28 @@ const messageOf = (error: { readonly message: string }): string => error.message
 // WHICH WAYS ARE ON
 
 /**
- * The ways the sign-in screen offers. Nothing the viewer can ask says which ways the operator
- * turned on: `CAIRN_AUTH` is read by the Worker alone, no hosted route reports it, and Better
- * Auth has no route that lists its providers. So the screen offers every way it knows, and a way the
- * server refuses (`404`) is taken off it (see `update.ts`). When the Worker tells the viewer, this
- * is the one place that changes.
+ * The ways the sign-in screen offers: `GET /api/sign-in-ways`, which the Worker answers from
+ * `CAIRN_AUTH` to a person who has not signed in, in the order the screen lists them. A way the
+ * server then refuses (`404`) is still taken off the screen (see `update.ts`). When the ways cannot
+ * be loaded (no answer, an error status or a body that is not `WaysIn`) this fails with the
+ * sentence the viewer shows, and the screen offers no way: it never shows one that may be off.
  */
-export const waysIn: Effect.Effect<ReadonlyArray<Way>> = Effect.succeed(KNOWN_WAYS);
+export const waysIn: Effect.Effect<
+  ReadonlyArray<Way>,
+  string,
+  HttpClient.HttpClient
+> = HttpClient.get("/api/sign-in-ways").pipe(
+  Effect.mapError((error) => hostedFailure(error.message)),
+  Effect.flatMap((response) =>
+    isRefusal(response)
+      ? Effect.fail(hostedFailure(`HTTP ${response.status}`))
+      : response.json.pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(WaysIn)),
+          Effect.mapError((error) => hostedFailure(messageOf(error))),
+        ),
+  ),
+  Effect.map(({ ways }) => ways),
+);
 
 // WHO IS SIGNED IN
 
@@ -77,8 +92,8 @@ export const rememberWorkspace = (id: string): Effect.Effect<void> =>
 
 /**
  * The hosted build's first load: ask `GET /api/me` who is signed in and decode the answer as the
- * contract's `Me`. A `401` is a person who has not signed in, so it gives the sign-in screen's
- * ways. A network failure, any other error status or a body that is not a `Me` fails with the
+ * contract's `Me`. A `401` is a person who has not signed in, so it loads the sign-in screen's
+ * ways (`waysIn`). A network failure, any other error status or a body that is not a `Me` fails with the
  * sentence the viewer shows.
  */
 export const fetchIdentity = Effect.fn("fetchIdentity")(function* () {
