@@ -373,7 +373,8 @@ Judgment = {
     | { kind: "draft"; title: string } // a draft that was split, so never got a TaskId
     | { kind: "prd"; id: PrdSectionId } // a PRD section, asked `built`
     | { kind: "stack" }
-  question: "size" | "faithful" | "inScope" | "buildable" | "matches" | "category" | "model" | "reasoning" | "built" | "ordered" | "oneFeature" | "complete" // "complete" is no longer asked; an older judgments.json still decodes
+    | { kind: "file"; path: string } // a source file many parallel tasks share, asked `separable`
+  question: "size" | "faithful" | "inScope" | "buildable" | "matches" | "category" | "model" | "reasoning" | "built" | "ordered" | "oneFeature" | "separable" | "complete" // "complete" is no longer asked; an older judgments.json still decodes
   verdict: "pass" | "flag" | "unsure"
   action: "none" | "split" | "routed" // what planning did because of it
   round: number // 1 for the first ask; a split's replacements are judged in round 2
@@ -2578,7 +2579,7 @@ conflicts
 
 The task review question accepts `undo <n>`. That removes ordering `n`, runs `stackOf` again and prints the stack again.
 
-Judging. When `conflicts.hotspot` or more tasks that can run together share one source file, the stack checkpoint asks `separable`, a probability decision: the tasks change parts of the file that do not depend on each other. Its input is the file's path, the names of its top-level declarations, and each task's title, its spec sections' summaries and the declarations those sections name. Code finds the hotspot; the judge is not asked to count or to weigh splitting against reordering. `yes` reports "split the file", `no` reports "reorder the work", and `unsure` reports the hotspot alone. `Judgment.target` gains `{ kind: "file"; path: string }`. The answer is only reported.
+Judging. When `conflicts.hotspot` or more tasks that can run together share one source file, the fourth checkpoint asks `separable`, a probability decision: the tasks change parts of the file that do not depend on each other. Its input is the file's path, the names of its top-level declarations, and each task's title, its spec sections' summaries and the declarations those sections name. Code finds the hotspot; the judge is not asked to count or to weigh splitting against reordering. `yes` reports "split the file", `no` reports "reorder the work", and `unsure` reports the hotspot alone. `Judgment.target` gains `{ kind: "file"; path: string }`. The answer is only reported.
 
 Tests:
 
@@ -2720,6 +2721,7 @@ Three `Decision.make` definitions from `effect/ai`, each an input schema and nam
 |             |                                                                                                                                                                                                                 | `ordered`    | probability                                   | It can be built and tested with only the tasks it depends on, needing nothing from `others` |
 | PRD section | Its title and body; each task that implements it, with its title, files and its spec sections' titles                                                                                                           | `built`      | probability                                   | The tasks build what the section asks                                                       |
 | Stack       | Feature, the PRD goal, every PRD section's ID and title, every task's title and sections                                                                                                                        | `oneFeature` | probability                                   | It builds one feature, not several that could ship alone                                    |
+| File        | Its path and the names of its top-level declarations; each task's title, with its spec sections' summaries and the declarations each section names                                                              | `separable`  | probability                                   | The tasks change parts of the file that do not depend on each other                         |
 
 The task input leaves out the planner's own model, reasoning and category, so Jev's choice does not lean on them. `category` is asked only when `config.categories` names two or more, as `model` is only with two models or more. A PRD section is asked `built` only when some task implements it; one that no task implements is lint's `unmapped-section`. A task's `others` are found in code, those sharing the most first.
 
@@ -2768,7 +2770,7 @@ Properties: raising a probability never turns `pass` into `flag`; lowering a lab
 2. Task size. A draft whose `size` is confidently `too_large` goes to `Planner.splitTask`, and the new drafts are judged again. `too_small`, `matches`, `inScope` and `category` are reported.
 3. Routing. Each draft's `model` and `reasoning` answers go through `routeOf`. A confident answer replaces the planner's value; otherwise the planner's value stays and the judgment is `unsure`.
 
-The fourth checkpoint runs in `cairn plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, and `oneFeature` for the stack. It only reports.
+The fourth checkpoint runs in `cairn plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, `oneFeature` for the stack, and `separable` for each file that `hotspotsOf` finds (see `spec.planning.conflict-ordering`). It only reports.
 
 Bounds:
 
