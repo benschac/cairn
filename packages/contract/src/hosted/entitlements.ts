@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { VariantSchema } from "effect/schema";
 
 import { Slug } from "../manifest.ts";
 
@@ -7,15 +8,30 @@ export type Dimension = typeof Dimension.Type;
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
-/** A plan's limits; `null` is unlimited. */
-export const Limits = Schema.Struct({
+/**
+ * A plan's limits, declared once: `limits`, the default, is what a workspace has, and `paid` is what
+ * a paid plan's configuration gives, which has no `members`: a paid plan's member limit is its seats.
+ */
+const LimitsVariants = VariantSchema.make({
+  defaultVariant: "limits",
+  variants: ["limits", "paid"],
+});
+
+const LimitsFields = LimitsVariants.Struct({
   guestsPerPrd: Schema.NullOr(Count),
-  members: Schema.NullOr(Count),
+  members: LimitsVariants.FieldOnly(["limits"])(Schema.NullOr(Count)),
   privatePrds: Schema.NullOr(Count),
   prds: Schema.NullOr(Count),
   publicPrds: Schema.NullOr(Count),
 });
+
+/** A plan's limits; `null` is unlimited. */
+export const Limits = LimitsVariants.extract(LimitsFields, "limits");
 export type Limits = typeof Limits.Type;
+
+/** A paid plan's limits as its configuration gives them: every limit but `members`. */
+export const PaidLimits = LimitsVariants.extract(LimitsFields, "paid");
+export type PaidLimits = typeof PaidLimits.Type;
 
 /** What a workspace's plan allows, what it uses, and what is over. */
 export const Entitlements = Schema.Struct({

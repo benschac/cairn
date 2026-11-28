@@ -4,8 +4,11 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { Auth, AuthenticationLive, AuthRoutes } from "../auth.ts";
+import { PlanSettings } from "../plans.ts";
+import { Principals } from "../principal.ts";
 import { NoStore } from "./caching.ts";
 import { DecodeFailuresLive } from "./decode-failures.ts";
+import { EntitlementsLive } from "./entitlements.ts";
 import { MeLive } from "./me.ts";
 import { WorkspacesLive } from "./workspaces.ts";
 
@@ -34,9 +37,9 @@ export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
 export const Routes = routesFor(
   Layer.merge(
     HttpApiBuilder.layer(HostedApi).pipe(
-      Layer.provide(Layer.mergeAll(MeLive, WorkspacesLive)),
-      Layer.provide(AuthenticationLive),
+      Layer.provide(Layer.mergeAll(MeLive, WorkspacesLive, EntitlementsLive)),
+      Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,
   ),
-).pipe(Layer.provide(Auth.layer));
+).pipe(Layer.provide(Layer.merge(Auth.layer, PlanSettings.layer)));
