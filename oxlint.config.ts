@@ -11,20 +11,61 @@ const fromCore = createRequire(new URL("packages/core/package.json", import.meta
 // page behind the rule: .agent_sources/ratstack/docs.txt, /lore/hexagonal-architecture.
 const PORT =
   "Fix: declare a Context.Service for the job in core and implement it in packages/cli, which provides the Layer.";
-// Node's IO modules; child_process is added unless a file is allowed it.
+// The orchestrator entry uses two Node IO modules. Its override permits only the operations it needs.
 const NODE_IO =
-  "cluster|dgram|dns|fs|http|http2|https|net|os|process|readline|sqlite|tls|worker_threads";
-const insideImports = ({ contract = false, childProcess = false } = {}) => ({
+  "cluster|dgram|dns|http|http2|https|net|os|process|readline|sqlite|tls|worker_threads";
+const insideImports = ({ contract = false, nodeEntry = false, hostedDeclaration = "" } = {}) => ({
   paths: [
+    {
+      name: "node:fs",
+      ...(nodeEntry
+        ? {
+            allowImportNames: [
+              "closeSync",
+              "constants",
+              "fstatSync",
+              "openSync",
+              "readSync",
+              "writeSync",
+            ],
+          }
+        : {}),
+      message: `Only the orchestrator entry appends events using synchronous file operations. ${PORT}`,
+    },
+    {
+      name: "node:child_process",
+      ...(nodeEntry ? { allowImportNames: ["execFileSync"] } : {}),
+      message: `Only the orchestrator entry looks up the common git directory. ${PORT}`,
+    },
     {
       name: "effect",
       importNames: ["FileSystem", "Stdio", "Terminal"],
       message: `FileSystem, Stdio and Terminal are IO; core and contract take plain values. ${PORT}`,
     },
+    {
+      name: "effect/http",
+      ...(hostedDeclaration === "errors"
+        ? { allowImportNames: ["HttpServerRespondable", "HttpServerResponse"] }
+        : {}),
+      message: `Only a hosted error declares how to render its response. ${PORT}`,
+    },
+    {
+      name: "effect/http-api",
+      ...(hostedDeclaration === "api"
+        ? { allowImportNames: ["HttpApi", "HttpApiEndpoint", "HttpApiGroup", "HttpApiMiddleware"] }
+        : {}),
+      message: `Only the hosted API declares HTTP endpoints and middleware services. ${PORT}`,
+    },
   ],
   patterns: [
     {
-      regex: `^(node:)?(${childProcess ? "" : "child_process|"}${NODE_IO})(/|$)`,
+      regex: contract
+        ? "^(@cairn/contract/js$|([.]{1,2}/)+((packages/)?contract/src/|src/)?js([.][jt]s)?$)"
+        : "^(@cairn/contract/js$|([.]{1,2}/)+(packages/)?contract/src/js([.][jt]s)?$)",
+      message: "The Node entry is for orchestrators. Import shared schemas from @cairn/contract.",
+    },
+    {
+      regex: `^(node:)?(${NODE_IO})(/|$)|^(child_process|fs)(/|$)|^node:(child_process|fs)/`,
       message: `Node IO in core or contract, which take plain values. ${PORT}`,
     },
     {
@@ -33,18 +74,18 @@ const insideImports = ({ contract = false, childProcess = false } = {}) => ({
     },
     {
       regex:
-        "^effect/(FileSystem|Stdio|Terminal|cli|cluster|http|http-api|net|persistence|process|rpc|socket|sql|workers|workflow)(/|$)",
+        "^effect/((http|http-api)/|(FileSystem|Stdio|Terminal|cli|cluster|net|persistence|process|rpc|socket|sql|workers|workflow)(/|$))",
       message: `An Effect transport or IO module is an adapter, so it lives in packages/cli. ${PORT}`,
     },
     {
-      regex: "^(@cairn/(cli|viewer|site)|(\\.\\./)+(packages/)?(cli|apps)/)",
+      regex: "^(@cairn/(cli|hosted|viewer|site)(/|$)|(\\.\\./)+(packages/)?(cli|apps)/)",
       message:
         "core and contract sit below the CLI and the apps. Fix: move the shared piece down into core or contract.",
     },
     ...(contract
       ? [
           {
-            regex: "^(@cairn/core|(\\.\\./)+(packages/)?core/)",
+            regex: "^(@cairn/core(/|$)|(\\.\\./)+(packages/)?core/)",
             message:
               "contract sits below core. Fix: move the schema into packages/contract and import it from core.",
           },
@@ -77,11 +118,30 @@ export default defineConfig({
       files: ["packages/contract/src/**"],
       rules: { "no-restricted-imports": ["error", insideImports({ contract: true })] },
     },
-    // The plain JS entry for orchestrators finds .cairn with one git call (spec.contract).
+    // The shared hosted contract declares its endpoints and how NotFound renders (spec.hosted-launch.hosted-contract).
+    {
+      files: ["packages/contract/src/hosted/api.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          insideImports({ contract: true, hostedDeclaration: "api" }),
+        ],
+      },
+    },
+    {
+      files: ["packages/contract/src/hosted/errors.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          insideImports({ contract: true, hostedDeclaration: "errors" }),
+        ],
+      },
+    },
+    // The plain JS entry for orchestrators appends events and locates .cairn (spec.contract).
     {
       files: ["packages/contract/src/js.ts"],
       rules: {
-        "no-restricted-imports": ["error", insideImports({ contract: true, childProcess: true })],
+        "no-restricted-imports": ["error", insideImports({ contract: true, nodeEntry: true })],
       },
     },
   ],

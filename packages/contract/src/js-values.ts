@@ -1,0 +1,65 @@
+import { Array, Option, Result, Schema, SchemaIssue, String, pipe } from "effect";
+
+import { Config } from "./config.ts";
+import { Event, EventJson } from "./events.ts";
+import { Manifest } from "./manifest.ts";
+import { type Trailers, formatTrailers } from "./trailers.ts";
+
+export { formatTrailers };
+
+/** Thrown by the functions of `@cairn/contract/js`: `path` is the field that was refused, empty for the whole input. */
+export class CairnContractError extends Schema.TaggedError<
+  CairnContractError,
+  { readonly brand: unique symbol }
+>()("CairnContractError", {
+  message: Schema.String,
+  path: Schema.String,
+}) {}
+
+const formatIssue = SchemaIssue.makeFormatterStandardSchemaV1();
+
+const fail = (error: Schema.SchemaError): never => {
+  const issue = pipe(
+    Array.head(formatIssue(error.issue).issues),
+    Option.getOrElse(() => ({ message: error.message, path: [] as ReadonlyArray<unknown> })),
+  );
+  throw new CairnContractError({
+    message: issue.message,
+    path: Array.join(Array.map(issue.path ?? [], globalThis.String), "."),
+  });
+};
+
+const parser =
+  <A>(schema: Schema.Decoder<A>) =>
+  (input: unknown): A =>
+    Result.match(Schema.decodeUnknownResult(schema)(input), {
+      onFailure: fail,
+      onSuccess: (value) => value,
+    });
+
+/** The decoded manifest, or a thrown `CairnContractError`. */
+export const parseManifest: (input: unknown) => Manifest = parser(Manifest);
+
+/** One line of `events.jsonl` as an event, or a thrown `CairnContractError`. */
+export const parseEvent: (line: string) => typeof EventJson.Type = parser(EventJson);
+
+/** The decoded configuration, defaults filled, or a thrown `CairnContractError`. */
+export const parseConfig: (input: unknown) => Config = parser(Config);
+
+const decodeEvent: (input: unknown) => Event = parser(Event);
+const encodeEvent = Schema.encodeSync(EventJson);
+
+export const encodeEventLine = (input: unknown): string => encodeEvent(decodeEvent(input));
+
+/** The trailer block as `--trailer` arguments for `git commit`, one pair per trailer line. */
+export const trailerArgs = (trailers: Trailers): ReadonlyArray<string> =>
+  Array.flatMap(String.split(formatTrailers(trailers), "\n"), (line) => ["--trailer", line]);
+
+const VersionOnly = Schema.Struct({ version: Schema.Literal(1) });
+const checkVersion = parser(VersionOnly);
+
+/** Version 1 is the only version, so this checks it and returns the input. */
+export const migrateManifest = (input: unknown): unknown => {
+  checkVersion(input);
+  return input;
+};
