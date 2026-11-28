@@ -34,5 +34,11 @@ export default defineConfig(async () => ({
   ],
   // Alchemy's bundler folds this flag for a deployed Worker, which drops its deploy-time code paths.
   define: { "globalThis.__ALCHEMY_RUNTIME__": "true" },
-  test: { testTimeout: sharedTest.testTimeout },
+  // The shared options, `isolate: false` among them. With a fresh module runner per test file, each runner
+  // that starts after another file loaded the Worker's imports asks Vitest for that whole import graph at
+  // once, and the pool sends it to workerd as one WebSocket message: about 60 MB for worker.test.ts, past
+  // workerd's limit, so workerd closes the socket ("Message is too large") and the pool dies. One runner per
+  // worker loads each module once, the largest message is then a single module, and each test's stubs are
+  // still undone after it.
+  test: sharedTest,
 }));
