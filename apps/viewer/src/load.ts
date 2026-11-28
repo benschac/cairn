@@ -45,22 +45,50 @@ export const isDemoBuild = (): boolean => import.meta.env.PROD;
 /** The status from which a response is an error, and its body the reason. */
 const FIRST_ERROR_STATUS = 400;
 
+/** What the pane says when the demo build has no file for a commit's code. */
+export const MISSING_PATCH = "This build does not have that commit's code.";
+
 /**
- * Fetch a patch route's text. A network failure or a `4xx`/`5xx` response fails with a sentence
- * for the pane: the response body, which holds git's message, or its status when the body is empty.
+ * The demo site answers a path it has no file for with its HTML page, so a reply of that type is a
+ * missing patch. The server's patch routes answer `text/plain`.
  */
-export const fetchPatch = (path: string): Effect.Effect<string, string> =>
+const isHtml = (contentType: string | undefined): boolean =>
+  Option.exists(Option.fromUndefinedOr(contentType), String.startsWith("text/html"));
+
+/** What a text route answered: its status, its body and whether it said it was HTML. */
+interface TextReply {
+  readonly html: boolean;
+  readonly status: number;
+  readonly text: string;
+}
+
+const replyFrom = (path: string): Effect.Effect<TextReply, string, HttpClient.HttpClient> =>
   HttpClient.HttpClient.pipe(
     Effect.flatMap((client) => client.get(path)),
     Effect.flatMap((response) =>
-      Effect.map(response.text, (text) => ({ status: response.status, text })),
+      Effect.map(response.text, (text) => ({
+        html: isHtml(response.headers["content-type"]),
+        status: response.status,
+        text,
+      })),
     ),
     Effect.mapError((error) => error.message),
-    Effect.flatMap(({ status, text }) =>
-      Number.isGreaterThanOrEqualTo(status, FIRST_ERROR_STATUS)
-        ? Effect.fail(String.isEmpty(String.trim(text)) ? `HTTP ${status}` : text)
-        : Effect.succeed(text),
-    ),
+  );
+
+/** The body of a reply, or for an error status the body as the reason, else its status. */
+const textOf = ({ status, text }: TextReply): Effect.Effect<string, string> =>
+  Number.isGreaterThanOrEqualTo(status, FIRST_ERROR_STATUS)
+    ? Effect.fail(String.isEmpty(String.trim(text)) ? `HTTP ${status}` : text)
+    : Effect.succeed(text);
+
+/**
+ * Fetch a patch route's text. A network failure or a `4xx`/`5xx` response fails with a sentence
+ * for the pane: the response body, which holds git's message, or its status when the body is empty.
+ * An HTML reply is a patch the build does not have.
+ */
+export const fetchPatch = (path: string): Effect.Effect<string, string> =>
+  replyFrom(path).pipe(
+    Effect.flatMap((reply) => (reply.html ? Effect.fail(MISSING_PATCH) : textOf(reply))),
     Effect.provide(FetchHttpClient.layer),
   );
 
@@ -138,10 +166,13 @@ export const pollTrace = (
 
 /**
  * Fetch a session by ID from the sessions route and decode it. A failed fetch fails as
- * `fetchPatch` does; a body that is not a `Session` fails with what did not decode.
+ * `fetchPatch` does, but an HTML reply is no different from any other; a body that is not a
+ * `Session` fails with what did not decode.
  */
 export const fetchSession = (id: string): Effect.Effect<Session, string> =>
-  fetchPatch(`/api/sessions/${id}`).pipe(
+  replyFrom(`/api/sessions/${id}`).pipe(
+    Effect.flatMap(textOf),
+    Effect.provide(FetchHttpClient.layer),
     Effect.flatMap((text) =>
       Schema.decodeUnknownEffect(Schema.fromJsonString(Session))(text).pipe(
         Effect.mapError((error) => `The session did not decode: ${error.message}`),

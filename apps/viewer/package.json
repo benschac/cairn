@@ -5,7 +5,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "pnpm run demo-patches && vite build",
+    "demo-patches": "node ../../scripts/demo-patches/demo-patches.ts",
     "dev": "vite",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"

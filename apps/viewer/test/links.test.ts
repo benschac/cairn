@@ -313,6 +313,19 @@ it.prop(
   },
 );
 
+it.prop(
+  "the demo reads its patches like any build, so a loaded patch is never unavailable in it",
+  [Choices, Received],
+  ([choices, received]) => {
+    const loaded = loadedOf(Struct.evolve(received, { demo: () => 0, patch: () => 4 }));
+    const resolution = resolveLink(demoTrace, linkOf(choices), loaded);
+    expect(loaded.isDemo).toBe(true);
+    expect(Array.some(resolution.missing, (miss) => miss.reason === "patch-unavailable")).toBe(
+      false,
+    );
+  },
+);
+
 // COPYING
 
 it.prop(

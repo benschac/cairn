@@ -13,7 +13,6 @@ import {
   TURN_ATTRIBUTE,
   TURN_FROM_ATTRIBUTE,
 } from "../diff.ts";
-import { isDemoBuild } from "../load.ts";
 import type { Message } from "../message.ts";
 import { PatchData, type DiffStyle, type HighlightedTurn } from "../model.ts";
 
@@ -113,15 +112,13 @@ export const patchView = (
     h.div
       .attrs({ "data-patch-path": path, [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile) })
       .children(noteView(h, text, isAlert));
-  return isDemoBuild()
-    ? note("The diff needs `cairn serve`.")
-    : Option.match(Record.get(patches, path), {
-        onNone: () => note("Loading the diff."),
-        onSome: (data) =>
-          PatchData.match(data, {
-            Failed: ({ message }) => note(message, true),
-            Loaded: ({ text }) => diffListView(h, path, text, diffStyle, maybeFile, marks),
-            Loading: () => note("Loading the diff."),
-          }),
-      });
+  return Option.match(Record.get(patches, path), {
+    onNone: () => note("Loading the diff."),
+    onSome: (data) =>
+      PatchData.match(data, {
+        Failed: ({ message }) => note(message, true),
+        Loaded: ({ text }) => diffListView(h, path, text, diffStyle, maybeFile, marks),
+        Loading: () => note("Loading the diff."),
+      }),
+  });
 };

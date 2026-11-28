@@ -3,9 +3,11 @@ import { Sha } from "@cairn/contract";
 import { Locator } from "@effect/ui/testing";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Predicate, Option, Result, String, Struct } from "effect";
+import { vi } from "vitest";
 
 import { demoTrace } from "../src/demo.ts";
 import { RenderDiff } from "../src/diff.ts";
+import { fetchPatch, MISSING_PATCH } from "../src/load.ts";
 import { Message } from "../src/message.ts";
 import { DiffStyle, TraceData } from "../src/model.ts";
 import { update as appUpdate } from "../src/update.ts";
@@ -184,4 +186,42 @@ it.prop(
     const next = appUpdate(start, Message.ClickedDiffStyle({ style: to })).model;
     assert(next).toEqual(UiStruct.evolve(start, { diffStyle: () => to }));
   },
+);
+
+/** The site answers a path it has no file for with its HTML page; a patch is fetched from it as from the server. */
+const siteReplying = (body: string, contentType: string, status = 200) =>
+  Effect.sync(() => {
+    // A relative path needs a page to be relative to.
+    vi.stubGlobal("location", new URL("https://prdtrace.test/"));
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(body, { headers: { "content-type": contentType }, status })),
+    );
+  });
+
+it.effect("a text/html reply is a patch the build does not have, and its pane says so", () =>
+  Effect.gen(function* () {
+    yield* siteReplying("<!doctype html><title>Cairn</title>", "text/html; charset=utf-8");
+    const failure = yield* Effect.flip(fetchPatch(wholePath));
+    assert(failure).toBe(MISSING_PATCH);
+    const s = yield* viewerScene(
+      after(
+        Message.ClickedOpenCode({ id: task.id, maybeSha: Option.none() }),
+        Message.ReceivedPatch({ path: wholePath, result: Result.fail(failure) }),
+      ),
+    );
+    s.expect(list)
+      .toHaveAttribute("data-patch-path", wholePath)
+      .expect(list)
+      .toHaveText(containing("does not have that commit's code"))
+      .expect(list)
+      .toHaveAttribute("data-diff-style", false);
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
+);
+
+it.effect("a text/plain reply is the patch's text", () =>
+  Effect.gen(function* () {
+    yield* siteReplying(rangePatch, "text/plain");
+    const text = yield* fetchPatch(wholePath);
+    assert(text).toBe(rangePatch);
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
 );

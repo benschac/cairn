@@ -124,11 +124,10 @@ interface Fetches {
 
 /**
  * The patch the code view is on must be in the model. A path that is loading or loaded is left
- * alone; one that is new, or failed before, is marked loading and fetched. The demo build has no
- * server, so it fetches nothing.
+ * alone; one that is new, or failed before, is marked loading and fetched. The demo build fetches
+ * the static files its build wrote at the same paths.
  */
 const patchRequested = (model: Model, path: string): Fetches =>
-  isDemoBuild() ||
   Option.exists(Record.get(model.patches, path), (data) => !PatchData.guards.Failed(data))
     ? { commands: Array.empty(), model }
     : {

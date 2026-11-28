@@ -122,7 +122,7 @@ export type Resolution = typeof Resolution.Type;
 
 /**
  * The data the model has received that steps read. A patch or session still on its way is absent
- * or loading. The demo has no server, so it fetches neither.
+ * or loading. The demo has no server for sessions, so it fetches none; its patches are static files.
  */
 export interface Loaded {
   readonly isDemo: boolean;
@@ -337,30 +337,25 @@ const QUOTE_PREVIEW = 80;
 const previewOf = (quote: string): string =>
   String.length(quote) > QUOTE_PREVIEW ? `${String.takeLeft(quote, QUOTE_PREVIEW)}…` : quote;
 
-/** The sentence the demo's diff pane shows, since it has no server to fetch a patch from. */
-const DEMO_PATCH = "The diff needs `cairn serve`.";
-
 /** The files of the patch at a route, or why there are none yet: a wait or a miss. */
 const filesAt = (
   loaded: Loaded,
   path: string,
 ): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
-  loaded.isDemo
-    ? Result.fail(stops("patch-unavailable", DEMO_PATCH))
-    : Option.match(Record.get(loaded.patches, path), {
-        onNone: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
-        onSome: (data) =>
-          Match.valueTags(data, {
-            Failed: ({ message }) => Result.fail(stops("patch-unavailable", message)),
-            Loaded: ({ text }) =>
-              Result.match(parsePatch(text), {
-                onFailure: (error) =>
-                  Result.fail(stops("patch-unavailable", describePatchNotParsed(error))),
-                onSuccess: ({ files }) => Result.succeed(files),
-              }),
-            Loading: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
+  Option.match(Record.get(loaded.patches, path), {
+    onNone: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
+    onSome: (data) =>
+      Match.valueTags(data, {
+        Failed: ({ message }) => Result.fail(stops("patch-unavailable", message)),
+        Loaded: ({ text }) =>
+          Result.match(parsePatch(text), {
+            onFailure: (error) =>
+              Result.fail(stops("patch-unavailable", describePatchNotParsed(error))),
+            onSuccess: ({ files }) => Result.succeed(files),
           }),
-      });
+        Loading: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
+      }),
+  });
 
 interface Span {
   readonly end: number;

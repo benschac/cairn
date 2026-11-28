@@ -1,14 +1,14 @@
 import { UiStruct } from "@effect/ui";
 import { PrdSectionId, Sha, TaskId } from "@cairn/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, Option, Predicate, Result, String, Struct } from "effect";
+import { Array, Effect, Option, Predicate, Record, Result, String, Struct } from "effect";
 import { vi } from "vitest";
 
 import { FetchPatch, FetchSession } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { init } from "../src/init.ts";
 import { Message } from "../src/message.ts";
-import { Screen, Shown, TraceData } from "../src/model.ts";
+import { PatchData, Screen, Shown, TraceData } from "../src/model.ts";
 import { update as appUpdate } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 import rangePatch from "./fixtures/range.patch?raw";
@@ -17,6 +17,7 @@ import {
   both,
   byRole,
   containing,
+  notContaining,
   data,
   drawnDiff,
   loaded,
@@ -365,15 +366,30 @@ it.effect(
     }),
 );
 
-it.effect("the demo build fetches nothing and says the diff needs cairn serve", () =>
-  Effect.gen(function* () {
-    vi.stubEnv("PROD", true);
-    const opened = appUpdate(
-      model,
-      Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() }),
-    );
-    assert(opened.commands).toBeUndefined();
-    const s = yield* viewerScene(opened.model);
-    s.expect(patch).toHaveText(containing("cairn serve"));
-  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
+it.effect(
+  "the demo build fetches the patch's path as the server's build does, and says it is loading",
+  () =>
+    Effect.gen(function* () {
+      vi.stubEnv("PROD", true);
+      const opened = appUpdate(
+        model,
+        Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.some(sha("a")) }),
+      );
+      // The path the model marks loading is the one FetchPatch is issued for.
+      assert(Record.keys(opened.model.patches)).toEqual([commitPath("a")]);
+      assert(opened.model.patches[commitPath("a")]).toEqual(PatchData.Loading());
+      const s = yield* viewerScene(model);
+      s.pipe(
+        readerMounted,
+        sent(Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() })),
+        pushedUrl,
+      )
+        .expect(patch)
+        .toHaveText(containing("Loading"))
+        .expect(patch)
+        .toHaveText(notContaining("cairn serve"))
+        .pipe(fetched(wholePath, Result.succeed(rangePatch)), drawnDiff)
+        .expect(patch)
+        .toHaveAttribute("data-patch-path", wholePath);
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
 );

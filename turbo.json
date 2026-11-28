@@ -56,6 +56,15 @@
       ],
       "outputs": []
     },
+    "//#test:demo-patches": {
+      "inputs": [
+        "scripts/demo-patches/**",
+        "apps/viewer/src/demo-trace.json",
+        "packages/contract/src/**",
+        "package.json"
+      ],
+      "outputs": []
+    },
     "//#test:land": {
       "inputs": ["scripts/land/**", "package.json"],
       "outputs": []
