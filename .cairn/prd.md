@@ -1455,6 +1455,7 @@ Done when:
 - Judging during a run: before a task starts, and on its diff after it is done.
 - Adapters for Vercel Board and other agent message boards.
 - Notes across rooms, such as every open note for one person, indexed in D1.
+- Code from a signed-in person's own machine: a background process started by `prd connect` sends the hosted viewer the diffs of private or unpushed commits, with no GitHub App. Public code is already read from GitHub (see `prd.code-view.github`).
 - Code and sessions read from GitLab and other git hosts, and sessions encrypted on the machine that made them, for a team that wants a hosted room unable to read them even in passing.
 - A SOC 2 report for the hosted service.
 - [Effect Cluster](https://alchemy.run/cluster/what-is-effect-cluster/) as a later implementation option for durable background work and scheduled cleanup. Workspace and guest invitations already work at launch without depending on this adoption. On Cloudflare its [Durable Object pool](https://alchemy.run/cluster/cloudflare) makes each entity a Durable Object reached over RPC, with its state in memory, so the room itself stays a plain Durable Object with hibernatable WebSockets.
