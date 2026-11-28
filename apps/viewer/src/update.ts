@@ -49,6 +49,7 @@ import {
   sharedLengthOf,
 } from "./links.ts";
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
+import { Opened } from "./hosted/directory.ts";
 import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
 import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
@@ -723,8 +724,23 @@ const NO_BUTTONS = 0;
 export const update = (model: Model, message: Message): Return =>
   Option.match(model.maybeHosted, {
     onNone: () => pendingCancelled(model, message, updated(model, message)),
-    onSome: (hosted) => hostedUpdate(model, hosted, message),
+    onSome: (hosted) =>
+      isPrdPaneControl(message) && Opened.guards.Shown(hosted.documents.opened)
+        ? updated(model, message)
+        : hostedUpdate(model, hosted, message),
   });
+
+/**
+ * What the PRD pane does by itself, which the hosted reader of a PRD keeps: folding a section or
+ * all of them, copying a section's ID, and following the section at the top.
+ */
+const isPrdPaneControl = Message.isAnyOf([
+  "ClickedCondensePrd",
+  "ClickedPrdHeading",
+  "ClickedSectionId",
+  "CompletedCopySectionId",
+  "ScrolledPrd",
+]);
 
 // THE ADDRESS
 

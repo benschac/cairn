@@ -3,8 +3,11 @@ import type { Html } from "@effect/ui/html";
 import { Array, Option } from "effect";
 
 import type { Message } from "../../message.ts";
+import type { Model } from "../../model.ts";
 import { Account, type HostedModel } from "../model.ts";
 import { HostedRoute } from "../route.ts";
+import { documentListView } from "./documentListView.ts";
+import { documentScreenView } from "./documentView.ts";
 import { signInView } from "./signInView.ts";
 import { topbarView } from "./topbarView.ts";
 
@@ -41,7 +44,7 @@ const sharedView = (h: Html.H<Message>, me: Me) =>
       }),
     );
 
-const workspaceView = (h: Html.H<Message>, me: Me, id: string) =>
+const workspaceView = (h: Html.H<Message>, me: Me, id: string, hosted: HostedModel) =>
   Option.match(
     Array.findFirst(me.workspaces, (workspace) => workspace.id === id),
     {
@@ -52,24 +55,24 @@ const workspaceView = (h: Html.H<Message>, me: Me, id: string) =>
           "No such workspace",
           "That workspace is not one of yours.",
         ),
-      onSome: (workspace) =>
-        placeholderView(
-          h,
-          "workspace",
-          workspace.name,
-          "The workspace's PRDs are not listed here yet.",
-        ),
+      onSome: (workspace) => documentListView(h, workspace, hosted.documents),
     },
   );
 
 /** The screen of a route, for a signed-in person. */
-const routeView = (h: Html.H<Message>, me: Me, route: HostedRoute) =>
+const routeView = (
+  h: Html.H<Message>,
+  model: Model,
+  me: Me,
+  hosted: HostedModel,
+  route: HostedRoute,
+) =>
   HostedRoute.match(route, {
     Edit: () => placeholderView(h, "edit", "Editor", "The editor is not built yet."),
     Explore: () => exploreView(h),
     History: () => placeholderView(h, "history", "History", "The history is not built yet."),
     Home: () => placeholderView(h, "home", "Workspaces", "You have no workspace to open yet."),
-    Reader: () => placeholderView(h, "reader", "PRD", "The reader is not built yet."),
+    Reader: () => documentScreenView(h, model, hosted),
     Revision: ({ params }) =>
       placeholderView(
         h,
@@ -78,11 +81,11 @@ const routeView = (h: Html.H<Message>, me: Me, route: HostedRoute) =>
         "The revision is not built yet.",
       ),
     Shared: () => sharedView(h, me),
-    Workspace: ({ params }) => workspaceView(h, me, params.workspace),
+    Workspace: ({ params }) => workspaceView(h, me, params.workspace, hosted),
   });
 
 /** What the page shows under the top bar, for the account as it stands. */
-const screenView = (h: Html.H<Message>, hosted: HostedModel) =>
+const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
   Account.match(hosted.account, {
     Checking: () =>
       h.p
@@ -95,7 +98,7 @@ const screenView = (h: Html.H<Message>, hosted: HostedModel) =>
       Option.match(hosted.maybeRoute, {
         onNone: () =>
           placeholderView(h, "not-found", "Not found", "There is nothing at this address."),
-        onSome: (route) => routeView(h, me, route),
+        onSome: (route) => routeView(h, model, me, hosted, route),
       }),
     // Public discovery is the one screen a person can open without signing in.
     SignedOut: (account) =>
@@ -108,8 +111,8 @@ const screenView = (h: Html.H<Message>, hosted: HostedModel) =>
  * The hosted build's whole view: its top bar over the screen of the account and the route. The
  * demo's plan is never drawn here.
  */
-export const hostedView = (h: Html.H<Message>, hosted: HostedModel) =>
+export const hostedView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
   h.main
     .class("hosted")
     .attr("data-hosted", "")
-    .children(topbarView(h, hosted), screenView(h, hosted));
+    .children(topbarView(h, hosted), screenView(h, model, hosted));

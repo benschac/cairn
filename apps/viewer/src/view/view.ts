@@ -48,7 +48,7 @@ const alertView = (h: Html.H<Message>, error: string) => h.p.attr("role", "alert
 export const view = (h: Html.H<Message>, model: Model) =>
   Option.match(model.maybeHosted, {
     onNone: () => viewerView(h, model),
-    onSome: (hosted) => hostedView(h, hosted),
+    onSome: (hosted) => hostedView(h, model, hosted),
   });
 
 const viewerView = (h: Html.H<Message>, model: Model) =>

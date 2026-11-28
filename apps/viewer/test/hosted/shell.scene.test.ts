@@ -8,6 +8,8 @@ import { HtmlScene } from "@effect/ui/html/testing";
 
 import { Viewer } from "../../src/app.ts";
 import { Refused, fetchIdentity } from "../../src/hosted/api.ts";
+import { DocumentsMessage } from "../../src/hosted/directory.ts";
+import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Account, Identity, KNOWN_WAYS, Provider, Way, WAYS } from "../../src/hosted/model.ts";
 import {
@@ -32,9 +34,11 @@ import {
   answeringEach,
   decodeWorkspace,
   inHostedBuild,
+  loadedOf,
   meOf,
   signedIn,
   signedOut,
+  workspaceLoaded,
 } from "./support.ts";
 
 const completed = Message.CompletedNavigation();
@@ -45,6 +49,15 @@ const remembered = (id: string) => (s: ViewerSteps) =>
     RememberWorkspace.make({ id }),
     hostedMessage(HostedMessage.CompletedRememberWorkspace()),
   );
+
+/** Opening a workspace also asks for its PRDs, which this one has none of. */
+const workspaceOpened = (id: string) => (s: ViewerSteps) =>
+  s
+    .pipe(remembered(id))
+    .resolve(
+      LoadWorkspace.make({ filter: "", workspace: id }),
+      workspaceLoaded(id, Result.succeed(loadedOf([]))),
+    );
 
 /** The scene of the hosted viewer opened at `path`, with its first `GET /api/me` still out. */
 const openedAt = (path: string) =>
@@ -68,7 +81,7 @@ it.effect(
         s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
         // `/` goes on to the personal workspace, replacing itself in the history.
         s.resolve(ReplaceUrl.make({ path: `/w/${PERSONAL.id}` }), completed);
-        s.pipe(remembered(PERSONAL.id));
+        s.pipe(workspaceOpened(PERSONAL.id));
         s.expect(data("screen", "workspace")).toExist();
         s.expect(byRole("heading", { name: PERSONAL.name })).toExist();
         s.expect(data("workspace")).toBeAbsent();
@@ -95,7 +108,7 @@ it.effect(
         s.expect(data("workspace", PERSONAL.id)).toHaveText(PERSONAL.name);
         s.click(byRole("button", { name: "Acme" }));
         s.resolve(PushUrl.make({ path: `/w/${ACME.id}` }), completed);
-        s.pipe(remembered(ACME.id));
+        s.pipe(workspaceOpened(ACME.id));
         // Acme's screen is open, and the switcher is shut and names it.
         s.expect(byRole("heading", { name: "Acme" })).toExist();
         s.expect(data("workspace")).toBeAbsent();
@@ -110,7 +123,7 @@ it.effect("a workspace the server refuses to create stays in the form with the r
       const s = yield* HtmlScene.make(Viewer, viewerProps);
       s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
       s.resolve(ReplaceUrl.make({ path: `/w/${PERSONAL.id}` }), completed);
-      s.pipe(remembered(PERSONAL.id));
+      s.pipe(workspaceOpened(PERSONAL.id));
       s.click(byRole("button", { name: PERSONAL.name }));
       s.click(byRole("button", { name: "New team workspace…" }));
       s.type(byRole("textbox", { name: "Workspace name" }), " Acme ");
@@ -142,14 +155,14 @@ it.effect(
         const s = yield* HtmlScene.make(Viewer, viewerProps);
         s.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME]), Option.some(ACME.id)));
         s.resolve(ReplaceUrl.make({ path: `/w/${ACME.id}` }), completed);
-        s.pipe(remembered(ACME.id));
+        s.pipe(workspaceOpened(ACME.id));
         s.expect(byRole("heading", { name: "Acme" })).toExist();
 
         const t = yield* HtmlScene.make(Viewer, viewerProps);
         // A workspace the person has left is not where they go.
         t.resolve(LoadMe, signedIn(meOf([PERSONAL]), Option.some(ACME.id)));
         t.resolve(ReplaceUrl.make({ path: `/w/${PERSONAL.id}` }), completed);
-        t.pipe(remembered(PERSONAL.id));
+        t.pipe(workspaceOpened(PERSONAL.id));
         t.expect(byRole("heading", { name: PERSONAL.name })).toExist();
       }),
     ),
@@ -177,6 +190,24 @@ it.effect.each(SCREENS)(
         s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
         // A workspace the person belongs to is the one they come back to.
         if (String.includes(PERSONAL.id)(path)) s.pipe(remembered(PERSONAL.id));
+        // A workspace asks for its PRDs, and a PRD for its text, which here is not there.
+        if (screen === "workspace") {
+          s.resolve(
+            LoadWorkspace.make({ filter: "", workspace: PERSONAL.id }),
+            workspaceLoaded(PERSONAL.id, Result.succeed(loadedOf([]))),
+          );
+        }
+        if (screen === "reader") {
+          s.resolve(
+            LoadDocument.make({ document: "doc_cccccccccccc" }),
+            documentsMessage(
+              DocumentsMessage.SettledLoadDocument({
+                document: "doc_cccccccccccc",
+                result: Result.fail("There is no such PRD."),
+              }),
+            ),
+          );
+        }
         s.expect(data("screen", screen)).toExist();
         s.expect(data("reader")).toBeAbsent();
         s.expect(byRole("region", { name: "PRD" })).toBeAbsent();
@@ -189,7 +220,7 @@ it.effect("Back to an address the build has a screen for opens it, and writes no
     Effect.gen(function* () {
       const s = yield* openedAt(`/w/${PERSONAL.id}`);
       s.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME])));
-      s.pipe(remembered(PERSONAL.id));
+      s.pipe(workspaceOpened(PERSONAL.id));
       s.expect(byRole("heading", { name: PERSONAL.name })).toExist();
       s.subscription(
         "address",
@@ -198,7 +229,7 @@ it.effect("Back to an address the build has a screen for opens it, and writes no
         }),
       );
       // A workspace opened by Back is the one `/` goes to next time, though no history is written.
-      s.pipe(remembered(ACME.id));
+      s.pipe(workspaceOpened(ACME.id));
       s.expect(byRole("heading", { name: "Acme" })).toExist();
       s.subscription(
         "address",
@@ -219,7 +250,7 @@ it.effect('"Shared with you" lists what was shared, and the switcher opens it', 
       const s = yield* HtmlScene.make(Viewer, viewerProps);
       s.resolve(LoadMe, signedIn(shared));
       s.resolve(ReplaceUrl.make({ path: `/w/${PERSONAL.id}` }), completed);
-      s.pipe(remembered(PERSONAL.id));
+      s.pipe(workspaceOpened(PERSONAL.id));
       s.click(byRole("button", { name: PERSONAL.name }));
       s.click(byRole("button", { name: "Shared with you" }));
       s.resolve(PushUrl.make({ path: "/shared" }), completed);

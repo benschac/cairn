@@ -392,20 +392,29 @@ const condenseButtonView = (h: Html.H<Message>, isPrdCondensed: boolean) =>
     .on("click", Message.ClickedCondensePrd())
     .children(isPrdCondensed ? "Expand all" : "Collapse all");
 
-/** The progress meter and done count at the bottom of the document head, and the fold control. */
+/**
+ * The progress meter and done count at the bottom of the document head, and the fold control. A
+ * PRD with no tasks (a hosted one with no plan) has no progress to show, so only the fold control stays.
+ */
 const progressView = (h: Html.H<Message>, trace: Trace, folded: Folded) => {
   const counts = planCountsOf(trace);
   const percent = counts.tasks === 0 ? 0 : (counts.done * 100) / counts.tasks;
   return h.div.class("prd-prog").children(
-    h.div
-      .class("meter")
-      .attr("role", "meter")
-      .attr("aria-label", "Tasks done")
-      .attr("aria-valuemin", "0")
-      .attr("aria-valuemax", `${counts.tasks}`)
-      .attr("aria-valuenow", `${counts.done}`)
-      .children(h.div.attr("style", styleText({ width: `${percent}%` }))),
-    h.span.attr("data-plan-count", "").children(`${counts.done} of ${counts.tasks} tasks done`),
+    counts.tasks === 0
+      ? null
+      : [
+          h.div
+            .class("meter")
+            .attr("role", "meter")
+            .attr("aria-label", "Tasks done")
+            .attr("aria-valuemin", "0")
+            .attr("aria-valuemax", `${counts.tasks}`)
+            .attr("aria-valuenow", `${counts.done}`)
+            .children(h.div.attr("style", styleText({ width: `${percent}%` }))),
+          h.span
+            .attr("data-plan-count", "")
+            .children(`${counts.done} of ${counts.tasks} tasks done`),
+        ],
     condenseButtonView(h, folded.isPrdCondensed),
   );
 };

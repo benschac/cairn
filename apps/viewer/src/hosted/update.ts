@@ -17,6 +17,7 @@ import {
   signInWithProvider,
   type Refused,
 } from "./api.ts";
+import { documentsUpdated, entered } from "./documents.ts";
 import { HostedMessage } from "./message.ts";
 import {
   Account,
@@ -178,15 +179,21 @@ const opened = (
       Account.guards.SignedIn(account) &&
       Array.some(account.me.workspaces, (workspace) => workspace.id === id),
   );
+  // The list or the PRD the route names is asked for here (`documents.ts`).
+  const loading = entered(hosted.documents, account, route, isShown);
   return {
     commands: Array.appendAll(
-      Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
-      Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+      Array.appendAll(
+        Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
+        Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+      ),
+      loading.commands,
     ),
     model: withHosted(
       model,
       UiStruct.evolve(hosted, {
         account: () => account,
+        documents: () => loading.documents,
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
       }),
@@ -303,6 +310,10 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
           }),
         ),
       })),
+    Documents: ({ message }) =>
+      documentsUpdated(model, hosted, message, (next, nextHosted, route) =>
+        opened(next, nextHosted, Option.some(route), "push"),
+      ),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating

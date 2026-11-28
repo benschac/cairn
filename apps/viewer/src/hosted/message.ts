@@ -3,6 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { Refused } from "./api.ts";
+import { DocumentsMessage } from "./directory.ts";
 import { Identity, Provider } from "./model.ts";
 
 /**
@@ -10,6 +11,8 @@ import { Identity, Provider } from "./model.ts";
  * `Hosted`, so the hosted update matches them all in one place and the reader's matches none.
  */
 export const HostedMessage = UiSchema.TaggedEnum({
+  /** What happens on the PRD list and in the reader of a hosted PRD (`directory.ts`). */
+  Documents: { message: DocumentsMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */

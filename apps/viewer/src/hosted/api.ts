@@ -1,5 +1,15 @@
-import { Me, MyWorkspace, NewWorkspace, WaysIn } from "@cairn/contract/hosted";
-import { Effect, Number, Option, Schema } from "effect";
+import {
+  Document,
+  DocumentView,
+  Entitlements,
+  Me,
+  MyWorkspace,
+  NewWorkspace,
+  randomId,
+  WaysIn,
+} from "@cairn/contract/hosted";
+import { HtmlFiles } from "@effect/ui/html";
+import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
 import { Identity, Provider, type Way } from "./model.ts";
@@ -189,3 +199,99 @@ export const signInWithProvider = (provider: Provider, callbackURL: string) =>
  */
 export const requestMagicLink = (email: string, callbackURL: string) =>
   Effect.asVoid(postAuth("/api/auth/sign-in/magic-link", MagicLinkBody, { callbackURL, email }));
+
+// DOCUMENTS
+
+/** What the hosted API accepts as an import: at most 5 MiB (`spec.hosted-launch.document-directory`). */
+export const IMPORT_LIMIT = 5 * 1024 * 1024;
+
+/** The reply of a request that arrived: its JSON body decoded as `schema`, or the reason it refused. */
+const answeredAs =
+  <S extends Schema.Constraint & { readonly DecodingServices: never }>(schema: S) =>
+  (request: HttpClientRequest.HttpClientRequest) =>
+    HttpClient.execute(request).pipe(
+      Effect.mapError(messageOf),
+      Effect.flatMap((response) =>
+        isRefusal(response)
+          ? Effect.flatMap(reasonOf(response), Effect.fail)
+          : response.json.pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+              Effect.mapError(messageOf),
+            ),
+      ),
+    );
+
+const NewDocumentBody = Schema.Struct({
+  clientId: Schema.NonEmptyString,
+  markdown: Schema.optionalKey(Schema.String),
+  title: Schema.optionalKey(Schema.String),
+});
+
+const RenameBody = Schema.Struct({ title: Document.fields.title });
+
+/**
+ * `GET /api/workspaces/:id/documents`: the workspace's documents, newest change first, whose title
+ * holds `filter` when it is not empty.
+ */
+export const fetchDocuments = (workspace: string, filter: string) =>
+  answeredAs(Schema.Array(Document))(
+    HttpClientRequest.get(`/api/workspaces/${workspace}/documents`).pipe(
+      String.isNonEmpty(filter) ? HttpClientRequest.setUrlParam("q", filter) : identity,
+    ),
+  );
+
+/** `GET /api/workspaces/:id/entitlements`: what the workspace's plan allows and what it uses. */
+export const fetchEntitlements = (workspace: string) =>
+  answeredAs(Entitlements)(HttpClientRequest.get(`/api/workspaces/${workspace}/entitlements`));
+
+/** `GET /api/documents/:id`: the PRD's markdown, the caller's access and whether a plan exists. */
+export const fetchDocument = (id: string) =>
+  answeredAs(DocumentView)(HttpClientRequest.get(`/api/documents/${id}`));
+
+/**
+ * `POST /api/workspaces/:id/documents`: a new private PRD. With no `markdown` its first revision is
+ * its title as a heading; with no `title` the server takes the import's first heading. A fresh
+ * `clientId` goes with each request, so a retry of this one makes no second document.
+ */
+export const createDocument = Effect.fn("createDocument")(function* (
+  workspace: string,
+  draft: { readonly markdown?: string; readonly title?: string },
+) {
+  const request = yield* HttpClientRequest.post(`/api/workspaces/${workspace}/documents`).pipe(
+    HttpClientRequest.schemaBodyJson(NewDocumentBody)(
+      Struct.assign(draft, { clientId: randomId("cl") }),
+    ),
+    Effect.mapError(messageOf),
+  );
+  return yield* answeredAs(Document)(request);
+});
+
+/** `PATCH /api/documents/:id`: renames the PRD in the directory; its markdown is not touched. */
+export const renameDocument = Effect.fn("renameDocument")(function* (id: string, title: string) {
+  const request = yield* HttpClientRequest.patch(`/api/documents/${id}`).pipe(
+    HttpClientRequest.schemaBodyJson(RenameBody)({ title }),
+    Effect.mapError(messageOf),
+  );
+  return yield* answeredAs(Document)(request);
+});
+
+/**
+ * Reads a chosen file in the browser and sends it as a new PRD through `createDocument`. It has to
+ * be UTF-8 and at most 5 MiB; a file that is not is refused here, before any request.
+ */
+export const importMarkdown = Effect.fn("importMarkdown")(function* (
+  workspace: string,
+  file: File,
+) {
+  yield* Number.isGreaterThan(file.size, IMPORT_LIMIT)
+    ? Effect.fail(`${file.name} is larger than 5 MiB.`)
+    : Effect.void;
+  const bytes = yield* HtmlFiles.readAsBytes(file).pipe(
+    Effect.mapError(() => `${file.name} could not be read.`),
+  );
+  const markdown = yield* Effect.try({
+    catch: () => `${file.name} is not UTF-8 text.`,
+    try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+  });
+  return yield* createDocument(workspace, { markdown });
+});

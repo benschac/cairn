@@ -1,4 +1,5 @@
 import type { Trace } from "@cairn/contract";
+import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Record } from "effect";
 
@@ -65,8 +66,89 @@ export const TRAILING_ROOM = 320;
  * the active result's while nothing is hovered.
  *
  * Every pane is Effect UI (`spec.viewer.effect-ui.views`). The grid's `MeasureWires` is an Effect UI mount.
+ *
+ * A PRD that has no plan (the hosted build's) is given `maybeCard`: the reader then draws the PRD
+ * pane alone, full width, with no top bar, spec or stacks pane, and the card beside it
+ * (`spec.hosted-launch.workspace-screens`).
  */
-export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) => {
+export const readerView = (
+  h: Html.H<Message>,
+  trace: Trace,
+  model: Model,
+  presence: string,
+  maybeCard: Option.Option<View.Content<Message>> = Option.none(),
+) =>
+  Option.match(maybeCard, {
+    onNone: () => plannedReaderView(h, trace, model, presence),
+    onSome: (card) => prdOnlyReaderView(h, trace, model, card),
+  });
+
+/** The room the card beside a PRD with no plan asks for; a window too narrow for both puts it under the PRD. */
+const CARD_BASIS = "22rem";
+
+/** The room the PRD asks for before the card moves under it. */
+const PRD_BASIS = "24rem";
+
+/**
+ * A PRD with no plan: the PRD pane across the window, with the card beside it. There is no top
+ * bar, no status line, no spec and no stacks, and nothing to measure.
+ */
+const prdOnlyReaderView = (
+  h: Html.H<Message>,
+  trace: Trace,
+  model: Model,
+  card: View.Content<Message>,
+) => {
+  const active = activeNodeOf(model.search);
+  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
+  const maybePassageButton = passageButtonOf(trace, model.maybeSelectedPassage);
+  return h.div
+    .class("reader")
+    .attr("data-reader", "")
+    .attr("data-unplanned", "")
+    .attr(
+      "style",
+      styleText({
+        display: "flex",
+        "flex-wrap": "wrap",
+        gap: "14px",
+        "min-height": "0",
+        "min-width": "0",
+      }),
+    )
+    .children(
+      h.div.attr("style", styleText({ flex: `1 1 ${PRD_BASIS}`, "min-width": "0" })).children(
+        prdPaneView(
+          h,
+          trace,
+          maybeCurrent,
+          model.reader.maybePinned,
+          model.reader.isPrdCondensed,
+          model.reader.prdOpened,
+          copiedSectionOf(model.clipboard),
+          copiedLinkOf(model.clipboard),
+          "",
+          resultsOf(model.search),
+          active,
+          model.reader.maybePassage,
+          Option.match(maybePassageButton, {
+            onNone: () => "",
+            onSome: (button) => button.section,
+          }),
+          Option.exists(maybePassageButton, (button) => button.isOverLimit),
+          roomReaders(model.presenceConnection),
+          markedOf(trace, model),
+          model.reader.maybeLinksOpen,
+          model.reader.isLinksTransitive,
+        ),
+      ),
+      h.div
+        .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
+        .children(card),
+    );
+};
+
+const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) => {
   const copiedLink = copiedLinkOf(model.clipboard);
   const active = activeNodeOf(model.search);
   const results = resultsOf(model.search);

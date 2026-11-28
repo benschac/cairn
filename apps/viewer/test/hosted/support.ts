@@ -1,7 +1,9 @@
-import { Me, MyWorkspace } from "@cairn/contract/hosted";
-import { Effect, Option, Record, Result, Schema } from "effect";
+import { Document, DocumentView, Entitlements, Me, MyWorkspace } from "@cairn/contract/hosted";
+import { Effect, Option, Record, Result, Schema, Struct } from "effect";
 import { vi } from "vitest";
 
+import { DocumentsMessage, type Loaded } from "../../src/hosted/directory.ts";
+import { documentsMessage } from "../../src/hosted/documents.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Identity, type Way } from "../../src/hosted/model.ts";
 import { hostedMessage } from "../../src/message.ts";
@@ -83,3 +85,68 @@ export const signedOut = (ways: ReadonlyArray<Way>) =>
   hostedMessage(
     HostedMessage.SettledLoadMe({ result: Result.succeed(Identity.SignedOut({ ways })) }),
   );
+
+// THE PRD LIST
+
+/** The plan the fixtures use: three PRDs, three private ones, three members. */
+export const FREE_LIMITS: {
+  readonly guestsPerPrd: number | null;
+  readonly members: number | null;
+  readonly privatePrds: number | null;
+  readonly prds: number | null;
+  readonly publicPrds: number | null;
+} = {
+  guestsPerPrd: 5,
+  members: 3,
+  privatePrds: 3,
+  prds: 3,
+  publicPrds: null,
+};
+
+/** What `GET /api/workspaces/:id/entitlements` says of a workspace on the free plan, with these counts. */
+export const entitlementsOf = (
+  usage: { readonly prds?: number; readonly privatePrds?: number } = {},
+  overrides: { readonly billing?: "managed" | "off"; readonly limits?: typeof FREE_LIMITS } = {},
+) =>
+  Schema.decodeUnknownSync(Entitlements)({
+    billing: Option.getOrElse(Option.fromUndefinedOr(overrides.billing), () => "managed"),
+    graceEndsAt: null,
+    limits: Option.getOrElse(Option.fromUndefinedOr(overrides.limits), () => FREE_LIMITS),
+    overLimit: [],
+    plan: "free",
+    status: "free",
+    usage: Struct.assign({ members: 1, privatePrds: 0, prds: 0, publicPrds: 0 }, usage),
+  });
+
+/** A PRD of a workspace, as the directory lists it. */
+export const documentOf = (id: string, title: string, workspace: string = PERSONAL.id) =>
+  Schema.decodeUnknownSync(Document)({
+    createdAt: "2026-11-02T10:00:00.000Z",
+    createdBy: "u_ada",
+    current: { prd: "rev_aaaaaaaaaaaa", spec: null },
+    id,
+    memberAccess: "edit",
+    title,
+    updatedAt: "2026-11-03T10:00:00.000Z",
+    visibility: "private",
+    workspaceId: workspace,
+  });
+
+/** What `GET /api/documents/:id` answers for a PRD that has no plan. */
+export const viewOf = (document: Document, markdown: string, access = "edit") =>
+  Schema.decodeUnknownSync(DocumentView)(
+    Struct.assign(Schema.encodeSync(Document)(document), { access, hasPlan: false, markdown }),
+  );
+
+/** The workspace's documents and entitlements, as the Command that asks for them answers. */
+export const loadedOf = (
+  documents: ReadonlyArray<Document>,
+  entitlements: Entitlements = entitlementsOf(),
+): Loaded => ({ documents, entitlements });
+
+/** The Message of `LoadWorkspace` answering with `result`, for the filter it was asked with. */
+export const workspaceLoaded = (
+  workspace: string,
+  result: Result.Result<Loaded, string>,
+  filter = "",
+) => documentsMessage(DocumentsMessage.SettledLoadWorkspace({ filter, result, workspace }));

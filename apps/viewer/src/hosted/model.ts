@@ -2,6 +2,7 @@ import { Me, Way } from "@cairn/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
+import { DocumentsModel } from "./directory.ts";
 import { HostedRoute } from "./route.ts";
 
 /** A way in that goes through a provider's own page. */
@@ -77,6 +78,8 @@ export type Account = typeof Account.Type;
  */
 export const HostedModel = Schema.Struct({
   account: Account,
+  /** The PRD list and the PRD the reader shows (`directory.ts`). */
+  documents: DocumentsModel,
   /** What Better Auth reported in the address the page opened at, when a sign-in sent the person back unsigned. */
   maybeCallbackError: Schema.Option(Schema.String),
   /** The workspace the person opened last, which `/` goes back to: what the browser kept, then each one they open. */
