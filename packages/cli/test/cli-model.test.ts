@@ -302,6 +302,23 @@ it.effect(
       expect(response.usage.outputTokens.total).toBeUndefined();
       expect(Option.map(finishOf(response), (part) => part.metadata)).toEqual(Option.some({}));
 
+      // A field printed as null is unknown, and a total with a part missing is unknown too.
+      const nulls = yield* stubbed("claude", {
+        stdout:
+          '{"result":"x","ttft_ms":null,"usage":{"input_tokens":2,"cache_read_input_tokens":7,"cache_creation_input_tokens":null,"speed":null,"output_tokens_details":null}}',
+      });
+      const nulled = yield* LanguageModel.generateText({ prompt: "hi" }).pipe(
+        Effect.provide(modelIn(nulls, "claude")),
+      );
+      expect(nulled.text).toBe("x");
+      expect(nulled.usage.inputTokens).toEqual({
+        cacheRead: 7,
+        cacheWrite: undefined,
+        total: undefined,
+        uncached: 2,
+      });
+      expect(Option.map(finishOf(nulled), (part) => part.metadata)).toEqual(Option.some({}));
+
       const two = yield* stubbed("claude", {
         stdout: '{"result":"x","total_cost_usd":0.5,"modelUsage":{"a":{},"b":{}}}',
       });
