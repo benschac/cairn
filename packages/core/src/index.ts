@@ -1,3 +1,4 @@
+export { anchorStateOf, proseOf } from "./anchors.ts";
 export { EventOrder, GitCommit, derive, type Derived, type DerivedTask } from "./derive.ts";
 export {
   changesOf,
