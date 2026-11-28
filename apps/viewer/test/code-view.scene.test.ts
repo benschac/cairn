@@ -370,7 +370,7 @@ it.effect(
   "the demo build fetches the patch's path as the server's build does, and says it is loading",
   () =>
     Effect.gen(function* () {
-      vi.stubEnv("PROD", true);
+      vi.stubGlobal("__CAIRN_SOURCE__", "demo");
       const opened = appUpdate(
         model,
         Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.some(sha("a")) }),
@@ -391,5 +391,5 @@ it.effect(
         .pipe(fetched(wholePath, Result.succeed(rangePatch)), drawnDiff)
         .expect(patch)
         .toHaveAttribute("data-patch-path", wholePath);
-    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
 );

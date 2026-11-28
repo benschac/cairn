@@ -24,7 +24,7 @@ import { TraceStore } from "./trace-store.ts";
 
 const port = Config.Port("CAIRN_PRESENCE_PORT").pipe(Config.withDefault(4310));
 
-/** The directory of the built viewer. A directory other than `apps/viewer/dist` lets a test serve a temporary one. */
+/** The directory of the built viewer, the local source (`vite build --mode serve`, the viewer's `build` script). A directory other than `apps/viewer/dist` lets a test serve a temporary one. */
 export class ViewerDirectory extends Context.Service<
   ViewerDirectory,
   { readonly directory: string }

@@ -7,7 +7,7 @@ import { vi } from "vitest";
 
 import { demoTrace } from "../src/demo.ts";
 import { RenderDiff } from "../src/diff.ts";
-import { fetchPatch, MISSING_PATCH } from "../src/load.ts";
+import { fetchDemoPatch, fetchPatch, MISSING_PATCH } from "../src/load.ts";
 import { Message } from "../src/message.ts";
 import { DiffStyle, TraceData } from "../src/model.ts";
 import { update as appUpdate } from "../src/update.ts";
@@ -201,7 +201,7 @@ const siteReplying = (body: string, contentType: string, status = 200) =>
 it.effect("a text/html reply is a patch the build does not have, and its pane says so", () =>
   Effect.gen(function* () {
     yield* siteReplying("<!doctype html><title>Cairn</title>", "text/html; charset=utf-8");
-    const failure = yield* Effect.flip(fetchPatch(wholePath));
+    const failure = yield* Effect.flip(fetchDemoPatch(wholePath));
     assert(failure).toBe(MISSING_PATCH);
     const s = yield* viewerScene(
       after(

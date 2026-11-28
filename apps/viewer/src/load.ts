@@ -1,6 +1,9 @@
 import { Session, Trace } from "@cairn/contract";
+import { Me } from "@cairn/contract/hosted";
 import { Duration, Effect, Match, Number, Option, Result, Schema, Stream, String } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+
+import type { Source } from "./source.ts";
 
 /** The trace file could not be read at all. */
 export class TraceNotLoaded extends Schema.TaggedError<TraceNotLoaded>()("TraceNotLoaded", {
@@ -28,22 +31,25 @@ export const describeTraceError = (error: TraceError) =>
   });
 
 /**
- * The demo build loads its trace once and never polls. A polling source for
- * `cairn serve` can sit beside this and feed the same messages.
+ * The source this build was made for (see `source.ts`). Read where it is used, not once, so a test
+ * can name another with `vi.stubGlobal("__CAIRN_SOURCE__", ...)`.
  */
-export const loadDemoTrace: Effect.Effect<Trace, TraceError> = Effect.tryPromise({
-  catch: (cause) => new TraceNotLoaded({ cause }),
-  try: () => import("./demo-trace.json"),
-}).pipe(Effect.flatMap(({ default: json }) => decodeTrace(json)));
+export const currentSource = (): Source => ({ kind: __CAIRN_SOURCE__ });
+
+/** Whether this is the demo build, which has no server behind it: nothing under `/api` can be fetched. */
+export const isDemoBuild = (): boolean => currentSource().kind === "demo";
+
+// THE DEMO SOURCE
 
 /**
- * A built bundle is the demo, which has no server behind it: nothing under `/api` can be fetched.
- * Only `pnpm dev` runs the server beside the viewer until `cairn serve` serves a build of its own.
+ * The demo loads its bundled trace once and never polls. The file is imported here and nowhere
+ * else, and only the demo build reaches this function.
  */
-export const isDemoBuild = (): boolean => import.meta.env.PROD;
-
-/** The status from which a response is an error, and its body the reason. */
-const FIRST_ERROR_STATUS = 400;
+export const loadDemoTrace = (): Effect.Effect<Trace, TraceError> =>
+  Effect.tryPromise({
+    catch: (cause) => new TraceNotLoaded({ cause }),
+    try: () => import("./demo-trace.json"),
+  }).pipe(Effect.flatMap(({ default: json }) => decodeTrace(json)));
 
 /** What the pane says when the demo build has no file for a commit's code. */
 export const MISSING_PATCH = "This build does not have that commit's code.";
@@ -55,9 +61,14 @@ export const MISSING_PATCH = "This build does not have that commit's code.";
 const isHtml = (contentType: string | undefined): boolean =>
   Option.exists(Option.fromUndefinedOr(contentType), String.startsWith("text/html"));
 
-/** What a text route answered: its status, its body and whether it said it was HTML. */
+// THE ROUTES THEY SHARE
+
+/** The status from which a response is an error, and its body the reason. */
+const FIRST_ERROR_STATUS = 400;
+
+/** What a text route answered: its status, its body and its content type. */
 interface TextReply {
-  readonly html: boolean;
+  readonly contentType: string | undefined;
   readonly status: number;
   readonly text: string;
 }
@@ -67,7 +78,7 @@ const replyFrom = (path: string): Effect.Effect<TextReply, string, HttpClient.Ht
     Effect.flatMap((client) => client.get(path)),
     Effect.flatMap((response) =>
       Effect.map(response.text, (text) => ({
-        html: isHtml(response.headers["content-type"]),
+        contentType: response.headers["content-type"],
         status: response.status,
         text,
       })),
@@ -82,15 +93,27 @@ const textOf = ({ status, text }: TextReply): Effect.Effect<string, string> =>
     : Effect.succeed(text);
 
 /**
- * Fetch a patch route's text. A network failure or a `4xx`/`5xx` response fails with a sentence
- * for the pane: the response body, which holds git's message, or its status when the body is empty.
- * An HTML reply is a patch the build does not have.
+ * Fetch a patch route's text from `cairn serve` (or the hosted service). A network failure or a
+ * `4xx`/`5xx` response fails with a sentence for the pane: the response body, which holds git's
+ * message, or its status when the body is empty.
  */
-export const fetchPatch = (path: string): Effect.Effect<string, string> =>
+const fetchServedPatch = (path: string): Effect.Effect<string, string> =>
+  replyFrom(path).pipe(Effect.flatMap(textOf), Effect.provide(FetchHttpClient.layer));
+
+/** Fetch a patch file of the demo site, where an HTML reply is a patch the build does not have. */
+export const fetchDemoPatch = (path: string): Effect.Effect<string, string> =>
   replyFrom(path).pipe(
-    Effect.flatMap((reply) => (reply.html ? Effect.fail(MISSING_PATCH) : textOf(reply))),
+    Effect.flatMap((reply) =>
+      isHtml(reply.contentType) ? Effect.fail(MISSING_PATCH) : textOf(reply),
+    ),
     Effect.provide(FetchHttpClient.layer),
   );
+
+/** Fetch a patch route's text from this build's source. */
+export const fetchPatch = (path: string): Effect.Effect<string, string> =>
+  __CAIRN_SOURCE__ === "demo" ? fetchDemoPatch(path) : fetchServedPatch(path);
+
+// THE LOCAL SOURCE
 
 /** How often the viewer asks `cairn serve` whether the trace changed. */
 export const TRACE_POLL_INTERVAL = "2 seconds";
@@ -163,6 +186,63 @@ export const pollTrace = (
   interval: Duration.Input,
 ): Stream.Stream<Result.Result<Trace, string>, never, HttpClient.HttpClient> =>
   Stream.tick(interval).pipe(Stream.mapAccumEffect(Option.none<string>, pollOnce));
+
+// THE HOSTED SOURCE
+
+/** The sentence the viewer shows for a hosted load that did not arrive. */
+const hostedFailure = (reason: string) => `The workspace did not load: ${reason}`;
+
+/**
+ * The hosted source's first load, and all it does so far: ask `GET /api/me` who is signed in and
+ * decode the answer as the contract's `Me`. A network failure, an error status or a body that is
+ * not a `Me` fails with the sentence the viewer shows. The hosted build has no plan to show, so
+ * success is a trace with no PRD, no spec and no tasks. It reads nothing from the demo.
+ * The app shell (`spec.hosted-launch.workspace-screens`) replaces this with the workspace and
+ * document APIs.
+ */
+export const loadHostedTrace: Effect.Effect<Trace, string, HttpClient.HttpClient> =
+  HttpClient.HttpClient.pipe(
+    Effect.flatMap((client) => client.get("/api/me")),
+    Effect.mapError((error) => hostedFailure(error.message)),
+    Effect.flatMap((response) =>
+      Number.isGreaterThanOrEqualTo(response.status, FIRST_ERROR_STATUS)
+        ? Effect.fail(hostedFailure(`HTTP ${response.status}`))
+        : response.json.pipe(
+            Effect.mapError((error) => error.message),
+            Effect.flatMap((json) =>
+              Schema.decodeUnknownEffect(Me)(json).pipe(Effect.mapError((error) => error.message)),
+            ),
+            Effect.mapError(hostedFailure),
+          ),
+    ),
+    Effect.flatMap(() =>
+      decodeTrace({
+        baseBranch: "main",
+        feature: "workspace",
+        judgments: [],
+        prd: { markdown: "", path: "", sections: [] },
+        sections: [],
+        spec: { markdown: "", path: "", sections: [] },
+        tasks: [],
+        version: 1,
+        warnings: [],
+      }).pipe(Effect.mapError(describeTraceError)),
+    ),
+  );
+
+// THE LOAD A SOURCE MAKES ONCE
+
+/**
+ * The load a source makes once, for those that make one (`loadsOnce`): the demo's bundled trace or
+ * the hosted service's first answer. A source never answers with another's data: each branch is
+ * chosen by the build, and the demo's file is imported only on the demo's.
+ */
+export const loadTraceOnce = (): Effect.Effect<Trace, string> =>
+  __CAIRN_SOURCE__ === "demo"
+    ? loadDemoTrace().pipe(Effect.mapError(describeTraceError))
+    : __CAIRN_SOURCE__ === "hosted"
+      ? loadHostedTrace.pipe(Effect.provide(FetchHttpClient.layer))
+      : Effect.fail("This build polls /api/trace and loads nothing once.");
 
 /**
  * Fetch a session by ID from the sessions route and decode it. A failed fetch fails as

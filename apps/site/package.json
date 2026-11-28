@@ -5,8 +5,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "deploy": "pnpm --filter @cairn/viewer run demo-patches && alchemy deploy --stage prod --yes",
-    "plan": "pnpm --filter @cairn/viewer run demo-patches && alchemy plan --stage prod",
+    "deploy": "pnpm --filter @cairn/viewer run demo-patches && CAIRN_SOURCE=demo alchemy deploy --stage prod --yes",
+    "plan": "pnpm --filter @cairn/viewer run demo-patches && CAIRN_SOURCE=demo alchemy plan --stage prod",
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {

@@ -3,7 +3,8 @@ import { Array, Option, Result } from "effect";
 import { Clipboard } from "./clipboard.ts";
 import { LinkNavigation, PresenceConnection, Screen, TraceData } from "./model.ts";
 import { noticeOf } from "./links.ts";
-import { isDemoBuild } from "./load.ts";
+import { currentSource } from "./load.ts";
+import { loadsOnce } from "./source.ts";
 import { INITIAL_WIDTHS, Resize } from "./panes.ts";
 import { linkRoute } from "./route.ts";
 import { NO_SEARCH } from "./search.ts";
@@ -20,9 +21,9 @@ export const init = (url?: Url): Return => {
     onSome: linkRoute.parse,
   });
   return {
-    // Only the demo loads its bundled trace. Under cairn serve the first poll is the first load, so the
-    // bundled trace can never arrive after, and replace, a live one.
-    commands: isDemoBuild() ? [LoadTrace.make()] : [],
+    // The demo and the hosted service load once. Under cairn serve the first poll is the first load,
+    // so the bundled trace can never arrive after, and replace, a live one.
+    commands: loadsOnce(currentSource()) ? [LoadTrace.make()] : [],
     model: {
       diffStyle: "unified",
       detail: [],

@@ -49,7 +49,7 @@ import {
   sharedLengthOf,
 } from "./links.ts";
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
-import { describeTraceError, isDemoBuild, loadDemoTrace } from "./load.ts";
+import { isDemoBuild, loadTraceOnce } from "./load.ts";
 import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
 import { Message } from "./message.ts";
 import { keptReaders, readersOf } from "./readers.ts";
@@ -1281,8 +1281,7 @@ export const CopyLink = Command.make(
 );
 
 export const LoadTrace = Command.make("LoadTrace", { args: {} }, () =>
-  loadDemoTrace.pipe(
-    Effect.mapError(describeTraceError),
+  loadTraceOnce().pipe(
     Effect.result,
     Effect.map((result) => Message.SettledLoadTrace({ result })),
   ),

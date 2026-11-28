@@ -5,9 +5,11 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "build": "pnpm run demo-patches && vite build",
+    "build": "vite build --mode serve",
+    "build:demo": "pnpm run demo-patches && vite build --mode demo --outDir dist-demo",
+    "build:hosted": "vite build --mode hosted --outDir dist-hosted",
     "demo-patches": "node ../../scripts/demo-patches/demo-patches.ts",
-    "dev": "vite",
+    "dev": "vite --mode serve",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },

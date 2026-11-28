@@ -26,9 +26,9 @@ const started = Story.make(Viewer, viewerProps);
 
 /** Starts a story in the demo build, the only one whose init loads the bundled trace. */
 const startedInDemoBuild = Effect.acquireUseRelease(
-  Effect.sync(() => vi.stubEnv("PROD", true)),
+  Effect.sync(() => vi.stubGlobal("__CAIRN_SOURCE__", "demo")),
   () => started,
-  () => Effect.sync(() => vi.unstubAllEnvs()),
+  () => Effect.sync(() => vi.unstubAllGlobals()),
 );
 
 // LOADING
@@ -82,7 +82,7 @@ it.effect(
 );
 
 it.effect("the integration of loadDemoTrace decodes the bundled demo file", () =>
-  Effect.map(loadDemoTrace, (trace) => assert(trace).toEqual(demoTrace)),
+  Effect.map(loadDemoTrace(), (trace) => assert(trace).toEqual(demoTrace)),
 );
 
 // HOVER
