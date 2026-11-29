@@ -615,7 +615,7 @@ export interface Hotspot {
 }
 
 /**
- * The files the stack checkpoint asks `separable` about (see `spec.planning.conflict-ordering`):
+ * The files the planner reports as hotspots (see `spec.planning.conflict-ordering`):
  * each plain file, neither generated nor additive nor a directory, that at least `hotspot` of the
  * plan's tasks change and can all run together; a task that declares a directory changes every
  * file in it. The tasks are the new ones and the existing ones

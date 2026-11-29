@@ -1056,33 +1056,65 @@ it.effect(
     ),
 );
 
-it.effect(
-  "a file three new tasks share is asked separable at plan time, recorded at its path and reported",
-  () =>
-    inRepository(
-      Effect.gen(function* () {
-        const { run, text } = yield* setup({ "prd.md": PRD });
-        // Three tasks that change one file and do not depend on each other: a hotspot at the
-        // default `conflicts.hotspot` of 3. The scripted judge answers 0.9, a yes.
-        const { lines, result } = yield* run({
-          drafts: [
-            draft("Add capture", "spec.capture"),
-            draft("Index captures", "spec.capture"),
-            draft("Export captures", "spec.capture"),
-          ],
-          judge: scriptedJudge(),
-          options: { yes: true },
-        });
-        const recorded = yield* judgmentsIn(text);
-        expect(Result.isSuccess(result)).toBe(true);
-        expect(Array.filter(askedOf(recorded.judgments), String.endsWith(" separable"))).toEqual([
-          "src/capture.ts separable",
-        ]);
-        expect(Array.filter(lines, String.includes("judge:separable"))).toEqual([
-          "src/capture.ts judge:separable flag split the file: probability 0.9 is at or above pass 0.7",
-        ]);
-      }),
-    ),
+it.effect("the plan decides shared-file dependencies from source with and without a judge", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const names = ["collectNotes", "indexNotes", "exportNotes"];
+      const spec =
+        "# Spec\n\n" +
+        Array.join(
+          Array.map(
+            names,
+            (name) =>
+              `## ${name} {#spec.${String.toLowerCase(name)}}\n\n- Implements: \`prd.capture\`\n- Files: \`src/capture.ts\`\n\nImplement \`${name}\`.\n`,
+          ),
+          "\n",
+        );
+      const drafts = Array.map(names, (name) =>
+        draft(`Add ${name}`, `spec.${String.toLowerCase(name)}`),
+      );
+      yield* Effect.forEach([false, true], (dependent) =>
+        Effect.gen(function* () {
+          const { root, run, text } = yield* setup({ "prd.md": PRD });
+          yield* fs.makeDirectory(path.join(root, "src"));
+          yield* fs.writeFileString(
+            path.join(root, "src/capture.ts"),
+            `export function collectNotes() { return ${dependent ? "indexNotes()" : "1"} }\nexport function indexNotes() { return 2 }\nexport function exportNotes() { return 3 }`,
+          );
+          const { lines, result } = yield* run({
+            drafts,
+            spec,
+            judge: dependent ? scriptedJudge() : Layer.empty,
+            options: { yes: true },
+          });
+          expect(Result.isSuccess(result)).toBe(true);
+          expect(lines).toContain("hotspots");
+          const line = Array.findFirst(
+            lines,
+            String.includes(dependent ? "reorder the work" : "split the file"),
+          );
+          const reported = Option.getOrThrow(line);
+          expect(reported).toContain("collectNotes");
+          expect(reported).toContain("indexNotes");
+          if (dependent) {
+            const recorded = yield* judgmentsIn(text);
+            expect(
+              Array.some(recorded.judgments, ({ question }) => question === "oneFeature"),
+            ).toBe(true);
+            expect(Array.some(recorded.judgments, ({ target }) => target.kind === "file")).toBe(
+              false,
+            );
+          } else {
+            expect(reported).toContain("t1 collectNotes");
+            expect(reported).toContain("t2 indexNotes");
+            expect(reported).toContain("t3 exportNotes");
+          }
+        }),
+      );
+    }),
+  ),
 );
 
 it.effect("a dry run counts the flags in its totals and writes nothing", () =>

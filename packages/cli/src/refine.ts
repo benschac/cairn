@@ -475,7 +475,6 @@ export const refineWith = Effect.fn("refineWith")(function* (
     );
     const result = yield* judge.judge(
       {
-        files: [],
         prdSections: [],
         sections,
         stack: PLACEHOLDER_STACK,

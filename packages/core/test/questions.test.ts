@@ -29,7 +29,6 @@ import {
   partQuestions,
   prdSectionQuestions,
   prdSectionsBuiltBy,
-  separableInputOf,
   sectionQuestions,
   stackQuestions,
   taskQuestions,
@@ -837,38 +836,5 @@ describe("the planning questions", () => {
       expect(description).toSatisfy(Schema.is(Schema.NonEmptyString)),
     );
     expect(Array.length(Record.values(noteQuestions.decisions.label.criteria))).toBe(5);
-  });
-});
-
-describe("separableInputOf", () => {
-  it("gives each section the declarations its body names as words", () => {
-    expect(
-      separableInputOf(
-        "src/conflicts.ts",
-        ["historyOf", "pairKey", "Score", "walk"],
-        [
-          {
-            sections: [
-              {
-                body: "`historyOf(commits)` counts changes; a Scored pair is not Score.",
-                summary: "History",
-              },
-            ],
-            title: "Count history",
-          },
-          { sections: [{ body: "Nothing here.", summary: "Other" }], title: "Other work" },
-        ],
-      ),
-    ).toEqual({
-      declarations: ["historyOf", "pairKey", "Score", "walk"],
-      path: "src/conflicts.ts",
-      tasks: [
-        {
-          sections: [{ declarations: ["historyOf", "Score"], summary: "History" }],
-          title: "Count history",
-        },
-        { sections: [{ declarations: [], summary: "Other" }], title: "Other work" },
-      ],
-    });
   });
 });

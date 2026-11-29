@@ -51,7 +51,7 @@ import { derivedOf } from "@prddd/core/spec-index";
 import { withItemMappings } from "@prddd/core/spec-merge";
 import { stackOf } from "@prddd/core/stack";
 import { withStackDiagram } from "@prddd/core/stack-diagram";
-import type { Conflict, Hotspot } from "@prddd/core/conflicts";
+import type { Conflict } from "@prddd/core/conflicts";
 import type { Item } from "@prddd/core/items";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
 import type { Finding } from "@prddd/core/lint";
@@ -103,7 +103,8 @@ import {
 import { replaceFile } from "../atomic-write.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { Git } from "../git.ts";
-import { Judge, JudgeError, fileInputsOf, inputHashesOf } from "../judge.ts";
+import { hotspotLinesOf } from "../hotspots.ts";
+import { Judge, JudgeError, inputHashesOf } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { effortFor, livePlannerModels } from "../models.ts";
@@ -623,29 +624,21 @@ const refined = Effect.fn("plan.refined")(function* ({ config, told }: Inputs, i
 
 /**
  * What the fourth checkpoint asks: `built` of PRD sections, `ordered` of tasks, `oneFeature` of
- * the stack and `separable` of the files many tasks share.
+ * the stack.
  */
-const FOURTH_CHECKPOINT: ReadonlyArray<JudgmentQuestion> = [
-  "built",
-  "ordered",
-  "oneFeature",
-  "separable",
-];
+const FOURTH_CHECKPOINT: ReadonlyArray<JudgmentQuestion> = ["built", "ordered", "oneFeature"];
 
 /**
  * The fourth checkpoint (`spec.judging.checkpoints`), asked of the manifest the plan would write:
  * `built` for each PRD section the new tasks implement, `ordered` for each new task,
- * `oneFeature` for the stack and `separable` for each file in `hotspots`
- * (`spec.planning.conflict-ordering`). It only reports. A part run's stack lists only the part's
+ * and `oneFeature` for the stack. It only reports. A part run's stack lists only the part's
  * PRD sections, the feature this run builds.
  */
 const stackJudged = Effect.fn("plan.stackJudged")(function* (
   { config, part, told }: Inputs,
   prd: string,
   spec: string,
-  manifest: Manifest,
   added: ReadonlyArray<ManifestTask>,
-  hotspots: () => ReadonlyArray<Hotspot>,
   addedInputs: Effect.Effect<JudgingInputs>,
 ) {
   const none: ReadonlyArray<Judgment> = [];
@@ -654,7 +647,6 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
     onNone: () => Effect.succeed(none),
     onSome: (judge) =>
       Effect.gen(function* () {
-        const files = yield* fileInputsOf(hotspots(), manifest.tasks, spec);
         const all = yield* addedInputs;
         const whole = all.stack;
         const built = HashSet.fromIterable<string>(prdSectionsBuiltBy(prd, spec, added));
@@ -672,7 +664,6 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
         return yield* judge
           .judge(
             {
-              files,
               prdSections: Array.filter(all.prdSections, ({ id }) => HashSet.has(built, id)),
               sections: [],
               stack,
@@ -721,7 +712,7 @@ const restamped = Effect.fn("plan.restamped")(function* (
         ),
       ),
     );
-  const only = { files: [], prdSections: [], sections: [], stack: all.stack };
+  const only = { prdSections: [], sections: [], stack: all.stack };
   const final = yield* byTask(Struct.assign(only, { tasks }));
   const asked = yield* byTask(
     Struct.assign(only, {
@@ -773,7 +764,8 @@ const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, jud
       model === config.judge.model
         ? Array.filter(
             judgments,
-            ({ question, target }) => !HashSet.has(asked, `${targetName(target)} ${question}`),
+            ({ question, target }) =>
+              target.kind !== "file" && !HashSet.has(asked, `${targetName(target)} ${question}`),
           )
         : [],
   });
@@ -1706,9 +1698,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     inputs,
     prd,
     first.drawn,
-    first.drafted,
     Array.drop(first.drafted.tasks, Array.length(existing)),
-    () => hotspotsOf(existing, fresh, config.conflicts),
     addedInputs,
   ).pipe(RunLog.step("judge"));
   const retargeted = Array.appendAll(
@@ -1737,11 +1727,20 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
         onNonEmpty: (left) => Array.prepend(Array.map(left, formatFinding), NOT_PLANNED_YET),
       }),
     ]);
+  const hotspots = yield* hotspotLinesOf(
+    hotspotsOf(existing, fresh, config.conflicts),
+    first.drafted.tasks,
+    first.drawn,
+  );
   yield* printed(
     Array.flatten([
       partLines(part),
       changeLines(judgments),
       conflictLines(conflicts, orderings.applied),
+      Array.match(hotspots, {
+        onEmpty: () => [],
+        onNonEmpty: (lines) => Array.prepend(lines, "hotspots"),
+      }),
       shown(first),
       reportLines(judgments),
     ]),

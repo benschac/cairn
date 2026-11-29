@@ -1,6 +1,5 @@
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
-import { hotspotsOf } from "@prddd/core/conflicts";
 import { inputsOf } from "@prddd/core/judging/questions";
 import { verdictOf } from "@prddd/core/judging/verdicts";
 import { sectionsOf } from "@prddd/core/sections";
@@ -21,7 +20,7 @@ import {
 import { Command, Flag } from "effect/cli";
 
 import { replaceFile } from "../atomic-write.ts";
-import { Judge, fileInputsOf } from "../judge.ts";
+import { Judge } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { CAIRN_DIRECTORY, loadConfig, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 
@@ -166,15 +165,8 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   const manifest = yield* loadManifest;
   const config = yield* loadConfig;
   const previous = options.fresh ? Option.none<Judgments>() : yield* loadJudgments();
-  // The files the plan asked `separable` about, from the manifest's open tasks, so their
-  // judgments are kept and asked again when the file or its tasks change.
-  const files = yield* fileInputsOf(
-    hotspotsOf(manifest.tasks, [], config.conflicts),
-    manifest.tasks,
-    spec,
-  );
   const judged = yield* judge.judge(
-    Struct.evolve(inputsOf(prd, spec, manifest), { files: () => files }),
+    inputsOf(prd, spec, manifest),
     Option.getOrElse(previous, (): Judgments => ({
       judgments: [],
       model: config.judge.model,
