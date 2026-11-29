@@ -180,7 +180,9 @@ it.effect(
           .toHaveText(/PRDs: 5 of 3\. Creating or importing PRDs is blocked/u);
         lapsed
           .expect(data("over", "privatePrds"))
-          .toHaveText(/Private PRDs: 5 of 3\. Making a PRD private is blocked/u);
+          .toHaveText(
+            /Private PRDs: 5 of 3\. Making a PRD private, and creating or importing one, which starts private, is blocked/u,
+          );
         lapsed.expect(data("over", "members")).toBeAbsent();
         lapsed.expect(data("kept")).toHaveText(KEPT_NOTE);
         // The ended subscription can be bought again, and its invoices are still the portal's.

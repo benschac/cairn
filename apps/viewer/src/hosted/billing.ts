@@ -104,7 +104,8 @@ export const canManage = (standing: Standing): boolean => standing.status !== "f
 export const BLOCKED: Record<Dimension, string> = {
   members: "Inviting members is blocked",
   prds: "Creating or importing PRDs is blocked",
-  privatePrds: "Making a PRD private is blocked",
+  privatePrds:
+    "Making a PRD private, and creating or importing one, which starts private, is blocked",
   publicPrds: "Making a PRD public is blocked",
 };
 
