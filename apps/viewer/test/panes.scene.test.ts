@@ -19,11 +19,12 @@ import {
   unmeasuredWires,
   viewerScene,
   wiresMeasuredAs,
+  withClass,
   type ViewerSteps,
 } from "./fixtures.ts";
 
-// A drag re-renders all three panes on each movement. One heading is enough for the
-// PRD scroll mount, and the stacks mount supplies the measured chart width in these scenes.
+// A drag re-renders all three panes on each movement. One heading gives the PRD a scroll
+// target, and one task gives the stacks pane a chart row to measure.
 const trace = Schema.decodeSync(Trace)({
   baseBranch: "main",
   feature: "panes",
@@ -45,7 +46,28 @@ const trace = Schema.decodeSync(Trace)({
   },
   sections: [{ id: "prd.goal", status: "unmapped" }],
   spec: { markdown: "", path: ".cairn/spec.md", sections: [] },
-  tasks: [],
+  tasks: [
+    {
+      branch: "panes/01-size-chart",
+      commits: [],
+      dependsOn: [],
+      events: [],
+      files: [],
+      gate: { required: false, reasons: [] },
+      humanGate: { required: false, reasons: [] },
+      id: "t1",
+      model: "test",
+      parent: null,
+      prdSections: ["prd.goal"],
+      reasoning: "low",
+      sessions: [],
+      specSections: ["spec.panes"],
+      status: "pending",
+      title: "Size the chart",
+      waiting: false,
+      worktree: null,
+    },
+  ],
   version: 1,
   warnings: [],
 });
@@ -138,6 +160,8 @@ it.effect(
 /** The reader's mounts, with the stacks chart as wide as `chartWidth`. */
 const fittedReader = (chartWidth: number) => (s: ViewerSteps) =>
   s
+    .expect(withClass("stacks-level"))
+    .toExist()
     .pipe(dividersRunning, prdScrolledTo("prd.goal"))
     .mounted(
       ScrollStacksToBottom,
