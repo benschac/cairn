@@ -4,7 +4,8 @@ import type { Section } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema } from "effect";
 
-import { gateOf, matchesPath, patternsMatching, sectionsOf } from "../src/index.ts";
+import { gateOf, matchesPath, patternsMatching } from "../src/gates.ts";
+import { sectionsOf } from "../src/sections.ts";
 
 const Segment = Schema.Literals(["db", "src", "auth", "migrations", "infra", "app"]);
 const Directory = Schema.Array(Segment).check(Schema.isMinLength(1), Schema.isMaxLength(4));

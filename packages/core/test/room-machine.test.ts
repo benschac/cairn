@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, Struct } from "effect";
 import { initialTransition, transition } from "xstate";
 
-import { roomMachine } from "../src/index.ts";
+import { roomMachine } from "../src/room-machine.ts";
 
 const Member = Schema.Literals(["a", "b"]).pipe(Schema.brand("ParticipantId"));
 const Stranger = Schema.Literal("c").pipe(Schema.brand("ParticipantId"));

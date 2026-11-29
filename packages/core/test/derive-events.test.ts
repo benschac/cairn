@@ -3,8 +3,9 @@ import type { Actor, TaskId, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Schema, String, Struct, pipe } from "effect";
 
-import { derive } from "../src/index.ts";
-import type { Derived, DerivedTask, GateConfig } from "../src/index.ts";
+import { derive } from "../src/derive.ts";
+import type { Derived, DerivedTask } from "../src/derive.ts";
+import type { GateConfig } from "../src/gates.ts";
 
 const task = (id: string, n: string, parent: string | null, gated: boolean) => ({
   branch: `cairn-mvp/${n}-task`,

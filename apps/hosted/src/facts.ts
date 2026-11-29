@@ -7,7 +7,7 @@ import {
   WorkspaceId,
   type Forbidden,
 } from "@prddd/contract/hosted";
-import { Facts, denialOf, type Action } from "@prddd/core";
+import { Facts, denialOf, type Action } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
 import { Effect, Match, Option, Schema, Struct } from "effect";
 import { SqlSchema } from "effect/sql";

@@ -4,16 +4,16 @@ import { Manifest, ManifestTask, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Hash, Option, Schema, String, Struct, pipe } from "effect";
 
+import { drawsOf } from "../src/diagrams.ts";
 import {
   STACKS_CLOSE,
   STACKS_OPEN,
-  drawsOf,
   stackDiagramOf,
   withStackDiagram,
   withoutStackDiagram,
   type DiagramManifest,
   type DiagramTask,
-} from "../src/index.ts";
+} from "../src/stack-diagram.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

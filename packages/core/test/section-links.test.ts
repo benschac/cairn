@@ -12,8 +12,13 @@ import {
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct, pipe } from "effect";
 
-import { TaskIdOrder, indexOf, itemsOf, sectionLinksOf, sectionsOf } from "../src/index.ts";
-import type { IndexTask, RelationIndex, SectionTree, StatusOf } from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { indexOf } from "../src/relation-index.ts";
+import { sectionLinksOf } from "../src/section-links.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { TaskIdOrder } from "../src/task-order.ts";
+import type { IndexTask, RelationIndex, StatusOf } from "../src/relation-index.ts";
+import type { SectionTree } from "../src/section-links.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

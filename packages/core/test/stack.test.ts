@@ -15,7 +15,7 @@ import {
   pipe,
 } from "effect";
 
-import { StackOrderError, stackOf } from "../src/index.ts";
+import { StackOrderError, stackOf } from "../src/stack.ts";
 
 const feature = Schema.decodeSync(Slug)("cairn-mvp");
 const decodeDraft = Schema.decodeUnknownSync(TaskDraft);

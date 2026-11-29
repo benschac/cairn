@@ -1,5 +1,5 @@
 import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
-import type { GitCommit } from "@prddd/core";
+import type { GitCommit } from "@prddd/core/derive";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

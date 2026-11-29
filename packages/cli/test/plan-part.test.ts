@@ -1,6 +1,6 @@
 import { IndexProse, Manifest, PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
 import type { ManifestTask } from "@prddd/contract";
-import { sectionsOf } from "@prddd/core";
+import { sectionsOf } from "@prddd/core/sections";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

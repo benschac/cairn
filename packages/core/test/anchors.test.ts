@@ -3,7 +3,7 @@ import { Anchor, AnchorState } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Schema, String } from "effect";
 
-import { anchorStateOf, proseOf } from "../src/index.ts";
+import { anchorStateOf, proseOf } from "../src/anchors.ts";
 
 const FIRST = Schema.decodeSync(SectionId)("prd.alpha");
 const SECOND = Schema.decodeSync(SectionId)("prd.beta");

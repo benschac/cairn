@@ -1,6 +1,9 @@
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
-import { hotspotsOf, inputsOf, sectionsOf, verdictOf } from "@prddd/core";
+import { hotspotsOf } from "@prddd/core/conflicts";
+import { inputsOf } from "@prddd/core/judging/questions";
+import { verdictOf } from "@prddd/core/judging/verdicts";
+import { sectionsOf } from "@prddd/core/sections";
 import {
   Array,
   Console,

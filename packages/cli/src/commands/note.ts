@@ -1,7 +1,9 @@
 import { LinkFromPath, NoteId, NoteKind, SessionId, TaskStep } from "@prddd/contract";
 import type { Config, LabelledNote, Step } from "@prddd/contract";
-import { noteQuestions, sectionsOf, yesNoOf } from "@prddd/core";
-import type { NoteInput } from "@prddd/core";
+import { noteQuestions } from "@prddd/core/judging/questions";
+import { yesNoOf } from "@prddd/core/judging/verdicts";
+import { sectionsOf } from "@prddd/core/sections";
+import type { NoteInput } from "@prddd/core/judging/questions";
 import {
   Array,
   Console,

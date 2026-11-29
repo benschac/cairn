@@ -2,8 +2,10 @@ import { PrdSectionId, StatementId, ownerOf } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, pipe } from "effect";
 
-import { itemsOf, sectionsOf, settle, statementsOf, withDrafts } from "../src/index.ts";
-import type { DraftAnswer, Drafted } from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { settle, statementsOf, withDrafts } from "../src/statements.ts";
+import type { DraftAnswer, Drafted } from "../src/statements.ts";
 
 const Words = Schema.Literals([
   "Saving the filters shows the name",

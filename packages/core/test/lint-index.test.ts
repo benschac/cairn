@@ -3,8 +3,9 @@ import { SpecSectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct } from "effect";
 
-import { derivedOf, lint } from "../src/index.ts";
-import type { Finding, LintRule } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import { derivedOf } from "../src/spec-index.ts";
+import type { Finding, LintRule } from "../src/lint.ts";
 
 /** Section levels as a spec may have them: at least level 2, and no level deeper than one below the one before. */
 const Levels = Schema.Array(Schema.Int.check(Schema.isBetween({ maximum: 4, minimum: 2 }))).check(

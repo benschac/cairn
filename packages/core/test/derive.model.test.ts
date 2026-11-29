@@ -31,8 +31,8 @@ import type { EventFrom, SnapshotFrom } from "xstate";
 // Core takes plain values and the Git service is the CLI's (spec.package-layout); a package
 // dependency would make a cycle, so the test reads the in-memory layer by path.
 import { Git, GitHistory } from "../../cli/src/git.ts";
-import { derive } from "../src/index.ts";
-import type { GateConfig } from "../src/index.ts";
+import { derive } from "../src/derive.ts";
+import type { GateConfig } from "../src/gates.ts";
 import { agentApproves, landingSkipsGate } from "./fixtures/derive-gate.ts";
 
 /**

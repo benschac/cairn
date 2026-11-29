@@ -1,8 +1,8 @@
 import { Array, Console, Effect, Option, Runtime, Schema } from "effect";
 import { Command } from "effect/cli";
 
-import { lint } from "@prddd/core";
-import type { Finding } from "@prddd/core";
+import { lint } from "@prddd/core/lint";
+import type { Finding } from "@prddd/core/lint";
 
 import {
   CAIRN_DIRECTORY,

@@ -19,49 +19,44 @@ import type {
   TaskDraft,
 } from "@prddd/contract";
 import {
-  assignItemIds,
-  assignSectionIds,
-  bodyHashOf,
-  changeQuestions,
-  cosmeticOf,
-  itemQuestions,
   conflictOrder,
   conflictsOf,
-  derivedOf,
-  gateOf,
   historyOf,
   hotspotsOf,
-  inputsOf,
-  lint,
-  manifestReviewMachine,
   orderingOf,
   orderingsOf,
-  partOf,
+} from "@prddd/core/conflicts";
+import { gateOf } from "@prddd/core/gates";
+import {
+  changeQuestions,
+  itemQuestions,
+  inputsOf,
   prdSectionsBuiltBy,
-  refusalOf,
+} from "@prddd/core/judging/questions";
+import { yesNoOf } from "@prddd/core/judging/verdicts";
+import { lint, staleFindings } from "@prddd/core/lint";
+import { partOf, refusalOf } from "@prddd/core/part";
+import { manifestReviewMachine } from "@prddd/core/plan-prompt-machines";
+import {
+  bodyHashOf,
+  cosmeticOf,
   replanDetailsOf,
   scopeOf,
-  sectionIdsOf,
-  sectionsOf,
-  stackOf,
-  staleFindings,
   uncoveredItemsOf,
   uncoveredOf,
-  withItemMappings,
-  withStackDiagram,
-  yesNoOf,
-} from "@prddd/core";
-import type {
-  Conflict,
-  Finding,
-  Hotspot,
-  Item,
-  JudgingInputs,
-  Part,
-  Replan,
-  StaleSection,
-  UnmappedItem,
-} from "@prddd/core";
+} from "@prddd/core/replan";
+import { assignItemIds, assignSectionIds, sectionIdsOf } from "@prddd/core/section-ids";
+import { sectionsOf } from "@prddd/core/sections";
+import { derivedOf } from "@prddd/core/spec-index";
+import { withItemMappings } from "@prddd/core/spec-merge";
+import { stackOf } from "@prddd/core/stack";
+import { withStackDiagram } from "@prddd/core/stack-diagram";
+import type { Conflict, Hotspot } from "@prddd/core/conflicts";
+import type { Item } from "@prddd/core/items";
+import type { JudgingInputs } from "@prddd/core/judging/questions";
+import type { Finding } from "@prddd/core/lint";
+import type { Part } from "@prddd/core/part";
+import type { Replan, StaleSection, UnmappedItem } from "@prddd/core/replan";
 import {
   Array,
   Cause,

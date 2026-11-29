@@ -3,8 +3,9 @@ import type { SpecIndex } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct } from "effect";
 
-import { derivedOf, lint } from "../src/index.ts";
-import type { Finding, LintRule } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import { derivedOf } from "../src/spec-index.ts";
+import type { Finding, LintRule } from "../src/lint.ts";
 
 const RULES: ReadonlyArray<LintRule> = [
   "draft-statement",

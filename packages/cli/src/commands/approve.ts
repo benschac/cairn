@@ -1,6 +1,6 @@
 import { EventJson } from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
-import { traceOf } from "@prddd/core";
+import { traceOf } from "@prddd/core/trace";
 import {
   Array,
   Console,

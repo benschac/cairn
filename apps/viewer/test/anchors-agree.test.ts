@@ -1,6 +1,6 @@
 import { PrdSectionId, Quote, SpecSectionId, type Trace } from "@prddd/contract";
 import { Anchor } from "@prddd/contract/hosted";
-import { anchorStateOf } from "@prddd/core";
+import { anchorStateOf } from "@prddd/core/anchors";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Schema, String, Struct } from "effect";
 

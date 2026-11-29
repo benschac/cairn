@@ -2,7 +2,8 @@ import { Section, SectionPrefix } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Schema, String, pipe } from "effect";
 
-import { assignSectionIds, sectionIdsOf, sectionsOf } from "../src/index.ts";
+import { assignSectionIds, sectionIdsOf } from "../src/section-ids.ts";
+import { sectionsOf } from "../src/sections.ts";
 
 const Prd = Schema.Literals(["prd.goal", "prd.section-ids", "prd.viewer"]);
 const Spec = Schema.Literals(["spec.format", "spec.sections.parsing"]);

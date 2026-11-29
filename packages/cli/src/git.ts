@@ -1,5 +1,5 @@
 import { Manifest, Sha } from "@prddd/contract";
-import { GitCommit } from "@prddd/core";
+import { GitCommit } from "@prddd/core/derive";
 import {
   Array,
   Context,

@@ -1,22 +1,16 @@
 import { JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
 import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@prddd/contract";
-import {
-  StackJudgingInput,
-  assignSectionIds,
-  refinementMachine,
-  routeOf,
-  verdictOf,
-  sectionIdsOf,
-  sectionsOf,
-} from "@prddd/core";
+import { StackJudgingInput } from "@prddd/core/judging/questions";
+import { routeOf, verdictOf } from "@prddd/core/judging/verdicts";
+import { refinementMachine } from "@prddd/core/refinement-machine";
+import { assignSectionIds, sectionIdsOf } from "@prddd/core/section-ids";
+import { sectionsOf } from "@prddd/core/sections";
 import type {
-  Answer,
-  Route,
-  RoutedTask,
   SectionJudgingInput,
   SectionText,
   TaskJudgingInput,
-} from "@prddd/core";
+} from "@prddd/core/judging/questions";
+import type { Answer, Route, RoutedTask } from "@prddd/core/judging/verdicts";
 import {
   Array,
   Effect,

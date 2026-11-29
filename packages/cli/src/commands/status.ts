@@ -1,6 +1,6 @@
 import { TaskId, Trace } from "@prddd/contract";
 import type { Manifest, TraceTask } from "@prddd/contract";
-import { traceOf } from "@prddd/core";
+import { traceOf } from "@prddd/core/trace";
 import {
   Array,
   Console,

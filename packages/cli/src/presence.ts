@@ -1,5 +1,5 @@
 import { ClientFrameJson, ParticipantId, ParticipantKind, PresenceJson } from "@prddd/contract";
-import { roomMachine } from "@prddd/core";
+import { roomMachine } from "@prddd/core/room-machine";
 import { createEffectActor, send, snapshots } from "@xstate/effect";
 import type { EffectActor } from "@xstate/effect";
 import { Context, Effect, Layer, Number, Option, Ref, Schema, Stream } from "effect";

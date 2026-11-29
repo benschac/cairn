@@ -41,7 +41,7 @@ import {
   UP_TO_DATE,
   WRITE_QUESTION,
 } from "../src/commands/plan.ts";
-import { inputsOf } from "@prddd/core";
+import { inputsOf } from "@prddd/core/judging/questions";
 
 import { Git } from "../src/git.ts";
 import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";

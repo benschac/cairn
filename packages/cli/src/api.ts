@@ -1,5 +1,6 @@
 import { Session, SessionId, Sha, Trace } from "@prddd/contract";
-import { sessionOf, traceOf } from "@prddd/core";
+import { sessionOf } from "@prddd/core/session";
+import { traceOf } from "@prddd/core/trace";
 import {
   Array,
   Context,

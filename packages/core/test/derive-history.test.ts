@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Schema, String, pipe } from "effect";
 
 import repoManifest from "../../../.cairn/manifest.json" with { type: "json" };
-import { derive } from "../src/index.ts";
+import { derive } from "../src/derive.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

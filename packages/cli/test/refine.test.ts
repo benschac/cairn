@@ -1,6 +1,7 @@
 import { Config as CairnConfig, PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
 import type { Judgment } from "@prddd/contract";
-import { sectionIdsOf, sectionsOf } from "@prddd/core";
+import { sectionIdsOf } from "@prddd/core/section-ids";
+import { sectionsOf } from "@prddd/core/sections";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

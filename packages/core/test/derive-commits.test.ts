@@ -3,8 +3,9 @@ import type { Actor, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Predicate, Record, Schema, String, Struct, pipe } from "effect";
 
-import { GitCommit, derive } from "../src/index.ts";
-import type { Derived, DerivedTask, GateConfig } from "../src/index.ts";
+import { GitCommit, derive } from "../src/derive.ts";
+import type { Derived, DerivedTask } from "../src/derive.ts";
+import type { GateConfig } from "../src/gates.ts";
 
 const MIGRATION = "db/migrations/001-init.sql";
 const INFRA = "infra/main.tf";

@@ -3,8 +3,10 @@ import type { Actor } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Schema, String, pipe } from "effect";
 
-import { derive, rollupOf, traceOf } from "../src/index.ts";
-import type { Rollup, TraceInput } from "../src/index.ts";
+import { derive } from "../src/derive.ts";
+import { rollupOf } from "../src/rollup.ts";
+import { traceOf } from "../src/trace.ts";
+import type { Rollup, TraceInput } from "../src/trace.ts";
 
 const PRD = Array.join(
   [

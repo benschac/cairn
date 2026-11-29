@@ -9,7 +9,7 @@ import {
   UserId,
   type WorkspaceId,
 } from "@prddd/contract/hosted";
-import { Action, Facts, decide, denialOf } from "@prddd/core";
+import { Action, Facts, decide, denialOf } from "@prddd/core/policy";
 import { expect, layer } from "@effect/vitest";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";

@@ -1,5 +1,10 @@
 import { Manifest, TaskDraft } from "@prddd/contract";
-import { STACKS_CLOSE, STACKS_OPEN, stackDiagramOf, withStackDiagram } from "@prddd/core";
+import {
+  STACKS_CLOSE,
+  STACKS_OPEN,
+  stackDiagramOf,
+  withStackDiagram,
+} from "@prddd/core/stack-diagram";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

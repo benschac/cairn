@@ -14,8 +14,9 @@ import type { Relation, RelationKind, TraceSection } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Schema, String, Struct, pipe } from "effect";
 
-import { indexOf, keyEntriesOf, sectionsOf } from "../src/index.ts";
-import type { IndexTask, RelationIndex, RelationSource, StatusOf } from "../src/index.ts";
+import { indexOf } from "../src/relation-index.ts";
+import { keyEntriesOf, sectionsOf } from "../src/sections.ts";
+import type { IndexTask, RelationIndex, RelationSource, StatusOf } from "../src/relation-index.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

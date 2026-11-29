@@ -9651,7 +9651,6 @@
       "files": [
         "packages/cli/src/judge.ts",
         "packages/core/src/judging/questions.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/questions.test.ts"
       ],
       "dependsOn": ["spec.models", "spec.judging.verdicts"],
@@ -9939,7 +9938,6 @@
         "packages/cli/src/judge.ts",
         "packages/core/src/judging/questions.ts",
         "packages/core/src/judging/verdicts.ts",
-        "packages/core/src/index.ts",
         "packages/cli/test/judge.test.ts",
         "packages/core/test/questions.test.ts"
       ],
@@ -21192,7 +21190,6 @@
       "files": [
         "packages/core/src/status-tree.ts",
         "packages/core/src/ran.ts",
-        "packages/core/src/index.ts",
         "packages/cli/src/commands/status.ts",
         "apps/viewer/src/reader.ts",
         "packages/core/test/status-tree.test.ts"
@@ -21350,7 +21347,7 @@
         }
       ],
       "writtenFrom": {
-        "body": "65806644b6fba81d759aaeffc1dddee4e41078a1548cf4fab96898884ed6b5d4",
+        "body": "031a13d108f812019a5f5803893df9c1c56851b01036f23af7647b77eeea0413",
         "prd": {
           "prd.terminal.shared": "fea332f8a32bb042cff4a83fdbd5d7a2ac15692c1818f863d115c75d71dd3f5f"
         }
@@ -42933,7 +42930,6 @@
         "packages/contract/test/task-draft.test.ts",
         "packages/core/src/spec-index.ts",
         "packages/core/src/lint.ts",
-        "packages/core/src/index.ts",
         "packages/cli/src/planner.ts",
         "packages/cli/src/spec-index.ts",
         "packages/cli/src/trace-store.ts",
@@ -43034,7 +43030,7 @@
         }
       ],
       "writtenFrom": {
-        "body": "e31af525c105cdde64b0e189312aa8d7c2bfbc3fa67682901856c6e0ea7639c0",
+        "body": "73d2fd94f0e77140911c211906788fab2f62d0b100a8dddf9f4ae97f35e7645f",
         "prd": {
           "prd.refactors.variant-schemas": "84cd54c6be350e8354a4a50859064220e306506f959793c880017b238ba4ef6b"
         }

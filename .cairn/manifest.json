@@ -8,11 +8,7 @@
       "title": "Redact secrets from session logs",
       "prdSections": ["prd.redaction"],
       "specSections": ["spec.sessions.redaction"],
-      "files": [
-        "packages/core/src/redact.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/redact.test.ts"
-      ],
+      "files": ["packages/core/src/redact.ts", "packages/core/test/redact.test.ts"],
       "branch": "cairn-mvp/01-redact",
       "parent": null,
       "dependsOn": [],
@@ -376,7 +372,6 @@
         "packages/contract/src/index.ts",
         "packages/core/src/section-ids.ts",
         "packages/core/src/sections.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/sections.test.ts"
       ],
       "branch": "cairn-mvp/17-sections-of",
@@ -398,11 +393,7 @@
       "title": "Match gate patterns against declared paths",
       "prdSections": ["prd.human-gates"],
       "specSections": ["spec.gates.path-matching"],
-      "files": [
-        "packages/core/src/gates.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/gates.test.ts"
-      ],
+      "files": ["packages/core/src/gates.ts", "packages/core/test/gates.test.ts"],
       "branch": "cairn-mvp/18-gate-path-matching",
       "parent": null,
       "dependsOn": [],
@@ -446,7 +437,6 @@
         "packages/contract/src/task-draft.ts",
         "packages/contract/src/index.ts",
         "packages/core/src/stack.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/stack.test.ts"
       ],
       "branch": "cairn-mvp/20-stack-order",
@@ -562,11 +552,7 @@
       "title": "Lint section IDs and PRD coverage",
       "prdSections": ["prd.cli", "prd.section-ids"],
       "specSections": ["spec.lint", "spec.format"],
-      "files": [
-        "packages/core/src/lint.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/lint-sections.test.ts"
-      ],
+      "files": ["packages/core/src/lint.ts", "packages/core/test/lint-sections.test.ts"],
       "branch": "cairn-mvp/25-lint-sections",
       "parent": "t20",
       "dependsOn": ["t20"],
@@ -710,11 +696,7 @@
       "title": "Derive task status from events",
       "prdSections": ["prd.orchestrator-contract", "prd.human-gates"],
       "specSections": ["spec.status.derivation"],
-      "files": [
-        "packages/core/src/derive.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/derive-events.test.ts"
-      ],
+      "files": ["packages/core/src/derive.ts", "packages/core/test/derive-events.test.ts"],
       "branch": "cairn-mvp/31-derive-events",
       "parent": null,
       "dependsOn": ["t8", "t9", "t12", "t19"],
@@ -754,11 +736,7 @@
       "title": "Roll task status up to sections",
       "prdSections": ["prd.viewer", "prd.acceptance-criteria"],
       "specSections": ["spec.status.section-rollup"],
-      "files": [
-        "packages/core/src/rollup.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/rollup.test.ts"
-      ],
+      "files": ["packages/core/src/rollup.ts", "packages/core/test/rollup.test.ts"],
       "branch": "cairn-mvp/33-section-rollup",
       "parent": "t32",
       "dependsOn": ["t32"],
@@ -781,7 +759,6 @@
       "files": [
         "packages/contract/src/index.ts",
         "packages/core/src/trace.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/trace.test.ts"
       ],
       "branch": "cairn-mvp/34-trace-schema",
@@ -1400,11 +1377,7 @@
       "title": "Define the judging questions and their inputs",
       "prdSections": ["prd.judging-the-plan"],
       "specSections": ["spec.judging.questions"],
-      "files": [
-        "packages/core/src/judging/questions.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/questions.test.ts"
-      ],
+      "files": ["packages/core/src/judging/questions.ts", "packages/core/test/questions.test.ts"],
       "branch": "cairn-mvp/58-judging-questions",
       "parent": null,
       "dependsOn": ["t6", "t17"],
@@ -1448,7 +1421,6 @@
         "packages/cli/src/judge.ts",
         "packages/cli/test/judge.test.ts",
         "packages/core/src/judging/questions.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/questions.test.ts"
       ],
       "branch": "cairn-mvp/60-judge-service",
@@ -2678,7 +2650,6 @@
       "specSections": ["spec.lint"],
       "files": [
         "packages/core/src/diagrams.ts",
-        "packages/core/src/index.ts",
         "packages/core/package.json",
         "packages/core/test/diagrams.test.ts"
       ],
@@ -2704,7 +2675,6 @@
       "files": [
         "packages/core/src/stack-diagram.ts",
         "packages/core/src/stacks.ts",
-        "packages/core/src/index.ts",
         "apps/viewer/src/stacks.ts",
         "packages/core/test/stack-diagram.test.ts",
         ".cairn/spec.md"
@@ -2777,7 +2747,6 @@
       "files": [
         "packages/core/src/replan.ts",
         "packages/core/src/lint.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/replan.test.ts"
       ],
       "branch": "cairn-mvp/112-replan",
@@ -4339,7 +4308,6 @@
       "files": [
         "packages/core/src/part.ts",
         "packages/core/src/replan.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/part.test.ts"
       ],
       "branch": "cairn-mvp/171-compute-the-part-of-a-prd-and-narrow-a-replan-to-it",
@@ -4684,7 +4652,6 @@
       "files": [
         "packages/core/src/status-tree.ts",
         "packages/core/src/ran.ts",
-        "packages/core/src/index.ts",
         "packages/cli/src/commands/status.ts",
         "apps/viewer/src/reader.ts",
         "packages/core/test/status-tree.test.ts"
@@ -5026,11 +4993,7 @@
       "title": "Decide hosted access with the policy function",
       "prdSections": ["prd.launch.membership", "prd.launch.sharing"],
       "specSections": ["spec.hosted-launch.policy"],
-      "files": [
-        "packages/core/src/policy.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/policy.test.ts"
-      ],
+      "files": ["packages/core/src/policy.ts", "packages/core/test/policy.test.ts"],
       "branch": "cairn-mvp/196-decide-hosted-access-with-the-policy-function",
       "parent": "t193",
       "dependsOn": ["t193"],
@@ -5281,7 +5244,6 @@
       "specSections": ["spec.hosted-launch.links-between-prds"],
       "files": [
         "packages/core/src/doc-links.ts",
-        "packages/core/src/index.ts",
         "apps/hosted/src/d1/links.ts",
         "apps/hosted/src/d1/migrations/",
         "apps/hosted/src/http/links.ts",
@@ -5452,7 +5414,6 @@
       "specSections": ["spec.hosted-launch.discussion"],
       "files": [
         "packages/core/src/anchors.ts",
-        "packages/core/src/index.ts",
         "packages/core/test/anchors.test.ts",
         "apps/viewer/test/anchors-agree.test.ts"
       ],
@@ -6590,7 +6551,6 @@
         "packages/cli/src/judge.ts",
         "packages/core/src/judging/questions.ts",
         "packages/core/src/judging/verdicts.ts",
-        "packages/core/src/index.ts",
         "packages/cli/test/judge.test.ts",
         "packages/core/test/questions.test.ts"
       ],
@@ -7259,11 +7219,7 @@
       "title": "Decide in core whether a hotspot file can be split",
       "prdSections": ["prd.conflicts.planning"],
       "specSections": ["spec.planning.conflict-ordering"],
-      "files": [
-        "packages/core/src/separable.ts",
-        "packages/core/src/index.ts",
-        "packages/core/test/separable.test.ts"
-      ],
+      "files": ["packages/core/src/separable.ts", "packages/core/test/separable.test.ts"],
       "branch": "cairn-mvp/280-decide-in-core-whether-a-hotspot-file-can-be-split",
       "parent": null,
       "dependsOn": [],

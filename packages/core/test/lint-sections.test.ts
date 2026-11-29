@@ -2,8 +2,9 @@ import { Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Order, Result, Schema, String } from "effect";
 
-import { STACKS_CLOSE, STACKS_OPEN, lint, withStackDiagram } from "../src/index.ts";
-import type { Finding, LintRule } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import { STACKS_CLOSE, STACKS_OPEN, withStackDiagram } from "../src/stack-diagram.ts";
+import type { Finding, LintRule } from "../src/lint.ts";
 
 /**
  * A PRD under one title heading, `prd.product` on line 1. Section `i` is `prd.s<i>` on line

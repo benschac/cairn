@@ -2,7 +2,8 @@ import { Array, Console, Effect, Path, Runtime, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
 import type { SectionPrefix } from "@prddd/contract";
-import { assignItemIds, assignSectionIds, numberStatements } from "@prddd/core";
+import { assignItemIds, assignSectionIds } from "@prddd/core/section-ids";
+import { numberStatements } from "@prddd/core/statements";
 
 import { replaceFile } from "../atomic-write.ts";
 import { MainCheckout } from "../main-checkout.ts";
