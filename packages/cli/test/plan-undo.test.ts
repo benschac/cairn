@@ -53,7 +53,7 @@ it.effect("undo takes out the orderings that only fitted on the chain the undone
         Layer.mergeAll(
           MainCheckout.fixed(root),
           Git.memory(),
-          scriptedTerminal(["undo 1", "y"]),
+          scriptedTerminal(["undo 1", "undo 1", "y"]),
           Layer.succeed(Planner, stubPlanner({ tasks: () => Effect.succeed(DRAFTS) })),
           ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
         ),
@@ -61,6 +61,7 @@ it.effect("undo takes out the orderings that only fitted on the chain the undone
     );
     const logged = yield* TestConsole.logLines;
     const lines = Array.filter(logged, Predicate.isString);
+    expect(lines).toContain("There is no stacking 1 to undo.");
     expect(lines).toContain("stacking t2 on t1 is undone, so t4 no longer stacks on t3 either.");
     const written = yield* fs.readFileString(path.join(root, ".cairn", "manifest.json"));
     const manifest = yield* Schema.decodeEffect(Schema.fromJsonString(Manifest))(written);

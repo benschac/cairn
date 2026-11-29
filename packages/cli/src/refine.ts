@@ -3,6 +3,7 @@ import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@cairn/con
 import {
   StackJudgingInput,
   assignSectionIds,
+  refinementMachine,
   routeOf,
   verdictOf,
   sectionIdsOf,
@@ -31,6 +32,7 @@ import {
   pipe,
 } from "effect";
 import { Chat } from "effect/ai";
+import { initialTransition, transition } from "xstate";
 
 import { branch } from "./chat.ts";
 import { Judge } from "./judge.ts";
@@ -509,6 +511,36 @@ export const refineWith = Effect.fn("refineWith")(function* (
     );
   });
 
+  const rounds = Effect.fn("refine.rounds")(function* <State>(
+    initial: State,
+    pending: ReadonlyArray<string>,
+    judgeRound: (
+      state: State,
+      pending: ReadonlyArray<string>,
+      round: number,
+      phase: "splitting" | "reporting",
+    ) => Effect.Effect<
+      { readonly state: State; readonly added: ReadonlyArray<string> },
+      JudgeError | PlannerError
+    >,
+  ) {
+    const [ready] = initialTransition(refinementMachine, { maxRounds });
+    let [round] = transition(refinementMachine, ready, { type: "targets", pending });
+    let state = initial;
+    // loop: splits supply the next round's targets until the machine finishes.
+    while (round.value === "splitting" || round.value === "reporting") {
+      const next = yield* judgeRound(
+        state,
+        round.context.pending,
+        round.context.round,
+        round.value,
+      );
+      state = next.state;
+      [round] = transition(refinementMachine, round, { type: "targets", pending: next.added });
+    }
+    return state;
+  });
+
   interface Sections {
     readonly judgments: ReadonlyArray<Judgment>;
     /** Each section a split replaced, with the IDs of its replacements, in the order of the splits. */
@@ -517,11 +549,12 @@ export const refineWith = Effect.fn("refineWith")(function* (
   }
 
   /** Step 1 from round `round`, judging the sections `pending` names. */
-  const sectionRounds = (
-    round: number,
+  const sectionRound = (
     state: Sections,
     pending: ReadonlyArray<string>,
-  ): Effect.Effect<Sections, JudgeError | PlannerError> =>
+    round: number,
+    phase: "splitting" | "reporting",
+  ) =>
     Effect.gen(function* () {
       const wanted = HashSet.fromIterable(pending);
       const targets = Array.getSomes(
@@ -535,7 +568,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
         ),
       );
       if (Array.isReadonlyArrayEmpty(targets)) {
-        return state;
+        return { state, added: [] };
       }
       const toInput = sectionInputOf(prdById);
       const judgments = yield* judged(
@@ -556,7 +589,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
                     own: notedSize(own, "none", "not split: a person wrote or edited it"),
                     reply: Option.none<string>(),
                   })
-                : round >= maxRounds
+                : phase === "reporting"
                   ? Effect.succeed({
                       id,
                       own: notedSize(own, "none", `not split: round ${round} is judge.maxRounds`),
@@ -612,11 +645,10 @@ export const refineWith = Effect.fn("refineWith")(function* (
               }),
           }),
       );
-      return yield* sectionRounds(
-        round + 1,
-        { judgments: next.judgments, renames: next.renames, spec: next.spec },
-        next.added,
-      );
+      return {
+        state: { judgments: next.judgments, renames: next.renames, spec: next.spec },
+        added: next.added,
+      };
     });
 
   interface Drafts {
@@ -627,18 +659,19 @@ export const refineWith = Effect.fn("refineWith")(function* (
   }
 
   /** Step 2 from round `round`, judging the drafts `pending` names by title. */
-  const draftRounds = (
-    round: number,
+  const draftRound = (
     spec: string,
     state: Drafts,
     pending: ReadonlyArray<string>,
-  ): Effect.Effect<Drafts, JudgeError | PlannerError> =>
+    round: number,
+    phase: "splitting" | "reporting",
+  ) =>
     Effect.gen(function* () {
       const fresh = Array.filter(state.current, ({ draft }) =>
         Array.contains(pending, draft.title),
       );
       if (Array.isReadonlyArrayEmpty(fresh)) {
-        return state;
+        return { state, added: [] };
       }
       const specById = byId(sectionsOf(spec));
       const judgments = yield* judged(
@@ -661,7 +694,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
             onNone: () =>
               Effect.succeed({ draft, own, split: Option.none<ReadonlyArray<TaskDraft>>() }),
             onSome: (size) =>
-              round >= maxRounds
+              phase === "reporting"
                 ? Effect.succeed({
                     draft,
                     own: notedSize(own, "none", `not split: round ${round} is judge.maxRounds`),
@@ -743,22 +776,15 @@ export const refineWith = Effect.fn("refineWith")(function* (
           ),
         ),
       };
-      return yield* draftRounds(
-        round + 1,
-        spec,
-        { current: next.current, replaced: next.replaced },
-        next.added,
-      );
+      return { state: { current: next.current, replaced: next.replaced }, added: next.added };
     });
 
-  const sections = yield* sectionRounds(
-    1,
+  const sections = yield* rounds<Sections>(
     { judgments: [], renames: [], spec: input.spec },
     input.specGenerated ? sectionIdsOf(input.spec) : input.written,
+    sectionRound,
   );
-  const drafts = yield* draftRounds(
-    1,
-    sections.spec,
+  const drafts = yield* rounds<Drafts>(
     {
       // A draft names the sections it builds by ID, so a split section is named by its replacements.
       current: Array.map(input.drafts, (draft) => ({
@@ -768,6 +794,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
       replaced: [],
     },
     Array.map(input.drafts, Struct.get("title")),
+    (state, pending, round, phase) => draftRound(sections.spec, state, pending, round, phase),
   );
   const routedDrafts = Array.map(drafts.current, (entry) => routed(entry, config));
   return {

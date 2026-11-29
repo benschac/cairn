@@ -1,6 +1,7 @@
 import { Array, Effect, Number, Predicate, Schema } from "effect";
 
 import { Reasoning, Slug } from "./manifest.ts";
+import { MaxRefinementRounds } from "./refinement.ts";
 
 /** The task categories the PRD names (`prd.outcomes.categories`), and what each is for. */
 const CATEGORIES = Array.map(
@@ -143,9 +144,7 @@ const Planner = PlannerFields.pipe(
 const JudgeFields = Schema.Struct({
   baseUrl: Schema.optionalKey(Schema.String),
   flag: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
-  maxRounds: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(2)),
-  ),
+  maxRounds: MaxRefinementRounds.pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),
   gatewayTokenEnv: Schema.optionalKey(Schema.String),
   /** The probability a rate or classify answer's label needs to count. */
   minProbability: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),

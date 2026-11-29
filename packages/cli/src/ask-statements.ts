@@ -1,7 +1,14 @@
 import { PrdSectionId } from "@cairn/contract";
 import type { Config, Section, StatementId } from "@cairn/contract";
-import { draftQuestions, partQuestions, settle, withDrafts, yesNoOf } from "@cairn/core";
-import type { DraftAnswer, DraftInput, Drafted, PartInput } from "@cairn/core";
+import {
+  draftPromptMachine,
+  draftQuestions,
+  partQuestions,
+  settle,
+  withDrafts,
+  yesNoOf,
+} from "@cairn/core";
+import type { DraftInput, Drafted, PartInput } from "@cairn/core";
 import {
   Array,
   Console,
@@ -20,6 +27,7 @@ import {
 } from "effect";
 import type { Decision } from "effect/ai";
 import { TerminalCapabilities } from "effect/cli";
+import { initialTransition, transition } from "xstate";
 
 import { Judge } from "./judge.ts";
 import { readPrd as readOf } from "./plan-documents.ts";
@@ -526,25 +534,6 @@ export const judgeDrafts = Effect.fn("askStatements.judgeDrafts")(function* <E, 
   return { notes, prd: again.markdown } satisfies Judged;
 });
 
-/** What a line of input stands for. Anything else leaves the draft as it is. */
-const CHOICES: Readonly<Record<string, "accept" | "delete" | "rewrite">> = {
-  a: "accept",
-  accept: "accept",
-  d: "delete",
-  delete: "delete",
-  r: "rewrite",
-  rewrite: "rewrite",
-};
-
-const SKIP: DraftAnswer = { _tag: "skip" };
-
-/** The state of a run of questions: the PRD as it is, the title last shown, and whether the person has quit. */
-interface Asked {
-  readonly prd: string;
-  readonly quit: boolean;
-  readonly shown: Option.Option<string>;
-}
-
 /**
  * Whether this run asks: not with `--yes` or `--dry-run`, and not when stdin or stdout is not a
  * terminal, which `TerminalCapabilities.canPrompt` says.
@@ -589,46 +578,40 @@ export const askStatements = Effect.fn("askStatements")(function* <E, R>(
       Effect.map((typed) => Option.some(String.trim(typed))),
       Effect.catchTag("QuitError", () => Effect.succeed(Option.none<string>())),
     );
-  const end = yield* Effect.reduce(
-    pending,
-    (): Asked => ({ prd, quit: false, shown: Option.none() }),
-    (state, { id, title, words }) =>
-      Effect.gen(function* () {
-        if (state.quit) {
-          return state;
-        }
-        if (!Option.contains(state.shown, title)) {
-          yield* Console.log(title);
-        }
-        yield* Console.log(`  ${words}`);
-        yield* Option.match(Record.get(notes, id), {
-          onNone: () => Effect.void,
-          onSome: (note) => Console.log(note),
-        });
-        const typed = yield* line(DRAFT_QUESTION);
-        const [answer, quit]: readonly [DraftAnswer, boolean] = yield* Option.match(typed, {
-          onNone: () => Effect.succeed([SKIP, true] as const),
-          onSome: (text) =>
-            Option.match(Record.get(CHOICES, String.toLowerCase(text)), {
-              onNone: () => Effect.succeed([SKIP, false] as const),
-              onSome: (picked) =>
-                picked === "rewrite"
-                  ? Effect.map(
-                      line(REWRITE_QUESTION),
-                      Option.match({
-                        onNone: () => [SKIP, true] as const,
-                        onSome: (own) => [{ _tag: "rewrite", text: own }, false] as const,
-                      }),
-                    )
-                  : Effect.succeed([{ _tag: picked }, false] as const),
-            }),
-        });
-        const next = settle(state.prd, id, answer);
-        if (next !== state.prd) {
-          yield* save(next);
-        }
-        return { prd: next, quit, shown: Option.some(title) };
-      }),
-  );
-  return end.prd;
+  let current = prd;
+  let shown = Option.none<string>();
+  // loop: end-of-input stops the entire questionnaire, including a pending rewrite.
+  for (const { id, title, words } of pending) {
+    if (!Option.contains(shown, title)) {
+      yield* Console.log(title);
+      shown = Option.some(title);
+    }
+    yield* Console.log(`  ${words}`);
+    yield* Option.match(Record.get(notes, id), {
+      onNone: () => Effect.void,
+      onSome: (note) => Console.log(note),
+    });
+    let [prompt] = initialTransition(draftPromptMachine);
+    // loop: the question depends on the prompt state and ends on an answer or EOF.
+    while (prompt.value === "choosing" || prompt.value === "rewriting") {
+      const typed = yield* line(prompt.value === "choosing" ? DRAFT_QUESTION : REWRITE_QUESTION);
+      [prompt] = transition(
+        draftPromptMachine,
+        prompt,
+        Option.match(typed, {
+          onNone: () => ({ type: "closed" as const }),
+          onSome: (text) => ({ type: "answer" as const, text }),
+        }),
+      );
+    }
+    if (prompt.value === "closed") {
+      return current;
+    }
+    const next = settle(current, id, prompt.context.answer);
+    if (next !== current) {
+      yield* save(next);
+      current = next;
+    }
+  }
+  return current;
 });

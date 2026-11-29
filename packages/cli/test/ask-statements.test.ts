@@ -333,6 +333,20 @@ it.effect("the end of input stops the questions and leaves the rest as drafts", 
   ),
 );
 
+it.effect("closing the rewrite prompt leaves the current and later drafts untouched", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run, text } = yield* setup(PRD);
+      const { events } = yield* run({ answers: ["r"], drafts: TWO });
+      expect(asked(events)).toHaveLength(1);
+      expect(events).toContain(`ask ${REWRITE_QUESTION} `);
+      const prd = yield* text("prd.md");
+      expect(prd).toContain("- Draft: Typing a note and pressing save lists it.");
+      expect(prd).toContain("- Draft: Reloading keeps the note.");
+    }),
+  ),
+);
+
 it("targets are the sections but the title, and the items, that have an ID and no statement", () => {
   const prd = Array.join(
     [

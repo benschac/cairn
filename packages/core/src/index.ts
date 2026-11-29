@@ -168,3 +168,5 @@ export {
 } from "./stack.ts";
 export { TaskInput, statusOf, taskMachine } from "./task-machine.ts";
 export { PRD_PATH, SPEC_PATH, traceOf, type Rollup, type TraceInput } from "./trace.ts";
+export { draftPromptMachine, manifestReviewMachine } from "./plan-prompt-machines.ts";
+export { refinementMachine } from "./refinement-machine.ts";

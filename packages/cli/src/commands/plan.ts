@@ -30,6 +30,7 @@ import {
   hotspotsOf,
   inputsOf,
   lint,
+  manifestReviewMachine,
   orderingOf,
   orderingsOf,
   partOf,
@@ -55,7 +56,6 @@ import type {
   JudgingInputs,
   Part,
   Replan,
-  StackOrderError,
   StaleSection,
   UnmappedItem,
 } from "@cairn/core";
@@ -90,6 +90,7 @@ import {
   pipe,
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
+import { initialTransition, transition } from "xstate";
 
 import {
   askStatements,
@@ -1728,69 +1729,57 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   if (options.dryRun === true) {
     return planned;
   }
-  // The task review: a yes writes, `undo <n>` takes stacking `n` back out and asks again.
-  const review = Effect.fn("plan.review")(function* (
-    state: Reviewed,
-    stacked: ReadonlyArray<Conflict>,
-  ): Effect.fn.Return<
-    Option.Option<Reviewed>,
-    ManifestRefused | PlannerError | PlatformError.PlatformError | StackOrderError,
-    Terminal.Terminal
-  > {
-    yield* Effect.filterOrFail(
-      Effect.succeed(errorsOf(state)),
-      (count) => count === 0,
-      (count) => new ManifestRefused({ errors: count }),
-    );
-    const answer = yield* reply(WRITE_QUESTION, options.yes);
-    if (isYes(answer)) {
-      return Option.some(state);
+  let [review] = initialTransition(manifestReviewMachine);
+  let stacked = orderings.applied;
+  let current = first;
+  // loop: the reviewer can undo and inspect the new stack any number of times before deciding.
+  while (review.value === "reviewing" || review.value === "undoing") {
+    if (review.value === "reviewing") {
+      const errors = errorsOf(current);
+      if (errors > 0) {
+        return yield* new ManifestRefused({ errors });
+      }
+      const answer = yield* reply(WRITE_QUESTION, options.yes);
+      const event = Option.match(undoOf(answer), {
+        onNone: () => ({ type: isYes(answer) ? ("accepted" as const) : ("declined" as const) }),
+        onSome: (number) => ({ type: "undoRequested" as const, number }),
+      });
+      [review] = transition(manifestReviewMachine, review, event);
+    } else {
+      const n = review.context.number;
+      const undone = Option.filter(Array.get(conflicts, n - 1), (pair) =>
+        Array.contains(stacked, pair),
+      );
+      if (Option.isNone(undone)) {
+        yield* Console.log(`There is no stacking ${n} to undo.`);
+      } else {
+        const { earlier, later } = undone.value;
+        // An ordering can need the chain the undone one made, so the rest are checked again.
+        const rechecked = orderingsOf(
+          fresh,
+          existing,
+          Array.filter(stacked, (conflict) => conflict !== undone.value),
+          config.conflicts,
+        );
+        stacked = rechecked.applied;
+        current = yield* restacked(stacked);
+        yield* printed(
+          Array.flatten([
+            [`Undid ${n}: ${later} no longer stacks on ${earlier}.`],
+            Array.map(
+              rechecked.recommended,
+              (dropped) =>
+                `stacking ${later} on ${earlier} is undone, so ${dropped.later} no longer stacks on ${dropped.earlier} either.`,
+            ),
+            shown(current),
+          ]),
+        );
+      }
+      [review] = transition(manifestReviewMachine, review, { type: "undoFinished" });
     }
-    return yield* Option.match(undoOf(answer), {
-      onNone: () => Effect.succeed(Option.none<Reviewed>()),
-      onSome: (n) =>
-        Option.match(
-          Option.filter(Array.get(conflicts, n - 1), (conflict) =>
-            Array.contains(stacked, conflict),
-          ),
-          {
-            onNone: () =>
-              Console.log(`There is no stacking ${n} to undo.`).pipe(
-                Effect.andThen(review(state, stacked)),
-              ),
-            onSome: (undone) => {
-              // An ordering can need the chain the undone one made, so the rest are checked again.
-              const rechecked = orderingsOf(
-                fresh,
-                existing,
-                Array.filter(stacked, (conflict) => conflict !== undone),
-                config.conflicts,
-              );
-              const left = rechecked.applied;
-              return restacked(left).pipe(
-                Effect.tap((next) =>
-                  printed(
-                    Array.flatten([
-                      [`Undid ${n}: ${undone.later} no longer stacks on ${undone.earlier}.`],
-                      Array.map(
-                        rechecked.recommended,
-                        (dropped) =>
-                          `stacking ${undone.later} on ${undone.earlier} is undone, so ${dropped.later} no longer stacks on ${dropped.earlier} either.`,
-                      ),
-                      shown(next),
-                    ]),
-                  ),
-                ),
-                Effect.flatMap((next) => review(next, left)),
-              );
-            },
-          },
-        ),
-    });
-  });
-  const chosen = yield* review(first, orderings.applied);
-  if (Option.isSome(chosen)) {
-    const { drafted, drawn } = chosen.value;
+  }
+  if (review.value === "accepted") {
+    const { drafted, drawn } = current;
     const encoded = yield* Schema.encodeEffect(ManifestJson)(drafted);
     yield* writeCairn("manifest.json", withNewline(encoded));
     yield* Console.log(`Wrote ${CAIRN_DIRECTORY}/manifest.json`);
