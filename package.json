@@ -1,11 +1,11 @@
 {
-  "name": "cairn",
+  "name": "prddd",
   "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "cairn": "node packages/cli/src/main.ts",
+    "prd": "node packages/cli/src/main.ts",
     "check": "node scripts/gate/gate.ts check",
     "check:commit": "turbo run typecheck typecheck:root lint format:check --output-logs=new-only",
     "check:effect-api": "node scripts/effect-api/refresh-effect-api.ts --check && node scripts/effect-api/index-effect-core.ts --check",
@@ -31,10 +31,10 @@
     "typecheck:root": "effect-tsgo tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
-    "@cairn/contract": "workspace:*",
-    "@cairn/core": "workspace:*",
     "@effect/platform-node": "4.1.6",
     "@effect/tsgo": "0.73.2",
+    "@prddd/contract": "workspace:*",
+    "@prddd/core": "workspace:*",
     "@types/node": "24.19.2",
     "effect": "catalog:",
     "lefthook": "2.2.2",

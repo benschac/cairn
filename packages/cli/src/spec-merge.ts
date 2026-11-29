@@ -1,5 +1,5 @@
-import type { SpecSectionId } from "@cairn/contract";
-import { sectionHeadingsOf } from "@cairn/core";
+import type { SpecSectionId } from "@prddd/contract";
+import { sectionHeadingsOf } from "@prddd/core";
 import { Array, HashSet, Number, Option, Result, String, pipe } from "effect";
 
 /** The `Under` key a new section carries in the reply of `Planner.sections`: the section it goes under. */

@@ -1,4 +1,4 @@
-import { Manifest, ManifestTask } from "@cairn/contract";
+import { Manifest, ManifestTask } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String } from "effect";
 

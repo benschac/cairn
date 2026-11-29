@@ -1,4 +1,4 @@
-import { RevisionKind, atLeast } from "@cairn/contract/hosted";
+import { RevisionKind, atLeast } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Option, Predicate, Result, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";

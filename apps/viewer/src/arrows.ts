@@ -1,5 +1,5 @@
-import type { TaskId, TraceTask } from "@cairn/contract";
-import { TaskIdOrder } from "@cairn/core/stacks";
+import type { TaskId, TraceTask } from "@prddd/contract";
+import { TaskIdOrder } from "@prddd/core/stacks";
 import { Array, HashSet, Match, Number, Option, Record, Schema } from "effect";
 
 import type { Box } from "./boxes.ts";

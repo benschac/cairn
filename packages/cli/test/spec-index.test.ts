@@ -5,9 +5,9 @@ import {
   SpecSectionId,
   SpecTest,
   TaskId,
-} from "@cairn/contract";
-import type { IndexProse, SpecIndex } from "@cairn/contract";
-import { STACKS_CLOSE, STACKS_OPEN, bodyHashOf, sectionsOf } from "@cairn/core";
+} from "@prddd/contract";
+import type { IndexProse, SpecIndex } from "@prddd/contract";
+import { STACKS_CLOSE, STACKS_OPEN, bodyHashOf, sectionsOf } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -239,7 +239,7 @@ it.effect(
 );
 
 it.effect(
-  "writtenFrom is kept when a person edits the body, and replaced when Cairn rewrites it",
+  "writtenFrom is kept when a person edits the body, and replaced when prddd rewrites it",
   () =>
     Effect.gen(function* () {
       const manifest = yield* manifestOf();
@@ -275,7 +275,7 @@ it.effect.prop(
       const manifest = yield* manifestOf();
       const spec = specOf(levels);
       const ids = Array.map(levels, (_level, at) => decodeId(`spec.s${at}`));
-      // Cairn writes every section, then a person edits some of them.
+      // prddd writes every section, then a person edits some of them.
       const first = yield* indexing(inputOf(manifest, spec, { written: ids }));
       const edited = Array.filter(ids, (_id, at) => edits[at] === true);
       const now = Array.reduce(Array.range(0, Array.length(levels) - 1), spec, (text, at) =>
@@ -544,7 +544,7 @@ it.effect(
 );
 
 it.effect(
-  "an index call says why it was read: new with no entry, written when Cairn wrote it, edited when only the body changed",
+  "an index call says why it was read: new with no entry, written when prddd wrote it, edited when only the body changed",
   () =>
     Effect.gen(function* () {
       const manifest = yield* manifestOf();

@@ -1,4 +1,4 @@
-# Contributing to Cairn
+# Contributing to prddd
 
 Thank you for helping. This file covers the legal side of a contribution: the
 license, the Contributor License Agreement (CLA), work done for an employer,
@@ -6,9 +6,9 @@ AI-assisted work and third-party code. [AGENTS.md](AGENTS.md) covers how work
 is built and checked: `pnpm check`, the git hooks, stacked branches and
 commit trailers.
 
-## How Cairn is licensed
+## How prddd is licensed
 
-Cairn is licensed under `FSL-1.1-ALv2` ([LICENSE](LICENSE)); the
+prddd is licensed under `FSL-1.1-ALv2` ([LICENSE](LICENSE)); the
 [README](README.md#license) explains what that means for people who use it.
 Contributions are accepted under the same license and the
 [CLA](CLA.md). Third-party code keeps its own license
@@ -23,15 +23,15 @@ Contributions are accepted under the same license and the
 
 **Why there is a CLA.** You keep the copyright in what you contribute. The CLA
 gives the maintainer a broad license to it, including the right to offer
-Cairn under other licenses (for example a commercial license next to the
+prddd under other licenses (for example a commercial license next to the
 FSL) and to change its licensing later. Without it, every contributor would
-have to be asked again before Cairn's licensing could change. The CLA also
-promises that each contribution stays available under the license Cairn used
+have to be asked again before prddd's licensing could change. The CLA also
+promises that each contribution stays available under the license prddd used
 when you made it.
 
 **Who signs.** Anyone whose work appears in a pull request: the author of
 each commit, and each human named in a `Co-authored-by` trailer. People who
-only use Cairn never sign.
+only use prddd never sign.
 
 **How to sign.** Open your pull request as usual. A bot, CLA Assistant,
 comments with a link if any author has not signed the current version. Follow
@@ -60,7 +60,7 @@ before you contribute.
 
 ## AI-assisted contributions
 
-Cairn is built with coding agents, and contributions made with them are
+prddd is built with coding agents, and contributions made with them are
 welcome.
 
 - You are the contributor. You sign the CLA and you answer for everything in
@@ -80,7 +80,7 @@ welcome.
 ## Third-party code
 
 - Do not paste code, text, images or fonts you did not write unless their
-  license allows it to be included in Cairn and licensed again under other
+  license allows it to be included in prddd and licensed again under other
   terms. MIT, BSD, ISC, Apache-2.0 and similar permissive licenses do; GPL,
   AGPL and other copyleft licenses, "no license", proprietary terms and
   licenses with field-of-use restrictions do not.

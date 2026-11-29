@@ -1,5 +1,5 @@
-import type { PrdSectionId, SectionStatus, TaskId, Trace, TraceTask } from "@cairn/contract";
-import { labelOf, stacksOf, type Stack } from "@cairn/core/stacks";
+import type { PrdSectionId, SectionStatus, TaskId, Trace, TraceTask } from "@prddd/contract";
+import { labelOf, stacksOf, type Stack } from "@prddd/core/stacks";
 import { Mount as UiMount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {
@@ -394,7 +394,7 @@ const swatchLegendView = (
   attributes: Record.ReadonlyRecord<string, string>,
 ) => h.span.class("stacks-legend-item").children(h.span.class("swatch").attrs(attributes), text);
 
-/** The legend's colours: the three models Cairn colours. */
+/** The legend's colours: the three models prddd colours. */
 const MODEL_ENTRIES: ReadonlyArray<string> = ["opus", "sonnet", "haiku"];
 
 const modelLegendView = (h: Html.H<Message>, model: string) =>

@@ -1,4 +1,4 @@
-import { ParticipantId } from "@cairn/contract";
+import { ParticipantId } from "@prddd/contract";
 import { Story } from "@effect/ui/testing";
 import { expect as assert, it } from "@effect/vitest";
 import { Effect, Option, Result, Schema } from "effect";

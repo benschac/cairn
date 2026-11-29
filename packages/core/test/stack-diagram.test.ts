@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { Manifest, ManifestTask, TaskId } from "@cairn/contract";
+import { Manifest, ManifestTask, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Hash, Option, Schema, String, Struct, pipe } from "effect";
 

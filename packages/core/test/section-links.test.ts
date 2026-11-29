@@ -8,7 +8,7 @@ import {
   SpecSectionId,
   TaskId,
   TaskStatus,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct, pipe } from "effect";
 

@@ -1,5 +1,5 @@
-import { JudgmentTarget } from "@cairn/contract";
-import type { Judgment } from "@cairn/contract";
+import { JudgmentTarget } from "@prddd/contract";
+import type { Judgment } from "@prddd/contract";
 import { Array, Result } from "effect";
 
 /** How a judgment names its target in the plan's output and when it is matched to another. */

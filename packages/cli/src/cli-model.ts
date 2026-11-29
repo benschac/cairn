@@ -1,4 +1,4 @@
-import type { Reasoning } from "@cairn/contract";
+import type { Reasoning } from "@prddd/contract";
 import {
   Array,
   Context,
@@ -30,7 +30,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 /**
  * The `cli` planner source (`spec.models`): a `LanguageModel` that runs the person's agent CLI once
- * per call and reads its answer, so planning uses that CLI's own sign-in and Cairn reads no key.
+ * per call and reads its answer, so planning uses that CLI's own sign-in and prddd reads no key.
  *
  * The flags below are what `claude --help` and `codex exec --help` documented when this was written,
  * on claude 2.1.331 (Claude Code) and codex-cli 0.172.0. Both CLIs change often. A flag an
@@ -88,7 +88,7 @@ const productOf = Match.type<CliName>().pipe(
 );
 
 /**
- * The CLI is not on `PATH`. Raised when the layer is built, so `cairn plan` stops before it
+ * The CLI is not on `PATH`. Raised when the layer is built, so `prd plan` stops before it
  * changes a file.
  */
 export class CliNotFound extends Schema.TaggedError<
@@ -108,7 +108,7 @@ export class CliNotFound extends Schema.TaggedError<
  * level. Codex is not given it.
  */
 export const Effort = Context.Reference<Option.Option<Reasoning>>(
-  "@cairn/cli/CliLanguageModel/Effort",
+  "@prddd/cli/CliLanguageModel/Effort",
   {
     defaultValue: () => Option.none(),
   },
@@ -124,7 +124,7 @@ export interface CliModelOptions {
 
 /**
  * How long a cancelled call waits for its CLI to exit on `SIGTERM` before it sends `SIGKILL`.
- * Without it a CLI that ignores the signal keeps an interrupted `cairn plan` alive.
+ * Without it a CLI that ignores the signal keeps an interrupted `prd plan` alive.
  */
 const KILL_GRACE = Duration.seconds(2);
 
@@ -541,7 +541,7 @@ export const layer = (options: CliModelOptions) =>
             new AiError.InternalProviderError({
               description: withStderr(
                 Option.isSome(String.match(USAGE_ERROR)(stderr))
-                  ? `${cli} ${version} does not accept a flag Cairn passes. Update it, or set planner.cli or planner.source in .cairn/config.json.`
+                  ? `${cli} ${version} does not accept a flag prddd passes. Update it, or set planner.cli or planner.source in .cairn/config.json.`
                   : `${cli} exited with code ${exitCode}`,
                 stderr,
               ),

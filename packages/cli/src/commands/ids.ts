@@ -1,16 +1,16 @@
 import { Array, Console, Effect, Path, Runtime, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import type { SectionPrefix } from "@cairn/contract";
-import { assignItemIds, assignSectionIds, numberStatements } from "@cairn/core";
+import type { SectionPrefix } from "@prddd/contract";
+import { assignItemIds, assignSectionIds, numberStatements } from "@prddd/core";
 
 import { replaceFile } from "../atomic-write.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { CAIRN_DIRECTORY, loadPrd, loadSpec } from "../workspace.ts";
 
 /**
- * `cairn ids --check` found headings or statements without an ID or items asking for one. `added` lists the IDs
- * `cairn ids` would assign; `unplaced` names the items that ask for one and have no heading with an
+ * `prd ids --check` found headings or statements without an ID or items asking for one. `added` lists the IDs
+ * `prd ids` would assign; `unplaced` names the items that ask for one and have no heading with an
  * ID above them to take it from.
  */
 export class MissingSectionIds extends Schema.TaggedError<
@@ -22,7 +22,7 @@ export class MissingSectionIds extends Schema.TaggedError<
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `${Array.length(this.added) + Array.length(this.unplaced)} headings, items or statements lack an ID; run cairn ids`;
+    return `${Array.length(this.added) + Array.length(this.unplaced)} headings, items or statements lack an ID; run prd ids`;
   }
 }
 

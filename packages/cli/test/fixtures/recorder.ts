@@ -17,7 +17,7 @@ export interface Recorder<Self, Id extends string, A> extends Context.ServiceCla
 
 /**
  * A service that records what a test double was given, so the test can read it back.
- * `class Wire extends Recorder<Wire, Request>()("@cairn/cli/test/Wire") {}` declares one, and
+ * `class Wire extends Recorder<Wire, Request>()("@prddd/cli/test/Wire") {}` declares one, and
  * `Wire.layer` provides it empty.
  */
 export const Recorder =

@@ -1,4 +1,4 @@
-import { MyWorkspace } from "@cairn/contract/hosted";
+import { MyWorkspace } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 

@@ -1,4 +1,4 @@
-import { SectionId, Trace, TraceJudgment, Verdict, type JudgmentTarget } from "@cairn/contract";
+import { SectionId, Trace, TraceJudgment, Verdict, type JudgmentTarget } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Number, Option, Order, Schema, Struct } from "effect";
 

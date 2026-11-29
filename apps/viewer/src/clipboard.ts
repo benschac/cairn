@@ -1,4 +1,4 @@
-import { PrdSectionId } from "@cairn/contract";
+import { PrdSectionId } from "@prddd/contract";
 import { UiSchema } from "@effect/ui";
 import { Option, Schema } from "effect";
 

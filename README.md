@@ -1,50 +1,50 @@
-# Cairn
+# prddd
 
-Cairn turns a markdown PRD into a spec and a stack of branches for agents to
+prddd turns a markdown PRD into a spec and a stack of branches for agents to
 build. Each PRD section traces to its commits and the agent session that wrote
-them. [VISION.md](VISION.md) says what Cairn is for, and
+them. [VISION.md](VISION.md) says what prddd is for, and
 [AGENTS.md](AGENTS.md) says how work on it is done and checked.
 
-Cairn is the working name. The product will be released as **prdddd**, at
-[prdddd.com](https://prdddd.com). The demo runs at
-[prdtrace.com](https://prdtrace.com) for now.
+The project domain is [prddd.com](https://prddd.com). The current demo runs at
+[prdtrace.com](https://prdtrace.com). From a checkout, run `pnpm prd --help`
+to see the CLI commands.
 
 ## Contributing
 
-[Reading Cairn’s state machines](docs/state-machines.md) traces the planning, viewer and repository workflows to their transition rules.
+[Reading prddd’s state machines](docs/state-machines.md) traces the planning, viewer and repository workflows to their transition rules.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Contributors sign the
 [Contributor License Agreement](CLA.md) once, from their first pull request.
-Using Cairn does not require a CLA.
+Using prddd does not require a CLA.
 
 ## License
 
 Copyright (c) 2026 Benjamin Schachter.
 
-Cairn is licensed under the Functional Source License, version 1.1, with
+prddd is licensed under the Functional Source License, version 1.1, with
 Apache 2.0 as its future license (SPDX: `FSL-1.1-ALv2`). The full text is in
 [LICENSE](LICENSE). The source is public, but the FSL is not an open source
-license: for two years it withholds one use, competing with Cairn.
+license: for two years it withholds one use, competing with prddd.
 
 - **Commercial and internal use are permitted.** Individuals and companies may
-  run, change and redistribute Cairn for any purpose except a competing use,
-  including inside a business on proprietary projects. Changing Cairn does not
+  run, change and redistribute prddd for any purpose except a competing use,
+  including inside a business on proprietary projects. Changing prddd does not
   oblige you to publish anything.
-- **A competing use is not permitted.** You may not make Cairn available to
-  others in a commercial product or service that substitutes for Cairn, that
+- **A competing use is not permitted.** You may not make prddd available to
+  others in a commercial product or service that substitutes for prddd, that
   substitutes for another product or service the maintainer offered with it
-  when that version of Cairn was made available, such as a hosted prdddd, or
+  when that version of prddd was made available, such as a hosted prddd, or
   that offers the same or substantially similar functionality.
 - **Each version becomes Apache 2.0.** Two years after a version is made
   available, you may use it under the Apache License, version 2.0, with no
   restriction on competing use.
-- **Redistributing Cairn keeps its terms.** A copy or a modified version you
-  pass on comes with the license, or a link to it, and Cairn's copyright
+- **Redistributing prddd keeps its terms.** A copy or a modified version you
+  pass on comes with the license, or a link to it, and prddd's copyright
   notices.
-- **What you build with Cairn is yours.** Cairn's license covers Cairn's own
+- **What you build with prddd is yours.** prddd's license covers prddd's own
   code. The PRDs, specs, manifests, branches and code you write or generate
-  with Cairn are not put under the FSL because Cairn helped make them. The FSL
-  reaches your work only where it contains or is a modified version of Cairn's
+  with prddd are not put under the FSL because prddd helped make them. The FSL
+  reaches your work only where it contains or is a modified version of prddd's
   code.
 - **Other licensing.** If the FSL does not fit your use, for example a
   competing product or hosted service, a commercial license may be available.

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { Manifest } from "@cairn/contract";
+import { Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Result, Schema, String, pipe } from "effect";
 
@@ -221,7 +221,7 @@ it.prop(
     expect(Array.map(found, (finding) => [finding.file, finding.line, finding.severity])).toEqual([
       ["spec.md", Option.some(at + 1), "error"],
     ]);
-    expect(Array.every(found, (finding) => String.includes("cairn plan")(finding.message))).toBe(
+    expect(Array.every(found, (finding) => String.includes("prd plan")(finding.message))).toBe(
       true,
     );
     expect(

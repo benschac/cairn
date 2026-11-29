@@ -39,10 +39,10 @@ importers:
 
   .:
     devDependencies:
-      '@cairn/contract':
+      '@prddd/contract':
         specifier: workspace:*
         version: link:packages/contract
-      '@cairn/core':
+      '@prddd/core':
         specifier: workspace:*
         version: link:packages/core
       '@effect/platform-node':
@@ -81,10 +81,10 @@ importers:
       '@alchemy.run/better-auth':
         specifier: 2.0.0-beta.87
         version: 2.0.0-beta.87(@alchemy.run/cloudflare@2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(@types/node@24.19.2)(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(effect@4.1.6)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.6)(typescript@7.0.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1)))(@better-auth/drizzle-adapter@1.7.28(@better-auth/core@1.7.28(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.6(zod@4.6.6))(jose@6.2.18)(kysely@0.29.4)(nanostores@1.5.5))(@better-auth/utils@0.5.1))(@cloudflare/workers-types@5.20261125.1)(@distilled.cloud/aws@1.0.0-rc.20(effect@4.1.6))(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(effect@4.1.6)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))(ws@8.23.0))(better-auth@1.7.28(vitest@5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))))(effect@4.1.6)(kysely@0.29.4)
-      '@cairn/contract':
+      '@prddd/contract':
         specifier: workspace:*
         version: link:../../packages/contract
-      '@cairn/core':
+      '@prddd/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@effect/sql-d1':
@@ -127,7 +127,7 @@ importers:
       '@alchemy.run/cloudflare':
         specifier: 2.0.0-beta.87
         version: 2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(@types/node@24.19.2)(alchemy@2.0.0-beta.87(@effect/platform-node@4.1.6(effect@4.1.6)(redis@6.3.1))(effect@4.1.6)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))(ws@8.23.0))(effect@4.1.6)(typescript@7.0.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
-      '@cairn/viewer':
+      '@prddd/viewer':
         specifier: workspace:*
         version: link:../viewer
       alchemy:
@@ -139,10 +139,10 @@ importers:
 
   apps/viewer:
     dependencies:
-      '@cairn/contract':
+      '@prddd/contract':
         specifier: workspace:*
         version: link:../../packages/contract
-      '@cairn/core':
+      '@prddd/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@effect/platform-browser':
@@ -200,10 +200,10 @@ importers:
 
   packages/cli:
     dependencies:
-      '@cairn/contract':
+      '@prddd/contract':
         specifier: workspace:*
         version: link:../contract
-      '@cairn/core':
+      '@prddd/core':
         specifier: workspace:*
         version: link:../core
       '@effect/ai-anthropic':
@@ -277,7 +277,7 @@ importers:
 
   packages/core:
     dependencies:
-      '@cairn/contract':
+      '@prddd/contract':
         specifier: workspace:*
         version: link:../contract
       '@xstate/effect':

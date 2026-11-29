@@ -1,6 +1,6 @@
 ---------------------------- MODULE TaskLifecycle ----------------------------
 (* One task's derived status: the fold of .cairn/events.jsonl through the     *)
-(* task machine, plus `cairn approve` and git landing. Models what the code   *)
+(* task machine, plus `prd approve` and git landing. Models what the code   *)
 (* does, for one task.                                                        *)
 (*                                                                            *)
 (*   packages/core/src/task-machine.ts:28-51   the transitions                *)
@@ -26,7 +26,7 @@ VARIABLES
   log,       \* the set of event lines; line order never matters (derive.ts:329)
   gated,     \* effectiveGate(...).required, recomputed on every derive
   landed,    \* a commit with the task's trailer is on the base branch
-  pc,        \* the `cairn approve` process: "idle" or "checked"
+  pc,        \* the `prd approve` process: "idle" or "checked"
   approved   \* approve passed its guard and appended its line
 
 vars == <<log, gated, landed, pc, approved>>

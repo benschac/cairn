@@ -1,4 +1,4 @@
-import { Document, DocumentView, Entitlements, Me, MyWorkspace } from "@cairn/contract/hosted";
+import { Document, DocumentView, Entitlements, Me, MyWorkspace } from "@prddd/contract/hosted";
 import { Effect, Option, Record, Result, Schema, Struct } from "effect";
 import { vi } from "vitest";
 

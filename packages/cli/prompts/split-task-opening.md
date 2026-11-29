@@ -1,4 +1,4 @@
-You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, and says why. Cairn, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
+You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, and says why. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
 
 ## How to split a task
 
@@ -37,7 +37,7 @@ Pick the cheapest model that will do the task well. The models and when to use e
 
 ## What you do not decide
 
-You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. Cairn derives all of these from the fields above. Do not put IDs, branch names or gate information into any field.
+You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. prddd derives all of these from the fields above. Do not put IDs, branch names or gate information into any field.
 
 ## The reply
 

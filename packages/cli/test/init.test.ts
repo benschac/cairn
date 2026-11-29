@@ -17,7 +17,7 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { ConfigJson, defaultConfig } from "@cairn/contract";
+import { ConfigJson, defaultConfig } from "@prddd/contract";
 
 import {
   AlreadyInitialized,

@@ -1,4 +1,4 @@
-import { Session, Trace } from "@cairn/contract";
+import { Session, Trace } from "@prddd/contract";
 import { Duration, Effect, Match, Number, Option, Result, Schema, Stream, String } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
@@ -92,7 +92,7 @@ const textOf = ({ status, text }: TextReply): Effect.Effect<string, string> =>
     : Effect.succeed(text);
 
 /**
- * Fetch a patch route's text from `cairn serve` (or the hosted service). A network failure or a
+ * Fetch a patch route's text from `prd serve` (or the hosted service). A network failure or a
  * `4xx`/`5xx` response fails with a sentence for the pane: the response body, which holds git's
  * message, or its status when the body is empty.
  */
@@ -114,7 +114,7 @@ export const fetchPatch = (path: string): Effect.Effect<string, string> =>
 
 // THE LOCAL SOURCE
 
-/** How often the viewer asks `cairn serve` whether the trace changed. */
+/** How often the viewer asks `prd serve` whether the trace changed. */
 export const TRACE_POLL_INTERVAL = "2 seconds";
 
 /** The status that says the trace is the one the viewer already holds. */
@@ -176,7 +176,7 @@ const pollOnce = (etag: Option.Option<string>) =>
   );
 
 /**
- * What `cairn serve` says about its trace, once now and then every `interval`: a trace that
+ * What `prd serve` says about its trace, once now and then every `interval`: a trace that
  * changed, or the error that kept it from arriving. A `304` says nothing. An error forgets the
  * ETag, so the next good answer is a full `200` and clears the error even if the trace is the
  * one the viewer already holds.
@@ -189,7 +189,7 @@ export const pollTrace = (
 // THE LOAD A SOURCE MAKES ONCE
 
 /**
- * The trace the demo loads once. No other source loads a trace once: `cairn serve` polls for one,
+ * The trace the demo loads once. No other source loads a trace once: `prd serve` polls for one,
  * and the hosted build has no plan until a document is open (its one load is `GET /api/me`, in
  * `hosted/api.ts`). A source never answers with another's data: the demo's file is imported only
  * on the demo's branch.

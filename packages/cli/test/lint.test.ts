@@ -1,5 +1,5 @@
-import { Manifest } from "@cairn/contract";
-import { withStackDiagram } from "@cairn/core";
+import { Manifest } from "@prddd/contract";
+import { withStackDiagram } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Option, Path, Record, Schema } from "effect";
@@ -59,7 +59,7 @@ const PENDING = manifestOf({
   status: "pending",
 });
 
-/** Runs `cairn lint` in a fresh main checkout whose `.cairn/` holds `files`. */
+/** Runs `prd lint` in a fresh main checkout whose `.cairn/` holds `files`. */
 const lintIn = (files: Record<string, string>) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -101,7 +101,7 @@ it.effect("an error fails with LintErrors, which counts the errors", () =>
       }),
     );
     expect(Schema.is(LintErrors)(error)).toBe(true);
-    expect(error.message).toBe("cairn lint found 2 errors");
+    expect(error.message).toBe("prd lint found 2 errors");
   }),
 );
 
@@ -168,11 +168,11 @@ it("prints a finding as file:line rule message, under .cairn/, and leaves out a 
     formatFinding({
       file: "prd.md",
       line: Option.some(5),
-      message: 'The heading "Billing" has no ID. Run cairn ids to add one.',
+      message: 'The heading "Billing" has no ID. Run prd ids to add one.',
       rule: "missing-id",
       severity: "error",
     }),
-  ).toBe('.cairn/prd.md:5 missing-id The heading "Billing" has no ID. Run cairn ids to add one.');
+  ).toBe('.cairn/prd.md:5 missing-id The heading "Billing" has no ID. Run prd ids to add one.');
   expect(
     formatFinding({
       file: "manifest.json",

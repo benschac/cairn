@@ -8,8 +8,8 @@ import {
   type DocumentId,
   UserId,
   type WorkspaceId,
-} from "@cairn/contract/hosted";
-import { Action, Facts, decide, denialOf } from "@cairn/core";
+} from "@prddd/contract/hosted";
+import { Action, Facts, decide, denialOf } from "@prddd/core";
 import { expect, layer } from "@effect/vitest";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
@@ -169,8 +169,8 @@ const signIn = Effect.fn("signIn")(function* (email: string) {
 });
 
 /**
- * The session token a device authorization gives `cairn connect`, approved in the browser by the
- * person signed in with `cookie`, as `cairn connect` sends it.
+ * The session token a device authorization gives `prd connect`, approved in the browser by the
+ * person signed in with `cookie`, as `prd connect` sends it.
  */
 const deviceToken = Effect.fn("deviceToken")(function* (cookie: string) {
   const issued = yield* Effect.flatMap(

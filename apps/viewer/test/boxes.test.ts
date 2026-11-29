@@ -1,5 +1,5 @@
-import { TaskId } from "@cairn/contract";
-import { stacksOf, TaskIdOrder, type Stack } from "@cairn/core/stacks";
+import { TaskId } from "@prddd/contract";
+import { stacksOf, TaskIdOrder, type Stack } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Hash, HashSet, Number, Option, Order, Record, Schema, String, pipe } from "effect";
 

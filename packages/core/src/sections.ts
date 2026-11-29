@@ -1,5 +1,5 @@
-import { PrdSectionId, SectionId, SpecSectionId } from "@cairn/contract";
-import type { Section, SectionKeys } from "@cairn/contract";
+import { PrdSectionId, SectionId, SpecSectionId } from "@prddd/contract";
+import type { Section, SectionKeys } from "@prddd/contract";
 import { Array, Option, Predicate, Result, Schema, String, pipe } from "effect";
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";

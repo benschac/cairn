@@ -217,7 +217,7 @@ it.effect(
         s.expect(data("status-line")).toBeAbsent();
         s.expect(byRole("heading", { name: "Connect implementation" })).toExist();
         s.expect(data("connect-command")).toHaveText(
-          `cairn connect /w/${PERSONAL.id}/d/doc_cccccccccccc-plan-of-record`,
+          `prd connect /w/${PERSONAL.id}/d/doc_cccccccccccc-plan-of-record`,
         );
         // The entry points of the screens that come after this one are where the section puts them.
         s.expect(byRole("link", { name: "Edit" })).toHaveAttribute(
@@ -467,7 +467,7 @@ it.effect("the reader names the connect command with the page's address, and cop
       vi.stubGlobal("location", new URL("https://cairn.test/"));
       const s = yield* openedReader(ROADMAP_PATH, viewOf(ROADMAP, MARKDOWN));
       s.pipe(prdScrolledTo("prd.roadmap"));
-      const command = `cairn connect https://cairn.test${ROADMAP_PATH}`;
+      const command = `prd connect https://cairn.test${ROADMAP_PATH}`;
       s.expect(data("connect-command")).toHaveText(command);
       s.expect(byRole("link", { name: "How connecting works" })).toHaveAttribute(
         "href",

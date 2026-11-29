@@ -1,4 +1,4 @@
-import { DecodeFailures, DocumentId, InvalidInput, NotFound } from "@cairn/contract/hosted";
+import { DecodeFailures, DocumentId, InvalidInput, NotFound } from "@prddd/contract/hosted";
 import { expect, it, layer } from "@effect/vitest";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";

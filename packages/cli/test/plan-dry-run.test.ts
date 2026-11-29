@@ -1,4 +1,4 @@
-import { TaskDraft, defaultConfig } from "@cairn/contract";
+import { TaskDraft, defaultConfig } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -62,7 +62,7 @@ const inRepository = <A, E>(
   effect: Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Scope.Scope>,
 ) => Effect.scoped(effect).pipe(Effect.provide(NodeServices.layer));
 
-/** A repository whose `.cairn/` holds `files`, and a way to run `cairn plan --dry-run` in it. */
+/** A repository whose `.cairn/` holds `files`, and a way to run `prd plan --dry-run` in it. */
 const setup = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

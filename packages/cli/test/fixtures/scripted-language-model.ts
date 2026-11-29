@@ -61,7 +61,7 @@ export class Script extends Context.Service<
     /** The prompts the model was given, in order, with their messages and roles. */
     readonly requests: Effect.Effect<ReadonlyArray<Prompt.Prompt>>;
   }
->()("@cairn/cli/test/Script") {
+>()("@prddd/cli/test/Script") {
   static readonly layer = (replies: ReadonlyArray<Reply>) =>
     Layer.effect(
       Script,

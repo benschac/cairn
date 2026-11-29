@@ -1,4 +1,4 @@
-import { Presence, PrdSectionId, SectionId, Session, Sha, TaskId, Trace } from "@cairn/contract";
+import { Presence, PrdSectionId, SectionId, Session, Sha, TaskId, Trace } from "@prddd/contract";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 

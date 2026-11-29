@@ -1,4 +1,4 @@
-import { PrdSectionId, SpecIndex, SpecSectionId, TaskId } from "@cairn/contract";
+import { PrdSectionId, SpecIndex, SpecSectionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Order, Result, Schema, String } from "effect";
 
@@ -231,7 +231,7 @@ const PRD = doc(
   "",
   "Done when:",
   "",
-  "- Running cairn lint prints nothing. {#prd.cli.lint#v1}",
+  "- Running prd lint prints nothing. {#prd.cli.lint#v1}",
   "",
   "## Untitled",
   "",
@@ -279,7 +279,7 @@ it("a named item brings its nested items, and an item under a heading with no ID
   ).toBe(true);
 });
 
-it("unknown IDs are all refused, each once, in the order given, with the line cairn plan prints", () => {
+it("unknown IDs are all refused, each once, in the order given, with the line prd plan prints", () => {
   const refused = partOfPrd([
     "prd.deep-link",
     "prd.cli",
@@ -303,7 +303,7 @@ it("unknown IDs are all refused, each once, in the order given, with the line ca
     }),
   ).toEqual([
     "Unknown PRD ID prd.deep-link: no heading or list item in .cairn/prd.md has it.",
-    "spec.viewer.reader is a spec section. cairn plan <id> takes PRD headings and list items.",
+    "spec.viewer.reader is a spec section. prd plan <id> takes PRD headings and list items.",
     "prd.cli.lint#v1 is a done-when statement. Name its section, prd.cli.lint.",
   ]);
 });

@@ -1,5 +1,5 @@
-import { SectionId, TaskId } from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+import { SectionId, TaskId } from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Hash, HashSet, Option, Order, Record, Schema, String } from "effect";
 

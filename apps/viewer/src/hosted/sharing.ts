@@ -1,4 +1,4 @@
-import { Access, Invitation, MemberAccess, atLeast } from "@cairn/contract/hosted";
+import { Access, Invitation, MemberAccess, atLeast } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Array, Schema } from "effect";
 

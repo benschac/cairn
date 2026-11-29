@@ -363,7 +363,7 @@ export const encodeLink = (link: ReadonlyArray<Step>): Result.Result<string, Lin
 
 /**
  * A link's URL path and its steps. Decoding reads a link and encoding writes one; it is the only
- * definition of a link, so a link the viewer copies and one `cairn link` prints are the same text.
+ * definition of a link, so a link the viewer copies and one `prd link` prints are the same text.
  */
 export const LinkFromPath = Schema.String.pipe(
   Schema.decodeTo(

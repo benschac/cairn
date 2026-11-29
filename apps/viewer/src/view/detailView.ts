@@ -8,8 +8,8 @@ import {
   type TraceJudgment,
   type TraceSection,
   type TraceTask,
-} from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+} from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, DateTime, Match, Option, Record, Result, Schema, String } from "effect";

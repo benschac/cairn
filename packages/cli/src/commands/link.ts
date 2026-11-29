@@ -1,5 +1,5 @@
-import type { Manifest, Sha } from "@cairn/contract";
-import { sectionIdsOf } from "@cairn/core";
+import type { Manifest, Sha } from "@prddd/contract";
+import { sectionIdsOf } from "@prddd/core";
 import { Array, Console, Effect, Layer, Option, Record, Stdio, Struct, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
@@ -10,10 +10,10 @@ import type { LinkPlan } from "../link-args.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 
-/** The port `cairn serve` uses. */
+/** The port `prd serve` uses. */
 export const DEFAULT_BASE = "http://localhost:4310";
 
-/** What `cairn link` and `cairn note add` check their arguments against, read from the repository. */
+/** What `prd link` and `prd note add` check their arguments against, read from the repository. */
 export const planOf = Effect.gen(function* () {
   const git = yield* Git;
   const [prd, spec, manifest] = yield* Effect.all([loadPrd, loadSpec, loadManifest]);
@@ -45,7 +45,7 @@ const tokensAfterLink = Effect.map(
 );
 
 /**
- * `cairn link`: prints the link the `tokens` name, after `base` (the path alone for an empty
+ * `prd link`: prints the link the `tokens` name, after `base` (the path alone for an empty
  * `base`). It reads files and git and never writes. A token it refuses fails the command, which
  * exits 1.
  */
@@ -58,7 +58,7 @@ export const link = Effect.fn("link")(function* (options: {
   yield* Console.log(`${options.base}${path}`);
 });
 
-/** The link arguments `cairn link` and `cairn note add` take, declared so `effect/cli` accepts them; each command reads them in order from the argv. */
+/** The link arguments `prd link` and `prd note add` take, declared so `effect/cli` accepts them; each command reads them in order from the argv. */
 export const linkArguments = {
   commit: Flag.String("commit").pipe(
     Flag.withDescription("A commit, by its full sha"),

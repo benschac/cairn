@@ -1,5 +1,5 @@
-import { LinkError, Step, encodeLink } from "@cairn/contract";
-import type { Sha } from "@cairn/contract";
+import { LinkError, Step, encodeLink } from "@prddd/contract";
+import type { Sha } from "@prddd/contract";
 import {
   Array,
   Number,
@@ -14,7 +14,7 @@ import {
   pipe,
 } from "effect";
 
-/** What `cairn link` checks its arguments against, read from the repository. */
+/** What `prd link` checks its arguments against, read from the repository. */
 export interface LinkPlan {
   /** Every section ID that is a heading in `prd.md` or `spec.md`. */
   readonly sections: ReadonlyArray<string>;
@@ -27,7 +27,7 @@ export interface LinkPlan {
   readonly commits: Record.ReadonlyRecord<string, string | null>;
 }
 
-/** An argument `cairn link` refuses, with the token in `reason`. */
+/** An argument `prd link` refuses, with the token in `reason`. */
 export class LinkArgError extends Schema.TaggedError<
   LinkArgError,
   { readonly brand: unique symbol }

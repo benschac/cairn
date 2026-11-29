@@ -1,5 +1,5 @@
-import { SectionId } from "@cairn/contract";
-import type { Section } from "@cairn/contract";
+import { SectionId } from "@prddd/contract";
+import type { Section } from "@prddd/contract";
 import { Array, Equal, Option, Schema, String } from "effect";
 
 import { itemBlocksOf, linesOf } from "./section-ids.ts";
@@ -7,7 +7,7 @@ import { markerLinesOf } from "./sections.ts";
 
 /** A list item of `prd.md` or `spec.md`, as `itemsOf` reads it (see `spec.sections.list-items`). */
 export interface Item {
-  /** The item ends in `{#}`: it asks `cairn ids` for an ID. */
+  /** The item ends in `{#}`: it asks `prd ids` for an ID. */
   readonly asks: boolean;
   /** Its own text has a `<!-- human -->` marker, or its section or an item it is nested in does. */
   readonly human: boolean;

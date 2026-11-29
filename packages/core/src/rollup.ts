@@ -5,7 +5,7 @@ import type {
   TaskStatus,
   Trace,
   TraceTask,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Array, HashSet, Option, Record, pipe } from "effect";
 
 import type { Item } from "./items.ts";
@@ -63,7 +63,7 @@ export const parentsOf = (
 
 /**
  * A section and the sections above it, nearest first. Duplicate IDs can make the parents loop
- * (`cairn lint` reports them), so the walk takes at most one step per section.
+ * (`prd lint` reports them), so the walk takes at most one step per section.
  */
 export const chainOf = (parents: Parents, id: string): ReadonlyArray<string> =>
   Array.unfold({ at: Option.some(id), left: Record.size(parents) + 1 }, ({ at, left }) =>

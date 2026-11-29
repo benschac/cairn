@@ -8,11 +8,11 @@ import {
   TraceSection,
   TraceTask,
   type TaskStatus,
-} from "@cairn/contract";
-import { indexOf } from "@cairn/core/relation-index";
-import type { RelationIndex } from "@cairn/core/relation-index";
-import { sectionLinkerOf, type SectionLinker, type SectionLinks } from "@cairn/core/section-links";
-import { TaskIdOrder } from "@cairn/core/stacks";
+} from "@prddd/contract";
+import { indexOf } from "@prddd/core/relation-index";
+import type { RelationIndex } from "@prddd/core/relation-index";
+import { sectionLinkerOf, type SectionLinker, type SectionLinks } from "@prddd/core/section-links";
+import { TaskIdOrder } from "@prddd/core/stacks";
 import {
   Array,
   DateTime,
@@ -367,7 +367,7 @@ export const coverageOf = (status: SectionStatus): Option.Option<string> =>
     Match.when("deferred", () => Option.some("Deferred: the spec leaves this for later.")),
     Match.when("context", () => Option.some("Context: the spec treats this as needing no code.")),
     Match.when("unmapped", () =>
-      Option.some("Unmapped: no spec section covers this; `cairn lint` reports it."),
+      Option.some("Unmapped: no spec section covers this; `prd lint` reports it."),
     ),
     Match.orElse(() => Option.none()),
   );

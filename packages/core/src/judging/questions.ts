@@ -1,5 +1,5 @@
-import { NoteKind, PrdSectionId, Reasoning, Slug, SpecSectionId, TaskId } from "@cairn/contract";
-import type { Manifest, ManifestTask, Section } from "@cairn/contract";
+import { NoteKind, PrdSectionId, Reasoning, Slug, SpecSectionId, TaskId } from "@prddd/contract";
+import type { Manifest, ManifestTask, Section } from "@prddd/contract";
 import {
   Array,
   HashMap,
@@ -226,7 +226,7 @@ export const taskQuestionsWithoutModel = Decision.make({
     ordered: Decision.probability({
       criteria: {
         false:
-          "It reads, calls or tests something that only a task in `others` adds. Example: a task that tests cairn judge end to end while the task adding the Judge service in packages/cli/src/judge.ts is in `others`, not among the tasks it depends on.",
+          "It reads, calls or tests something that only a task in `others` adds. Example: a task that tests prd judge end to end while the task adding the Judge service in packages/cli/src/judge.ts is in `others`, not among the tasks it depends on.",
         true: "What it needs is in its own files or in the tasks it depends on; the tasks in `others` only touch the same sections or files. Example: t59, Turn answers into verdicts and routes, builds on t58's questions and t55's judgments schema and depends on both, and a task in `others` that also edits questions.ts adds nothing t59 reads.",
       },
       instructions:
@@ -250,7 +250,7 @@ export const taskQuestionsWithoutModel = Decision.make({
         },
         {
           description:
-            "More than one agent session or one review. Example: one task that adds the Judge service, the checkpoints in cairn plan and cairn judge.",
+            "More than one agent session or one review. Example: one task that adds the Judge service, the checkpoints in prd plan and prd judge.",
           label: "too_large",
         },
       ],
@@ -327,8 +327,8 @@ export const prdSectionQuestions = Decision.make({
     built: Decision.probability({
       criteria: {
         false:
-          "Something the section asks for is in no task's title, files or spec sections. Example: prd.viewer.notes asks the viewer to show a task's notes, and its tasks add the notes store and cairn note but none of them touches apps/viewer.",
-        true: "Each thing the section asks for is in some task's title, files or spec sections. Example: prd.cli, whose item for cairn judge is built by t65, Add cairn judge, with packages/cli/src/commands/judge.ts in its files.",
+          "Something the section asks for is in no task's title, files or spec sections. Example: prd.viewer.notes asks the viewer to show a task's notes, and its tasks add the notes store and prd note but none of them touches apps/viewer.",
+        true: "Each thing the section asks for is in some task's title, files or spec sections. Example: prd.cli, whose item for prd judge is built by t65, Add prd judge, with packages/cli/src/commands/judge.ts in its files.",
       },
       instructions: "The tasks in `tasks` together build what the section asks for.",
     }),
@@ -512,7 +512,7 @@ const builtSectionsOf = (
 };
 
 /**
- * The PRD sections, in document order, that some of `tasks` implements: what `cairn plan`'s fourth
+ * The PRD sections, in document order, that some of `tasks` implements: what `prd plan`'s fourth
  * checkpoint asks `built` of (`spec.judging.checkpoints`). A task implements a PRD section its
  * `prdSections` name, one a spec section it builds implements, and the section holding a list item
  * either names.
@@ -698,7 +698,7 @@ export const partQuestions = Decision.make({
       criteria: {
         false:
           "It only introduces the parts named in `children`, states what is out of scope, lists work postponed to later, or explains why. Example: prd.later lists work for after v1; prd.refactors introduces the refactors under it.",
-        true: "It states something the product must do or show, which someone could try once it is built. Example: prd.cli.doctor says `cairn doctor` checks the machine and says what to fix.",
+        true: "It states something the product must do or show, which someone could try once it is built. Example: prd.cli.doctor says `prd doctor` checks the machine and says what to fix.",
       },
       instructions: "`body` asks for behaviour of the product that a person could see working.",
     }),
@@ -723,7 +723,7 @@ export const draftQuestions = Decision.make({
     namesImplementation: Decision.probability({
       criteria: {
         false:
-          "It names only what a person does and sees, including commands and labels a person types or reads, such as `cairn doctor` or a Copy link button.",
+          "It names only what a person does and sees, including commands and labels a person types or reads, such as `prd doctor` or a Copy link button.",
         true: "It names something in the code. Example: 'replanOf returns an empty list'.",
       },
       instructions: "`statement` names a source file, function, module, type or test.",
@@ -793,7 +793,7 @@ export const itemQuestions = Decision.make({
       criteria: {
         false:
           "`section` builds something else under the same heading, or only shows or uses what the item asks for. Example: a section about how the viewer shows notes does not build the command that stores them.",
-        true: "`section` describes the behaviour `item` asks for. Example: a section that specifies the `cairn lint` command and its rules builds the item '`cairn lint` checks the plan'.",
+        true: "`section` describes the behaviour `item` asks for. Example: a section that specifies the `prd lint` command and its rules builds the item '`prd lint` checks the plan'.",
       },
       instructions: "Building `section` as written would build what `item` asks for.",
     }),

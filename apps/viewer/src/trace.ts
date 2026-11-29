@@ -8,7 +8,7 @@ import {
   type Trace,
   type TraceItem,
   type TraceJudgment,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Array, HashSet, Option, Order, Record, Schema, String } from "effect";
 
 /** A node in the viewer: a PRD or spec section, or a task. */

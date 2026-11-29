@@ -1,4 +1,4 @@
-import { PrdSectionId, Quote, SectionId, Trace } from "@cairn/contract";
+import { PrdSectionId, Quote, SectionId, Trace } from "@prddd/contract";
 import { View } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";

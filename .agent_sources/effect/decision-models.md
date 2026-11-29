@@ -4,7 +4,7 @@ Ask a model a typed question and get back a typed answer with its
 probabilities, instead of prose to parse. `effect/ai` has four kinds of
 question. They combine in one `Decision.make`, and `DecisionModel.decide`
 (or `decideSettled`) asks them all in one request. Code then decides what to
-do with the answers. Cairn's live decision model is TypeSafe's Jev, through
+do with the answers. prddd's live decision model is TypeSafe's Jev, through
 `@effect/ai-typesafe`.
 
 Sources: the "Decision models overview" chapter of Harry Solovay's talk
@@ -172,7 +172,7 @@ glance? When the answer is no, fix the input before the wording.
   cheap and run in parallel; the input is paid for once. Ask speculatively
   (`why` above). Make a second request only when code needs an answer to
   build the next input.
-- **Keep all wording in one module.** Cairn's is
+- **Keep all wording in one module.** prddd's is
   `packages/core/src/judging/questions.ts`, with examples from this
   repository's own plan in the criteria.
 
@@ -193,7 +193,7 @@ glance? When the answer is no, fix the input before the wording.
   measurement.
 - **Pin the model** (`jev-1.14.0`, not `jev-latest`) once thresholds are
   tuned, and record `modelId` with each answer.
-- **A low-confidence answer never acts** in Cairn. It is reported as `unsure`
+- **A low-confidence answer never acts** in prddd. It is reported as `unsure`
   and the draft stands.
 
 ## Known weak spots (Jev)
@@ -244,7 +244,7 @@ them, and may not act on its own answer about them.
   rewritten, only reported on, and an existing task is never changed,
   renumbered or reordered (`prd.judging-the-plan`, `prd.planning.again`).
 - **Low confidence never acts** (`prd.judging-the-plan`). Without a key,
-  Cairn keeps the drafts and says judging was skipped: every question is an
+  prddd keeps the drafts and says judging was skipped: every question is an
   optional service.
 - **Status, verification and cost.** Status comes from `events.jsonl` and git
   (`prd.orchestrator-contract`). A task is verified by its checks, not by
@@ -269,7 +269,7 @@ them, and may not act on its own answer about them.
 - **Explanations are never parsed** (`spec.judging.model-catalog`): code
   reads the typed answer only.
 
-## Where Cairn uses it, or could
+## Where prddd uses it, or could
 
 Checked against `origin/main` at `5f9d300` on 2026-11-26, with three
 independent passes over the PRD, the spec and the code, and updated for the
@@ -289,7 +289,7 @@ below means its commit is on `main`.
 | `draftQuestions` (t256) | `probability` `faithful`, `observable`, `namesImplementation`, `needsPerson` | Each draft statement: a confident `namesImplementation` is drafted again once; the rest print as notes under the draft and never change the PRD. |
 | `changeQuestions` (t257) | `probability` `materialChange` | Each changed PRD body before a stale spec section is rewritten; a confident no keeps the section and marks it likely cosmetic (`commands/plan.ts`). |
 | `itemQuestions` (t258) | `probability` `buildsItem` | Each new item and candidate spec section; yes adds the item to that section's `Implements` (`commands/plan.ts`). |
-| `noteQuestions` (t259) | `classify` `label`; `probability` `actionable` | Each note `cairn note add` stores; the label is kept only above `judge.minProbability` (`commands/note.ts`). |
+| `noteQuestions` (t259) | `classify` `label`; `probability` `actionable` | Each note `prd note add` stores; the label is kept only above `judge.minProbability` (`commands/note.ts`). |
 | `scripts/tasks/reply-questions.ts` | `probability` `ended`; `classify` `why` | The latest reply of each board thread that claims a task; the regex decides when the judge is unsure, missing or slow. |
 | `packages/core/src/judging/verdicts.ts` | | The truth tables: `verdictOf` gives `pass`, `flag` or `unsure` from `judge.pass` (0.7), `judge.flag` (0.3) and `judge.minProbability` (0.5), reading a label's own probability, never `confidence`; `yesNoOf` reads a probability as yes, no or unsure. |
 | `packages/cli/src/judge.ts`, `packages/cli/src/refine.ts` | `decideSettled` | `Judge.judge`: one request per target, four at a time, hashed so an unchanged target is not asked again; `refine` splits what is judged too large. `Judge.ask`: one definition about many inputs during planning, no `judgments.json`. |
@@ -302,7 +302,7 @@ Before adding or renaming a question:
   `requestOf` in `judge.ts` drops a decision key that is not a
   `JudgmentQuestion`, silently; `questions.test.ts` checks every key.
 - `inputHash` covers the input, not the wording. A reworded criterion
-  leaves old judgments fresh until `cairn judge --fresh`.
+  leaves old judgments fresh until `prd judge --fresh`.
 - A target needs every current question to be reused, so a new question
   re-asks every target once.
 - A question about a new kind of thing (a PRD section, a file) needs a new
@@ -317,7 +317,7 @@ Before adding or renaming a question:
 - **Only the planning questions have been probed against Jev**: once, on
   2026-11-27, through the gateway, with 35 cases from this repository
   (32,878 input tokens, about $0.0014). No answer fell on the wrong side of
-  a threshold in a way that changes what Cairn does.
+  a threshold in a way that changes what prddd does.
   - `materialChange` and `buildsItem` got all 12 cases right, every "no" at
     0.08 or lower. `buildsItem` passed `prd.cli.lint` against `spec.lint`
     at only 0.76.
@@ -346,7 +346,7 @@ Before adding or renaming a question:
 | --- | --- | --- | --- |
 | t145 (with t143, t150) | `spec.judging.model-catalog`, `spec.judging.routing-from-history` | `model` over eligible models only, with no prices; `rate` `risk` and `complexity` as evidence; prices, ceiling and preferences in code. | Specified. Asking a decision model for the cheapest acceptable model asks it to do arithmetic. |
 | t142 | `spec.planning.conflict-ordering` | `separable`: the tasks change parts of a hotspot file that do not depend on each other, over its top-level declarations and each task's title and section summaries. | Specified, replacing `splitFile`'s counterfactual over a line count. The task is claimed by another session. |
-| t260 (after t157) | `spec.orchestrator-adapter.attempts-and-verification` | `cairn judge failure`: `upstream` when verify failed, `infra` when the agent stopped without verifying. | Specified. Only the two-way choices the facts leave open; whether an attempt verified is never asked. |
+| t260 (after t157) | `spec.orchestrator-adapter.attempts-and-verification` | `prd judge failure`: `upstream` when verify failed, `infra` when the agent stopped without verifying. | Specified. Only the two-way choices the facts leave open; whether an attempt verified is never asked. |
 | t261 (after t170) | `spec.viewer.notes` | Shows each note's label; open notes list blockers first. | Specified; the label is `noteQuestions` (t259). |
 | t262 (after t149) | `spec.status.outcome-metrics` | `findingsPerVerified`: review notes labelled `breaks_spec` or `bug` per verified task. | Specified, as routing evidence beside first-pass rate and cost. |
 | t146, t147 | `spec.judging.openai-decisions`, `spec.judging.comparing-decision-providers` | A second `DecisionModel` layer; the same requests to both. | Covered in [compare-models.md](compare-models.md). A person picks the evaluation tasks. |
@@ -363,7 +363,7 @@ Before adding or renaming a question:
 - **Weak, list only:** whether a section needs an outside section it does not
   name in `Assumes:`; suggesting a diagram for a section that describes
   states or messages; suggesting an ID for an item that could be built alone
-  (`cairn ids` never adds one unasked); flagging private data in note
+  (`prd ids` never adds one unasked); flagging private data in note
   attachments.
 - **Against the PRD:** a checklist that pre-answers a gate (it invites
   rubber-stamping where the PRD wants a person's eyes); a model choosing
@@ -388,7 +388,7 @@ Before adding or renaming a question:
   candidate task) pair that shares a PRD section, `probability` `sameChange`;
   code matches one to one and computes recall and precision. No question
   scores a whole plan.
-- **Images.** Cairn captures none. v2 stores screenshots attached to notes
+- **Images.** prddd captures none. v2 stores screenshots attached to notes
   (`prd.v2-multiplayer-on-cloudflare.notes`); if a feature ever reads them,
   `screenshotQuestions` above is the shape, and it cannot settle a
   `<!-- human -->` statement, which only a person confirms.

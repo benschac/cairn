@@ -5,7 +5,7 @@ import {
   PlanRecord,
   Revision,
   RevisionId,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { UiStruct } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";

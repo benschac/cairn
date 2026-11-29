@@ -1,4 +1,4 @@
-import type { Me, MyWorkspace } from "@cairn/contract/hosted";
+import type { Me, MyWorkspace } from "@prddd/contract/hosted";
 import { DateTime } from "effect";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Predicate, String } from "effect";
@@ -34,7 +34,7 @@ export const shellQuoted = (name: string): string =>
 
 /**
  * The command that makes the agent from a terminal: its name, and `--actions` with the ones beyond
- * reading, which `cairn connect agent` gives when the flag is left out.
+ * reading, which `prd connect agent` gives when the flag is left out.
  */
 export const connectCommandOf = (agent: {
   readonly name: string;
@@ -42,9 +42,9 @@ export const connectCommandOf = (agent: {
 }): string => {
   const extra = Array.filter(agent.scope.actions, (action) => action !== "read");
   return Array.match(extra, {
-    onEmpty: () => `cairn connect agent ${shellQuoted(agent.name)}`,
+    onEmpty: () => `prd connect agent ${shellQuoted(agent.name)}`,
     onNonEmpty: (actions) =>
-      `cairn connect agent ${shellQuoted(agent.name)} --actions ${Array.join(actions, ",")}`,
+      `prd connect agent ${shellQuoted(agent.name)} --actions ${Array.join(actions, ",")}`,
   });
 };
 

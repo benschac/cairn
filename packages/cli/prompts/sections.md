@@ -1,4 +1,4 @@
-You are adding to a technical spec that already exists. The product requirements document (PRD) has sections that the spec does not cover yet, or that changed after their spec section was written. Cairn, the tool that runs this prompt, reads your reply with code: it parses the headings and the keys, puts each new section into the spec, and builds the stack of branches from them. So the format below is part of the job.
+You are adding to a technical spec that already exists. The product requirements document (PRD) has sections that the spec does not cover yet, or that changed after their spec section was written. prddd, the tool that runs this prompt, reads your reply with code: it parses the headings and the keys, puts each new section into the spec, and builds the stack of branches from them. So the format below is part of the job.
 
 ## What to write
 
@@ -35,7 +35,7 @@ Prose starts here.
 
 ## Tests and done-when statements
 
-The PRD states what a person sees when a section works in lists that follow a `Done when:` line. Each statement ends with an ID, such as `{#prd.saved-views#v1}`. A statement that begins `Draft:` is a draft: Cairn wrote it and no person has confirmed it. It is passed to you as it is, marked `Draft:`, so write its test as you would for any other, and do not treat it as agreed.
+The PRD states what a person sees when a section works in lists that follow a `Done when:` line. Each statement ends with an ID, such as `{#prd.saved-views#v1}`. A statement that begins `Draft:` is a draft: prddd wrote it and no person has confirmed it. It is passed to you as it is, marked `Draft:`, so write its test as you would for any other, and do not treat it as agreed.
 
 A section writes a test for every statement of the PRD sections and items it implements, except a statement tagged `<!-- human -->`, which a person checks. Each test a section names ends with `(proves <statement IDs>)`, with the IDs of the statements it proves separated by commas, for example `- Saving a view lists it under its name. (proves prd.saved-views#v1)`. Use only statement IDs the PRD gives, written as it gives them. A test that proves no statement has no such ending.
 

@@ -22,7 +22,7 @@ import {
   parseConfig,
   parseEvent,
   parseManifest,
-} from "@cairn/contract/js";
+} from "@prddd/contract/js";
 
 const isContractError = Schema.is(CairnContractError);
 const thrown = (run: () => unknown): CairnContractError => {

@@ -1,4 +1,4 @@
-import { RefinementContext, RefinementEvents, RefinementInput } from "@cairn/contract";
+import { RefinementContext, RefinementEvents, RefinementInput } from "@prddd/contract";
 import { setupEffect } from "@xstate/effect";
 import { Array } from "effect";
 

@@ -1,7 +1,7 @@
 # Atomic writes
 
 Write somewhere private, then publish with one atomic file-system call. A plain `writeFileString` truncates
-its target and then fills it, so a reader (`cairn serve`, another worktree's command, a file watcher) can
+its target and then fills it, so a reader (`prd serve`, another worktree's command, a file watcher) can
 decode it half written, and a crash leaves it truncated. `exists` followed by a write lets two writers both
 pass the check. From Harry Solovay's talk [Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1366)
 at Effect Miami 3, chapter "Atomic writes", from 22:46.
@@ -21,7 +21,7 @@ Line numbers are for the installed `effect`. If one has moved, find the export a
 | Replace a file or create it: a reader sees the old contents or the new, never a mix | `replaceFile(target, contents)` | Stages `contents` in a directory beside `target`, copies an existing file's mode onto it, and `rename`s it over `target` |
 | Create a file only if nothing is there: a lock, a record two writers race for | `createFile(target, contents)` | Stages `contents` the same way and `link`s it to `target`; fails with `FileAlreadyExists` (with the path) and leaves an existing file untouched |
 
-Both are `Effect.fn`s needing `FileSystem | Path` and close their own scope. `cairn init` builds a whole
+Both are `Effect.fn`s needing `FileSystem | Path` and close their own scope. `prd init` builds a whole
 directory the same way: it stages `.cairn/` in the repository root and renames the directory into place
 (`packages/cli/src/commands/init.ts`). `scripts/gate/lock.ts` (`tryTake`) is the create half written by hand.
 
@@ -41,8 +41,8 @@ the downloaded bytes unchanged, so that their `sha256` stays the one `sources.js
 
 ## Replace or create
 
-- `replaceFile` for a file Cairn owns and rewrites: `manifest.json`, `spec.md`, `spec.json`,
-  `judgments.json`, the person's `prd.md` after `cairn ids` or an answer in `cairn plan`, `.gitignore`.
+- `replaceFile` for a file prddd owns and rewrites: `manifest.json`, `spec.md`, `spec.json`,
+  `judgments.json`, the person's `prd.md` after `prd ids` or an answer in `prd plan`, `.gitignore`.
 - `createFile` where finding the file already there means someone else got there first, and the caller has
   to know: a lock, a claim, a record that must not be overwritten.
 - Neither for an append-only log. `events.jsonl` is appended one whole line per write with `{ flag: "a" }`:
@@ -62,13 +62,13 @@ the downloaded bytes unchanged, so that their `sha256` stays the one `sources.js
   write; watch the directory. A symbolic link at the target is replaced by a regular file.
 - A rename of a directory onto a directory that is not empty fails with `ENOTEMPTY`, which
   `@effect/platform-node-shared` reports as reason `Unknown` (only `EEXIST` is `AlreadyExists`), and onto an
-  empty directory it succeeds and replaces it. So `cairn init` keeps its `exists` check up front, and reads a
+  empty directory it succeeds and replaces it. So `prd init` keeps its `exists` check up front, and reads a
   failed rename with the directory now there as `AlreadyInitialized`.
 - When one operation claims the work with one call and writes a shared file too, write the shared file after
-  the claim succeeds. `cairn init` writes `.gitignore` after the rename of `.cairn/`: written before it, an
+  the claim succeeds. `prd init` writes `.gitignore` after the rename of `.cairn/`: written before it, an
   init that lost a race would replace the `.gitignore` the winner, or the person since, left.
 - A file system service that keeps writes in memory has to cover the staging calls too, or it writes to disk.
-  `cairn plan --dry-run`'s `inMemory` layer (`packages/cli/src/commands/plan.ts`) names a staging directory
+  `prd plan --dry-run`'s `inMemory` layer (`packages/cli/src/commands/plan.ts`) names a staging directory
   without making it, keeps `chmod` on a staged file as a no-op, and moves what the run wrote on `rename` and
   `link`; asked to move a file it did not write, it dies rather than touch the disk.
 - `Schema.String` generates unpaired surrogates, which UTF-8 cannot hold, so a file does not read back what

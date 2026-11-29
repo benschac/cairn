@@ -1,4 +1,4 @@
-import { Entitlements, type Dimension } from "@cairn/contract/hosted";
+import { Entitlements, type Dimension } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Number, Option, Schema, String } from "effect";
 

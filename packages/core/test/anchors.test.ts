@@ -1,5 +1,5 @@
-import { SectionId } from "@cairn/contract";
-import { Anchor, AnchorState } from "@cairn/contract/hosted";
+import { SectionId } from "@prddd/contract";
+import { Anchor, AnchorState } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Schema, String } from "effect";
 

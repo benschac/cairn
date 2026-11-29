@@ -1,6 +1,6 @@
 # Licensing plan and audit
 
-This file records how Cairn is licensed, the audit behind it, how the
+This file records how prddd is licensed, the audit behind it, how the
 Contributor License Agreement (CLA) will be enforced, and what the maintainer
 still has to decide or set up. It was prepared on 2026-11-25, revised on
 2026-11-29 when the license changed from `AGPL-3.0-only` to `FSL-1.1-ALv2`, and
@@ -16,56 +16,55 @@ is not legal advice. Items marked **Legal review** need a lawyer.
 | Enterprise functionality | May be proprietary later                                                   | Reserved; none exists                   |
 | Contributions            | Accepted under the [CLA](CLA.md), which lets the maintainer relicense them | CLA drafted, pending legal review       |
 
-The Functional Source License lets anyone use, change and redistribute Cairn
+The Functional Source License lets anyone use, change and redistribute prddd
 for any purpose except a Competing Use: making it available to others in a
-commercial product or service that substitutes for Cairn, substitutes for
+commercial product or service that substitutes for prddd, substitutes for
 another product or service the maintainer offered with it on the date that
-version of Cairn was made available, or offers the same or substantially
+version of prddd was made available, or offers the same or substantially
 similar functionality. It has no copyleft: nobody has to
 publish their changes. Two years after a version is made available, that
 version is also licensed under Apache-2.0, and the restriction ends for it.
-A competing fork or hosted service built on Cairn's recent code is therefore
+A competing fork or hosted service built on prddd's recent code is therefore
 not possible without a separate license. No restriction beyond the FSL is
 added anywhere in the repository.
 
 The FSL is not an open source license under the Open Source Definition,
 because it restricts a field of use. The README and [VISION.md](VISION.md)
-call Cairn source-available, not open source.
+call prddd source-available, not open source.
 
-**License history.** Cairn had no license until 2026-11-25, when commit
+**License history.** prddd had no license until 2026-11-25, when commit
 `ef92c4f` put it under `AGPL-3.0-only`. On 2026-11-29 the maintainer, who
-holds the copyright in all of Cairn's own code (see
+holds the copyright in all of prddd's own code (see
 [Historical contributions](#historical-contributions)), changed it to
 `FSL-1.1-ALv2`. Material written by others, listed under
 [Vendored and copied material](#vendored-and-copied-material), was never
-Cairn's to license and keeps its own terms. The versions published in between were offered under the AGPL,
+prddd's to license and keeps its own terms. The versions published in between were offered under the AGPL,
 and that offer cannot be withdrawn from copies already made: anyone may keep
 using those versions under it. Later versions are not offered under the AGPL: they are under the FSL, with
 its Apache-2.0 grant after two years.
 
-**Names.** Cairn is the working name of the code in this repository. The
-product will be released as prdddd, at prdddd.com. prdtrace.com hosts the
-demo today and may later redirect to prdddd.com. The license and the CLA cover
-the code under any of these names. The FSL's Trademarks clause grants no
-right to names, so "prdddd" and the domains stay the maintainer's.
+**Names.** The project previously used the name Cairn. Its name is now prddd
+and its domain is prddd.com. prdtrace.com hosts the demo. The license and the
+CLA cover the code under both names. The FSL's Trademarks clause grants no
+right to names, so "prddd" and the domains stay the maintainer's.
 
-**Cairn and what it produces.** The license covers Cairn's code. PRDs, specs,
-manifests, branches and code that users write or generate with Cairn are
+**prddd and what it produces.** The license covers prddd's code. PRDs, specs,
+manifests, branches and code that users write or generate with prddd are
 theirs, and the [README](README.md#license) says so. Two things blur that
 line. The first happens today in one small case; the second does not:
 
-- If Cairn copies its own files into a user's repository (templates, hooks,
-  generated scaffolding), those copies are Cairn code under the FSL, and its
-  terms travel with them. `cairn init` does this with one file: it writes
+- If prddd copies its own files into a user's repository (templates, hooks,
+  generated scaffolding), those copies are prddd code under the FSL, and its
+  terms travel with them. `prd init` does this with one file: it writes
   `packages/cli/src/templates/prd.md`, a 13-line starter PRD, to the user's
   `.cairn/prd.md`. No exception has been applied to it, so that text is under
   the FSL until the user replaces it with their own. Whether to license the
   template permissively is the maintainer's to decide (see
   [Open legal questions](#open-legal-questions)); do so before adding more
   templates.
-- If a user links Cairn's packages into their own program, that program
-  contains Cairn code, and the FSL's limit on competing use applies to it.
-  Cairn's packages are `private` and not
+- If a user links prddd's packages into their own program, that program
+  contains prddd code, and the FSL's limit on competing use applies to it.
+  prddd's packages are `private` and not
   published, so nobody can do this yet; see [Package boundaries](#package-boundaries).
 
 ## Package boundaries
@@ -78,19 +77,19 @@ each needs the maintainer's approval first.
 
 | Package           | Role                                                                                                                      | Recommendation                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@cairn/core`     | The machines: planning, linting, stacks, the room. The orchestration engine.                                              | FSL-1.1-ALv2                                                               |
-| `@cairn/cli`      | The local process and the presence server.                                                                                | FSL-1.1-ALv2                                                               |
-| `@cairn/viewer`   | The Effect UI viewer.                                                                                                     | FSL-1.1-ALv2                                                               |
-| `@cairn/site`     | The Alchemy stack that deploys the demo to prdtrace.com.                                                                  | FSL-1.1-ALv2                                                               |
-| `@cairn/contract` | The Effect Schemas every package shares: the PRD, spec, manifest and trace formats, and the presence protocol's messages. | **Apache-2.0 candidate**                                                   |
+| `@prddd/core`     | The machines: planning, linting, stacks, the room. The orchestration engine.                                              | FSL-1.1-ALv2                                                               |
+| `@prddd/cli`      | The local process and the presence server.                                                                                | FSL-1.1-ALv2                                                               |
+| `@prddd/viewer`   | The Effect UI viewer.                                                                                                     | FSL-1.1-ALv2                                                               |
+| `@prddd/site`     | The Alchemy stack that deploys the demo to prdtrace.com.                                                                  | FSL-1.1-ALv2                                                               |
+| `@prddd/contract` | The Effect Schemas every package shares: the PRD, spec, manifest and trace formats, and the presence protocol's messages. | **Apache-2.0 candidate**                                                   |
 | `adapters`        | Planned in [VISION.md](VISION.md): the integration interfaces to agents and tools.                                        | **Apache-2.0 candidate** for its interface types; implementations stay FSL |
 | Public SDKs       | None exist yet.                                                                                                           | Apache-2.0 candidate when one is written                                   |
 
-**Why `@cairn/contract`.** It is the one package an outside tool would import
-to read or write Cairn's files or speak the presence protocol: an editor
+**Why `@prddd/contract`.** It is the one package an outside tool would import
+to read or write prddd's files or speak the presence protocol: an editor
 plugin, a CI check, an agent harness. Its value is that other tools adopt the
 formats; the engine that turns a PRD into a stack stays in `core` and `cli`.
-Licensing it permissively gives a competitor schemas, not Cairn.
+Licensing it permissively gives a competitor schemas, not prddd.
 
 **Before splitting it:** review each module (it holds config, judgments,
 task drafts, trailers and trace types besides the file formats) and move
@@ -114,11 +113,11 @@ development tools). Production dependencies show the same licenses.
 | BSD-3-Clause      | 3        | Compatible: `d3-ease`, `diff`, `source-map-js`.                                                                                         |
 | BSD-2-Clause      | 1        | Compatible: `entities`.                                                                                                                 |
 | MIT OR Apache-2.0 | 2        | Compatible.                                                                                                                             |
-| MPL-2.0           | 2        | `lightningcss`, a Vite build tool; not bundled into Cairn. Compatible in any case.                                                      |
-| LGPL-3.0-or-later | 1        | `@img/sharp-libvips`, pulled in by Alchemy's Cloudflare runtime for `@cairn/site` deploys only; not distributed with Cairn. Compatible. |
+| MPL-2.0           | 2        | `lightningcss`, a Vite build tool; not bundled into prddd. Compatible in any case.                                                      |
+| LGPL-3.0-or-later | 1        | `@img/sharp-libvips`, pulled in by Alchemy's Cloudflare runtime for `@prddd/site` deploys only; not distributed with prddd. Compatible. |
 
 "Compatible" means the license lets the package be used in and shipped with
-an FSL-licensed Cairn, and with a commercially licensed one. No dependency is
+an FSL-licensed prddd, and with a commercially licensed one. No dependency is
 GPL-only, AGPL, unlicensed or under a non-commercial or field-of-use license.
 **Notice obligation:** `vite build` bundles the
 viewer's dependencies into the files served from prdtrace.com, and MIT, BSD
@@ -132,9 +131,9 @@ does not collect them yet (see [Follow-up work](#follow-up-work)).
 | `.agent_sources/ratstack/source/`                                                       | rat-stack skill and principles, read by agents                                                            | MIT, Copyright (c) 2026 Joel Hooks                                 |
 | `.agent_sources/ratstack/source/skills/rat-stack-mode/`                                 | Same, with a second notice                                                                                | MIT, Copyright (c) 2026 Lauren Tan                                 |
 | `.agent_sources/ratstack/guide.txt`, `docs.txt`                                         | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                                                 | Not stated; see open questions                                     |
-| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md`        | Indexes and checklists written for Cairn, pointing at installed packages                                  | Cairn's own; FSL                                                   |
+| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md`        | Indexes and checklists written for prddd, pointing at installed packages                                  | prddd's own; FSL                                                   |
 | `.agents/skills/stately/scripts/engine/`, `.agents/skills/stately/references/render.md` | A statechart checking engine and its rendering guide, adapted from pstack, inside the stately agent skill | MIT, Copyright (c) 2026 Lauren Tan                                 |
-| `.agents/skills/*`                                                                      | Agent skills that agents read while working on Cairn, most installed from other publishers                | Not Cairn's code; per skill, mostly not stated; see open questions |
+| `.agents/skills/*`                                                                      | Agent skills that agents read while working on prddd, most installed from other publishers                | Not prddd's code; per skill, mostly not stated; see open questions |
 
 The two rat-stack LICENSE files and the engine's `LICENSE.md` and `NOTICE.md`
 stay where they are, and
@@ -143,7 +142,7 @@ stay where they are, and
 which the viewer bundles. No other source file in the repository carries a copyright
 header or SPDX tag, and no fonts or images are committed. The design
 prototypes in `.cairn/design/` and `apps/viewer/public/prototypes/` were
-made for Cairn.
+made for prddd.
 
 ## Historical contributions
 
@@ -274,7 +273,7 @@ Do these in order, after the CLA is approved.
    notice with the version (`1.0.0`) and effective date and update the
    version table and `.github/cla/metadata.json`.
 2. **Create the Gist.** Create a secret Gist from the maintainer's account
-   with two files: `cairn-cla.md` (the exact text of `CLA.md`) and
+   with two files: `prddd-cla.md` (the exact text of `CLA.md`) and
    `metadata` (the contents of `.github/cla/metadata.json`).
 3. **Install the app.** Install <https://github.com/apps/cla-assistant> on
    `benschac/cairn` only (Only select repositories). Then at
@@ -318,7 +317,7 @@ results here.
 | Entity contribution                       | Record an entity agreement; employee signs choosing "on behalf of an entity"                | Green; maintainer matches the account to the entity's list    |
 | Records cannot be changed by contributors | Contributor tries to edit the Gist or the dashboard                                         | Gist is the maintainer's; dashboard shows only their own CLA  |
 | Existing workflows still work             | `pnpm check`, CI, `gt submit --stack`, `pnpm land` on a maintainer stack                    | Unchanged (the admin bypass covers the push)                  |
-| Users need no CLA                         | Clone, install and run Cairn                                                                | No CLA step                                                   |
+| Users need no CLA                         | Clone, install and run prddd                                                                | No CLA step                                                   |
 
 ## Commercial licensing
 
@@ -330,7 +329,7 @@ To keep a dual-license model possible:
   ask for the chain of title.
 - Keep third-party code under permissive licenses. An AGPL or GPL dependency
   could not be shipped under the FSL or relicensed commercially.
-- If a company is formed to hold Cairn, the maintainer assigns the copyright
+- If a company is formed to hold prddd, the maintainer assigns the copyright
   to it; the CLA's "successors and assigns" carries contributors' licenses
   over (**legal review**).
 - Proprietary enterprise features would live outside this repository or in a
@@ -348,8 +347,8 @@ No pricing, payment or license-enforcement code is added.
 3. Is "Benjamin Schachter, an individual, and successors and assigns" the
    right recipient, or should a company be formed first?
 4. Does the patent license need adjusting for an individual recipient?
-5. Should the starter PRD that `cairn init` writes, and any later template
-   Cairn writes into a user's repository, be licensed permissively, so it is
+5. Should the starter PRD that `prd init` writes, and any later template
+   prddd writes into a user's repository, be licensed permissively, so it is
    free of the FSL's terms?
 6. Are the AI-assisted contribution terms (section 8) enough, given unsettled
    law on the copyrightability of AI output?
@@ -359,13 +358,13 @@ No pricing, payment or license-enforcement code is added.
 8. Is CLA Assistant's storage of names and emails with SAP on Azure in Europe
    acceptable, and does the repository need a privacy notice for it (CLA
    Assistant can link one)?
-9. Should "prdddd" be cleared and registered as a trademark before launch,
+9. Should "prddd" be cleared and registered as a trademark before launch,
    and should the README state a name policy (the FSL's Trademarks clause
    already grants no right to the names)?
-10. Which skills under `.agents/skills/` were written for Cairn and which
+10. Which skills under `.agents/skills/` were written for prddd and which
     were installed from other publishers, and under what terms may the
     installed ones be kept in a public repository?
-11. Is the FSL's "Competing Use" clear enough for Cairn, which is a local CLI,
+11. Is the FSL's "Competing Use" clear enough for prddd, which is a local CLI,
     a viewer and a hosted service? And since the FSL applies to "each version"
     from "the date we make the Software available", does the two-year clock
     run from each push to the public repository or from each tagged release?

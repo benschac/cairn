@@ -1,4 +1,4 @@
-import { GateApproval, PlanRecord } from "@cairn/contract/hosted";
+import { GateApproval, PlanRecord } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 

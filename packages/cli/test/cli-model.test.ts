@@ -1,4 +1,4 @@
-import { Config, Reasoning, defaultConfig } from "@cairn/contract";
+import { Config, Reasoning, defaultConfig } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

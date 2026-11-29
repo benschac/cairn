@@ -1,5 +1,5 @@
 import { UiSchema, UiStruct } from "@effect/ui";
-import { PrdSectionId, type SectionPrefix, type Trace, type TraceSection } from "@cairn/contract";
+import { PrdSectionId, type SectionPrefix, type Trace, type TraceSection } from "@prddd/contract";
 import { Array, MutableRef, Number, Option, Order, Record, Schema, String, pipe } from "effect";
 
 import { documentOf, type Marks, type MarkdownDocument } from "./markdown.ts";

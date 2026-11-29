@@ -1,5 +1,5 @@
-import type { Me } from "@cairn/contract/hosted";
-import { atLeast, type Document, type DocumentView } from "@cairn/contract/hosted";
+import type { Me } from "@prddd/contract/hosted";
+import { atLeast, type Document, type DocumentView } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { HtmlFiles } from "@effect/ui/html";
 import { Array, Effect, Number, Option, Record, Result, Schema, String, pipe } from "effect";

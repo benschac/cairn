@@ -1,4 +1,4 @@
-import type { FileEdit, Session, ToolTurn, Turn } from "@cairn/contract";
+import type { FileEdit, Session, ToolTurn, Turn } from "@prddd/contract";
 import type { ChangeContent, ContextContent, FileDiffMetadata, Hunk } from "@pierre/diffs";
 import { Array, HashMap, Option, Order, Record, String } from "effect";
 

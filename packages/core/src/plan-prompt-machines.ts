@@ -1,4 +1,4 @@
-import { DraftPromptEvents, ManifestReviewEvents } from "@cairn/contract";
+import { DraftPromptEvents, ManifestReviewEvents } from "@prddd/contract";
 import { setupEffect } from "@xstate/effect";
 import { Option, Record, Schema, String } from "effect";
 

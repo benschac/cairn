@@ -1,4 +1,4 @@
-import { PrdSectionId, type Trace } from "@cairn/contract";
+import { PrdSectionId, type Trace } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Record, Schema } from "effect";
 

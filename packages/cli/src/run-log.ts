@@ -1,4 +1,4 @@
-import { Reasoning } from "@cairn/contract";
+import { Reasoning } from "@prddd/contract";
 import {
   Array,
   Context,
@@ -17,7 +17,7 @@ import {
 } from "effect";
 
 /**
- * What a `cairn plan` run records about itself (`spec.planning.telemetry.run-folder`): a `RunEntry`
+ * What a `prd plan` run records about itself (`spec.planning.telemetry.run-folder`): a `RunEntry`
  * for each start, step, model call, wait for the person and end, and each call's prompt and reply.
  * Every number is optional: an unknown is left out of the line, never written as 0.
  */
@@ -26,11 +26,11 @@ const Seconds = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const StartedAt = Schema.DateTimeUtcFromString;
 
-/** The steps of a run, in the order `cairn plan` takes them; `index` and `judge` run inside the others. */
+/** The steps of a run, in the order `prd plan` takes them; `index` and `judge` run inside the others. */
 export const StepName = Schema.Literals(["map", "statements", "spec", "index", "tasks", "judge"]);
 export type StepName = typeof StepName.Type;
 
-/** Why `Planner.index` read a section: it has no entry in `spec.json`, its body changed, or Cairn wrote it. */
+/** Why `Planner.index` read a section: it has no entry in `spec.json`, its body changed, or prddd wrote it. */
 export const IndexReason = Schema.Literals(["new", "edited", "written"]);
 export type IndexReason = typeof IndexReason.Type;
 
@@ -112,7 +112,7 @@ export type RunEntry = typeof RunEntry.Type;
 export const RunEntryJson = Schema.fromJsonString(RunEntry);
 
 /** Which try of a call this is: 1, and 2 for the turn that follows a refused reply. */
-export const Attempt = Context.Reference<number>("@cairn/cli/RunLog/Attempt", {
+export const Attempt = Context.Reference<number>("@prddd/cli/RunLog/Attempt", {
   defaultValue: () => 1,
 });
 
@@ -167,7 +167,7 @@ const warned = (what: string) => (error: { readonly message: string }) =>
  * The run's log. A command that provides no layer records nothing: every operation here goes
  * through `serviceOption`, so the other commands and the tests that never ask need no change.
  */
-export class RunLog extends Context.Service<RunLog, RunLogShape>()("@cairn/cli/RunLog") {
+export class RunLog extends Context.Service<RunLog, RunLogShape>()("@prddd/cli/RunLog") {
   /** Records `entry` in the run's log, when there is one. */
   static readonly record = (entry: RunEntry) =>
     Effect.flatMap(

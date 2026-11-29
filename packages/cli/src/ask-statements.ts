@@ -1,5 +1,5 @@
-import { PrdSectionId } from "@cairn/contract";
-import type { Config, Section, StatementId } from "@cairn/contract";
+import { PrdSectionId } from "@prddd/contract";
+import type { Config, Section, StatementId } from "@prddd/contract";
 import {
   draftPromptMachine,
   draftQuestions,
@@ -7,8 +7,8 @@ import {
   settle,
   withDrafts,
   yesNoOf,
-} from "@cairn/core";
-import type { DraftInput, Drafted, PartInput } from "@cairn/core";
+} from "@prddd/core";
+import type { DraftInput, Drafted, PartInput } from "@prddd/core";
 import {
   Array,
   Console,
@@ -34,7 +34,7 @@ import { readPrd as readOf } from "./plan-documents.ts";
 import { Planner } from "./planner.ts";
 import { RunLog } from "./run-log.ts";
 
-/** What `cairn plan` asks about each draft statement. */
+/** What `prd plan` asks about each draft statement. */
 export const DRAFT_QUESTION = "Is this what you meant? [a]ccept, [r]ewrite, [d]elete, [s]kip:";
 /** What it asks for after `r`. */
 export const REWRITE_QUESTION = "Your words:";
@@ -46,7 +46,7 @@ export const REWRITE_QUESTION = "Your words:";
 export const draftWarning = (count: number, inPart = false) =>
   inPart
     ? `Warning: planned against ${count} draft statement(s) in this part.`
-    : `Warning: planned against ${count} draft statement(s). Confirm them in .cairn/prd.md, or run cairn plan again to be asked.`;
+    : `Warning: planned against ${count} draft statement(s). Confirm them in .cairn/prd.md, or run prd plan again to be asked.`;
 
 /** The IDs a part run is held to, or none for a run of the whole PRD: a statement counts when its owner is among them. */
 export type Owners = Option.Option<HashSet.HashSet<string>>;

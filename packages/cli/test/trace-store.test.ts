@@ -1,4 +1,4 @@
-import { Note, NoteId, NoteRecord, SessionId, TaskId } from "@cairn/contract";
+import { Note, NoteId, NoteRecord, SessionId, TaskId } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

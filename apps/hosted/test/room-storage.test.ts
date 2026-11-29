@@ -1,5 +1,5 @@
-import { WellFormedText } from "@cairn/contract";
-import { DocumentId, RevisionId } from "@cairn/contract/hosted";
+import { WellFormedText } from "@prddd/contract";
+import { DocumentId, RevisionId } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";

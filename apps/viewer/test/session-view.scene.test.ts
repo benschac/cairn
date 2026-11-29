@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { Session } from "@cairn/contract";
+import { Session } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Record, Result, Schema, Struct } from "effect";
 
@@ -348,17 +348,17 @@ it.effect("the top shows the session ID, its notes and the redaction count of ea
 it.effect("skipped lines show at the bottom only when there are some", () =>
   Effect.gen(function* () {
     const some = yield* viewerScene(showing(sessionOf([prompt], { skipped: 3 })));
-    some.expect(data("skipped")).toHaveText("Cairn skipped 3 lines it could not read.");
+    some.expect(data("skipped")).toHaveText("prddd skipped 3 lines it could not read.");
     const none = yield* viewerScene(showing(sessionOf([prompt])));
     none.expect(data("skipped")).toBeAbsent();
   }),
 );
 
-it.effect("a session in a format Cairn cannot read says so and lists no turns", () =>
+it.effect("a session in a format prddd cannot read says so and lists no turns", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(showing(sessionOf([], { format: "unknown", skipped: 12 })));
     s.expect(pane)
-      .toHaveText(containing("Cairn cannot read that agent's log yet."))
+      .toHaveText(containing("prddd cannot read that agent's log yet."))
       .expect(data("turns"))
       .toBeAbsent()
       .expect(data("skipped"))

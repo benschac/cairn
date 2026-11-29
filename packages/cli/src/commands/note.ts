@@ -1,7 +1,7 @@
-import { LinkFromPath, NoteId, NoteKind, SessionId, TaskStep } from "@cairn/contract";
-import type { Config, LabelledNote, Step } from "@cairn/contract";
-import { noteQuestions, sectionsOf, yesNoOf } from "@cairn/core";
-import type { NoteInput } from "@cairn/core";
+import { LinkFromPath, NoteId, NoteKind, SessionId, TaskStep } from "@prddd/contract";
+import type { Config, LabelledNote, Step } from "@prddd/contract";
+import { noteQuestions, sectionsOf, yesNoOf } from "@prddd/core";
+import type { NoteInput } from "@prddd/core";
 import {
   Array,
   Console,
@@ -150,7 +150,7 @@ const labelOf = Effect.fn("noteAdd.labelOf")(function* (input: NoteInput, judge:
 });
 
 /**
- * `cairn note add`: stores a note anchored at the link the `tokens` name, which may hold the note's
+ * `prd note add`: stores a note anchored at the link the `tokens` name, which may hold the note's
  * own flags too, and prints `<note id> <link to the note>`, `/note/<id>` after `DEFAULT_BASE`. The body is `body`, else standard
  * input. A link argument it refuses, or no link arguments, fails the command, which exits 1.
  */
@@ -205,7 +205,7 @@ export const noteAdd = Effect.fn("noteAdd")(function* (options: {
   return note;
 });
 
-/** `cairn note resolve`: marks the note resolved and prints `<id> resolved`. */
+/** `prd note resolve`: marks the note resolved and prints `<id> resolved`. */
 export const noteResolve = Effect.fn("noteResolve")(function* (id: string) {
   const store = yield* TraceStore;
   const noteId = yield* Schema.decodeUnknownEffect(NoteId)(id);

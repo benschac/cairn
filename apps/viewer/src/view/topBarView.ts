@@ -1,4 +1,4 @@
-import type { Trace } from "@cairn/contract";
+import type { Trace } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 
 import { switchView } from "../effect-ui/controls.ts";
@@ -40,7 +40,7 @@ export const brandView = (h: Html.H<Message>) =>
     .class("topbar-brand")
     .children(
       cairnLogoView(),
-      h.h1.attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" })).children("Cairn"),
+      h.h1.attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" })).children("prddd"),
     );
 
 /**

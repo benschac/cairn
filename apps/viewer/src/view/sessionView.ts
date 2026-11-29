@@ -1,4 +1,4 @@
-import type { FileEdit, Session, ToolTurn, Turn } from "@cairn/contract";
+import type { FileEdit, Session, ToolTurn, Turn } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Match, Number, Option, Order, Record, String } from "effect";
@@ -227,14 +227,14 @@ const sessionBodyView = (
     .children(
       headerView(h, session),
       session.format === "unknown"
-        ? noteView(h, "Cairn cannot read that agent's log yet.")
+        ? noteView(h, "prddd cannot read that agent's log yet.")
         : h.ol
             .attr("data-turns", "")
             .children(Array.map(session.turns, (turn) => turnView(h, turn, state, copy, messages))),
       Number.isGreaterThan(session.skipped, 0) &&
         h.p
           .attr("data-skipped", "")
-          .children(`Cairn skipped ${session.skipped} lines it could not read.`),
+          .children(`prddd skipped ${session.skipped} lines it could not read.`),
     );
 
 const noteOfSession = (h: Html.H<Message>, id: string, note: View.Input<Message>) =>
@@ -255,7 +255,7 @@ export const sessionView = (
     onNone: () => noteView(h, "No session was recorded for this commit."),
     onSome: (id) =>
       isDemoBuild()
-        ? noteOfSession(h, id, noteView(h, `Session ${id} needs "cairn serve".`))
+        ? noteOfSession(h, id, noteView(h, `Session ${id} needs "prd serve".`))
         : Option.match(Record.get(state.sessions, id), {
             onNone: () => noteOfSession(h, id, noteView(h, `Loading session ${id}.`)),
             onSome: (data) =>

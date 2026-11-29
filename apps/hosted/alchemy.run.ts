@@ -27,7 +27,7 @@ export const Hosted = Cloudflare.Worker("Hosted", {
   compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
   // Retries the room calls of a revocation that failed (see spec.hosted-launch.room).
   crons: ["* * * * *"],
-  // The hosted viewer's build (`pnpm --filter @cairn/viewer run build:hosted`, which `deploy` runs first).
+  // The hosted viewer's build (`pnpm --filter @prddd/viewer run build:hosted`, which `deploy` runs first).
   assets: {
     directory: "../viewer/dist-hosted",
     notFoundHandling: viewerAssets.notFoundHandling,

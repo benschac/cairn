@@ -7,7 +7,7 @@ import {
   Role,
   UserId,
   WorkspaceId,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Match, Option, Order, Predicate, Record, Schema, Struct } from "effect";
 

@@ -196,7 +196,7 @@ it("quotes and file paths with /, %, spaces, emoji and surrogate pairs come back
   );
 });
 
-it("the PRD's cairn link example writes the path the spec gives", () => {
+it("the PRD's prd link example writes the path the spec gives", () => {
   const link = steps([
     { id: "prd.code-view", kind: "section" },
     { id: "t74", kind: "task" },

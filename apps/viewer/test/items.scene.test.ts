@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId, SectionId, TaskId, type Trace } from "@cairn/contract";
+import { PrdSectionId, SectionId, TaskId, type Trace } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, HashSet, Option, Record, Struct } from "effect";
 

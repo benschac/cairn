@@ -1,4 +1,4 @@
-import { EventJson } from "@cairn/contract";
+import { EventJson } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

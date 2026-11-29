@@ -70,7 +70,7 @@ export const signInView = (
     .class("panel")
     .attr("data-sign-in", "")
     .children(
-      h.h2.children("Sign in to Cairn"),
+      h.h2.children("Sign in to prddd"),
       statusView(h, account.status),
       Array.match(account.ways, {
         onEmpty: () => h.p.attr("role", "status").children("No way in is turned on here."),

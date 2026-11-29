@@ -1,4 +1,4 @@
-import { PrdSectionId } from "@cairn/contract";
+import { PrdSectionId } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -50,7 +50,7 @@ const REWRITTEN =
 const decodeId = Schema.decodeSync(PrdSectionId);
 
 /** What happened, in order: planner calls, and what was shown to the person. */
-class Events extends Recorder<Events, string>()("@cairn/cli/test/Events") {}
+class Events extends Recorder<Events, string>()("@prddd/cli/test/Events") {}
 
 /**
  * A planner whose `statements` drafts `drafts` for the targets it names and nothing for the rest.
@@ -98,14 +98,14 @@ interface Run {
   readonly answers?: ReadonlyArray<string>;
   readonly dryRun?: boolean;
   readonly drafts?: Readonly<Record<string, ReadonlyArray<string>>>;
-  /** The judge of the run; none provides no `Judge`, as `cairn plan` does without a key. */
+  /** The judge of the run; none provides no `Judge`, as `prd plan` does without a key. */
   readonly judge?: Layer.Layer<Judge> | typeof Layer.empty;
   /** Whether stdin and stdout are a terminal. */
   readonly terminal?: boolean;
   readonly yes?: boolean;
 }
 
-/** A repository root whose `.cairn/` holds `prd.md`, and a way to run `cairn plan --spec` in it. */
+/** A repository root whose `.cairn/` holds `prd.md`, and a way to run `prd plan --spec` in it. */
 const setup = (prd: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -223,7 +223,7 @@ it.effect(
         expect(prd).toContain("- Draft: Reloading keeps the note. {#prd.capture#v2}");
         expect(Array.last(lines)).toEqual(Option.some(draftWarning(1)));
         expect(draftWarning(1)).toBe(
-          "Warning: planned against 1 draft statement(s). Confirm them in .cairn/prd.md, or run cairn plan again to be asked.",
+          "Warning: planned against 1 draft statement(s). Confirm them in .cairn/prd.md, or run prd plan again to be asked.",
         );
       }),
     ),

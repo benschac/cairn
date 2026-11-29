@@ -1,4 +1,4 @@
-import { WellFormedText } from "@cairn/contract";
+import { WellFormedText } from "@prddd/contract";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-do";
 import { Context, Effect, Layer, ManagedRuntime, Option, Schema, String } from "effect";
 import type { Scope } from "effect";
@@ -32,7 +32,7 @@ export class RoomState extends Context.Service<
     /** Stores `value` under `key`, replacing what was there. */
     readonly set: (key: string, value: string) => Effect.Effect<void, RoomStateError>;
   }
->()("@cairn/hosted/RoomState") {
+>()("@prddd/hosted/RoomState") {
   /** The store on whichever `SqlClient` the environment provides, once `room_state` exists. */
   static readonly layer = Layer.effect(
     RoomState,

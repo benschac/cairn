@@ -1,5 +1,5 @@
-import { Session, SessionId, Sha, Trace } from "@cairn/contract";
-import { sessionOf, traceOf } from "@cairn/core";
+import { Session, SessionId, Sha, Trace } from "@prddd/contract";
+import { sessionOf, traceOf } from "@prddd/core";
 import {
   Array,
   Context,
@@ -19,7 +19,7 @@ import { TraceStore } from "./trace-store.ts";
 
 /** The repository the patch routes read. A directory other than the server's own lets a test use a temporary repository. */
 export class Repository extends Context.Service<Repository, { readonly directory: string }>()(
-  "@cairn/cli/Repository",
+  "@prddd/cli/Repository",
 ) {
   /** The repository in `directory`, which defaults to the server's working directory. */
   static readonly layer = (directory = ".") =>

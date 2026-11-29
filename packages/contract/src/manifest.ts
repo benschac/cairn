@@ -123,7 +123,7 @@ export type ManifestTask = typeof ManifestTask.Type;
 export const TaskDraft = Task.extract(TaskFields, "draft");
 export type TaskDraft = typeof TaskDraft.Type;
 
-/** The PRD a plan was made from (`spec.hosted-launch.plan-source`): the SHA-256 of `prd.md`'s bytes when `cairn plan` ran. */
+/** The PRD a plan was made from (`spec.hosted-launch.plan-source`): the SHA-256 of `prd.md`'s bytes when `prd plan` ran. */
 export const PlanSource = Schema.Struct({ prd: Sha256Hex });
 export type PlanSource = typeof PlanSource.Type;
 

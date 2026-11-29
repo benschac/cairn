@@ -5,7 +5,7 @@ import {
   type SectionStatus,
   type Trace,
   type TraceSection,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Mount as UiMount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {

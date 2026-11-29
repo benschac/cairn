@@ -1,4 +1,4 @@
-import { SectionId, TaskId } from "@cairn/contract";
+import { SectionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Schema, String } from "effect";
 
@@ -464,9 +464,9 @@ it("query changes reuse the parsed documents and the index", () => {
 });
 
 it("the demo trace's prose is searchable, and a section's title is the one it renders", () => {
-  const title = only(searchTrace(demoTrace, "cairn plan"));
+  const title = only(searchTrace(demoTrace, "prd plan"));
   expect(title.field).toBe("title");
-  expect(title.text).toBe("cairn plan");
+  expect(title.text).toBe("prd plan");
   const found = searchTrace(demoTrace, "mermaid fence draws");
   expect(found.length).toBeGreaterThan(0);
   expect(Array.some(found, (each) => each.field === "prose")).toBe(true);

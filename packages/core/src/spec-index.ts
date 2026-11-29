@@ -1,5 +1,5 @@
-import { PrdSectionId, SpecSectionId } from "@cairn/contract";
-import type { BodyHash, DerivedSection, ManifestTask, Section, SpecIndex } from "@cairn/contract";
+import { PrdSectionId, SpecSectionId } from "@prddd/contract";
+import type { BodyHash, DerivedSection, ManifestTask, Section, SpecIndex } from "@prddd/contract";
 import { Array, HashSet, Option, Predicate, Record, Result, Schema, String, pipe } from "effect";
 
 import { identifiedOf } from "./identified.ts";

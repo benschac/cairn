@@ -1,4 +1,4 @@
-import type { Participant, Trace } from "@cairn/contract";
+import type { Participant, Trace } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Array, Option } from "effect";
 

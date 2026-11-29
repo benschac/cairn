@@ -1,4 +1,4 @@
-import { RevisionBody, RevisionId, StaleRevision } from "@cairn/contract/hosted";
+import { RevisionBody, RevisionId, StaleRevision } from "@prddd/contract/hosted";
 import { expect as assert, it } from "@effect/vitest";
 import { UiStruct } from "@effect/ui";
 import {

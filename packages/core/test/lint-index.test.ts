@@ -1,5 +1,5 @@
-import type { IndexedSection, SpecIndex } from "@cairn/contract";
-import { SpecSectionId } from "@cairn/contract";
+import type { IndexedSection, SpecIndex } from "@prddd/contract";
+import { SpecSectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct } from "effect";
 
@@ -34,7 +34,7 @@ const specOf = (levels: ReadonlyArray<number>): string =>
     "\n",
   );
 
-/** The index `cairn plan` writes for `spec` with no tasks: every derived field, and empty prose. */
+/** The index `prd plan` writes for `spec` with no tasks: every derived field, and empty prose. */
 const indexFor = (spec: string): SpecIndex => ({
   manifest: ".cairn/manifest.json",
   prd: ".cairn/prd.md",
@@ -100,7 +100,7 @@ it.prop(
       {
         file: "spec.json",
         line: Option.none(),
-        message: `${entry.id}'s ${field} in spec.json differs from spec.md or manifest.json. Run cairn plan.`,
+        message: `${entry.id}'s ${field} in spec.json differs from spec.md or manifest.json. Run prd plan.`,
         rule: "index-drift",
         severity: "warning",
       },
@@ -123,7 +123,7 @@ it.prop(
       {
         file: "spec.json",
         line: Option.none(),
-        message: `spec.json has no entry for ${missing}. Run cairn plan.`,
+        message: `spec.json has no entry for ${missing}. Run prd plan.`,
         rule: "index-drift",
         severity: "warning",
       },
@@ -142,7 +142,7 @@ it.prop("an entry for no section of spec.md is one index-drift finding", [Levels
     {
       file: "spec.json",
       line: Option.none(),
-      message: `spec.json has an entry for spec.ghost, which spec.md does not have. Run cairn plan.`,
+      message: `spec.json has an entry for spec.ghost, which spec.md does not have. Run prd plan.`,
       rule: "index-drift",
       severity: "warning",
     },

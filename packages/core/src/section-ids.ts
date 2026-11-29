@@ -1,4 +1,4 @@
-import type { SectionPrefix } from "@cairn/contract";
+import type { SectionPrefix } from "@prddd/contract";
 import { Array, HashMap, HashSet, Option, String, pipe } from "effect";
 
 import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";

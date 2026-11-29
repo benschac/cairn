@@ -1,4 +1,4 @@
-# `cairn plan`: speed and scale
+# `prd plan`: speed and scale
 
 Findings from a working session on 2026-11-26 and from a review of that session's conclusions on
 2026-11-27. It started as "the plan command is very slow" and ended at "how does planning hold when
@@ -29,7 +29,7 @@ that were wrong.
   after what landed that night. PRD plus spec grew 7.7 times in four days.
 - **The reply is the nearer limit.** A reply holds 128,000 tokens, thinking included. A first plan
   writes the whole spec in one reply. By arithmetic that was never run, a PRD above roughly 35K to
-  60K characters, depending on effort, fills the reply long before the window. Cairn checks for
+  60K characters, depending on effort, fills the reply long before the window. prddd checks for
   neither limit.
 - **No design survived review, and every way found to send less is a constant factor.** The safest
   cut found is 6% of a call. None saves more than a few seconds a run.
@@ -81,14 +81,14 @@ medium run would be about 275 seconds. The medium row was run at #237, before #2
   direction of each change holds and its size does not: 175 of the 827 seconds between the first two
   rows are the tasks call, which those pull requests change only through safe mode (in the first run
   it waited 112 seconds for its first frame, at 493K tokens).
-- **Cairn's own work.** The gaps between calls are about 3 seconds. The reported total minus the
+- **prddd's own work.** The gaps between calls are about 3 seconds. The reported total minus the
   calls is 4.5 to 4.9 seconds in three runs and 13.5 in the medium run. It will not stay small:
   parsing `spec.md` once takes 0.19 seconds today, 1.3 at four times the size and 6.9 at ten times.
 
 ### What made the difference
 
 - **Index calls were repeated on every run.** 43 of the 53 were for sections on `main` whose text no
-  longer matched the hash recorded when Cairn wrote them. Most were never edited by a person: the
+  longer matched the hash recorded when prddd wrote them. Most were never edited by a person: the
   repository's formatter re-pads tables and rewrites code fences in `spec.md` at commit time, after
   the hash is recorded. That is shown for 14 of the 43 and possible for up to 36. A person edited
   11: the 7 that matched at first and 4 of the 36. #221 records the hash each entry was read from
@@ -164,7 +164,7 @@ average against 7):
 `planner.effort.spec` and `planner.effort.tasks` in `.cairn/config.json` set the level per call.
 This repository uses medium for the spec call and sets nothing for tasks.
 
-"Nothing" is not a fixed level. Cairn passes no `--effort` for the tasks call and no `--model` for
+"Nothing" is not a fixed level. prddd passes no `--effort` for the tasks call and no `--model` for
 either big call, so both follow the Claude Code settings of whoever runs the plan. Claude Code's
 documentation gives the order: an exported `CLAUDE_CODE_EFFORT_LEVEL`, a level picked in the
 session, `--effort`, a level saved in settings, then the model's own default, which is medium for
@@ -219,7 +219,7 @@ done-when statements.
 
 ### Why a hand-run plan feels faster
 
-Writing a spec and tasks by hand in one model session takes the owner one to two minutes. Cairn
+Writing a spec and tasks by hand in one model session takes the owner one to two minutes. prddd
 takes longer for three reasons: about half the time of its two big calls is thinking at this
 repository's settings, it makes three large calls that each start cold where a session makes one,
 and it indexes each new section, which a hand-run plan does not.
@@ -240,7 +240,7 @@ Ways to close the gap that do not change what is written:
   the person is reading the spec while the index runs, so nothing is gained. Keep the entries in
   memory and write `spec.json` once, complete: an entry written with empty prose is never read
   again.
-- **Show the draft as it is written.** Cairn shows nothing until a call ends. A streamed spec draft
+- **Show the draft as it is written.** prddd shows nothing until a call ends. A streamed spec draft
   would start reaching the reviewer after about 85 seconds at medium instead of 162, with the same
   text. Not built.
 - **Fill a draft's `files` in code** when it is the only builder of its sections. 19 of 19 such
@@ -302,7 +302,7 @@ prompt. 87% of its model-written text is three fields nothing reads (`requiremen
 - **Near the window the CLI's documented default is to compact the conversation.** Claude Code's
   documentation says models with a 1M window compact at about 967K tokens by default and that
   `DISABLE_AUTO_COMPACT` turns it off. It does not say whether a one-turn print call is compacted,
-  and that has not been observed. Cairn sets nothing to prevent it and reads no turn count or
+  and that has not been observed. prddd sets nothing to prevent it and reads no turn count or
   usage. If it happens, an oversized prompt would be answered from a summary of the PRD and spec
   with no error.
 - **A reply holds 128,000 tokens, thinking included.** The two largest real plans wrote 43 sections
@@ -314,11 +314,11 @@ prompt. 87% of its model-written text is three fields nothing reads (`requiremen
 - **A first plan writes the whole spec in one reply.** The spec has been 2.4 to 4.4 times the PRD
   in characters. At this repository's ratio the largest PRD a first plan can finish is roughly 45K
   to 60K characters at medium and 35K to 40K at the level the unset calls ran at here. That is
-  arithmetic and was never run. This PRD is 173K. `cairn plan <id>` with no spec already plans one
+  arithmetic and was never run. This PRD is 173K. `prd plan <id>` with no spec already plans one
   part through the sections prompt, which is a way round, and nothing points a user to it.
 - **A reply cut at the limit is not detected.** Read from the CLI's binary (2.1.332), not run: when
   a reply stops at the limit the CLI asks the model to continue, up to three times, and returns the
-  last message's text. Cairn would get the end of the reply with `is_error` false. The
+  last message's text. prddd would get the end of the reply with `is_error` false. The
   documentation describes that continuation for an interrupted reply and does not mention the
   output limit. Lint would usually stop the run later with an `unknown-section` error, after
   `spec.md` is written.
@@ -483,10 +483,10 @@ marked as one reviewer's.
 - **24 done-when statements cannot be cited.** 34 of the PRD's 62 statements have no ID, and 24 of
   those sit under sections the spec implements. The spec's tests cite 24 statement IDs that are in
   no committed `prd.md`, so 36 of the 78 `proves` links in `spec.json` point at nothing. Three
-  things report it and none is in a gate: 11 warning lines in each plan run, `cairn ids --check`,
+  things report it and none is in a gate: 11 warning lines in each plan run, `prd ids --check`,
   and 23 of lint's 191 `task-without-statement` warnings, which do not name the cause. The first
   `spec.json` the tool writes will delete those 36 links. The fix needs no model call: run
-  `cairn ids` (it adds 34 IDs on 34 lines and nothing else), record the new PRD hashes for the 13
+  `prd ids` (it adds 34 IDs on 34 lines and nothing else), record the new PRD hashes for the 13
   entries that depend on the 8 changed PRD sections, starting with `spec.cli.agent-access`, which a
   whole-PRD plan would otherwise rewrite, then `pnpm demo-trace` and `pnpm check`. Numbering goes by
   position, so it has to happen before a statement is added, removed or moved in those lists.
@@ -497,7 +497,7 @@ marked as one reviewer's.
   of `spec.md` lists six finished things as unfinished. `spec.libraries` lists Effect 4.1.5 where
   4.1.6 is installed, lists a package that is not installed and omits `@effect/ui`. 12 sections'
   `Files` keys name deleted paths 27 times (17 different paths, 11 of the mentions in the section
-  that records removing them); `cairn plan` copied one deleted three days earlier into three new
+  that records removing them); `prd plan` copied one deleted three days earlier into three new
   sections and three tasks. Nothing detects any of this. Lint reads only the plan files, and the
   hash checks of #221, #248 and #249 compare text with text. In the four dry runs 11 of 60 new tasks
   were for things that have never existed in the repository. Three tasks not yet built are
@@ -510,7 +510,7 @@ marked as one reviewer's.
   to t245. `pnpm tasks` already lists them as drifted. No planner prompt says which tasks or
   sections are built.
 - **Seven `spec.refactors` sections have a `Files` key and no task.** They describe code that
-  landed without tasks. A whole-PRD `cairn plan` on `main` would draft tasks for them, and with
+  landed without tasks. A whole-PRD `prd plan` on `main` would draft tasks for them, and with
   `--yes` write those tasks to the manifest as pending. Giving them done tasks changes the
   manifest, the diagram, `spec.json` and the demo trace, so it is its own pull request, after the
   rebase.
@@ -558,7 +558,7 @@ State on 2026-11-27:
 - **The rebase** has 16 conflict regions in source and tests, across five of the ten commits, 8 of
   them in #218. Another 200 are stored `line` numbers in `spec.json` and the demo trace, and one is
   the trace's copy of `spec.md`. Recompute `line` with `derivedOf` and run `pnpm demo-trace`. Do
-  not run `cairn plan` to regenerate them: it would do the one-time read inside a rebase commit.
+  not run `prd plan` to regenerate them: it would do the one-time read inside a rebase commit.
 - **`indexedFrom` needs a place in `main`'s new schema.** `main` now declares each `spec.json`
   field as `derived` or `prose` (#251). `indexedFrom` (#221) is neither. Declared as prose it
   enters the schema sent to the model; declared as derived it is recomputed, and an edited section
@@ -592,7 +592,7 @@ State on 2026-11-27:
   not that its text satisfies it.
 - **The first-plan prompt carries this repository's whole `spec.md` as its worked example**
   (`exampleUrl` in `packages/cli/src/planner.ts`, `{{example}}` in `packages/cli/prompts/spec.md`).
-  That is about 200K tokens before the user's PRD, it grows with Cairn's own spec, and it includes
+  That is about 200K tokens before the user's PRD, it grows with prddd's own spec, and it includes
   the stack diagram the same prompt says not to draw. Copied outside a checkout, the planner fails
   to start because the file is not there. A two-or-three-section example checked in beside the
   prompts would fix all three. Whether a short example gives as good a first spec was not tested.
@@ -607,7 +607,7 @@ State on 2026-11-27:
   has had judging on.
 - **Every task split sends the whole spec.** On `main` since #231 the spec opens a chat that each
   split continues, and with the `claude` CLI each split still carries it.
-- **The formatter changes Cairn's sections after their hashes are recorded.** `oxfmt` runs on
+- **The formatter changes prddd's sections after their hashes are recorded.** `oxfmt` runs on
   `.cairn/spec.md` at commit time. A new hash is not the fix: hashing the parsed markdown misses
   reformatted code fences and makes every recorded hash incomparable.
 - **The tool's own `spec.json` cannot be committed.** It is written on one line where the
@@ -669,14 +669,14 @@ against 0.20. The copies are no deeper than today's plan, so depth is untested.
 
 1. Rebase the stack onto `main` and land it, with the routing and effort assertions and the schema
    declaration described under "Pull requests". Until then `main` plans without safe mode.
-2. Number the PRD's statements with `cairn ids` and record the hashes, in one commit, before any
+2. Number the PRD's statements with `prd ids` and record the hashes, in one commit, before any
    tool-written `spec.json` is committed.
 3. Reconcile the plan files by hand: mark the 19 landed tasks done, delete or regenerate line 5 of
    `spec.md`, correct the three stale sections that unbuilt tasks are specified by (with their PRD
-   lines), and settle the seven `spec.refactors` sections. Do not run a whole-PRD `cairn plan` on
+   lines), and settle the seven `spec.refactors` sections. Do not run a whole-PRD `prd plan` on
    `main` before the last of these.
 4. Exercise the write path. Save replies as well as prompts on one dry run; after that it needs no
-   model call. Answer from them with a stub `claude` and run a real `cairn plan --yes` in a scratch
+   model call. Answer from them with a stub `claude` and run a real `prd plan --yes` in a scratch
    clone. Check what it wrote with `oxfmt --check`, lint, `pnpm demo-trace --check` and
    `pnpm check`. Apply steps 2 and 3 in that clone in a fixed order and note after each what a plan
    would rewrite or draft.
@@ -730,7 +730,7 @@ things the code no longer does, and the planner is shown neither the code nor wh
 
 ## Considered and set aside
 
-- **Rust.** Cairn's own work is 5 to 14 seconds of a run. The time is model calls and the limit is
+- **Rust.** prddd's own work is 5 to 14 seconds of a run. The time is model calls and the limit is
   tokens.
 - **Compression** (LLMLingua, other serialisations). It shrinks input by a constant factor, it is
   lossy on identifiers, and input size is 4 to 10% of the time.
@@ -839,6 +839,6 @@ Checked that each loads and is the right page, except where noted.
   arguments and then runs the real binary. Have it save the reply too, so a later run can be
   replayed with no model call. Replay the saved prompts with changed flags.
 - **How to run a plan safely here.** In a scratch `git clone --local`, not a worktree: the CLI
-  reads the main checkout's `.cairn`. Run `cairn ids --check` first, and merge `prd.md` back
+  reads the main checkout's `.cairn`. Run `prd ids --check` first, and merge `prd.md` back
   instead of copying it, because `main` moves. Do not run `pnpm check` while a dry run's index
   calls are going; a viewer test timed out under that load.

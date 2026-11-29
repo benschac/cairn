@@ -1,5 +1,5 @@
-import type { DocumentView, GateApproval, RevisionId } from "@cairn/contract/hosted";
-import type { TaskId } from "@cairn/contract";
+import type { DocumentView, GateApproval, RevisionId } from "@prddd/contract/hosted";
+import type { TaskId } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, DateTime, Option, Record } from "effect";

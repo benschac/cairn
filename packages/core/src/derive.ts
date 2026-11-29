@@ -1,4 +1,4 @@
-import { TaskId, TaskStatus, TraceCommit } from "@cairn/contract";
+import { TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
   Actor,
   Event,
@@ -10,7 +10,7 @@ import type {
   TaskEventType,
   TraceTask,
   TraceWarning,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import {
   Array,
   DateTime,

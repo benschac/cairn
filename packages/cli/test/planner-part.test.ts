@@ -1,4 +1,4 @@
-import { PrdSectionId, SpecSectionId, TaskDraft } from "@cairn/contract";
+import { PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, HashSet, Layer, Schema, String } from "effect";

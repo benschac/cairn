@@ -1,4 +1,4 @@
-import { Access, MemberAccess, atLeast, type DocumentView } from "@cairn/contract/hosted";
+import { Access, MemberAccess, atLeast, type DocumentView } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";

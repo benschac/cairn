@@ -26,12 +26,12 @@ export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand:
 export class Mailer extends Context.Service<
   Mailer,
   { readonly send: (mail: Mail) => Effect.Effect<void, MailFailed> }
->()("@cairn/hosted/Mailer") {
+>()("@prddd/hosted/Mailer") {
   static readonly live = Layer.effect(
     Mailer,
     Effect.gen(function* () {
       const env = yield* HostedEnv;
-      const from = { email: `sign-in@mail.${env.CAIRN_DOMAIN}`, name: "Cairn" };
+      const from = { email: `sign-in@mail.${env.CAIRN_DOMAIN}`, name: "prddd" };
       return Mailer.of({
         send: (mail) =>
           Effect.tryPromise({

@@ -74,7 +74,7 @@ the code that deploys a service reads the same definition the service runs with.
    `Config.Redacted("NAME")` at every step. Alchemy's own repository does this in
    `.agent_sources/github.com/alchemy-run/alchemy/stacks/src/github.ts`.
 
-## In Cairn
+## In prddd
 
 Read the installed declarations before you write it: `Config.all`, `Config.schema`,
 `Config.Redacted` and `Config.map` in `node_modules/effect/dist/Config.d.ts`, `Struct.assign` in
@@ -114,8 +114,8 @@ Planned in the PRD and spec:
 | Billing | Stripe keys, read only when `CAIRN_BILLING` is `managed` | `spec.hosted-launch.billing` |
 | `apps/hosted/alchemy.run.ts` | Binds all of the above as Worker secrets by running the Worker's init: "`alchemy deploy` brings up a working room from an empty Cloudflare account, given the GitHub and Google OAuth client credentials" | `prd.v2-multiplayer-on-cloudflare.architecture`, `prd.v2-multiplayer-on-cloudflare.multiplayer-acceptance-criteria` |
 | `.github/workflows/restore-drill.yml` | Deploys throwaway stages, so it needs the deploy secrets in CI | `spec.hosted-launch.self-hosting` |
-| `cairn connect` | `CAIRN_AGENT_TOKEN` in place of the stored agent | `spec.hosted-launch.cairn-connect` |
-| `cairn admin backup`, `cairn admin restore` | `CAIRN_OPERATOR_TOKEN` | `spec.hosted-launch.self-hosting` |
-| `cairn doctor` | Checks for "the API key the provider needs". Running the planner env's `make` means doctor and `cairn plan` cannot disagree about what is required | `prd.cli.doctor` |
-| Session redaction | "strip values matching env var names from `.env*`": the env services list every secret Cairn reads | `prd.redaction`, `spec.models` |
+| `prd connect` | `CAIRN_AGENT_TOKEN` in place of the stored agent | `spec.hosted-launch.cairn-connect` |
+| `prd admin backup`, `prd admin restore` | `CAIRN_OPERATOR_TOKEN` | `spec.hosted-launch.self-hosting` |
+| `prd doctor` | Checks for "the API key the provider needs". Running the planner env's `make` means doctor and `prd plan` cannot disagree about what is required | `prd.cli.doctor` |
+| Session redaction | "strip values matching env var names from `.env*`": the env services list every secret prddd reads | `prd.redaction`, `spec.models` |
 | Cloudflare AI Gateway | `gateway.tokenEnv`, the account and gateway IDs | `spec.judging.cloudflare-ai-gateway` (`prd.judging-the-plan.gateway`) |

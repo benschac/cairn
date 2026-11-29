@@ -1,4 +1,4 @@
-import { LinkFromPath, decodeLink, type Link, type LinkError } from "@cairn/contract";
+import { LinkFromPath, decodeLink, type Link, type LinkError } from "@prddd/contract";
 import { Command } from "@effect/ui";
 import { Effect, Schema, type Option, type Result } from "effect";
 

@@ -1,4 +1,4 @@
-import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@cairn/contract";
+import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
 import { Array, Effect, HashSet, Layer, Option, Schema, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -10,7 +10,7 @@ const RECORD = "\x1e";
 const FIELD = "\x1f";
 
 /**
- * The sha, the parents, the subject and the three Cairn trailers, each trailer's values one per
+ * The sha, the parents, the subject and the three prddd trailers, each trailer's values one per
  * line, then a separator. `--name-only` prints the changed files after it, and `-z` prints each
  * one as it is, ended by a NUL, where git would otherwise quote and escape a name with a space or
  * a character outside ASCII.

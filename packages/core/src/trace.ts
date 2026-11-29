@@ -13,7 +13,7 @@ import type {
   TraceStatement,
   TraceJudgment,
   TraceSection,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Array, HashMap, Option, Struct, pipe } from "effect";
 
 import { derive } from "./derive.ts";
@@ -115,7 +115,7 @@ const documentOf = (
 });
 
 /**
- * Builds the `Trace` the server sends and `cairn status --json` prints (`spec.server`): both
+ * Builds the `Trace` the server sends and `prd status --json` prints (`spec.server`): both
  * documents with their sections, the tasks and warnings `derive` recomputes from the manifest,
  * events and commits (`spec.status.derivation`), the section and item statuses `rollup` gives and
  * the judgments as given. Tasks are in manifest order. A PRD section never has keys or a summary.

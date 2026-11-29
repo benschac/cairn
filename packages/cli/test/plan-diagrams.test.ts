@@ -1,5 +1,5 @@
-import { Manifest, TaskDraft } from "@cairn/contract";
-import { STACKS_CLOSE, STACKS_OPEN, stackDiagramOf, withStackDiagram } from "@cairn/core";
+import { Manifest, TaskDraft } from "@prddd/contract";
+import { STACKS_CLOSE, STACKS_OPEN, stackDiagramOf, withStackDiagram } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -195,7 +195,7 @@ const DRAFTS = [
   }),
 ];
 
-/** A repository root whose `.cairn/` holds the files, and a way to run `cairn plan` in it with no questions to answer. */
+/** A repository root whose `.cairn/` holds the files, and a way to run `prd plan` in it with no questions to answer. */
 const setup = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

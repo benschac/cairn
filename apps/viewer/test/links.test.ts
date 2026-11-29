@@ -1,5 +1,5 @@
-import { decodeLink, Link, PrdSectionId, Quote, Step, type Trace } from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+import { decodeLink, Link, PrdSectionId, Quote, Step, type Trace } from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String, Struct, pipe } from "effect";
 

@@ -1,4 +1,4 @@
-import { Config as CairnConfig, defaultConfig } from "@cairn/contract";
+import { Config as CairnConfig, defaultConfig } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

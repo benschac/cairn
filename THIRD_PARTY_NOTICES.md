@@ -1,6 +1,6 @@
 # Third-party notices
 
-Cairn is licensed under `FSL-1.1-ALv2` (see [LICENSE](LICENSE)). The material
+prddd is licensed under `FSL-1.1-ALv2` (see [LICENSE](LICENSE)). The material
 listed here was written by others, is included in or modifies this repository,
 and stays under its own license. Keep each notice when you copy or move the
 material.
@@ -38,8 +38,8 @@ SOFTWARE.
 ## Ratstack reference material
 
 `.agent_sources/ratstack/` holds offline copies of Ratstack material that
-agents read while working on Cairn. It is reference material, not part of
-Cairn's code, and is not covered by Cairn's license.
+agents read while working on prddd. It is reference material, not part of
+prddd's code, and is not covered by prddd's license.
 
 - `.agent_sources/ratstack/source/` is copied from the rat-stack repository
   under the MIT License, Copyright (c) 2026 Joel Hooks; the full text is in
@@ -55,9 +55,9 @@ Cairn's code, and is not covered by Cairn's license.
 
 ## Agent skills
 
-`.agents/skills/` holds skills that agents read while working on Cairn. Most
+`.agents/skills/` holds skills that agents read while working on prddd. Most
 were installed from other publishers; they are reference material, not part
-of Cairn's code, and are not covered by Cairn's license.
+of prddd's code, and are not covered by prddd's license.
 
 - `.agents/skills/stately/scripts/engine/` and the rendering guide
   `.agents/skills/stately/references/render.md` are adapted from the pstack

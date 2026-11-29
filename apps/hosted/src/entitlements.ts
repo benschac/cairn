@@ -5,7 +5,7 @@ import {
   Limits,
   WorkspaceId,
   type Document,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { Array, Effect, Match, Option, Record, Schema } from "effect";
 import { SqlSchema } from "effect/sql";

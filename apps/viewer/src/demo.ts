@@ -1,4 +1,4 @@
-import { Trace } from "@cairn/contract";
+import { Trace } from "@prddd/contract";
 import { Schema } from "effect";
 
 import demoTraceJson from "./demo-trace.json" with { type: "json" };

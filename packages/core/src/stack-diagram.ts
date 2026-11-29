@@ -1,4 +1,4 @@
-import type { Manifest, ManifestTask, TaskId } from "@cairn/contract";
+import type { Manifest, ManifestTask, TaskId } from "@prddd/contract";
 import { Array, Option, Order, Record, String, pipe } from "effect";
 
 import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";

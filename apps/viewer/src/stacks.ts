@@ -1,5 +1,5 @@
-import { TaskId } from "@cairn/contract";
-import { TaskIdOrder, type StackPosition, type StackTask } from "@cairn/core/stacks";
+import { TaskId } from "@prddd/contract";
+import { TaskIdOrder, type StackPosition, type StackTask } from "@prddd/core/stacks";
 import {
   Array,
   HashSet,

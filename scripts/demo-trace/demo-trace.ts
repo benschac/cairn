@@ -11,8 +11,8 @@
 // A landed task's commits count as reached by the base branch.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Event, EventJson, Manifest, SpecIndexJson, Trace, defaultConfig } from "@cairn/contract";
-import { GitCommit, PRD_PATH, SPEC_PATH, rollupOf, traceOf } from "@cairn/core";
+import { Event, EventJson, Manifest, SpecIndexJson, Trace, defaultConfig } from "@prddd/contract";
+import { GitCommit, PRD_PATH, SPEC_PATH, rollupOf, traceOf } from "@prddd/core";
 import {
   Array,
   Console,

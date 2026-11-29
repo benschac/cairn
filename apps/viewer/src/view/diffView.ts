@@ -1,4 +1,4 @@
-import type { LinesStep, Session } from "@cairn/contract";
+import type { LinesStep, Session } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Option, Record } from "effect";
 

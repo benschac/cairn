@@ -6,7 +6,7 @@ import {
   SessionId,
   TaskId,
   WellFormedText as Text,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
 import {
   Array,
@@ -148,7 +148,7 @@ export class TraceStore extends Context.Service<
     /** Every stored note, oldest first. */
     readonly notes: Effect.Effect<ReadonlyArray<Note>, TraceStoreError>;
   }
->()("@cairn/cli/TraceStore") {
+>()("@prddd/cli/TraceStore") {
   /** The store on whichever `SqlClient` the environment provides, after its migrations run. */
   static readonly layerSql = Layer.effect(
     TraceStore,

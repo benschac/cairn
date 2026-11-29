@@ -1,4 +1,4 @@
-import { Access, Document, Invitation } from "@cairn/contract/hosted";
+import { Access, Document, Invitation } from "@prddd/contract/hosted";
 import { expect as assert, it } from "@effect/vitest";
 import { HtmlScene } from "@effect/ui/html/testing";
 import { Array, Effect, Option, Predicate, Result, Schema, String, Struct } from "effect";
@@ -748,7 +748,7 @@ it.effect(
         Array.forEach(
           [
             /Signed-out visitors lose access at the next load/u,
-            /leaves Cairn's discovery and search at once/u,
+            /leaves prddd's discovery and search at once/u,
             /search engines' caches, cannot be recalled at once/u,
           ],
           (words) => privateStep.expect(effects).toHaveText(words),

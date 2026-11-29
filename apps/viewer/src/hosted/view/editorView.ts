@@ -1,4 +1,4 @@
-import { atLeast, type RevisionKind } from "@cairn/contract/hosted";
+import { atLeast, type RevisionKind } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Predicate } from "effect";
 

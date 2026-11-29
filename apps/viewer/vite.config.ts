@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
   // The same variable and default as the presence server in packages/cli/src/serve.ts.
   const port = Option.getOrElse(Record.get(env, "CAIRN_PRESENCE_PORT"), () => "4310");
   // The mode names the source: `--mode demo`, `serve` (the local source) or `hosted`. Two modes
-  // are not named that way. Vitest's own, `test`, runs the viewer as `cairn serve` serves it. And a
+  // are not named that way. Vitest's own, `test`, runs the viewer as `prd serve` serves it. And a
   // build that runs Vite in process under the default mode, as the site's Alchemy resource does,
   // names its source in `CAIRN_SOURCE`. Any other mode, and a default one with no `CAIRN_SOURCE`,
   // stops the build; a mode that names a source is never overridden.
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
         `The viewer needs a data source: build it with --mode demo, serve or hosted (got "${mode}")`,
       ),
   );
-  // Only the local source has a `cairn serve` behind it to proxy to.
+  // Only the local source has a `prd serve` behind it to proxy to.
   const proxy = {
     "/api": { target: `http://localhost:${port}` },
     "/presence": { target: `ws://localhost:${port}`, ws: true },

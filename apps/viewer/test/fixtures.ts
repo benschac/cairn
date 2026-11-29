@@ -1,6 +1,6 @@
 import { UiStruct, type Command } from "@effect/ui";
-import { Session } from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+import { Session } from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
 import { Locator, type Steps } from "@effect/ui/testing";

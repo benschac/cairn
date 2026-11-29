@@ -1,5 +1,5 @@
-import { Manifest, Sha, SpecSectionId, TaskId } from "@cairn/contract";
-import { traceOf } from "@cairn/core";
+import { Manifest, Sha, SpecSectionId, TaskId } from "@prddd/contract";
+import { traceOf } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Layer, Path, Record, Schema, String } from "effect";

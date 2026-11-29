@@ -1,4 +1,4 @@
-import { Participant, RoomEvents } from "@cairn/contract";
+import { Participant, RoomEvents } from "@prddd/contract";
 import { setupEffect } from "@xstate/effect";
 import { Array, Option, Schema, Struct } from "effect";
 

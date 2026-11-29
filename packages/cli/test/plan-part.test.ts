@@ -1,6 +1,6 @@
-import { IndexProse, Manifest, PrdSectionId, SpecSectionId, TaskDraft } from "@cairn/contract";
-import type { ManifestTask } from "@cairn/contract";
-import { sectionsOf } from "@cairn/core";
+import { IndexProse, Manifest, PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
+import type { ManifestTask } from "@prddd/contract";
+import { sectionsOf } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -266,7 +266,7 @@ const scriptedPlanner = (asked: Ref.Ref<Asked>, fixed: Option.Option<string>) =>
 
 interface Run {
   readonly answers?: ReadonlyArray<string>;
-  /** The judge of the run: none provides no `Judge`, as `cairn plan` does without a key. */
+  /** The judge of the run: none provides no `Judge`, as `prd plan` does without a key. */
   readonly judge?: Layer.Layer<Judge> | typeof Layer.empty;
   readonly options?: Partial<PlanOptions>;
   readonly part?: ReadonlyArray<string>;
@@ -285,7 +285,7 @@ const optionsOf = (given: Partial<PlanOptions> = {}): PlanOptions => ({
   ...given,
 });
 
-/** A repository whose `.cairn/` holds the given files, and a way to run `cairn plan` in it. */
+/** A repository whose `.cairn/` holds the given files, and a way to run `prd plan` in it. */
 const setup = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -365,7 +365,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
       });
     const needs = (given: Partial<PlanOptions> = {}) =>
       needsPlanner(optionsOf(given)).pipe(Effect.provide(MainCheckout.fixed(root)));
-    /** `cairn lint` in this repository: what it printed and whether it passed. */
+    /** `prd lint` in this repository: what it printed and whether it passed. */
     const lint = Effect.gen(function* () {
       const before = yield* TestConsole.logLines;
       const result = yield* Effect.result(lintPlan());
@@ -399,7 +399,7 @@ const isPartLine = String.startsWith("part: ");
 const failureOf = <A, E>(result: Result.Result<A, E>) => Result.getFailure(result);
 
 it.effect(
-  "cairn plan prd.beta writes spec and tasks for prd.beta alone and leaves prd.alpha for lint",
+  "prd plan prd.beta writes spec and tasks for prd.beta alone and leaves prd.alpha for lint",
   () =>
     inRepository(
       Effect.gen(function* () {
@@ -440,7 +440,7 @@ it.effect(
         expect(Option.flatMap(later, (at) => Array.get(lines, at + 1))).toEqual(
           Option.some(expect.stringContaining("unmapped-section")),
         );
-        // cairn lint still reports prd.alpha, and nothing of beta's.
+        // prd lint still reports prd.alpha, and nothing of beta's.
         const linted = yield* lint;
         expect(linted.passed).toBe(false);
         expect(
@@ -463,7 +463,7 @@ it.effect(
 );
 
 it.effect(
-  "a later cairn plan prd.alpha adds tasks after the existing ones, which stay as they were",
+  "a later prd plan prd.alpha adds tasks after the existing ones, which stay as they were",
   () =>
     inRepository(
       Effect.gen(function* () {
@@ -848,7 +848,7 @@ it.effect.prop(
         expect(refusedWith(result)).toEqual(
           Array.map(unknown, (id) =>
             Schema.is(SpecSectionId)(id)
-              ? `${id} is a spec section. cairn plan <id> takes PRD headings and list items.`
+              ? `${id} is a spec section. prd plan <id> takes PRD headings and list items.`
               : `Unknown PRD ID ${id}: no heading or list item in .cairn/prd.md has it.`,
           ),
         );
@@ -871,7 +871,7 @@ it.effect(
         const { result } = yield* run({ part: ["prd.beta#v1", "spec.x", "prd.nope"] });
         expect(refusedWith(result)).toEqual([
           "prd.beta#v1 is a done-when statement. Name its section, prd.beta.",
-          "spec.x is a spec section. cairn plan <id> takes PRD headings and list items.",
+          "spec.x is a spec section. prd plan <id> takes PRD headings and list items.",
           "Unknown PRD ID prd.nope: no heading or list item in .cairn/prd.md has it.",
         ]);
         const after = yield* snapshot;

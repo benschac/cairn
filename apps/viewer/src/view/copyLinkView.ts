@@ -1,4 +1,4 @@
-import type { SectionId } from "@cairn/contract";
+import type { SectionId } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Option } from "effect";
 

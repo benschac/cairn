@@ -1,5 +1,5 @@
-import { TaskId } from "@cairn/contract";
-import { WaysIn } from "@cairn/contract/hosted";
+import { TaskId } from "@prddd/contract";
+import { WaysIn } from "@prddd/contract/hosted";
 import { it } from "@effect/vitest";
 import { expect } from "vitest";
 import { Array, Effect, Option, Result, Schema, String } from "effect";

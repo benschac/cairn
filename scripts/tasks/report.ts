@@ -1,7 +1,7 @@
 // Pure reporting for scripts/tasks/tasks.ts: sort the manifest's tasks into finished, drifted, active, claimed,
 // ready and blocked from what main, GitHub, the worktrees and the board say, and print them.
 
-import type { IndexedSection, Manifest, ManifestTask, SpecIndex } from "@cairn/contract";
+import type { IndexedSection, Manifest, ManifestTask, SpecIndex } from "@prddd/contract";
 import {
   Array,
   DateTime,

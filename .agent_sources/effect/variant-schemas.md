@@ -15,7 +15,7 @@ has moved, find the export again with `rg -n '^export declare' node_modules/effe
 ## When to reach for it
 
 - A record that crosses several boundaries, each with its own subset of the fields: what a model writes
-  and what Cairn stores beside it; what a caller hands a store, the row it becomes and what a reader gets
+  and what prddd stores beside it; what a caller hands a store, the row it becomes and what a reader gets
   back; what a client may send, what the server keeps and what a public reader may see.
 - One field encoded differently per boundary: JSON text in a SQLite column and an object in memory, a
   model's title reference and a stored task ID.
@@ -85,7 +85,7 @@ where the places are not a database's.
   `select` are the row.
 - `packages/contract/src/note.ts`: the `notes` table, a `Model.Struct` in the contract because the trace and
   a session carry its `json` variant, `Note`. `id` and `at` are `Model.GeneratedByApp`, so `NoteRecord`
-  (`jsonCreate`, what `cairn note add` hands `TraceStore.addNote`) has neither, and the store extracts
+  (`jsonCreate`, what `prd note add` hands `TraceStore.addNote`) has neither, and the store extracts
   `insert`, `update` and `select` for its rows. The tables still to come in `cairn.db` (attempts,
   allowance snapshots) take the same shape.
 
@@ -99,8 +99,8 @@ where the places are not a database's.
 - A field no variant has is accepted and silently absent. `V.Struct` checks only that the variant names
   exist, so test which fields each variant has, as `packages/contract/test/spec-index.test.ts` does.
 - `extract` keeps the declaration's field order, which is the order `Schema.encode` writes keys in. Keep
-  the order the schema had (alphabetical in the contract), so a file Cairn writes, such as `spec.json`
-  from `cairn plan`, comes out as before.
+  the order the schema had (alphabetical in the contract), so a file prddd writes, such as `spec.json`
+  from `prd plan`, comes out as before.
 - An annotation on a field shared by several variants is on every variant, and so in each one's JSON
   Schema. A description written for a model's prompt belongs only on that variant: give the field a
   `V.Field` with an annotated schema for it and a plain one for the others.

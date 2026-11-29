@@ -5,7 +5,7 @@ import { Context, Effect, Stream } from "effect";
  * the room's socket and the trace poll only then, so a host with no page, such as a test's
  * `TestHost`, hears none of them. `entry.ts` provides `true`; the default is `false`.
  */
-export const InPage = Context.Reference<boolean>("@cairn/viewer/subscription/InPage", {
+export const InPage = Context.Reference<boolean>("@prddd/viewer/subscription/InPage", {
   defaultValue: () => false,
 });
 

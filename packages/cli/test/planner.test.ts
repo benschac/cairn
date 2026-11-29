@@ -6,8 +6,8 @@ import {
   SpecSectionId,
   TaskDraft,
   defaultConfig,
-} from "@cairn/contract";
-import { Config } from "@cairn/contract";
+} from "@prddd/contract";
+import { Config } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -238,7 +238,7 @@ it.effect.prop(
 it.effect("spec returns this repository's spec as the model wrote it", () =>
   Effect.gen(function* () {
     const specText = yield* read("../../../.cairn/spec.md");
-    const written = yield* planning([specText], spec("Cairn turns a PRD into a stack of branches"));
+    const written = yield* planning([specText], spec("prddd turns a PRD into a stack of branches"));
     expect(written).toBe(specText);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

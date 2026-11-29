@@ -1,4 +1,4 @@
-import { Me, Way } from "@cairn/contract/hosted";
+import { Me, Way } from "@prddd/contract/hosted";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Predicate, Result, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";

@@ -1,4 +1,4 @@
-import { Manifest, TaskDraft } from "@cairn/contract";
+import { Manifest, TaskDraft } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Predicate, Schema } from "effect";

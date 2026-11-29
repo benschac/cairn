@@ -1,4 +1,4 @@
-import { HostedApi, Way } from "@cairn/contract/hosted";
+import { HostedApi, Way } from "@prddd/contract/hosted";
 import { Array, Effect, HashSet } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 

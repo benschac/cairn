@@ -1,4 +1,4 @@
-import { Session } from "@cairn/contract";
+import { Session } from "@prddd/contract";
 import { Story } from "@effect/ui/testing";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Record, Result, Schema } from "effect";

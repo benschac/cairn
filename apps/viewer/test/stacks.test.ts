@@ -1,5 +1,5 @@
-import { Manifest, TaskId } from "@cairn/contract";
-import { StackTask, TaskIdOrder, labelOf, stacksOf, type Stack } from "@cairn/core/stacks";
+import { Manifest, TaskId } from "@prddd/contract";
+import { StackTask, TaskIdOrder, labelOf, stacksOf, type Stack } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import {
   Array,

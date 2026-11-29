@@ -18,7 +18,7 @@ index f7a3cca..19b50f0 100644
 --- a/apps/viewer/test/fixtures.ts
 +++ b/apps/viewer/test/fixtures.ts
 @@ -1,5 +1,5 @@
- import type { SectionId, TaskId } from "@cairn/contract";
+ import type { SectionId, TaskId } from "@prddd/contract";
 -import { Array, Option } from "effect";
 +import { Array, Option, String } from "effect";
  import { Command, Mount, role, within } from "foldkit/scene";

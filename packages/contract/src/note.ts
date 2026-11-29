@@ -33,7 +33,7 @@ export const NoteStatus = Schema.Literals(["open", "resolved"]);
 export type NoteStatus = typeof NoteStatus.Type;
 
 /**
- * A note, declared once: what `cairn note add` hands the store, the `notes` row in `cairn.db` and
+ * A note, declared once: what `prd note add` hands the store, the `notes` row in `cairn.db` and
  * the note the trace and a session carry (see `spec.sessions.notes`). The store gives `id` and
  * `at`, so a note handed to it has neither. Column names are snake_case through the client's name
  * transforms.
@@ -68,6 +68,6 @@ export const Notes = Model.Struct({
 export const Note = Model.extract(Notes, "json");
 export type Note = typeof Note.Type;
 
-/** A note to store, as `cairn note add` hands it to the store: Model's `jsonCreate` variant. */
+/** A note to store, as `prd note add` hands it to the store: Model's `jsonCreate` variant. */
 export const NoteRecord = Model.extract(Notes, "jsonCreate");
 export type NoteRecord = typeof NoteRecord.Type;

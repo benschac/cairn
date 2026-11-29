@@ -1,4 +1,4 @@
-import type { Reasoning } from "@cairn/contract";
+import type { Reasoning } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Match } from "effect";
 

@@ -1,4 +1,4 @@
-import { Revision, RevisionBody, RevisionId, StaleRevision } from "@cairn/contract/hosted";
+import { Revision, RevisionBody, RevisionId, StaleRevision } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Option, Predicate, Result, Schema, String } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";

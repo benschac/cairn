@@ -1,5 +1,5 @@
 import { urlFromString } from "../../src/url.ts";
-import { PrdSectionId } from "@cairn/contract";
+import { PrdSectionId } from "@prddd/contract";
 import { HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { assert, it } from "@effect/vitest";
@@ -77,7 +77,7 @@ it.effect(
       const play = yield* HtmlPlay.make(Viewer, { maybeUrl: Option.none() });
       play.root.send(Message.SettledLoadTrace({ result: Result.succeed(demoTrace) }));
 
-      yield* play.expect(Locator.attr("data-prd-title")).toHaveText("Cairn MVP");
+      yield* play.expect(Locator.attr("data-prd-title")).toHaveText("prddd MVP");
       yield* play.expect(statusLine(firstStatusLine)).toHaveAttribute("aria-pressed", "false");
 
       // CopyLink runs through `$.run`, and its CompletedCopyLink comes back.

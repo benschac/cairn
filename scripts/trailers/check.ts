@@ -1,6 +1,6 @@
 // Pure core of scripts/trailers/commit-msg.ts: which trailers a task's commit message lacks.
 
-import type { ManifestTask } from "@cairn/contract";
+import type { ManifestTask } from "@prddd/contract";
 import { Array, Option, pipe, String } from "effect";
 
 const TRAILER_LINE = /^Cairn-(Task|Section):[ \t]*(.*?)[ \t]*$/u;

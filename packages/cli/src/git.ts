@@ -1,5 +1,5 @@
-import { Manifest, Sha } from "@cairn/contract";
-import { GitCommit } from "@cairn/core";
+import { Manifest, Sha } from "@prddd/contract";
+import { GitCommit } from "@prddd/core";
 import {
   Array,
   Context,
@@ -19,7 +19,7 @@ import {
   pipe,
 } from "effect";
 
-/** Git refused a command, could not be started, or printed what Cairn cannot read. */
+/** Git refused a command, could not be started, or printed what prddd cannot read. */
 export class GitError extends Schema.TaggedError<GitError, { readonly brand: unique symbol }>()(
   "GitError",
   {
@@ -133,7 +133,7 @@ export class Git extends Context.Service<
       limit: number,
     ) => Effect.Effect<ReadonlyArray<Sha>, GitError>;
   }
->()("@cairn/cli/Git") {
+>()("@prddd/cli/Git") {
   /**
    * An in-memory repository with one empty commit on `baseBranch`. It provides `Git` and
    * `GitHistory`, which writes to the same repository, so a test builds a history and reads it back
@@ -316,7 +316,7 @@ export class GitHistory extends Context.Service<
       authored: Omit<Authored, "files">,
     ) => Effect.Effect<Sha, GitError>;
   }
->()("@cairn/cli/GitHistory") {}
+>()("@prddd/cli/GitHistory") {}
 
 /** The subject of the merge commit `GitHistory.merge` makes. */
 export const mergeSubject = (branch: string) => `Merge branch '${branch}'`;

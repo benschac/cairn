@@ -1,5 +1,5 @@
-import { LinkFromPath, Manifest, SpecSectionId, TaskId, decodeLink } from "@cairn/contract";
-import type { Sha } from "@cairn/contract";
+import { LinkFromPath, Manifest, SpecSectionId, TaskId, decodeLink } from "@prddd/contract";
+import type { Sha } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -112,7 +112,7 @@ const inCheckout = <A, E>(
 /** A sha no commit has. */
 const UNKNOWN = String.repeat(40)("0");
 
-/** The message `cairn link` fails with for `tokens`. */
+/** The message `prd link` fails with for `tokens`. */
 const refusal = (tokens: ReadonlyArray<string>) =>
   link({ base: DEFAULT_BASE, tokens }).pipe(
     Effect.flip,

@@ -1,5 +1,5 @@
-import { TaskId } from "@cairn/contract";
-import type { HumanGate, ManifestTask, OrderedAfter, Slug, TaskDraft } from "@cairn/contract";
+import { TaskId } from "@prddd/contract";
+import type { HumanGate, ManifestTask, OrderedAfter, Slug, TaskDraft } from "@prddd/contract";
 import {
   Array,
   HashMap,

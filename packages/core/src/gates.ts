@@ -1,6 +1,6 @@
 import { matchesGlob } from "node:path";
 
-import type { GateReason, HumanGate, ManifestTask, Section } from "@cairn/contract";
+import type { GateReason, HumanGate, ManifestTask, Section } from "@prddd/contract";
 import { Array, HashSet, Option, String, pipe } from "effect";
 
 import type { Item } from "./items.ts";
@@ -24,7 +24,7 @@ const matchesFile = (pattern: string, file: string): boolean =>
 /**
  * Whether a gate pattern matches a path a task declares. The pattern uses `path.matchesGlob`, with
  * one gitignore rule added: a pattern without a `/` matches the file name in any directory. A
- * declared path ending in `/` is a directory and matches when a file inside it would, which Cairn
+ * declared path ending in `/` is a directory and matches when a file inside it would, which prddd
  * tests with a file named `x` in that directory.
  */
 export const matchesPath = (pattern: string, declared: string): boolean =>

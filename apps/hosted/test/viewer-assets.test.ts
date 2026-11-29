@@ -1,4 +1,4 @@
-import { NotFound } from "@cairn/contract/hosted";
+import { NotFound } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Schema } from "effect";
 

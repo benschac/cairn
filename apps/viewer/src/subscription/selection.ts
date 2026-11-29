@@ -1,4 +1,4 @@
-import { SectionId } from "@cairn/contract";
+import { SectionId } from "@prddd/contract";
 import { Effect, MutableRef, Option, Queue, Schema, Stream, String } from "effect";
 import { Subscription } from "@effect/ui";
 

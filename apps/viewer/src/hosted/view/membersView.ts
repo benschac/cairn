@@ -1,5 +1,5 @@
-import type { Me, MyWorkspace } from "@cairn/contract/hosted";
-import { Role } from "@cairn/contract/hosted";
+import type { Me, MyWorkspace } from "@prddd/contract/hosted";
+import { Role } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Schema } from "effect";
 

@@ -8,7 +8,7 @@ import {
   UserId,
   WaysIn,
   randomId,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { expect, layer } from "@effect/vitest";
 import { getMigrations } from "better-auth/db/migration";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";

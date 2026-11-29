@@ -1,4 +1,4 @@
-import { Event, EventJson, Manifest } from "@cairn/contract";
+import { Event, EventJson, Manifest } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Option, Path, Record, Schema, String } from "effect";

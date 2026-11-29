@@ -49,4 +49,4 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @cairn/site run deploy
+      - run: pnpm --filter @prddd/site run deploy

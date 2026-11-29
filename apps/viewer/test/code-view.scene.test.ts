@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId, Sha, TaskId } from "@cairn/contract";
+import { PrdSectionId, Sha, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Predicate, Record, Result, String, Struct } from "effect";
 import { vi } from "vitest";
@@ -387,7 +387,7 @@ it.effect(
         .expect(patch)
         .toHaveText(containing("Loading"))
         .expect(patch)
-        .toHaveText(notContaining("cairn serve"))
+        .toHaveText(notContaining("prd serve"))
         .pipe(fetched(wholePath, Result.succeed(rangePatch)), drawnDiff)
         .expect(patch)
         .toHaveAttribute("data-patch-path", wholePath);

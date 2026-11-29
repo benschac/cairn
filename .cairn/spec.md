@@ -1,14 +1,14 @@
-# Cairn MVP spec {#spec.cairn-mvp-spec}
+# prddd MVP spec {#spec.cairn-mvp-spec}
 
-This spec turns [prd.md](prd.md) into code. It is the first spec Cairn has, so it also sets the format that `cairn plan` writes.
+This spec turns [prd.md](prd.md) into code. It is the first spec prddd has, so it also sets the format that `prd plan` writes.
 
-Current implementation: the contract schemas, section parsing and `cairn ids`, the task machine (including `failed`), gate detection, stack order and the stack diagram, `cairn lint`, event and commit status derivation, the `Git` service, the trace store, presence, and the viewer’s canvas and reader are built. `cairn init` and `cairn plan` write the plan, the planner through its CLI and API sources. Judging’s questions, verdicts and decision model, and `replanOf`, are built but `cairn plan` does not run them yet. The viewer still loads a bundled demo trace. Building the Trace, section rollup, `cairn status`, `cairn serve`, sessions and redaction, `cairn judge` and planning again remain unfinished. Until live trace integration ships, the manifest and bundled demo are manually reconciled progress snapshots. Historical events are retained; they do not encode reopening completed tasks. The requirements below describe the complete target, not a claim that every section is built.
+Current implementation: the contract schemas, section parsing and `prd ids`, the task machine (including `failed`), gate detection, stack order and the stack diagram, `prd lint`, event and commit status derivation, the `Git` service, the trace store, presence, and the viewer’s canvas and reader are built. `prd init` and `prd plan` write the plan, the planner through its CLI and API sources. Judging’s questions, verdicts and decision model, and `replanOf`, are built but `prd plan` does not run them yet. The viewer still loads a bundled demo trace. Building the Trace, section rollup, `prd status`, `prd serve`, sessions and redaction, `prd judge` and planning again remain unfinished. Until live trace integration ships, the manifest and bundled demo are manually reconciled progress snapshots. Historical events are retained; they do not encode reopening completed tasks. The requirements below describe the complete target, not a claim that every section is built.
 
 ## Format {#spec.format}
 
 - Context: `prd.goal`, `prd.non-goals-for-v1`, `prd.one-day-build-order`
 
-Each spec section starts with a list of keys, before any prose. `cairn lint`, the planner and the viewer read them.
+Each spec section starts with a list of keys, before any prose. `prd lint`, the planner and the viewer read them.
 
 | Key          | Value                                        | Used for                                    |
 | ------------ | -------------------------------------------- | ------------------------------------------- |
@@ -26,7 +26,7 @@ A PRD section is covered when it, or a section under it, appears in some `Implem
 
 - Defers: `prd.v2-diverging-state`, `prd.v2-multiplayer-on-cloudflare`, `prd.later`, `prd.refactors.layer-config`
 
-This spec covers v1. Presence is the one v2 piece already built, and it stays: `cairn serve` keeps serving `/presence` next to the trace API.
+This spec covers v1. Presence is the one v2 piece already built, and it stays: `prd serve` keeps serving `/presence` next to the trace API.
 
 ## Package layout {#spec.package-layout}
 
@@ -69,7 +69,7 @@ Additional libraries, some installed and some planned:
 | ------------------------------------------------------------------------ | ------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | `@pierre/diffs`                                                          | 1.6.4               | Apache-2.0 | Parsing patches into hunks and rendering task and commit diffs                                              |
 | `@pierre/highlights`                                                     | 0.5.2               | Apache-2.0 | Syntax colours for fenced code in the viewer                                                                |
-| `pele`                                                                   | 1.13.0              | MIT        | Drawing Mermaid diagrams as SVG in the viewer, and checking that one draws in `cairn lint` and `cairn plan` |
+| `pele`                                                                   | 1.13.0              | MIT        | Drawing Mermaid diagrams as SVG in the viewer, and checking that one draws in `prd lint` and `prd plan`     |
 | `@xyflow/system`                                                         | 1.0.0               | MIT        | Bezier paths, viewport math and pan/zoom for the canvas; removed with it (see `spec.viewer.canvas-removal`) |
 | `@effect/ai-anthropic`                                                   | 4.1.5               | MIT        | A live `LanguageModel` for the `Planner` when `planner.source` is `api`                                     |
 | `@effect/ai-openai`, `@effect/ai-openai-compat`, `@effect/ai-openrouter` | 4.1.5               | MIT        | The other `api` providers (see `spec.models`)                                                               |
@@ -91,9 +91,9 @@ Considered and left out:
 - `elkjs` for layout: EPL-2.0 or GPL-3.0 and 8 MB. `@dagrejs/dagre` (MIT) is the choice when layout stops being fixed.
 - The AI SDK (`ai`, `@ai-sdk/anthropic`, `@ai-sdk/typesafe-ai`). It would add a second schema language and a Promise API beside Effect, and `effect/ai` already covers both language and decision models with Effect Schema.
 - Cloudflare AI Gateway as a dependency. It is a proxy, not a library; `baseUrl` in config lets a user route through it (see `spec.models`).
-- Workers AI. Cairn runs on the user's machine, not in a Worker.
+- Workers AI. prddd runs on the user's machine, not in a Worker.
 - A Google provider package. `@effect/ai-google` has no 4.1.5 release, and Google's models answer the OpenAI API, so `openai-compatible` with a `baseUrl` reaches them.
-- The Claude Agent SDK for the `cli` source. It would run an agent loop inside Cairn; the planner needs one prompt in and one answer out, which `claude -p` gives with the person's own sign-in.
+- The Claude Agent SDK for the `cli` source. It would run an agent loop inside prddd; the planner needs one prompt in and one answer out, which `claude -p` gives with the person's own sign-in.
 
 ## Contract {#spec.contract}
 
@@ -148,7 +148,7 @@ TaskStatus = "pending" | "running" | "blocked_on_human" | "failed" | "done" | "l
 
 `TaskStatus` gains `failed`. The existing `Task` schema, with one `section` and a `gated` flag, is replaced by `ManifestTask`; the machine and the viewer move to it.
 
-`status`, `commits` and `sessions` are a snapshot. Cairn writes them; nothing reads them to decide anything. Derived status (see `spec.status.derivation`) is the truth. Only Cairn writes `manifest.json`.
+`status`, `commits` and `sessions` are a snapshot. prddd writes them; nothing reads them to decide anything. Derived status (see `spec.status.derivation`) is the truth. Only prddd writes `manifest.json`.
 
 ### Events {#spec.contract.events}
 
@@ -194,7 +194,7 @@ One `Cairn-Task` and one `Cairn-Session`. `Cairn-Section` repeats, once per spec
 - Files: `packages/contract/src/trace.ts`
 - Depends on: `spec.contract.manifest`, `spec.contract.events`, `spec.contract.trailers`
 
-`Trace` is what the server sends and the viewer draws. `cairn status --json` prints it, and the demo loads one from a file.
+`Trace` is what the server sends and the viewer draws. `prd status --json` prints it, and the demo loads one from a file.
 
 ```ts
 Trace = {
@@ -270,7 +270,7 @@ The viewer is built against this schema and the demo trace, so it does not wait 
 - Files: `packages/contract/src/session.ts`
 - Depends on: `spec.contract.trailers`
 
-`Session` is what `GET /api/sessions/:id` sends and the session pane draws. `cairn.db` keeps the redacted log as the agent wrote it; `Session` is how Cairn reads it (see `spec.sessions.reading`), so a better reader later needs no migration.
+`Session` is what `GET /api/sessions/:id` sends and the session pane draws. `cairn.db` keeps the redacted log as the agent wrote it; `Session` is how prddd reads it (see `spec.sessions.reading`), so a better reader later needs no migration.
 
 ```ts
 Session = {
@@ -389,7 +389,7 @@ ProbabilityAnswer = { probability: number }
 Unanswered = { unanswered: "Refused" | "Missing" | "Invalid"; description: string }
 ```
 
-The answer shapes mirror `effect/ai`'s `RateAnswer`, `ProbabilityAnswer` and `Unanswered`; a `classify` answer uses `RateAnswer`'s shape. Judgments on drafts that became tasks are keyed by the task's ID once `stackOf` assigns it. Only Cairn writes `judgments.json`. A missing file decodes to no judgments.
+The answer shapes mirror `effect/ai`'s `RateAnswer`, `ProbabilityAnswer` and `Unanswered`; a `classify` answer uses `RateAnswer`'s shape. Judgments on drafts that became tasks are keyed by the task's ID once `stackOf` assigns it. Only prddd writes `judgments.json`. A missing file decodes to no judgments.
 
 ### Spec index {#spec.contract.spec-index}
 
@@ -438,7 +438,7 @@ IndexedSection = {
 }
 ```
 
-`cairn plan` writes `spec.json` whenever it writes `spec.md` or `manifest.json`. Code fills the derived fields. `Planner.index` fills the rest, one call per section whose body changed; a section whose body is unchanged keeps its entry. A body changed when its hash differs from `indexedFrom`, the hash of the body the prose was last extracted from, which each call records. Every section is compared, whoever wrote it. An entry without an `indexedFrom` is compared with `writtenFrom.body` when Cairn wrote the section. When a person wrote it there is nothing to compare, so it is read once and then has one. The stack diagram between its markers is left out of what is hashed and of what `Planner.index` is sent (`withoutStackDiagram`): code draws it, and it changes whenever a task does.
+`prd plan` writes `spec.json` whenever it writes `spec.md` or `manifest.json`. Code fills the derived fields. `Planner.index` fills the rest, one call per section whose body changed; a section whose body is unchanged keeps its entry. A body changed when its hash differs from `indexedFrom`, the hash of the body the prose was last extracted from, which each call records. Every section is compared, whoever wrote it. An entry without an `indexedFrom` is compared with `writtenFrom.body` when prddd wrote the section. When a person wrote it there is nothing to compare, so it is read once and then has one. The stack diagram between its markers is left out of what is hashed and of what `Planner.index` is sent (`withoutStackDiagram`): code draws it, and it changes whenever a task does.
 
 `writtenFrom` is what planning again reads (see `spec.planning.again`). A hash is the SHA-256 of the section's body with trailing whitespace removed from each line, in hex. A section's body hash differing from `writtenFrom.body` means a person edited it. `writtenFrom` is set once, when the section is written or first indexed, and only a rewrite of that section replaces it.
 
@@ -449,7 +449,7 @@ Until the CLI exists, `spec.json` is written by hand in this format, and the lin
 - Implements: `prd.contract-package`
 - Files: `packages/contract/src/js.ts`, `packages/contract/package.json`
 
-`@cairn/contract/js` exports functions that need no Effect:
+`@prddd/contract/js` exports functions that need no Effect:
 
 - `parseManifest(input)`, `parseEvent(line)`, `parseConfig(input)` return the decoded value or throw a `CairnContractError` with `path` (the field path) and a message.
 - `formatTrailers({ taskId, sections, sessionId })` returns the trailer block. `trailerArgs(...)` returns the same as `--trailer` arguments for `git commit`.
@@ -465,7 +465,7 @@ The package ships `.d.ts` files and `schema/{manifest,event,config}.schema.json`
 - Files: `packages/contract/src/link.ts`, `packages/contract/src/index.ts`, `packages/contract/test/link.test.ts`, `packages/contract/package.json`
 - Depends on: `spec.contract.section-ids`, `spec.contract.trailers`, `spec.contract.session`
 
-A link is a list of steps, and its text is a URL path. `link.ts` defines both. The step schemas and one Schema that turns a path into steps and steps back into a path are the only definition of a link. The viewer's route reads links through it (see `spec.viewer.deep-links.opening-a-link`) and `cairn link` writes them through it (see `spec.cli.cairn-link`), so a printed link and a copied link are always the same text. `link.ts` imports IDs from `ids.ts` and `trailers.ts`, never from `index.ts`, and `index.ts` re-exports it.
+A link is a list of steps, and its text is a URL path. `link.ts` defines both. The step schemas and one Schema that turns a path into steps and steps back into a path are the only definition of a link. The viewer's route reads links through it (see `spec.viewer.deep-links.opening-a-link`) and `prd link` writes them through it (see `spec.cli.cairn-link`), so a printed link and a copied link are always the same text. `link.ts` imports IDs from `ids.ts` and `trailers.ts`, never from `index.ts`, and `index.ts` re-exports it.
 
 ```ts
 Link = Array<Step> // well formed: see the rules below
@@ -522,7 +522,7 @@ Tests, in `link.test.ts`:
 
 - A property: for every well-formed `Link`, generated from the step schemas with arbitraries that follow the rules above, encoding and then decoding gives the same steps, and encoding gives the same path each time. This is the acceptance criterion that writing a link and reading it back gives the same steps.
 - Quotes and file paths with `/`, `%`, spaces, emoji and surrogate pairs come back unchanged.
-- Examples: the path for the PRD's `cairn link prd.code-view t74 --file packages/cli/src/api.ts --line 40` is `/section/prd.code-view/task/t74/diff/<sha>/file/packages%2Fcli%2Fsrc%2Fapi.ts/lines/n40`.
+- Examples: the path for the PRD's `prd link prd.code-view t74 --file packages/cli/src/api.ts --line 40` is `/section/prd.code-view/task/t74/diff/<sha>/file/packages%2Fcli%2Fsrc%2Fapi.ts/lines/n40`.
 - Refusals: a `file` with no diff before it, a `lines` that does not follow a `file`, a `task` after a `commit`, `/lines/n42-40`, a bad SHA and a bad percent-encoding are each refused, and each error names the step and the field.
 
 ### Items and statements {#spec.contract.items-and-statements}
@@ -772,14 +772,14 @@ Trace += { account: Array<AccountAllowance> } // private: account-wide use and r
 
 The trace builder fills these fields from the attempts (see `spec.status.attempts`), the usage records and their estimates (see `spec.sessions.api-equivalent-cost`) and the allowance snapshots (see `spec.sessions.subscription-allowance`).
 
-Some fields are private: `account`, `allocated` and the fee behind it, and each `AllowanceShare`. `GET /api/trace` serves them, because it only answers on the person's own machine. `cairn status --json` leaves them out unless `--private` is passed. The demo trace is built by `cairn status --json`, so the demo and any shared export carry none of them.
+Some fields are private: `account`, `allocated` and the fee behind it, and each `AllowanceShare`. `GET /api/trace` serves them, because it only answers on the person's own machine. `prd status --json` leaves them out unless `--private` is passed. The demo trace is built by `prd status --json`, so the demo and any shared export carry none of them.
 
-The trace's fields are declared once with `VariantSchema`, with the variants `local`, `shared` and `public` (see `spec.refactors.variant-schemas`). A private field is in `local` only. `GET /api/trace` and `cairn status --json --private` encode the `local` variant and `cairn status --json` encodes `shared`, so no code deletes the private fields one by one.
+The trace's fields are declared once with `VariantSchema`, with the variants `local`, `shared` and `public` (see `spec.refactors.variant-schemas`). A private field is in `local` only. `GET /api/trace` and `prd status --json --private` encode the `local` variant and `prd status --json` encodes `shared`, so no code deletes the private fields one by one.
 
 Tests:
 
 - A trace written before this change decodes with no attempts and an unknown estimate.
-- `cairn status --json` has no `account` and no allowance shares, and with `--private` it has both.
+- `prd status --json` has no `account` and no allowance shares, and with `--private` it has both.
 - A session referenced by two commits of one task appears once in `sessions`.
 
 ## Sections {#spec.sections}
@@ -806,7 +806,7 @@ Section = {
 
 It reuses the fence and heading rules `assignSectionIds` already has, so both agree on what counts as a heading.
 
-### `cairn ids` {#spec.sections.cairn-ids}
+### `prd ids` {#spec.sections.cairn-ids}
 
 - Implements: `prd.cli`, `prd.section-ids`, `prd.cli.ids`
 - Files: `packages/cli/src/commands/ids.ts`
@@ -839,12 +839,12 @@ Item = {
 - The items of a `Done when:` list are statements, not items, and `itemsOf` leaves them out (see `spec.planning.done-when.statements`).
 - An item is `human` when its own text, or a statement nested under it, has `<!-- human -->`, or when its section or any item it is nested in is human. A tag inside a list item, counting the lists nested under it, does not make the section human (see `spec.sections.parsing`), so tagging one item leaves its siblings ungated.
 
-`assignItemIds(markdown, taken)` in `section-ids.ts` fills each `{#}`, and `cairn ids` runs it after the headings. The ID is the ID of the heading the item sits under, then `.`, then the first two words of the item's visible text, lowercased and joined by `-`. Markdown, backticks and punctuation are stripped first. On a clash it adds `-2`, `-3` and so on. The PRD only says "first words", so I chose two: ``- `cairn lint` checks … {#}`` under `prd.cli` becomes `{#prd.cli.cairn-lint}`.
+`assignItemIds(markdown, taken)` in `section-ids.ts` fills each `{#}`, and `prd ids` runs it after the headings. The ID is the ID of the heading the item sits under, then `.`, then the first two words of the item's visible text, lowercased and joined by `-`. Markdown, backticks and punctuation are stripped first. On a clash it adds `-2`, `-3` and so on. The PRD only says "first words", so I chose two: ``- `prd lint` checks … {#}`` under `prd.cli` becomes `{#prd.cli.cairn-lint}`.
 
 - An item that already has an ID is never changed.
 - An item with no attribute is never given one.
 - Only lines that end in `{#}` change.
-- `cairn ids --check` exits 1 when any `{#}` is left, as it does for a heading with no ID.
+- `prd ids --check` exits 1 when any `{#}` is left, as it does for a heading with no ID.
 
 Tests:
 
@@ -880,7 +880,7 @@ Planner. The `spec`, `sections` and `tasks` prompts gain one rule: when a sectio
 
 Trace. The trace builder fills `items`, and the status of each item, from `itemsOf` and the rollup.
 
-`replanOf` is not changed here. Mapping items that are given IDs after their section was planned belongs to `spec.planning.again`. Until then, `cairn lint` reports each such item as unmapped.
+`replanOf` is not changed here. Mapping items that are given IDs after their section was planned belongs to `spec.planning.again`. Until then, `prd lint` reports each such item as unmapped.
 
 Tests:
 
@@ -918,14 +918,14 @@ The plan stores the plan-time result in `humanGate`. Status derivation recompute
 - Files: `packages/cli/src/models.ts`, `packages/cli/src/cli-model.ts`
 - Depends on: `spec.contract.config`
 
-Cairn uses two kinds of model, each behind an `effect/ai` service. `models.ts` builds both Layers from config, and the CLI composition root provides them.
+prddd uses two kinds of model, each behind an `effect/ai` service. `models.ts` builds both Layers from config, and the CLI composition root provides them.
 
 | Service         | Does                                       | Live layer                                                        | Used by   |
 | --------------- | ------------------------------------------ | ----------------------------------------------------------------- | --------- |
 | `LanguageModel` | Writes text and schema-decoded objects     | One of the planner sources below, chosen by `planner.source`      | `Planner` |
 | `DecisionModel` | Answers typed questions with probabilities | `@effect/ai-typesafe`, `TypeSafeDecisionModel.model(judge.model)` | `Judge`   |
 
-The `cli` source, the default. `cli-model.ts` is a `LanguageModel` that runs the person's agent CLI once per call and reads its answer, so planning uses that CLI's sign-in and Cairn reads no key. A call that is cancelled sends the CLI `SIGTERM`, and `SIGKILL` two seconds later if it has not exited, so a CLI that ignores the signal cannot keep an interrupted run alive.
+The `cli` source, the default. `cli-model.ts` is a `LanguageModel` that runs the person's agent CLI once per call and reads its answer, so planning uses that CLI's sign-in and prddd reads no key. A call that is cancelled sends the CLI `SIGTERM`, and `SIGKILL` two seconds later if it has not exited, so a CLI that ignores the signal cannot keep an interrupted run alive.
 
 Current support: the Claude CLI source, the Codex CLI source and the four API providers (`anthropic`, `openai`, `openrouter` and `openai-compatible`) are implemented. Codex runs with the person's `~/.codex/config.toml` and execpolicy rules ignored and every tool, app, plugin and hook switched off, each flag checked against a real `codex-cli 0.172.0` run (`cli-model.ts` lists them and what a run showed).
 
@@ -955,9 +955,9 @@ The `api` source. `planner.provider` picks the layer:
 Both sources:
 
 - `languageModelFor(call)` gives the `Planner` its model per call: `planner.small` for `index`, `splitSection` and `splitTask` when it is set, and `planner.model` otherwise. `effortFor(config, call)` gives the call's `planner.effort` level, which the `Planner` provides to that call as the CLI model's `Effort` reference. The `api` source does not read it. A lower level is faster and plans in less detail: on this repository's PRD, `tasks` drafted 17 tasks at `high` and 8 at `low`.
-- Keys are read with `Config.Redacted`, never written and never logged. The `Redactor` adds the value of every key Cairn reads, the gateway token below included, to its secret set, so a key in the shell environment is stripped from session logs like one in `.env`.
-- Layers are built only when a command needs them. A command that calls no model never reads a key or looks for a CLI. `cairn plan` with `source: "api"` and no key for its provider fails before it changes any file.
-- `planner.baseUrl` and `judge.baseUrl` become each client's `apiUrl`. Setting them routes calls through a proxy, such as Cloudflare AI Gateway for logs, caching and spend. Cairn ships no gateway and needs no Cloudflare account.
+- Keys are read with `Config.Redacted`, never written and never logged. The `Redactor` adds the value of every key prddd reads, the gateway token below included, to its secret set, so a key in the shell environment is stripped from session logs like one in `.env`.
+- Layers are built only when a command needs them. A command that calls no model never reads a key or looks for a CLI. `prd plan` with `source: "api"` and no key for its provider fails before it changes any file.
+- `planner.baseUrl` and `judge.baseUrl` become each client's `apiUrl`. Setting them routes calls through a proxy, such as Cloudflare AI Gateway for logs, caching and spend. prddd ships no gateway and needs no Cloudflare account.
 - `planner.gatewayTokenEnv` names the variable holding an AI Gateway token. Cloudflare requires authentication on a new gateway, so every request through it carries `cf-aig-authorization: Bearer <token>`. When it is set and `planner.source` is `api`, building the planner layer reads the variable with `Config.Redacted` and the client sends that header on every HTTP request, for every `api` provider. A missing variable fails before any file changes with a `ModelKeyError` naming it. When it is unset no header is sent, and the `cli` source ignores it. - `judge.gatewayTokenEnv` does the same for the Judge, and requires `judge.baseUrl` (a config that sets one without the other fails to decode, naming both). When it is set, `decisionModel` reads the variable with `Config.Redacted` and the TypeSafe client sends `cf-aig-authorization: Bearer <token>` on every request. A missing or empty variable fails with a `ModelKeyError` naming it. `TYPESAFE_API_KEY` is then optional: when it is set it is sent as TypeSafe's bearer key, and when it is not no `Authorization` header is sent and the gateway uses the key stored in it (bring your own key). When `judge.gatewayTokenEnv` is unset, `TYPESAFE_API_KEY` is required and no gateway header is sent. Judging is available when `TYPESAFE_API_KEY` is set or `judge.gatewayTokenEnv` is.
 - The Jev model is pinned (`jev-1.14.0`, not `jev-latest`) so the same input gets the same model, and `judgments.json` records it.
 - No test reads a key, touches the network or runs a real CLI. The gateway header is tested with a stub `HttpClient` that records each request: every `api` provider sends it when `planner.gatewayTokenEnv` is set and none sends it when unset, and a missing variable fails naming it. The same stub shows that with `judge.gatewayTokenEnv` set and no `TYPESAFE_API_KEY` each judge request carries `cf-aig-authorization`, no `Authorization` and goes to `judge.baseUrl`, that with both set it carries both, and that a missing gateway variable fails naming it. `Planner` and `Judge` tests provide scripted Layers. `cli-model.ts` is tested against a stub executable on a temporary `PATH` that prints a recorded answer: it gets the prompt on stdin and the schema flag, a non-zero exit becomes a `PlannerError` with its stderr, and a missing binary gives the message above.
@@ -1073,7 +1073,7 @@ flowchart BT
   subgraph s11["Stack 11 · sections"]
     direction BT
     t17["t17 · 17-sections-of<br/>Parse markdown into sections with keys and human tags<br/>wt-10"]
-    t24["t24 · 24-cairn-ids<br/>Add cairn ids<br/>wt-10"]
+    t24["t24 · 24-cairn-ids<br/>Add prd ids<br/>wt-10"]
   end
   subgraph s12["Stack 12 · gates"]
     direction BT
@@ -1086,7 +1086,7 @@ flowchart BT
     t25["t25 · 25-lint-sections<br/>Lint section IDs and PRD coverage<br/>wt-11"]
     t111["t111 · 111-stack-existing<br/>Order new drafts after the tasks a manifest already has<br/>wt-35"]
     t26["t26 · 26-lint-stack<br/>Lint parents, dependencies and gates<br/>wt-11"]
-    t27["t27 · 27-cairn-lint<br/>Add cairn lint<br/>wt-11"]
+    t27["t27 · 27-cairn-lint<br/>Add prd lint<br/>wt-11"]
     t66["t66 · 66-index-drift<br/>Lint spec.json for drift<br/>wt-11"]
   end
   subgraph s14["Stack 14 · status"]
@@ -1095,13 +1095,13 @@ flowchart BT
   end
   subgraph s15["Stack 15 · cli"]
     direction BT
-    t22["t22 · 22-cli-init<br/>Add the cairn binary and cairn init<br/>wt-12"]
+    t22["t22 · 22-cli-init<br/>Add the prd binary and prd init<br/>wt-12"]
     t23["t23 · 23-workspace-loader<br/>Load the .cairn files through the contract schemas<br/>wt-12"]
     t183["t183 · 183-choose-the-terminal-library-and-draw-frames-to-an-ansi-screen<br/>Choose the terminal library and draw frames to an ANSI screen<br/>wt-52"]
   end
   subgraph s16["Stack 16 · planning"]
     direction BT
-    t30["t30 · 30-cairn-plan<br/>Add cairn plan<br/>wt-8"]
+    t30["t30 · 30-cairn-plan<br/>Add prd plan<br/>wt-8"]
     t210["t210 · 210-record-the-prd-hash-a-plan-was-made-from<br/>Record the PRD hash a plan was made from<br/>wt-61"]
   end
   subgraph s17["Stack 17 · status"]
@@ -1116,12 +1116,12 @@ flowchart BT
   end
   subgraph s19["Stack 19 · status"]
     direction BT
-    t35["t35 · 35-cairn-status<br/>Add cairn status<br/>wt-31"]
-    t36["t36 · 36-cairn-approve<br/>Add cairn approve<br/>wt-8"]
+    t35["t35 · 35-cairn-status<br/>Add prd status<br/>wt-31"]
+    t36["t36 · 36-cairn-approve<br/>Add prd approve<br/>wt-8"]
   end
   subgraph s20["Stack 20 · sessions"]
     direction BT
-    t37["t37 · 37-cairn-session<br/>Add cairn session put<br/>main checkout"]
+    t37["t37 · 37-cairn-session<br/>Add prd session put<br/>main checkout"]
   end
   subgraph s21["Stack 21 · orchestrator-adapter"]
     direction BT
@@ -1131,7 +1131,7 @@ flowchart BT
     direction BT
     t39["t39 · 39-api-trace<br/>Serve the trace at /api/trace with an ETag<br/>wt-4"]
     t40["t40 · 40-api-sessions-commits<br/>Serve sessions and commit patches<br/>wt-4"]
-    t41["t41 · 41-cairn-serve<br/>Add cairn serve with the built viewer<br/>wt-4"]
+    t41["t41 · 41-cairn-serve<br/>Add prd serve with the built viewer<br/>wt-4"]
   end
   subgraph s23["Stack 23 · viewer"]
     direction BT
@@ -1173,7 +1173,7 @@ flowchart BT
   subgraph s28["Stack 28 · judging"]
     direction BT
     t60["t60 · 60-judge-service<br/>Add the Judge service with a scripted layer<br/>wt-18"]
-    t65["t65 · 65-cairn-judge<br/>Add cairn judge<br/>wt-18"]
+    t65["t65 · 65-cairn-judge<br/>Add prd judge<br/>wt-18"]
   end
   subgraph s29["Stack 29 · judging"]
     direction BT
@@ -1185,11 +1185,11 @@ flowchart BT
   end
   subgraph s31["Stack 31 · planning"]
     direction BT
-    t64["t64 · 64-plan-checkpoints<br/>Run the checkpoints inside cairn plan<br/>wt-16"]
+    t64["t64 · 64-plan-checkpoints<br/>Run the checkpoints inside prd plan<br/>wt-16"]
   end
   subgraph s32["Stack 32 · viewer"]
     direction BT
-    t68["t68 · 68-api-trace-polling<br/>Poll /api/trace under cairn serve<br/>wt-14"]
+    t68["t68 · 68-api-trace-polling<br/>Poll /api/trace under prd serve<br/>wt-14"]
   end
   subgraph s33["Stack 33 · patch-routes"]
     direction BT
@@ -1258,7 +1258,7 @@ flowchart BT
   end
   subgraph s45["Stack 45 · lint"]
     direction BT
-    t110["t110 · 110-diagram-checks<br/>Keep diagrams true in cairn lint and cairn plan<br/>wt-34"]
+    t110["t110 · 110-diagram-checks<br/>Keep diagrams true in prd lint and prd plan<br/>wt-34"]
   end
   subgraph s46["Stack 46 · planning"]
     direction BT
@@ -1270,7 +1270,7 @@ flowchart BT
   end
   subgraph s48["Stack 48 · planning"]
     direction BT
-    t114["t114 · 114-plan-dry-run<br/>Add dry runs and one-run planner choices to cairn plan<br/>wt-34"]
+    t114["t114 · 114-plan-dry-run<br/>Add dry runs and one-run planner choices to prd plan<br/>wt-34"]
   end
   subgraph s49["Stack 49 · status"]
     direction BT
@@ -1286,7 +1286,7 @@ flowchart BT
   end
   subgraph s52["Stack 52 · cli"]
     direction BT
-    t119["t119 · 119-add-cairn-link<br/>Add cairn link<br/>wt-37"]
+    t119["t119 · 119-add-cairn-link<br/>Add prd link<br/>wt-37"]
   end
   subgraph s53["Stack 53 · viewer"]
     direction BT
@@ -1305,7 +1305,7 @@ flowchart BT
   end
   subgraph s56["Stack 56 · sessions"]
     direction BT
-    t126["t126 · 126-store-notes-and-add-cairn-note · GATE<br/>Store notes and add cairn note<br/>wt-37"]
+    t126["t126 · 126-store-notes-and-add-cairn-note · GATE<br/>Store notes and add prd note<br/>wt-37"]
   end
   subgraph s57["Stack 57 · contract"]
     direction BT
@@ -1321,7 +1321,7 @@ flowchart BT
   end
   subgraph s60["Stack 60 · sections"]
     direction BT
-    t130["t130 · 130-parse-list-items-and-fill-their-ids-in-cairn-ids<br/>Parse list items and fill their IDs in cairn ids<br/>wt-10"]
+    t130["t130 · 130-parse-list-items-and-fill-their-ids-in-cairn-ids<br/>Parse list items and fill their IDs in prd ids<br/>wt-10"]
   end
   subgraph s61["Stack 61 · sections"]
     direction BT
@@ -1341,7 +1341,7 @@ flowchart BT
   end
   subgraph s65["Stack 65 · planning"]
     direction BT
-    t135["t135 · 135-show-a-task-s-statements-in-its-brief-cairn-status-and-cairn-approve<br/>Show a task's statements in its brief, cairn status and cairn approve<br/>wt-40"]
+    t135["t135 · 135-show-a-task-s-statements-in-its-brief-cairn-status-and-cairn-approve<br/>Show a task's statements in its brief, prd status and prd approve<br/>wt-40"]
   end
   subgraph s66["Stack 66 · planning"]
     direction BT
@@ -1405,7 +1405,7 @@ flowchart BT
   end
   subgraph s81["Stack 81 · status"]
     direction BT
-    t151["t151 · 151-add-cairn-stats<br/>Add cairn stats<br/>wt-9"]
+    t151["t151 · 151-add-cairn-stats<br/>Add prd stats<br/>wt-9"]
   end
   subgraph s82["Stack 82 · sessions"]
     direction BT
@@ -1487,7 +1487,7 @@ flowchart BT
   end
   subgraph s101["Stack 101 · planning"]
     direction BT
-    t173["t173 · 173-plan-a-named-part-with-cairn-plan-id<br/>Plan a named part with cairn plan #lt;id#gt;<br/>wt-33"]
+    t173["t173 · 173-plan-a-named-part-with-cairn-plan-id<br/>Plan a named part with prd plan #lt;id#gt;<br/>wt-33"]
   end
   subgraph s102["Stack 102 · cli"]
     direction BT
@@ -1507,8 +1507,8 @@ flowchart BT
   end
   subgraph s106["Stack 106 · cli"]
     direction BT
-    t178["t178 · 178-drive-cairn-plan-through-the-plan-decisions<br/>Drive cairn plan through the plan decisions<br/>wt-51"]
-    t179["t179 · 179-add-cairn-mcp-with-operation-tools-over-stdio<br/>Add cairn mcp with operation tools over stdio<br/>wt-51"]
+    t178["t178 · 178-drive-cairn-plan-through-the-plan-decisions<br/>Drive prd plan through the plan decisions<br/>wt-51"]
+    t179["t179 · 179-add-cairn-mcp-with-operation-tools-over-stdio<br/>Add prd mcp with operation tools over stdio<br/>wt-51"]
   end
   subgraph s107["Stack 107 · cli"]
     direction BT
@@ -1540,7 +1540,7 @@ flowchart BT
   end
   subgraph s114["Stack 114 · cli"]
     direction BT
-    t188["t188 · 188-add-cairn-watch-with-a-read-only-terminal-loop<br/>Add cairn watch with a read-only terminal loop<br/>wt-53"]
+    t188["t188 · 188-add-cairn-watch-with-a-read-only-terminal-loop<br/>Add prd watch with a read-only terminal loop<br/>wt-53"]
   end
   subgraph s115["Stack 115 · viewer"]
     direction BT
@@ -1632,11 +1632,11 @@ flowchart BT
   end
   subgraph s131["Stack 131 · hosted-launch"]
     direction BT
-    t228["t228 · 228-sync-documents-events-plans-and-approvals-with-cairn-connect-sync<br/>Sync documents, events, plans and approvals with cairn connect sync<br/>wt-59"]
+    t228["t228 · 228-sync-documents-events-plans-and-approvals-with-cairn-connect-sync<br/>Sync documents, events, plans and approvals with prd connect sync<br/>wt-59"]
   end
   subgraph s132["Stack 132 · hosted-launch"]
     direction BT
-    t231["t231 · 231-back-up-and-restore-a-deployment-with-cairn-admin<br/>Back up and restore a deployment with cairn admin<br/>wt-58"]
+    t231["t231 · 231-back-up-and-restore-a-deployment-with-cairn-admin<br/>Back up and restore a deployment with prd admin<br/>wt-58"]
     t232["t232 · 232-run-the-weekly-restore-drill · GATE<br/>Run the weekly restore drill<br/>wt-58"]
   end
   subgraph s133["Stack 133 · hosted-launch"]
@@ -1649,7 +1649,7 @@ flowchart BT
   end
   subgraph s135["Stack 135 · cli"]
     direction BT
-    t235["t235 · 235-add-cairn-doctor-with-git-config-and-planner-checks<br/>Add cairn doctor with git, config and planner checks<br/>wt-12"]
+    t235["t235 · 235-add-cairn-doctor-with-git-config-and-planner-checks<br/>Add prd doctor with git, config and planner checks<br/>wt-12"]
   end
   subgraph s136["Stack 136 · viewer"]
     direction BT
@@ -2187,7 +2187,7 @@ flowchart BT
 
 <!-- /cairn:stacks -->
 
-### `cairn plan` {#spec.planning.cairn-plan}
+### `prd plan` {#spec.planning.cairn-plan}
 
 - Implements: `prd.cli`, `prd.planning.two-reviews`, `prd.cli.plan`
 - Files: `packages/cli/src/commands/plan.ts`
@@ -2201,14 +2201,14 @@ Step 1, the spec:
 2. If `spec.md` is missing, or `--respec` is passed, generate it with `Planner.spec`. If it exists, find what planning again adds (see `spec.planning.again`). If there is nothing to write, go to step 2.
 3. If `TYPESAFE_API_KEY` is set or `judge.gatewayTokenEnv` is set, run the sections checkpoint on what was written (see `spec.judging.checkpoints`). Otherwise print `Judging skipped: set TYPESAFE_API_KEY, or judge.gatewayTokenEnv for Cloudflare AI Gateway.` once.
 4. Assign IDs, write `spec.md`, print each section written with its line and the PRD sections it implements, and build `spec.json`.
-5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. On a fresh whole-PRD plan, indexing can continue during review and, once approved, during task drafting. Finish saving the index and any section judgments before reviewing the tasks or exiting after a decline. An interruption cancels the prompt or the task draft at once, and the run, with or without `--yes`, waits up to 30 seconds for the index to be saved before it exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md Cairn generated. Run cairn plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run cairn plan again.`
+5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. On a fresh whole-PRD plan, indexing can continue during review and, once approved, during task drafting. Finish saving the index and any section judgments before reviewing the tasks or exiting after a decline. An interruption cancels the prompt or the task draft at once, and the run, with or without `--yes`, waits up to 30 seconds for the index to be saved before it exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run prd plan again.`
 
 Step 2, the tasks:
 
-6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names. On a fresh whole-PRD plan, a `spec.md` edited before it was approved is indexed again before step 7, and its sections keep the record of which were generated. If `spec.md` changes while the tasks are being drafted, stop with `The spec changed while tasks were being drafted. Run cairn plan again to use the edited spec.` and write no manifest.
+6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names. On a fresh whole-PRD plan, a `spec.md` edited before it was approved is indexed again before step 7, and its sections keep the record of which were generated. If `spec.md` changes while the tasks are being drafted, stop with `The spec changed while tasks were being drafted. Run prd plan again to use the edited spec.` and write no manifest.
 7. Run the task size and routing checkpoints on the drafts when the key is set.
 8. Compute gates, order the stack with the existing tasks, ask the stack questions, and lint the result in memory.
-9. Print what judging changed, then the stack as `cairn status` would with new tasks marked `new`, lint findings and `flag` or `unsure` judgments, and ask `Write manifest.json? [y/N]`.
+9. Print what judging changed, then the stack as `prd status` would with new tasks marked `new`, lint findings and `flag` or `unsure` judgments, and ask `Write manifest.json? [y/N]`.
 10. Refuse to write if lint has errors. Judgments never block the write.
 11. Write `manifest.json`, then `spec.md` with the stack diagram drawn again (see `spec.planning.stack-diagram`) and any split sections, then `spec.json` and `judgments.json`. Each goes through `replaceFile`, so each file is whole. The four are not published together: until the last rename a reader can see the new manifest beside the old diagram, which lint's diagram check reports (see `spec.refactors.atomic-writes`).
 
@@ -2224,12 +2224,12 @@ Tests use the scripted `Planner` and `Judge` in a temporary repository: answerin
 - Files: `packages/core/src/replan.ts`, `packages/cli/src/commands/plan.ts`, `packages/core/src/lint.ts`
 - Depends on: `spec.planning.cairn-plan`, `spec.contract.spec-index`, `spec.planning.stack-order`, `spec.lint`
 
-`replanOf(prd, spec, index, manifest)` is pure and returns what a second `cairn plan` has to do:
+`replanOf(prd, spec, index, manifest)` is pure and returns what a second `prd plan` has to do:
 
-| Field           | Holds                                                                                                                           | `cairn plan` does                       |
+| Field           | Holds                                                                                                                           | `prd plan` does                         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `uncovered`     | PRD sections that are not covered (see `spec.format`)                                                                           | `Planner.sections` writes spec for them |
-| `rewritable`    | Spec sections Cairn wrote, nobody edited and no task builds, that implement a PRD section whose hash differs from `writtenFrom` | `Planner.sections` writes them again    |
+| `rewritable`    | Spec sections prddd wrote, nobody edited and no task builds, that implement a PRD section whose hash differs from `writtenFrom` | `Planner.sections` writes them again    |
 | `staleSections` | Every other spec section that implements a changed PRD section                                                                  | Reported                                |
 | `untasked`      | Spec sections with a `Files` key that no task names in `specSections`, and are not parents of sections that have tasks          | `Planner.tasks` drafts tasks for them   |
 | `staleTasks`    | Tasks whose spec sections are in `staleSections`, or whose spec section's body hash differs from the index's                    | Reported                                |
@@ -2237,7 +2237,7 @@ Tests use the scripted `Planner` and `Judge` in a temporary repository: answerin
 - New spec sections go where the planner says: under the existing section it names, after that section's last child. A section it places nowhere goes at the end of the spec, before `spec.acceptance` when there is one.
 - A rewritten section keeps its ID and its place.
 - Existing tasks pass through `stackOf` untouched. After the write, every task that was in the manifest is equal to what it was, field for field.
-- `staleSections` and `staleTasks` are the lint rules `stale-section` and `stale-task`, so `cairn lint` and the plan output report them the same way. A person settles one by editing the spec section, which makes it theirs, or by accepting it: `cairn plan --accept <section>` records the current hashes of the PRD sections it implements and of the spec sections it depends on in `writtenFrom` and changes nothing else.
+- `staleSections` and `staleTasks` are the lint rules `stale-section` and `stale-task`, so `prd lint` and the plan output report them the same way. A person settles one by editing the spec section, which makes it theirs, or by accepting it: `prd plan --accept <section>` records the current hashes of the PRD sections it implements and of the spec sections it depends on in `writtenFrom` and changes nothing else.
 
 Tests: properties over generated plans with an added PRD section, that every existing task is unchanged and every new ID is higher than every old one; that a section a person edited is never in `rewritable`; that a section with a task is never in `rewritable`; and that `replanOf` of a plan just written is empty. One example in a temporary repository adds a section to a PRD and finds new spec sections, new tasks and an unchanged old manifest.
 
@@ -2247,12 +2247,12 @@ Tests: properties over generated plans with an added PRD section, that every exi
 - Files: `packages/core/src/replan.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/git.ts`, `packages/cli/src/git-live.ts`, `packages/core/test/replan.test.ts`, `packages/cli/test/plan-again.test.ts`
 - Depends on: `spec.planning.again`, `spec.judging.asking-during-planning`
 
-Before `Planner.sections` rewrites the `rewritable` sections, `cairn plan` asks `changeQuestions` once for each changed PRD section they implement.
+Before `Planner.sections` rewrites the `rewritable` sections, `prd plan` asks `changeQuestions` once for each changed PRD section they implement.
 
 - The old body is the PRD section's body at the newest commit of `.cairn/prd.md`, among the last 50, whose section body hashes to the spec section's `writtenFrom.prd` entry. `Git` gains `fileAt(path, ref)` and `revisionsOf(path, limit)` for it. When no revision matches, the change counts as material.
 - `cosmeticOf(replan, cosmetic)` in `replan.ts` is pure. It moves every `rewritable` section whose changed PRD sections are all in `cosmetic` to `staleSections`, and changes nothing else.
 - A PRD section goes in `cosmetic` only when its `materialChange` reads `no`. `unsure`, `yes` or no judge leaves the section rewritable, as today.
-- The plan output marks each moved section: `stale  spec.lint (likely cosmetic: prd.cli.lint, 0.06), run cairn plan --accept spec.lint`. Lint does not report it, as it reports no section Cairn could rewrite: the plan output's line is the report, and the next `cairn plan` with a judge asks again.
+- The plan output marks each moved section: `stale  spec.lint (likely cosmetic: prd.cli.lint, 0.06), run prd plan --accept spec.lint`. Lint does not report it, as it reports no section prddd could rewrite: the plan output's line is the report, and the next `prd plan` with a judge asks again.
 
 Tests:
 
@@ -2265,11 +2265,11 @@ Tests:
 - Files: `packages/core/src/replan.ts`, `packages/core/src/spec-merge.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/spec-index.ts`, `packages/core/test/replan.test.ts`, `packages/cli/test/plan-again.test.ts`
 - Depends on: `spec.planning.again`, `spec.sections.item-coverage`, `spec.judging.asking-during-planning`
 
-`replanOf` gains `unmappedItems: Array<{ item: PrdSectionId; candidates: Array<SpecSectionId> }>`: each PRD item with an ID that nothing covers, with the spec sections that implement its heading or an item it sits under, and that Cairn wrote and nobody edited.
+`replanOf` gains `unmappedItems: Array<{ item: PrdSectionId; candidates: Array<SpecSectionId> }>`: each PRD item with an ID that nothing covers, with the spec sections that implement its heading or an item it sits under, and that prddd wrote and nobody edited.
 
-`cairn plan` asks `itemQuestions` about each item and candidate:
+`prd plan` asks `itemQuestions` about each item and candidate:
 
-- `yes` for some candidates: `withImplements(spec, section, item)`, pure, adds the item to each such section's `Implements` line and changes no other line. The section's `writtenFrom.body` is recorded again, since Cairn made the edit.
+- `yes` for some candidates: `withImplements(spec, section, item)`, pure, adds the item to each such section's `Implements` line and changes no other line. The section's `writtenFrom.body` is recorded again, since prddd made the edit.
 - `no` for every candidate, or no candidate: the item is planned like an uncovered PRD section, and `Planner.sections` writes for it.
 - Anything else, or no judge: nothing changes, and lint reports `unmapped-item`.
 - An item tagged `<!-- human -->` is never mapped this way; mapping it would gate the tasks of the section. It is reported.
@@ -2293,7 +2293,7 @@ Tests:
 
 - Which tasks form a stack, its number and its area are the viewer's rules (see `spec.viewer.stacks`). That grouping moves from `apps/viewer/src/stacks.ts` to `packages/core/src/stacks.ts`, and the viewer imports it, so the pane and the diagram cannot disagree. The viewer keeps its layout: rows, columns and levels.
 - The diagram sits between `<!-- cairn:stacks -->` and `<!-- /cairn:stacks -->` in `spec.md`. `withStackDiagram(spec, manifest)` replaces what is between them, and `withoutStackDiagram(text)` returns the text with nothing between them, which is what the spec index reads of a section. A spec without the markers gets a `## Stacks {#spec.stacks}` section with a `Context` key naming the PRD's top section, before `spec.acceptance` when there is one and at the end otherwise.
-- `cairn plan` calls it on every manifest write. Nothing else writes between the markers.
+- `prd plan` calls it on every manifest write. Nothing else writes between the markers.
 - Model classes come from the manifest's model names. `opus`, `sonnet` and `haiku` keep the colours this file uses; any other model takes one neutral class.
 
 Done when `stackDiagramOf` of this repo's manifest equals the diagram in this file byte for byte, with the markers added round it by this task, and the viewer's stacks tests pass against the moved grouping.
@@ -2306,7 +2306,7 @@ Tests: properties that every task is a node in exactly one subgraph, every `pare
 - Files: `packages/cli/src/commands/plan.ts`, `packages/cli/src/print-stack.ts`
 - Depends on: `spec.planning.cairn-plan`, `spec.models`
 
-- `cairn plan --dry-run` runs both steps in memory, asks nothing and writes nothing. It prints what step 4 and step 9 print, then one line: `planned <n> sections, <n> tasks, <n> lint errors, <n> flags in <n>s with <source> <provider or cli> <model>`.
+- `prd plan --dry-run` runs both steps in memory, asks nothing and writes nothing. It prints what step 4 and step 9 print, then one line: `planned <n> sections, <n> tasks, <n> lint errors, <n> flags in <n>s with <source> <provider or cli> <model>`.
 - `--source`, `--provider` and `--model` replace `planner.source`, `planner.provider` and `planner.model` for the run. The merged planner config is decoded again, so `--source api` with no model fails as the config would.
 - A dry run plans from the files on disk, so it also shows what planning again would add.
 
@@ -2322,7 +2322,7 @@ A done-when statement is a sentence in the PRD, agreed before the build, that sa
 2. Ask the person about the drafts before the spec is written.
 3. Have the planner write a test that proves each statement.
 4. Attach the statements to tasks in `spec.json` and the trace.
-5. Show them in the agent's brief, in `cairn status`, at a gate and in the viewer.
+5. Show them in the agent's brief, in `prd status`, at a gate and in the viewer.
 
 The PRD is the only record of whether a statement is a draft. Nothing in `.cairn/` stores that separately.
 
@@ -2350,7 +2350,7 @@ Statement = {
 - The owner is the item the `Done when:` line is nested under, when it is indented under an item with an ID. Otherwise it is the heading the line is in.
 - `Draft:` is matched at the start of the item's text, case-sensitive and followed by a space.
 
-`assignStatementIds(markdown, statements)` gives a statement with no ID `{#<owner>#v<n>}`, where `n` is one more than the highest number its owner already uses. It never renumbers. `cairn ids` runs it after items, and `cairn ids --check` fails on a statement with no ID.
+`assignStatementIds(markdown, statements)` gives a statement with no ID `{#<owner>#v<n>}`, where `n` is one more than the highest number its owner already uses. It never renumbers. `prd ids` runs it after items, and `prd ids --check` fails on a statement with no ID.
 
 A statement tagged `<!-- human -->` sits in its section's body, or under its item. `sectionsOf` marks the section human for a statement in its own list, and `itemsOf` marks the item human for a statement nested under it, so the gate follows with no new rule.
 
@@ -2390,7 +2390,7 @@ It changes no existing line. A property checks that removing the inserted lines 
 | `delete`        | Removes the line, and the `Done when:` line when its list is left empty |
 | `skip`          | Changes nothing                                                         |
 
-In `cairn plan`, after IDs are assigned and before the spec step, `ask-statements.ts` runs:
+In `prd plan`, after IDs are assigned and before the spec step, `ask-statements.ts` runs:
 
 1. Draft for the targets and write `prd.md`.
 2. For every draft in the PRD, in document order, print its section's title once, then the draft, then `Is this what you meant? [a]ccept, [r]ewrite, [d]elete, [s]kip:`. A rewrite reads the next line, and an empty line counts as a skip.
@@ -2398,7 +2398,7 @@ In `cairn plan`, after IDs are assigned and before the spec step, `ask-statement
 
 Some runs ask nothing and leave every draft as it is: `--yes`, `--dry-run` (which also writes the drafts nowhere but memory) and a stdin that is not a terminal. `--spec` still asks.
 
-At the end of the run, when any draft is left in the PRD, `cairn plan` prints `Warning: planned against <n> draft statement(s). Confirm them in .cairn/prd.md, or run cairn plan again to be asked.` A confirmed statement is never asked about and never rewritten.
+At the end of the run, when any draft is left in the PRD, `prd plan` prints `Warning: planned against <n> draft statement(s). Confirm them in .cairn/prd.md, or run prd plan again to be asked.` A confirmed statement is never asked about and never rewritten.
 
 Tests, with the scripted `Planner` and scripted stdin, in a temporary repository:
 
@@ -2462,7 +2462,7 @@ A statement is part of its section's body, so editing a confirmed statement chan
 Tests:
 
 - Properties: every statement a task carries has an owner among its `prdSections`, and every `provedBy` test sits in one of its spec sections.
-- Lint fires `draft-statement` on a draft. It fires `unproved-statement` on an untagged statement with no test and not on a human-tagged one. It fires `task-without-statement`. All three are warnings, so `cairn lint` exits 0. Proves prd.done-when.tracing#v3, on lint.
+- Lint fires `draft-statement` on a draft. It fires `unproved-statement` on an untagged statement with no test and not on a human-tagged one. It fires `task-without-statement`. All three are warnings, so `prd lint` exits 0. Proves prd.done-when.tracing#v3, on lint.
 
 #### Statements in briefs and reviews {#spec.planning.done-when.statements-in-briefs-and-reviews}
 
@@ -2470,7 +2470,7 @@ Tests:
 - Files: `packages/contract/src/js.ts`, `packages/cli/src/commands/status.ts`, `packages/cli/src/commands/approve.ts`, `apps/viewer/src/view/detailView.ts`, `packages/contract/test/js.test.ts`, `apps/viewer/test/statements.scene.test.ts`
 - Depends on: `spec.planning.done-when.tracing-statements`, `spec.contract.javascript-entry`, `spec.status.cairn-status-and-cairn-approve`, `spec.viewer.detail-panel`
 
-`formatStatements(task, trace, { order })` in `@cairn/contract/js` returns a markdown block:
+`formatStatements(task, trace, { order })` in `@prddd/contract/js` returns a markdown block:
 
 ```text
 Done when:
@@ -2482,8 +2482,8 @@ Done when:
 With `order: "document"`, the statements come in document order. With `order: "review"`, the ones tagged for a person come first.
 
 - The orchestrator puts `formatStatements(task, trace, { order: "document" })` at the top of each agent's brief. This adds to step 4 of `spec.orchestrator-adapter`.
-- `cairn status --task <id>` prints the task's line, then the same block.
-- `cairn approve <id>` prints the block with `order: "review"`, as a checklist with `[ ]` boxes, before it appends the approval. Approval stays one act; it does not ask about each line. A statement tagged for a person counts as settled once the task carries a human approval event.
+- `prd status --task <id>` prints the task's line, then the same block.
+- `prd approve <id>` prints the block with `order: "review"`, as a checklist with `[ ]` boxes, before it appends the approval. Approval stays one act; it does not ask about each line. A statement tagged for a person counts as settled once the task carries a human approval event.
 - The viewer's task detail has a "Done when" block after its heading block. Drafts carry a `Draft` tag. While the task is `blocked_on_human`, the block is a checklist with the human-tagged statements first. After approval, those statements show as settled.
 
 Tests:
@@ -2604,7 +2604,7 @@ Tests:
 - Files: `packages/core/src/part.ts`, `packages/core/src/replan.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/ask-statements.ts`, `packages/cli/src/planner.ts`, `packages/cli/prompts/`, `packages/core/test/part.test.ts`, `packages/cli/test/plan-part.test.ts`
 - Depends on: `spec.planning.cairn-plan`, `spec.planning.again`, `spec.planning.dry-run`, `spec.planning.done-when.asking-the-person`, `spec.sections.list-items`, `spec.sections.item-coverage`, `spec.judging.checkpoints`, `spec.lint`
 
-`cairn plan <id>...` plans one part of the PRD. Each ID is a PRD heading or list item ID, the same text the viewer copies (see `spec.viewer.reader`, `spec.viewer.list-items`). With no ID, `cairn plan` behaves as `spec.planning.cairn-plan` describes. The command takes zero or more positional arguments through `effect/cli`. Repeated IDs are dropped, and the order they are given in does not matter.
+`prd plan <id>...` plans one part of the PRD. Each ID is a PRD heading or list item ID, the same text the viewer copies (see `spec.viewer.reader`, `spec.viewer.list-items`). With no ID, `prd plan` behaves as `spec.planning.cairn-plan` describes. The command takes zero or more positional arguments through `effect/cli`. Repeated IDs are dropped, and the order they are given in does not matter.
 
 The part. `partOf(prd, sections, items, ids)` in `part.ts` is pure. It returns either a `Part` or the IDs it could not find:
 
@@ -2621,12 +2621,12 @@ UnknownPartIds = { unknown: Array<{ id: string; reason: "no-such-id" | "spec-id"
 Refusal. The IDs are checked against `prd.md` with missing IDs assigned in memory, so an item whose `{#}` is filled in this run can be named. When any ID is unknown, the command writes nothing, not even IDs, exits 1 and prints one line per ID:
 
 - `Unknown PRD ID prd.deep-link: no heading or list item in .cairn/prd.md has it.`
-- `spec.viewer.reader is a spec section. cairn plan <id> takes PRD headings and list items.`
+- `spec.viewer.reader is a spec section. prd plan <id> takes PRD headings and list items.`
 - `prd.cli.lint#v1 is a done-when statement. Name its section, prd.cli.lint.`
 
 The check runs before `assignSectionIds`, `assignItemIds` and the done-when drafts touch `prd.md`. A test checks that every file in `.cairn/` is left byte for byte as it was. `--respec` with an ID is refused the same way, with `--respec plans the whole spec from nothing and takes no IDs.`
 
-Scope. `replanOf` still computes its fields over the whole plan. `scopeOf(replan, part, index, manifest)` in `replan.ts` is pure and narrows what `cairn plan` acts on:
+Scope. `replanOf` still computes its fields over the whole plan. `scopeOf(replan, part, index, manifest)` in `replan.ts` is pure and narrows what `prd plan` acts on:
 
 | Field                         | In a part run                                                                                                                                                                                                                                                          |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2643,13 +2643,13 @@ What the planner reads and writes. `Planner.sections` and `Planner.tasks` still 
 - A new or rewritten spec section's `Implements`, `Defers` and `Context` may name only IDs in `part.ids`. Putting an outside section in `Context` or `Defers` would cover it, and the PRD forbids deferring work to make a run smaller.
 - A draft's `prdSections` may name only IDs in `part.ids`, and its `specSections` only sections in the scope.
 
-The `sections` prompt gains one rule for part runs. When the part needs something outside it that is not planned yet, the section says so in its prose with a line that starts `Assumes:`, naming the outside PRD section in backticks, for example ``Assumes: `prd.deep-links.targets` gives every target a link; not planned yet.`` It does not plan that section or add it to a key. A later `cairn plan prd.deep-links` plans it on its own run.
+The `sections` prompt gains one rule for part runs. When the part needs something outside it that is not planned yet, the section says so in its prose with a line that starts `Assumes:`, naming the outside PRD section in backticks, for example ``Assumes: `prd.deep-links.targets` gives every target a link; not planned yet.`` It does not plan that section or add it to a key. A later `prd plan prd.deep-links` plans it on its own run.
 
 Done-when statements. The targets for new drafts are the part's sections and items that have no statement. The questions cover only drafts whose owner is in `part.ids`. A draft outside the part, whether left from an earlier run or written by hand, is not asked about and is not changed. The closing warning counts only the part's drafts: `Warning: planned against <n> draft statement(s) in this part.`
 
 Judging. The sections and task checkpoints already run only on what the run writes. In the fourth checkpoint, `built` is asked only of the part's PRD sections, so it does not flag the parts left for later. When the part is a list item, `built` is asked of the heading it sits under, so a sibling item left for later can be flagged; the report says which section it was asked of. `ordered` is asked of the run's new tasks and sees every task, and `oneFeature` sees the whole stack, as before.
 
-Lint and the write. `lint` runs over the whole plan, and `cairn lint` is not changed. It still reports every PRD section and item that nothing covers. Before a part run's manifest write, findings are sorted into two groups:
+Lint and the write. `lint` runs over the whole plan, and `prd lint` is not changed. It still reports every PRD section and item that nothing covers. Before a part run's manifest write, findings are sorted into two groups:
 
 - Blocking: every error except `unmapped-section` and `unmapped-item` on an ID outside `part.ids`. Any blocking error refuses the write, as step 10 of `spec.planning.cairn-plan` does.
 - Not planned yet: the unmapped findings outside the part. They are printed after the stack under that heading, one `file:line rule message` line each, and the write goes ahead.
@@ -2669,10 +2669,10 @@ Tests, in `part.test.ts`:
 
 Tests, in `plan-part.test.ts`, with the scripted `Planner` and `Judge` in a temporary repository whose PRD has two features, `prd.a` and `prd.b`:
 
-- `cairn plan prd.b --yes` writes spec sections that implement only `prd.b` and its subsections, and tasks that name only those sections. It writes the manifest. `cairn lint` then reports `prd.a` as `unmapped-section`.
-- A later `cairn plan prd.a --yes` adds tasks after the existing ones. Those tasks may depend on `prd.b`'s tasks, and every task already in the manifest stays equal, field for field.
+- `prd plan prd.b --yes` writes spec sections that implement only `prd.b` and its subsections, and tasks that name only those sections. It writes the manifest. `prd lint` then reports `prd.a` as `unmapped-section`.
+- A later `prd plan prd.a --yes` adds tasks after the existing ones. Those tasks may depend on `prd.b`'s tasks, and every task already in the manifest stays equal, field for field.
 - A scripted section with `Context: prd.a` in a `prd.b` run is sent back once, then fails with a `PlannerError` and writes nothing.
-- `cairn plan prd.nope` exits 1 naming `prd.nope`, and leaves `.cairn/` byte for byte unchanged. So does `cairn plan spec.x`.
+- `prd plan prd.nope` exits 1 naming `prd.nope`, and leaves `.cairn/` byte for byte unchanged. So does `prd plan spec.x`.
 - A draft statement under `prd.a` is not asked about in a `prd.b` run.
 - A stale section outside the part is still reported.
 
@@ -2681,7 +2681,7 @@ Tests, in `plan-part.test.ts`, with the scripted `Planner` and `Judge` in a temp
 - Implements: `prd.planning.telemetry`
 - Depends on: `spec.planning.planner-service`, `spec.models`, `spec.planning.cairn-plan`
 
-Every `cairn plan` run, a dry run included, records what each model call cost in time, tokens and money, and how long the person took at each question. Four pieces build it: the CLI model reports what a call used, a `RunLog` service writes the run's folder, the run records judge calls and the person's waits and prints a breakdown, and its spans go to an OpenTelemetry endpoint when one is set. The records live in `packages/cli`; nothing in `contract` or `core` changes, because no other package reads them.
+Every `prd plan` run, a dry run included, records what each model call cost in time, tokens and money, and how long the person took at each question. Four pieces build it: the CLI model reports what a call used, a `RunLog` service writes the run's folder, the run records judge calls and the person's waits and prints a breakdown, and its spans go to an OpenTelemetry endpoint when one is set. The records live in `packages/cli`; nothing in `contract` or `core` changes, because no other package reads them.
 
 #### Usage from the agent CLI {#spec.planning.telemetry.cli-usage}
 
@@ -2719,7 +2719,7 @@ Tests, with the stub CLIs: a claude stub that prints the 2.1.332 envelope gives 
 | `wait`  | `question`, `startedAt`, `seconds` (see `spec.planning.telemetry.breakdown`)                                                                                                                                                                                                                       |
 | `end`   | `at`, `seconds`, `outcome` (`ok`, `failed` or `interrupted`), and the error's message when it failed                                                                                                                                                                                               |
 
-- `Planner`'s `timed` records a `call` entry for each model call and saves its prompt and reply. It reads the counts from `response.usage` and the timings and cost from the `cairn` finish metadata. An API provider's response has usage but no `cairn` metadata, so its cost and timings are unknown. `model` is `modelNameFor(config, call)` and `effort` is `effortFor(config, call)`; `seconds` is the wall time Cairn measured. The log line `timed` writes gains the token counts and the cost.
+- `Planner`'s `timed` records a `call` entry for each model call and saves its prompt and reply. It reads the counts from `response.usage` and the timings and cost from the `cairn` finish metadata. An API provider's response has usage but no `cairn` metadata, so its cost and timings are unknown. `model` is `modelNameFor(config, call)` and `effort` is `effortFor(config, call)`; `seconds` is the wall time prddd measured. The log line `timed` writes gains the token counts and the cost.
 - `outcome` is `ok`, `failed` for a call that did not answer, or `refused` for a reply that did not decode and was sent back. The turn that follows it is its own entry with `attempt` 2.
 - `target` is the section ID of an `index` call and is left out for the other planner calls. `reason` is the `index` call's: `new` for a section with no entry in `spec.json`, `edited` for one in `changed`, `written` for one in `written`. `IndexTarget` gains the reason, which `specIndexOf` fills.
 - `plan.ts` runs each step inside `RunLog.step(name)`, which records a `step` entry with the step's wall time when it ends. `planCommand` records `start` first and `end` on exit, through `Effect.onExit`, so a run that fails or is interrupted still ends its file.
@@ -2733,9 +2733,9 @@ Tests: a property that every `RunEntry` decodes from the JSON line it encodes to
 - Depends on: `spec.planning.telemetry.run-folder`
 
 - `reply` in `plan.ts` times the read of the person's answer and records a `wait` entry with the question's first line. `--yes` asks nothing and records none.
-- `Judge`'s `retried` records a `call` entry for each `DecisionModel` request: `call` `judge`, the target's name or the input's label as `target`, the wall seconds, the `outcome`, and `attempt` counting its rate-limit retries. The gateway reports no tokens or cost to Cairn, so those are unknown.
+- `Judge`'s `retried` records a `call` entry for each `DecisionModel` request: `call` `judge`, the target's name or the input's label as `target`, the wall seconds, the `outcome`, and `attempt` counting its rate-limit retries. The gateway reports no tokens or cost to prddd, so those are unknown.
 - `breakdownOf(entries)` in `print-run.ts` is a pure function that returns one row per step, in the order the steps ran, then a `waiting` row and a `total` row. A row has `calls`, `wall` (the step's seconds), `model` (the time covered by at least one of its calls, so concurrent index calls are not counted twice), `local` (the wall time covered by none of its calls and no wait), the summed token counts and the summed cost. A sum with an unknown in it is partial, and the row says how many calls were unknown. `total` is the `end` entry's seconds.
-- `cairn plan` prints the breakdown as a table to stderr when the run ends, ok or not, followed by the run folder's path. A dry run prints it after its totals line.
+- `prd plan` prints the breakdown as a table to stderr when the run ends, ok or not, followed by the run folder's path. A dry run prints it after its totals line.
 
 Tests: properties of `breakdownOf` over generated entries: `model` and `local` never exceed `wall`; a step's calls are counted once each; a cost sum is partial exactly when one of its calls has no `costUsd`. With the scripted terminal, a run that answers both questions records two `wait` entries, and its breakdown shows them on the `waiting` row and in no step's `model`. A scripted judge's requests are recorded as `judge` calls with their targets, and a rate-limit retry as `attempt` 2.
 
@@ -2760,24 +2760,24 @@ Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: ea
 
 `lint(prd, spec, manifest, config)` is pure and returns a list of `Finding`, each `{ rule, severity, file, line, message }`. The command prints `file:line rule message` and exits 1 on any error.
 
-| Rule                | Severity | Fires when                                                                                                                 |
-| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `unknown-section`   | error    | A task or spec key names an ID that no heading has, including a deleted heading                                            |
-| `unmapped-section`  | error    | A PRD section is not covered (see `spec.format`)                                                                           |
-| `missing-id`        | error    | A heading has no ID. The message says to run `cairn ids`                                                                   |
-| `duplicate-id`      | error    | Two headings share an ID                                                                                                   |
-| `wrong-prefix`      | error    | A `spec.` ID in `prd.md`, or the reverse                                                                                   |
-| `bad-parent`        | error    | A parent or dependency that is not in the manifest, or a cycle                                                             |
-| `parent-mismatch`   | error    | `parent` differs from what `parentOf` computes from `dependsOn`                                                            |
-| `worktree-clash`    | error    | Two tasks share a `worktree` and neither depends on the other                                                              |
-| `gate-mismatch`     | error    | `humanGate` differs from what plan-time detection computes                                                                 |
-| `no-commits-landed` | warning  | A task is `landed` with no commits                                                                                         |
-| `index-drift`       | warning  | A derived field in `spec.json` differs from `spec.md` or `manifest.json`; the message names the section and field          |
-| `bad-diagram`       | error    | A Mermaid block in `prd.md` or `spec.md` does not draw; the message carries the parser's error                             |
-| `diagram-drift`     | error    | The text between the stack diagram's markers differs from `stackDiagramOf(manifest)`. The message says to run `cairn plan` |
-| `unclosed-fence`    | error    | A code fence in `prd.md` or `spec.md` is never closed. The finding is at the line that opened it                           |
-| `stale-section`     | warning  | A spec section implements a PRD section that changed after the spec section was written (see `spec.planning.again`)        |
-| `stale-task`        | warning  | A task builds a spec section that is stale or was edited after the task was planned                                        |
+| Rule                | Severity | Fires when                                                                                                               |
+| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `unknown-section`   | error    | A task or spec key names an ID that no heading has, including a deleted heading                                          |
+| `unmapped-section`  | error    | A PRD section is not covered (see `spec.format`)                                                                         |
+| `missing-id`        | error    | A heading has no ID. The message says to run `prd ids`                                                                   |
+| `duplicate-id`      | error    | Two headings share an ID                                                                                                 |
+| `wrong-prefix`      | error    | A `spec.` ID in `prd.md`, or the reverse                                                                                 |
+| `bad-parent`        | error    | A parent or dependency that is not in the manifest, or a cycle                                                           |
+| `parent-mismatch`   | error    | `parent` differs from what `parentOf` computes from `dependsOn`                                                          |
+| `worktree-clash`    | error    | Two tasks share a `worktree` and neither depends on the other                                                            |
+| `gate-mismatch`     | error    | `humanGate` differs from what plan-time detection computes                                                               |
+| `no-commits-landed` | warning  | A task is `landed` with no commits                                                                                       |
+| `index-drift`       | warning  | A derived field in `spec.json` differs from `spec.md` or `manifest.json`; the message names the section and field        |
+| `bad-diagram`       | error    | A Mermaid block in `prd.md` or `spec.md` does not draw; the message carries the parser's error                           |
+| `diagram-drift`     | error    | The text between the stack diagram's markers differs from `stackDiagramOf(manifest)`. The message says to run `prd plan` |
+| `unclosed-fence`    | error    | A code fence in `prd.md` or `spec.md` is never closed. The finding is at the line that opened it                         |
+| `stale-section`     | warning  | A spec section implements a PRD section that changed after the spec section was written (see `spec.planning.again`)      |
+| `stale-task`        | warning  | A task builds a spec section that is stale or was edited after the task was planned                                      |
 
 `drawsOf(mermaid)` in `diagrams.ts` returns the parser's error or nothing. It parses with `pele`, the library the viewer draws with, so a block that passes lint draws in the viewer. Read `pele`'s `core` and `detect` declarations for a parse that needs no DOM; lint runs in Node. `diagram-drift` does not fire on a spec with no markers and no manifest.
 
@@ -2834,7 +2834,7 @@ An answer's `confidence` is never read: it says how concentrated the answer is, 
 
 - An unanswered decision (refused, missing or invalid) is `unsure`, with the reason in the message.
 
-`model` and `reasoning` choose rather than judge. `routeOf(answers, draft, thresholds)` returns the model and reasoning to use, each with `source: "judge" | "planner"`. An answer whose label has a probability at or above `judge.minProbability` gives Jev's label and `pass`; a lower one keeps the planner's value and gives `unsure`. In `cairn judge`, which changes nothing, a confident answer that differs from the manifest is a `flag`.
+`model` and `reasoning` choose rather than judge. `routeOf(answers, draft, thresholds)` returns the model and reasoning to use, each with `source: "judge" | "planner"`. An answer whose label has a probability at or above `judge.minProbability` gives Jev's label and `pass`; a lower one keeps the planner's value and gives `unsure`. In `prd judge`, which changes nothing, a confident answer that differs from the manifest is a `flag`.
 
 Properties: raising a probability never turns `pass` into `flag`; lowering a label's probability never turns `unsure` into `pass`; an unanswered decision is never `pass`; `routeOf` never returns a model that is not in `judge.models`.
 
@@ -2860,28 +2860,28 @@ Properties: raising a probability never turns `pass` into `flag`; lowering a lab
 2. Task size. A draft whose `size` is confidently `too_large` goes to `Planner.splitTask`, and the new drafts are judged again. `too_small`, `matches`, `inScope` and `category` are reported.
 3. Routing. Each draft's `model` and `reasoning` answers go through `routeOf`. A confident answer replaces the planner's value; otherwise the planner's value stays and the judgment is `unsure`.
 
-The fourth checkpoint runs in `cairn plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, `oneFeature` for the stack, and `separable` for each file that `hotspotsOf` finds (see `spec.planning.conflict-ordering`). It only reports.
+The fourth checkpoint runs in `prd plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, `oneFeature` for the stack, and `separable` for each file that `hotspotsOf` finds (see `spec.planning.conflict-ordering`). It only reports.
 
 Bounds:
 
 - Steps 1 and 2 run at most `judge.maxRounds` rounds each. Anything still too large after the last round is reported as `flag`.
 - A split has to cover what it replaces: the replacement sections keep the original's `Implements`, and the new drafts together keep the original's spec sections and files. A split that drops one is discarded, the original is kept, and the judgment says why.
-- Every change is a judgment with `action: "split"` or `action: "routed"`. `cairn plan` prints them before the stack, for example `split  draft "Add the trace store" into 2 tasks (size too_large, 0.83)` and `routed t12 sonnet to haiku (0.91)`.
+- Every change is a judgment with `action: "split"` or `action: "routed"`. `prd plan` prints them before the stack, for example `split  draft "Add the trace store" into 2 tasks (size too_large, 0.83)` and `routed t12 sonnet to haiku (0.91)`.
 - Without `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv`, `refine` returns its input unchanged with no judgments.
 
 Tests use the scripted `Judge` and `Planner` layers: one `too_large` answer causes one split; a split that drops a spec section is discarded; rounds stop at `judge.maxRounds` even when every answer is `too_large`; a `model` answer whose label's probability is below `judge.minProbability` leaves the planner's model.
 
-### `cairn judge` {#spec.judging.cairn-judge}
+### `prd judge` {#spec.judging.cairn-judge}
 
 - Implements: `prd.cli.judge`
 - Files: `packages/cli/src/commands/judge.ts`
 - Depends on: `spec.judging.judge-service`, `spec.contract.judgments`
 
-`cairn judge` judges the current `spec.md` and `manifest.json`, writes `.cairn/judgments.json`, and prints one line per `flag` or `unsure`: `file:line judge:<question> <verdict> <message>`, with the probability, or the label and its probability. Task lines point at the task's first spec section, and PRD section lines at the section's heading in `prd.md`.
+`prd judge` judges the current `spec.md` and `manifest.json`, writes `.cairn/judgments.json`, and prints one line per `flag` or `unsure`: `file:line judge:<question> <verdict> <message>`, with the probability, or the label and its probability. Task lines point at the task's first spec section, and PRD section lines at the section's heading in `prd.md`.
 
 - `--fresh` ignores previous judgments and asks again.
 - `--strict` exits 1 on any `flag`. Without it the command exits 0 unless it fails.
-- It never writes `manifest.json`, `spec.md`, `spec.json` or `prd.md`. To act on a flag, edit the spec or re-run additive `cairn plan`, which preserves existing tasks and reports stale work. Only `cairn plan --respec`, which replaces the plan, requires every task to be `pending`.
+- It never writes `manifest.json`, `spec.md`, `spec.json` or `prd.md`. To act on a flag, edit the spec or re-run additive `prd plan`, which preserves existing tasks and reports stale work. Only `prd plan --respec`, which replaces the plan, requires every task to be `pending`.
 
 ### Asking during planning {#spec.judging.asking-during-planning}
 
@@ -3049,7 +3049,7 @@ Tests run against recorded response fixtures and a stub `HttpClient`:
 - Files: `packages/cli/src/evaluate.ts`, `packages/cli/src/commands/judge.ts`, `packages/cli/src/migrations/`, `packages/contract/src/config.ts`, `packages/cli/test/evaluate.test.ts`
 - Depends on: `spec.judging.openai-decisions`, `spec.judging.cairn-judge`, `spec.sessions.trace-store`
 
-`cairn judge --compare --tasks <ids>` asks both providers the task questions for the given tasks. It uses the same `inputsOf` evidence, the same catalog and the same policy, and sets the answers beside the manifest's existing assignments. A person picks the 20 to 30 tasks: mechanical edits, ordinary features and sensitive logic. Picking them is judgment, so the command does not choose.
+`prd judge --compare --tasks <ids>` asks both providers the task questions for the given tasks. It uses the same `inputsOf` evidence, the same catalog and the same policy, and sets the answers beside the manifest's existing assignments. A person picks the 20 to 30 tasks: mechanical edits, ordinary features and sensitive logic. Picking them is judgment, so the command does not choose.
 
 - It writes nothing in `.cairn/` except rows in `cairn.db`. The manifest and `judgments.json` are left as they are.
 - Each request is a row in a new migration's table `evaluations`, with: run ID, provider, pinned model version, target, input hash, input, typed answers, the manifest's assignment, latency in ms, reported tokens, cost, and whether the estimate or a report gave the cost.
@@ -3068,7 +3068,7 @@ judge.evaluation: { budgetUsd: number; maxRequests: number } // defaults: 5, 60
 
 Adding this command runs nothing. A person runs it.
 
-Automatic routing for a provider is turned on only by a person editing config. They do that after running a few recommended assignments through the orchestrator and comparing them in `cairn stats` on completion, review and repair, time and total cost (see `spec.status.cairn-stats`). Agreement with the old assignments is not enough on its own.
+Automatic routing for a provider is turned on only by a person editing config. They do that after running a few recommended assignments through the orchestrator and comparing them in `prd stats` on completion, review and repair, time and total cost (see `spec.status.cairn-stats`). Agreement with the old assignments is not enough on its own.
 
 Tests, with scripted decision layers and stub prices:
 
@@ -3105,12 +3105,12 @@ judge.openai.route: "gateway" | "direct" // required
 - `billing`:
   - `provider-key` sends the provider key in the provider's own header, so the provider account is billed and its credits apply. For OpenAI, the key has to belong to the project and organization that hold the credits; the docs page says so.
   - `byok` sends no provider key, and the gateway uses the [stored key](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/).
-  - `unified` sends no provider key and is billed to the Cloudflare balance through [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/). Cairn prints that this does not use OpenAI credits.
+  - `unified` sends no provider key and is billed to the Cloudflare balance through [Unified Billing](https://developers.cloudflare.com/ai-gateway/features/unified-billing/). prddd prints that this does not use OpenAI credits.
   - A refusal under one billing mode is reported and never retried under another.
 - `logging` is required whenever a gateway route is used, because requests carry repository content. Each request sends the per-request logging header Cloudflare documents for that value. Read Cloudflare's docs for the header's name before writing it. Retention is set in the gateway itself, and the docs page says so.
 - The route reported on each attempt is `gateway` or `unified` (see `spec.contract.attempts`).
 - The request body names the configured model unchanged, so the gateway serves the model that was selected.
-- TypeSafe's Jev can go through the gateway with `judge.baseUrl` and `judge.gatewayTokenEnv`, with the key stored in the gateway (byok) or sent from `TYPESAFE_API_KEY`. `cairn plan` prints `judge: typesafe jev-1.14.0, gateway` when `judge.gatewayTokenEnv` is set and `judge: typesafe jev-1.14.0, direct` otherwise, so the route is never implied.
+- TypeSafe's Jev can go through the gateway with `judge.baseUrl` and `judge.gatewayTokenEnv`, with the key stored in the gateway (byok) or sent from `TYPESAFE_API_KEY`. `prd plan` prints `judge: typesafe jev-1.14.0, gateway` when `judge.gatewayTokenEnv` is set and `judge: typesafe jev-1.14.0, direct` otherwise, so the route is never implied.
 - Secrets: the gateway token and provider keys are read with `Config.Redacted`, added to the `Redactor`'s secret set, and never written to config, logs or `cairn.db`.
 
 OpenAI Decisions through the gateway. A `404`, or a response that does not decode as a Decisions answer, is a `JudgeError`: `The gateway did not serve the Decisions endpoint. Set judge.openai.route to "direct" to call OpenAI directly.` The gateway route for this judge is printed as `experimental` until a person has checked a real response through their gateway. The test fixture recorded from that check is then committed. The docs list the route as supported only once that fixture exists.
@@ -3229,15 +3229,15 @@ A section's status comes from the tasks linked to it or to any section under it.
 
 `SectionStatus` goes in the contract next to `TaskStatus`.
 
-### `cairn status` and `cairn approve` {#spec.status.cairn-status-and-cairn-approve}
+### `prd status` and `prd approve` {#spec.status.cairn-status-and-cairn-approve}
 
 - Implements: `prd.cli`, `prd.human-gates`, `prd.cli.status`
 - Files: `packages/cli/src/commands/status.ts`, `packages/cli/src/commands/approve.ts`, `packages/cli/src/git.ts`
 - Depends on: `spec.status.derivation`
 
-`cairn status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both refresh the manifest snapshot when it changed.
+`prd status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both refresh the manifest snapshot when it changed.
 
-`cairn approve <taskId>` appends `{ status: "done", actor: "human:<git user.name>" }` and prints the new status. It refuses a task that is not `blocked_on_human`. The PRD has no way to approve a gate; this is it.
+`prd approve <taskId>` appends `{ status: "done", actor: "human:<git user.name>" }` and prints the new status. It refuses a task that is not `blocked_on_human`. The PRD has no way to approve a gate; this is it.
 
 `Git.log` reads each task branch with `git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session)` and `git show --name-only` for changed files. Its in-memory layer replaces the stand-in `Git` in `packages/core/test/derive.model.test.ts`.
 
@@ -3280,7 +3280,7 @@ After a failed attempt, a task that has reached its attempt limit, or whose know
 
 `taskCostOf(task)` sums the cost of every attempt and of every usage event (review and conflict resolution sessions) on the task. It also returns how many of those had unknown cost.
 
-Raw reports. `cairn session put --usage <file>` stores the provider's or the gateway's usage report, as it came and redacted, in a new table `usage_reports(session_id primary key, report text, stored_at)`. A new migration adds it. The normalised numbers on the events sit beside it, and the report is never reinterpreted.
+Raw reports. `prd session put --usage <file>` stores the provider's or the gateway's usage report, as it came and redacted, in a new table `usage_reports(session_id primary key, report text, stored_at)`. A new migration adds it. The normalised numbers on the events sit beside it, and the report is never reinterpreted.
 
 Tests:
 
@@ -3330,13 +3330,13 @@ Tests:
 - Gate time is subtracted.
 - The PRD's table of three models gives costs per verified task of $0.50, $0.35 and $0.86, using its rounded figures.
 
-### `cairn stats` {#spec.status.cairn-stats}
+### `prd stats` {#spec.status.cairn-stats}
 
 - Implements: `prd.outcomes.reporting`, `prd.cli.stats`
 - Files: `packages/cli/src/commands/stats.ts`, `packages/cli/src/main.ts`, `packages/cli/test/stats.test.ts`
 - Depends on: `spec.status.outcome-metrics`, `spec.judging.routing-from-history`, `spec.status.cairn-status-and-cairn-approve`
 
-`cairn stats` derives attempts from `events.jsonl` and prints the metrics for this repo. It prints one table per category, with one row per model, reasoning level and harness:
+`prd stats` derives attempts from `events.jsonl` and prints the metrics for this repo. It prints one table per category, with one row per model, reasoning level and harness:
 
 ```text
 feature
@@ -3445,19 +3445,19 @@ Tests:
 - Files: `packages/core/src/lint.ts`, `packages/core/src/derive.ts`, `packages/core/src/stacks.ts`, `packages/contract/src/trace.ts`, `packages/cli/src/api.ts`, `packages/cli/src/commands/status.ts`, `apps/viewer/src/reader.ts`, `packages/core/test/index-answers.test.ts`
 - Depends on: `spec.status.relation-index`, `spec.lint`, `spec.status.cairn-status-and-cairn-approve`, `spec.planning.stack-diagram`
 
-Every part of Cairn that asks what a task needs, or what it waits on, asks the index.
+Every part of prddd that asks what a task needs, or what it waits on, asks the index.
 
 - Lint. New error `need-cycle`, with one finding per entry of `cycles`: `t71, t72, t73 need each other in a cycle`. `bad-parent` keeps unknown references and drops cycles. `unknown-section` and `bad-parent` read the index's `dangling` relations.
 - Trace. `TraceTask` gains `canStart: boolean`, `waitsOn: Array<TaskId>` and `waitedOnBy: Array<TaskId>`, from the index over derived statuses. The existing `waiting` flag stays.
-- `cairn status` prints `can start` for a task that can start, and `waits on t94, t95` for one that cannot. `--json` carries the trace's fields, and the orchestrator chooses what to start from them (see `spec.orchestrator-adapter`).
+- `prd status` prints `can start` for a task that can start, and `waits on t94, t95` for one that cannot. `--json` carries the trace's fields, and the orchestrator chooses what to start from them (see `spec.orchestrator-adapter`).
 - Stack layout. `stacksOf` reads what a stack waits on from `index.out(task, "needs")` and its cycles from `index.cycles`. It no longer reads `dependsOn` itself.
-- Viewer. The reader builds the index from the trace with `indexOf({ trace })`, through `@cairn/core`, which the viewer already imports for stack grouping. It uses that index for everything the trace does not carry: section links, and what a task needs or is needed by, directly or not.
+- Viewer. The reader builds the index from the trace with `indexOf({ trace })`, through `@prddd/core`, which the viewer already imports for stack grouping. It uses that index for everything the trace does not carry: section links, and what a task needs or is needed by, directly or not.
 
 Tests:
 
-- Property over generated manifests: the `waitsOn` in `cairn status --json`, the `waitsOn` the viewer's detail panel derives, and `index.waitsOn` are equal for every task. Lint's `need-cycle` findings equal `index.cycles`. This is the acceptance criterion.
-- Making t71 depend on t73 in this repo's manifest fails `cairn lint`, with an error that names t71, t72 and t73. Proves prd.relations.index#v1.
-- After the only unfinished dependency of a task is marked done, `cairn status` shows the task as able to start at the next read. Proves prd.relations.index#v2.
+- Property over generated manifests: the `waitsOn` in `prd status --json`, the `waitsOn` the viewer's detail panel derives, and `index.waitsOn` are equal for every task. Lint's `need-cycle` findings equal `index.cycles`. This is the acceptance criterion.
+- Making t71 depend on t73 in this repo's manifest fails `prd lint`, with an error that names t71, t72 and t73. Proves prd.relations.index#v1.
+- After the only unfinished dependency of a task is marked done, `prd status` shows the task as able to start at the next read. Proves prd.relations.index#v2.
 
 ### Conflict record {#spec.status.conflict-record}
 
@@ -3482,7 +3482,7 @@ Every restack the orchestrator runs is a conflict event with `action: "restack"`
 }
 ```
 
-`cairn status` ends with `conflicts: 4 of 9 high-scoring restacks conflicted; 1 of 40 low-scoring did`, once any restack is recorded.
+`prd status` ends with `conflicts: 4 of 9 high-scoring restacks conflicted; 1 of 40 low-scoring did`, once any restack is recorded.
 
 Tests:
 
@@ -3541,15 +3541,15 @@ Each match becomes `[REDACTED:<kind>]`. The result carries a count per kind, sto
 
 Redaction is a mutation-testing target, as is gate detection and derivation.
 
-### `cairn session` {#spec.sessions.cairn-session}
+### `prd session` {#spec.sessions.cairn-session}
 
 - Implements: `prd.orchestrator-contract`
 - Files: `packages/cli/src/commands/session.ts`
 - Depends on: `spec.sessions.trace-store`, `spec.sessions.redaction`
 
-- `cairn session put --task t1 [--id s_x] < log.jsonl` redacts, stores and prints the session ID, generating one if none is given.
+- `prd session put --task t1 [--id s_x] < log.jsonl` redacts, stores and prints the session ID, generating one if none is given.
 
-Redaction lives in Cairn, not in each adapter, so there is one implementation to get right and to test.
+Redaction lives in prddd, not in each adapter, so there is one implementation to get right and to test.
 
 ### Reading a session {#spec.sessions.reading}
 
@@ -3557,7 +3557,7 @@ Redaction lives in Cairn, not in each adapter, so there is one implementation to
 - Files: `packages/core/src/session.ts`
 - Depends on: `spec.contract.session`
 
-`sessionOf(log, stored)` in core is pure. It takes the redacted JSONL and the stored row's ID, task, redaction counts and notes, and returns a `Session`. It reads Claude Code's log, decoding each line through a schema of only the fields it uses. Those schemas live in core, not the contract: the format is Claude Code's, not Cairn's.
+`sessionOf(log, stored)` in core is pure. It takes the redacted JSONL and the stored row's ID, task, redaction counts and notes, and returns a `Session`. It reads Claude Code's log, decoding each line through a schema of only the fields it uses. Those schemas live in core, not the contract: the format is Claude Code's, not prddd's.
 
 | Line                                                      | Read as                                                                           |
 | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -3595,7 +3595,7 @@ flowchart LR
   total --> trace["TraceTask.usage"]
 ```
 
-`cairn session put --task t1 --id s_x --format codex < rollout.jsonl` stores a Codex rollout the way it stores a Claude Code log: redacted, under the session ID. That explicit linking is the only way a Codex session enters `cairn.db`.
+`prd session put --task t1 --id s_x --format codex < rollout.jsonl` stores a Codex rollout the way it stores a Claude Code log: redacted, under the session ID. That explicit linking is the only way a Codex session enters `cairn.db`.
 
 `codexUsageOf(log)` is pure. Read a real rollout on the machine before writing it, and trim one into the fixture. Field names are checked against that fixture, not assumed.
 
@@ -3625,7 +3625,7 @@ alter table sessions add column purpose text;   -- attempt, review, conflict
 - Calls are inserted with `on conflict do nothing`, so importing a session twice changes nothing.
 - Usage is keyed by session, so linking two commits to one session counts it once.
 - `--parent <session>` links a subagent. A subagent's usage counts once, toward its parent's task.
-- `cairn session allocate s_x t1=0.6 t2=0.4` splits a shared session. Shares must lie in `(0, 1]` and sum to at most 1. Whatever is not allocated stays unassigned. A session with no allocation goes wholly to its `task_id`. A session that names no task and has no allocation is assigned to nothing.
+- `prd session allocate s_x t1=0.6 t2=0.4` splits a shared session. Shares must lie in `(0, 1]` and sum to at most 1. Whatever is not allocated stays unassigned. A session with no allocation goes wholly to its `task_id`. A session that names no task and has no allocation is assigned to nothing.
 
 `taskUsageOf(task, sessions, calls, allocations)` is pure. It takes each distinct session once (the task's own sessions, their subagents, and its review and conflict sessions) and weights it by its share.
 
@@ -3678,8 +3678,8 @@ Config:
 subscriptions: Array<{
   id: string; // "codex-pro"
   harness: string; // "codex"
-  exclusive: boolean; // the person uses this account for nothing but Cairn; defaults to false
-  fee?: { amount: number; currency: string; period: "month" | "year"; share: number }; // share: the part allocated to Cairn
+  exclusive: boolean; // the person uses this account for nothing but prddd; defaults to false
+  fee?: { amount: number; currency: string; period: "month" | "year"; share: number }; // share: the part allocated to prddd
 }>;
 ```
 
@@ -3695,7 +3695,7 @@ The allowance identity is `<subscription id>:<window>`, for each window the prov
 
 - Account use is each allowance's latest snapshot, giving used and remaining percent and the time it was observed. It is labelled `Account (all use)`.
 - A session's consumption is the change between its first and last snapshots in the same allowance and the same `resets_at`. A reset between them splits the change at the reset, and no part of it can be negative. A fall within one window is treated as a missing snapshot.
-- Consumption is attributable only when the subscription is `exclusive` and no other session in `cairn.db` using the same allowance overlaps it in time. Otherwise the session's share is `null`, and the account change is shown as context. Cairn cannot see other devices or products, so without `exclusive` no share is claimed. That rule is my choice.
+- Consumption is attributable only when the subscription is `exclusive` and no other session in `cairn.db` using the same allowance overlaps it in time. Otherwise the session's share is `null`, and the account change is shown as context. prddd cannot see other devices or products, so without `exclusive` no share is claimed. That rule is my choice.
 - The provider reports whole or rounded percents, so each share carries a note: `±1 point: Codex reports whole percents`.
 
 Allocation. `allocationOf(subscription, period, sessions)` is pure. When a fee is configured, the period's budget is `amount × share`. It is spread over the period's sessions on that subscription in proportion to their API-equivalent estimates.
@@ -3739,17 +3739,17 @@ Trace += { notes: Array<Note> }
 
 A new migration adds a `notes` table with those columns. Notes hang off the session ID when there is one, and never off the commit.
 
-The table is declared with `Model.Struct`, as the sessions table is (see `spec.refactors.variant-schemas`). `id` and `at` are `Model.GeneratedByApp`, so the note `cairn note add` hands the store has neither, and `Note` is the `json` variant.
+The table is declared with `Model.Struct`, as the sessions table is (see `spec.refactors.variant-schemas`). `id` and `at` are `Model.GeneratedByApp`, so the note `prd note add` hands the store has neither, and `Note` is the `json` variant.
 
-- `cairn note add --kind review --author agent:t2 [--session s_x] <link arguments>` stores a note. The body is read from stdin, or from `--body`. The anchor is built from the same arguments as `cairn link` by `stepsOfArgs`, and encoded with `LinkFromPath`. `task` is the link's task step, or else the session's task. It prints the note's ID and its link.
-- `cairn note resolve <id>` sets `resolved`.
+- `prd note add --kind review --author agent:t2 [--session s_x] <link arguments>` stores a note. The body is read from stdin, or from `--body`. The anchor is built from the same arguments as `prd link` by `stepsOfArgs`, and encoded with `LinkFromPath`. `task` is the link's task step, or else the session's task. It prints the note's ID and its link.
+- `prd note resolve <id>` sets `resolved`.
 - The server reads the notes into the trace. `Session.notes` becomes the notes whose `session` is that session.
 
-Review findings on a pull request are written by the orchestrator's second-model review, with `cairn note add --kind review` on the lines they are about. Running that review stays the orchestrator's job.
+Review findings on a pull request are written by the orchestrator's second-model review, with `prd note add --kind review` on the lines they are about. Running that review stays the orchestrator's job.
 
 Tests, in a temporary repository:
 
-- A review on a diff line stores the anchor `cairn link` would print.
+- A review on a diff line stores the anchor `prd link` would print.
 - An unknown task in the arguments exits 1.
 - `resolve` changes only the status.
 - The trace carries the note.
@@ -3760,7 +3760,7 @@ Tests, in a temporary repository:
 - Files: `packages/contract/src/note.ts`, `packages/cli/src/migrations/`, `packages/cli/src/trace-store.ts`, `packages/cli/src/commands/note.ts`, `packages/core/src/judging/questions.ts`, `packages/cli/test/note.test.ts`
 - Depends on: `spec.sessions.notes`, `spec.judging.asking-during-planning`
 
-`cairn note add` asks `noteQuestions` about the note it stores, when there is a judge: a `classify` `label` over `question` (asks something), `blocker` (says work cannot go on until something changes), `bug` (says the code does something wrong), `breaks_spec` (says the work does not do what its spec section asks) and `nit` (style, naming or wording), and a `probability` `actionable` (the note asks for a change). The input is the note's kind and body, and the title of what its anchor names.
+`prd note add` asks `noteQuestions` about the note it stores, when there is a judge: a `classify` `label` over `question` (asks something), `blocker` (says work cannot go on until something changes), `bug` (says the code does something wrong), `breaks_spec` (says the work does not do what its spec section asks) and `nit` (style, naming or wording), and a `probability` `actionable` (the note asks for a change). The input is the note's kind and body, and the title of what its anchor names.
 
 `Note` gains `label: { label: NoteLabel; probability: number } | null`. A new migration adds the column. The label is stored only when its probability is at or above `judge.minProbability` and `actionable` is not `no` for `blocker`, `bug` and `breaks_spec`; otherwise, or with no judge, it is `null`. A judge error is printed as a warning and the note is stored without a label: a note is never lost to the judge.
 
@@ -3773,14 +3773,14 @@ Tests, in a temporary repository with the scripted judge: a review that says the
 - Implements: `prd.orchestrator-contract`
 - Depends on: `spec.contract.javascript-entry`, `spec.sessions.cairn-session`, `spec.status.cairn-status-and-cairn-approve`
 
-What the existing orchestrator does per task, using only `@cairn/contract/js` and the CLI:
+What the existing orchestrator does per task, using only `@prddd/contract/js` and the CLI:
 
-1. Read the manifest with `parseManifest`. Take every task that is `pending` in `cairn status --json` whose dependencies are `done` or `landed`, and whose dependencies off its own chain are `landed`. Run them in parallel. How many run at once is the orchestrator's choice; the plan only guarantees that tasks running at once have different worktrees.
+1. Read the manifest with `parseManifest`. Take every task that is `pending` in `prd status --json` whose dependencies are `done` or `landed`, and whose dependencies off its own chain are `landed`. Run them in parallel. How many run at once is the orchestrator's choice; the plan only guarantees that tasks running at once have different worktrees.
 2. Work in the task's `worktree`: the repo's own checkout when it is `null`, otherwise `git worktree add ../<repo>-<worktree>` the first time it is used. There, `gt checkout` the parent branch, or `baseBranch` after `gt sync` when the task has no parent, so it starts from the latest `baseBranch`.
 3. `appendEvent` with `running`.
 4. Run the agent with a new session ID. Its first commit is `gt create <branch> -m <message>`, and later ones are `gt modify --commit -m <message>`. Each message ends with the `formatTrailers` block. `gt modify` restacks the branches above automatically.
-5. Pipe the session log to `cairn session put`.
-6. `appendEvent` with `failed`, or with `blocked_on_human` when `humanGate.required` and `done` otherwise. A blocked task stops its chain until `cairn approve`.
+5. Pipe the session log to `prd session put`.
+6. `appendEvent` with `failed`, or with `blocked_on_human` when `humanGate.required` and `done` otherwise. A blocked task stops its chain until `prd approve`.
 
 Graphite does the rest of the stack work: `gt submit --stack` opens or updates one pull request per task, and `gt sync` pulls `baseBranch`, deletes merged branches and restacks what is left. Landing is still read from git (see `spec.status.derivation`): a squash merge carries the task's trailers onto `baseBranch`. Graphite runs git hooks by default, so `pnpm check` still gates every commit; `--no-verify` is refused as before.
 
@@ -3800,15 +3800,15 @@ What the orchestrator adds to each task's run:
    - Anything else gives `failed`, with `failure: "checks"`.
    - The agent giving up gives `agent`. A runner, provider or network error gives `infra`. A dependency that turns out to be wrong gives `upstream`.
    - Changes to checks, lint rules and tests an attempt did not write are caught by this repo's hooks, as today. The adapter adds no detector of its own.
-   - When the facts leave the reason between two, the orchestrator asks Cairn: `cairn judge failure <task> --output <file>` asks `upstream` (the failure comes from a task this one depends on, not from its own diff) over the check output's last 200 lines, the task's diff stat and its dependencies' titles, and prints `checks` or `upstream`. With `--stopped`, it asks `infra` (the runner, the provider or the network failed) over the session's last turns and the runner's errors, and prints `agent` or `infra`. The orchestrator writes what it prints on the `failed` event, with `failureJudged: true` when the judge chose. An unsure answer, or no judge, prints `checks` or `agent`. Whether the attempt verified is never asked.
+   - When the facts leave the reason between two, the orchestrator asks prddd: `prd judge failure <task> --output <file>` asks `upstream` (the failure comes from a task this one depends on, not from its own diff) over the check output's last 200 lines, the task's diff stat and its dependencies' titles, and prints `checks` or `upstream`. With `--stopped`, it asks `infra` (the runner, the provider or the network failed) over the session's last turns and the runner's errors, and prints `agent` or `infra`. The orchestrator writes what it prints on the `failed` event, with `failureJudged: true` when the judge chose. An unsure answer, or no judge, prints `checks` or `agent`. Whether the attempt verified is never asked.
 3. The `done` or `failed` event carries `usage`, `cost` and `route`. A subscription run reports `cost: null` and route `subscription`.
-4. The session goes to `cairn session put`, and the raw usage report, when the provider gave one, goes to `--usage`.
+4. The session goes to `prd session put`, and the raw usage report, when the provider gave one, goes to `--usage`.
 5. A review or conflict resolution session on the task is a usage event with its `purpose`.
-6. A task with `terminal: true` in `cairn status --json` is never started again.
+6. A task with `terminal: true` in `prd status --json` is never started again.
 
 `AGENTS.md` lists these fields for anyone writing an adapter.
 
-Tests: the contract test drives a scripted orchestrator through a failed `checks` attempt and a passing retry. It finds two attempts, one verified task, and both costs in `cairn stats --json`.
+Tests: the contract test drives a scripted orchestrator through a failed `checks` attempt and a passing retry. It finds two attempts, one verified task, and both costs in `prd stats --json`.
 
 ### Conflict-aware running {#spec.orchestrator-adapter.conflict-aware-running}
 
@@ -3838,7 +3838,7 @@ A held task stays `pending`. The event names what it waits on.
 
 Live files. Once a task is running, `Git.changedFiles(branch)` replaces its planned files in `scoreOf`. It gives the files of its commits plus the uncommitted changes in its worktree, which it finds with `git worktree list --porcelain` and reads with `git diff --name-only <merge-base>`. `Git.patch(branch)` gives the same diff as hunks.
 
-`scheduleOf(trace, scores, patches, config)` is pure and goes into `cairn status --json` as `Trace.schedule`:
+`scheduleOf(trace, scores, patches, config)` is pure and goes into `prd status --json` as `Trace.schedule`:
 
 ```ts
 Schedule = {
@@ -3851,7 +3851,7 @@ Schedule = {
 - `ready` is every task that can start, sorted by `hold`, then by its highest score against a running task, then by ID. `hold` is set when that score is at or above `conflicts.high`.
 - The orchestrator fills free agents from the top. It takes a `hold` task only when no task without `hold` is left, so no agent sits idle only to avoid a risk. When it passes over a held task for another, it writes a `hold` event, and a `release` when the task the hold waits on lands.
 - `notices`: two running tasks whose hunks change overlapping lines of the same file, on the base version of that file. `first` is whichever task's stack lands first.
-- `landing`: for each pair of stacks with a high score between their unfinished tasks, the stack with fewer unfinished tasks lands first, then the one with fewer changed lines, then the lower number. `cairn status` prints `land stack 12 before stack 9 (shares packages/core/src/lint.ts)`.
+- `landing`: for each pair of stacks with a high score between their unfinished tasks, the stack with fewer unfinished tasks lands first, then the one with fewer changed lines, then the lower number. `prd status` prints `land stack 12 before stack 9 (shares packages/core/src/lint.ts)`.
 
 What the orchestrator does with it:
 
@@ -3874,20 +3874,20 @@ Tests:
 - Implements: `prd.cli`, `prd.repo-layout`, `prd.cli.init`
 - Files: `packages/cli/src/main.ts`, `packages/cli/src/commands/init.ts`, `packages/cli/package.json`
 
-One `cairn` binary built with `effect/cli`. Each command finds `.cairn/` in the repo's main checkout, from `git rev-parse --path-format=absolute --git-common-dir`, not from the current worktree. Commands run inside a worktree read and write the same `events.jsonl` and `cairn.db` as everyone else.
+One `prd` binary built with `effect/cli`. Each command finds `.cairn/` in the repo's main checkout, from `git rev-parse --path-format=absolute --git-common-dir`, not from the current worktree. Commands run inside a worktree read and write the same `events.jsonl` and `cairn.db` as everyone else.
 
-`cairn init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and a `config.json` that lists the default `humanPaths` for the project to edit, and adds `.cairn/cairn.db` to `.gitignore`. It refuses to overwrite an existing `.cairn/`.
+`prd init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and a `config.json` that lists the default `humanPaths` for the project to edit, and adds `.cairn/cairn.db` to `.gitignore`. It refuses to overwrite an existing `.cairn/`.
 
-### `cairn link` {#spec.cli.cairn-link}
+### `prd link` {#spec.cli.cairn-link}
 
 - Implements: `prd.deep-links.agents`, `prd.cli.link`
 - Files: `packages/cli/src/commands/link.ts`, `packages/cli/src/link-args.ts`, `packages/cli/src/main.ts`, `packages/cli/test/link.test.ts`, `AGENTS.md`
 - Depends on: `spec.contract.links`, `spec.sections.parsing`, `spec.status.cairn-status-and-cairn-approve`
 
-`cairn link` prints a link into the viewer. It builds the steps from its arguments, in the order they are given, and writes the path with `LinkFromPath`, so its output is the path the viewer copies.
+`prd link` prints a link into the viewer. It builds the steps from its arguments, in the order they are given, and writes the path with `LinkFromPath`, so its output is the path the viewer copies.
 
 ```text
-cairn link prd.code-view t74 --file packages/cli/src/api.ts --line 40
+prd link prd.code-view t74 --file packages/cli/src/api.ts --line 40
 http://localhost:4310/section/prd.code-view/task/t74/diff/<head>/file/packages%2Fcli%2Fsrc%2Fapi.ts/lines/n40
 ```
 
@@ -3913,11 +3913,11 @@ The command checks what it can before it prints:
 
 A failure exits 1 with a message naming the token: `unknown section prd.code-veiw`, `t74 has no commits, so it has no diff yet`, `--line must follow --file`. The command does not check that a passage, a file or a line is still there. The viewer reports any that are missing (see `spec.viewer.deep-links.resolving-a-link`).
 
-The printed link is `http://localhost:4310`, the port `cairn serve` uses, followed by the path. `--base <url>` sets another origin, and `--base ""` prints the path alone. The command reads files and git and never writes.
+The printed link is `http://localhost:4310`, the port `prd serve` uses, followed by the path. `--base <url>` sets another origin, and `--base ""` prints the path alone. The command reads files and git and never writes.
 
-Agents. `AGENTS.md` says that a pull request description, a gate notice and a board post name the place they are about with `cairn link`, and gives the example above. The orchestrator follows the same rule:
+Agents. `AGENTS.md` says that a pull request description, a gate notice and a board post name the place they are about with `prd link`, and gives the example above. The orchestrator follows the same rule:
 
-- The `detail` of a `blocked_on_human` event ends with `cairn link <task>`.
+- The `detail` of a `blocked_on_human` event ends with `prd link <task>`.
 - A pull request opened by `gt submit` links its task and the task's first PRD section.
 
 Board posts follow the same rule once there is a message board adapter.
@@ -3934,7 +3934,7 @@ Tests, in `link.test.ts`, with the in-memory `Git` layer and a temporary `.cairn
 
 - Implements: `prd.docs`
 
-The docs site serves the person setting Cairn up and the agents working in a repo. It sits beside the demo on `prdtrace.com`, under `/docs/`. Its reference pages are built from the code, and its picture of the viewer is the viewer, so neither goes out of date.
+The docs site serves the person setting prddd up and the agents working in a repo. It sits beside the demo on `prdtrace.com`, under `/docs/`. Its reference pages are built from the code, and its picture of the viewer is the viewer, so neither goes out of date.
 
 #### Reference from code {#spec.cli.documentation.reference-from-code}
 
@@ -3948,7 +3948,7 @@ The docs site serves the person setting Cairn up and the agents working in a rep
 - One CLI page per command: its usage line, description, options with their types and defaults, and subcommands.
 - One page per file in `.cairn/`. The JSON files come from the contract's generated JSON Schema: each field's name, type, whether it is required, its default and its description annotation. The generation in `spec.contract.javascript-entry` adds `judgments`, `spec-index` and `trace`. A field with no description shows `—`, and the build prints a warning naming it. `prd.md`, `spec.md` and `cairn.db` have pages written by hand.
 
-`check-pages.ts` fails the build when a page names a command in backticks (`` `cairn <word>` ``) that `commands` does not have: `getting-started.md:12 names cairn foo, which no longer exists`.
+`check-pages.ts` fails the build when a page names a command in backticks (`` `prd <word>` ``) that `commands` does not have: `getting-started.md:12 names prd foo, which no longer exists`.
 
 Tests:
 
@@ -3976,7 +3976,7 @@ Deploy. `apps/site`, which already deploys the demo, builds the docs and serves 
 Tests:
 
 - The build writes one HTML file per page, with its text present before any script runs.
-- Search for `cairn plan` finds the getting started page and the command's reference page.
+- Search for `prd plan` finds the getting started page and the command's reference page.
 - A page's links resolve within the site.
 
 #### Pages {#spec.cli.documentation.pages}
@@ -3987,12 +3987,12 @@ Tests:
 
 Pages written by hand, each short and in markdown:
 
-1. Getting started: from `cairn init`, through editing `prd.md`, `cairn plan` and its two reviews and the questions about done-when statements, to the orchestrator running the stack and a stack landing.
+1. Getting started: from `prd init`, through editing `prd.md`, `prd plan` and its two reviews and the questions about done-when statements, to the orchestrator running the stack and a stack landing.
 2. Section IDs, list items and done-when statements.
 3. Planning: the planner's sources, planning again, dry runs and diagrams.
 4. Judging: the checkpoints, the decision providers, the model catalog, routing from history and Cloudflare AI Gateway.
-5. Human gates: tags, `humanPaths`, and `cairn approve`.
-6. Cost per verified task: attempts, metrics, session cost estimates and `cairn stats`.
+5. Human gates: tags, `humanPaths`, and `prd approve`.
+6. Cost per verified task: attempts, metrics, session cost estimates and `prd stats`.
 7. Conflict-aware ordering.
 8. Writing an orchestrator adapter: the events, trailers, sessions, notes and links it must write.
 9. The viewer and deep links, with the viewer itself on the page (see `spec.cli.documentation.the-viewer-on-a-page`).
@@ -4020,7 +4020,7 @@ Tests:
 
 - Implements: `prd.agent-access`
 
-An agent uses Cairn through the CLI or through `cairn mcp`. Both are thin adapters over one set of operations in `packages/cli/src/operations/`. Each operation's input, output and error schemas are in `@cairn/contract`. A command turns its arguments into an operation's input and prints the result. An MCP tool decodes its JSON arguments with the same schema and returns the encoded result. Neither adapter builds a shell command or parses terminal output. Validation, file writes, redaction and gate rules live in the operation, so the two interfaces cannot drift apart. None of this needs a room or multiplayer.
+An agent uses prddd through the CLI or through `prd mcp`. Both are thin adapters over one set of operations in `packages/cli/src/operations/`. Each operation's input, output and error schemas are in `@prddd/contract`. A command turns its arguments into an operation's input and prints the result. An MCP tool decodes its JSON arguments with the same schema and returns the encoded result. Neither adapter builds a shell command or parses terminal output. Validation, file writes, redaction and gate rules live in the operation, so the two interfaces cannot drift apart. None of this needs a room or multiplayer.
 
 The work comes in five parts:
 
@@ -4042,7 +4042,7 @@ OperationEffect = "read" | "local-write" | "model-cost" | "external-write"
 
 Operation<I, O> = {
   name: Slug // "lint"; the MCP tool name, with "-" written as "_"
-  command: string // "cairn lint": the CLI form of the same operation
+  command: string // "prd lint": the CLI form of the same operation
   description: string
   input: Schema<I>
   output: Schema<O>
@@ -4053,7 +4053,7 @@ Operation<I, O> = {
 OperationError = {
   code: string // "invalid-input", "not-initialized", "stale-decision", ...
   message: string
-  hint: string // the next thing to do: "Call init first." / "Run cairn plan again."
+  hint: string // the next thing to do: "Call init first." / "Run prd plan again."
   field: string | null // the input field path, for invalid-input
   changed: Array<string> // files the operation had already written, relative to the repo root
 }
@@ -4074,8 +4074,8 @@ This section adds four operations:
 
 - `ids` with `check: true` writes nothing, but it keeps the `local-write` effect, since the effect describes the operation and not one call.
 - Lint findings are a result, not an error. The CLI still exits 1 when `errors > 0`.
-- `status` leaves out the private trace fields, as `cairn status --json` does without `--private`. It never refreshes the manifest snapshot itself. That stays the `cairn status` command's own step.
-- `needsHuman` lists each `blocked_on_human` task. Its `action` says what a person does, such as `A person reviews t12 and runs cairn approve t12.`. No operation appends an event.
+- `status` leaves out the private trace fields, as `prd status --json` does without `--private`. It never refreshes the manifest snapshot itself. That stays the `prd status` command's own step.
+- `needsHuman` lists each `blocked_on_human` task. Its `action` says what a person does, such as `A person reviews t12 and runs prd approve t12.`. No operation appends an event.
 
 `runOperation(op, rawInput)` in `packages/cli/src/operations/run.ts` is the only entry point both adapters call:
 
@@ -4088,7 +4088,7 @@ Writes. Every file an operation writes goes through `writeFileAtomic(path, bytes
 
 Operation log. A new migration adds `operations(id text primary key, name text, started_at text, ended_at text, outcome text, changed text)`. `runOperation` writes a row when it starts and closes the row with `ok`, `failed` or `interrupted`. When the process dies, the row stays open. On the next `status` call from either interface, every row that is open or `interrupted` and has not been reported yet becomes a warning, `interrupted-operation`, that names its files. The row is then marked as reported. This is how a disconnect that left files written still gets reported. `init` writes its row once `cairn.db` exists.
 
-The commands `cairn init`, `cairn ids`, `cairn lint` and `cairn status` become adapters. Each one parses its options, calls `runOperation` and prints the result as it prints today. An `OperationError` prints to stderr as `error <code>: <message>`, followed by the hint, and exits 1.
+The commands `prd init`, `prd ids`, `prd lint` and `prd status` become adapters. Each one parses its options, calls `runOperation` and prints the result as it prints today. An `OperationError` prints to stderr as `error <code>: <message>`, followed by the hint, and exits 1.
 
 Tests:
 
@@ -4101,7 +4101,7 @@ Tests:
 - Files: `packages/contract/src/operations.ts`, `packages/cli/src/operations/plan.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/ask-statements.ts`, `packages/cli/src/migrations/`, `packages/cli/test/plan-decisions.test.ts`
 - Depends on: `spec.cli.agent-access.operations`, `spec.planning.cairn-plan`, `spec.planning.dry-run`, `spec.planning.done-when.asking-the-person`, `spec.planning.planning-a-part`
 
-`cairn plan` asks the person about statements and stops for two reviews. An agent has no terminal prompt to answer, so `plan` becomes an operation that stops at each question and returns it as a decision. A second operation, `plan-continue`, applies the answer. The interactive CLI calls the same two operations and answers in process, so it behaves as it does today.
+`prd plan` asks the person about statements and stops for two reviews. An agent has no terminal prompt to answer, so `plan` becomes an operation that stops at each question and returns it as a decision. A second operation, `plan-continue`, applies the answer. The interactive CLI calls the same two operations and answers in process, so it behaves as it does today.
 
 ```ts
 PlanInput = {
@@ -4130,7 +4130,7 @@ ContinueInput = {
 }
 ```
 
-`plan` has no `yes` field. `--yes` stays a CLI flag that a person types, and no tool can set it. `continueWith` tells the agent what to do next, in both forms: `Ask the person, then call plan_continue with decision d_k2m9x1 (CLI: cairn plan --continue d_k2m9x1 --answer yes).`
+`plan` has no `yes` field. `--yes` stays a CLI flag that a person types, and no tool can set it. `continueWith` tells the agent what to do next, in both forms: `Ask the person, then call plan_continue with decision d_k2m9x1 (CLI: prd plan --continue d_k2m9x1 --answer yes).`
 
 This diagram shows how a planning run moves through its decisions:
 
@@ -4165,11 +4165,11 @@ Decisions. A new migration adds the table `plan_decisions(id text primary key, c
   - Tasks, yes: the manifest, the spec, `spec.json` and `judgments.json` are written in the existing order, and lint errors refuse the write as before.
   - Tasks, no: the result is `stopped`.
 - `stopAfter: "spec"` returns `stopped` after the spec is written and makes no spec decision. `dryRun` returns `dry-run` and makes no decision.
-- `plan-accept`, with input `{ section: SpecSectionId }`, is `cairn plan --accept` as an operation.
+- `plan-accept`, with input `{ section: SpecSectionId }`, is `prd plan --accept` as an operation.
 
 Planning never touches a gate. No step appends to `events.jsonl`, so a decision cannot approve anything.
 
-CLI. `cairn plan --json` runs `plan`, prints the `PlanResult` as JSON and exits 0, whether or not it returned a decision. `cairn plan --continue <decision>` takes `--answer yes|no` or `--answers <file.json>`. The file holds the `answers` object. The interactive `cairn plan` loops: it calls `plan`, asks each question on the terminal, calls `plan-continue`, and repeats until the result is not a decision. Its prompts and output are unchanged. `--yes` makes the loop answer `yes` to the spec and tasks decisions and skip every draft.
+CLI. `prd plan --json` runs `plan`, prints the `PlanResult` as JSON and exits 0, whether or not it returned a decision. `prd plan --continue <decision>` takes `--answer yes|no` or `--answers <file.json>`. The file holds the `answers` object. The interactive `prd plan` loops: it calls `plan`, asks each question on the terminal, calls `plan-continue`, and repeats until the result is not a decision. Its prompts and output are unchanged. `--yes` makes the loop answer `yes` to the spec and tasks decisions and skip every draft.
 
 Tests, with the scripted `Planner` and `Judge` in a temporary repository:
 
@@ -4178,7 +4178,7 @@ Tests, with the scripted `Planner` and `Judge` in a temporary repository:
 - Using a decision twice fails with `decision-used`.
 - After the whole flow, `events.jsonl` is byte for byte unchanged, and a gated task is still `blocked_on_human` or `pending` as before. Proves prd.agent-access#v3.
 - The equivalence harness runs the flow through the CLI (`--json` and `--continue`) and the JSON leg on the same fixture, and gets the same `.cairn/` files and the same `stale-decision` failure. Proves prd.agent-access#v2.
-- The interactive `cairn plan` tests in `spec.planning.cairn-plan` pass unchanged.
+- The interactive `prd plan` tests in `spec.planning.cairn-plan` pass unchanged.
 
 #### MCP server {#spec.cli.agent-access.mcp-server}
 
@@ -4186,9 +4186,9 @@ Tests, with the scripted `Planner` and `Judge` in a temporary repository:
 - Files: `packages/cli/src/mcp/server.ts`, `packages/cli/src/mcp/tools.ts`, `packages/cli/src/commands/mcp.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/cli/package.json`, `packages/cli/test/mcp.test.ts`, `packages/cli/test/fixtures/stub-claude/`
 - Depends on: `spec.cli.agent-access.operations`, `spec.cli.agent-access.review-checkpoints`, `spec.models`
 
-`cairn mcp [--repo <path>]` starts an MCP server over stdio for one repository.
+`prd mcp [--repo <path>]` starts an MCP server over stdio for one repository.
 
-Library. Read the declarations of the installed `effect` for `McpServer` in `effect/unstable/ai` before writing the server. If it has a stdio layer, progress notifications and request cancellation, the server uses it and Cairn adds no dependency. If any of the three is missing, the server uses `@modelcontextprotocol/sdk` (MIT) at the version that is current that day, pinned exactly. Either way, the tests use the SDK's `Client` with `StdioClientTransport` as a dev dependency.
+Library. Read the declarations of the installed `effect` for `McpServer` in `effect/unstable/ai` before writing the server. If it has a stdio layer, progress notifications and request cancellation, the server uses it and prddd adds no dependency. If any of the three is missing, the server uses `@modelcontextprotocol/sdk` (MIT) at the version that is current that day, pinned exactly. Either way, the tests use the SDK's `Client` with `StdioClientTransport` as a dev dependency.
 
 Binding. At startup the command resolves the repository from `--repo`, or else from the working directory. It finds the main checkout the way every command does (see `spec.cli`). A directory outside a git repository exits 1 with a message on stderr before any protocol message is sent. `.cairn/` does not have to exist yet: `init` creates it, and other tools return `not-initialized` until it does. No tool input names a repository or a path to open, so a call cannot point the server anywhere else. File paths inside inputs, such as a link's file, are repo-relative strings that are validated and never opened.
 
@@ -4223,7 +4223,7 @@ Progress and cancellation:
 
 Tests, in `mcp.test.ts`:
 
-- The equivalence harness gains a third leg. It starts `cairn mcp` as a child process and sends each fixture case as a `tools/call` through the SDK client. The `.cairn/` trees and error codes must equal the CLI leg's. Proves prd.agent-access#v2.
+- The equivalence harness gains a third leg. It starts `prd mcp` as a child process and sends each fixture case as a `tools/call` through the SDK client. The `.cairn/` trees and error codes must equal the CLI leg's. Proves prd.agent-access#v2.
 - An end-to-end run in a fresh git repository, with a stub `claude` on a temporary `PATH` that answers from `fixtures/stub-claude/` (as `spec.models` tests the CLI source). The client only sends MCP requests and never runs a shell:
   1. `tools/list` returns exactly the registry's tools, with their schemas and effects.
   2. `init` creates `.cairn/`, and the test writes a PRD into it, as a person would.
@@ -4245,21 +4245,21 @@ Tests, in `mcp.test.ts`:
 
 As each of these commands ships, it gets its operation and its tool. They are in one section because the operation layer is in place and each one is a small adapter:
 
-| Operation      | Command                  | Input                                                     | Output                                          | Effects                     |
-| -------------- | ------------------------ | --------------------------------------------------------- | ----------------------------------------------- | --------------------------- |
-| `judge`        | `cairn judge`            | `{ fresh: boolean; strict: boolean }`                     | `{ judgments: Array<Judgment>; flags: number }` | `local-write`, `model-cost` |
-| `stats`        | `cairn stats --json`     | `{ category: string \| null; since: string \| null }`     | the `--json` shape of `spec.status.cairn-stats` | `read`                      |
-| `link`         | `cairn link`             | `{ steps: Array<LinkArg>; base: string \| null }`         | `{ path: string; url: string }`                 | `read`                      |
-| `note-add`     | `cairn note add`         | `{ kind; author; session; body; anchor: Array<LinkArg> }` | `{ id: NoteId; link: string }`                  | `local-write`               |
-| `note-resolve` | `cairn note resolve`     | `{ id: NoteId }`                                          | `{ id: NoteId }`                                | `local-write`               |
-| `serve-start`  | `cairn serve`            | `{}`                                                      | `{ url: string; alreadyRunning: boolean }`      | `read`                      |
-| `serve-stop`   | (stopping `cairn serve`) | `{}`                                                      | `{ stopped: boolean }`                          | `read`                      |
+| Operation      | Command                | Input                                                     | Output                                          | Effects                     |
+| -------------- | ---------------------- | --------------------------------------------------------- | ----------------------------------------------- | --------------------------- |
+| `judge`        | `prd judge`            | `{ fresh: boolean; strict: boolean }`                     | `{ judgments: Array<Judgment>; flags: number }` | `local-write`, `model-cost` |
+| `stats`        | `prd stats --json`     | `{ category: string \| null; since: string \| null }`     | the `--json` shape of `spec.status.cairn-stats` | `read`                      |
+| `link`         | `prd link`             | `{ steps: Array<LinkArg>; base: string \| null }`         | `{ path: string; url: string }`                 | `read`                      |
+| `note-add`     | `prd note add`         | `{ kind; author; session; body; anchor: Array<LinkArg> }` | `{ id: NoteId; link: string }`                  | `local-write`               |
+| `note-resolve` | `prd note resolve`     | `{ id: NoteId }`                                          | `{ id: NoteId }`                                | `local-write`               |
+| `serve-start`  | `prd serve`            | `{}`                                                      | `{ url: string; alreadyRunning: boolean }`      | `read`                      |
+| `serve-stop`   | (stopping `prd serve`) | `{}`                                                      | `{ stopped: boolean }`                          | `read`                      |
 
 - `judge` with `strict: true` and flags present returns `judge-flagged`, the error the CLI's exit 1 stands for.
-- `LinkArg` is the structured form of `cairn link`'s tokens: one of `{ section }`, `{ passage: { section, text } }`, `{ task }`, `{ commit }`, `{ file }`, `{ lines: { start, end, old } }`, `{ stack }`, `{ segment }`, `{ turn }` or `{ note }`. The operation turns the list into tokens and runs `stepsOfArgs`, so both interfaces validate one way and fail with the same messages.
-- `serve-start` runs the server layer of `serve.ts` in a fiber forked into the MCP server's root scope. It returns once the port is listening, without holding the call open. A second call while the server runs returns the same URL with `alreadyRunning: true`. A port that is taken fails with `port-in-use`. `serve-stop` interrupts the fiber. Closing the MCP server stops it as well. The CLI's `cairn serve` still blocks until Ctrl-C, so the CLI does not start these two through `runOperation`. They share the layer.
+- `LinkArg` is the structured form of `prd link`'s tokens: one of `{ section }`, `{ passage: { section, text } }`, `{ task }`, `{ commit }`, `{ file }`, `{ lines: { start, end, old } }`, `{ stack }`, `{ segment }`, `{ turn }` or `{ note }`. The operation turns the list into tokens and runs `stepsOfArgs`, so both interfaces validate one way and fail with the same messages.
+- `serve-start` runs the server layer of `serve.ts` in a fiber forked into the MCP server's root scope. It returns once the port is listening, without holding the call open. A second call while the server runs returns the same URL with `alreadyRunning: true`. A port that is taken fails with `port-in-use`. `serve-stop` interrupts the fiber. Closing the MCP server stops it as well. The CLI's `prd serve` still blocks until Ctrl-C, so the CLI does not start these two through `runOperation`. They share the layer.
 
-Left out, by my choice: `cairn judge --compare`, because the spec says a person runs the paid comparison, and the `cairn session` commands, which are the orchestrator's interface. `approve` stays human-only.
+Left out, by my choice: `prd judge --compare`, because the spec says a person runs the paid comparison, and the `prd session` commands, which are the orchestrator's interface. `approve` stays human-only.
 
 Tests:
 
@@ -4278,14 +4278,14 @@ Tests:
   - Relay every statement draft and both reviews to the person, with what the result's `review` holds.
   - Never answer for them.
   - Never pass `--yes` unless the person says to.
-  - A gate is approved by a person running `cairn approve`, never by the agent.
+  - A gate is approved by a person running `prd approve`, never by the agent.
 - Recovery for each error code an operation returns, such as `not-initialized` (init), `stale-decision` (plan again) and `cancelled` (read `changed`), and for lint findings.
 - The limits: one repository per server, stdio only, and no remote access yet.
 
 `apps/docs/pages/10-agents.md` says the same in the docs and adds setup:
 
-- `claude mcp add cairn -- cairn mcp --repo <path>`;
-- the generic JSON entry for a client's MCP config (`command: "cairn"`, `args: ["mcp", "--repo", "<path>"]`);
+- `claude mcp add prd -- prd mcp --repo <path>`;
+- the generic JSON entry for a client's MCP config (`command: "prd"`, `args: ["mcp", "--repo", "<path>"]`);
 - that people and agents with a shell need no MCP client.
 
 `reference.ts` also writes `agents/tools.md` from the registry. It has one row per tool, with the tool, its CLI command, its effects and its description. The page includes that table, so the operations and their limits are listed once, from code.
@@ -4300,7 +4300,7 @@ Tests:
 
 - Implements: `prd.terminal`
 
-`cairn watch` is a second reader of the `Trace`. It follows the files, keeps the current trace in a Schema-defined Model, and draws it with a pure `view` into a frame that a screen writes to the terminal. It reads and never writes, so closing it or crashing it does nothing to the run, and any number of terminals and browsers can watch one repository.
+`prd watch` is a second reader of the `Trace`. It follows the files, keeps the current trace in a Schema-defined Model, and draws it with a pure `view` into a frame that a screen writes to the terminal. It reads and never writes, so closing it or crashing it does nothing to the run, and any number of terminals and browsers can watch one repository.
 
 This diagram shows the path from the files to the screen:
 
@@ -4309,7 +4309,7 @@ flowchart LR
   files[".cairn/ and git"] --> triggers["watchers and a 2 s poll"]
   triggers --> debounce["debounce 100 ms"]
   debounce --> hash["input hash unchanged? skip"]
-  hash --> build["buildTrace, as cairn status --json"]
+  hash --> build["buildTrace, as prd status --json"]
   build --> update["update with ReceivedTrace"]
   update --> view["view to a Frame"]
   view --> screen["Screen writes the changed cells"]
@@ -4322,13 +4322,13 @@ Layout, which `view` draws:
   - The time uses the earliest event's `ts` and the Model's `now`.
 - Left pane:
   - First a "Waiting on a human" block, listing every `blocked_on_human` task.
-  - Then the stacks as a tree in `cairn status` order. Each row has its status symbol, ID, title and gate marker.
+  - Then the stacks as a tree in `prd status` order. Each row has its status symbol, ID, title and gate marker.
 - Right pane, for the selected task:
   - its PRD and spec sections, branch and worktree;
   - what it ran on beside what the plan chose;
   - its attempts, each with its usage and cost;
   - its events in order, its gate reasons, and its commits with their session IDs;
-  - its viewer link, as `cairn link <task>` prints it.
+  - its viewer link, as `prd link <task>` prints it.
 - Bottom line: the keys that apply.
 
 At 100 columns or more, both panes show, and the tree takes `max(36, 45%)` of the width. The 100-column breakpoint is my choice. Below it the tree shows alone.
@@ -4385,7 +4385,7 @@ Tests:
 
 Counts, tree order and what ran must have one implementation, so three functions move into `core`:
 
-- `statusTreeOf(trace)` returns the rows `cairn status` prints, in its order: `{ task, depth, stack, waitsOn }`. It is built on `stacksOf` in `packages/core/src/stacks.ts`. `cairn status` prints from it and no longer orders rows itself.
+- `statusTreeOf(trace)` returns the rows `prd status` prints, in its order: `{ task, depth, stack, waitsOn }`. It is built on `stacksOf` in `packages/core/src/stacks.ts`. `prd status` prints from it and no longer orders rows itself.
 - `statusCountsOf(tasks)` returns a `Record<TaskStatus, number>`. The viewer's `planCountsOf` becomes the `done` and `landed` part of it over the total.
 - `ranOf(task)` moves from `apps/viewer/src/reader.ts` to `packages/core/src/ran.ts` unchanged, and the viewer imports it.
 
@@ -4395,7 +4395,7 @@ Tests:
   - The counts sum to the number of tasks.
   - Every task appears in `statusTreeOf` exactly once.
   - A row's depth is one more than its parent's.
-- `cairn status` output on this repo's manifest is unchanged by the move.
+- `prd status` output on this repo's manifest is unchanged by the move.
 - The viewer's existing `ranOf` and count tests pass against the moved functions.
 
 #### Trace stream {#spec.cli.terminal-view.trace-stream}
@@ -4406,7 +4406,7 @@ Tests:
 
 `traceStream(root)` is a scoped `Stream<Either<Trace, TraceLoadError>>`. It follows the files the way the server builds `/api/trace`:
 
-1. `api.ts` exposes the two pieces the route already has: `traceInputsHash(root)`, the hash behind the `ETag`, and `buildTrace(root)`. `traceStream` uses them, and `cairn status --json` still builds through the same `buildTrace`.
+1. `api.ts` exposes the two pieces the route already has: `traceInputsHash(root)`, the hash behind the `ETag`, and `buildTrace(root)`. `traceStream` uses them, and `prd status --json` still builds through the same `buildTrace`.
 2. Triggers:
    - a `FileSystem.watch` on `.cairn/`;
    - a `FileSystem.watch` on the git common directory's `refs/`, `packed-refs` and `HEAD`;
@@ -4416,7 +4416,7 @@ Tests:
 
 3. Triggers are debounced by 100 ms. The input hash is then read, and the trace is built and emitted only when the hash differs from the last one emitted. A burst of events therefore gives one build. A build that fails emits the error, and the next trigger tries again.
 
-The stream keeps the last hash and nothing else. Every build reads the trace again from the files, and derivation recomputes it from scratch, so after an interruption there is nothing to reconcile. The stream never writes: it does not refresh the manifest snapshot, unlike the `cairn status` command.
+The stream keeps the last hash and nothing else. Every build reads the trace again from the files, and derivation recomputes it from scratch, so after an interruption there is nothing to reconcile. The stream never writes: it does not refresh the manifest snapshot, unlike the `prd status` command.
 
 Tests, in a temporary repository:
 
@@ -4464,7 +4464,7 @@ view(model): Frame
 
 Tests:
 
-- `view` of this repo's trace, built by `cairn status --json`, into a 160 × 50 frame. The top line's counts equal `statusCountsOf`, and each tree row's symbol matches its task's derived status. The viewer reads the same core functions. Proves prd.terminal.library#v1.
+- `view` of this repo's trace, built by `prd status --json`, into a 160 × 50 frame. The top line's counts equal `statusCountsOf`, and each tree row's symbol matches its task's derived status. The viewer reads the same core functions. Proves prd.terminal.library#v1.
 - The same trace at 160 × 50 shows both panes, and at 80 × 30 shows the tree alone. Proves prd.terminal.library#v3.
 - `textOf` of a frame is the same with colour on and off, so colour never carries information alone.
 - Memory, on a fixture of 500 tasks with 5,000 events:
@@ -4513,7 +4513,7 @@ Tests, in `keys.test.ts`, run on `update` and `view` into a `MemoryScreen` frame
 
 Proves prd.terminal.library#v2.
 
-#### `cairn watch` {#spec.cli.terminal-view.cairn-watch}
+#### `prd watch` {#spec.cli.terminal-view.cairn-watch}
 
 - Implements: `prd.terminal.terminals`, `prd.terminal.library`, `prd.cli.watch`
 - Files: `packages/cli/src/commands/watch.ts`, `packages/cli/src/watch/terminal.ts`, `packages/cli/src/watch/read-only.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/cli/test/watch/terminal.test.ts`, `packages/cli/test/watch/watch.test.ts`
@@ -4521,7 +4521,7 @@ Proves prd.terminal.library#v2.
 
 The command checks for a terminal, then runs the loop inside one Scope.
 
-Not a terminal. When `process.stdout.isTTY` or `process.stdin.isTTY` is false, the command writes nothing to stdout. It writes `cairn watch needs a terminal. For scripts, run cairn status --json.` to stderr and exits 1. It never prompts. Refusing a non-terminal stdin as well is my choice, since there would be no keys.
+Not a terminal. When `process.stdout.isTTY` or `process.stdin.isTTY` is false, the command writes nothing to stdout. It writes `prd watch needs a terminal. For scripts, run prd status --json.` to stderr and exits 1. It never prompts. Refusing a non-terminal stdin as well is my choice, since there would be no keys.
 
 The terminal, in `terminal.ts`:
 
@@ -4536,7 +4536,7 @@ The terminal, in `terminal.ts`:
   - the one-second tick.
 - The loop folds Messages through `update`, runs Commands, and draws `view` after each batch, at most once per animation-length tick of 16 ms.
 - A listener only offers a Message to the loop's queue or interrupts the main fiber, and runs no effect of its own. Commands run in the loop's fiber. An effect a Node callback has to run is run with the command's services, `Scope` left out, and scoped on its own (see `spec.refactors.carrying-context`).
-- The trace stream it reads watches the `.cairn/` directory, never a single file. Cairn replaces a file by renaming a new one over it, and a watcher on the old file would see nothing after the first write. The `.write-` staging directories that come and go there fall inside the stream's debounce (see `spec.refactors.atomic-writes`).
+- The trace stream it reads watches the `.cairn/` directory, never a single file. prddd replaces a file by renaming a new one over it, and a watcher on the old file would see nothing after the first write. The `.write-` staging directories that come and go there fall inside the stream's debounce (see `spec.refactors.atomic-writes`).
 
 Leaving:
 
@@ -4544,7 +4544,7 @@ Leaving:
 - A defect closes the same Scope first. Only then does the command print the defect to stderr and exit 1.
 - As a last resort, a `process.once("exit")` handler writes the restore sequence synchronously when the Scope never finished.
 
-Read-only. The command's composition root provides `read-only.ts`, a `FileSystem` that fails with a defect on any write, and no `TraceStore` that writes. A failure in the view can only stop the view. The run is unaffected, because `cairn watch` writes nothing that the orchestrator or derivation reads.
+Read-only. The command's composition root provides `read-only.ts`, a `FileSystem` that fails with a defect on any write, and no `TraceStore` that writes. A failure in the view can only stop the view. The run is unaffected, because `prd watch` writes nothing that the orchestrator or derivation reads.
 
 Tests:
 
@@ -4557,17 +4557,17 @@ Tests:
   Proves prd.terminal.library#v5.
 
 - A whole session through scripted keys and traces runs on the read-only `FileSystem` without a defect.
-- `watch.test.ts` spawns `cairn watch` with stdout piped to a file. It exits non-zero, the file is empty with no `\x1b`, and stderr names `cairn status --json`. Proves prd.terminal.library#v6.
+- `watch.test.ts` spawns `prd watch` with stdout piped to a file. It exits non-zero, the file is empty with no `\x1b`, and stderr names `prd status --json`. Proves prd.terminal.library#v6.
 - With `NO_COLOR=1`, the screen writes no colour codes. With `LANG=C`, the frame uses only ASCII.
 - A `Resized` from the fake stream redraws at the new size.
 
-### `cairn doctor` {#spec.cli.cairn-doctor}
+### `prd doctor` {#spec.cli.cairn-doctor}
 
 - Implements: `prd.cli.doctor`
 - Files: `packages/cli/src/commands/doctor.ts`, `packages/cli/src/doctor.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/cli/test/doctor.test.ts`, `packages/cli/test/fixtures/stub-claude/`
 - Depends on: `spec.cli`, `spec.contract.config`, `spec.models`
 
-`cairn doctor` checks that this machine can run Cairn and says what to fix. It runs before anyone runs `cairn plan` and waits minutes to find out. It reads only. It writes no file, makes no network request, calls no model and builds no model Layer.
+`prd doctor` checks that this machine can run prddd and says what to fix. It runs before anyone runs `prd plan` and waits minutes to find out. It reads only. It writes no file, makes no network request, calls no model and builds no model Layer.
 
 It runs three checks, in order. Each one prints one line:
 
@@ -4580,7 +4580,7 @@ ok    planner  claude 2.1.3 is on PATH
 A failing line starts with `fail` and ends with what to run or set:
 
 ```text
-fail  config   No .cairn directory in /Users/ada/notes. Run cairn init.
+fail  config   No .cairn directory in /Users/ada/notes. Run prd init.
 fail  planner  ANTHROPIC_API_KEY is not set. Set it in the environment, or name another variable in planner.keyEnv in .cairn/config.json.
 ```
 
@@ -4592,12 +4592,12 @@ Checks. `doctor.ts` defines `CheckResult = { name: "git" | "config" | "planner";
    - The check runs `git --version` through `ChildProcess`, with an argument list and a five-second timeout.
    - It then runs `git rev-parse --path-format=absolute --git-common-dir` to find the main checkout, the way every command does (see `spec.cli`).
    - Git not found: `git was not found on PATH. Install git.`
-   - Outside a repository: `Not in a git repository. Run git init, or run cairn doctor inside your repo.`
+   - Outside a repository: `Not in a git repository. Run git init, or run prd doctor inside your repo.`
 2. config
    - The check looks for `.cairn/` in the main checkout. Outside a repository, it looks in the current directory.
-   - No `.cairn/`: `No .cairn directory in <dir>. Run cairn init.`
+   - No `.cairn/`: `No .cairn directory in <dir>. Run prd init.`
    - It decodes `.cairn/config.json` through the contract's `Config`. A decode failure prints the typed error, which names the file and the field path, then `Fix .cairn/config.json.`
-   - A missing `config.json` decodes to the defaults, as `spec.contract.config` says. It passes with `no config.json; using the defaults`. I chose to pass it because `cairn plan` runs with the defaults, so nothing needs fixing.
+   - A missing `config.json` decodes to the defaults, as `spec.contract.config` says. It passes with `no config.json; using the defaults`. I chose to pass it because `prd plan` runs with the defaults, so nothing needs fixing.
 3. planner
    - The check uses the decoded config. With no `.cairn/` it uses the defaults, so a fresh folder still learns whether its planner would work.
    - When `config.json` does not decode, the line fails with `Cannot check the planner until .cairn/config.json decodes.`
@@ -4608,7 +4608,7 @@ Checks. `doctor.ts` defines `CheckResult = { name: "git" | "config" | "planner";
    - Source `api`, gateway token: when `planner.gatewayTokenEnv` is set, its variable must be set too. If it is not, the line fails, naming it.
    - Variables are read with `Config.Redacted`. Values are never printed or logged. The line names the variable only.
 
-The judge is not checked, because the PRD asks only about the planner. `cairn plan` already says when judging is skipped.
+The judge is not checked, because the PRD asks only about the planner. `prd plan` already says when judging is skipped.
 
 Wiring. `commands/doctor.ts` runs the three checks and prints `formatChecks(results)`, which is pure and pads the names into columns. It then exits with `exitCodeOf(results)`. The command is in the `commands` list in `commands/index.ts`, so the docs reference picks it up with no page edited (see `spec.cli.documentation.reference-from-code`). Unlike the other commands, `main.ts` runs it without first requiring `.cairn/`. It is not an operation or an MCP tool in this section.
 
@@ -4620,7 +4620,7 @@ Tests, in `doctor.test.ts`:
 Tests:
 
 - In a git repository whose `.cairn/config.json` decodes and names the `cli` source with `claude`, and with the stub `claude` on `PATH`, the output is one `ok` line each for git, config and planner, and the exit code is 0. (proves prd.cli.doctor#v1)
-- In a folder with no `.cairn/`, the config line fails and contains `Run cairn init`, and the exit code is non-zero. (proves prd.cli.doctor#v2)
+- In a folder with no `.cairn/`, the config line fails and contains `Run prd init`, and the exit code is non-zero. (proves prd.cli.doctor#v2)
 - With `planner.source: "api"`, `provider: "anthropic"`, a model, and no `ANTHROPIC_API_KEY` in the environment, the planner line fails and names `ANTHROPIC_API_KEY`. The git and config lines still print, and the exit code is non-zero. (proves prd.cli.doctor#v3)
 - `planner.keyEnv: "MY_KEY"` unset names `MY_KEY`. `openai-compatible` with no key passes. A `planner.gatewayTokenEnv` whose variable is unset fails, naming it.
 - A config with a bad field fails the config line naming the field. The planner line says it cannot check until the config decodes.
@@ -4656,7 +4656,7 @@ Tests run against a temporary repository with two commits: the commit route retu
 - Files: `packages/cli/src/serve.ts`, `packages/cli/src/api.ts`
 - Depends on: `spec.status.cairn-status-and-cairn-approve`, `spec.sessions.trace-store`, `spec.sessions.reading`
 
-`cairn serve` runs the existing server on port 4310 with these routes:
+`prd serve` runs the existing server on port 4310 with these routes:
 
 | Route                        | Returns                                                                                                                                                                                                                     |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4689,7 +4689,7 @@ Layout as the PRD gives it: the PRD pane, the spec pane, then the stacks pane. E
 
 The stacks pane draws the plan's stack diagram: one box per stack, the boxes in rows over the base branch. `stacksOf(tasks)` lays it out (see `spec.viewer.stacks`).
 
-Loading: under `cairn serve`, a subscription in `load.ts` fetches `/api/trace` every two seconds with `If-None-Match` (see `spec.server`). A `200` is decoded through the `Trace` schema and sends `SettledLoadTrace` with the trace; a `304` sends nothing; a network or decode error sends `SettledLoadTrace` with the error, and the view shows the error above the last good trace. The demo build (`vite build --mode demo`) loads `demo-trace.json` once and never polls.
+Loading: under `prd serve`, a subscription in `load.ts` fetches `/api/trace` every two seconds with `If-None-Match` (see `spec.server`). A `200` is decoded through the `Trace` schema and sends `SettledLoadTrace` with the trace; a `304` sends nothing; a network or decode error sends `SettledLoadTrace` with the error, and the view shows the error above the last good trace. The demo build (`vite build --mode demo`) loads `demo-trace.json` once and never polls.
 
 ### Markdown rendering {#spec.viewer.markdown-rendering}
 
@@ -4834,7 +4834,7 @@ Reader = {
 - `coverageOf(status)`: the note for a section with status `deferred`, `context` or `unmapped`, and none for any other. `statusWordOf(status)` is the word shown for a status: `in progress` for `in_progress`, `not started` for `pending`, `waiting on a human` for `blocked_on_human`, and the status itself otherwise.
 - `ranOf(task)`: see `spec.viewer.models`.
 
-`readerView` is a CSS grid: the top bar, then the panes with a divider between each pair (see `spec.viewer.panes`). The top bar has the name "Cairn", the feature, the search control (`searchView`, unchanged), the models and reasoning switch and the presence text.
+`readerView` is a CSS grid: the top bar, then the panes with a divider between each pair (see `spec.viewer.panes`). The top bar has the name "prddd", the feature, the search control (`searchView`, unchanged), the models and reasoning switch and the presence text.
 
 `prdPaneView` renders `trace.prd.markdown` through `renderMarkdown`, as the canvas does, with these hooks:
 
@@ -5247,7 +5247,7 @@ Tests: Scene tests open the code view from a commit in the detail panel and from
 - Files: `apps/viewer/src/diff.ts`, `apps/viewer/src/view/diffView.ts`, `apps/viewer/package.json`
 - Depends on: `spec.viewer.code-view`, `spec.patch-routes`
 
-`ReceivedPatch` carries the patch text: `git show` output for one commit, `git diff` output for a whole task. `parsePatchFiles` from `@pierre/diffs` turns it into `ParsedPatch`: for a commit, the commit message as `patchMetadata`, then one `FileDiffMetadata` per file with its hunks; a whole task's patch has no message. Cairn's code reads that structure; it does not parse hunks itself.
+`ReceivedPatch` carries the patch text: `git show` output for one commit, `git diff` output for a whole task. `parsePatchFiles` from `@pierre/diffs` turns it into `ParsedPatch`: for a commit, the commit message as `patchMetadata`, then one `FileDiffMetadata` per file with its hunks; a whole task's patch has no message. prddd's code reads that structure; it does not parse hunks itself.
 
 The selected task or commit renders in the code view's middle pane through `@pierre/diffs`' vanilla `CodeView`, a virtualized list that owns its own DOM, inside one Foldkit `Mount`. Each file is one `diff` item with the ID `diff:<path>`, under a sticky header with its path. The mount creates the list, calls `setup` on its element and `setItems` with the commit's files, and calls `cleanUp()` on unmount. The element is keyed by the patch's route path, so another task or commit gets a new list.
 
@@ -5273,7 +5273,7 @@ Snabbdom hooks do not fire in Scene tests, so a Scene sees the mount element and
 - Files: `apps/viewer/src/view/sessionView.ts`
 - Depends on: `spec.contract.session`, `spec.viewer.code-view`, `spec.server`
 
-The right pane draws the selected commit's session, named by its `Cairn-Session` trailer. A commit with no session says so. A session with `format: "unknown"` says Cairn cannot read that agent's log yet. The count of `skipped` lines shows at the bottom when it is not zero.
+The right pane draws the selected commit's session, named by its `Cairn-Session` trailer. A commit with no session says so. A session with `format: "unknown"` says prddd cannot read that agent's log yet. The count of `skipped` lines shows at the bottom when it is not zero.
 
 - At the top: the session ID, its notes and the redaction count per kind.
 - A prompt or a reply renders through the markdown renderer (`spec.viewer.markdown-rendering`), which writes no raw HTML, so a session cannot inject markup. A label and a rule tell prompts from replies, not colour alone.
@@ -5344,7 +5344,7 @@ Tests: a Scene test for a behaviour the reader keeps is moved to the reader, not
 - Files: `apps/viewer/src/demo.ts`, `apps/viewer/src/demo-trace.json`, `scripts/demo-patches/demo-patches.ts`, `apps/viewer/package.json`, `apps/viewer/src/load.ts`, `apps/viewer/src/update.ts`, `apps/viewer/src/view/diffView.ts`, `.github/workflows/ci.yml`, `.gitignore`
 - Depends on: `spec.contract.trace`, `spec.patch-routes`, `spec.viewer.diff-view`
 
-The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `cairn status --json`. This replaces the three hand-written rows in `demo.ts`. Until the CLI exists, the fixture is written by hand.
+The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `prd status --json`. This replaces the three hand-written rows in `demo.ts`. Until the CLI exists, the fixture is written by hand.
 
 What ran. Until an orchestrator writes `model` and `reasoning` on its `running` events (see `spec.contract.events`), the demo trace's `running` events carry what the session records of the first builds say, for the tasks that have such an event: t6 sonnet low, t8 sonnet low, t9 sonnet medium, t10 sonnet medium, t13 sonnet low, t42 sonnet medium, t43 sonnet medium, t44 haiku low, t45 sonnet medium, t46 sonnet medium, t47 sonnet low, t48 sonnet medium, t49 sonnet medium, t50 sonnet high, t51 sonnet medium and t52 sonnet medium. Every other task shows the plan's choice as planned.
 
@@ -5354,7 +5354,7 @@ Code in the demo. The deployed demo has no server, so its build writes the patch
 - It runs before the demo is built. The viewer's `build` script runs it first; if the Alchemy website resource builds with Vite itself, it runs there too. Read `Cloudflare.Website.Foldkit` in the installed Alchemy to see which.
 - A commit git does not have is skipped and named in the output, and the script still succeeds. That is the case in a shallow clone, such as the `check` job's.
 - The `deploy` job checks out the whole history (`fetch-depth: 0`), so the deployed demo has every patch. That edit is to `.github/workflows/ci.yml`, a gated path, so a human approves this task.
-- In the demo build the viewer fetches these paths as it does under `cairn serve`: `withPatchRequested` in `update.ts` no longer skips the demo, and `diffView.ts` no longer says the diff needs `cairn serve`. The site answers a path it has no file for with its HTML page, so a reply whose `Content-Type` is `text/html` is a missing patch, and its pane says this build does not have that commit's code.
+- In the demo build the viewer fetches these paths as it does under `prd serve`: `withPatchRequested` in `update.ts` no longer skips the demo, and `diffView.ts` no longer says the diff needs `prd serve`. The site answers a path it has no file for with its HTML page, so a reply whose `Content-Type` is `text/html` is a missing patch, and its pane says this build does not have that commit's code.
 - No session is shipped. Session logs are not in the repository, and they are not redacted yet (see `spec.sessions.redaction`).
 
 Tests: the script against a temporary repository with two commits writes one file per commit and one per range, and skips a SHA git does not have without failing. A Scene test in the demo build finds the diff mount requesting a commit's path, and a `text/html` reply shown as a missing patch.
@@ -5413,7 +5413,7 @@ Passages. `passageOf(index, section, quote)` finds a passage in the prose blocks
 
 An edit anywhere else in the document leaves the passage's ranges pointing at the same text. An edit inside the passage removes the match.
 
-The notice. `linkNoticeView` sits under the top bar of the reader and of the code view, with `role="status"`. It says how far the link opened and what is missing, for example: "Opened as far as task t74. `packages/cli/src/api.ts` is not in that diff." A passage miss reads: "The passage changed: "…first 80 characters…" is no longer in Viewer." A link that does not decode opens nothing and shows its `LinkError`: "This address is not a Cairn link: step 3 (file) must follow a diff or a commit." The notice has a "Dismiss" button that sends `ClickedDismissLinkNotice`, and the next link that opens replaces it. The window is never blank: at worst it is the reader with no steps, under the notice.
+The notice. `linkNoticeView` sits under the top bar of the reader and of the code view, with `role="status"`. It says how far the link opened and what is missing, for example: "Opened as far as task t74. `packages/cli/src/api.ts` is not in that diff." A passage miss reads: "The passage changed: "…first 80 characters…" is no longer in Viewer." A link that does not decode opens nothing and shows its `LinkError`: "This address is not a prddd link: step 3 (file) must follow a diff or a commit." The notice has a "Dismiss" button that sends `ClickedDismissLinkNotice`, and the next link that opens replaces it. The window is never blank: at worst it is the reader with no steps, under the notice.
 
 Tests:
 
@@ -5438,7 +5438,7 @@ Tests:
 
 Routes. The viewer becomes a Foldkit application that owns the URL. `route.ts` defines `linkRoute`, the viewer's only route, over `LinkFromPath`. Read Foldkit's route and navigation declarations before writing it. If Foldkit's route combinators can express a list of steps that print and parse from one definition, `linkRoute` is built from them, with each argument's schema taken from the contract. If they cannot, `linkRoute` is one wildcard path run through `LinkFromPath`, and that Schema stays the single definition. URL changes arrive as `ChangedUrl`. `pushUrl` and `replaceUrl` are commands.
 
-A link carries no host, so it opens the same way under `pnpm dev`, under `cairn serve` and on the demo site. All three answer any path that is not a file with the viewer's page: Vite by default, the server through its `GET /*` (see `spec.server`), and the demo site as `spec.viewer.demo-data` describes.
+A link carries no host, so it opens the same way under `pnpm dev`, under `prd serve` and on the demo site. All three answer any path that is not a file with the viewer's page: Vite by default, the server through its `GET /*` (see `spec.server`), and the demo site as `spec.viewer.demo-data` describes.
 
 New model state:
 
@@ -5804,7 +5804,7 @@ The canvas goes before the move starts (see `spec.viewer.canvas-removal`), so no
 - Implements: `prd.viewer.effect-ui`
 - Files: `pnpm-workspace.yaml`, `package.json`, `apps/viewer/package.json`, `packages/cli/package.json`, `pnpm-lock.yaml`, `.agent_sources/effect/`
 
-Effect UI's packages need `effect` ^4.1.6, and Cairn pins 4.1.5. `effect` and `@effect/vitest` in the catalog in `pnpm-workspace.yaml` move to 4.1.6, and so does every `@effect/*` package pinned at 4.1.5 in a `package.json`: `@effect/platform-browser`, `@effect/platform-node`, the `@effect/ai-*` providers and `@effect/sql-sqlite-node`. All of them move in one change, so only one `effect` is ever installed.
+Effect UI's packages need `effect` ^4.1.6, and prddd pins 4.1.5. `effect` and `@effect/vitest` in the catalog in `pnpm-workspace.yaml` move to 4.1.6, and so does every `@effect/*` package pinned at 4.1.5 in a `package.json`: `@effect/platform-browser`, `@effect/platform-node`, the `@effect/ai-*` providers and `@effect/sql-sqlite-node`. All of them move in one change, so only one `effect` is ever installed.
 
 After the install, `node scripts/effect-api/refresh-effect-api.ts` and `node scripts/effect-api/index-effect-core.ts` rebuild the API lookup, and `pnpm check` passes with no other source change. A breaking change in a patch release is fixed in this change, not worked around in a later one.
 
@@ -5927,7 +5927,7 @@ Each section below is one model and the code tested against it (see `prd.impleme
 
 The catalog moves `xstate` to `6.0.0-beta.5`, the version `@xstate/test` needs, and adds `@xstate/test` `2.0.0-beta.3` and `fast-check` `4.11.0`. `@xstate/effect` `1.0.0-beta.3` accepts beta.5 as it is. `core`, `cli` and `viewer` take `@xstate/test` and `fast-check` as dev dependencies, and `viewer` takes `xstate` too, for the machines its tests write. After the bump, `node scripts/agent-sources/index-xstate-docs.ts` rewrites the xstate docs index, and the lookup table in `AGENTS.md` gains a row: model-based testing starts at `node_modules/xstate/docs/model-based-testing.md` and the `@xstate/test` README.
 
-`@xstate/test` names `vitest ^3 || ^4` as a peer, and Cairn is on Vitest 5. Cairn does not use `@xstate/test/vitest`, and `propertyTest` runs under Vitest 5, so the peer warning is expected.
+`@xstate/test` names `vitest ^3 || ^4` as a peer, and prddd is on Vitest 5. prddd does not use `@xstate/test/vitest`, and `propertyTest` runs under Vitest 5, so the peer warning is expected.
 
 A model test:
 
@@ -6010,18 +6010,18 @@ The test fails when an agent's `done` approves a gated task, or a landing skips 
 
 | PRD criterion                                                  | How it is checked                                                                                                                    |
 | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Three or more stacked tasks on a RinkSide feature              | Dogfood run; `cairn status` output kept with the feature                                                                             |
-| Trailers and resolvable sessions                               | `cairn status` warns on a commit without trailers or with a session missing from `cairn.db`                                          |
+| Three or more stacked tasks on a RinkSide feature              | Dogfood run; `prd status` output kept with the feature                                                                               |
+| Trailers and resolvable sessions                               | `prd status` warns on a commit without trailers or with a session missing from `cairn.db`                                            |
 | A migrations task is gated and blocks children                 | Derivation property test: no child leaves `pending` before a human approves its gated parent                                         |
 | Correct status and two clicks to commits                       | Rollup property tests; a Scene test clicks a section and then a commit                                                               |
 | Lint catches orphaned and unmapped sections                    | Lint tests for `unknown-section` and `unmapped-section`                                                                              |
 | An oversized draft is broken down before printing              | `refine` test: a scripted `too_large` answer splits a draft, and the plan output lists the split                                     |
 | A model changes only when Jev is confident                     | `routeOf` property test and a `refine` test with a low-confidence `model` answer                                                     |
 | A changed task's judgment shows stale                          | Trace test: edit a task and check `stale`                                                                                            |
-| Planning with no API key writes a spec, stops, then a manifest | `cairn plan` test with the stub CLI on `PATH` and no key: spec written, no manifest after a no, a linted manifest after a yes        |
+| Planning with no API key writes a spec, stops, then a manifest | `prd plan` test with the stub CLI on `PATH` and no key: spec written, no manifest after a no, a linted manifest after a yes          |
 | Planning again adds and changes no existing task               | The `replanOf` properties and the temporary repository example in `spec.planning.again`                                              |
 | The stack diagram matches the manifest                         | `stackDiagramOf` of this repo's manifest equals the diagram in this file; a lint test edits the diagram and finds `diagram-drift`    |
-| Planning without `TYPESAFE_API_KEY` still writes               | `cairn plan` test with no key: manifest written, skip message printed                                                                |
+| Planning without `TYPESAFE_API_KEY` still writes               | `prd plan` test with no key: manifest written, skip message printed                                                                  |
 | A task's stacked diff opens highlighted                        | Patch route tests; a Scene opens a task and finds its range requested and mounted; `diffOptionsOf` test                              |
 | Hunks reach the turn that wrote them                           | `attributionOf` property test; a story sends `ClickedHunkMark` and a Scene finds the turn                                            |
 | Fuzzy search finds and highlights text and its chain           | Matching properties and Scene tests for navigation, markdown spans, refresh, and preserving the pin on clear                         |
@@ -6034,7 +6034,7 @@ The test fails when an agent's `done` approves a gated task, or a landing skips 
 
 - Implements: `prd.launch`
 
-This is Cairn's hosted service, which launches as prdddd. A person visits the site, signs up and lands in their own workspace. They do not enter payment details, open a Cloudflare account or deploy anything. One shared application serves every workspace. The same application, deployed into an operator's own Cloudflare account with billing off, is the self-hosted team offering (see `spec.hosted-launch.self-hosting`). The local CLI, `cairn serve` and the files in `.cairn/` work as before and need no account. `cairn connect` joins a repo to one hosted PRD (see `spec.hosted-launch.cairn-connect`).
+This is prddd's hosted service. A person visits the site, signs up and lands in their own workspace. They do not enter payment details, open a Cloudflare account or deploy anything. One shared application serves every workspace. The same application, deployed into an operator's own Cloudflare account with billing off, is the self-hosted team offering (see `spec.hosted-launch.self-hosting`). The local CLI, `prd serve` and the files in `.cairn/` work as before and need no account. `prd connect` joins a repo to one hosted PRD (see `spec.hosted-launch.cairn-connect`).
 
 `spec.scope` defers `prd.v2-multiplayer-on-cloudflare`. The launch needs some of that architecture: accounts, one room per PRD, D1, R2 and the Alchemy deploy. Those parts are built here, as far as the `prd.launch` sections ask for them. The deferral still covers everything else:
 
@@ -6050,7 +6050,7 @@ The diagram shows how requests reach each store:
 ```mermaid
 flowchart LR
   browser["Browser: workspace screens and the reader"] --> worker["Worker: auth, policy, HTTP APIs"]
-  cli["cairn connect"] --> worker
+  cli["prd connect"] --> worker
   stripe["Stripe webhooks"] --> worker
   worker --> d1["D1: accounts, workspaces, grants, directory, billing"]
   worker --> room["PrdRoom Durable Object, one per PRD"]
@@ -6060,7 +6060,7 @@ flowchart LR
 
 | Store       | Holds                                                                                                                                                                                                | Authority for                         |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| D1          | Better Auth's users, accounts, sessions and organizations; Cairn's workspaces, document directory, grants, invitations, agents, links between PRDs, public search, usage, subscriptions, revocations | Who may do what, and what exists      |
+| D1          | Better Auth's users, accounts, sessions and organizations; prddd's workspaces, document directory, grants, invitations, agents, links between PRDs, public search, usage, subscriptions, revocations | Who may do what, and what exists      |
 | Room SQLite | Each PRD's revisions, threads, comments, progress events, plan records and trace snapshots                                                                                                           | Content and discussion of one PRD     |
 | R2          | Revision bodies over 512 KiB                                                                                                                                                                         | Nothing on its own; the room names it |
 
@@ -6074,7 +6074,7 @@ Every launch section's Done-when statements are proved by a test named in one of
 - Files: `packages/contract/src/hosted/ids.ts`, `packages/contract/src/hosted/workspace.ts`, `packages/contract/src/hosted/document.ts`, `packages/contract/src/hosted/access.ts`, `packages/contract/src/hosted/revision.ts`, `packages/contract/src/hosted/discussion.ts`, `packages/contract/src/hosted/plan.ts`, `packages/contract/src/hosted/entitlements.ts`, `packages/contract/src/hosted/room.ts`, `packages/contract/src/hosted/errors.ts`, `packages/contract/src/hosted/index.ts`, `packages/contract/package.json`, `packages/contract/schema/`, `packages/contract/test/hosted.test.ts`
 - Depends on: `spec.contract.section-ids`, `spec.contract.links`, `spec.contract.events`, `spec.contract.trace`
 
-The Worker, the viewer and `cairn connect` exchange the shapes defined here. `@cairn/contract/hosted` exports them. The modules import IDs from `../ids.ts` and `../link.ts`, never from `index.ts`.
+The Worker, the viewer and `prd connect` exchange the shapes defined here. `@prddd/contract/hosted` exports them. The modules import IDs from `../ids.ts` and `../link.ts`, never from `index.ts`.
 
 A record with more than one shape is declared once with `VariantSchema` (see `spec.refactors.variant-schemas`), and each of its shapes below is extracted from that declaration: `Revision`, `RevisionBody` and `SaveInput`; `Document` and `DocumentView`; `Agent` and the row that stores it, whose secret hash is in no variant the API returns; and a comment as a request sends it and as the room keeps it. A field the server sets, such as an ID, an author or a time, is in no variant a request decodes.
 
@@ -6301,7 +6301,7 @@ Tests are properties over generated facts:
 - Principal. `principal.ts` resolves each request to a `Principal`. A Better Auth session cookie or a device-authorization bearer token gives a person. An `Authorization: Bearer cagt_…` header gives an agent (see `spec.hosted-launch.agent-credentials-and-gate-approvals`). Anything else is anonymous.
 - Facts. `facts.ts` loads `Facts` for a request with one D1 query per request, against the primary, so a decision never reads a stale replica. The same query also returns the document's `access_epoch` (see `spec.hosted-launch.room`).
 - Rooms. `PrdRoom` is a Durable Object class, one instance per document, addressed by `idFromName(documentId)`. The Worker calls it through Effect RPC (see `spec.hosted-launch.room`). Its storage is its own SQLite, used through `@effect/sql-sqlite-do`, with migrations run through `Migrator.fromRecord` the first time the instance wakes. A migration is never edited once it lands, as in `spec.sessions.trace-store`.
-- D1 is used through `@effect/sql-d1`. Its migrations sit in `src/d1/migrations/` and run on deploy. Better Auth's tables come from its own schema. Cairn adds:
+- D1 is used through `@effect/sql-d1`. Its migrations sit in `src/d1/migrations/` and run on deploy. Better Auth's tables come from its own schema. prddd adds:
 
 ```sql
 create table workspaces (id text primary key, organization_id text unique not null, kind text not null, name text not null, created_at text not null);
@@ -6343,8 +6343,8 @@ Sign-in runs on Better Auth in the Worker, with its tables in D1, through Alchem
 
 - Ways in. GitHub, Google and a magic link. An operator can turn each one off (see `spec.hosted-launch.self-hosting`). A magic link works once and expires after five minutes.
 - Linking. A sign-in joins the existing user with the same email only when the provider has confirmed that email. So GitHub, Google and a magic link to one address reach one user.
-- Device authorization serves `cairn connect` (see `spec.hosted-launch.cairn-connect`).
-- Workspaces. Better Auth's organization plugin holds workspace membership and roles. Each workspace is one organization, and a `workspaces` row adds Cairn's ID and kind. Document grants and guest access are Cairn's own (see `spec.hosted-launch.policy`).
+- Device authorization serves `prd connect` (see `spec.hosted-launch.cairn-connect`).
+- Workspaces. Better Auth's organization plugin holds workspace membership and roles. Each workspace is one organization, and a `workspaces` row adds prddd's ID and kind. Document grants and guest access are prddd's own (see `spec.hosted-launch.policy`).
 - Mail. `Mailer` is a service. Its live layer sends through Cloudflare Email Service from a sending subdomain of the configured domain. If that service cannot deliver to an address, a transactional email provider takes its place behind the same service. The test layer records each message.
 
 Sign-up. Better Auth's hook after a user is created makes a personal workspace in one D1 batch: an organization, a `workspaces` row of kind `personal` named `<name>'s workspace`, the user as its owner, and a `usage` row. The hook checks for an existing personal workspace first, so running it again creates nothing. Sign-up asks for no payment details. Under managed billing the new workspace is on the free plan, and with billing off it is self-hosted.
@@ -6781,7 +6781,7 @@ Source = { kind: "demo" } | { kind: "local" } | { kind: "hosted" };
   - hosted loads the workspace and document APIs (see `spec.hosted-launch.workspace-screens`).
 - A failed load shows its error above whatever it last loaded, or alone. No loader ever falls back to another source.
 - `demo-trace.json` is imported only behind `__CAIRN_SOURCE__ === "demo"`, so the local and hosted bundles do not contain it.
-- `apps/site` builds `demo`. `cairn serve` serves the `local` build. The hosted Worker serves `hosted`.
+- `apps/site` builds `demo`. `prd serve` serves the `local` build. The hosted Worker serves `hosted`.
 
 Tests:
 
@@ -6812,7 +6812,7 @@ The switcher is in the top bar. It lists the personal workspace, each team works
 Empty states:
 
 - A workspace with no PRDs shows "Write a PRD" and "Import markdown", one sentence on what a PRD is, and a link to the getting started page.
-- A PRD with no plan shows only the PRD pane, full width, with no status lines. Beside it is a card headed "Connect implementation", with the `cairn connect <this page's address>` command to copy and a link to its docs page.
+- A PRD with no plan shows only the PRD pane, full width, with no status lines. Beside it is a card headed "Connect implementation", with the `prd connect <this page's address>` command to copy and a link to its docs page.
 - The hosted build never shows the demo's plan.
 
 Limits are explained first. "New PRD", "Import markdown" and "Invite" read the workspace's entitlements. When the next action would not fit, the button opens a note naming the limit, such as `This workspace has 3 of 3 PRDs on Free.`, with "Upgrade" for owners, before any request is sent.
@@ -6859,7 +6859,7 @@ Settings are at `/settings/w/<ws>/members` and `/settings/w/<ws>/agents`.
   - Members see the list read-only.
   - Guests never reach the page: the API gives `404`, and the screen shows "Not available".
 - Agents lists the caller's agents, or every agent for admins and owners, each with its delegating person, scope, last use and "Revoke".
-  - "New agent" asks for a name, the PRDs it may act on (from those the person can read) and its actions. It then shows the token once, with `cairn connect agent` instructions and the note `Agents cannot approve gates.`.
+  - "New agent" asks for a name, the PRDs it may act on (from those the person can read) and its actions. It then shows the token once, with `prd connect agent` instructions and the note `Agents cannot approve gates.`.
 - `/invite/<token>` is the invitation page. Signed out, it asks the person to sign in first. After sign-in it shows what the invitation grants and "Accept". Any refusal is shown in the API's own words.
 
 Tests:
@@ -6893,7 +6893,7 @@ It then says what stays private: earlier revisions, code, agent transcripts and 
 Making a PRD private is also two steps. "Make private…" says:
 
 - signed-out visitors lose access at the next load;
-- the PRD leaves Cairn's discovery and search at once;
+- the PRD leaves prddd's discovery and search at once;
 - copies others have made, and search engines' caches, cannot be recalled at once.
 
 Tests:
@@ -6939,37 +6939,37 @@ Tests:
 - A commenter selects a passage and starts a thread. A teammate's reply arrives as a `thread` message, and "Resolve" marks the thread resolved. Each comment's "Copy link" copies its own `/note/<id>`, and opening that link shows the comment with its author. Proves prd.launch.discussion#v1.
 - A thread whose anchor changed shows the note. It shows the original quote for a member and the earlier-revision line for a signed-out reader. Proves prd.launch.discussion#v2.
 
-### `cairn connect` {#spec.hosted-launch.cairn-connect}
+### `prd connect` {#spec.hosted-launch.cairn-connect}
 
 - Implements: `prd.launch.membership`, `prd.launch.history`, `prd.launch.acceptance`
 - Files: `packages/cli/src/commands/connect.ts`, `packages/cli/src/hosted-client.ts`, `packages/cli/src/credentials.ts`, `packages/cli/src/connect-sync.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/contract/src/connect.ts`, `packages/cli/test/connect.test.ts`
 - Depends on: `spec.hosted-launch.agent-credentials-and-gate-approvals`, `spec.hosted-launch.revisions`, `spec.hosted-launch.document-directory`, `spec.cli`, `spec.server`, `spec.contract.javascript-entry`, `spec.status.cairn-status-and-cairn-approve`
 
-`cairn connect` maps one repo's `.cairn/` to one hosted PRD.
+`prd connect` maps one repo's `.cairn/` to one hosted PRD.
 
-- `cairn connect <address>` takes a PRD's address as copied from the browser. It reads the origin, the workspace and the document from it.
+- `prd connect <address>` takes a PRD's address as copied from the browser. It reads the origin, the workspace and the document from it.
   - When the machine holds no session for that origin, it signs in with device authorization: it prints the code and the address and waits.
   - It writes `.cairn/connect.json`: `{ version: 1, origin, workspaceId, documentId, prd: { revision, hash }, spec: { revision, hash } | null, approvalsSeen: Array<string> }`. It does this through the PRD's current revision, then runs a first sync.
   - It records the repo's remote URL, when `git remote get-url origin` has one, in `connections`.
-- `cairn connect agent <name> [--actions progress,comment]` creates an agent for this PRD with the person's session and stores its token.
+- `prd connect agent <name> [--actions progress,comment]` creates an agent for this PRD with the person's session and stores its token.
 - Credentials live in `~/.config/cairn/credentials.json`, or `%APPDATA%\cairn\credentials.json` on Windows, with mode 0600. Each origin holds a person's session and named agent tokens. They are never in the repo. `CAIRN_AGENT_TOKEN` in the environment takes the stored agent's place.
-- `cairn connect sync [--watch]` runs four steps. `--watch` runs them again whenever `.cairn/` changes, debounced by one second, and is what an orchestrator leaves running. The watcher is a stream the command's fiber consumes, not a callback, so each sync inherits the command's services; each is scoped on its own, so what one sync acquires is released before the next (see `spec.refactors.carrying-context`).
+- `prd connect sync [--watch]` runs four steps. `--watch` runs them again whenever `.cairn/` changes, debounced by one second, and is what an orchestrator leaves running. The watcher is a stream the command's fiber consumes, not a callback, so each sync inherits the command's services; each is scoped on its own, so what one sync acquires is released before the next (see `spec.refactors.carrying-context`).
 
 1. Documents, for `prd.md` and, once it exists, `spec.md`. A file is changed locally when its hash differs from `connect.json`. It is changed remotely when the hosted current revision differs from `connect.json`.
    - Neither changed: nothing happens.
    - Only the local file changed: it saves with `base` set to the recorded revision, and records the result.
    - Only the remote changed: it writes the hosted markdown to the file with `replaceFile`, and records it.
-   - Both changed, or a save comes back stale: it leaves the local file as it is, writes the hosted version to `.cairn/prd.hosted.md` (or `spec.hosted.md`), prints `Both .cairn/prd.md and the hosted PRD changed since the last sync. Merge them, then run cairn connect sync.`, and exits 1.
+   - Both changed, or a save comes back stale: it leaves the local file as it is, writes the hosted version to `.cairn/prd.hosted.md` (or `spec.hosted.md`), prints `Both .cairn/prd.md and the hosted PRD changed since the last sync. Merge them, then run prd connect sync.`, and exits 1.
    - No step overwrites unsynced local text.
    - Every file a sync writes goes through `replaceFile`: the document, `connect.json`, and the conflict copy, which is the latest hosted text and replaces an older copy (see `spec.refactors.atomic-writes`).
 2. Events. Each line of `events.jsonl` has the ID SHA-256 of its bytes. The bridge sends the lines in batches of 500, with the agent's token when there is one and the person's session otherwise. The room skips IDs it has already stored, so resending after a drop or a rewrite of the file adds nothing.
 3. Plan. When `manifest.json` exists, the bridge uploads `buildTrace` with its private fields left out, together with the plan record's inputs (see `spec.hosted-launch.plan-source`). It skips the upload when the trace's hash has not changed. The room broadcasts `trace`.
-4. Approvals. For each hosted `GateApproval` not in `approvalsSeen`, the bridge appends `{ status: "done", actor: "human:<name>", detail: "approved in <origin> against PRD revision <n>" }` with `appendEvent`, then records the approval. The local orchestrator and derivation see the approval as they see one from `cairn approve`.
+4. Approvals. For each hosted `GateApproval` not in `approvalsSeen`, the bridge appends `{ status: "done", actor: "human:<name>", detail: "approved in <origin> against PRD revision <n>" }` with `appendEvent`, then records the approval. The local orchestrator and derivation see the approval as they see one from `prd approve`.
 
 Refusals:
 
 - The commands call the hosted API through an `HttpApiClient` built from the hosted contract's `HttpApi`, so a refusal arrives as its `HostedError` class and is matched by class, not by status (see `spec.refactors.errors-that-render-themselves`).
-- A `401` on an agent token prints `This agent's credential was revoked. Run cairn connect agent <name> again.` and exits 1. Local files are unchanged.
+- A `401` on an agent token prints `This agent's credential was revoked. Run prd connect agent <name> again.` and exits 1. Local files are unchanged.
 - A `404` prints `This PRD is not available to you.` and exits 1.
 
 Tests run against the hosted Worker in the test pool:
@@ -6978,7 +6978,7 @@ Tests run against the hosted Worker in the test pool:
 - 3,000 events sent twice are stored once.
 - An agent's events land in the PRD named in `connect.json`.
 - After the agent is revoked, the next sync exits 1 with the message.
-- An approval made in the room is appended locally exactly once, and `cairn status` then shows the task `done`.
+- An approval made in the room is appended locally exactly once, and `prd status` then shows the task `done`.
 
 ### Plan source {#spec.hosted-launch.plan-source}
 
@@ -6989,7 +6989,7 @@ Tests run against the hosted Worker in the test pool:
 A plan says which PRD it was made from:
 
 - `Manifest` gains `source?: { prd: Sha256Hex }`. A manifest without it still decodes.
-- `cairn plan` writes the SHA-256 of `prd.md`'s bytes, as they stood when the plan ran, on every write of the manifest.
+- `prd plan` writes the SHA-256 of `prd.md`'s bytes, as they stood when the plan ran, on every write of the manifest.
 - No task changes, and planning itself is unchanged.
 
 `POST /api/documents/:id/plan` (`plan.write`) takes the trace snapshot and the manifest's hash and source.
@@ -7084,7 +7084,7 @@ The managed service and a self-hosted team deployment run the same Worker, polic
 | `CAIRN_SUPPORT`      | The support address or URL that the site and the docs show                                  |
 | `OPERATOR_TOKEN`     | A secret for the admin routes                                                               |
 
-An operator runs `alchemy deploy` with these settings in their own Cloudflare account. This needs no subscription to the managed service. A deploy runs the D1 migrations, and each room runs its own migrations when it wakes. Running `cairn` locally is not the team offering, and a Docker or VPS build is not promised.
+An operator runs `alchemy deploy` with these settings in their own Cloudflare account. This needs no subscription to the managed service. A deploy runs the D1 migrations, and each room runs its own migrations when it wakes. Running `prd` locally is not the team offering, and a Docker or VPS build is not promised.
 
 Backup and restore:
 
@@ -7094,7 +7094,7 @@ Backup and restore:
   3. for each document, the room's revisions (bodies inline, R2 bodies fetched), threads, comments, events, plan records, snapshots and approvals;
   4. a trailer with counts and the SHA-256 of every line before it.
 - `POST /api/admin/restore` takes such a stream into a deployment whose D1 has no workspaces. It refuses any other. It checks the trailer, inserts D1 rows, and loads each room through an `import` RPC. It answers with the counts. IDs are kept, so addresses, links, anchors and approvals still resolve.
-- `cairn admin backup --origin <url> --out <file>` and `cairn admin restore --origin <url> --in <file>` call these routes with `CAIRN_OPERATOR_TOKEN` from the environment.
+- `prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call these routes with `CAIRN_OPERATOR_TOKEN` from the environment.
 - A wrong or missing token gets `404`.
 
 Docs, each page short:
@@ -7161,7 +7161,7 @@ Proves prd.launch.acceptance#v2.
 
 `isolation.test.ts` is a property test. For every route in the router's list, a user of another workspace asking for a generated document or thread gets a response identical to the one for an unknown ID. Their socket upgrade is refused.
 
-prd.launch.acceptance#v3 is proved in three ways: the restore test in `spec.hosted-launch.self-hosting`, the restore drill, and an operator who has never deployed Cairn following the self-host guide in their own Cloudflare account. That operator run is recorded in `checklist.md` before release.
+prd.launch.acceptance#v3 is proved in three ways: the restore test in `spec.hosted-launch.self-hosting`, the restore drill, and an operator who has never deployed prddd following the self-host guide in their own Cloudflare account. That operator run is recorded in `checklist.md` before release.
 
 ## Refactors {#spec.refactors}
 
@@ -7170,7 +7170,7 @@ prd.launch.acceptance#v3 is proved in three ways: the restore test in `spec.host
 - Implements: `prd.refactors.service-factories`
 - Files: `packages/cli/test/fixtures/recorder.ts`, `packages/cli/test/fixtures/recording-client.ts`, `packages/cli/test/fixtures/scripted-terminal.ts`, `packages/cli/test/fixtures/stub-planner.ts`, `.agent_sources/effect/checklist.md`
 
-`Recorder<Self, A>()(id)` returns the service class of a recording of `A`: `record`, `seen`, and a static `layer` that provides it empty. Its return type is the `Recorder<Self, Id, A>` interface, which extends `Context.ServiceClass<Self, Id, Recording<A>>` and adds `layer`. A member is one line: `class Wire extends Recorder<Wire, HttpClientRequest>()("@cairn/cli/test/Wire") {}`. Inside, the factory takes a key from `Context.Service` and returns a class that extends it with the static, rather than `Object.assign` on the key, which the checklist rules out. `classSelfMismatch` refuses `class Tag extends Context.Service<Self, ...>()` written inline, and extending the precomputed key passes it.
+`Recorder<Self, A>()(id)` returns the service class of a recording of `A`: `record`, `seen`, and a static `layer` that provides it empty. Its return type is the `Recorder<Self, Id, A>` interface, which extends `Context.ServiceClass<Self, Id, Recording<A>>` and adds `layer`. A member is one line: `class Wire extends Recorder<Wire, HttpClientRequest>()("@prddd/cli/test/Wire") {}`. Inside, the factory takes a key from `Context.Service` and returns a class that extends it with the static, rather than `Object.assign` on the key, which the checklist rules out. `classSelfMismatch` refuses `class Tag extends Context.Service<Self, ...>()` written inline, and extending the precomputed key passes it.
 
 The fixtures in `packages/cli/test/fixtures/`, each with its return type named:
 
@@ -7190,9 +7190,9 @@ Tests: the refactor changes no behaviour, so the tests it touches pass as they d
 - Implements: `prd.refactors.optional-services`
 - Files: `packages/cli/src/judge.ts`, `packages/cli/src/commands/plan.ts`, `.agent_sources/effect/checklist.md`
 
-`Judge.whenConfigured(config)` is `Judge.live(config)` when `judgingAvailable(config)` holds and `Layer.empty` otherwise. `cairn plan` provides it beside the planner, so the environment is read once, at the entry. Each checkpoint calls `judging(told)`, which takes the judge with `Effect.serviceOption(Judge)`: `refined` provides the one it found to `refineWith`, and `stackJudged` calls it. With none, the first checkpoint prints `JUDGING_SKIPPED` and each returns its input unjudged. `unusedJudge` is removed and `Judge` leaves the requirements of `plan`, so a test that judges nothing provides no judge, and the plan tests no longer set `TYPESAFE_API_KEY` to turn judging on.
+`Judge.whenConfigured(config)` is `Judge.live(config)` when `judgingAvailable(config)` holds and `Layer.empty` otherwise. `prd plan` provides it beside the planner, so the environment is read once, at the entry. Each checkpoint calls `judging(told)`, which takes the judge with `Effect.serviceOption(Judge)`: `refined` provides the one it found to `refineWith`, and `stackJudged` calls it. With none, the first checkpoint prints `JUDGING_SKIPPED` and each returns its input unjudged. `unusedJudge` is removed and `Judge` leaves the requirements of `plan`, so a test that judges nothing provides no judge, and the plan tests no longer set `TYPESAFE_API_KEY` to turn judging on.
 
-`unusedPlanner` stays: a run that calls the planner cannot do without it, and the stand-in fails by name so that a wrong `needsPlanner` shows. `cairn judge` keeps `yield* Judge`.
+`unusedPlanner` stays: a run that calls the planner cannot do without it, and the stand-in fails by name so that a wrong `needsPlanner` shows. `prd judge` keeps `yield* Judge`.
 
 The checklist's services row names `Effect.serviceOption` and the choice of layer at the entry.
 
@@ -7246,9 +7246,9 @@ Tests: `api.test.ts` serves the routes with `ReportedFailures` and a logger that
 
 `atomic-write.ts` exports two functions. `replaceFile(target, contents)` stages the file and renames it over the target. `createFile(target, contents)` stages it and links it to the target, and fails with `FileAlreadyExists` when the target is there; the link's `AlreadyExists` is caught with `Effect.catchReason`. Each stages in a directory made by `fs.makeTempDirectoryScoped({ directory, prefix: ".write-" })` inside `Effect.scoped`, where `directory` is the target's own directory. The scope removes the staging directory however the write ends: done, failed or interrupted. `replaceFile` copies the old file's permission bits, `mode & 0o7777`, onto the staged file with `fs.stat` and `fs.chmod` before the rename, and a `NotFound` from `stat` means a new file, which keeps the default mode. Nothing in the CLI calls `createFile` yet; it is there for the work still to come.
 
-The CLI writes move onto `replaceFile`: `cairn ids`'s `prd.md` and `spec.md`; `cairn plan`'s `manifest.json`, `spec.md`, `spec.json`, `judgments.json` and the `prd.md` it saves after each answer about a statement; `cairn status`'s manifest snapshot; and `cairn judge`'s `judgments.json`. `cairn approve` still appends to `events.jsonl`.
+The CLI writes move onto `replaceFile`: `prd ids`'s `prd.md` and `spec.md`; `prd plan`'s `manifest.json`, `spec.md`, `spec.json`, `judgments.json` and the `prd.md` it saves after each answer about a statement; `prd status`'s manifest snapshot; and `prd judge`'s `judgments.json`. `prd approve` still appends to `events.jsonl`.
 
-`cairn init` checks that `.cairn/` is absent and reads `.gitignore` first, so a `.gitignore` it cannot read fails it before anything is written. It then builds `.cairn/` in a scoped `.init-` directory in the repository root and renames it to `.cairn/`. A rename that fails while `.cairn/` now exists is `AlreadyInitialized`, so an init that loses a race says so. Only after the rename does it read `.gitignore` again, keeping an edit made meanwhile, and write it with `replaceFile`.
+`prd init` checks that `.cairn/` is absent and reads `.gitignore` first, so a `.gitignore` it cannot read fails it before anything is written. It then builds `.cairn/` in a scoped `.init-` directory in the repository root and renames it to `.cairn/`. A rename that fails while `.cairn/` now exists is `AlreadyInitialized`, so an init that loses a race says so. Only after the rename does it read `.gitignore` again, keeping an edit made meanwhile, and write it with `replaceFile`.
 
 The dry run's in-memory `FileSystem` covers the staging calls. `makeTempDirectoryScoped` only returns a name, `chmod` on a staged file does nothing, and `rename` and `link` move what the run wrote. Asked to move or chmod a file the run did not write, it stops with a defect rather than touch the disk. `stat` reads the disk. A dry run still writes nothing.
 
@@ -7261,8 +7261,8 @@ Decisions:
 - The staging directory sits beside the target, not in the system's temporary directory, because a rename or a link fails across file systems.
 - The staging directory is scoped, so no path a write made outlives it, rather than a temporary file removed in an `ensuring`.
 - A replace keeps the old file's permission bits, so an executable or private file stays one.
-- `cairn init` stages the whole directory, since `.cairn/` appearing at all is what the next init checks.
-- `cairn init` keeps its check up front. A rename onto an empty `.cairn/` replaces it without an error, and one onto a directory that is not empty fails with `ENOTEMPTY`, which the platform reports as `Unknown`; that failure becomes `AlreadyInitialized` when `.cairn/` exists.
+- `prd init` stages the whole directory, since `.cairn/` appearing at all is what the next init checks.
+- `prd init` keeps its check up front. A rename onto an empty `.cairn/` replaces it without an error, and one onto a directory that is not empty fails with `ENOTEMPTY`, which the platform reports as `Unknown`; that failure becomes `AlreadyInitialized` when `.cairn/` exists.
 - `.gitignore` is written only after the rename succeeds, so an init that loses a race never touches it.
 - Appends are left alone. `events.jsonl` has several writers, and a replace would drop a line appended between the copy and the rename.
 - The Ratstack documents stay `fs.writeFile` until `replaceFile` has a form that takes bytes.
@@ -7306,5 +7306,5 @@ The sections still to build say where it applies to them: `spec.contract.usage-i
 Tests:
 
 - The contract's `spec-index.test.ts` names the prose fields and checks that the derived fields and the prose share none and together are the entry. A property decodes each variant from an encoded entry and checks that the two, assigned together, are the entry.
-- `task-draft.test.ts` checks that a manifest task has every field of a draft, and names the fields only Cairn writes.
+- `task-draft.test.ts` checks that a manifest task has every field of a draft, and names the fields only prddd writes.
 - `trace-store.test.ts` checks that only the store writes `storedAt`, and reads the raw row to check that `redactions` is JSON text and `storedAt` an ISO string.

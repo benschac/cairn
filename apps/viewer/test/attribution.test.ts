@@ -1,4 +1,4 @@
-import { Session } from "@cairn/contract";
+import { Session } from "@prddd/contract";
 import { parseDiffFromFile, type FileDiffMetadata, type Hunk } from "@pierre/diffs";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Order, Record, Result, Schema, String } from "effect";

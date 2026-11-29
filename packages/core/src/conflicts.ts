@@ -1,4 +1,4 @@
-import type { ConflictsConfig, ManifestTask, TaskId, TaskStatus } from "@cairn/contract";
+import type { ConflictsConfig, ManifestTask, TaskId, TaskStatus } from "@prddd/contract";
 import {
   Array,
   HashMap,

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { Manifest, SectionStatus, SpecIndexJson, TaskStatus, Trace } from "@cairn/contract";
+import { Manifest, SectionStatus, SpecIndexJson, TaskStatus, Trace } from "@prddd/contract";
 import { it } from "@effect/vitest";
 import { Array, Option, Schema, String } from "effect";
 import { expect } from "vitest";

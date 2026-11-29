@@ -1,4 +1,4 @@
-// Write the patches the demo's viewer would fetch from `cairn serve` as static files, so the deployed demo shows code
+// Write the patches the demo's viewer would fetch from `prd serve` as static files, so the deployed demo shows code
 // without a server (see spec.viewer.demo-data).
 //
 //   node scripts/demo-patches/demo-patches.ts
@@ -9,7 +9,7 @@
 // not have, as in a shallow clone, is skipped and named; the script still succeeds.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Trace } from "@cairn/contract";
+import { Trace } from "@prddd/contract";
 import {
   Array,
   Console,

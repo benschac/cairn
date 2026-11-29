@@ -1,4 +1,4 @@
-import { PrdSectionId, SpecSectionId } from "@cairn/contract";
+import { PrdSectionId, SpecSectionId } from "@prddd/contract";
 import type {
   End,
   EndKind,
@@ -11,7 +11,7 @@ import type {
   TaskStatus,
   TestId,
   TraceDocument,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Array, HashSet, Option, Predicate, Record, Result, Schema, pipe } from "effect";
 
 import { itemsOf } from "./items.ts";

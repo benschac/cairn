@@ -1,5 +1,5 @@
 import { UiSchema, UiStruct } from "@effect/ui";
-import { decodeLink, Step, type Link } from "@cairn/contract";
+import { decodeLink, Step, type Link } from "@prddd/contract";
 import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";
 import { it } from "@effect/vitest";
@@ -77,7 +77,7 @@ it.effect("a path that is not a link opens nothing and says why", () =>
     const s = yield* opened("/task/t1/file/x.ts");
     s.expect(notice).toHaveText(
       containing(
-        "This address is not a Cairn link: step 1 (file): must follow a diff or a commit.",
+        "This address is not a prddd link: step 1 (file): must follow a diff or a commit.",
       ),
     );
   }),

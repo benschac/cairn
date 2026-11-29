@@ -1,6 +1,6 @@
-import { PrdSectionId, SpecSectionId } from "@cairn/contract";
-import { SectionId } from "@cairn/contract";
-import type { Section } from "@cairn/contract";
+import { PrdSectionId, SpecSectionId } from "@prddd/contract";
+import { SectionId } from "@prddd/contract";
+import type { Section } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema } from "effect";
 

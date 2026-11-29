@@ -11,7 +11,7 @@ import {
   StackStep,
   TaskId,
   Trace,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { UiSchema } from "@effect/ui";
 import { Option, Result, Schema } from "effect";
 
@@ -209,7 +209,7 @@ export const Model = Schema.Struct({
   /** A link waiting for the first trace, or for a patch or a session its steps read. */
   navigation: LinkNavigation,
   maybeHovered: Schema.Option(Node),
-  /** The hosted build's screens: its account and route. None in the demo and under `cairn serve`. */
+  /** The hosted build's screens: its account and route. None in the demo and under `prd serve`. */
   maybeHosted: Schema.Option(HostedModel),
   /** What the reader's mount last measured for its curves; none until the three panes are in the page. */
   maybeMeasuredWires: Schema.Option(Measured),

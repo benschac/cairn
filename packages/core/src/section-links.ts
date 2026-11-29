@@ -1,5 +1,5 @@
-import { PrdSectionId } from "@cairn/contract";
-import type { End, SectionId, TaskId, TaskStatus } from "@cairn/contract";
+import { PrdSectionId } from "@prddd/contract";
+import type { End, SectionId, TaskId, TaskStatus } from "@prddd/contract";
 import {
   Array,
   HashSet,

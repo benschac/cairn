@@ -1,4 +1,4 @@
-import { ManifestTask, TaskEventType, TaskStatus } from "@cairn/contract";
+import { ManifestTask, TaskEventType, TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { createEffectActor, sendAndAwait } from "@xstate/effect";
 import { Array, Effect, Option, Order, Record, Schema } from "effect";

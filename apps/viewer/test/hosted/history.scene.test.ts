@@ -1,4 +1,4 @@
-import { Revision, RevisionBody } from "@cairn/contract/hosted";
+import { Revision, RevisionBody } from "@prddd/contract/hosted";
 import { it } from "@effect/vitest";
 import { HtmlScene } from "@effect/ui/html/testing";
 import { Array, Effect, Option, Result, Schema, String, Struct } from "effect";

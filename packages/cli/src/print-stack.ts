@@ -1,4 +1,4 @@
-import type { ManifestTask, TaskId } from "@cairn/contract";
+import type { ManifestTask, TaskId } from "@prddd/contract";
 import { Array, Option, Order, Record, String } from "effect";
 
 /** A task and every task below it through parent links. It stops at a task it does not know or one it has seen. */
@@ -51,7 +51,7 @@ const lineOfTask = (
   );
 
 /**
- * The plan's tasks as `cairn status` prints them: a tree per stack, each task under its parent and its children together,
+ * The plan's tasks as `prd status` prints them: a tree per stack, each task under its parent and its children together,
  * with its status, title, model and reasoning, `GATE` when a human gates it, and `new` when
  * `isNew` says so. Stacks are numbered in the order of their first task. Every task is printed
  * once, under the first task of the chain of its parents that is in the manifest.
@@ -107,6 +107,6 @@ export interface PlanTotals {
 const partSuffix = (part: ReadonlyArray<string>) =>
   Array.isReadonlyArrayNonEmpty(part) ? ` in part ${Array.join(part, ", ")}` : "";
 
-/** The last line of `cairn plan --dry-run` (`spec.planning.dry-run`), which a part run ends with `in part <ids>`. */
+/** The last line of `prd plan --dry-run` (`spec.planning.dry-run`), which a part run ends with `in part <ids>`. */
 export const totalsLine = (totals: PlanTotals) =>
   `planned ${totals.sections} sections, ${totals.tasks} tasks, ${totals.errors} lint errors, ${totals.flags} flags in ${totals.seconds}s with ${totals.source} ${totals.agent} ${totals.model}${partSuffix(Option.getOrElse(Option.fromUndefinedOr(totals.part), () => []))}`;

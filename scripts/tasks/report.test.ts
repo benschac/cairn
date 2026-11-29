@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Manifest, SpecIndex } from "@cairn/contract";
+import { Manifest, SpecIndex } from "@prddd/contract";
 import { Array, DateTime, Option, Record, Schema, String } from "effect";
 
 import {

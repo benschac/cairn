@@ -1,4 +1,4 @@
-import { Judgment } from "@cairn/contract";
+import { Judgment } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String } from "effect";
 

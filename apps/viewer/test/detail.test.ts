@@ -1,5 +1,5 @@
 import { type Command, UiStruct } from "@effect/ui";
-import { SectionId, TaskId } from "@cairn/contract";
+import { SectionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema } from "effect";
 

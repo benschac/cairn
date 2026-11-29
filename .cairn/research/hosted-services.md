@@ -4,13 +4,13 @@ Checked 2026-11-25 against primary documentation. This is a launch proposal, not
 
 ## Recommended minimal shape
 
-Use Better Auth for identity and organization membership; treat an organization as a Cairn workspace containing multiple PRDs. Use a Cloudflare Worker and D1 for the managed service, provisioned by Alchemy. Keep billing an optional hosted adapter using Stripe Checkout and the customer portal. Define a Cairn authorization service and storage interface shared by hosted and self-hosted distributions. These are recommendations, not features supplied automatically by those vendors.
+Use Better Auth for identity and organization membership; treat an organization as a prddd workspace containing multiple PRDs. Use a Cloudflare Worker and D1 for the managed service, provisioned by Alchemy. Keep billing an optional hosted adapter using Stripe Checkout and the customer portal. Define a prddd authorization service and storage interface shared by hosted and self-hosted distributions. These are recommendations, not features supplied automatically by those vendors.
 
 Prefer a workspace subscription initially over seat metering: one paying owner, multiple human collaborators, and separately authorized agents. This avoids deciding whether an agent session is a billable seat before actual usage establishes the pricing model. Sell operated hosting, availability, storage and support; do not make basic self-hosted collaboration depend on a Stripe account.
 
 ## Identity, tenancy and sharing
 
-**Verified:** Better Auth's organization plugin manages memberships, invitations and roles, including custom permission resources. It exposes server permission checks; its default permissions cover organization administration, members and invitations. These primitives fit workspaces, but do not themselves define Cairn document sharing. [Organization documentation](https://better-auth.com/docs/plugins/organization)
+**Verified:** Better Auth's organization plugin manages memberships, invitations and roles, including custom permission resources. It exposes server permission checks; its default permissions cover organization administration, members and invitations. These primitives fit workspaces, but do not themselves define prddd document sharing. [Organization documentation](https://better-auth.com/docs/plugins/organization)
 
 **Recommended:** Give every PRD, revision, discussion and agent credential an explicit workspace owner. Check membership plus the requested action on the server for reads, writes and WebSocket joins. Treat public read access as an explicit document policy, separate from organization membership. Public visibility must not publish session logs, repository secrets or neighboring private documents. Keep write access authenticated. An agent credential should be revocable, workspace/document scoped and attributable to its issuing human; an agent presence label is not authorization.
 
@@ -20,7 +20,7 @@ Prefer a workspace subscription initially over seat metering: one paying owner, 
 
 **Verified:** Better Auth's 1.5 release documentation describes direct D1 binding support, using D1 batches rather than interactive transactions. Its general relational-adapter page also still lists a community Kysely D1 dialect. Validate the selected Better Auth release and migration path rather than mixing examples from different versions. [First-party release source](https://github.com/better-auth/better-auth/blob/main/docs/content/blogs/1-5.mdx), [adapter documentation](https://better-auth.com/docs/adapters/other-relational-databases)
 
-**Verified:** Current Alchemy documentation supports declaring D1, migrations and Worker query bindings, with a native binding escape hatch for libraries such as Better Auth. This makes the infrastructure compatible in principle; it does not establish that Cairn's pinned release already exposes the same API. [Alchemy D1](https://alchemy.run/cloudflare/data/d1/)
+**Verified:** Current Alchemy documentation supports declaring D1, migrations and Worker query bindings, with a native binding escape hatch for libraries such as Better Auth. This makes the infrastructure compatible in principle; it does not establish that prddd's pinned release already exposes the same API. [Alchemy D1](https://alchemy.run/cloudflare/data/d1/)
 
 **Recommended:** Begin with one tenant-keyed database and indexed workspace/document queries. Before choosing transaction boundaries, prove invitation acceptance, membership changes, revision writes and webhook deduplication against D1. Keep concurrent collaboration ordering a separate design decision; do not assume an SQL database alone provides a room protocol.
 
@@ -48,7 +48,7 @@ Prefer a workspace subscription initially over seat metering: one paying owner, 
 
 ## What self-hosting must mean
 
-**Verified:** Cloudflare publishes the `workerd` runtime as open source; Better Auth supports local SQLite drivers. These are useful building blocks, not proof that Cairn's entire Cloudflare-backed service runs unchanged on a VPS. [workerd](https://github.com/cloudflare/workerd), [Better Auth SQLite](https://better-auth.com/docs/adapters/sqlite)
+**Verified:** Cloudflare publishes the `workerd` runtime as open source; Better Auth supports local SQLite drivers. These are useful building blocks, not proof that prddd's entire Cloudflare-backed service runs unchanged on a VPS. [workerd](https://github.com/cloudflare/workerd), [Better Auth SQLite](https://better-auth.com/docs/adapters/sqlite)
 
 **Recommended:** Distinguish two supported deployment promises: deployment to the user's own Cloudflare account, and a standalone server with persistent SQLite plus a local room implementation. The first can reuse infrastructure but still depends on Cloudflare. The second requires runtime/storage adapters and an end-to-end packaged deployment. Promise only the modes actually tested. Self-host operators own upgrades, TLS, backups, authentication configuration and recovery; managed subscribers pay to have those operated for them.
 

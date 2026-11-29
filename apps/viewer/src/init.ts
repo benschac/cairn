@@ -56,7 +56,7 @@ export const init = (url?: Url): Return => {
     onSome: (address) => (isHosted ? Result.succeed([]) : linkRoute.parse(address)),
   });
   return {
-    // The demo loads its trace once, and the hosted service asks who is signed in once. Under cairn
+    // The demo loads its trace once, and the hosted service asks who is signed in once. Under prd
     // serve the first poll is the first load, so the bundled trace can never arrive after, and
     // replace, a live one.
     commands: Match.value(source.kind).pipe(

@@ -1,4 +1,4 @@
-import { Event, HumanGate, Trace, TraceTask, type GateReason } from "@cairn/contract";
+import { Event, HumanGate, Trace, TraceTask, type GateReason } from "@prddd/contract";
 import { Array, Effect, Schema, Struct } from "effect";
 
 // What an anonymous reader of a public PRD may see of its plan (`spec.hosted-launch.visibility`).

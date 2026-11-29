@@ -226,7 +226,7 @@ components step gives targets `Html.ref`s.
 
 The hosted build (`--mode hosted`) is the same one component. `Model.maybeHosted` holds its
 `HostedModel` (`src/hosted/model.ts`: the account and the route); it is none under the demo and
-`cairn serve`, so their view and update run as they did. When it is some, `update` hands the
+`prd serve`, so their view and update run as they did. When it is some, `update` hands the
 Message to `hostedUpdate` (`src/hosted/update.ts`) and `view` draws `hostedView`, built from
 plain view functions (`src/hosted/view/`), not child components: a Scene runs only one component.
 A hosted screen's Messages are `HostedMessage` (`src/hosted/message.ts`), carried as

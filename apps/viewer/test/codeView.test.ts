@@ -1,4 +1,4 @@
-import { Sha } from "@cairn/contract";
+import { Sha } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Option, Order, Schema, String, Struct } from "effect";
 

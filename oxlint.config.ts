@@ -60,9 +60,9 @@ const insideImports = ({ contract = false, nodeEntry = false, hostedDeclaration 
   patterns: [
     {
       regex: contract
-        ? "^(@cairn/contract/js$|([.]{1,2}/)+((packages/)?contract/src/|src/)?js([.][jt]s)?$)"
-        : "^(@cairn/contract/js$|([.]{1,2}/)+(packages/)?contract/src/js([.][jt]s)?$)",
-      message: "The Node entry is for orchestrators. Import shared schemas from @cairn/contract.",
+        ? "^(@prddd/contract/js$|([.]{1,2}/)+((packages/)?contract/src/|src/)?js([.][jt]s)?$)"
+        : "^(@prddd/contract/js$|([.]{1,2}/)+(packages/)?contract/src/js([.][jt]s)?$)",
+      message: "The Node entry is for orchestrators. Import shared schemas from @prddd/contract.",
     },
     {
       regex: `^(node:)?(${NODE_IO})(/|$)|^(child_process|fs)(/|$)|^node:(child_process|fs)/`,
@@ -78,14 +78,14 @@ const insideImports = ({ contract = false, nodeEntry = false, hostedDeclaration 
       message: `An Effect transport or IO module is an adapter, so it lives in packages/cli. ${PORT}`,
     },
     {
-      regex: "^(@cairn/(cli|hosted|viewer|site)(/|$)|(\\.\\./)+(packages/)?(cli|apps)/)",
+      regex: "^(@prddd/(cli|hosted|viewer|site)(/|$)|(\\.\\./)+(packages/)?(cli|apps)/)",
       message:
         "core and contract sit below the CLI and the apps. Fix: move the shared piece down into core or contract.",
     },
     ...(contract
       ? [
           {
-            regex: "^(@cairn/core(/|$)|(\\.\\./)+(packages/)?core/)",
+            regex: "^(@prddd/core(/|$)|(\\.\\./)+(packages/)?core/)",
             message:
               "contract sits below core. Fix: move the schema into packages/contract and import it from core.",
           },

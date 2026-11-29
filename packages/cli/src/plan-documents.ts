@@ -1,4 +1,4 @@
-import { itemsOf, sectionsOf, statementsOf } from "@cairn/core";
+import { itemsOf, sectionsOf, statementsOf } from "@prddd/core";
 import { MutableRef, Option } from "effect";
 
 export const readPrd = (markdown: string) => {

@@ -1,4 +1,4 @@
-import type { Sha, TaskId, Trace, TraceCommit, TraceTask } from "@cairn/contract";
+import type { Sha, TaskId, Trace, TraceCommit, TraceTask } from "@prddd/contract";
 import { Route } from "@effect/ui";
 import { Array, Number, Option, Order, Record, Result, Schema, String, pipe } from "effect";
 

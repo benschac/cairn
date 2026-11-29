@@ -1,4 +1,4 @@
-# Cairn Contributor License Agreement
+# prddd Contributor License Agreement
 
 > **DRAFT: PENDING LEGAL REVIEW. NOT IN EFFECT.**
 >
@@ -15,16 +15,16 @@ with the outbound licensing approach of the
 [Harmony Agreements](https://www.harmonyagreements.org/). It is a license, not
 an assignment: you keep the copyright in what you contribute.
 
-The CLA applies to people and organisations that contribute to Cairn. People
-who only use Cairn do not sign it.
+The CLA applies to people and organisations that contribute to prddd. People
+who only use prddd do not sign it.
 
 ## 1. Parties
 
 **Recipient.** The rights in this agreement are granted to Benjamin
-Schachter, an individual, who maintains Cairn and holds its copyright (the
+Schachter, an individual, who maintains prddd and holds its copyright (the
 "Maintainer"), and to any person or legal entity to whom the Maintainer later
-transfers ownership of the Cairn copyright (the Maintainer's "successors and
-assigns"). Cairn is not incorporated; no Cairn company exists or is a party.
+transfers ownership of the prddd copyright (the Maintainer's "successors and
+assigns"). prddd is not incorporated; no prddd company exists or is a party.
 
 **You.** "You" means the individual who accepts this agreement or, under
 [Part B](#part-b-entity-contributions), the legal entity on whose behalf it is
@@ -35,9 +35,8 @@ securities or otherwise directing its management.
 
 ## 2. Definitions
 
-- **"Project"** means Cairn, at <https://github.com/benschac/cairn>,
-  including the product released as prdddd (<https://prdddd.com>) or under
-  any other name, and any software, documentation or service the Maintainer
+- **"Project"** means prddd, at <https://github.com/benschac/cairn>,
+  including the product at <https://prddd.com> under this or any other name, and any software, documentation or service the Maintainer
   or the Maintainer's successors and assigns build from it.
 - **"Contribution"** means any original work of authorship, including any
   modification of or addition to existing work, that You intentionally Submit

@@ -1,6 +1,6 @@
-import { Config as CairnConfig, PrdSectionId, SpecSectionId, TaskDraft } from "@cairn/contract";
-import type { Judgment } from "@cairn/contract";
-import { sectionIdsOf, sectionsOf } from "@cairn/core";
+import { Config as CairnConfig, PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
+import type { Judgment } from "@prddd/contract";
+import { sectionIdsOf, sectionsOf } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -51,7 +51,7 @@ class Calls extends Context.Service<
     /** The titles of the drafts `splitTask` was given. */
     readonly taskSplits: Effect.Effect<ReadonlyArray<string>>;
   }
->()("@cairn/cli/test/refine/Calls") {}
+>()("@prddd/cli/test/refine/Calls") {}
 
 /** A rated or classified answer: the label and the confidence the model gives it. */
 interface Pick {
@@ -204,7 +204,7 @@ const taskSplitsOf = Calls.use((calls) => calls.taskSplits);
 const sectionSplitsOf = Calls.use((calls) => calls.sectionSplits);
 const decidedOf = Calls.use((calls) => calls.decided);
 
-const PRD = `# Cairn
+const PRD = `# prddd
 
 ## Judging the plan {#prd.judging-the-plan}
 
@@ -215,7 +215,7 @@ Judge the plan.
 The commands.
 `;
 
-const SPEC = `# Cairn spec
+const SPEC = `# prddd spec
 
 ## Judging {#spec.judging}
 
