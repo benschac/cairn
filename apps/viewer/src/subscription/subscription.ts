@@ -1,5 +1,6 @@
 import { Subscription } from "@effect/ui";
 
+import { unsavedSubscription } from "../hosted/unsaved.ts";
 import type { Message } from "../message.ts";
 import type { Model } from "../model.ts";
 import { addressMessages } from "./address.ts";
@@ -24,4 +25,5 @@ export const subscriptions = ({
   resizeSubscription(model),
   selectionSubscription,
   traceSubscription,
+  unsavedSubscription(model),
 ];

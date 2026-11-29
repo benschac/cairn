@@ -19,6 +19,7 @@ import {
 } from "./api.ts";
 import { billingEntered, billingUpdated } from "./billingUpdate.ts";
 import { documentsUpdated, entered } from "./documents.ts";
+import { askedBeforeLeaving, editorEntered, editorUpdated } from "./editor.ts";
 import { HostedMessage } from "./message.ts";
 import {
   Account,
@@ -160,6 +161,11 @@ const opened = (
   wanted: Option.Option<HostedRoute>,
   write: Write,
 ): Return => {
+  // A draft with unsaved text is asked about before its screen is left (`editor.ts`).
+  const maybeAsked = askedBeforeLeaving(model, hosted, wanted, write === "none");
+  if (Option.isSome(maybeAsked)) {
+    return maybeAsked.value;
+  }
   const redirect = Option.flatMap(
     Option.liftPredicate(hosted.account, Account.guards.SignedIn),
     ({ me }) =>
@@ -191,26 +197,24 @@ const opened = (
   const settling = settingsEntered(hosted.settings, account, route, isShown);
   // And the billing page (`billingUpdate.ts`).
   const billed = billingEntered(hosted.billing, account, route, isShown);
+  // The markdown editor is loaded, or closed, by the route in the same way.
+  const editing = editorEntered(hosted.editor, account, route, isShown);
   return {
-    commands: Array.appendAll(
-      Array.appendAll(
-        Array.appendAll(
-          Array.appendAll(
-            Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
-            Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
-          ),
-          loading.commands,
-        ),
-        settling.commands,
-      ),
+    commands: Array.flatten([
+      Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
+      Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+      loading.commands,
+      settling.commands,
       billed.commands,
-    ),
+      editing.commands,
+    ]),
     model: withHosted(
       model,
       UiStruct.evolve(hosted, {
         account: () => account,
         billing: () => billed.billing,
         documents: () => loading.documents,
+        editor: () => editing.editor,
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
         settings: () => settling.settings,
@@ -339,6 +343,10 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
     Settings: ({ message }) => settingsUpdated(model, hosted, message),
     Billing: ({ message }) => billingUpdated(model, hosted, message),
     Sharing: ({ message }) => sharingUpdated(model, hosted, message),
+    Editor: ({ message }) =>
+      editorUpdated(model, hosted, message, (next, nextHosted, route, isAddressMoved) =>
+        opened(next, nextHosted, Option.some(route), isAddressMoved ? "none" : "push"),
+      ),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating

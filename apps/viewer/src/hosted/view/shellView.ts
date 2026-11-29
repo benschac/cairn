@@ -12,6 +12,7 @@ import { billingScreenView } from "./billingView.ts";
 import { documentScreenView } from "./documentView.ts";
 import { invitationScreenView, inviteSignInNoteView } from "./invitationView.ts";
 import { membersScreenView } from "./membersView.ts";
+import { editorScreenView } from "./editorView.ts";
 import { signInView } from "./signInView.ts";
 import { topbarView } from "./topbarView.ts";
 
@@ -74,7 +75,7 @@ const routeView = (
   HostedRoute.match(route, {
     Agents: ({ params }) => agentsScreenView(h, me, params.workspace, hosted.settings.agents),
     Billing: ({ params }) => billingScreenView(h, me, params.workspace, hosted.billing),
-    Edit: () => placeholderView(h, "edit", "Editor", "The editor is not built yet."),
+    Edit: () => editorScreenView(h, hosted),
     Explore: () => exploreView(h),
     History: () => placeholderView(h, "history", "History", "The history is not built yet."),
     Home: () => placeholderView(h, "home", "Workspaces", "You have no workspace to open yet."),

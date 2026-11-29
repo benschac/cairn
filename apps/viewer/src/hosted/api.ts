@@ -9,9 +9,12 @@ import {
   NewWorkspace,
   PlanRecord,
   Revision,
+  RevisionBody,
+  RevisionKind,
+  SaveInput,
+  StaleRevision,
   randomId,
   WaysIn,
-  type RevisionKind,
   type Access,
   type MemberAccess,
 } from "@cairn/contract/hosted";
@@ -21,6 +24,7 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/h
 
 import { Backlink, ResolvedLink } from "./docLinks.ts";
 import { CheckoutBody, PAID_PLAN, RedirectReply } from "./billing.ts";
+import { SaveFailure } from "./editorModel.ts";
 import { Identity, Provider, type Way } from "./model.ts";
 import {
   AgentsReply,
@@ -612,3 +616,61 @@ export const openPortal = (workspace: string) =>
   answeredOrRejected(RedirectReply)(
     HttpClientRequest.post(`/api/workspaces/${workspace}/billing/portal`),
   ).pipe(Effect.map(Struct.get("url")));
+
+// REVISIONS
+
+/** `GET /api/documents/:id/revisions/:rev`: one revision of a document, with its markdown. */
+export const fetchRevision = (document: string, revision: string) =>
+  answeredAs(RevisionBody)(
+    HttpClientRequest.get(`/api/documents/${document}/revisions/${revision}`),
+  );
+
+/**
+ * What a refused save says: the current revision when someone else's save came first (a
+ * `stale-revision`), else the reason it gave, else its status.
+ */
+const saveFailureOf = (response: HttpClientResponse.HttpClientResponse) =>
+  response.json.pipe(
+    Effect.orElseSucceed((): unknown => null),
+    Effect.map((body) =>
+      Option.match(Schema.decodeUnknownOption(StaleRevision)(body), {
+        onNone: () =>
+          SaveFailure.Refused({
+            message: Option.match(Schema.decodeUnknownOption(ErrorBody)(body), {
+              onNone: () => `HTTP ${response.status}`,
+              onSome: messageOf,
+            }),
+          }),
+        onSome: ({ current }) => SaveFailure.Stale({ current }),
+      }),
+    ),
+  );
+
+const refused = (error: { readonly message: string }) =>
+  SaveFailure.Refused({ message: error.message });
+
+/**
+ * `POST /api/documents/:id/revisions`: saves `markdown` as the next revision of `kind`, on top of
+ * `base`. A fresh `clientId` goes with each call, so a retry of this one makes no second revision.
+ * It fails with `SaveFailure.Stale` when `base` is no longer the current revision, which carries the
+ * current one, and with `SaveFailure.Refused` for anything else that went wrong.
+ */
+export const saveRevision = Effect.fn("saveRevision")(function* (
+  document: string,
+  input: { readonly base: string; readonly kind: RevisionKind; readonly markdown: string },
+) {
+  const save = yield* Schema.decodeUnknownEffect(SaveInput)(
+    Struct.assign(input, { clientId: randomId("cl") }),
+  ).pipe(Effect.mapError(refused));
+  const request = yield* HttpClientRequest.post(`/api/documents/${document}/revisions`).pipe(
+    HttpClientRequest.schemaBodyJson(SaveInput)(save),
+    Effect.mapError(refused),
+  );
+  const response = yield* HttpClient.execute(request).pipe(Effect.mapError(refused));
+  return yield* isRefusal(response)
+    ? Effect.flatMap(saveFailureOf(response), Effect.fail)
+    : response.json.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(RevisionBody)),
+        Effect.mapError(refused),
+      );
+});

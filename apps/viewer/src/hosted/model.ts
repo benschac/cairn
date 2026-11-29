@@ -6,6 +6,7 @@ import { BillingModel } from "./billing.ts";
 import { DocumentsModel } from "./directory.ts";
 import { DocLinks } from "./docLinks.ts";
 import { PlanSource } from "./plan.ts";
+import { Editor } from "./editorModel.ts";
 import { HostedRoute } from "./route.ts";
 import { SettingsModel } from "./settings.ts";
 import { Sharing } from "./sharing.ts";
@@ -89,6 +90,8 @@ export const HostedModel = Schema.Struct({
   billing: BillingModel,
   /** The PRD list and the PRD the reader shows (`directory.ts`). */
   documents: DocumentsModel,
+  /** The markdown editor and its draft (`editorModel.ts`). */
+  editor: Editor,
   /** What Better Auth reported in the address the page opened at, when a sign-in sent the person back unsigned. */
   maybeCallbackError: Schema.Option(Schema.String),
   /** The workspace the person opened last, which `/` goes back to: what the browser kept, then each one they open. */

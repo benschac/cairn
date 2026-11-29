@@ -1682,3 +1682,71 @@ li[data-item] > p > .links-button {
 [data-sign-in] > [role="alert"] {
   color: var(--blocked-ink);
 }
+
+/* The markdown editor: the draft, and their version beside it after a stale save. */
+[data-editor-bar] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+[data-editor-bar] > h2 {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--t-xl);
+}
+
+[data-editor] > .panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+
+[data-editor] > .panel > p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.editor-panes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.editor-pane {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-s);
+}
+
+.editor-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60vh;
+  padding: 10px 12px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-m);
+  background-color: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-s);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.editor-text:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.editor-text[readonly] {
+  color: var(--muted);
+}

@@ -2,6 +2,7 @@ import { Array, Match, Option, Result } from "effect";
 
 import { Clipboard } from "./clipboard.ts";
 import { NO_DOCUMENTS } from "./hosted/directory.ts";
+import { NO_EDITOR } from "./hosted/editorModel.ts";
 import { Account, type HostedModel } from "./hosted/model.ts";
 import { NO_DOC_LINKS } from "./hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
@@ -24,6 +25,7 @@ const hostedAt = (url?: Url): HostedModel => ({
   account: Account.Checking(),
   docLinks: NO_DOC_LINKS,
   documents: NO_DOCUMENTS,
+  editor: NO_EDITOR,
   maybeCallbackError: Option.flatMap(Option.fromUndefinedOr(url), callbackErrorOf),
   maybeLast: Option.none(),
   maybeRoute: Option.match(Option.fromUndefinedOr(url), {

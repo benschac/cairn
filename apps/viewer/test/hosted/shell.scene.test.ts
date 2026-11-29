@@ -10,6 +10,8 @@ import { Viewer } from "../../src/app.ts";
 import { Refused, fetchIdentity } from "../../src/hosted/api.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
+import { LoadEditor, editorMessage } from "../../src/hosted/editor.ts";
+import { EditorMessage } from "../../src/hosted/editorModel.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Account, Identity, KNOWN_WAYS, Provider, Way, WAYS } from "../../src/hosted/model.ts";
 import {
@@ -203,6 +205,18 @@ it.effect.each(SCREENS)(
             documentsMessage(
               DocumentsMessage.SettledLoadDocument({
                 document: "doc_cccccccccccc",
+                result: Result.fail("There is no such PRD."),
+              }),
+            ),
+          );
+        }
+        if (screen === "edit") {
+          s.resolve(
+            LoadEditor.make({ document: "doc_cccccccccccc", kind: "prd" }),
+            editorMessage(
+              EditorMessage.SettledLoad({
+                document: "doc_cccccccccccc",
+                kind: "prd",
                 result: Result.fail("There is no such PRD."),
               }),
             ),

@@ -6,6 +6,7 @@ import { Refused } from "./api.ts";
 import { BillingMessage } from "./billing.ts";
 import { DocumentsMessage } from "./directory.ts";
 import { DocLinksMessage } from "./docLinks.ts";
+import { EditorMessage } from "./editorModel.ts";
 import { Identity, Provider } from "./model.ts";
 import { PlanSourceMessage } from "./plan.ts";
 import { SettingsMessage } from "./settings.ts";
@@ -28,6 +29,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   Sharing: { message: SharingMessage },
   /** What happens on the billing page (`billing.ts`). */
   Billing: { message: BillingMessage },
+  /** What happens in the markdown editor (`editorModel.ts`). */
+  Editor: { message: EditorMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */
