@@ -2672,7 +2672,7 @@ Tests:
 - Properties of `separableOf`: a file with one declaration or a funnel never splits; adding a `uses` edge never turns "reorder the work" into "split the file"; a file that could not be read is always reported alone.
 - With no judge configured, `prd plan` on three tasks that each name a different one of three independent declarations of an existing file prints `split the file` with each task's declarations. (proves prd.conflicts.planning#v1)
 - With a judge configured and `conflicts.hotspot` open tasks sharing one file, `prd plan` asks its other stack questions, sends no `separable` request and records no `file` judgment, and `prd judge --fresh` sends none and writes none.
-- A source fixture with two declarations, each named by a different task: with no reference between them `prd plan` prints `split the file`, and with a call added from one to the other it prints `reorder the work` and names both declarations.
+- A source fixture with three declarations, each named by a different one of three parallel tasks: with no reference between them `prd plan` prints `split the file`, and with a call added from the first to the second it prints `reorder the work` and names those two declarations. The call reaches one of the other two declarations, which is below `FUNNEL`, so the dependency between the named pair is what decides.
 - With a `judgments.json` that holds an older `separable` flag for a file, and every current answer passing, `prd judge --strict` without `--fresh` exits 0 and writes a file with no `file` judgment.
 - A hotspot whose path is a link that does not resolve, or lies beneath a link that leads outside the checkout, is reported alone as unreadable, not as not written yet.
 
