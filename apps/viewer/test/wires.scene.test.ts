@@ -26,6 +26,7 @@ import {
   stacksScrolled,
   styleDeclaring,
   tag,
+  unfolded,
   unmeasuredWires,
   viewerScene,
   type ViewerSteps,
@@ -33,7 +34,8 @@ import {
   withoutAttr,
 } from "./fixtures.ts";
 
-const reading = UiStruct.evolve(loaded, { screen: () => Screen.Reader() });
+// Every finished trunk is unfolded: a landed task is a chip of its own, with the curve to it, and not a segment.
+const reading = unfolded(UiStruct.evolve(loaded, { screen: () => Screen.Reader() }));
 
 /** Three side-by-side panes, tall enough that nothing measured below is out of view. */
 const panes: Panes = {

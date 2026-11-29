@@ -15,6 +15,8 @@ import {
   both,
   data,
   dividersRunning,
+  drawnDiff,
+  fetchedWholeOf,
   focusedHeading,
   loaded,
   prdScrolledTo,
@@ -33,6 +35,8 @@ const unfoldedReading = unfolded(reading);
 const foldedBoxes = stackBoxesOf(demoTrace.tasks, {});
 
 const task = (id: string) => TaskId.make(id);
+const taskOf = (id: string) =>
+  Option.getOrThrow(Array.findFirst(demoTrace.tasks, (each) => each.id === id));
 const boxWith = (boxes: ReadonlyArray<Box>, id: string): Box =>
   Option.getOrThrow(Array.findFirst(boxes, (box) => Record.has(box.stack.cells, task(id))));
 const rootOf = (id: string): string => boxWith(foldedBoxes, id).stack.root;
@@ -204,12 +208,16 @@ it.effect(
     }),
 );
 
-/** Clicking a chip opens the panel on its task and moves focus to its heading; t68 has no commits to fetch. */
+/**
+ * Clicking a chip opens the panel on its task and moves focus to its heading. The task has commits,
+ * so the panel asks for its whole diff, and the test answers it and the diff's mount.
+ */
 const opening = (id: string) => (s: ViewerSteps) =>
   s
     .click(chip(id))
     .pipe(pushedUrl, focusedHeading)
-    .expectMount(PressDivider({ pane: "detail" }));
+    .expectMount(PressDivider({ pane: "detail" }))
+    .pipe(fetchedWholeOf(taskOf(id)), drawnDiff);
 
 it.effect(
   "opening t68 in the detail panel with nothing hovered draws the same arrows, and closing it clears them",

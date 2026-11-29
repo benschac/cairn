@@ -190,8 +190,10 @@ This is the local representation for one plan, used by the CLI and the hosted br
   spec.json         # structured index of spec.md: keys, requirements and artifacts per section
   manifest.json     # stack plan + links + status
   events.jsonl      # append-only status events from orchestrator
+  config.json       # settings: gate paths, planner, judge, task categories
   judgments.json    # decision-model verdicts on spec sections, tasks and the stack
-  cairn.db          # SQLite: sessions keyed by ID, notes, annotations
+  cairn.db          # SQLite: sessions keyed by ID, notes, annotations; not committed
+  runs/             # one folder per planning run, with each call's prompt and reply; not committed
 ```
 
 ## Section IDs {#prd.section-ids}
@@ -272,6 +274,7 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 - `prd lint` checks that every task references real section IDs, every PRD section and every list item with an ID maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on. It warns about done-when statements nobody confirmed or no test proves (see done when). {#prd.cli.lint}
 - `prd judge` judges the current spec and manifest again and writes `judgments.json`. {#prd.cli.judge}
 - `prd status` prints the manifest as a tree with status. {#prd.cli.status}
+- `prd approve` records a person's approval of a task waiting at a human gate (see human gates).
 - `prd stats` prints cost per verified task and the other outcome metrics per category and model (see cost per verified task). {#prd.cli.stats}
 - `prd serve` starts the local viewer. {#prd.cli.serve}
 - `prd link` prints a link into the viewer (see deep links). {#prd.cli.link}
@@ -747,7 +750,7 @@ The look is the prototype's paper look: ink borders, hard offset shadows and sol
 
 The reader replaces the canvas that could be panned, zoomed and rearranged. There is no pan or zoom, no dragging a document or a task card, no Fit and no Reset layout. Each pane scrolls on its own, and the panes can be made wider or narrower (see Panes).
 
-Suggested stack: an Effect UI SPA for the viewer (see Effect UI; it runs on Foldkit 0.x until that move is done) and a markdown renderer that preserves heading IDs. The local Node server exposes `.cairn/` files, `git log --format` with trailers and reads from `cairn.db`; the hosted Worker provides authenticated workspace and document operations. Demo, local and hosted data sources are selected explicitly, not inferred from whether the bundle is a production build.
+Suggested stack: an Effect UI SPA for the viewer (see Effect UI) and a markdown renderer that preserves heading IDs. The local Node server exposes `.cairn/` files, `git log --format` with trailers and reads from `cairn.db`; the hosted Worker provides authenticated workspace and document operations. Demo, local and hosted data sources are selected explicitly, not inferred from whether the bundle is a production build.
 
 [ProseKit](https://prosekit.dev/) and [Tiptap](https://tiptap.dev/) are candidates for browser editing. Evaluate both against this PRD: renaming a heading should produce a one-line markdown diff, preserve its explicit ID and leave existing passage comments attached to unchanged text. Duplicating a list item with an ID should give the copy its own ID. For later simultaneous editing, ProseKit offers a [Loro extension](https://prosekit.dev/extensions/loro/).
 
@@ -879,7 +882,7 @@ Ship this in three diffs: matching titles/IDs/branches; search controls, navigat
 
 ### Command menu {#prd.viewer.command-menu}
 
-The fastest way around the viewer is the search it already has. The command menu puts that search, and the viewer's own controls, one keystroke away, the way [⌘K](https://github.com/dip/cmdk) does. ⌘K is a React component and the viewer is Foldkit, so the menu rebuilds its behaviour rather than using the package. It ranks with the fuzzy search above, so the menu and the toolbar box never disagree.
+The fastest way around the viewer is the search it already has. The command menu puts that search, and the viewer's own controls, one keystroke away, the way [⌘K](https://github.com/dip/cmdk) does. ⌘K is a React component and the viewer is Effect UI, so the menu rebuilds its behaviour rather than using the package. It ranks with the fuzzy search above, so the menu and the toolbar box never disagree.
 
 - ⌘K on macOS, Ctrl+K elsewhere, opens the menu from anywhere in the viewer and closes it again. So do `/` outside a text field and a click on the toolbar search box, which becomes the menu's trigger. The menu is a dialog over the centre of the window with the query at its top and the results below. It is private to this viewer window.
 - With an empty query, the menu lists the commands and the tasks of the current section. As the query is typed, results are grouped under headings in a fixed order: PRD, Spec, Tasks, then Commands. A group with no matches is hidden. Each result shows its kind, its title, the matched text marked and, for a task, its status dot and ID.
@@ -905,9 +908,11 @@ People and agents leave notes on the document, plan and code: a question about a
 
 ### Effect UI {#prd.viewer.effect-ui}
 
-The viewer moves from Foldkit 0.x to [Effect UI](https://ui.effect.website/), the frontend Foldkit's authors are building to replace it. Feature work has moved there and Foldkit 0.x gets only critical fixes, so staying means building on a framework that has stopped growing. Effect UI keeps what the viewer is built from: Schema Models, Messages named for facts, Commands, Subscriptions, Mounts and Scene tests. It adds components that each own their Model and update and re-render alone, a headless component kit and a smaller bundle.
+The viewer moved from Foldkit 0.x to [Effect UI](https://ui.effect.website/), the frontend Foldkit's authors are building to replace it. Feature work has moved there and Foldkit 0.x gets only critical fixes, so staying meant building on a framework that has stopped growing. Effect UI keeps what the viewer is built from: Schema Models, Messages named for facts, Commands, Subscriptions, Mounts and Scene tests. It adds components that each own their Model and update and re-render alone, a headless component kit and a smaller bundle.
 
-Effect UI is in public preview. It is not on npm, it has no upgrade guide yet, and its APIs will change. prddd is new and has no users to protect, so it moves now, as an early adopter, and reports what it finds upstream.
+Effect UI is in public preview. It is not on npm, it has no upgrade guide yet, and its APIs will change. prddd is new and has no users to protect, so it moved early and reports what it finds upstream.
+
+The steps below are how it moved. All but one are done: the viewer is one Effect UI component and no Foldkit package is installed. The split into a component per pane is still to do. It waits for an Effect UI build whose Scene tests run a child component, because today a Scene runs only one.
 
 - Effect UI is installed from the snapshot builds its repository publishes for each commit, pinned to one commit for the whole repo. Moving to a newer commit is its own change, checked like any other.
 - Effect UI needs a newer `effect` than prddd uses, so every Effect package moves to that version first, in its own change.
@@ -1095,7 +1100,7 @@ Hosted links include the workspace and PRD identity; links to stored revisions a
 - A link to a line in a task's diff records the commit it was copied at, so it opens on the same code after more commits land.
 - A link carries what was opened, not how the window looked: pane widths, the models switch, the cards' detail and a search stay with each viewer.
 - A link's trace steps use the same syntax locally and in the hosted viewer. The enclosing project/document mapping determines which plan they address; a link to a customer's PRD never resolves to the demo merely because the section IDs match.
-- Links are the viewer's Foldkit routes. One definition both reads a link and writes it, so a link the viewer copies always opens on the same steps, and every ID in it is decoded through its contract schema.
+- Links are the viewer's routes. One definition both reads a link and writes it, so a link the viewer copies always opens on the same steps, and every ID in it is decoded through its contract schema.
 - Opening a link in a new window loads everything its steps need, the same as clicking through them: the patches for a diff and the session for a turn.
 
 ### Links that no longer resolve {#prd.deep-links.missing}
@@ -1118,7 +1123,7 @@ This section is written ahead of its spec on purpose. It is the first section `p
 - It covers getting started (from `prd init` to a landed stack), every CLI command, the files in `.cairn/`, and how planning, judging and gates work.
 - The CLI reference is built from the command definitions in `packages/cli`, and the file formats from the schemas in `packages/contract`. A command or a field added there shows up in the docs without editing a page, and a page that names a command that no longer exists fails the build.
 - A picture of the viewer is the viewer: a page shows a sample plan in the real reader and stacks, not a screenshot, so it never goes out of date.
-- Pages are markdown. The site is a Foldkit app, prerendered to static pages, with search across every page, and is deployed by `apps/site` like the demo.
+- Pages are markdown. The site is an Effect UI app, prerendered to static pages, with search across every page, and is deployed by `apps/site` like the demo.
 
 ## Implementation in Effect {#prd.implementation-in-effect}
 
@@ -1130,7 +1135,7 @@ The CLI and local server are written in Effect, so every side effect is a typed 
 - Configuration: each entrypoint reads the environment through one typed service, built from a shared base that each package extends. Secrets are redacted values in it. An Alchemy deploy reads the same definition its Worker runs with, so the deploy and the service cannot disagree about what is required. The pattern is Harry Solovay's, from [Advanced Effect Design Patterns at Effect Miami 3](https://youtu.be/_tSGby_q890?t=1772), from 29:32, in its chapter "Shared configuration".
 - Composition: one composition root per entrypoint (CLI, server). Live Layers in production; test Layers (fake git, in-memory SQLite, scripted planner, scripted judge) in tests.
 - Tests: `@effect/vitest` with `it.effect` and `it.layer`. Status derivation, gate detection, and lint run against test Layers with no real repo. Machines are also the models the code around them is tested against (see Model-based testing).
-- Viewer: Foldkit. Interaction logic (selection, chain highlighting, drawer state) lives in the pure update function and is unit tested without a render loop. Rendering only draws.
+- Viewer: Effect UI. Interaction logic (selection, chain highlighting, detail panel state) lives in the pure update function and is unit tested without a render loop. Rendering only draws.
 
 ### Model-based testing {#prd.implementation-in-effect.model-based-testing}
 
@@ -1260,14 +1265,14 @@ A PRD and its associated spec and stack live in a shared room within a workspace
 
 ### Architecture {#prd.v2-multiplayer-on-cloudflare.architecture}
 
-- A shared Worker application handles auth, workspace/document APIs and billing. Workspaces do not each require their own application deployment. The Foldkit frontend loads customer data from those APIs; serving the bundled demo alone is not the hosted service.
+- A shared Worker application handles auth, workspace/document APIs and billing. Workspaces do not each require their own application deployment. The Effect UI frontend loads customer data from those APIs; serving the bundled demo alone is not the hosted service.
 - One [Durable Object](https://developers.cloudflare.com/durable-objects/) per PRD room accepts revision-checked edits and ordered events, and sends authorized updates over [hibernatable WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Later collaborative text editing can add [Loro](https://loro.dev/) without changing document ownership or access boundaries.
 - Storage: each room's Durable Object SQLite owns document revisions, comments/replies, anchors and its event log. [R2](https://developers.cloudflare.com/r2/) holds large snapshots and files attached to notes, referenced by the room. Shared [D1](https://developers.cloudflare.com/d1/) holds accounts, workspace membership/invitations, the PRD directory, access grants and hosted billing metadata. These are distinct stores with explicit authority; none holds code or a session log (see Code and sessions in the room).
 - Queries: every row read from D1 or a room's SQLite is decoded through its contract schema; no row is given a type by hand. A query that names a column its table does not have fails the type check. A query on a workspace-owned D1 table that does not filter by workspace is refused before it runs, so a forgotten filter cannot show one workspace's rows to another. [effect-orm](https://effect-orm.maple.dev/) offers both checks on the D1 client the Worker already uses, but it is alpha, declares each table a second time beside the contract and does not apply SQLite migrations. Adopt it when it reaches 1.0 or applies those migrations; until then the hosted data layer enforces the two rules itself.
 - Statuses and leases are events written through the room's Durable Object, and its sequence orders them (see the event log).
 - Local bridge: `prd connect` maps a repo's `.cairn/` to a specific workspace and PRD room. It sends authorized events, commit SHAs and session IDs and synchronizes document revisions with markdown. A conflicting local/hosted revision is reported with the local draft preserved; reconnecting does not silently replace either side.
 - Offline: the local viewer still works on local files. Automatic offline text merging is a later extension; launch reconnects by fetching authoritative state and submitting changes against their expected revision.
-- Deploy: Worker, Durable Object namespace, R2 bucket, D1 database, email delivery and the Foldkit site are defined in [Alchemy](https://alchemy.run/). Authentication secrets survive deployments; OAuth, billing and other service credentials remain server-side. Users' local model keys never reach the hosted server.
+- Deploy: Worker, Durable Object namespace, R2 bucket, D1 database, email delivery and the Effect UI site are defined in [Alchemy](https://alchemy.run/). Authentication secrets survive deployments; OAuth, billing and other service credentials remain server-side. Users' local model keys never reach the hosted server.
 
 ### Event log {#prd.v2-multiplayer-on-cloudflare.event-log}
 

@@ -18,8 +18,11 @@ import {
   data,
   detailDividerRunning,
   drawnDiff,
+  fetchedWholeOf,
   focusedHeading,
   loaded,
+  oneCommitRow,
+  oneCommitTask,
   pushedUrl,
   readerMounted,
   resolved,
@@ -41,18 +44,14 @@ const panel = data("detail");
 const heading = attr("id", "detail-heading");
 const steps = data("trail-step");
 
-/** A task with a commit, the PRD section its spec section implements, and that spec section. */
-const task6 = Option.getOrThrow(Array.findFirst(demoTrace.tasks, (each) => each.id === "t6"));
-const commit = Option.getOrThrow(Array.head(task6.commits));
-const SPEC = "spec.contract.manifest";
-const PRD = "prd.manifest-schema";
+/** A task with one commit, the PRD section its spec section implements, and that spec section. */
+const subject = oneCommitTask;
+const commit = Option.getOrThrow(Array.head(subject.commits));
+const SPEC = oneCommitRow.spec;
+const PRD = oneCommitRow.prd;
 /** Opening the task asks for its whole diff. */
-const wholePath = `/api/diffs/${Option.getOrThrow(Array.head(commit.parents))}/${commit.sha}`;
-const fetchedWhole = resolved(
-  FetchPatch,
-  Message.ReceivedPatch({ path: wholePath, result: Result.succeed("") }),
-);
-const row = data("task-row", `${SPEC}:t6`);
+const fetchedWhole = fetchedWholeOf(subject);
+const row = data("task-row", `${SPEC}:${subject.id}`);
 const statusLine = data("status-line", PRD);
 /** A click that writes the address, then moves focus to the panel's heading. */
 const opens = (s: ViewerSteps) => s.pipe(pushedUrl, focusedHeading);
@@ -68,11 +67,11 @@ it.effect(
         .click(row)
         .pipe(opens, detailDividerRunning, fetchedWhole, drawnDiff)
         .expect(panel)
-        .toHaveAttribute("data-detail-id", "t6")
+        .toHaveAttribute("data-detail-id", subject.id)
         .expect(heading)
-        .toHaveText(containing(`t6 ${task6.title}`))
+        .toHaveText(containing(`${subject.id} ${subject.title}`))
         .expect(data("detail-part", "where"))
-        .toHaveText(containing(task6.branch))
+        .toHaveText(containing(subject.branch))
         .expect(data("detail-part", "where"))
         .toHaveText(containing("Stack "))
         .expect(data("detail-ran"))
@@ -90,10 +89,10 @@ it.effect(
   "a spec section opened from Traces to is a second step; the first step goes back, Escape closes",
   () =>
     Effect.gen(function* () {
-      const first = yield* viewerScene(opened(task("t6")));
+      const first = yield* viewerScene(opened(task(subject.id)));
       first
         .pipe(readerMounted, detailDividerRunning)
-        .expect(data("detail-prd", "prd.manifest-schema"))
+        .expect(data("detail-prd", PRD))
         .toExist()
         .click(data("detail-add", `section:${SPEC}`))
         .pipe(opens)
@@ -110,8 +109,8 @@ it.effect(
         .expect(steps)
         .toHaveCount(1)
         .expect(panel)
-        .toHaveAttribute("data-detail-id", "t6");
-      const second = yield* viewerScene(opened(task("t6"), spec(SPEC)));
+        .toHaveAttribute("data-detail-id", subject.id);
+      const second = yield* viewerScene(opened(task(subject.id), spec(SPEC)));
       second
         .pipe(readerMounted, detailDividerRunning)
         .expect(steps)
@@ -120,7 +119,7 @@ it.effect(
         .expect(steps)
         .toHaveCount(1)
         .expect(panel)
-        .toHaveAttribute("data-detail-id", "t6")
+        .toHaveAttribute("data-detail-id", subject.id)
         .pipe(escape, pushedUrl)
         .expect(panel)
         .toBeAbsent()
@@ -131,7 +130,7 @@ it.effect(
 
 it.effect("the close button empties the trail", () =>
   Effect.gen(function* () {
-    const s = yield* viewerScene(opened(task("t6"), spec(SPEC)));
+    const s = yield* viewerScene(opened(task(subject.id), spec(SPEC)));
     s.pipe(readerMounted, detailDividerRunning)
       .click(data("detail-close"))
       .pipe(pushedUrl)
@@ -141,10 +140,18 @@ it.effect("the close button empties the trail", () =>
 );
 
 /**
- * The demo trace with t41, which sits on t40, also depending on t39 below it. No task in the
- * manifest has a parent and another dependency, so the test adds one.
+ * A task with no commits, so opening it as a step fetches no diff. The test is about the trail,
+ * not the code.
  */
-const alsoNeedsT39 = UiStruct.evolve(reading, {
+const bare = Option.getOrThrow(
+  Array.findFirst(demoTrace.tasks, (each) => Array.isReadonlyArrayEmpty(each.commits)),
+);
+
+/**
+ * The demo trace with t41, which sits on t40, also depending on a task with no commits. No task in
+ * the manifest has a parent and another dependency, so the test adds one.
+ */
+const alsoNeedsBare = UiStruct.evolve(reading, {
   trace: () =>
     TraceData.Success({
       data: UiStruct.evolve(demoTrace, {
@@ -152,8 +159,7 @@ const alsoNeedsT39 = UiStruct.evolve(reading, {
           Array.map(tasks, (each) =>
             each.id === "t41"
               ? UiStruct.evolve(each, {
-                  dependsOn: (dependsOn) =>
-                    Array.append(dependsOn, Schema.decodeSync(TaskId)("t39")),
+                  dependsOn: (dependsOn) => Array.append(dependsOn, bare.id),
                 })
               : each,
           ),
@@ -165,20 +171,20 @@ it.effect(
   "a task with a parent and another dependency names both, and the dependency opens as a step",
   () =>
     Effect.gen(function* () {
-      const s = yield* viewerScene(UiStruct.evolve(alsoNeedsT39, { detail: () => [task("t41")] }));
+      const s = yield* viewerScene(UiStruct.evolve(alsoNeedsBare, { detail: () => [task("t41")] }));
       s.pipe(readerMounted, detailDividerRunning)
         .expect(data("detail-parent"))
         .toHaveText(containing("on t40"))
         .expect(data("detail-depends"))
-        .toHaveText(containing("t39"))
+        .toHaveText(containing(bare.id))
         .expect(data("detail-add", "task:t40"))
         .toBeAbsent()
-        .click(data("detail-add", "task:t39"))
+        .click(data("detail-add", `task:${bare.id}`))
         .pipe(opens)
         .expect(steps)
         .toHaveCount(2)
         .expect(panel)
-        .toHaveAttribute("data-detail-id", "t39");
+        .toHaveAttribute("data-detail-id", bare.id);
     }),
 );
 
@@ -202,17 +208,17 @@ it.effect("a gated task shows the reasons for its gate", () =>
 
 it.effect("a PRD section a task traces to scrolls the PRD pane to it", () =>
   Effect.gen(function* () {
-    const s = yield* viewerScene(opened(task("t6")));
+    const s = yield* viewerScene(opened(task(subject.id)));
     s.pipe(readerMounted, detailDividerRunning)
-      .click(data("detail-prd", "prd.manifest-schema"))
+      .click(data("detail-prd", PRD))
       .pipe(resolved(ScrollPrdSection, Message.CompletedScrollPrdSection()))
       .expect(steps)
       .toHaveCount(1);
     // The trail is not touched: the panel stays open on the task beside the scrolled PRD.
     assert(
-      update(opened(task("t6")), Message.ClickedTraceSection({ id: PrdSectionId.make(PRD) })).model
-        .detail,
-    ).toEqual([task("t6")]);
+      update(opened(task(subject.id)), Message.ClickedTraceSection({ id: PrdSectionId.make(PRD) }))
+        .model.detail,
+    ).toEqual([task(subject.id)]);
   }),
 );
 
@@ -269,7 +275,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       assert(DETAIL_HANDLE_WIDTH / 2).toBeLessThanOrEqual(DETAIL_PADDING);
-      const s = yield* viewerScene(opened(task("t6")));
+      const s = yield* viewerScene(opened(task(subject.id)));
       s.pipe(readerMounted, detailDividerRunning)
         .expect(both(data("divider", "detail"), styled("width", `${DETAIL_HANDLE_WIDTH}px`)))
         .toExist()

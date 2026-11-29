@@ -17,6 +17,8 @@ import {
   containing,
   data,
   detailDividerRunning,
+  drawnDiff,
+  fetchedWholeOf,
   focusedHeading,
   inside,
   loaded,
@@ -72,6 +74,7 @@ const reading = readingOf(demoTrace);
 /** The tasks the dependencies section waits on, which the fixtures set to unfinished and to done. */
 const WAITED_ON = ["t139", "t140", "t165"];
 const OWN = "t168";
+const ownTask = Option.getOrThrow(Array.findFirst(demoTrace.tasks, (task) => task.id === OWN));
 const waiting = withStatuses(
   Record.fromIterableWith(Array.prepend(WAITED_ON, OWN), (id) => [id, "pending" as const]),
 );
@@ -328,7 +331,8 @@ it.effect("a section entry scrolls the PRD to it and marks it; a task entry open
       .expect(list(DEPENDENCIES))
       .toHaveCount(1)
       .click(inside(nextTask(DEPENDENCIES, OWN), tagButton))
-      .pipe(pushedUrl, focusedHeading, detailDividerRunning)
+      // The task keeps the commits of the demo trace, so the panel asks for its whole diff.
+      .pipe(pushedUrl, focusedHeading, detailDividerRunning, fetchedWholeOf(ownTask), drawnDiff)
       .expect(data("detail"))
       .toHaveAttribute("data-detail-id", OWN);
   }),

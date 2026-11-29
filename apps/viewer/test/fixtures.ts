@@ -1,5 +1,5 @@
 import { UiStruct, type Command } from "@effect/ui";
-import { Session } from "@prddd/contract";
+import { Session, type TraceTask } from "@prddd/contract";
 import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
 import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
@@ -11,10 +11,12 @@ import {
   Option,
   Predicate,
   Record,
+  Result,
   Schema,
   String,
 } from "effect";
 
+import { FetchPatch } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Viewer } from "../src/app.ts";
 import { RenderDiff } from "../src/diff.ts";
@@ -210,6 +212,57 @@ export const styled = (name: string, value: string): Locator.Locator => ({
 
 /** A Message a stream of the viewer delivers. */
 export const sent = (message: Message) => (s: ViewerSteps) => s.subscription("address", message);
+
+/** A spec section of `task` and a PRD section of it that the spec section implements: the card that lists the task, and the section it is opened from. */
+const rowSectionsOf = (
+  task: TraceTask,
+): Option.Option<{ readonly prd: string; readonly spec: string }> =>
+  Array.head(
+    Array.flatMap(demoTrace.spec.sections, (section) =>
+      Array.some(task.specSections, (id) => String.Equivalence(id, section.id))
+        ? Array.map(
+            Array.filter(section.keys.implements, (prd) =>
+              Array.some(task.prdSections, (id) => String.Equivalence(id, prd)),
+            ),
+            (prd) => ({ prd, spec: section.id }),
+          )
+        : [],
+    ),
+  );
+
+/**
+ * A task that is done or landed, holds exactly one commit and that commit has a parent, so its code
+ * view says "1 commit", its whole diff has a route and a session is read for it. One of its spec
+ * sections implements one of its PRD sections, so its row is in a card of that PRD section.
+ */
+export const oneCommitTask: TraceTask = Option.getOrThrow(
+  Array.findFirst(
+    demoTrace.tasks,
+    (task) =>
+      (task.status === "done" || task.status === "landed") &&
+      Array.length(task.commits) === 1 &&
+      Array.some(
+        task.commits,
+        (commit) =>
+          Array.isReadonlyArrayNonEmpty(commit.parents) && Predicate.isNotNull(commit.session),
+      ) &&
+      Option.isSome(rowSectionsOf(task)),
+  ),
+);
+
+/** The PRD section and the spec section of `oneCommitTask`'s row. */
+export const oneCommitRow = Option.getOrThrow(rowSectionsOf(oneCommitTask));
+
+/** The route of a task's whole diff: from the first parent of its oldest commit to its newest commit. */
+export const wholePathOf = (task: TraceTask): string =>
+  `/api/diffs/${Option.getOrThrow(Option.flatMap(Array.head(task.commits), (oldest) => Array.head(oldest.parents)))}/${Option.getOrThrow(Array.last(task.commits)).sha}`;
+
+/** The fetch of a task's whole diff answered with an empty patch. */
+export const fetchedWholeOf = (task: TraceTask) =>
+  resolved(
+    FetchPatch,
+    Message.ReceivedPatch({ path: wholePathOf(task), result: Result.succeed("") }),
+  );
 
 /** The detail panel took focus on its heading; answers the Command that moved it. */
 export const focusedHeading = (s: ViewerSteps) =>

@@ -17,6 +17,8 @@ import {
   data,
   detailDividerRunning,
   dividersRunning,
+  drawnDiff,
+  fetchedWholeOf,
   focusedHeading,
   inside,
   loaded,
@@ -44,6 +46,13 @@ const LINT_SPEC = "spec.lint";
 const commands = Array.filter(demoTrace.prd.items, (item) => item.section === SECTION);
 const lintTasks = Array.filter(demoTrace.tasks, (task) =>
   Array.some(task.specSections, (id) => id === LINT_SPEC),
+);
+/** What the trace says of the item's status, which its annotation's dot shows. */
+const lintStatus = Option.getOrThrow(
+  Option.map(
+    Array.findFirst(demoTrace.sections, (section) => section.id === LINT),
+    (section) => section.status,
+  ),
 );
 const chainOfPrd = (trace: Trace, id: string) =>
   chainOf(trace, { id: SectionId.make(id), kind: "section" });
@@ -138,7 +147,7 @@ it.effect("an item's annotation is a native button with a status dot, beside its
       .toExist()
       .expect(annotation(LINT))
       .toHaveAttribute("aria-pressed", "false")
-      .expect(inside(annotation(LINT), data("status", "done")))
+      .expect(inside(annotation(LINT), data("status", lintStatus)))
       .toExist()
       .expect(idButton(LINT))
       .toHaveText(LINT)
@@ -258,9 +267,12 @@ it.effect("hovering an annotation lights the item's chain and dims the other car
 
 it.effect("opening one of those tasks lists prd.cli.lint with the section it is in", () =>
   Effect.gen(function* () {
-    // A task with no commits asks for no diff, so the panel opens with the heading's focus alone.
+    // No task of the lint section is without commits now, so the panel asks for the whole diff of
+    // the one opened, and the test answers it. The test is about the items the panel lists.
     const task = Option.getOrThrow(
-      Array.findFirst(lintTasks, (each) => Array.isReadonlyArrayEmpty(each.commits)),
+      Array.findFirst(lintTasks, (each) =>
+        Array.some(each.commits, (commit) => Array.isReadonlyArrayNonEmpty(commit.parents)),
+      ),
     );
     const built = Array.filter(demoTrace.prd.items, (candidate) =>
       HashSet.has(chainOf(demoTrace, { id: task.id, kind: "task" }).prd, candidate.id),
@@ -269,7 +281,7 @@ it.effect("opening one of those tasks lists prd.cli.lint with the section it is 
     const s = yield* viewerScene(reading);
     s.pipe(pinnedItem(LINT))
       .click(row(LINT_SPEC, task.id))
-      .pipe(pushedUrl, focusedHeading, detailDividerRunning)
+      .pipe(pushedUrl, focusedHeading, detailDividerRunning, fetchedWholeOf(task), drawnDiff)
       .expect(data("detail-item", LINT))
       .toHaveText(`${LINT} · in CLI`)
       .expect(inside(data("detail"), data("detail-item")))
