@@ -6,6 +6,7 @@ import { Access } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
 import { InvalidInput, NotFound, Unauthenticated } from "./errors.ts";
 import { DocumentId, UserId, WorkspaceId } from "./ids.ts";
+import { RoomSnapshot } from "./room.ts";
 import { Role, Workspace } from "./workspace.ts";
 
 /**
@@ -110,6 +111,29 @@ export class EntitlementsApi extends HttpApiGroup.make("entitlements").add(
 ) {}
 
 /**
+ * What a document's room holds, for anyone `document.read` allows. Anyone else gets the `NotFound`
+ * a document that does not exist gets, and a revoked agent token is `Unauthenticated`.
+ */
+export class RoomStateApi extends HttpApiGroup.make("roomState").add(
+  HttpApiEndpoint.get("state", "/api/documents/:id/state", {
+    error: [NotFound, Unauthenticated],
+    params: { id: DocumentId },
+    success: RoomSnapshot,
+  }),
+) {}
+
+/**
+ * The room's WebSocket, for anyone `document.read` allows: the request upgrades, and the room sends
+ * each `RoomMessage` the socket may see. A request that does not ask to upgrade is `InvalidInput`.
+ */
+export class RoomSocketApi extends HttpApiGroup.make("roomSocket").add(
+  HttpApiEndpoint.get("live", "/api/documents/:id/live", {
+    error: [InvalidInput, NotFound, Unauthenticated],
+    params: { id: DocumentId },
+  }),
+) {}
+
+/**
  * The hosted Worker's API. Each group joins with `.add` before `.middleware(DecodeFailures)`: a middleware
  * reaches only the endpoints already in the API.
  */
@@ -118,4 +142,6 @@ export const HostedApi = HttpApi.make("hosted")
   .add(SignInApi)
   .add(WorkspacesApi)
   .add(EntitlementsApi)
+  .add(RoomStateApi)
+  .add(RoomSocketApi)
   .middleware(DecodeFailures);
