@@ -786,3 +786,73 @@ it.effect("a restore is on top of the revision shown when its question opened", 
     }),
   ),
 );
+
+it.effect("a restore whose revision a reload listed first still says it was restored", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf()));
+      s.click(restoreOf(1));
+      s.click(byRole("button", { name: "Restore" }));
+      s.keepPending(
+        RestoreRevision.make({
+          base: revisionId("c"),
+          document: DOC.id,
+          revision: revisionId("a"),
+        }),
+      );
+      s.pipe(
+        sent(
+          historyMessage(
+            HistoryMessage.SettledReload({
+              document: DOC.id,
+              result: Result.succeed(Array.prepend(THREE, listed("d", 4))),
+            }),
+          ),
+        ),
+      );
+      s.resolve(
+        RestoreRevision.make({
+          base: revisionId("c"),
+          document: DOC.id,
+          revision: revisionId("a"),
+        }),
+        settledRestore(
+          revisionId("a"),
+          Result.succeed(bodyOf("d", 4, { restoredFrom: revisionId("a") })),
+        ),
+      );
+      s.expect(data("restored")).toHaveText("Restored as revision 4.");
+      s.expect(data("unchanged")).toBeAbsent();
+    }),
+  ),
+);
+
+it.effect(
+  "reading a spec revision of a document listed without one asks for the spec's list too",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf()));
+        s.pipe(followed(`${HISTORY_PATH}/${revisionId("s")}`));
+        s.resolve(PushUrl.make({ path: `${HISTORY_PATH}/${revisionId("s")}` }), completed);
+        remembered(s);
+        s.resolve(
+          ReadRevision.make({ document: DOC.id, revision: revisionId("s") }),
+          historyMessage(
+            HistoryMessage.SettledReadRevision({
+              document: DOC.id,
+              result: Result.succeed(bodyOf("s", 1, { kind: "spec" })),
+              revision: revisionId("s"),
+            }),
+          ),
+        );
+        s.pipe(readerMounted(MARKDOWN));
+        s.resolve(
+          ReloadRevisions.make({ document: DOC.id, isSpecListed: true }),
+          historyMessage(
+            HistoryMessage.SettledReload({ document: DOC.id, result: Result.succeed([]) }),
+          ),
+        );
+      }),
+    ),
+);

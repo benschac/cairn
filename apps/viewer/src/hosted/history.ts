@@ -376,7 +376,8 @@ export const historyUpdated = (
                       [
                         ReloadRevisions.make({
                           document,
-                          isSpecListed: Predicate.isNotNull(current.view.current.spec),
+                          isSpecListed:
+                            Predicate.isNotNull(current.view.current.spec) || body.kind === "spec",
                         }),
                       ],
                     ),
@@ -436,14 +437,17 @@ export const historyUpdated = (
               // finishes after the person opened another revision leaves them where they are.
               onSuccess: (made) => {
                 const isListed = Array.some(current.revisions, (listed) => listed.id === made.id);
+                // The text was already current when the answer is the revision the restore sat on; a
+                // list that already holds the new one (a reload that came first) is not that.
+                const isUnchanged = Option.contains(current.maybeBase, made.id);
                 const isFromItsPage =
                   Reading.guards.Read(current.reading) && current.reading.body.id === revision;
                 const restored = UiStruct.evolve(current, {
                   isRestoring: () => false,
                   maybeAsked: () => Option.none(),
                   maybeError: () => Option.none(),
-                  maybeRestored: () => (isListed ? Option.none() : Option.some(made.number)),
-                  maybeUnchanged: () => (isListed ? Option.some(made.number) : Option.none()),
+                  maybeRestored: () => (isUnchanged ? Option.none() : Option.some(made.number)),
+                  maybeUnchanged: () => (isUnchanged ? Option.some(made.number) : Option.none()),
                   reading: (reading) => (isFromItsPage ? Reading.None() : reading),
                   revisions: (revisions) =>
                     isListed ? revisions : Array.prepend(revisions, listedOf(made)),
