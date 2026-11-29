@@ -10,7 +10,8 @@
 // The record does not prove each branch below the top passes on its own: CI checks every pull request, and
 // `pnpm land` refuses one whose `check` job has not passed.
 
-import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Array,
   DateTime,
@@ -114,7 +115,7 @@ const check = Command.make("check", {}, () =>
     yield* holdCheckLock(lock, { pid: process.pid, since: DateTime.formatIso(now), worktree });
     const before = yield* snapshot;
     const exitCode = yield* spawner.exitCode(
-      ChildProcess.make("pnpm", ["run", "--silent", "check:tasks"], {
+      ChildProcess.make(process.execPath, ["--run", "check:tasks"], {
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",

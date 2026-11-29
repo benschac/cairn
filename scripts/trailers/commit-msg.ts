@@ -7,7 +7,8 @@
 // as in a rebase, the message passes. Cairn-Session is not required.
 
 import { Manifest } from "@cairn/contract";
-import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Array,
   Effect,

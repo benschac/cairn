@@ -79,8 +79,11 @@ pnpm check
 A stack is checked once, at its top, not on every commit. Two lefthook hooks
 enforce that; `pnpm install` installs them.
 
-- `pre-commit` runs `pnpm check:commit` on every commit: types, lint and
-  format. A commit that fails them is refused.
+- `pre-commit` runs the `check:commit` script through `node --run` on every
+  commit. It checks types, lint and formatting. Run it manually with
+  `pnpm check:commit`. A commit that fails these checks is refused.
+  For a series of edits, `pnpm check:watch` runs the same checks on save.
+  The hook reuses completed checks whose inputs still match.
 - `commit-msg` refuses a commit on a task's branch without its trailers; see
   "Commit trailers" below.
 - `pre-push` refuses a push that sends a commit `pnpm check` has not covered.

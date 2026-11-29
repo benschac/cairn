@@ -3,7 +3,7 @@
 pre-commit:
   commands:
     check:
-      run: pnpm check:commit
+      run: node --run check:commit
 
 # A commit on a task's branch carries its Cairn-Task and Cairn-Section trailers.
 commit-msg:

@@ -7,9 +7,10 @@
   "scripts": {
     "cairn": "node packages/cli/src/main.ts",
     "check": "node scripts/gate/gate.ts check",
-    "check:commit": "turbo run typecheck typecheck:root lint format:check",
+    "check:commit": "turbo run typecheck typecheck:root lint format:check --output-logs=new-only",
     "check:effect-api": "node scripts/effect-api/refresh-effect-api.ts --check && node scripts/effect-api/index-effect-core.ts --check",
     "check:tasks": "turbo run typecheck typecheck:root test test:guard test:gate test:demo-trace test:land test:tasks test:trailers test:lint check:effect-api check:xstate-docs lint format:check build",
+    "check:watch": "turbo watch typecheck typecheck:root lint format:check --experimental-write-cache --output-logs=new-only",
     "check:xstate-docs": "node scripts/agent-sources/index-xstate-docs.ts --check",
     "demo-trace": "node scripts/demo-trace/demo-trace.ts",
     "dev": "turbo run dev",

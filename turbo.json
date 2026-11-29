@@ -1,9 +1,8 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "futureFlags": { "watchUsingTaskInputs": true },
   "globalDependencies": [
     "tsconfig.base.json",
-    ".cairn/prd.md",
-    ".cairn/spec.md",
     ".cairn/manifest.json",
     ".cairn/spec.json",
     "packages/cli/src/git.ts",
@@ -14,18 +13,25 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "typecheck": {
       "dependsOn": ["^typecheck"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
     "test": {
       "dependsOn": ["^test"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/.cairn/prd.md",
+        "$TURBO_ROOT$/.cairn/spec.md"
+      ],
       "outputs": []
     },
     "//#typecheck:root": {
       "inputs": [
         "scripts/**",
-        "packages/contract/src/**",
+        "packages/*/src/**",
+        "packages/*/package.json",
+        "!**/*.md",
         "*.config.ts",
         "tsconfig.json",
         "tsconfig.base.json",
@@ -42,7 +48,12 @@
       "outputs": []
     },
     "//#test:demo-trace": {
-      "inputs": ["scripts/demo-trace/**", "package.json"],
+      "inputs": [
+        "scripts/demo-trace/**",
+        "packages/{contract,core}/src/**",
+        "packages/{contract,core}/package.json",
+        "package.json"
+      ],
       "outputs": []
     },
     "//#test:land": {
@@ -93,6 +104,7 @@
       "outputs": []
     },
     "//#lint": {
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"],
       "outputs": []
     },
     "//#format:check": {
