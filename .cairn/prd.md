@@ -650,7 +650,11 @@ Every pair of tasks that can run at the same time gets a conflict score.
 - When two tasks in a new plan score high, the planner may put one on top of the other instead of running them side by side. The manifest records that ordering apart from `dependsOn`, with its reason, so the plan still says what each task needs and `prd lint` can tell an ordering from a dependency.
 - The plan output lists each high-scoring pair and what was done about it. A person can undo a stacking at the task review.
 - A task already in the manifest is never moved (see planning again). For those, prddd recommends the change, such as putting one stack on another or starting one task before another, and a person applies it.
-- Judging flags a plan where many parallel tasks share one file: the better fix may be to split the file, not to reorder the work.
+- The plan flags a file that many parallel tasks share: the better fix may be to split the file, not to reorder the work.
+
+Done when:
+
+- Draft: With no judge configured, `prd plan` on three parallel tasks that all change an existing `src/store.ts`, each naming a different one of its three declarations, none of which uses another, prints that file under `hotspots` with `split the file` and each task's declaration. {#prd.conflicts.planning#v1}
 
 ### While running {#prd.conflicts.running}
 
