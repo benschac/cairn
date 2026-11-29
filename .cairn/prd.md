@@ -127,6 +127,53 @@ Done when:
 - Draft: A signed-out visitor opens a public PRD with its share preview and finds it in public discovery, and after it is made private the same visitor's reload shows no access and no linked private PRD, old revision, code or transcript is revealed in either state. {#prd.launch.acceptance#v2}
 - Draft: A new operator follows the self-host guide in their own Cloudflare account, restores a backup of PRDs, comments and revisions, and sees that data in the viewer instead of the marketing demo. {#prd.launch.acceptance#v3}
 
+## Local development {#prd.local-dev}
+
+Everything prddd runs on Cloudflare also runs on a contributor's machine, from one command, with no Cloudflare account, no deploy and no secret. Today the hosted Worker runs only inside its tests and on a deployed stage, so a hosted screen is first seen working after a deploy, and an agent that changes one cannot look at it. `pnpm dev` already runs the local product, the presence server and the viewer. This section covers the hosted one.
+
+The hosted stack is declared once, in Alchemy, and `alchemy dev` runs that declaration on the machine: the Worker and its rooms in workerd, the runtime Cloudflare deploys to, with a local database, bucket and mail behind the same bindings (see [Alchemy's local development](https://alchemy.run/cloudflare/local-development)). Nothing is declared a second time for local use, in a Wrangler file or anywhere else.
+
+The two other things prddd has on Cloudflare need nothing new. The demo site is the viewer's demo build, which Vite serves. The planner's AI Gateway has no local form, so planning from a laptop keeps calling the real gateway or the configured direct provider (see Cloudflare AI Gateway).
+
+### Running the hosted stack {#prd.local-dev.stack}
+
+- `pnpm dev:hosted` starts the hosted Worker, a room for each PRD, the directory database with its migrations applied, the bucket for large bodies, and the hosted viewer. It prints the address to open.
+- It makes no call to Cloudflare and reads no Cloudflare credential. The settings a deployment takes (domain, ways in, billing mode, plan limits) have local defaults, so it needs no env file. Managed billing runs on fixture plans with no payment provider.
+- A change to the Worker or to the viewer shows in the open page without restarting the command.
+- Data stays on disk between runs, in a directory git ignores. `pnpm dev:hosted --reset` starts from nothing.
+- The scheduled handler runs on its schedule, as it does once deployed.
+- prddd runs no Cloudflare Container today. When one is added, the same command starts it in Docker, as [Cloudflare's local development guide](https://developers.cloudflare.com/containers/guides/local-dev/) describes, and Docker is needed only from then.
+
+Done when:
+
+- Draft: On a machine with no Cloudflare credentials and no env file, `pnpm dev:hosted` prints a local address, and opening it shows the hosted sign-in screen. {#prd.local-dev.stack#v1}
+- Draft: A PRD saved in the local stack is still listed after the command is stopped and started again, and is gone after a start with `--reset`. {#prd.local-dev.stack#v2}
+- Draft: Editing a hosted route's response while the command runs changes what the next request to that route returns, with no restart. {#prd.local-dev.stack#v3}
+
+### Signing in and seed data {#prd.local-dev.accounts}
+
+- Signing in by email works with no mail service. The sign-in link is printed in the terminal and never sent. GitHub and Google sign-in are on only when the contributor puts their own OAuth client credentials in a local env file.
+- A first start, and a start after `--reset`, seeds one workspace with an owner, a member and a guest, and three PRDs: a public one and two private ones, each with more than one revision and a comment thread. The guest is invited to one of the private PRDs and to nothing else, so a missing grant and a grant that is too wide both show. The command prints the three people's addresses and the seeded workspace's address. A person who signs in from the workspace's address returns to it, so where sign-in lands on a deployed site does not change.
+- `prd connect` pointed at a seeded PRD's local address connects a repo to it, and a local run reported with an agent's credential shows in that PRD under the agent's name, so an agent's path into the hosted product is exercised without a deployed site.
+
+Done when:
+
+- Draft: Opening the seeded workspace's printed address and entering the seeded member's address on the sign-in screen prints a link in the terminal, and opening that link shows the seeded workspace with its three PRDs listed. {#prd.local-dev.accounts#v1}
+- Draft: With no env file, the local sign-in screen offers email and shows no GitHub or Google button. {#prd.local-dev.accounts#v2}
+- Draft: Signed in as the seeded guest, the private PRD the guest was invited to opens with its comment thread, and the other private PRD is not listed and does not open by its address. {#prd.local-dev.accounts#v3}
+
+### Worktrees and agents {#prd.local-dev.worktrees}
+
+- Each git worktree runs its own local stack, with its own data, its own ports and its own sign-in session, so parallel sessions share no database and do not collide on an address, and signing in to one stack leaves a person signed in to another that is open in the same browser.
+- The `run-dev` skill and `AGENTS.md` say how to start the hosted stack, sign in as a seeded person and reset the data. An agent that changes a hosted screen or route looks at it running before it opens a pull request.
+- The hosted tests keep running as they do, inside workerd through the test pool. The local stack is a place to look, not a second test suite. One check in CI starts it, is refused a seeded private PRD while signed out, signs in through the printed link and then reads that PRD, so neither the command nor its sign-in can stop working unnoticed.
+
+Done when:
+
+- Draft: Two worktrees run `pnpm dev:hosted` at the same time, each prints a different address, and a PRD created in one is not listed in the other. {#prd.local-dev.worktrees#v1}
+- Draft: CI starts the local stack, is refused a seeded private PRD while signed out, signs in through the printed link and reads that PRD, and the job fails when any of those steps fails. {#prd.local-dev.worktrees#v2}
+- Draft: With two worktrees' stacks open in one browser, signing in to the second and then reloading the first still shows the first one's workspace, signed in. {#prd.local-dev.worktrees#v3}
+
 ## Repo layout {#prd.repo-layout}
 
 This is the local representation for one plan, used by the CLI and the hosted bridge. Hosted workspace/document identities and revision storage are separate; supporting multiple hosted PRDs does not require changing this local layout at launch.
