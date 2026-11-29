@@ -250,6 +250,14 @@ const mergedRevisions = (
     Array.sortBy(Order.flip(Order.mapInput(Order.Number, (revision: Revision) => revision.number))),
   );
 
+/** The newest revision of the kind of listed revision `id`: the base a restore of it is on top of. */
+const baseOf = (open: Open, id: string): Option.Option<string> =>
+  Option.flatMap(
+    Array.findFirst(open.revisions, (revision) => revision.id === id),
+    (revision) =>
+      Option.map(Array.head(revisionsOfKind(open.revisions, revision.kind)), (latest) => latest.id),
+  );
+
 /** A sentence for a save that someone else's came before. */
 const staleText = (number: number): string =>
   `Someone saved revision ${number} while you were looking. Nothing was restored.`;
@@ -280,35 +288,29 @@ export const historyUpdated = (
           ? ignored
           : set(UiStruct.evolve(current, { maybeAsked: () => Option.none() })),
       ),
-    // The base is the newest revision of that kind the list shows: the one the person sees as current.
+    // The base is the one pinned when the question opened, so a list that grows while the question
+    // is open cannot move what the restore is on top of; a newer save then answers stale.
     ClickedConfirmRestore: () =>
       inOpen((current) =>
-        Option.match(
-          Option.flatMap(current.maybeAsked, (asked) =>
-            Option.flatMap(
-              Array.findFirst(current.revisions, (revision) => revision.id === asked),
-              (revision) => Array.head(revisionsOfKind(current.revisions, revision.kind)),
-            ).pipe(Option.map((latest) => ({ asked, base: latest.id }))),
-          ),
-          {
-            onNone: () => ignored,
-            onSome: ({ asked, base }) =>
-              current.isRestoring
-                ? ignored
-                : set(UiStruct.evolve(current, { isRestoring: () => true }), [
-                    RestoreRevision.make({ base, document: current.document, revision: asked }),
-                  ]),
-          },
-        ),
+        Option.match(Option.all({ asked: current.maybeAsked, base: current.maybeBase }), {
+          onNone: () => ignored,
+          onSome: ({ asked, base }) =>
+            current.isRestoring
+              ? ignored
+              : set(UiStruct.evolve(current, { isRestoring: () => true }), [
+                  RestoreRevision.make({ base, document: current.document, revision: asked }),
+                ]),
+        }),
       ),
     ClickedRestore: ({ revision }) =>
       inOpen((current) =>
         !current.isRestoring &&
         atLeast(current.view.access, "edit") &&
-        Array.some(current.revisions, (listed) => listed.id === revision)
+        Option.isSome(baseOf(current, revision))
           ? set(
               UiStruct.evolve(current, {
                 maybeAsked: () => Option.some(revision),
+                maybeBase: () => baseOf(current, revision),
                 maybeError: () => Option.none(),
                 maybeRestored: () => Option.none(),
                 maybeUnchanged: () => Option.none(),
@@ -333,6 +335,7 @@ export const historyUpdated = (
                       document,
                       isRestoring: false,
                       maybeAsked: Option.none(),
+                      maybeBase: Option.none(),
                       maybeError: Option.none(),
                       maybeRestored: Option.none(),
                       maybeUnchanged: Option.none(),
@@ -355,15 +358,29 @@ export const historyUpdated = (
         current.document === document &&
         Reading.guards.Loading(current.reading) &&
         current.reading.revision === revision
-          ? set(
-              UiStruct.evolve(current, {
-                reading: () =>
-                  Result.match(result, {
-                    onFailure: (error) => Reading.Failed({ error, revision }),
-                    onSuccess: (body) => readOf(current, body),
-                  }),
-              }),
-            )
+          ? Result.match(result, {
+              onFailure: (error) =>
+                set(
+                  UiStruct.evolve(current, { reading: () => Reading.Failed({ error, revision }) }),
+                ),
+              // A revision the list does not hold was saved after it was read: it joins the list, so
+              // the banner and Restore can name it, and the list is asked for again.
+              onSuccess: (body) =>
+                Array.some(current.revisions, (listed) => listed.id === body.id)
+                  ? set(UiStruct.evolve(current, { reading: () => readOf(current, body) }))
+                  : set(
+                      UiStruct.evolve(current, {
+                        reading: () => readOf(current, body),
+                        revisions: (revisions) => mergedRevisions(revisions, [listedOf(body)]),
+                      }),
+                      [
+                        ReloadRevisions.make({
+                          document,
+                          isSpecListed: Predicate.isNotNull(current.view.current.spec),
+                        }),
+                      ],
+                    ),
+            })
           : ignored,
       ),
     SettledReload: ({ document, result }) =>

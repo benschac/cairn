@@ -689,3 +689,100 @@ it.effect("a history reload that arrives after a later restore does not hide it"
     }),
   ),
 );
+
+// WHAT THE REVIEW FOUND
+
+it.effect("a revision opened at its own address folds its sections like any PRD", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const maybeRevision = Option.some(revisionId("b"));
+      const s = yield* historyAt(
+        `${HISTORY_PATH}/${revisionId("b")}`,
+        Result.succeed(loadedOf(THREE, Option.some(bodyOf("b", 2)))),
+        maybeRevision,
+      );
+      s.pipe(readerMounted(MARKDOWN));
+      s.expect(byRole("region", { name: "PRD" })).toHaveText(/Ship the first version/u);
+      s.expect(data("prd-prose")).toExist();
+      s.click(data("prd-condense"));
+      s.expect(data("prd-prose")).toBeAbsent();
+    }),
+  ),
+);
+
+it.effect("a revision saved after the list was read joins it, and can be restored", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf()));
+      s.pipe(followed(`${HISTORY_PATH}/${revisionId("d")}`));
+      s.resolve(PushUrl.make({ path: `${HISTORY_PATH}/${revisionId("d")}` }), completed);
+      remembered(s);
+      s.resolve(
+        ReadRevision.make({ document: DOC.id, revision: revisionId("d") }),
+        historyMessage(
+          HistoryMessage.SettledReadRevision({
+            document: DOC.id,
+            result: Result.succeed(bodyOf("d", 4)),
+            revision: revisionId("d"),
+          }),
+        ),
+      );
+      s.pipe(readerMounted(MARKDOWN));
+      s.expect(data("banner-text")).toHaveText("Revision 4 of 4, by Grace, 3 Nov");
+      expect(waiting(s, "ReloadRevisions")).toBe(1);
+      s.resolve(
+        ReloadRevisions.make({ document: DOC.id, isSpecListed: false }),
+        historyMessage(
+          HistoryMessage.SettledReload({
+            document: DOC.id,
+            result: Result.succeed(Array.prepend(THREE, listed("d", 4))),
+          }),
+        ),
+      );
+      s.click(byRole("button", { name: "Restore revision 4" }));
+      s.expect(QUESTION).toExist();
+    }),
+  ),
+);
+
+it.effect("a restore is on top of the revision shown when its question opened", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf()));
+      s.click(restoreOf(2));
+      // A newer save reaches the list while the question is open.
+      s.pipe(
+        sent(
+          historyMessage(
+            HistoryMessage.SettledReload({
+              document: DOC.id,
+              result: Result.succeed(Array.prepend(THREE, listed("d", 4))),
+            }),
+          ),
+        ),
+      );
+      s.click(byRole("button", { name: "Restore" }));
+      s.resolve(
+        RestoreRevision.make({
+          base: revisionId("c"),
+          document: DOC.id,
+          revision: revisionId("b"),
+        }),
+        settledRestore(
+          revisionId("b"),
+          Result.fail(SaveFailure.Stale({ current: bodyOf("d", 4) })),
+        ),
+      );
+      s.expect(byRole("alert")).toHaveText(/Someone saved revision 4/u);
+      s.resolve(
+        ReloadRevisions.make({ document: DOC.id, isSpecListed: false }),
+        historyMessage(
+          HistoryMessage.SettledReload({
+            document: DOC.id,
+            result: Result.succeed(Array.prepend(THREE, listed("d", 4))),
+          }),
+        ),
+      );
+    }),
+  ),
+);

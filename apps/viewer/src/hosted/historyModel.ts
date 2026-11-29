@@ -40,6 +40,8 @@ export const History = UiSchema.TaggedEnum({
     isRestoring: Schema.Boolean,
     /** The revision a restore was asked of, which the question under it is about. */
     maybeAsked: Schema.Option(Schema.String),
+    /** The newest revision shown when the question opened: the base the restore is on top of. */
+    maybeBase: Schema.Option(Schema.String),
     /** Why the last restore added nothing. */
     maybeError: Schema.Option(Schema.String),
     /** The restore found the text already current: the number of the revision it left on top. */

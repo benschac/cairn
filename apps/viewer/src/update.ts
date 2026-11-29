@@ -50,6 +50,8 @@ import {
 } from "./links.ts";
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
 import { Opened } from "./hosted/directory.ts";
+import { History, Reading } from "./hosted/historyModel.ts";
+import type { HostedModel } from "./hosted/model.ts";
 import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
 import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
@@ -725,10 +727,15 @@ export const update = (model: Model, message: Message): Return =>
   Option.match(model.maybeHosted, {
     onNone: () => pendingCancelled(model, message, updated(model, message)),
     onSome: (hosted) =>
-      isPrdPaneControl(message) && Opened.guards.Shown(hosted.documents.opened)
+      isPrdPaneControl(message) &&
+      (Opened.guards.Shown(hosted.documents.opened) || isReadingRevision(hosted))
         ? updated(model, message)
         : hostedUpdate(model, hosted, message),
   });
+
+/** A revision's text is on the screen, in the same reader as a PRD, so its pane controls work. */
+const isReadingRevision = (hosted: HostedModel): boolean =>
+  History.guards.Open(hosted.history) && Reading.guards.Read(hosted.history.reading);
 
 /**
  * What the PRD pane does by itself, which the hosted reader of a PRD keeps: folding a section or
