@@ -109,6 +109,25 @@ Done when:
 - Draft: Trying to create a PRD or add a member beyond the plan's limit shows a message naming the limit before anything is charged or blocked, and inviting a guest reviewer does not add a paid member seat. {#prd.launch.plans#v2}
 - Draft: After a cancellation or failed payment, the workspace's private PRDs stay private and present, the over-limit or grace behaviour is shown, and the PRDs can still be exported. {#prd.launch.plans#v3}
 
+### Service metrics {#prd.launch.metrics}
+
+The person operating a deployment needs to know whether people who sign up reach a first PRD and keep using it, and what each workspace uses against its plan. The service counts what it already handles and adds no tracking to the browser.
+
+- Activation: sign-ups by way in (GitHub, Google or email), and for each new account the time from sign-up to its first PRD and to the first plan reported into one of its PRDs.
+- Engagement, for each week: the workspaces and members that did something, PRDs created, revisions per PRD, comment threads and replies, and restores.
+- Collaboration: how long a room session lasts, the most participants a room held at once, and the ratio of people to agents in rooms.
+- Capacity: each workspace's member seats and its public and private PRD counts beside its plan's limits, and the number of workspaces at a limit.
+- A metric is a count, a duration or a ratio for a workspace, a plan and a week. It holds no PRD title or text, no comment text, and no name, email address or IP address. A person or an agent is counted by an ID that means nothing outside the deployment.
+- The server records a metric as it handles a request or a room event. The browser loads no analytics script and no third-party tracker. Recording a metric never delays or fails the request it counts; a metric that could not be recorded is lost, and the request still succeeds.
+- The operator reads the metrics for the whole deployment, by week and by plan. A workspace owner sees only their own workspace's capacity figures, in billing settings. Nobody else can read them.
+- A self-hosted deployment records the same metrics in the operator's own account. Nothing is sent to Cairn's managed service, and the local CLI sends no usage data anywhere (see cost per verified task).
+
+Done when:
+
+- Draft: The operator of a deployment opens its metrics and sees, by week and by plan, sign-ups by way in (GitHub, Google or email), the time from sign-up to a first PRD, the workspaces and members that were active, and the number of workspaces at a plan limit. {#prd.launch.metrics#v1}
+- Draft: A workspace owner opening billing settings sees their own workspace's member seats and public and private PRD counts beside the plan's limits, and a member who is not an owner, or the owner of another workspace, cannot see those figures. {#prd.launch.metrics#v2}
+- Draft: Looking through the recorded metrics shows only counts, durations and ratios with opaque IDs, with no PRD title or text, comment text, name, email address or IP address, and the pages of the site load no analytics script or third-party tracker. {#prd.launch.metrics#v3}
+
 ### Launch acceptance {#prd.launch.acceptance}
 
 - A new user signs up without a checkout, creates a workspace and two PRDs, and reads, edits, exports and discusses either without generating a spec or manifest.
@@ -346,6 +365,24 @@ Done when:
 - Draft: A call whose provider reports no cost records its cost as unknown, and the breakdown marks its cost total as partial. {#prd.planning.telemetry#v3}
 - Draft: With an OpenTelemetry endpoint set, each model call of a run is exported as a span under the span of its step, and no span holds prompt text. {#prd.planning.telemetry#v4}
 
+### Plan metrics {#prd.planning.metrics}
+
+One run's breakdown says where that run's time and money went (see measuring a run). Tuning the planner needs the runs side by side: whether a bigger PRD costs more, and how often a plan had to be refused or done again.
+
+- Each run's record also holds the size of what it planned: the PRD's length, the number of PRD sections it read and the number in the part it planned, and the spec sections and tasks it wrote. It says whether it was a whole plan, a part, a plan again or a dry run.
+- Each run records how it ended: written, refused by lint, stopped by the person at a review, or failed. A run refused by lint records its findings by rule.
+- Each run records what the person changed at its reviews: the stackings they undid and the done-when statements they rejected or reworded.
+- Each run records what it wrote again and what it left: the spec sections it rewrote because their PRD section changed, the PRD sections the spec defers, and the PRD sections nothing covers when it ends.
+- `cairn stats --plans` prints the runs together: time, tokens and cost per run and per section planned, beside the size of the PRD; the share of runs lint refused and the rules that refused them; stackings undone and statements changed per run; sections written again; and the deferred and uncovered sections after the latest run. `--since` narrows it and `--json` prints it for scripts.
+- Every figure is shown with the number of runs behind it. A run with an unknown cost is left out of a cost figure and counted as left out, never counted as free. Dry runs are reported apart from runs that wrote a plan.
+- The figures are read from `.cairn/runs/` on this machine. That folder is not committed, so they cover this machine's runs only, and nothing is sent anywhere.
+
+Done when:
+
+- Draft: After a whole plan, a dry run and a run that lint refused, `cairn stats --plans` prints the runs together with time, tokens and cost per run and per section planned beside the size of the PRD, the share of runs lint refused with the rules that refused them, and the dry run reported apart from the runs that wrote a plan. {#prd.planning.metrics#v1}
+- Draft: After a person undoes one stacking and rewords one done-when statement at a run's reviews, `cairn stats --plans` counts one stacking undone and one statement changed for that run. {#prd.planning.metrics#v2}
+- Draft: When one of three runs has an unknown cost, the cost figure in `cairn stats --plans` says it covers two runs and that one was left out, and `--since` narrows the report to later runs while `--json` prints the same figures for scripts. {#prd.planning.metrics#v3}
+
 ## Done when {#prd.done-when}
 
 A person and an agent can read the same PRD section and picture different things. A test does not settle that, because the agent writes the test from its own picture. What settles it is a sentence both can read, saying what a person would see when the section works, agreed before anything is built. Cairn calls that a done-when statement. It drafts the ones the PRD lacks, asks the person whether each is what they meant, and carries them to the spec's tests, the tasks and the agents that build them.
@@ -557,6 +594,23 @@ Each is reported per task and summed per model, reasoning level, harness and tas
 - Review findings per verified task: the second-model review's findings that the judge labels as breaking the spec or a bug, so repair work counts as evidence (see choosing models for tasks). A label never blocks landing and never resolves a note.
 
 A metric whose tasks include attempts with unknown cost says how many it left out; it never counts them as free. Every metric is shown with the number of tasks behind it.
+
+### Stack metrics {#prd.outcomes.stacks}
+
+The metrics above are per task. A stack is what a person reviews and lands, so these are reported per stack and summed per category, model, reasoning level and harness like the others:
+
+- Tasks per stack, and stacks per plan.
+- Time to pull request: from a task's first `running` event to its pull request opening.
+- Time to land: from a task's pull request opening to `landed`, with the time held at a human gate shown apart.
+- First-push pass rate: the share of pull requests whose checks passed on the first commit pushed to them.
+- Review findings per pull request: the second-model review's findings on each pull request, all of them and those the judge labels as breaking the spec or a bug (see metrics).
+- When a pull request opened and what its first check run concluded come from the orchestrator's events or the connected code host. When neither gives them they are unknown, never assumed: the task is left out of that metric and counted as left out.
+- `cairn stats` prints them beside the task metrics, with the number of stacks and pull requests behind each.
+
+Done when:
+
+- Draft: After a plan's stacks have run and landed, `cairn stats` prints beside the task metrics the tasks per stack, stacks per plan, time to pull request, time to land with the time held at a human gate shown apart, first-push pass rate and review findings per pull request, each with the number of stacks and pull requests behind it. {#prd.outcomes.stacks#v1}
+- Draft: When neither the orchestrator's events nor the code host say when a task's pull request opened, `cairn stats` leaves that task out of time to pull request and says one was left out. {#prd.outcomes.stacks#v2}
 
 ### Task categories {#prd.outcomes.categories}
 

@@ -4925,7 +4925,8 @@
         "spec.planning.conflict-scores",
         "spec.planning.conflict-ordering",
         "spec.planning.planning-a-part",
-        "spec.planning.telemetry"
+        "spec.planning.telemetry",
+        "spec.planning.plan-metrics"
       ],
       "human": false,
       "implements": [],
@@ -8914,10 +8915,974 @@
       "indexedFrom": "de69e65ca816b6a4d66d809bdd2ffabe24344c1ee650885c01474622ce16c966"
     },
     {
+      "id": "spec.planning.plan-metrics",
+      "title": "Plan metrics",
+      "level": 3,
+      "line": 2755,
+      "parent": "spec.planning",
+      "children": [
+        "spec.planning.plan-metrics.run-record",
+        "spec.planning.plan-metrics.plans-report"
+      ],
+      "human": false,
+      "implements": ["prd.planning.metrics"],
+      "files": [],
+      "dependsOn": ["spec.planning.telemetry"],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Extends each run's run.jsonl with what was planned, how the run ended and what the person changed, and adds `cairn stats --plans` to print all local runs side by side from files only.",
+      "requirements": [
+        {
+          "id": "spec.planning.plan-metrics#r1",
+          "level": "must",
+          "text": "Each run's run.jsonl must record what the run planned, how it ended and what the person changed."
+        },
+        {
+          "id": "spec.planning.plan-metrics#r2",
+          "level": "must",
+          "text": "`cairn stats --plans` must read every folder under `.cairn/runs/` and print the runs together."
+        },
+        {
+          "id": "spec.planning.plan-metrics#r3",
+          "level": "must-not",
+          "text": "`cairn stats --plans` must not call a model or make any request; it only reads files."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.planning.plan-metrics#command:cairn-stats-plans",
+          "kind": "command",
+          "name": "cairn stats --plans",
+          "location": null,
+          "description": "Reads every run folder under .cairn/runs/ and prints the runs side by side."
+        },
+        {
+          "id": "spec.planning.plan-metrics#file:run-jsonl",
+          "kind": "file",
+          "name": "run.jsonl",
+          "location": ".cairn/runs/",
+          "description": "Per-run record that gains what the run planned, how it ended and what the person changed."
+        },
+        {
+          "id": "spec.planning.plan-metrics#file:cairn-runs",
+          "kind": "file",
+          "name": ".cairn/runs/",
+          "location": ".cairn/runs/",
+          "description": "Folder of run folders, not committed, so figures cover only this machine's runs."
+        }
+      ],
+      "tests": [],
+      "decisions": [
+        {
+          "id": "spec.planning.plan-metrics#d1",
+          "text": "The .cairn/runs/ folder is not committed, so the figures cover only this machine's runs.",
+          "why": null
+        },
+        {
+          "id": "spec.planning.plan-metrics#d2",
+          "text": "The stats command reads files only, calling no model and making no request.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "77fefeaffd7deb457f1a30ba82ae8573fabfe2a6b9760b382bf132a723b1ed86",
+        "prd": {
+          "prd.planning.metrics": "8a09072832a51d7ac72eb754640756aa4e99748e5b21a796546a9b3a571012d5"
+        },
+        "spec": {
+          "spec.planning.telemetry": "2aeaee1099f56978344e6b6aba7acda0b6e7eac83ccd8569c2eb2a41913f1217"
+        }
+      },
+      "indexedFrom": "77fefeaffd7deb457f1a30ba82ae8573fabfe2a6b9760b382bf132a723b1ed86"
+    },
+    {
+      "id": "spec.planning.plan-metrics.run-record",
+      "title": "Run record",
+      "level": 4,
+      "line": 2764,
+      "parent": "spec.planning.plan-metrics",
+      "children": [],
+      "human": false,
+      "implements": ["prd.planning.metrics"],
+      "files": [
+        "packages/cli/src/run-log.ts",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/ask-statements.ts",
+        "packages/cli/test/run-log.test.ts",
+        "packages/cli/test/plan-record.test.ts"
+      ],
+      "dependsOn": [
+        "spec.planning.telemetry.run-folder",
+        "spec.planning.telemetry.breakdown",
+        "spec.planning.again",
+        "spec.planning.planning-a-part",
+        "spec.planning.conflict-ordering",
+        "spec.planning.done-when.asking-the-person",
+        "spec.lint"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds three new run-log entry kinds (size, review, result) to the plan command's run.jsonl, recording PRD size, person's review changes, and how each run ended, while keeping older logs decodable.",
+      "requirements": [
+        {
+          "id": "spec.planning.plan-metrics.run-record#r1",
+          "level": "must",
+          "text": "A run.jsonl written before the size, review and result kinds existed must still decode."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r2",
+          "level": "must",
+          "text": "A size entry is recorded once the PRD is read and the part is known."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r3",
+          "level": "must",
+          "text": "Size scope is `part` when the run was given IDs; without IDs it is `again` when spec.md existed at the start and --respec was not passed, and `whole` otherwise."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r4",
+          "level": "must",
+          "text": "A dry run is not a separate scope; it stays the dryRun flag already on the start entry."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r5",
+          "level": "must",
+          "text": "prdChars is the length of prd.md in characters, and prdSections counts its headings and its list items with IDs."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r6",
+          "level": "must",
+          "text": "partSections is the size of part.ids, and equals prdSections when no ID was given."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r7",
+          "level": "must",
+          "text": "plan.ts records a review entry with change `stacking-undone` and the two tasks as target when the task review's `undo <n>` removes an ordering."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r8",
+          "level": "must",
+          "text": "ask-statements.ts records `statement-rejected` for a `delete` answer and `statement-reworded` for a `rewrite` answer, where it applies settle, with the statement's ID as target."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r9",
+          "level": "must-not",
+          "text": "Accepting or skipping a statement must not record a review entry."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r10",
+          "level": "must",
+          "text": "A result entry is recorded where plan returns, with ending `written` when the run reached its write, including a dry run that would have written and a run with nothing to write (empty lists)."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r11",
+          "level": "must",
+          "text": "Ending is `refused` when lint's blocking errors refused the manifest."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r12",
+          "level": "must",
+          "text": "Ending is `stopped` when the person answered no at a review, with stoppedAt saying `spec` or `tasks`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r13",
+          "level": "must",
+          "text": "A --spec run records `written` with no tasks."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r14",
+          "level": "must-not",
+          "text": "A failed run must not record a result; a run whose end entry is failed or interrupted, or that has no end, is read as failed."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r15",
+          "level": "must",
+          "text": "specSections and tasks are the IDs of the spec sections and tasks the run wrote, or would have written in a dry run."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r16",
+          "level": "must",
+          "text": "rewritten is the rewritable sections that Planner.sections wrote again."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r17",
+          "level": "must",
+          "text": "deferred is the PRD IDs the spec's Defers keys name when the run ends."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r18",
+          "level": "must",
+          "text": "uncovered is the IDs of lint's unmapped-section and unmapped-item findings on the plan as the run leaves it, in memory for a dry run."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#r19",
+          "level": "must",
+          "text": "lint is the run's last lint as an array of rule, errors and warnings, where errors counts blocking errors only."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.planning.plan-metrics.run-record#type:run-entry",
+          "kind": "type",
+          "name": "RunEntry",
+          "location": "packages/cli/src/run-log.ts",
+          "description": "Run log entry type, extended with size, review and result kinds.",
+          "values": ["size", "review", "result"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#type:size-entry",
+          "kind": "type",
+          "name": "size",
+          "location": "packages/cli/src/run-log.ts",
+          "description": "Entry recording the PRD and part size once the part is known.",
+          "fields": [
+            {
+              "description": "Kind of run.",
+              "name": "scope",
+              "optional": false,
+              "type": "whole | part | again"
+            },
+            {
+              "description": "Length of prd.md in characters.",
+              "name": "prdChars",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Count of headings and list items with IDs in the PRD.",
+              "name": "prdSections",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Size of part.ids.",
+              "name": "partSections",
+              "optional": false,
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#type:review-entry",
+          "kind": "type",
+          "name": "review",
+          "location": "packages/cli/src/run-log.ts",
+          "description": "Entry recording a change the person made at a review.",
+          "fields": [
+            {
+              "description": "The change made.",
+              "name": "change",
+              "optional": false,
+              "type": "stacking-undone | statement-rejected | statement-reworded"
+            },
+            {
+              "description": "The two tasks, or the statement's ID.",
+              "name": "target",
+              "optional": false,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#type:result-entry",
+          "kind": "type",
+          "name": "result",
+          "location": "packages/cli/src/run-log.ts",
+          "description": "Entry recording where plan returned.",
+          "fields": [
+            {
+              "description": "How the run ended.",
+              "name": "ending",
+              "optional": false,
+              "type": "written | refused | stopped"
+            },
+            {
+              "description": "Which review the person stopped at.",
+              "name": "stoppedAt",
+              "optional": true,
+              "type": "spec | tasks"
+            },
+            {
+              "description": "IDs of spec sections written or that would be.",
+              "name": "specSections",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "IDs of tasks written or that would be.",
+              "name": "tasks",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "Rewritable sections Planner.sections wrote again.",
+              "name": "rewritten",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "PRD IDs named by Defers keys.",
+              "name": "deferred",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "IDs of unmapped-section and unmapped-item findings.",
+              "name": "uncovered",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "Per-rule counts from the last lint.",
+              "name": "lint",
+              "optional": false,
+              "type": "Array<{ rule: string; errors: number; warnings: number }>"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#file:run-jsonl",
+          "kind": "file",
+          "name": "run.jsonl",
+          "location": null,
+          "description": "The run log file whose entries gain the new kinds."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#flag:dry-run",
+          "kind": "flag",
+          "name": "dryRun",
+          "location": null,
+          "description": "Flag already on the start entry that marks a dry run."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.planning.plan-metrics.run-record#t1",
+          "kind": "property",
+          "text": "Every new entry decodes from the JSON line it encodes to, and a run.jsonl without them decodes.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t2",
+          "kind": "integration",
+          "text": "With RunLog.memory and the scripted Planner in a temporary repository: a first `cairn plan --yes` records size with scope whole and the PRD's counts and a result of written listing the sections and tasks in the files; a --dry-run records the same sizes and writes no file; a run whose drafts carry an unknown category records refused with unknown-category at one error.",
+          "proves": ["prd.planning.metrics#v1"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t3",
+          "kind": "scene",
+          "text": "With the scripted terminal, `undo 1` at the task review and a `rewrite` answer to one draft record one stacking-undone and one statement-reworded entry, and an accept records neither.",
+          "proves": ["prd.planning.metrics#v2"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t4",
+          "kind": "integration",
+          "text": "A second run after a PRD section changed lists the rewritten section in rewritten.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t5",
+          "kind": "integration",
+          "text": "A spec with `Defers: prd.b` and a PRD section nothing covers gives deferred and uncovered naming them.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t6",
+          "kind": "integration",
+          "text": "`cairn plan prd.b` records scope part and a partSections smaller than prdSections.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t7",
+          "kind": "scene",
+          "text": "Answering no at the spec review records stopped at spec.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#t8",
+          "kind": "integration",
+          "text": "A run whose planner fails records no result.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.planning.plan-metrics.run-record#d1",
+          "text": "A dry run is not a fourth scope kind; it stays the dryRun flag the start entry already has.",
+          "why": "A dry run can be of a part or a plan again."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#d2",
+          "text": "Accepting and skipping a statement record nothing.",
+          "why": null
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#d3",
+          "text": "A --spec run records `written` with no tasks.",
+          "why": "Nobody stopped it."
+        },
+        {
+          "id": "spec.planning.plan-metrics.run-record#d4",
+          "text": "A failed run records no result entry.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "874d09bf5abfe06cffcc6f23357c18a6291294cf2a5528b578c101fb50ea7eff",
+        "prd": {
+          "prd.planning.metrics": "8a09072832a51d7ac72eb754640756aa4e99748e5b21a796546a9b3a571012d5"
+        },
+        "spec": {
+          "spec.planning.telemetry.run-folder": "c2d59f91180bbc6914c3f0940b9c32dd42fb66d31e92531c27d522b3e12f69a6",
+          "spec.planning.telemetry.breakdown": "ea85bb3bf2deb9fb261ac7208d7ec0da40f9f8c310e49f0b400b0d8c00cc4cc7",
+          "spec.planning.again": "36be87d842c443f240a229edf45b815e996209aa30e28ef9e0821c074dd57e3e",
+          "spec.planning.planning-a-part": "288112f0ae698c157aad309fc0f84f421cc7d20cfb36babafdd88fa3f9b2e6a6",
+          "spec.planning.conflict-ordering": "9407e24c2ad350f4ac08776bd95cad98e57320b2f11477c3292bda682a7c07c3",
+          "spec.planning.done-when.asking-the-person": "0d91861bc45c1f9b65cb3a322834ebe55ff29ac0f03b3a8de20a800773ef14c1",
+          "spec.lint": "44d639b5e78b19838fdc8906054a65c4041f3800af3413b692c21ab95cd94884"
+        }
+      },
+      "indexedFrom": "874d09bf5abfe06cffcc6f23357c18a6291294cf2a5528b578c101fb50ea7eff"
+    },
+    {
+      "id": "spec.planning.plan-metrics.plans-report",
+      "title": "Plans report",
+      "level": 4,
+      "line": 2823,
+      "parent": "spec.planning.plan-metrics",
+      "children": [],
+      "human": false,
+      "implements": ["prd.planning.metrics"],
+      "files": [
+        "packages/cli/src/plan-stats.ts",
+        "packages/cli/src/print-plans.ts",
+        "packages/cli/src/commands/stats.ts",
+        "packages/cli/test/plan-stats.test.ts",
+        "packages/cli/test/stats-plans.test.ts"
+      ],
+      "dependsOn": ["spec.planning.plan-metrics.run-record", "spec.status.cairn-stats"],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds `cairn stats --plans`, which reads planning run logs from `.cairn/runs/*/run.jsonl`. It summarises each run and prints a report of per-run and per-section medians, refusal share, review counts and the latest deferred and uncovered PRD sections. It can also output JSON.",
+      "requirements": [
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r1",
+          "level": "must",
+          "text": "`cairn stats --plans` must print the planning runs and none of the outcome metrics."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r2",
+          "level": "must-not",
+          "text": "`cairn stats --plans` must not read `events.jsonl`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r3",
+          "level": "must",
+          "text": "`--category` combined with `--plans` must be refused, with an error naming both flags."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r4",
+          "level": "must",
+          "text": "`readRuns(root)` must list `.cairn/runs/*/run.jsonl` in the main checkout and decode each line through `RunEntry`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r5",
+          "level": "must",
+          "text": "A line that does not decode must be skipped and counted."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r6",
+          "level": "must",
+          "text": "A run folder with no `start` entry must be skipped."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r7",
+          "level": "must",
+          "text": "A missing `.cairn/runs/` must be treated as no runs."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r8",
+          "level": "must",
+          "text": "`runSummaryOf(entries)` must be pure and produce a `RunSummary` for a run."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r9",
+          "level": "must",
+          "text": "A run summary's input tokens must be uncached, cache read and cache write tokens together."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r10",
+          "level": "must",
+          "text": "A run with no model call must have a cost of 0, which is a known value."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r11",
+          "level": "must",
+          "text": "A run summary's `seconds` must be the end entry's seconds less the run's waits; `tokens` and `costUsd` must be null when any call lacks a count or cost."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r12",
+          "level": "must",
+          "text": "`plansReportOf(summaries, results, { since })` must be pure and produce a `PlansReport` with `plans` (every run that is not a dry run) and `dryRuns` groups."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r13",
+          "level": "must",
+          "text": "Every `Figure` must state how many runs are behind it (`runs`) and how many were left out (`leftOut`)."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r14",
+          "level": "must-not",
+          "text": "A run whose value is unknown must be left out of that figure and counted in `leftOut`; it must never be counted as 0."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r15",
+          "level": "must",
+          "text": "Per-section values must divide a run's value by the spec sections it wrote."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r16",
+          "level": "must",
+          "text": "A run that wrote no section must be left out of the per-section figures."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r17",
+          "level": "must",
+          "text": "Per-run and per-section values must be medians."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r18",
+          "level": "must",
+          "text": "`refused.share` must be the refused runs over the group's runs, and each rule must list the number of refused runs that had an error in it."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r19",
+          "level": "must",
+          "text": "`latest` must come from the newest run that is not a dry run and has a `result` entry."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r20",
+          "level": "must",
+          "text": "`--since <date>` must keep runs whose `start` is on or after the date, before anything is computed."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r21",
+          "level": "must",
+          "text": "`print-plans.ts` must print the plans group first and then the dry runs group, in the tabular format shown."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r22",
+          "level": "must",
+          "text": "The `prd` column must show the PRD's characters and sections, and in a part run also the part's size."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r23",
+          "level": "must",
+          "text": "An empty group must print its heading and `no runs`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r24",
+          "level": "must",
+          "text": "`--json` must print the `PlansReport` encoded through its schema, with the figures the tables show."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r25",
+          "level": "must",
+          "text": "A run with no `end` entry must be listed as failed."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#r26",
+          "level": "must",
+          "text": "With no `.cairn/runs/`, the command must print both headings with `no runs` and exit 0."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.planning.plan-metrics.plans-report#command:cairn-stats-plans",
+          "kind": "command",
+          "name": "cairn stats --plans",
+          "location": "packages/cli/src/commands/stats.ts",
+          "description": "Prints the planning runs report and none of the outcome metrics; supports `--since <date>` and `--json`, and refuses `--category`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#flag:plans",
+          "kind": "flag",
+          "name": "--plans",
+          "location": "packages/cli/src/commands/stats.ts",
+          "description": "Selects the plans report for `cairn stats`."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#flag:since",
+          "kind": "flag",
+          "name": "--since",
+          "location": null,
+          "description": "Keeps runs whose start is on or after the given date."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#flag:json",
+          "kind": "flag",
+          "name": "--json",
+          "location": null,
+          "description": "Prints the PlansReport encoded through its schema."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#function:read-runs",
+          "kind": "function",
+          "name": "readRuns",
+          "location": null,
+          "description": "Lists and decodes run.jsonl files under .cairn/runs in the main checkout, skipping and counting undecodable lines.",
+          "signature": "readRuns(root)"
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#function:run-summary-of",
+          "kind": "function",
+          "name": "runSummaryOf",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "Pure function that turns a run's entries into a RunSummary.",
+          "signature": "runSummaryOf(entries)"
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#function:plans-report-of",
+          "kind": "function",
+          "name": "plansReportOf",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "Pure function that builds a PlansReport from run summaries and results.",
+          "signature": "plansReportOf(summaries, results, { since })"
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#type:run-summary",
+          "kind": "type",
+          "name": "RunSummary",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "Summary of one planning run.",
+          "fields": [
+            {
+              "description": "Run identifier.",
+              "name": "run",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "Run start time.",
+              "name": "at",
+              "optional": false,
+              "type": "DateTime.Utc"
+            },
+            {
+              "description": "Run scope; null for a run recorded before the size entry.",
+              "name": "scope",
+              "optional": false,
+              "type": "\"whole\" | \"part\" | \"again\" | null"
+            },
+            {
+              "description": "Whether the run was a dry run.",
+              "name": "dryRun",
+              "optional": false,
+              "type": "boolean"
+            },
+            {
+              "description": "How the run ended.",
+              "name": "ending",
+              "optional": false,
+              "type": "\"written\" | \"refused\" | \"stopped\" | \"failed\""
+            },
+            {
+              "description": "PRD characters.",
+              "name": "prdChars",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "PRD sections.",
+              "name": "prdSections",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Sections in the part.",
+              "name": "partSections",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Spec sections written.",
+              "name": "specSections",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Tasks written.",
+              "name": "tasks",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "End entry's seconds less the run's waits.",
+              "name": "seconds",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Token counts; null when any call lacks a count.",
+              "name": "tokens",
+              "optional": false,
+              "type": "{ input: number; output: number } | null"
+            },
+            {
+              "description": "Cost; null when any call lacks a cost.",
+              "name": "costUsd",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Stackings undone.",
+              "name": "stackingsUndone",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Statements rejected plus reworded.",
+              "name": "statementsChanged",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Spec sections rewritten.",
+              "name": "rewritten",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Lint results per rule.",
+              "name": "lint",
+              "optional": false,
+              "type": "Array<{ rule: string; errors: number; warnings: number }>"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#type:figure",
+          "kind": "type",
+          "name": "Figure",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "A reported number with the runs behind it and the runs left out.",
+          "fields": [
+            {
+              "description": "The figure's value.",
+              "name": "value",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Runs behind the value.",
+              "name": "runs",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Runs left out for an unknown value.",
+              "name": "leftOut",
+              "optional": false,
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#type:run-group",
+          "kind": "type",
+          "name": "RunGroup",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "Runs of one kind with their aggregate figures.",
+          "fields": [
+            {
+              "description": "Runs, newest first.",
+              "name": "runs",
+              "optional": false,
+              "type": "Array<RunSummary>"
+            },
+            {
+              "description": "Medians per run.",
+              "name": "perRun",
+              "optional": false,
+              "type": "{ seconds; inputTokens; outputTokens; costUsd: Figure }"
+            },
+            {
+              "description": "Medians per spec section planned.",
+              "name": "perSection",
+              "optional": false,
+              "type": "{ seconds; inputTokens; outputTokens; costUsd: Figure }"
+            },
+            {
+              "description": "Refused share and rules that refused.",
+              "name": "refused",
+              "optional": false,
+              "type": "{ share: Figure; rules: Array<{ rule: string; runs: number }> }"
+            },
+            {
+              "description": "Stackings undone per run.",
+              "name": "stackingsUndonePerRun",
+              "optional": false,
+              "type": "Figure"
+            },
+            {
+              "description": "Statements changed per run.",
+              "name": "statementsChangedPerRun",
+              "optional": false,
+              "type": "Figure"
+            },
+            {
+              "description": "Total of rewritten sections.",
+              "name": "rewritten",
+              "optional": false,
+              "type": "Figure"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#type:plans-report",
+          "kind": "type",
+          "name": "PlansReport",
+          "location": "packages/cli/src/plan-stats.ts",
+          "description": "The full plans report.",
+          "fields": [
+            {
+              "description": "Every run that is not a dry run.",
+              "name": "plans",
+              "optional": false,
+              "type": "RunGroup"
+            },
+            {
+              "description": "Dry runs.",
+              "name": "dryRuns",
+              "optional": false,
+              "type": "RunGroup"
+            },
+            {
+              "description": "Deferred and uncovered sections from the newest non-dry run with a result entry.",
+              "name": "latest",
+              "optional": false,
+              "type": "{ run: string; deferred: Array<PrdSectionId>; uncovered: Array<PrdSectionId> } | null"
+            },
+            {
+              "description": "Count of undecodable lines skipped.",
+              "name": "skippedLines",
+              "optional": false,
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#file:print-plans-ts",
+          "kind": "file",
+          "name": "print-plans.ts",
+          "location": "packages/cli/src/print-plans.ts",
+          "description": "Prints the plans and dry runs groups as tables."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t1",
+          "kind": "property",
+          "text": "Over generated summaries, a figure's `runs` and `leftOut` sum to the group's runs, or to the runs that wrote a section for a per-section figure.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t2",
+          "kind": "property",
+          "text": "Over generated summaries, a run with `costUsd: null` never changes the cost value.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t3",
+          "kind": "property",
+          "text": "Over generated summaries, raising `since` never adds a run.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t4",
+          "kind": "property",
+          "text": "Over generated summaries, no dry run is in `plans` and no other run is in `dryRuns`.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t5",
+          "kind": "integration",
+          "text": "In a temporary repository with the scripted Planner, a whole plan, a dry run and a lint-refused run are run through `RunLog.folder`; `cairn stats --plans` prints two runs under plans and one under dry runs, each run's time, tokens, cost and per-section values beside the PRD's characters and sections, and `1 of 2 runs (50%)` refused with the refusing rule.",
+          "proves": ["prd.planning.metrics#v1"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t6",
+          "kind": "example",
+          "text": "A run recorded with one `stacking-undone` and one `statement-reworded` entry shows 1 and 1 on its row, and the reviews line counts them.",
+          "proves": ["prd.planning.metrics#v2"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t7",
+          "kind": "example",
+          "text": "With three hand-written run folders, one with a call without `costUsd`: the cost line says `2 runs, 1 left out (unknown cost)`; `--since` set to the second run's date lists two runs; `--json` decodes through `PlansReport` with the figures the table printed.",
+          "proves": ["prd.planning.metrics#v3"]
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t8",
+          "kind": "example",
+          "text": "A corrupt line is skipped and counted.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t9",
+          "kind": "example",
+          "text": "With no `.cairn/runs/`, the command prints both headings with `no runs` and exits 0.",
+          "proves": []
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#t10",
+          "kind": "example",
+          "text": "A run with no `end` entry is listed as failed.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.planning.plan-metrics.plans-report#d1",
+          "text": "Per-section figures divide by the spec sections a run wrote, not the PRD sections.",
+          "why": "A plan again reads the whole PRD and writes for little of it."
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#d2",
+          "text": "Per-run and per-section values are medians.",
+          "why": null
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#d3",
+          "text": "A run with an unknown value is left out of that figure and counted in `leftOut`, never counted as 0.",
+          "why": null
+        },
+        {
+          "id": "spec.planning.plan-metrics.plans-report#d4",
+          "text": "A run with no model call has a cost of 0, which is known.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "5e2a47592d56f30ed27423a7c0f91b0e22de7e4ac34f2f51db359b1a8d48af9d",
+        "prd": {
+          "prd.planning.metrics": "8a09072832a51d7ac72eb754640756aa4e99748e5b21a796546a9b3a571012d5"
+        },
+        "spec": {
+          "spec.planning.plan-metrics.run-record": "874d09bf5abfe06cffcc6f23357c18a6291294cf2a5528b578c101fb50ea7eff",
+          "spec.status.cairn-stats": "4757b151dfd83e3edbacdaaf3e3f7dfbf9d83b79eacf92728388d7f6e023735c"
+        }
+      },
+      "indexedFrom": "5e2a47592d56f30ed27423a7c0f91b0e22de7e4ac34f2f51db359b1a8d48af9d"
+    },
+    {
       "id": "spec.lint",
       "title": "Lint",
       "level": 2,
-      "line": 2755,
+      "line": 2935,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -9197,7 +10162,7 @@
       "id": "spec.judging",
       "title": "Judging",
       "level": 2,
-      "line": 2783,
+      "line": 2963,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.judging.questions",
@@ -9252,7 +10217,7 @@
       "id": "spec.judging.questions",
       "title": "Questions",
       "level": 3,
-      "line": 2789,
+      "line": 2969,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9359,7 +10324,7 @@
       "id": "spec.judging.verdicts",
       "title": "Verdicts",
       "level": 3,
-      "line": 2819,
+      "line": 2999,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9477,7 +10442,7 @@
       "id": "spec.judging.judge-service",
       "title": "Judge service",
       "level": 3,
-      "line": 2838,
+      "line": 3018,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9577,7 +10542,7 @@
       "id": "spec.judging.checkpoints",
       "title": "Checkpoints",
       "level": 3,
-      "line": 2849,
+      "line": 3029,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9687,7 +10652,7 @@
       "id": "spec.judging.cairn-judge",
       "title": "`cairn judge`",
       "level": 3,
-      "line": 2871,
+      "line": 3051,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9764,7 +10729,7 @@
       "id": "spec.judging.asking-during-planning",
       "title": "Asking during planning",
       "level": 3,
-      "line": 2883,
+      "line": 3063,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9896,7 +10861,7 @@
       "id": "spec.judging.model-catalog",
       "title": "Model catalog",
       "level": 3,
-      "line": 2909,
+      "line": 3089,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -10411,7 +11376,7 @@
       "id": "spec.judging.openai-decisions",
       "title": "OpenAI Decisions",
       "level": 3,
-      "line": 2995,
+      "line": 3175,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -10812,7 +11777,7 @@
       "id": "spec.judging.comparing-decision-providers",
       "title": "Comparing decision providers",
       "level": 3,
-      "line": 3043,
+      "line": 3223,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11092,7 +12057,7 @@
       "id": "spec.judging.cloudflare-ai-gateway",
       "title": "Cloudflare AI Gateway",
       "level": 3,
-      "line": 3077,
+      "line": 3257,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11499,7 +12464,7 @@
       "id": "spec.judging.routing-from-history",
       "title": "Routing from history",
       "level": 3,
-      "line": 3124,
+      "line": 3304,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11854,7 +12819,7 @@
       "id": "spec.status",
       "title": "Status",
       "level": 2,
-      "line": 3182,
+      "line": 3362,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.status.task-machine",
@@ -11868,7 +12833,8 @@
         "spec.status.relation-index",
         "spec.status.section-links",
         "spec.status.answers-from-the-index",
-        "spec.status.conflict-record"
+        "spec.status.conflict-record",
+        "spec.status.stack-metrics"
       ],
       "human": false,
       "implements": [],
@@ -11891,7 +12857,7 @@
       "id": "spec.status.task-machine",
       "title": "Task machine",
       "level": 3,
-      "line": 3184,
+      "line": 3364,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -11980,7 +12946,7 @@
       "id": "spec.status.derivation",
       "title": "Derivation",
       "level": 3,
-      "line": 3192,
+      "line": 3372,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12093,7 +13059,7 @@
       "id": "spec.status.section-rollup",
       "title": "Section rollup",
       "level": 3,
-      "line": 3213,
+      "line": 3393,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12180,7 +13146,7 @@
       "id": "spec.status.cairn-status-and-cairn-approve",
       "title": "`cairn status` and `cairn approve`",
       "level": 3,
-      "line": 3229,
+      "line": 3409,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12284,7 +13250,7 @@
       "id": "spec.status.trailer-check",
       "title": "Trailer check",
       "level": 3,
-      "line": 3241,
+      "line": 3421,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12356,7 +13322,7 @@
       "id": "spec.status.attempts",
       "title": "Attempts",
       "level": 3,
-      "line": 3249,
+      "line": 3429,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12719,7 +13685,7 @@
       "id": "spec.status.outcome-metrics",
       "title": "Outcome metrics",
       "level": 3,
-      "line": 3288,
+      "line": 3468,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12989,7 +13955,7 @@
       "id": "spec.status.cairn-stats",
       "title": "`cairn stats`",
       "level": 3,
-      "line": 3330,
+      "line": 3510,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13189,7 +14155,7 @@
       "id": "spec.status.relation-index",
       "title": "Relation index",
       "level": 3,
-      "line": 3371,
+      "line": 3551,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13462,7 +14428,7 @@
       "id": "spec.status.section-links",
       "title": "Section links",
       "level": 3,
-      "line": 3419,
+      "line": 3599,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13626,7 +14592,7 @@
       "id": "spec.status.answers-from-the-index",
       "title": "Answers from the index",
       "level": 3,
-      "line": 3439,
+      "line": 3619,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13876,7 +14842,7 @@
       "id": "spec.status.conflict-record",
       "title": "Conflict record",
       "level": 3,
-      "line": 3459,
+      "line": 3639,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -14011,10 +14977,479 @@
       }
     },
     {
+      "id": "spec.status.stack-metrics",
+      "title": "Stack metrics",
+      "level": 3,
+      "line": 3669,
+      "parent": "spec.status",
+      "children": [],
+      "human": false,
+      "implements": ["prd.outcomes.stacks"],
+      "files": [
+        "packages/contract/src/events.ts",
+        "packages/contract/src/js.ts",
+        "packages/contract/schema/",
+        "packages/core/src/stack-metrics.ts",
+        "packages/core/src/index.ts",
+        "packages/cli/src/git.ts",
+        "packages/cli/src/git-live.ts",
+        "packages/cli/src/commands/stats.ts",
+        "AGENTS.md",
+        "packages/contract/test/events.test.ts",
+        "packages/core/test/stack-metrics.test.ts",
+        "packages/cli/test/stats-stacks.test.ts"
+      ],
+      "dependsOn": [
+        "spec.contract.attempts",
+        "spec.status.outcome-metrics",
+        "spec.status.cairn-stats",
+        "spec.planning.stack-diagram",
+        "spec.sessions.notes.labels",
+        "spec.orchestrator-adapter.attempts-and-verification"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds a `pr` event (opened/checked), landing-time derivation, a pure `stackMetricsOf` that computes stack-level metrics (size, time to PR, time to land, gate hours, first-push pass rate, review findings), and extends `cairn stats` with a stacks line, per-category stack tables, a per-stack table and a `stacks` JSON key.",
+      "requirements": [
+        {
+          "id": "spec.status.stack-metrics#r1",
+          "level": "must",
+          "text": "A `PullRequestEvent` (kind `pr`, action `opened` or `checked`) joins the `Event` union."
+        },
+        {
+          "id": "spec.status.stack-metrics#r2",
+          "level": "must",
+          "text": "The orchestrator writes an `opened` pr event when `gt submit` opens the task's pull request."
+        },
+        {
+          "id": "spec.status.stack-metrics#r3",
+          "level": "must",
+          "text": "The orchestrator writes a `checked` pr event once, when the first check run on the first commit pushed to the pull request concludes."
+        },
+        {
+          "id": "spec.status.stack-metrics#r4",
+          "level": "must",
+          "text": "Status derivation ignores `pr` events, as it ignores usage and conflict events."
+        },
+        {
+          "id": "spec.status.stack-metrics#r5",
+          "level": "must",
+          "text": "`parseEvent` and `appendEvent` accept `pr` events; the JSON Schema files are regenerated and `AGENTS.md` lists the two lines."
+        },
+        {
+          "id": "spec.status.stack-metrics#r6",
+          "level": "must",
+          "text": "`pullRequestsOf(events)` returns each task's `{ openedAt, firstCheck }`, with `null` for a fact no event gives."
+        },
+        {
+          "id": "spec.status.stack-metrics#r7",
+          "level": "must",
+          "text": "A task's `landedAt` is its `landed` event's `ts`; with no such event it is the committer date of the first commit on `baseBranch` that is one of the task's commits or carries its `Cairn-Task` trailer; with neither it is unknown."
+        },
+        {
+          "id": "spec.status.stack-metrics#r8",
+          "level": "must",
+          "text": "`Git.log` reads the commit date with `%cI`."
+        },
+        {
+          "id": "spec.status.stack-metrics#r9",
+          "level": "must",
+          "text": "`stackMetricsOf(tasks, stacks, groupBy)` is pure."
+        },
+        {
+          "id": "spec.status.stack-metrics#r10",
+          "level": "must",
+          "text": "Each task given to `stackMetricsOf` comes with its stack, category, first-attempt model/reasoning/harness, first `running` time, pull request facts, `landedAt`, hours held at a gate (from `blocked_on_human` to the human `done`), and review notes with labels."
+        },
+        {
+          "id": "spec.status.stack-metrics#r11",
+          "level": "must",
+          "text": "One task is counted as one pull request."
+        },
+        {
+          "id": "spec.status.stack-metrics#r12",
+          "level": "must",
+          "text": "A task that is `done` or `landed` with no known opening is left out of `hoursToPullRequest` and counted in its `leftOut`; a task not finished with no pull request yet is neither counted nor left out."
+        },
+        {
+          "id": "spec.status.stack-metrics#r13",
+          "level": "must",
+          "text": "A landed task with no opening, or with no `landedAt`, is left out of `hoursToLand` and `gateHours`."
+        },
+        {
+          "id": "spec.status.stack-metrics#r14",
+          "level": "must",
+          "text": "An opened pull request with no `checked` fact is left out of `firstPushPassRate`."
+        },
+        {
+          "id": "spec.status.stack-metrics#r15",
+          "level": "must",
+          "text": "Review findings are the task's notes of kind `review`, resolved ones included."
+        },
+        {
+          "id": "spec.status.stack-metrics#r16",
+          "level": "must",
+          "text": "`hoursToLand` is the median from opening to landed less the gate hold in between, and `gateHours` is the median gate hold between opening and landed, shown apart."
+        },
+        {
+          "id": "spec.status.stack-metrics#r17",
+          "level": "must",
+          "text": "`labelledFindingsPerPullRequest` counts notes labelled `breaks_spec` or `bug`, and is null when no note has a label."
+        },
+        {
+          "id": "spec.status.stack-metrics#r18",
+          "level": "must",
+          "text": "Stacks per plan is `plan.stacks`; tasks per stack and stacks per plan are reported for the plan and each stack, and a group row gives the number of stacks its tasks sit in."
+        },
+        {
+          "id": "spec.status.stack-metrics#r19",
+          "level": "must",
+          "text": "`cairn stats` prints one `stacks` line before the category tables, giving stacks in the plan, tasks, and tasks per stack with median and largest."
+        },
+        {
+          "id": "spec.status.stack-metrics#r20",
+          "level": "must",
+          "text": "Under each category's task table, `cairn stats` prints a second table with the same rows and columns `stacks`, `PRs`, `to PR`, `to land`, `at a gate`, `first push`, `findings per PR`, each cell showing what is behind it."
+        },
+        {
+          "id": "spec.status.stack-metrics#r21",
+          "level": "must",
+          "text": "`cairn stats` prints a table with one row per stack, labelled `Stack N · area`, with the same columns and its task count."
+        },
+        {
+          "id": "spec.status.stack-metrics#r22",
+          "level": "must",
+          "text": "`--category` and `--since` narrow the tasks for stack metrics as they do for task metrics."
+        },
+        {
+          "id": "spec.status.stack-metrics#r23",
+          "level": "must",
+          "text": "`cairn stats --json` gains a `stacks` key holding the `StackReport`."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.status.stack-metrics#type:pull-request-event",
+          "kind": "type",
+          "name": "PullRequestEvent",
+          "location": "packages/contract/src/events.ts",
+          "description": "Event recording a task's pull request opening or first check result.",
+          "fields": [
+            {
+              "description": "Event kind.",
+              "name": "kind",
+              "optional": false,
+              "type": "\"pr\""
+            },
+            {
+              "description": "Version.",
+              "name": "v",
+              "optional": true,
+              "type": "1"
+            },
+            {
+              "description": "opened: when the PR opened; checked: when the check run concluded.",
+              "name": "ts",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "The task.",
+              "name": "taskId",
+              "optional": false,
+              "type": "TaskId"
+            },
+            {
+              "description": "Which fact the event gives.",
+              "name": "action",
+              "optional": false,
+              "type": "\"opened\" | \"checked\""
+            },
+            {
+              "description": "Pull request number.",
+              "name": "number",
+              "optional": true,
+              "type": "number"
+            },
+            {
+              "description": "On checked: the first commit pushed to the pull request.",
+              "name": "sha",
+              "optional": true,
+              "type": "Sha"
+            },
+            {
+              "description": "On checked: the check conclusion.",
+              "name": "conclusion",
+              "optional": true,
+              "type": "\"passed\" | \"failed\""
+            }
+          ]
+        },
+        {
+          "id": "spec.status.stack-metrics#function:pull-requests-of",
+          "kind": "function",
+          "name": "pullRequestsOf",
+          "location": "packages/core/src/stack-metrics.ts",
+          "description": "Returns each task's openedAt and firstCheck from events, null where unknown.",
+          "signature": "pullRequestsOf(events)"
+        },
+        {
+          "id": "spec.status.stack-metrics#function:stack-metrics-of",
+          "kind": "function",
+          "name": "stackMetricsOf",
+          "location": "packages/core/src/stack-metrics.ts",
+          "description": "Pure function computing the StackReport from tasks, stacks and a grouping.",
+          "signature": "stackMetricsOf(tasks, stacks, groupBy)"
+        },
+        {
+          "id": "spec.status.stack-metrics#type:measured",
+          "kind": "type",
+          "name": "Measured",
+          "location": "packages/core/src/stack-metrics.ts",
+          "description": "A measured value with how many items were counted and left out.",
+          "fields": [
+            {
+              "description": "The median or share, null when unknown.",
+              "name": "value",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Tasks or pull requests counted.",
+              "name": "of",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Items left out for unknown facts.",
+              "name": "leftOut",
+              "optional": false,
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "spec.status.stack-metrics#type:stack-metrics",
+          "kind": "type",
+          "name": "StackMetrics",
+          "location": "packages/core/src/stack-metrics.ts",
+          "description": "Metrics for a set of tasks in stacks.",
+          "fields": [
+            {
+              "description": "Stacks the tasks sit in.",
+              "name": "stacks",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Tasks with a known opening.",
+              "name": "pullRequests",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Median from first running event to opening.",
+              "name": "hoursToPullRequest",
+              "optional": false,
+              "type": "Measured"
+            },
+            {
+              "description": "Median from opening to landed, less gate hold.",
+              "name": "hoursToLand",
+              "optional": false,
+              "type": "Measured"
+            },
+            {
+              "description": "Median gate hold between opening and landed.",
+              "name": "gateHours",
+              "optional": false,
+              "type": "Measured"
+            },
+            {
+              "description": "Share of checked PRs whose first check passed.",
+              "name": "firstPushPassRate",
+              "optional": false,
+              "type": "Measured"
+            },
+            {
+              "description": "Review notes over pull requests.",
+              "name": "findingsPerPullRequest",
+              "optional": false,
+              "type": "Measured"
+            },
+            {
+              "description": "Review notes labelled breaks_spec or bug over pull requests; null when no label.",
+              "name": "labelledFindingsPerPullRequest",
+              "optional": false,
+              "type": "Measured"
+            }
+          ]
+        },
+        {
+          "id": "spec.status.stack-metrics#type:stack-report",
+          "kind": "type",
+          "name": "StackReport",
+          "location": "packages/core/src/stack-metrics.ts",
+          "description": "Plan-level, per-stack and per-group stack metrics.",
+          "fields": [
+            {
+              "description": "Plan totals.",
+              "name": "plan",
+              "optional": false,
+              "type": "{ stacks; tasks; tasksPerStack: { mean; median; largest } }"
+            },
+            {
+              "description": "One entry per stack.",
+              "name": "perStack",
+              "optional": false,
+              "type": "Array<{ stack; area: string | null; tasks; metrics: StackMetrics }>"
+            },
+            {
+              "description": "One entry per group.",
+              "name": "groups",
+              "optional": false,
+              "type": "Array<{ category; model; reasoning; harness; metrics: StackMetrics }>"
+            }
+          ]
+        },
+        {
+          "id": "spec.status.stack-metrics#command:cairn-stats",
+          "kind": "command",
+          "name": "cairn stats",
+          "location": "packages/cli/src/commands/stats.ts",
+          "description": "Prints task metrics plus stacks line, per-category stack tables and per-stack table; --json gains `stacks`."
+        },
+        {
+          "id": "spec.status.stack-metrics#function:git-log",
+          "kind": "function",
+          "name": "Git.log",
+          "location": "packages/cli/src/git.ts",
+          "description": "Reads git log, now including committer date via %cI."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.status.stack-metrics#t1",
+          "kind": "example",
+          "text": "An old `events.jsonl` line still decodes, and both `pr` actions round-trip.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t2",
+          "kind": "example",
+          "text": "A `checked` line with a conclusion outside passed/failed is refused.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t3",
+          "kind": "check",
+          "text": "Derivation over events with `pr` lines gives the same statuses as without them.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t4",
+          "kind": "property",
+          "text": "Every `Measured` has `of + leftOut` at most the tasks given.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t5",
+          "kind": "property",
+          "text": "A task with an unknown opening never changes `hoursToPullRequest.value`.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t6",
+          "kind": "property",
+          "text": "`hoursToLand` plus `gateHours` for a single task equals its hours from opening to landed.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t7",
+          "kind": "property",
+          "text": "`firstPushPassRate` lies in [0, 1].",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t8",
+          "kind": "property",
+          "text": "The per-stack task counts sum to `plan.tasks`.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t9",
+          "kind": "integration",
+          "text": "With a temporary `.cairn/` holding a two-stack manifest whose tasks ran, opened PRs, were checked, held at a gate and landed, with review notes in `cairn.db`, `cairn stats` prints tasks per stack and stacks in the plan, time to PR, time to land with gate hold in its own column, first-push pass rate, and review findings per PR (all and labelled), each showing its stacks and PRs.",
+          "proves": ["prd.outcomes.stacks#v1"]
+        },
+        {
+          "id": "spec.status.stack-metrics#t10",
+          "kind": "integration",
+          "text": "The same fixture with one finished task lacking an `opened` event leaves that task out of `to PR`, prints `1 left out` in that cell, and leaves other cells unchanged.",
+          "proves": ["prd.outcomes.stacks#v2"]
+        },
+        {
+          "id": "spec.status.stack-metrics#t11",
+          "kind": "integration",
+          "text": "A task landed by git alone takes its landing time from the commit on the base branch.",
+          "proves": []
+        },
+        {
+          "id": "spec.status.stack-metrics#t12",
+          "kind": "check",
+          "text": "`--json` output decodes through `StackReport`.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.status.stack-metrics#d1",
+          "text": "Tasks per stack and stacks per plan are reported for the plan and each stack rather than per model; a group row gives the number of stacks its tasks sit in.",
+          "why": "They say nothing about one model."
+        },
+        {
+          "id": "spec.status.stack-metrics#d2",
+          "text": "Unknown facts are never assumed: tasks lacking a fact are left out and counted in `leftOut`.",
+          "why": null
+        },
+        {
+          "id": "spec.status.stack-metrics#d3",
+          "text": "Pull request events are the only source of PR facts for now, behind a `pullRequestsOf` shape that a code-host source can fill later.",
+          "why": "The multiplayer code-host connection is not planned yet."
+        },
+        {
+          "id": "spec.status.stack-metrics#d4",
+          "text": "One task is counted as one pull request.",
+          "why": "`gt submit --stack` opens one pull request per task."
+        },
+        {
+          "id": "spec.status.stack-metrics#d5",
+          "text": "Gate hold is shown apart from hours to land, which is net of it.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "6b51ac06dd569a113f2e0d3c168e2f86f8e21db238186ef682885d77ea0296fa",
+        "prd": {
+          "prd.outcomes.stacks": "be11eb608f403afdcaacbcce295c4d63163cd9ff7aab515dd9664416eee9eb2b"
+        },
+        "spec": {
+          "spec.contract.attempts": "5080a6a898903b8b748f599bf5587f1e50f88ef4e3bf00964b6dad5d7d624207",
+          "spec.status.outcome-metrics": "3eb92cf1f27d92845165ac9d88c97114ae387c118385109b2773e6ddca54e2a5",
+          "spec.status.cairn-stats": "4757b151dfd83e3edbacdaaf3e3f7dfbf9d83b79eacf92728388d7f6e023735c",
+          "spec.planning.stack-diagram": "465f8461acebbbb89e1d6a49f90a9d6f83c35de018fb86dbc0641de970c91f29",
+          "spec.sessions.notes.labels": "2097d45d17e7f36f06c79cf7bd14a587f31d21e002192449221d3316452eee47",
+          "spec.orchestrator-adapter.attempts-and-verification": "985a8e5c72a18b2b0afc95d348588ac16ef332f149513ea7378cc4270b13a40a"
+        }
+      },
+      "indexedFrom": "6b51ac06dd569a113f2e0d3c168e2f86f8e21db238186ef682885d77ea0296fa"
+    },
+    {
       "id": "spec.sessions",
       "title": "Sessions",
       "level": 2,
-      "line": 3489,
+      "line": 3771,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.sessions.trace-store",
@@ -14047,7 +15482,7 @@
       "id": "spec.sessions.trace-store",
       "title": "Trace store",
       "level": 3,
-      "line": 3491,
+      "line": 3773,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14211,7 +15646,7 @@
       "id": "spec.sessions.redaction",
       "title": "Redaction",
       "level": 3,
-      "line": 3522,
+      "line": 3804,
       "parent": "spec.sessions",
       "children": [],
       "human": true,
@@ -14336,7 +15771,7 @@
       "id": "spec.sessions.cairn-session",
       "title": "`cairn session`",
       "level": 3,
-      "line": 3541,
+      "line": 3823,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14402,7 +15837,7 @@
       "id": "spec.sessions.reading",
       "title": "Reading a session",
       "level": 3,
-      "line": 3551,
+      "line": 3833,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14476,7 +15911,7 @@
       "id": "spec.sessions.usage-records",
       "title": "Usage records",
       "level": 3,
-      "line": 3576,
+      "line": 3858,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14952,7 +16387,7 @@
       "id": "spec.sessions.api-equivalent-cost",
       "title": "API-equivalent cost",
       "level": 3,
-      "line": 3638,
+      "line": 3920,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -15194,7 +16629,7 @@
       "id": "spec.sessions.subscription-allowance",
       "title": "Subscription allowance",
       "level": 3,
-      "line": 3664,
+      "line": 3946,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -15491,7 +16926,7 @@
       "id": "spec.sessions.notes",
       "title": "Notes",
       "level": 3,
-      "line": 3715,
+      "line": 3997,
       "parent": "spec.sessions",
       "children": ["spec.sessions.notes.labels"],
       "human": false,
@@ -15885,7 +17320,7 @@
       "id": "spec.sessions.notes.labels",
       "title": "Note labels",
       "level": 4,
-      "line": 3754,
+      "line": 4036,
       "parent": "spec.sessions.notes",
       "children": [],
       "human": false,
@@ -15983,7 +17418,7 @@
       "id": "spec.orchestrator-adapter",
       "title": "Orchestrator adapter",
       "level": 2,
-      "line": 3768,
+      "line": 4050,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.orchestrator-adapter.attempts-and-verification",
@@ -16213,7 +17648,7 @@
       "id": "spec.orchestrator-adapter.attempts-and-verification",
       "title": "Attempts and verification",
       "level": 3,
-      "line": 3786,
+      "line": 4068,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -16552,7 +17987,7 @@
       "id": "spec.orchestrator-adapter.conflict-aware-running",
       "title": "Conflict-aware running",
       "level": 3,
-      "line": 3810,
+      "line": 4092,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -16919,7 +18354,7 @@
       "id": "spec.cli",
       "title": "CLI",
       "level": 2,
-      "line": 3869,
+      "line": 4151,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.cli.cairn-link",
@@ -17019,7 +18454,7 @@
       "id": "spec.cli.cairn-link",
       "title": "`cairn link`",
       "level": 3,
-      "line": 3878,
+      "line": 4160,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -17380,7 +18815,7 @@
       "id": "spec.cli.documentation",
       "title": "Documentation",
       "level": 3,
-      "line": 3930,
+      "line": 4212,
       "parent": "spec.cli",
       "children": [
         "spec.cli.documentation.reference-from-code",
@@ -17456,7 +18891,7 @@
       "id": "spec.cli.documentation.reference-from-code",
       "title": "Reference from code",
       "level": 4,
-      "line": 3936,
+      "line": 4218,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17627,7 +19062,7 @@
       "id": "spec.cli.documentation.docs-site",
       "title": "Docs site",
       "level": 4,
-      "line": 3956,
+      "line": 4238,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17854,7 +19289,7 @@
       "id": "spec.cli.documentation.pages",
       "title": "Pages",
       "level": 4,
-      "line": 3979,
+      "line": 4261,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17962,7 +19397,7 @@
       "id": "spec.cli.documentation.the-viewer-on-a-page",
       "title": "The viewer on a page",
       "level": 4,
-      "line": 4001,
+      "line": 4283,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -18076,7 +19511,7 @@
       "id": "spec.cli.agent-access",
       "title": "Agent access",
       "level": 3,
-      "line": 4016,
+      "line": 4298,
       "parent": "spec.cli",
       "children": [
         "spec.cli.agent-access.operations",
@@ -18224,7 +19659,7 @@
       "id": "spec.cli.agent-access.operations",
       "title": "Operations",
       "level": 4,
-      "line": 4030,
+      "line": 4312,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -18765,7 +20200,7 @@
       "id": "spec.cli.agent-access.review-checkpoints",
       "title": "Review checkpoints",
       "level": 4,
-      "line": 4096,
+      "line": 4378,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -19402,7 +20837,7 @@
       "id": "spec.cli.agent-access.mcp-server",
       "title": "MCP server",
       "level": 4,
-      "line": 4180,
+      "line": 4462,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -19867,7 +21302,7 @@
       "id": "spec.cli.agent-access.more-tools",
       "title": "More tools",
       "level": 4,
-      "line": 4238,
+      "line": 4520,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -20232,7 +21667,7 @@
       "id": "spec.cli.agent-access.agent-guide",
       "title": "Agent guide",
       "level": 4,
-      "line": 4266,
+      "line": 4548,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -20465,7 +21900,7 @@
       "id": "spec.cli.terminal-view",
       "title": "Terminal view",
       "level": 3,
-      "line": 4296,
+      "line": 4578,
       "parent": "spec.cli",
       "children": [
         "spec.cli.terminal-view.rendering-library",
@@ -20673,7 +22108,7 @@
       "id": "spec.cli.terminal-view.rendering-library",
       "title": "Rendering library",
       "level": 4,
-      "line": 4333,
+      "line": 4615,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21018,7 +22453,7 @@
       "id": "spec.cli.terminal-view.shared-derivations",
       "title": "Shared derivations",
       "level": 4,
-      "line": 4377,
+      "line": 4659,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21194,7 +22629,7 @@
       "id": "spec.cli.terminal-view.trace-stream",
       "title": "Trace stream",
       "level": 4,
-      "line": 4398,
+      "line": 4680,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21426,7 +22861,7 @@
       "id": "spec.cli.terminal-view.model-update-and-view",
       "title": "Model, update and view",
       "level": 4,
-      "line": 4426,
+      "line": 4708,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21788,7 +23223,7 @@
       "id": "spec.cli.terminal-view.keys",
       "title": "Keys",
       "level": 4,
-      "line": 4474,
+      "line": 4756,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -22085,7 +23520,7 @@
       "id": "spec.cli.terminal-view.cairn-watch",
       "title": "`cairn watch`",
       "level": 4,
-      "line": 4513,
+      "line": 4795,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -22401,7 +23836,7 @@
       "id": "spec.cli.cairn-doctor",
       "title": "`cairn doctor`",
       "level": 3,
-      "line": 4561,
+      "line": 4843,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -22771,7 +24206,7 @@
       "id": "spec.patch-routes",
       "title": "Patch routes",
       "level": 2,
-      "line": 4629,
+      "line": 4911,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -22866,7 +24301,7 @@
       "id": "spec.server",
       "title": "Server",
       "level": 2,
-      "line": 4650,
+      "line": 4932,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -23030,7 +24465,7 @@
       "id": "spec.viewer",
       "title": "Viewer",
       "level": 2,
-      "line": 4673,
+      "line": 4955,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.viewer.model-and-messages",
@@ -23084,7 +24519,7 @@
       "id": "spec.viewer.model-and-messages",
       "title": "Model and messages",
       "level": 3,
-      "line": 4675,
+      "line": 4957,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23227,7 +24662,7 @@
       "id": "spec.viewer.markdown-rendering",
       "title": "Markdown rendering",
       "level": 3,
-      "line": 4691,
+      "line": 4973,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23311,7 +24746,7 @@
       "id": "spec.viewer.design-system",
       "title": "Design system",
       "level": 3,
-      "line": 4700,
+      "line": 4982,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23577,7 +25012,7 @@
       "id": "spec.viewer.reader",
       "title": "Reader",
       "level": 3,
-      "line": 4800,
+      "line": 5082,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23865,7 +25300,7 @@
       "id": "spec.viewer.spec-cards",
       "title": "Spec cards",
       "level": 3,
-      "line": 4852,
+      "line": 5134,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24041,7 +25476,7 @@
       "id": "spec.viewer.fuzzy-matching",
       "title": "Fuzzy matching",
       "level": 3,
-      "line": 4879,
+      "line": 5161,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24101,7 +25536,7 @@
       "id": "spec.viewer.search-interaction",
       "title": "Search controls and chain highlighting",
       "level": 3,
-      "line": 4898,
+      "line": 5180,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24192,7 +25627,7 @@
       "id": "spec.viewer.prose-search",
       "title": "Prose search and inline highlights",
       "level": 3,
-      "line": 4920,
+      "line": 5202,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24265,7 +25700,7 @@
       "id": "spec.viewer.curves",
       "title": "Curves",
       "level": 3,
-      "line": 4942,
+      "line": 5224,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24456,7 +25891,7 @@
       "id": "spec.viewer.stacks",
       "title": "Stacks",
       "level": 3,
-      "line": 4969,
+      "line": 5251,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.stacks.boxes",
@@ -24614,7 +26049,7 @@
       "id": "spec.viewer.stacks.boxes",
       "title": "Boxes, forks and finished trunks",
       "level": 4,
-      "line": 5009,
+      "line": 5291,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25003,7 +26438,7 @@
       "id": "spec.viewer.stacks.box-view",
       "title": "Drawing a box",
       "level": 4,
-      "line": 5051,
+      "line": 5333,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25272,7 +26707,7 @@
       "id": "spec.viewer.stacks.arrows",
       "title": "Parent arrows",
       "level": 4,
-      "line": 5075,
+      "line": 5357,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25487,7 +26922,7 @@
       "id": "spec.viewer.stacks.dependencies",
       "title": "Dependency arrows",
       "level": 4,
-      "line": 5099,
+      "line": 5381,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25713,7 +27148,7 @@
       "id": "spec.viewer.models",
       "title": "Models and reasoning",
       "level": 3,
-      "line": 5124,
+      "line": 5406,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -25838,7 +27273,7 @@
       "id": "spec.viewer.panes",
       "title": "Panes",
       "level": 3,
-      "line": 5144,
+      "line": 5426,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26027,7 +27462,7 @@
       "id": "spec.viewer.presence",
       "title": "Presence in the reader",
       "level": 3,
-      "line": 5165,
+      "line": 5447,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26137,7 +27572,7 @@
       "id": "spec.viewer.detail-panel",
       "title": "Detail panel",
       "level": 3,
-      "line": 5180,
+      "line": 5462,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26285,7 +27720,7 @@
       "id": "spec.viewer.code-view",
       "title": "Code view",
       "level": 3,
-      "line": 5214,
+      "line": 5496,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26391,7 +27826,7 @@
       "id": "spec.viewer.diff-view",
       "title": "Diff view",
       "level": 3,
-      "line": 5241,
+      "line": 5523,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26584,7 +28019,7 @@
       "id": "spec.viewer.session-view",
       "title": "Session pane",
       "level": 3,
-      "line": 5267,
+      "line": 5549,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26651,7 +28086,7 @@
       "id": "spec.viewer.attribution",
       "title": "Hunks and turns",
       "level": 3,
-      "line": 5283,
+      "line": 5565,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26744,7 +28179,7 @@
       "id": "spec.viewer.detail-code",
       "title": "Code in the detail panel",
       "level": 3,
-      "line": 5303,
+      "line": 5585,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26881,7 +28316,7 @@
       "id": "spec.viewer.canvas-removal",
       "title": "Replacing the canvas",
       "level": 3,
-      "line": 5317,
+      "line": 5599,
       "parent": "spec.viewer",
       "children": [],
       "human": true,
@@ -27041,7 +28476,7 @@
       "id": "spec.viewer.demo-data",
       "title": "Demo data",
       "level": 3,
-      "line": 5338,
+      "line": 5620,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -27157,7 +28592,7 @@
       "id": "spec.viewer.deep-links",
       "title": "Deep links",
       "level": 3,
-      "line": 5359,
+      "line": 5641,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.deep-links.resolving-a-link",
@@ -27237,7 +28672,7 @@
       "id": "spec.viewer.deep-links.resolving-a-link",
       "title": "Resolving a link",
       "level": 4,
-      "line": 5371,
+      "line": 5653,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -27662,7 +29097,7 @@
       "id": "spec.viewer.deep-links.opening-a-link",
       "title": "Opening a link",
       "level": 4,
-      "line": 5430,
+      "line": 5712,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -28138,7 +29573,7 @@
       "id": "spec.viewer.deep-links.copying-a-link",
       "title": "Copying a link",
       "level": 4,
-      "line": 5516,
+      "line": 5798,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -28538,7 +29973,7 @@
       "id": "spec.viewer.list-items",
       "title": "List items",
       "level": 3,
-      "line": 5557,
+      "line": 5839,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -28792,7 +30227,7 @@
       "id": "spec.viewer.cost-on-the-graph",
       "title": "Cost on the graph",
       "level": 3,
-      "line": 5583,
+      "line": 5865,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29082,7 +30517,7 @@
       "id": "spec.viewer.attempts-in-the-detail-panel",
       "title": "Attempts in the detail panel",
       "level": 3,
-      "line": 5621,
+      "line": 5903,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29222,7 +30657,7 @@
       "id": "spec.viewer.what-depends-on-what",
       "title": "What depends on what",
       "level": 3,
-      "line": 5643,
+      "line": 5925,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29458,7 +30893,7 @@
       "id": "spec.viewer.command-menu",
       "title": "Command menu",
       "level": 3,
-      "line": 5667,
+      "line": 5949,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29942,7 +31377,7 @@
       "id": "spec.viewer.notes",
       "title": "Notes",
       "level": 3,
-      "line": 5746,
+      "line": 6028,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -30158,7 +31593,7 @@
       "id": "spec.viewer.effect-ui",
       "title": "Effect UI",
       "level": 3,
-      "line": 5781,
+      "line": 6063,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.effect-ui.effect-upgrade",
@@ -30224,7 +31659,7 @@
       "id": "spec.viewer.effect-ui.effect-upgrade",
       "title": "Effect 4.1.6",
       "level": 4,
-      "line": 5799,
+      "line": 6081,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30302,7 +31737,7 @@
       "id": "spec.viewer.effect-ui.spike",
       "title": "Spike",
       "level": 4,
-      "line": 5810,
+      "line": 6092,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": true,
@@ -30455,7 +31890,7 @@
       "id": "spec.viewer.effect-ui.host",
       "title": "The host",
       "level": 4,
-      "line": 5834,
+      "line": 6116,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30576,7 +32011,7 @@
       "id": "spec.viewer.effect-ui.scene-tests",
       "title": "Scene tests",
       "level": 4,
-      "line": 5852,
+      "line": 6134,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30636,7 +32071,7 @@
       "id": "spec.viewer.effect-ui.views",
       "title": "Views",
       "level": 4,
-      "line": 5864,
+      "line": 6146,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30721,7 +32156,7 @@
       "id": "spec.viewer.effect-ui.foldkit-removal",
       "title": "Removing Foldkit",
       "level": 4,
-      "line": 5884,
+      "line": 6166,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30816,7 +32251,7 @@
       "id": "spec.viewer.effect-ui.components",
       "title": "Components",
       "level": 4,
-      "line": 5902,
+      "line": 6184,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30890,7 +32325,7 @@
       "id": "spec.testing",
       "title": "Testing",
       "level": 2,
-      "line": 5916,
+      "line": 6198,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.testing.model-based",
@@ -30919,7 +32354,7 @@
       "id": "spec.testing.model-based",
       "title": "Model-based tests",
       "level": 3,
-      "line": 5920,
+      "line": 6202,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31015,7 +32450,7 @@
       "id": "spec.testing.presence-model",
       "title": "Presence against the room machine",
       "level": 3,
-      "line": 5940,
+      "line": 6222,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31087,7 +32522,7 @@
       "id": "spec.testing.viewer-models",
       "title": "Reader interactions against models",
       "level": 3,
-      "line": 5956,
+      "line": 6238,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31197,7 +32632,7 @@
       "id": "spec.testing.derivation-model",
       "title": "Derivation against a model of its inputs",
       "level": 3,
-      "line": 5986,
+      "line": 6268,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31274,7 +32709,7 @@
       "id": "spec.acceptance",
       "title": "Acceptance",
       "level": 2,
-      "line": 6004,
+      "line": 6286,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -31425,7 +32860,7 @@
       "id": "spec.hosted-launch",
       "title": "Hosted launch",
       "level": 2,
-      "line": 6030,
+      "line": 6312,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.hosted-launch.hosted-contract",
@@ -31450,7 +32885,8 @@
         "spec.hosted-launch.plan-source",
         "spec.hosted-launch.billing",
         "spec.hosted-launch.self-hosting",
-        "spec.hosted-launch.launch-acceptance"
+        "spec.hosted-launch.launch-acceptance",
+        "spec.hosted-launch.service-metrics"
       ],
       "human": false,
       "implements": ["prd.launch"],
@@ -31658,7 +33094,7 @@
       "id": "spec.hosted-launch.hosted-contract",
       "title": "Hosted contract",
       "level": 3,
-      "line": 6068,
+      "line": 6350,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -33078,7 +34514,7 @@
       "id": "spec.hosted-launch.policy",
       "title": "Policy",
       "level": 3,
-      "line": 6225,
+      "line": 6507,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -33407,7 +34843,7 @@
       "id": "spec.hosted-launch.worker-and-storage",
       "title": "Worker and storage",
       "level": 3,
-      "line": 6290,
+      "line": 6572,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34226,7 +35662,7 @@
       "id": "spec.hosted-launch.accounts-and-workspaces",
       "title": "Accounts and workspaces",
       "level": 3,
-      "line": 6333,
+      "line": 6615,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34498,7 +35934,7 @@
       "id": "spec.hosted-launch.entitlements",
       "title": "Entitlements",
       "level": 3,
-      "line": 6365,
+      "line": 6647,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34836,7 +36272,7 @@
       "id": "spec.hosted-launch.room",
       "title": "Room",
       "level": 3,
-      "line": 6398,
+      "line": 6680,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35286,7 +36722,7 @@
       "id": "spec.hosted-launch.revisions",
       "title": "Revisions",
       "level": 3,
-      "line": 6467,
+      "line": 6749,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35682,7 +37118,7 @@
       "id": "spec.hosted-launch.document-directory",
       "title": "Document directory",
       "level": 3,
-      "line": 6515,
+      "line": 6797,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35976,7 +37412,7 @@
       "id": "spec.hosted-launch.members-and-invitations",
       "title": "Members and invitations",
       "level": 3,
-      "line": 6541,
+      "line": 6823,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -36334,7 +37770,7 @@
       "id": "spec.hosted-launch.agent-credentials-and-gate-approvals",
       "title": "Agent credentials and gate approvals",
       "level": 3,
-      "line": 6585,
+      "line": 6867,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -36676,7 +38112,7 @@
       "id": "spec.hosted-launch.visibility",
       "title": "Visibility",
       "level": 3,
-      "line": 6623,
+      "line": 6905,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37097,7 +38533,7 @@
       "id": "spec.hosted-launch.discussion",
       "title": "Discussion",
       "level": 3,
-      "line": 6695,
+      "line": 6977,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37558,7 +38994,7 @@
       "id": "spec.hosted-launch.links-between-prds",
       "title": "Links between PRDs",
       "level": 3,
-      "line": 6739,
+      "line": 7021,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37792,7 +39228,7 @@
       "id": "spec.hosted-launch.data-sources",
       "title": "Data sources",
       "level": 3,
-      "line": 6762,
+      "line": 7044,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38017,7 +39453,7 @@
       "id": "spec.hosted-launch.workspace-screens",
       "title": "Workspace screens",
       "level": 3,
-      "line": 6789,
+      "line": 7071,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38481,7 +39917,7 @@
       "id": "spec.hosted-launch.workspace-settings",
       "title": "Workspace settings",
       "level": 3,
-      "line": 6846,
+      "line": 7128,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38689,7 +40125,7 @@
       "id": "spec.hosted-launch.sharing-dialog",
       "title": "Sharing dialog",
       "level": 3,
-      "line": 6867,
+      "line": 7149,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38889,7 +40325,7 @@
       "id": "spec.hosted-launch.comments-in-the-reader",
       "title": "Comments in the reader",
       "level": 3,
-      "line": 6903,
+      "line": 7185,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39077,7 +40513,7 @@
       "id": "spec.hosted-launch.cairn-connect",
       "title": "`cairn connect`",
       "level": 3,
-      "line": 6939,
+      "line": 7221,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39507,7 +40943,7 @@
       "id": "spec.hosted-launch.plan-source",
       "title": "Plan source",
       "level": 3,
-      "line": 6980,
+      "line": 7262,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39743,7 +41179,7 @@
       "id": "spec.hosted-launch.billing",
       "title": "Billing",
       "level": 3,
-      "line": 7012,
+      "line": 7294,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40127,7 +41563,7 @@
       "id": "spec.hosted-launch.self-hosting",
       "title": "Self-hosting",
       "level": 3,
-      "line": 7066,
+      "line": 7348,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40663,7 +42099,7 @@
       "id": "spec.hosted-launch.launch-acceptance",
       "title": "Launch acceptance",
       "level": 3,
-      "line": 7121,
+      "line": 7403,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40839,10 +42275,1149 @@
       }
     },
     {
+      "id": "spec.hosted-launch.service-metrics",
+      "title": "Service metrics",
+      "level": 3,
+      "line": 7445,
+      "parent": "spec.hosted-launch",
+      "children": [
+        "spec.hosted-launch.service-metrics.recording-metrics",
+        "spec.hosted-launch.service-metrics.operator-report",
+        "spec.hosted-launch.service-metrics.workspace-capacity"
+      ],
+      "human": false,
+      "implements": ["prd.launch.metrics"],
+      "files": [],
+      "dependsOn": [
+        "spec.hosted-launch.worker-and-storage",
+        "spec.hosted-launch.room",
+        "spec.hosted-launch.entitlements"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds usage metrics to the hosted Worker and rooms, stored in the deployment's own D1: a recording table, an operator report by week and plan, and capacity figures for a workspace's owners. Rows hold only IDs, closed-list names and numbers, and nothing is sent outside the deployment.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.service-metrics#r1",
+          "level": "must",
+          "text": "The hosted Worker and each room must count what they already handle, storing the counts in the deployment's own D1."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r2",
+          "level": "must",
+          "text": "Metrics must be recorded in one table of metric rows."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r3",
+          "level": "must",
+          "text": "Metric rows must be written after the response and must never fail the request."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r4",
+          "level": "must",
+          "text": "A metric row must hold only IDs, names from a closed list and numbers."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r5",
+          "level": "must-not",
+          "text": "A metric row must not have any column that could hold a title, text, a name, an email address or an IP address."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r6",
+          "level": "must",
+          "text": "IDs in metric rows must be the deployment's own random IDs (UserId, AgentId, WorkspaceId, DocumentId)."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r7",
+          "level": "must",
+          "text": "The operator must be able to get a report of metrics by week and by plan."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r8",
+          "level": "must",
+          "text": "A workspace's own capacity figures must be available to that workspace's owners only."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r9",
+          "level": "must-not",
+          "text": "Metrics recording and reporting must not make any outbound request."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r10",
+          "level": "must",
+          "text": "A self-hosted deployment must record the same rows in the operator's own account."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r11",
+          "level": "must-not",
+          "text": "No code path may send metric rows to Cairn's managed service."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r12",
+          "level": "must",
+          "text": "The only CLI change must be `cairn admin metrics`, which reads from the origin the operator names."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#r13",
+          "level": "must",
+          "text": "The local planning figures must stay on the machine."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.service-metrics#command:cairn-admin-metrics",
+          "kind": "command",
+          "name": "cairn admin metrics",
+          "location": null,
+          "description": "CLI command that reads the operator's metrics report from the origin the operator names.",
+          "signature": "cairn admin metrics"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#table:metric-rows",
+          "kind": "table",
+          "name": "metric rows",
+          "location": null,
+          "description": "Single D1 table of metric rows holding only IDs (UserId, AgentId, WorkspaceId, DocumentId), names from a closed list and numbers."
+        }
+      ],
+      "tests": [],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.service-metrics#d1",
+          "text": "Metrics are stored in the deployment's own D1, and a self-hosted deployment records them in the operator's account rather than sending them to Cairn's managed service.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#d2",
+          "text": "Metric rows use only the deployment's own random IDs, closed-list names and numbers, with no free-text or personal columns.",
+          "why": "The IDs mean nothing outside the deployment."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics#d3",
+          "text": "The only CLI change is `cairn admin metrics`; local planning figures stay on the machine and are covered by spec.planning.plan-metrics.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "e8f1e7b59c3d475c3e3b280d14ee7ca4cf5f0a3f6233e28a383d11298e92a8ed",
+        "prd": {
+          "prd.launch.metrics": "571c8b35e853973307ee966c2efa7caf8969f67158d45fb7ca60a48aac6c17a0"
+        },
+        "spec": {
+          "spec.hosted-launch.worker-and-storage": "4c871d963e790e728faeefaf553e9d8da60f14a40fdf80c30bc1b3a5d598353e",
+          "spec.hosted-launch.room": "62e9544cdf4d2abbc2c8c0aab257a3009dfb6263850e06a7f7fda60db78f5678",
+          "spec.hosted-launch.entitlements": "23d894c76ff2d0a811631de207302889b76ec2fa29aa71a4fcaf44f87811757b"
+        }
+      },
+      "indexedFrom": "e8f1e7b59c3d475c3e3b280d14ee7ca4cf5f0a3f6233e28a383d11298e92a8ed"
+    },
+    {
+      "id": "spec.hosted-launch.service-metrics.recording-metrics",
+      "title": "Recording metrics",
+      "level": 4,
+      "line": 7460,
+      "parent": "spec.hosted-launch.service-metrics",
+      "children": [],
+      "human": false,
+      "implements": ["prd.launch.metrics"],
+      "files": [
+        "packages/contract/src/hosted/metrics.ts",
+        "packages/contract/src/hosted/index.ts",
+        "apps/hosted/src/metrics/metrics.ts",
+        "apps/hosted/src/metrics/week.ts",
+        "apps/hosted/src/metrics/at-limit.ts",
+        "apps/hosted/src/d1/migrations/",
+        "apps/hosted/src/auth.ts",
+        "apps/hosted/src/http/documents.ts",
+        "apps/hosted/src/http/revisions.ts",
+        "apps/hosted/src/http/discussion.ts",
+        "apps/hosted/src/http/plan.ts",
+        "apps/hosted/src/http/progress.ts",
+        "apps/hosted/src/room/sockets.ts",
+        "apps/hosted/src/worker.ts",
+        "apps/hosted/src/render/page.ts",
+        "apps/hosted/test/metrics-recording.test.ts",
+        "apps/hosted/test/no-trackers.test.ts"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.worker-and-storage",
+        "spec.hosted-launch.accounts-and-workspaces",
+        "spec.hosted-launch.document-directory",
+        "spec.hosted-launch.revisions",
+        "spec.hosted-launch.discussion",
+        "spec.hosted-launch.plan-source",
+        "spec.hosted-launch.agent-credentials-and-gate-approvals",
+        "spec.hosted-launch.room",
+        "spec.hosted-launch.entitlements",
+        "spec.hosted-launch.billing",
+        "spec.refactors.carrying-context"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Builds the metrics recording layer for the hosted launch: a contract of metric names, a D1 metric_events table, a fire-and-forget Metrics service, and the points in handlers, sockets and a daily cron where each metric is recorded. It records no personal content and loads no third-party scripts.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r1",
+          "level": "must",
+          "text": "A row in metric_events carries no time finer than its week (the Monday of the UTC week); durations are computed when the row is written and stored as seconds."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r2",
+          "level": "must",
+          "text": "weekOf(now) must be pure."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r3",
+          "level": "must",
+          "text": "The metric insert must be one statement that reads the workspace from documents when the metric names a document, and the plan from subscriptions."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r4",
+          "level": "must",
+          "text": "The plan defaults to free, or to self-hosted when billing is off."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r5",
+          "level": "must",
+          "text": "A row with a once key must be written with insert or ignore, with no read first, so that it is recorded at most once per name, actor and place (ever or per week)."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r6",
+          "level": "must",
+          "text": "Metrics.record(metric) must return at once, running the insert in a fiber handed to the runtime's waitUntil, in the Worker and in the room alike, with services captured where the layer was built and Scope left out."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r7",
+          "level": "must",
+          "text": "Every failure and defect of the recording fiber must be caught and dropped, so a lost metric never affects the request."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r8",
+          "level": "must",
+          "text": "A handler must call record only after its own write has succeeded."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r9",
+          "level": "must",
+          "text": "signup is recorded once ever per user after the sign-up hook has made the personal workspace, labelled with the provider of the sign-in that created the user, else email."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r10",
+          "level": "must",
+          "text": "first-prd is recorded once ever when a document create succeeds, with actor the creator and value the seconds since the user was created."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r11",
+          "level": "must",
+          "text": "first-plan is recorded once ever when a plan upload is accepted, with actor the document's created_by and value the seconds since that user was created."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r12",
+          "level": "must",
+          "text": "active is recorded once per week per user when a person's write is accepted: create, save, restore, rename, thread, reply, resolve, visibility change, invitation or approval."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r13",
+          "level": "must",
+          "text": "prd-created is recorded on each successful document create; revision on each save or restore that makes a new revision; restore on each restore that makes a new revision; thread and reply when a thread or reply is stored."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r14",
+          "level": "must",
+          "text": "room-session is recorded when a signed-in socket closes, with value the seconds since it was accepted, taken from the accept time in the socket's attachment so it survives hibernation."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r15",
+          "level": "must",
+          "text": "room-peak is recorded when a room's signed-in sockets pass its peak for the week, with value the number of open sockets; the room keeps { week, peak } in its own storage."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r16",
+          "level": "must",
+          "text": "room-participant is recorded once per week per document when a person's socket is accepted or an agent's events are accepted, labelled person or agent."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r17",
+          "level": "must-not",
+          "text": "Anonymous sockets must not be counted as room participants."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r18",
+          "level": "must",
+          "text": "atLimitCheck must run from the existing cron trigger at 00:00 UTC and, for each plan, run one insert or ignore … select over usage and subscriptions, writing an at-limit row labelled with the dimension for every workspace at or above an allowance, once per week per workspace and dimension."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r19",
+          "level": "must",
+          "text": "Every HTML response must carry Content-Security-Policy: script-src 'self'; connect-src 'self'."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r20",
+          "level": "must-not",
+          "text": "The hosted viewer build must not load any script from another origin, and the og:image must be a meta tag that the page does not fetch."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r21",
+          "level": "must-not",
+          "text": "No metric_events column may contain titles, PRD text, comment text, display names, email addresses or IP addresses; actor, subject and workspace_id hold IDs only."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#r22",
+          "level": "must-not",
+          "text": "With billing off, recording must make no outbound request."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#type:metric-name",
+          "kind": "type",
+          "name": "MetricName",
+          "location": "packages/contract/src/hosted/metrics.ts",
+          "description": "Union of recordable metric names.",
+          "values": [
+            "signup",
+            "first-prd",
+            "first-plan",
+            "active",
+            "prd-created",
+            "revision",
+            "restore",
+            "thread",
+            "reply",
+            "room-session",
+            "room-peak",
+            "room-participant",
+            "at-limit"
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#type:metric-label",
+          "kind": "type",
+          "name": "MetricLabel",
+          "location": "packages/contract/src/hosted/metrics.ts",
+          "description": "Label of a metric: a sign-in way, person or agent, or a Dimension.",
+          "values": ["github", "google", "email", "person", "agent", "Dimension"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#type:metric",
+          "kind": "type",
+          "name": "Metric",
+          "location": "packages/contract/src/hosted/metrics.ts",
+          "description": "A metric to record.",
+          "fields": [
+            {
+              "description": "Which metric.",
+              "name": "name",
+              "optional": false,
+              "type": "MetricName"
+            },
+            {
+              "description": "Place; the insert finds a document's workspace.",
+              "name": "in",
+              "optional": false,
+              "type": "{ workspace: WorkspaceId } | { document: DocumentId }"
+            },
+            {
+              "description": "Who acted.",
+              "name": "actor",
+              "optional": true,
+              "type": "UserId | AgentId"
+            },
+            {
+              "description": "Label.",
+              "name": "label",
+              "optional": true,
+              "type": "MetricLabel"
+            },
+            {
+              "description": "Seconds or a number; 1 when left out.",
+              "name": "value",
+              "optional": true,
+              "type": "number"
+            },
+            {
+              "description": "Record at most once for this name, actor and place.",
+              "name": "once",
+              "optional": true,
+              "type": "\"ever\" | \"week\""
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#table:metric-events",
+          "kind": "table",
+          "name": "metric_events",
+          "location": "apps/hosted/src/d1/migrations/",
+          "description": "D1 table of metric rows, added by a new migration, with index metric_events_week on (week, plan, name).",
+          "fields": [
+            {
+              "description": "Row id.",
+              "name": "id",
+              "optional": false,
+              "type": "integer primary key"
+            },
+            {
+              "description": "Monday of the UTC week.",
+              "name": "week",
+              "optional": false,
+              "type": "text not null"
+            },
+            {
+              "description": "Workspace.",
+              "name": "workspace_id",
+              "optional": false,
+              "type": "text not null"
+            },
+            {
+              "description": "Workspace's plan slug when written.",
+              "name": "plan",
+              "optional": false,
+              "type": "text not null"
+            },
+            {
+              "description": "Metric name.",
+              "name": "name",
+              "optional": false,
+              "type": "text not null"
+            },
+            {
+              "description": "Actor ID.",
+              "name": "actor",
+              "optional": true,
+              "type": "text"
+            },
+            {
+              "description": "A DocumentId.",
+              "name": "subject",
+              "optional": true,
+              "type": "text"
+            },
+            {
+              "description": "Label.",
+              "name": "label",
+              "optional": true,
+              "type": "text"
+            },
+            {
+              "description": "Seconds or number.",
+              "name": "value",
+              "optional": false,
+              "type": "real not null default 1"
+            },
+            {
+              "description": "Key built from IDs alone; null for a plain count.",
+              "name": "once",
+              "optional": true,
+              "type": "text unique"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#function:week-of",
+          "kind": "function",
+          "name": "weekOf",
+          "location": "apps/hosted/src/metrics/week.ts",
+          "description": "Pure function giving the Monday of the UTC week.",
+          "signature": "weekOf(now)"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#service:metrics",
+          "kind": "service",
+          "name": "Metrics",
+          "location": "apps/hosted/src/metrics/metrics.ts",
+          "description": "Service with one operation, record(metric), which returns at once and inserts in a waitUntil fiber.",
+          "signature": "record(metric: Metric)"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#function:at-limit-check",
+          "kind": "function",
+          "name": "atLimitCheck",
+          "location": "apps/hosted/src/metrics/at-limit.ts",
+          "description": "Daily cron job writing at-limit rows for workspaces at or above an allowance."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t1",
+          "kind": "integration",
+          "text": "After three sign-ups (stubbed GitHub, stubbed Google, magic link), a first PRD, two saves, a thread, a reply and a restore, the table holds one signup row per way in, one first-prd row with value the seconds between sign-up and create on the test clock, one active row per person and workspace for the week, and the counts of the other rows.",
+          "proves": ["prd.launch.metrics#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t2",
+          "kind": "integration",
+          "text": "A second PRD by the same person adds no first-prd row, and a second write in the week adds no active row.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t3",
+          "kind": "integration",
+          "text": "Two people's sockets open at once in a room and one agent's events arrive; closing both sockets gives two room-session rows, a room-peak of 2 and three room-participant rows (two person, one agent).",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t4",
+          "kind": "integration",
+          "text": "A workspace at its PRD limit gets one at-limit row labelled prds from the daily check, and running the check again in the same week adds none.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t5",
+          "kind": "integration",
+          "text": "With the metric_events table dropped, a document create still returns 201 and the document exists.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t6",
+          "kind": "example",
+          "text": "record returns before its insert runs, shown with a D1 stub that stalls.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t7",
+          "kind": "integration",
+          "text": "Seed known titles, PRD text, comment text, display names, email addresses and a fixed CF-Connecting-IP; after the launch-acceptance flow, no metric_events column contains any of them, and every actor, subject and workspace_id matches an ID schema.",
+          "proves": ["prd.launch.metrics#v3"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t8",
+          "kind": "integration",
+          "text": "no-trackers.test.ts requests the sign-in page, a workspace page, a public PRD page and the Not available page; each carries the CSP header, every script element has a same-origin src, and the built hosted bundle has no http URL to another host in a script or fetch position.",
+          "proves": ["prd.launch.metrics#v3"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#t9",
+          "kind": "integration",
+          "text": "With CAIRN_BILLING off, the same flow records rows with plan self-hosted, and a recording fetch stub sees no outbound request.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d1",
+          "text": "first-plan counts the account that created the PRD, whoever uploads the plan.",
+          "why": "The PRD says \"one of its PRDs\", read as the PRDs the account created."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d2",
+          "text": "Anonymous sockets are not counted as room participants.",
+          "why": "They take no part in presence."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d3",
+          "text": "Rows store only the week, not a finer time; durations are computed at write time and stored as seconds.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d4",
+          "text": "Once-rows use insert or ignore on a unique key so no read precedes the write.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d5",
+          "text": "Lost metrics are dropped silently rather than affecting the request.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d6",
+          "text": "The daily at-limit check relies on week-unique rows so a missed day is covered by the next one.",
+          "why": "Rows are unique per week."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.recording-metrics#d7",
+          "text": "No third-party script or tracker is added; the CSP restricts script and connect to self.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "4dd74b3eab78411016d44c14a2e41a1754338ea941bad00b7051d96cbe0ccdaf",
+        "prd": {
+          "prd.launch.metrics": "571c8b35e853973307ee966c2efa7caf8969f67158d45fb7ca60a48aac6c17a0"
+        },
+        "spec": {
+          "spec.hosted-launch.worker-and-storage": "4c871d963e790e728faeefaf553e9d8da60f14a40fdf80c30bc1b3a5d598353e",
+          "spec.hosted-launch.accounts-and-workspaces": "c2ddc1dcb634dc2b48b5b03deb5d54a7f0c4e9332203200967bff5fa7b28d9ed",
+          "spec.hosted-launch.document-directory": "98425d2bbc937c2e1908d8e6468f537dffc1e15740065403be4079e5578d1df1",
+          "spec.hosted-launch.revisions": "2d53a0075bef5625a008200ecb1f2bc3c618ff0cd1d017c9d94165441cf93e24",
+          "spec.hosted-launch.discussion": "9fd31daba254158605d0e0b4887d3a3b1790ffd302591978a823a17a36048ecd",
+          "spec.hosted-launch.plan-source": "7847e19ea594df1eeee41786192c56b299b31f0a81afc4fbbb549940d8555f1a",
+          "spec.hosted-launch.agent-credentials-and-gate-approvals": "cb558710db1879ca8cce3a6fe61b17d30ac55b9b391811111e242dfd1c7b7dd8",
+          "spec.hosted-launch.room": "62e9544cdf4d2abbc2c8c0aab257a3009dfb6263850e06a7f7fda60db78f5678",
+          "spec.hosted-launch.entitlements": "23d894c76ff2d0a811631de207302889b76ec2fa29aa71a4fcaf44f87811757b",
+          "spec.hosted-launch.billing": "7e28612e2e5aeb848b9b09b168e687e43bb63773a1ed75fa7a92647184a9123d",
+          "spec.refactors.carrying-context": "c8c89ac77b433de15210ae32497064caadfb37c4ccf8a707e59e8a2667c9f2cf"
+        }
+      },
+      "indexedFrom": "4dd74b3eab78411016d44c14a2e41a1754338ea941bad00b7051d96cbe0ccdaf"
+    },
+    {
+      "id": "spec.hosted-launch.service-metrics.operator-report",
+      "title": "Operator report",
+      "level": 4,
+      "line": 7547,
+      "parent": "spec.hosted-launch.service-metrics",
+      "children": [],
+      "human": false,
+      "implements": ["prd.launch.metrics"],
+      "files": [
+        "packages/contract/src/hosted/metrics.ts",
+        "apps/hosted/src/metrics/report.ts",
+        "apps/hosted/src/http/admin.ts",
+        "packages/cli/src/commands/admin.ts",
+        "apps/docs/pages/12-self-hosting.md",
+        "apps/hosted/test/metrics-report.test.ts",
+        "packages/cli/test/admin-metrics.test.ts"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.service-metrics.recording-metrics",
+        "spec.hosted-launch.self-hosting"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds an operator-only metrics report: a GET /api/admin/metrics route returning a MetricsReport of weekly per-plan figures plus current capacity, and a `cairn admin metrics` CLI command that prints it or its JSON. The self-hosting docs gain a section on the command.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r1",
+          "level": "must",
+          "text": "GET /api/admin/metrics?weeks=<n> must accept Authorization: Bearer <OPERATOR_TOKEN> and return a MetricsReport."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r2",
+          "level": "must",
+          "text": "The `weeks` query parameter must default to 12 when not given."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r3",
+          "level": "must",
+          "text": "The route must answer 404 to a wrong or missing token, as the other admin routes do, including a signed-in owner's session and an agent's token."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r4",
+          "level": "must",
+          "text": "MetricsReport.weeks must be ordered newest week first, then by plan."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r5",
+          "level": "must",
+          "text": "weekMetricsOf(counts, durations) must be pure, taking the grouped rows of one query (week, plan, name, label with counts, distinct counts and max value) and the values of the three duration metrics for those weeks."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r6",
+          "level": "must",
+          "text": "A week and plan with no row must be left out of the report."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r7",
+          "level": "must",
+          "text": "A median over no value must be null, never 0."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r8",
+          "level": "must",
+          "text": "peopleToAgents must be null when a week has no agent among room participants."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r9",
+          "level": "must",
+          "text": "capacity must be read from usage and the entitlements as they stand, giving numbers per plan and naming no workspace."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r10",
+          "level": "must",
+          "text": "`cairn admin metrics --origin <url> [--weeks <n>] [--json]` must call the route with CAIRN_OPERATOR_TOKEN."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r11",
+          "level": "must",
+          "text": "The CLI must print one block per week headed 'week of <date>', with one line group per plan showing sign-ups, first PRD and first plan medians, activity, PRDs, revisions, threads, replies, restores, room figures, and workspaces at a limit."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r12",
+          "level": "must",
+          "text": "With --json the CLI must print the MetricsReport."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r13",
+          "level": "must",
+          "text": "The self-hosting docs page must gain a short section on the command and on what a row holds."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#r14",
+          "level": "must-not",
+          "text": "The report must not contain any title, text, name, email address or IP address, and must not name any workspace, user or document."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#route:get-api-admin-metrics",
+          "kind": "route",
+          "name": "GET /api/admin/metrics",
+          "location": "apps/hosted/src/http/admin.ts",
+          "description": "Operator-token-protected route returning a MetricsReport; takes optional weeks query (default 12).",
+          "signature": "GET /api/admin/metrics?weeks=<n>"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#type:metrics-report",
+          "kind": "type",
+          "name": "MetricsReport",
+          "location": "packages/contract/src/hosted/metrics.ts",
+          "description": "The report: weekly per-plan metrics plus current per-plan capacity.",
+          "fields": [
+            {
+              "description": "Newest week first, then plan.",
+              "name": "weeks",
+              "optional": false,
+              "type": "Array<WeekMetrics>"
+            },
+            {
+              "description": "Per-plan figures as usage stands now.",
+              "name": "capacity",
+              "optional": false,
+              "type": "Array<{ plan: Slug; workspaces: number; atLimit: Record<Dimension, number>; atAnyLimit: number }>"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#type:week-metrics",
+          "kind": "type",
+          "name": "WeekMetrics",
+          "location": "packages/contract/src/hosted/metrics.ts",
+          "description": "One week's figures for one plan.",
+          "fields": [
+            {
+              "description": "The week.",
+              "name": "week",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "The plan.",
+              "name": "plan",
+              "optional": false,
+              "type": "Slug"
+            },
+            {
+              "description": "Sign-ups by way in.",
+              "name": "signups",
+              "optional": false,
+              "type": "{ github: number; google: number; email: number }"
+            },
+            {
+              "description": "Median seconds to first PRD and account count.",
+              "name": "secondsToFirstPrd",
+              "optional": false,
+              "type": "{ median: number | null; accounts: number }"
+            },
+            {
+              "description": "Median seconds to first plan and account count.",
+              "name": "secondsToFirstPlan",
+              "optional": false,
+              "type": "{ median: number | null; accounts: number }"
+            },
+            {
+              "description": "Active workspaces.",
+              "name": "activeWorkspaces",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Active members.",
+              "name": "activeMembers",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "PRDs created.",
+              "name": "prdsCreated",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Revisions over the PRDs revised that week.",
+              "name": "revisionsPerPrd",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Threads.",
+              "name": "threads",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Replies.",
+              "name": "replies",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Restores.",
+              "name": "restores",
+              "optional": false,
+              "type": "number"
+            },
+            {
+              "description": "Median room session length and session count.",
+              "name": "roomSessionSeconds",
+              "optional": false,
+              "type": "{ median: number | null; sessions: number }"
+            },
+            {
+              "description": "Highest room-peak of the week.",
+              "name": "peakParticipants",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "People over agents among room participants; null with no agent.",
+              "name": "peopleToAgents",
+              "optional": false,
+              "type": "number | null"
+            },
+            {
+              "description": "Workspaces at a limit.",
+              "name": "workspacesAtLimit",
+              "optional": false,
+              "type": "number"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#function:week-metrics-of",
+          "kind": "function",
+          "name": "weekMetricsOf",
+          "location": "apps/hosted/src/metrics/report.ts",
+          "description": "Pure function turning grouped metric rows and duration values into WeekMetrics.",
+          "signature": "weekMetricsOf(counts, durations)"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#command:cairn-admin-metrics",
+          "kind": "command",
+          "name": "cairn admin metrics",
+          "location": "packages/cli/src/commands/admin.ts",
+          "description": "Calls the metrics route with CAIRN_OPERATOR_TOKEN and prints a block per week, or the JSON report.",
+          "signature": "cairn admin metrics --origin <url> [--weeks <n>] [--json]"
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#config-key:cairn-operator-token",
+          "kind": "config-key",
+          "name": "CAIRN_OPERATOR_TOKEN",
+          "location": null,
+          "description": "Environment variable holding the operator token the CLI sends."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#file:self-hosting-page",
+          "kind": "file",
+          "name": "apps/docs/pages/12-self-hosting.md",
+          "location": "apps/docs/pages/12-self-hosting.md",
+          "description": "Self-hosting docs page gaining a section on the command and what a row holds."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#t1",
+          "kind": "property",
+          "text": "Over generated rows, weekMetricsOf gives only non-negative numbers; activeMembers never exceeds the active rows of its week and plan; a week with no agent has peopleToAgents null; rows of one week never change another week's figures.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#t2",
+          "kind": "integration",
+          "text": "In the test pool, after the recording flow and a daily check, the route returns for the current week and plan free: sign-ups of 1 for each way in, secondsToFirstPrd with its account count, active workspaces and members, and workspacesAtLimit 1; `cairn admin metrics` against that Worker prints those figures under the week's heading on the plan's line.",
+          "proves": ["prd.launch.metrics#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#t3",
+          "kind": "check",
+          "text": "No byte of the report's JSON contains a seeded title, text, name, email address or IP address, and it names no workspace, user or document.",
+          "proves": ["prd.launch.metrics#v3"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#t4",
+          "kind": "check",
+          "text": "The route gives 404 without the token, with a wrong token, with a signed-in owner's session and with an agent's token.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#d1",
+          "text": "The operator reads metrics through an admin route and a CLI command, since the PRD does not say where.",
+          "why": "The operator is known only by OPERATOR_TOKEN and has no screen."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#d2",
+          "text": "A wrong or missing token gets 404, as on the other admin routes.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#d3",
+          "text": "A median over no value is null, never 0, and weeks and plans with no row are left out.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.operator-report#d4",
+          "text": "capacity gives per-plan numbers and names no workspace.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "a6f9c3d66077286a4dd999256313d2cbf48c1b1f10be66490d00e640ad7e71e4",
+        "prd": {
+          "prd.launch.metrics": "571c8b35e853973307ee966c2efa7caf8969f67158d45fb7ca60a48aac6c17a0"
+        },
+        "spec": {
+          "spec.hosted-launch.service-metrics.recording-metrics": "4dd74b3eab78411016d44c14a2e41a1754338ea941bad00b7051d96cbe0ccdaf",
+          "spec.hosted-launch.self-hosting": "d764f44daa0142f2ca782f8f05aea5f715a659d7c4356d48c183acd50751d4d1"
+        }
+      },
+      "indexedFrom": "a6f9c3d66077286a4dd999256313d2cbf48c1b1f10be66490d00e640ad7e71e4"
+    },
+    {
+      "id": "spec.hosted-launch.service-metrics.workspace-capacity",
+      "title": "Workspace capacity",
+      "level": 4,
+      "line": 7618,
+      "parent": "spec.hosted-launch.service-metrics",
+      "children": [],
+      "human": false,
+      "implements": ["prd.launch.metrics"],
+      "files": [
+        "packages/contract/src/hosted/entitlements.ts",
+        "apps/hosted/src/http/entitlements.ts",
+        "apps/hosted/src/http/capacity.ts",
+        "apps/viewer/src/hosted/api.ts",
+        "apps/viewer/src/hosted/view/billingView.ts",
+        "apps/viewer/src/hosted/view/documentListView.ts",
+        "apps/viewer/src/hosted/view/membersView.ts",
+        "apps/hosted/test/capacity.test.ts",
+        "apps/viewer/test/hosted/capacity.scene.test.ts"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.entitlements",
+        "spec.hosted-launch.billing",
+        "spec.hosted-launch.workspace-screens",
+        "spec.hosted-launch.workspace-settings"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds an owner-only GET /api/workspaces/:id/capacity route returning per-dimension used/allowed counts and atLimit, and changes the entitlements route so non-owners get null usage plus an atLimit list. The billing view, settings visibility and limit notes are updated to match.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r1",
+          "level": "must",
+          "text": "GET /api/workspaces/:id/capacity must be allowed by workspace.billing, so an owner of that workspace can read it."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r2",
+          "level": "must",
+          "text": "The capacity route must return Capacity: plan, members, publicPrds, privatePrds and prds (each with used and allowed, where allowed may be null), and atLimit."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r3",
+          "level": "must",
+          "text": "The capacity route must read only usage and the workspace's entitlements, and nothing from metric_events."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r4",
+          "level": "must",
+          "text": "Anyone who is not an owner of the workspace (member, admin, guest, agent, owner of another workspace) must get the same 404 an unknown workspace ID gets from the capacity route."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r5",
+          "level": "must",
+          "text": "Entitlements.usage must be Record<Dimension, number> | null, and GET /api/workspaces/:id/entitlements must send null to a caller who is not an owner."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r6",
+          "level": "must",
+          "text": "Entitlements must gain atLimit: Array<Dimension>, the dimensions whose usage is at or above their allowance, delivered to every member."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r7",
+          "level": "must",
+          "text": "For a member who is not an owner, the note on \"New PRD\", \"Import markdown\" and \"Invite\" at the limit must read `This workspace is at its limit of 3 PRDs on Free.` without a count; an owner's note keeps the count, `3 of 3 PRDs`."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r8",
+          "level": "must",
+          "text": "A plan's limits must still be given to every member."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r9",
+          "level": "must",
+          "text": "billingView must show the capacity block first, with one row each for member seats, public PRDs and private PRDs, formatted `used of allowed`, or `used, no limit` when allowed is null."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r10",
+          "level": "must",
+          "text": "A capacity row that is at its limit must be marked."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r11",
+          "level": "must",
+          "text": "With billing off, the billing screen must show the capacity block alone."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r12",
+          "level": "must",
+          "text": "The settings of a member who is not an owner must show no billing entry, and the billing page's address must show \"Not available\" to them."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#r13",
+          "level": "must",
+          "text": "atLimit must hold a dimension exactly when its used is at or above a non-null allowed."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#route:get-api-workspaces-id-capacity",
+          "kind": "route",
+          "name": "GET /api/workspaces/:id/capacity",
+          "location": "apps/hosted/src/http/capacity.ts",
+          "description": "Owner-only route returning a workspace's Capacity; 404 for non-owners."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#type:capacity",
+          "kind": "type",
+          "name": "Capacity",
+          "location": null,
+          "description": "Response shape of the capacity route.",
+          "fields": [
+            {
+              "description": "The workspace's plan.",
+              "name": "plan",
+              "optional": false,
+              "type": "Slug"
+            },
+            {
+              "description": "Member seats used and allowed.",
+              "name": "members",
+              "optional": false,
+              "type": "{ used: number; allowed: number | null }"
+            },
+            {
+              "description": "Public PRDs used and allowed.",
+              "name": "publicPrds",
+              "optional": false,
+              "type": "{ used: number; allowed: number | null }"
+            },
+            {
+              "description": "Private PRDs used and allowed.",
+              "name": "privatePrds",
+              "optional": false,
+              "type": "{ used: number; allowed: number | null }"
+            },
+            {
+              "description": "Total PRDs used and allowed.",
+              "name": "prds",
+              "optional": false,
+              "type": "{ used: number; allowed: number | null }"
+            },
+            {
+              "description": "Dimensions whose used is at or above a non-null allowed.",
+              "name": "atLimit",
+              "optional": false,
+              "type": "Array<Dimension>"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#route:get-api-workspaces-id-entitlements",
+          "kind": "route",
+          "name": "GET /api/workspaces/:id/entitlements",
+          "location": "apps/hosted/src/http/entitlements.ts",
+          "description": "Existing entitlements route, changed to send usage null to non-owners and to include atLimit."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#type:entitlements",
+          "kind": "type",
+          "name": "Entitlements",
+          "location": "packages/contract/src/hosted/entitlements.ts",
+          "description": "Entitlements type, changed: usage nullable and atLimit added.",
+          "fields": [
+            {
+              "description": "Usage counts; null for a caller who is not an owner.",
+              "name": "usage",
+              "optional": false,
+              "type": "Record<Dimension, number> | null"
+            },
+            {
+              "description": "Dimensions whose usage is at or above their allowance, for every member.",
+              "name": "atLimit",
+              "optional": false,
+              "type": "Array<Dimension>"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#function:billing-view",
+          "kind": "function",
+          "name": "billingView",
+          "location": "apps/viewer/src/hosted/view/billingView.ts",
+          "description": "Billing screen view that shows the capacity block first."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#t1",
+          "kind": "integration",
+          "text": "In the test pool, a workspace with two members, one public PRD and two private PRDs on the free plan: the owner's capacity is members 2 of 3, publicPrds 1 with no limit, privatePrds 2 of 3; a non-owner member, an admin and the owner of another workspace each get a 404 identical to an unknown workspace's; the member's entitlements has usage: null.",
+          "proves": ["prd.launch.metrics#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#t2",
+          "kind": "scene",
+          "text": "A Scene test with a stub API shows the owner's billing settings with the three rows beside their limits; a non-owner member's settings show no billing entry, and their \"New PRD\" note at the limit names the limit without a count.",
+          "proves": ["prd.launch.metrics#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#t3",
+          "kind": "property",
+          "text": "atLimit holds a dimension exactly when its used is at or above a non-null allowed.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#d1",
+          "text": "Non-owners get the same 404 as an unknown workspace from the capacity route, rather than a forbidden response.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#d2",
+          "text": "Entitlements.usage becomes null for non-owners, while atLimit and plan limits are still given to every member.",
+          "why": "The entitlements route gave the same counts to every member; limits are facts about the plan, and the screens still need to explain a limit before the action."
+        },
+        {
+          "id": "spec.hosted-launch.service-metrics.workspace-capacity#d3",
+          "text": "The capacity route reads usage and entitlements only, not metric_events.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "197d218c82854f9bf04a915bb765b650002b2412cfd226c3cac5c37180d7085a",
+        "prd": {
+          "prd.launch.metrics": "571c8b35e853973307ee966c2efa7caf8969f67158d45fb7ca60a48aac6c17a0"
+        },
+        "spec": {
+          "spec.hosted-launch.entitlements": "23d894c76ff2d0a811631de207302889b76ec2fa29aa71a4fcaf44f87811757b",
+          "spec.hosted-launch.billing": "7e28612e2e5aeb848b9b09b168e687e43bb63773a1ed75fa7a92647184a9123d",
+          "spec.hosted-launch.workspace-screens": "827a762430f25df7933d5e484e34be366496d9fb75e51a1436c2b4eb18b4f0e6",
+          "spec.hosted-launch.workspace-settings": "c599da922ce994590896731d75e66f5f5e0bedc45b9c0d11fb889dccc7e50520"
+        }
+      },
+      "indexedFrom": "197d218c82854f9bf04a915bb765b650002b2412cfd226c3cac5c37180d7085a"
+    },
+    {
       "id": "spec.refactors",
       "title": "Refactors",
       "level": 2,
-      "line": 7163,
+      "line": 7657,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.refactors.service-factories",
@@ -40874,7 +43449,7 @@
       "id": "spec.refactors.service-factories",
       "title": "Service factories",
       "level": 3,
-      "line": 7165,
+      "line": 7659,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -40933,7 +43508,7 @@
       "id": "spec.refactors.optional-services",
       "title": "Optional services",
       "level": 3,
-      "line": 7185,
+      "line": 7679,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -40990,7 +43565,7 @@
       "id": "spec.refactors.branching-conversations",
       "title": "Branching conversations",
       "level": 3,
-      "line": 7198,
+      "line": 7692,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41064,7 +43639,7 @@
       "id": "spec.refactors.carrying-context",
       "title": "Carrying context",
       "level": 3,
-      "line": 7211,
+      "line": 7705,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41137,7 +43712,7 @@
       "id": "spec.refactors.errors-that-render-themselves",
       "title": "Errors that render themselves",
       "level": 3,
-      "line": 7224,
+      "line": 7718,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41219,7 +43794,7 @@
       "id": "spec.refactors.atomic-writes",
       "title": "Atomic writes",
       "level": 3,
-      "line": 7239,
+      "line": 7733,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41368,7 +43943,7 @@
       "id": "spec.refactors.variant-schemas",
       "title": "Variant schemas",
       "level": 3,
-      "line": 7277,
+      "line": 7771,
       "parent": "spec.refactors",
       "children": [],
       "human": false,

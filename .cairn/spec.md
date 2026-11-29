@@ -2752,6 +2752,186 @@ Tests: properties of `breakdownOf` over generated entries: `model` and `local` n
 
 Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: each model call's span is a descendant of its step's span and carries its `cairn.*` attributes; no attribute value of any span contains a line of the scripted prompts or replies; with `OTEL_EXPORTER_OTLP_HEADERS` set to `a=1,b=2`, the layer's headers are those two; with no endpoint, `otlpLayer` adds no tracer.
 
+### Plan metrics {#spec.planning.plan-metrics}
+
+- Implements: `prd.planning.metrics`
+- Depends on: `spec.planning.telemetry`
+
+One run's breakdown is in `spec.planning.telemetry`. This section sets the runs side by side. Each run's `run.jsonl` gains what the run planned, how it ended and what the person changed. `cairn stats --plans` reads every folder under `.cairn/runs/` and prints the runs together.
+
+The folder is not committed, so the figures cover this machine's runs. The command reads files, calls no model and makes no request.
+
+#### Run record {#spec.planning.plan-metrics.run-record}
+
+- Implements: `prd.planning.metrics`
+- Files: `packages/cli/src/run-log.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/ask-statements.ts`, `packages/cli/test/run-log.test.ts`, `packages/cli/test/plan-record.test.ts`
+- Depends on: `spec.planning.telemetry.run-folder`, `spec.planning.telemetry.breakdown`, `spec.planning.again`, `spec.planning.planning-a-part`, `spec.planning.conflict-ordering`, `spec.planning.done-when.asking-the-person`, `spec.lint`
+
+`RunEntry` gains three kinds. A `run.jsonl` written before them still decodes.
+
+| `kind`   | Fields                                                                                                                                               | Recorded                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `size`   | `scope` (`whole`, `part` or `again`), `prdChars`, `prdSections`, `partSections`                                                                      | Once the PRD is read and the part is known |
+| `review` | `change` (`stacking-undone`, `statement-rejected` or `statement-reworded`), `target`                                                                 | When the person makes the change           |
+| `result` | `ending` (`written`, `refused` or `stopped`), `stoppedAt` (`spec` or `tasks`), `specSections`, `tasks`, `rewritten`, `deferred`, `uncovered`, `lint` | Where `plan` returns                       |
+
+Size:
+
+- `scope` is `part` when the run was given IDs. Without IDs it is `again` when `spec.md` existed at the start and `--respec` was not passed, and `whole` otherwise.
+- The PRD lists a dry run as a fourth kind. A dry run can be of a part or a plan again, so it stays the `dryRun` flag the `start` entry already has. That is my choice.
+- `prdChars` is the length of `prd.md` in characters.
+- `prdSections` counts its headings and its list items with IDs.
+- `partSections` is the size of `part.ids`, and equals `prdSections` when no ID was given.
+
+Reviews:
+
+- `plan.ts` records `stacking-undone` when the task review's `undo <n>` removes an ordering. The target is the two tasks.
+- `ask-statements.ts` records `statement-rejected` for a `delete` answer and `statement-reworded` for a `rewrite` answer, where it applies `settle`. The target is the statement's ID.
+- Accepting and skipping a statement record nothing.
+
+Result:
+
+- `ending`:
+  - `written`: the run reached its write. A dry run that would have written records `written` too, and so does a run with nothing to write, with empty lists.
+  - `refused`: lint's blocking errors refused the manifest.
+  - `stopped`: the person answered no at a review, and `stoppedAt` says which.
+  - `--spec` records `written` with no tasks, since nobody stopped it.
+- A failed run records no `result`. A run whose `end` entry is `failed` or `interrupted`, or that has no `end`, is read as failed.
+- `specSections` and `tasks` are the IDs of the spec sections and tasks the run wrote, or would have written in a dry run.
+- `rewritten` is the `rewritable` sections that `Planner.sections` wrote again.
+- `deferred` is the PRD IDs the spec's `Defers` keys name when the run ends.
+- `uncovered` is the IDs of lint's `unmapped-section` and `unmapped-item` findings on the plan as the run leaves it, in memory for a dry run.
+- `lint` is `Array<{ rule: string; errors: number; warnings: number }>` from the run's last lint. `errors` counts blocking errors only (see `spec.planning.planning-a-part`), so on a `refused` run the rules with errors are the rules that refused it.
+
+Tests:
+
+- Property: every new entry decodes from the JSON line it encodes to, and a `run.jsonl` without them decodes.
+- With `RunLog.memory` and the scripted `Planner` in a temporary repository:
+  - A first `cairn plan --yes` records `size` with scope `whole` and the PRD's character and section counts, and a `result` of `written` listing the sections and tasks in the files.
+  - A `--dry-run` records the same sizes and writes no file.
+  - A run whose scripted drafts carry an unknown category records `refused` with `unknown-category` at one error.
+
+  (proves prd.planning.metrics#v1)
+
+- With the scripted terminal, `undo 1` at the task review and a `rewrite` answer to one draft record one `stacking-undone` and one `statement-reworded` entry, and an accept records neither. (proves prd.planning.metrics#v2)
+- A second run after a PRD section changed lists the rewritten section in `rewritten`.
+- A spec with `Defers: prd.b` and a PRD section nothing covers gives `deferred` and `uncovered` naming them.
+- `cairn plan prd.b` records scope `part` and a `partSections` smaller than `prdSections`.
+- Answering no at the spec review records `stopped` at `spec`.
+- A run whose planner fails records no `result`.
+
+#### Plans report {#spec.planning.plan-metrics.plans-report}
+
+- Implements: `prd.planning.metrics`
+- Files: `packages/cli/src/plan-stats.ts`, `packages/cli/src/print-plans.ts`, `packages/cli/src/commands/stats.ts`, `packages/cli/test/plan-stats.test.ts`, `packages/cli/test/stats-plans.test.ts`
+- Depends on: `spec.planning.plan-metrics.run-record`, `spec.status.cairn-stats`
+
+`cairn stats --plans` prints the planning runs and none of the outcome metrics. It reads no `events.jsonl`. `--category` with `--plans` is refused, naming both flags.
+
+Reading. `readRuns(root)` lists `.cairn/runs/*/run.jsonl` in the main checkout and decodes each line through `RunEntry`. A line that does not decode is skipped and counted. A folder with no `start` entry is skipped. A missing `.cairn/runs/` is no runs.
+
+`runSummaryOf(entries)` in `plan-stats.ts` is pure:
+
+```ts
+RunSummary = {
+  run: string
+  at: DateTime.Utc
+  scope: "whole" | "part" | "again" | null // null for a run recorded before the size entry
+  dryRun: boolean
+  ending: "written" | "refused" | "stopped" | "failed"
+  prdChars: number | null
+  prdSections: number | null
+  partSections: number | null
+  specSections: number | null
+  tasks: number | null
+  seconds: number | null // the end entry's seconds less the run's waits
+  tokens: { input: number; output: number } | null // null when any call lacks a count
+  costUsd: number | null // null when any call lacks a cost
+  stackingsUndone: number
+  statementsChanged: number // rejected plus reworded
+  rewritten: number
+  lint: Array<{ rule: string; errors: number; warnings: number }>
+}
+```
+
+Input tokens are uncached, cache read and cache write together. A run with no model call has a cost of 0, which is known.
+
+`plansReportOf(summaries, results, { since })` is pure:
+
+```ts
+Figure = { value: number | null; runs: number; leftOut: number }
+
+RunGroup = {
+  runs: Array<RunSummary> // newest first
+  perRun: { seconds: Figure; inputTokens: Figure; outputTokens: Figure; costUsd: Figure } // medians
+  perSection: { seconds: Figure; inputTokens: Figure; outputTokens: Figure; costUsd: Figure }
+  refused: { share: Figure; rules: Array<{ rule: string; runs: number }> }
+  stackingsUndonePerRun: Figure
+  statementsChangedPerRun: Figure
+  rewritten: Figure // a total
+}
+
+PlansReport = {
+  plans: RunGroup // every run that is not a dry run
+  dryRuns: RunGroup
+  latest: { run: string; deferred: Array<PrdSectionId>; uncovered: Array<PrdSectionId> } | null
+  skippedLines: number
+}
+```
+
+- A `Figure` always says how many runs are behind it and how many were left out.
+- A run whose value is unknown is left out of that figure and counted in `leftOut`. It is never counted as 0.
+- "Per section planned" divides a run's value by the spec sections it wrote. I chose spec sections over PRD sections, because a plan again reads the whole PRD and writes for little of it. A run that wrote no section is left out of the per-section figures.
+- Per-run and per-section values are medians, which is my choice.
+- `refused.share` is the refused runs over the group's runs. Each rule lists the number of refused runs it had an error in.
+- `latest` comes from the newest run that is not a dry run and has a `result` entry.
+- `--since <date>` keeps runs whose `start` is on or after the date, before anything is computed.
+
+`print-plans.ts` prints the two groups, plans first:
+
+```text
+plans · 3 runs
+  run              kind   ended    prd                   wrote                  time   tokens in / out   cost    per section
+  20261129-090000  again  refused  41,200 chars · 212    3 sections · 0 tasks   96s    310k / 22k        $0.71   32s · $0.24
+  20261128-101502  whole  written  40,900 chars · 210    38 sections · 61 tasks 412s   1.2M / 96k        unknown 10.8s · unknown
+  time     median 254s per run, 21s per section · 3 runs
+  cost     median $0.80 per run, $0.21 per section · 2 runs, 1 left out (unknown cost)
+  refused  1 of 3 runs (33%) · unknown-category in 1 run
+  reviews  0.3 stackings undone, 0.3 statements changed per run · 3 runs
+  rewrote  2 spec sections · 3 runs
+  after 20261128-101502: deferred prd.later, prd.v2-diverging-state · uncovered prd.docs
+dry runs · 1 run
+  …
+```
+
+The `prd` column is the PRD's characters and its sections. In a part run it also gives the part's size, such as `212, 9 in the part`. An empty group prints its heading and `no runs`. `--json` prints the `PlansReport` encoded through its schema, with the figures the tables show.
+
+Tests:
+
+- Properties of `plansReportOf` over generated summaries:
+  - A figure's `runs` and `leftOut` sum to the group's runs, or to the runs that wrote a section for a per-section figure.
+  - A run with `costUsd: null` never changes the cost value.
+  - Raising `since` never adds a run.
+  - No dry run is in `plans`, and no other run is in `dryRuns`.
+- In a temporary repository with the scripted `Planner`, a whole plan, a dry run and a run lint refuses are run through `RunLog.folder`. `cairn stats --plans` then prints:
+  - two runs under `plans` and one under `dry runs`;
+  - each run's time, tokens and cost, with its per-section values beside the PRD's characters and sections;
+  - `1 of 2 runs (50%)` refused, with the rule that refused it.
+
+  (proves prd.planning.metrics#v1)
+
+- A run recorded with one `stacking-undone` and one `statement-reworded` entry shows 1 and 1 on its row, and the reviews line counts them. (proves prd.planning.metrics#v2)
+- Three run folders are written by hand, and one has a call without `costUsd`.
+  - The cost line says `2 runs, 1 left out (unknown cost)`.
+  - `--since` set to the second run's date lists two runs.
+  - `--json` decodes through `PlansReport`, with the figures the table printed.
+
+  (proves prd.planning.metrics#v3)
+
+- A corrupt line is skipped and counted.
+- With no `.cairn/runs/`, the command prints both headings with `no runs` and exits 0.
+- A run with no `end` entry is listed as failed.
+
 ## Lint {#spec.lint}
 
 - Implements: `prd.cli`, `prd.section-ids`, `prd.planning.diagrams`, `prd.cli.lint`
@@ -3485,6 +3665,108 @@ Tests:
 
 - Every restack event is counted exactly once, in high or low by its recorded score.
 - A conflicted restack keeps its files and score.
+
+### Stack metrics {#spec.status.stack-metrics}
+
+- Implements: `prd.outcomes.stacks`
+- Files: `packages/contract/src/events.ts`, `packages/contract/src/js.ts`, `packages/contract/schema/`, `packages/core/src/stack-metrics.ts`, `packages/core/src/index.ts`, `packages/cli/src/git.ts`, `packages/cli/src/git-live.ts`, `packages/cli/src/commands/stats.ts`, `AGENTS.md`, `packages/contract/test/events.test.ts`, `packages/core/test/stack-metrics.test.ts`, `packages/cli/test/stats-stacks.test.ts`
+- Depends on: `spec.contract.attempts`, `spec.status.outcome-metrics`, `spec.status.cairn-stats`, `spec.planning.stack-diagram`, `spec.sessions.notes.labels`, `spec.orchestrator-adapter.attempts-and-verification`
+
+The task metrics say what a task cost. These say how the stacks went: how big they are, how long a task took to reach a pull request and then to land, whether its first push passed, and what review found.
+
+Events. A pull request event joins the `Event` union:
+
+```ts
+PullRequestEvent = {
+  kind: "pr"
+  v?: 1
+  ts: string // opened: when the pull request opened. checked: when the check run concluded
+  taskId: TaskId
+  action: "opened" | "checked"
+  number?: number
+  sha?: Sha // on checked: the first commit pushed to the pull request
+  conclusion?: "passed" | "failed" // on checked
+}
+```
+
+- The orchestrator writes `opened` when `gt submit` opens the task's pull request. It writes `checked` once, when the first check run on the first commit pushed to it concludes.
+- Derivation ignores both, as it ignores usage and conflict events.
+- `parseEvent` and `appendEvent` accept them. The JSON Schema files are generated again, and `AGENTS.md` lists the two lines.
+
+Assumes: `prd.v2-multiplayer-on-cloudflare.code-and-sessions` connects a code host that could give the same two facts; not planned yet. Until then the events are the only source. `pullRequestsOf(events)` returns each task's `{ openedAt, firstCheck }` with `null` for a fact no event gives, so a second source can fill the same shape later.
+
+Landing time. A task's `landedAt` is its `landed` event's `ts`. Git alone can land a task, so when there is no such event it is the committer date of the first commit on `baseBranch` that is one of the task's commits or carries its `Cairn-Task` trailer. `Git.log` reads that date with `%cI`. With neither, it is unknown.
+
+`stackMetricsOf(tasks, stacks, groupBy)` in `stack-metrics.ts` is pure. Each task comes with:
+
+- its stack, from `stacksOf`;
+- its category and the model, reasoning and harness of its first attempt, as in `metricsOf`;
+- its first `running` time, its pull request facts and its `landedAt`;
+- its hours held at a gate, from `blocked_on_human` to the human `done`;
+- its review notes with their labels.
+
+One task is one pull request, since `gt submit --stack` opens one per task.
+
+```ts
+Measured = { value: number | null; of: number; leftOut: number } // of: the tasks or pull requests counted
+
+StackMetrics = {
+  stacks: number // the stacks the tasks sit in
+  pullRequests: number // tasks with a known opening
+  hoursToPullRequest: Measured // median, from the first running event to the opening
+  hoursToLand: Measured // median, from the opening to landed, less the gate hold in between
+  gateHours: Measured // median gate hold between the opening and landed, shown apart
+  firstPushPassRate: Measured // the share of checked pull requests whose first check passed
+  findingsPerPullRequest: Measured // review notes over pull requests
+  labelledFindingsPerPullRequest: Measured // those labelled breaks_spec or bug; null when no note has a label
+}
+
+StackReport = {
+  plan: { stacks: number; tasks: number; tasksPerStack: { mean: number; median: number; largest: number } }
+  perStack: Array<{ stack: number; area: string | null; tasks: number; metrics: StackMetrics }>
+  groups: Array<{ category: string; model: string; reasoning: Reasoning; harness: string; metrics: StackMetrics }>
+}
+```
+
+- Stacks per plan is `plan.stacks`: a repo holds one plan.
+- Tasks per stack and stacks per plan say nothing about one model, so they are reported for the plan and for each stack. A group row gives the number of stacks its tasks sit in. That is my choice.
+- Unknown facts are never assumed:
+  - A task that is `done` or `landed` with no known opening is left out of `hoursToPullRequest` and counted in its `leftOut`. A task that has not finished and has no pull request yet is neither counted nor left out.
+  - A landed task with no opening, or with no `landedAt`, is left out of `hoursToLand` and `gateHours`.
+  - An opened pull request with no `checked` fact is left out of `firstPushPassRate`.
+- Review findings are the task's notes of kind `review`, resolved ones included.
+
+`cairn stats` prints three things beside the task metrics:
+
+- One `stacks` line before the category tables: `141 stacks in the plan · 266 tasks · 1.9 tasks per stack (median 1, largest 18)`.
+- Under each category's task table, a second table with the same rows and these columns: `stacks`, `PRs`, `to PR`, `to land`, `at a gate`, `first push`, `findings per PR`. Each cell shows what is behind it, such as `1.2h (9 PRs, 1 left out)` or `83% (5 of 6 PRs)`.
+- A table with one row per stack, labelled `Stack N · area`, with the same columns and its task count.
+
+`--category` and `--since` narrow the tasks as they do for the task metrics. `--json` gains `stacks`, the `StackReport`.
+
+Tests:
+
+- An old `events.jsonl` line still decodes, and both `pr` actions round-trip.
+- A `checked` line with a conclusion outside the two is refused.
+- Derivation over events with `pr` lines gives the statuses it gives without them.
+- Properties of `stackMetricsOf` over generated tasks:
+  - Every `Measured` has `of + leftOut` at most the tasks given.
+  - A task with an unknown opening never changes `hoursToPullRequest.value`.
+  - `hoursToLand` plus `gateHours` for a single task equals its hours from opening to landed.
+  - `firstPushPassRate` lies in `[0, 1]`.
+  - The per-stack task counts sum to `plan.tasks`.
+- A temporary `.cairn/` holds a manifest of two stacks whose tasks ran, opened pull requests, were checked, were held at a gate and landed, with review notes in `cairn.db`. `cairn stats` prints, beside the task tables:
+  - the tasks per stack and the stacks in the plan;
+  - time to pull request;
+  - time to land with the gate hold in its own column;
+  - the first-push pass rate;
+  - review findings per pull request, all and labelled.
+
+  Each shows its number of stacks and pull requests. (proves prd.outcomes.stacks#v1)
+
+- The same fixture with one finished task that has no `opened` event leaves that task out of `to PR` and prints `1 left out` in that cell. Its other cells are unchanged. (proves prd.outcomes.stacks#v2)
+- A task landed by git alone takes its landing time from the commit on the base branch.
+- `--json` decodes through `StackReport`.
 
 ## Sessions {#spec.sessions}
 
@@ -7159,6 +7441,218 @@ Proves prd.launch.acceptance#v2.
 `isolation.test.ts` is a property test. For every route in the router's list, a user of another workspace asking for a generated document or thread gets a response identical to the one for an unknown ID. Their socket upgrade is refused.
 
 prd.launch.acceptance#v3 is proved in three ways: the restore test in `spec.hosted-launch.self-hosting`, the restore drill, and an operator who has never deployed Cairn following the self-host guide in their own Cloudflare account. That operator run is recorded in `checklist.md` before release.
+
+### Service metrics {#spec.hosted-launch.service-metrics}
+
+- Implements: `prd.launch.metrics`
+- Depends on: `spec.hosted-launch.worker-and-storage`, `spec.hosted-launch.room`, `spec.hosted-launch.entitlements`
+
+The hosted Worker and each room count what they already handle, in the deployment's own D1. There are three parts:
+
+1. Recording: one table of metric rows, written after the response without ever failing the request.
+2. The operator's report, by week and by plan.
+3. A workspace's own capacity figures, for its owners only.
+
+A metric row holds IDs, names from a closed list and numbers. It has no column that could hold a title, text, a name, an email address or an IP address. The IDs are the deployment's own random ones (`UserId`, `AgentId`, `WorkspaceId`, `DocumentId`), which mean nothing outside it.
+
+Nothing here makes an outbound request. A self-hosted deployment records the same rows in the operator's account, and no code path sends them to Cairn's managed service. The only CLI change is `cairn admin metrics`, which reads from the origin the operator names. The local planning figures stay on the machine (see `spec.planning.plan-metrics`).
+
+#### Recording metrics {#spec.hosted-launch.service-metrics.recording-metrics}
+
+- Implements: `prd.launch.metrics`
+- Files: `packages/contract/src/hosted/metrics.ts`, `packages/contract/src/hosted/index.ts`, `apps/hosted/src/metrics/metrics.ts`, `apps/hosted/src/metrics/week.ts`, `apps/hosted/src/metrics/at-limit.ts`, `apps/hosted/src/d1/migrations/`, `apps/hosted/src/auth.ts`, `apps/hosted/src/http/documents.ts`, `apps/hosted/src/http/revisions.ts`, `apps/hosted/src/http/discussion.ts`, `apps/hosted/src/http/plan.ts`, `apps/hosted/src/http/progress.ts`, `apps/hosted/src/room/sockets.ts`, `apps/hosted/src/worker.ts`, `apps/hosted/src/render/page.ts`, `apps/hosted/test/metrics-recording.test.ts`, `apps/hosted/test/no-trackers.test.ts`
+- Depends on: `spec.hosted-launch.worker-and-storage`, `spec.hosted-launch.accounts-and-workspaces`, `spec.hosted-launch.document-directory`, `spec.hosted-launch.revisions`, `spec.hosted-launch.discussion`, `spec.hosted-launch.plan-source`, `spec.hosted-launch.agent-credentials-and-gate-approvals`, `spec.hosted-launch.room`, `spec.hosted-launch.entitlements`, `spec.hosted-launch.billing`, `spec.refactors.carrying-context`
+
+The contract's `metrics.ts` declares what can be recorded:
+
+```ts
+MetricName =
+  | "signup" | "first-prd" | "first-plan"
+  | "active" | "prd-created" | "revision" | "restore" | "thread" | "reply"
+  | "room-session" | "room-peak" | "room-participant"
+  | "at-limit"
+MetricLabel = "github" | "google" | "email" | "person" | "agent" | Dimension
+
+Metric = {
+  name: MetricName
+  in: { workspace: WorkspaceId } | { document: DocumentId } // the insert finds a document's workspace
+  actor?: UserId | AgentId
+  label?: MetricLabel
+  value?: number // seconds or a number; 1 when left out
+  once?: "ever" | "week" // record at most once for this name, actor and place, ever or in the week
+}
+```
+
+A new D1 migration adds:
+
+```sql
+create table metric_events (
+  id integer primary key,
+  week text not null,          -- the Monday of the UTC week, "2026-11-23"
+  workspace_id text not null,
+  plan text not null,          -- the workspace's plan slug when the row was written
+  name text not null,
+  actor text,
+  subject text,                -- a DocumentId
+  label text,
+  value real not null default 1,
+  once text unique             -- a key built from IDs alone; null for a plain count
+);
+create index metric_events_week on metric_events (week, plan, name);
+```
+
+- `weekOf(now)` in `week.ts` is pure. A row carries no time finer than its week. A duration is computed when the row is written and stored as seconds.
+- The insert is one statement. It reads the workspace from `documents` when the metric names a document, and the plan from `subscriptions`. The plan defaults to `free`, or to `self-hosted` with billing off. A row with `once` is written with `insert or ignore`, so no read comes first.
+
+`Metrics` is a service in `apps/hosted/src/metrics/metrics.ts` with one operation, `record(metric)`. It returns at once. The insert runs in a fiber handed to the runtime's `waitUntil`, in the Worker and in the room alike, with the services captured where the layer was built and `Scope` left out (see `spec.refactors.carrying-context`). Every failure and defect of that fiber is caught and dropped, so the metric is lost and the request is unaffected. A handler calls `record` only after its own write has succeeded.
+
+| Metric             | Recorded when                                                                                                                    | Actor                       | Label                                                                       | Value                               | Once                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------- | ----------------------------------- | --------------------------------- |
+| `signup`           | The sign-up hook has made the personal workspace                                                                                 | The user                    | The way in: the provider of the sign-in that created the user, else `email` | 1                                   | ever                              |
+| `first-prd`        | A document create succeeds                                                                                                       | The creator                 |                                                                             | Seconds since the user was created  | ever                              |
+| `first-plan`       | A plan upload is accepted                                                                                                        | The document's `created_by` |                                                                             | Seconds since that user was created | ever                              |
+| `active`           | A person's write is accepted: a create, save, restore, rename, thread, reply, resolve, visibility change, invitation or approval | The user                    |                                                                             | 1                                   | week                              |
+| `prd-created`      | A document create succeeds                                                                                                       |                             |                                                                             | 1                                   |                                   |
+| `revision`         | A save or a restore makes a new revision                                                                                         |                             |                                                                             | 1                                   |                                   |
+| `restore`          | A restore makes a new revision                                                                                                   |                             |                                                                             | 1                                   |                                   |
+| `thread`, `reply`  | A thread or a reply is stored                                                                                                    |                             |                                                                             | 1                                   |                                   |
+| `room-session`     | A signed-in socket closes                                                                                                        |                             |                                                                             | Seconds since it was accepted       |                                   |
+| `room-peak`        | A room's signed-in sockets pass its peak for the week                                                                            |                             |                                                                             | The number of open sockets          |                                   |
+| `room-participant` | A person's socket is accepted, or an agent's events are accepted                                                                 | The user or agent           | `person` or `agent`                                                         | 1                                   | week, per document                |
+| `at-limit`         | The daily check below                                                                                                            |                             | The dimension                                                               | 1                                   | week, per workspace and dimension |
+
+- `first-plan` counts the account that created the PRD, whoever uploads the plan. The PRD says "one of its PRDs", and I read that as the PRDs the account created.
+- A socket's accept time is in its attachment, so a session's length survives hibernation. The room keeps `{ week, peak }` in its own storage.
+- Anonymous sockets are not participants, since they take no part in presence, so they are not counted. That is my choice.
+- `atLimitCheck` in `at-limit.ts` runs from the existing cron trigger on the tick at 00:00 UTC. For each plan it runs one `insert or ignore … select` over `usage` and `subscriptions`, which writes a row for every workspace whose usage is at or above an allowance, for each such dimension. A missed day is covered by the next one, because the rows are unique per week.
+
+The browser. Every HTML response carries `Content-Security-Policy: script-src 'self'; connect-src 'self'`. The hosted viewer build loads no script from another origin and none is added here. The `og:image` is a meta tag and the page does not fetch it.
+
+Tests, in the Worker test pool:
+
+- After three sign-ups (stubbed GitHub, stubbed Google and a magic link), a first PRD, two saves, a thread, a reply and a restore, the table holds:
+  - one `signup` row per way in;
+  - one `first-prd` row whose value is the seconds between the test clock's sign-up and create;
+  - one `active` row per person and workspace for the week;
+  - the counts of the other rows. (proves prd.launch.metrics#v1)
+- A second PRD by the same person adds no `first-prd` row, and a second write in the week adds no `active` row.
+- Two people's sockets open at once in a room, and one agent's events arrive. Closing both sockets gives two `room-session` rows, a `room-peak` of 2 and three `room-participant` rows, two `person` and one `agent`.
+- A workspace at its PRD limit gets one `at-limit` row with the label `prds` from the daily check, and running the check again in the same week adds none.
+- With the `metric_events` table dropped, a document create still returns `201` and the document exists.
+- `record` returns before its insert runs, shown with a D1 stub that stalls.
+- The seed uses known titles, PRD text, comment text, display names and email addresses, and a fixed `CF-Connecting-IP`. After the flow of `spec.hosted-launch.launch-acceptance`, no column of any `metric_events` row contains any of them, and every `actor`, `subject` and `workspace_id` matches an ID schema. (proves prd.launch.metrics#v3)
+- `no-trackers.test.ts` requests the sign-in page, a workspace page, a public PRD page and the "Not available" page. Each carries the header above, every `script` element has a same-origin `src`, and the built hosted bundle contains no `http` URL to another host in a script or fetch position. (proves prd.launch.metrics#v3)
+- With `CAIRN_BILLING` off, the same flow records rows with plan `self-hosted`, and a recording `fetch` stub sees no outbound request.
+
+#### Operator report {#spec.hosted-launch.service-metrics.operator-report}
+
+- Implements: `prd.launch.metrics`
+- Files: `packages/contract/src/hosted/metrics.ts`, `apps/hosted/src/metrics/report.ts`, `apps/hosted/src/http/admin.ts`, `packages/cli/src/commands/admin.ts`, `apps/docs/pages/12-self-hosting.md`, `apps/hosted/test/metrics-report.test.ts`, `packages/cli/test/admin-metrics.test.ts`
+- Depends on: `spec.hosted-launch.service-metrics.recording-metrics`, `spec.hosted-launch.self-hosting`
+
+The operator reads the whole deployment's metrics with the operator token, as they take a backup. The PRD does not say where the operator reads them. I chose a route and a CLI command, because the operator is known only by `OPERATOR_TOKEN` and has no screen.
+
+`GET /api/admin/metrics?weeks=<n>` takes `Authorization: Bearer <OPERATOR_TOKEN>` and returns a `MetricsReport`. `weeks` defaults to 12. A wrong or missing token gets `404`, as on the other admin routes.
+
+```ts
+MetricsReport = {
+  weeks: Array<WeekMetrics> // newest week first, then plan
+  capacity: Array<{ plan: Slug; workspaces: number; atLimit: Record<Dimension, number>; atAnyLimit: number }> // as usage stands now
+}
+
+WeekMetrics = {
+  week: string
+  plan: Slug
+  signups: { github: number; google: number; email: number }
+  secondsToFirstPrd: { median: number | null; accounts: number }
+  secondsToFirstPlan: { median: number | null; accounts: number }
+  activeWorkspaces: number
+  activeMembers: number
+  prdsCreated: number
+  revisionsPerPrd: number | null // revisions over the PRDs revised that week
+  threads: number
+  replies: number
+  restores: number
+  roomSessionSeconds: { median: number | null; sessions: number }
+  peakParticipants: number | null // the highest room-peak of the week
+  peopleToAgents: number | null // people over agents among room participants; null with no agent
+  workspacesAtLimit: number
+}
+```
+
+- `weekMetricsOf(counts, durations)` in `report.ts` is pure. It takes two inputs:
+  - `counts`: the grouped rows of one query, `select week, plan, name, label, count(*), count(distinct workspace_id), count(distinct actor), count(distinct subject), max(value) … group by week, plan, name, label`.
+  - `durations`: the values of the three duration metrics for those weeks.
+- A week and plan with no row is left out. A median over no value is `null`, never 0.
+- `capacity` is read from `usage` and the entitlements as they stand. It gives numbers per plan and names no workspace.
+
+`cairn admin metrics --origin <url> [--weeks <n>] [--json]` calls the route with `CAIRN_OPERATOR_TOKEN`. It prints one block per week, with one line per plan:
+
+```text
+week of 2026-11-23
+  free  sign-ups 14 (github 6, google 5, email 3) · first PRD median 4m 10s (11 accounts) · first plan median 2d 3h (2 accounts)
+        active 9 workspaces, 12 members · 13 PRDs · 2.4 revisions per PRD · 7 threads, 11 replies · 1 restore
+        rooms median 6m 30s (41 sessions) · peak 4 · 5.0 people per agent · 2 workspaces at a limit
+```
+
+`--json` prints the `MetricsReport`. The self-hosting page gains a short section on the command and on what a row holds.
+
+Tests:
+
+- Properties of `weekMetricsOf` over generated rows:
+  - Each number is non-negative.
+  - `activeMembers` never exceeds the `active` rows of its week and plan.
+  - A week with no agent has `peopleToAgents: null`.
+  - Rows of one week never change another week's figures.
+- In the test pool, after the recording flow above and a daily check, the route returns, for the current week and plan `free`:
+  - sign-ups of 1 for each way in;
+  - `secondsToFirstPrd` with its account count;
+  - the active workspaces and members;
+  - `workspacesAtLimit: 1`.
+
+  `cairn admin metrics` against that Worker prints those figures under the week's heading on the plan's line. (proves prd.launch.metrics#v1)
+
+- No byte of the report's JSON contains a seeded title, text, name, email address or IP address, and it names no workspace, user or document. (proves prd.launch.metrics#v3)
+- The route gives `404` without the token, with a wrong token, with a signed-in owner's session and with an agent's token.
+
+#### Workspace capacity {#spec.hosted-launch.service-metrics.workspace-capacity}
+
+- Implements: `prd.launch.metrics`
+- Files: `packages/contract/src/hosted/entitlements.ts`, `apps/hosted/src/http/entitlements.ts`, `apps/hosted/src/http/capacity.ts`, `apps/viewer/src/hosted/api.ts`, `apps/viewer/src/hosted/view/billingView.ts`, `apps/viewer/src/hosted/view/documentListView.ts`, `apps/viewer/src/hosted/view/membersView.ts`, `apps/hosted/test/capacity.test.ts`, `apps/viewer/test/hosted/capacity.scene.test.ts`
+- Depends on: `spec.hosted-launch.entitlements`, `spec.hosted-launch.billing`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.workspace-settings`
+
+`GET /api/workspaces/:id/capacity` is allowed by `workspace.billing`, so an owner of that workspace reads it. It returns:
+
+```ts
+Capacity = {
+  plan: Slug
+  members: { used: number; allowed: number | null } // member seats
+  publicPrds: { used: number; allowed: number | null }
+  privatePrds: { used: number; allowed: number | null }
+  prds: { used: number; allowed: number | null }
+  atLimit: Array<Dimension>
+}
+```
+
+It reads `usage` and the workspace's entitlements, and nothing from `metric_events`. Anyone who is not an owner of that workspace gets the `404` an unknown ID gets. That covers a member, an admin, a guest, an agent and the owner of another workspace.
+
+This changes one thing in `spec.hosted-launch.entitlements`, because that route gives the same counts to every member:
+
+- `Entitlements.usage` becomes `Record<Dimension, number> | null`. `GET /api/workspaces/:id/entitlements` sends `null` to a caller who is not an owner.
+- `Entitlements` gains `atLimit: Array<Dimension>`, the dimensions whose usage is at or above their allowance, for every member. The screens still explain a limit before the action.
+- For a member who is not an owner, the note on "New PRD", "Import markdown" and "Invite" reads `This workspace is at its limit of 3 PRDs on Free.`. For an owner it keeps the count, `3 of 3 PRDs`.
+- A plan's limits are facts about the plan, so every member still gets them.
+
+`billingView` shows the capacity block first. It has one row each for member seats, public PRDs and private PRDs, as `used of allowed`, or `used, no limit` when the allowance is `null`, and a row at its limit is marked. With billing off the screen shows this block alone. The settings of a member who is not an owner show no billing entry, and the page's address shows "Not available" to them.
+
+Tests:
+
+- In the test pool, a workspace has two members, one public PRD and two private PRDs on the fixture's free plan.
+  - The owner's `capacity` is `members 2 of 3`, `publicPrds 1` with no limit and `privatePrds 2 of 3`.
+  - A member who is not an owner, an admin and the owner of another workspace each get a `404` identical to an unknown workspace's.
+  - The member's `entitlements` has `usage: null`. (proves prd.launch.metrics#v2)
+- A Scene test with a stub API shows the owner's billing settings with the three rows beside their limits. A member's settings show no billing entry, and their "New PRD" note at the limit names the limit without a count. (proves prd.launch.metrics#v2)
+- Property: `atLimit` holds a dimension exactly when its `used` is at or above a non-null `allowed`.
 
 ## Refactors {#spec.refactors}
 
