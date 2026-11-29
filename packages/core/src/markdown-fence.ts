@@ -1,4 +1,4 @@
-import { Option, Schema, String } from "effect";
+import { Array, Option, Schema, String } from "effect";
 
 /** Where a scan is: outside every fence, or inside the one `delimiter` opened. */
 export const FenceState = Schema.Union([
@@ -39,3 +39,28 @@ export const stepFence = (
         : { kind: "code", delimiter };
     },
   });
+
+/** A scan with the line that opened the fence it is inside, if it is inside one. */
+interface Scan {
+  readonly opened: Option.Option<number>;
+  readonly state: FenceState;
+}
+
+/**
+ * The 0-based index of the line that opened the fence a scan of `lines` ends inside, or nothing
+ * when every fence closes. There is at most one: an open fence consumes every line after it.
+ */
+export const unclosedFenceOf = (lines: ReadonlyArray<string>): Option.Option<number> =>
+  Array.reduce(
+    lines,
+    { opened: Option.none(), state: outsideFence },
+    ({ opened, state }: Scan, line, index): Scan => {
+      const next = stepFence(state, line, index);
+      return {
+        opened: FenceState.guards.outside(next)
+          ? Option.none()
+          : Option.orElse(opened, () => Option.some(index)),
+        state: next,
+      };
+    },
+  ).opened;
