@@ -121,6 +121,28 @@ export class LimitReached extends Schema.Error<LimitReached, { readonly brand: u
   override readonly [ErrorReporter.ignore] = true;
 }
 
+/**
+ * A request decided under a document's `access_epoch` that its room has moved past: access changed
+ * after the Worker decided. The Worker decides again once on fresh facts. A `409` reaches the client
+ * only when the second decision is stale too, and the client tries again later.
+ */
+export class StaleAuthorization
+  extends Schema.Error<StaleAuthorization, { readonly brand: unique symbol }>("StaleAuthorization")(
+    {
+      code: Schema.tag("stale-authorization"),
+      message: Schema.String,
+    },
+    { httpApiStatus: 409 },
+  )
+  implements HttpServerRespondable.Respondable
+{
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(StaleAuthorization)(this, { status: 409 });
+  }
+
+  override readonly [ErrorReporter.ignore] = true;
+}
+
 /** Every refusal the hosted API gives, by its `code`. */
 export const HostedError = Schema.Union([
   NotFound,
@@ -131,5 +153,6 @@ export const HostedError = Schema.Union([
   StaleRevision,
   StaleComment,
   LimitReached,
+  StaleAuthorization,
 ]);
 export type HostedError = typeof HostedError.Type;

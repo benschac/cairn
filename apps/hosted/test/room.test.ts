@@ -1,11 +1,11 @@
 import { Event, PrdSectionId } from "@prddd/contract";
 import {
-  AgentId,
   DocumentId,
   EventId,
   Me,
   NotFound,
   InvalidInput,
+  StaleAuthorization,
   RoomMessage,
   RoomSnapshot,
   newId,
@@ -27,6 +27,7 @@ import {
   Deferred,
   Effect,
   Layer,
+  MutableRef,
   Option,
   Order,
   Queue,
@@ -44,8 +45,8 @@ import { ReportedFailures } from "../src/http/reported-failures.ts";
 import { Routes } from "../src/http/routes.ts";
 import { Mailer, type Mail } from "../src/mailer.ts";
 import type { PrdRoom, RoomServices } from "../src/room/room.ts";
-import { StaleAuthorization, withRoom, type RoomEvent } from "../src/room/rpc.ts";
-import { SocketAttachmentJson, Sockets, socketNameOf } from "../src/room/sockets.ts";
+import { withRoom, type RoomEvent } from "../src/room/rpc.ts";
+import { SocketAttachmentJson, Sockets } from "../src/room/sockets.ts";
 import { RoomState } from "../src/room/store.ts";
 import { Counter, MIN_EPOCH, RoomWrites } from "../src/room/writes.ts";
 
@@ -73,6 +74,40 @@ const web = HttpRouter.toWebHandler(
     Layer.provide(ReportedFailures),
   ),
 );
+
+/**
+ * The Worker's routes, with `fetchRoom` in front of each room's `fetch`: a test can act between
+ * the Worker's decision and the room's answer.
+ */
+const webWith = (
+  fetchRoom: (stub: Fetcher, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+) => {
+  const rooms = new Proxy(env.ROOMS, {
+    get: (target, key) =>
+      key === "getByName"
+        ? (name: string) =>
+            new Proxy(target.getByName(name), {
+              get: (stub, member) =>
+                member === "fetch"
+                  ? (input: RequestInfo | URL, init?: RequestInit) => fetchRoom(stub, input, init)
+                  : Reflect.get(stub, member),
+            })
+        : Reflect.get(target, key),
+  });
+  const routed = HostedEnv.layer(Struct.assign(env, { ROOMS: rooms }));
+  return HttpRouter.toWebHandler(
+    Routes.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          routed,
+          AccountSettings.layer.pipe(Layer.provide(routed)),
+          Mailer.test(outbox),
+        ),
+      ),
+      Layer.provide(ReportedFailures),
+    ),
+  );
+};
 
 const migrate = Effect.promise(() => applyD1Migrations(env.DB, env.MIGRATIONS));
 
@@ -437,29 +472,59 @@ it.effect("a long name is cut where a socket keeps it, and a long section is not
   }),
 );
 
-it.effect.prop(
-  "a socket's attachment at its bounds fits the 2,048 bytes a hibernatable socket holds",
-  [Schema.String],
-  ([name]) =>
-    Effect.gen(function* () {
-      const cut = socketNameOf(String.repeat(200)(`😀${name}`));
-      const encoded = yield* Schema.encodeEffect(SocketAttachmentJson)({
-        access: "manage",
-        author: {
-          name: cut,
-          principal: {
-            agentId: AgentId.make("agt_aaaaaaaaaaaa"),
-            for: UserId.make(String.repeat(64)("u")),
-            kind: "agent",
-          },
-        },
-        expiresAt: DateTime.makeUnsafe(at),
-        publicOnly: false,
-        section: PrdSectionId.make(`prd.${String.repeat(252)("a")}`),
-      });
-      expect(new TextEncoder().encode(encoded).byteLength).toBeLessThanOrEqual(2048);
-      expect(String.startsWith(cut)(String.repeat(200)(`😀${name}`))).toBe(true);
-    }),
+it.effect("a worst-case name and section fit what a hibernatable socket holds", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    // Past 16,384 bytes unless the name is cut: control characters are six units each in JSON,
+    // quotes two, and a character past Latin-1 makes the stored string two bytes a unit.
+    const name = `東${String.repeat(119)("\x01")}${String.repeat(20_000)('"')}`;
+    yield* Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql`update "user" set name = ${name} where id = ${owner.userId}`,
+    ).pipe(Effect.provide(bindings));
+    const reader = yield* connect(document, owner.cookie);
+    yield* nextOf(reader, "reading");
+    const longest = PrdSectionId.make(`prd.${String.repeat(252)("a")}`);
+    yield* sendReading(reader, longest);
+    const read = yield* nextOf(reader, "reading");
+    expect(read.participants).toEqual([
+      { name: `東${String.repeat(119)("\x01")}`, section: longest },
+    ]);
+  }),
+);
+
+it.effect("a socket the room refuses once as stale is decided again on fresh facts", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    const floor = yield* Schema.encodeEffect(Counter)(1);
+    yield* inRoom(
+      document,
+      RoomState.use((state) => state.set(MIN_EPOCH, floor)),
+    );
+    const attempts = MutableRef.make(0);
+    // The first request reaches the room decided under epoch 0, after the epoch moved to 1.
+    const racing = webWith((stub, input, init) => {
+      MutableRef.increment(attempts);
+      return MutableRef.get(attempts) === 1
+        ? env.DB.prepare("update documents set access_epoch = 1 where id = ?")
+            .bind(document)
+            .run()
+            .then(() => stub.fetch(input, init))
+        : stub.fetch(input, init);
+    });
+    const response = yield* Effect.promise(() =>
+      racing.handler(
+        new Request(`${origin}/api/documents/${document}/live`, {
+          headers: { cookie: owner.cookie, upgrade: "websocket" },
+        }),
+      ),
+    );
+    expect([response.status, MutableRef.get(attempts)]).toEqual([101, 2]);
+  }),
 );
 
 it.effect("a socket whose session has ended is closed with 4401 at the next broadcast", () =>

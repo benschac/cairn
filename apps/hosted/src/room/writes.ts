@@ -1,8 +1,7 @@
-import type { RoomMessage } from "@prddd/contract/hosted";
+import { StaleAuthorization, type RoomMessage } from "@prddd/contract/hosted";
 import { Context, DateTime, Effect, Layer, Option, Schema, Semaphore } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { StaleAuthorization } from "./rpc.ts";
 import { Sockets } from "./sockets.ts";
 import { RoomState, type RoomStateError } from "./store.ts";
 

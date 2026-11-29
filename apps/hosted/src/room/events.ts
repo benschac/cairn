@@ -1,9 +1,9 @@
 import { EventJson, TaskId } from "@prddd/contract";
-import { EventId, type RoomMessage } from "@prddd/contract/hosted";
+import { EventId, type RoomMessage, type StaleAuthorization } from "@prddd/contract/hosted";
 import { Array, Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import type { RoomEvent, StaleAuthorization } from "./rpc.ts";
+import type { RoomEvent } from "./rpc.ts";
 import type { RoomStateError } from "./store.ts";
 import { RoomWrites } from "./writes.ts";
 
