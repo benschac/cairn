@@ -7915,6 +7915,12 @@
           "kind": "example",
           "text": "A lint test finds `bad-ordering` on an ordering after a gated task.",
           "proves": []
+        },
+        {
+          "id": "spec.planning.conflict-ordering#t7",
+          "kind": "example",
+          "text": "With `conflicts.hotspot` open tasks sharing one file and no judge configured, `prd plan` prints the hotspot with its reason, and neither `prd plan` nor `prd judge --fresh` sends a `separable` request or writes a `file` judgment.",
+          "proves": ["prd.conflicts.planning#v1"]
         }
       ],
       "decisions": [
@@ -7950,9 +7956,9 @@
         }
       ],
       "writtenFrom": {
-        "body": "a10a85d8ad0a5365bf964ad8b05b013f7513a76ca06c536de06818ff7ef3bbec",
+        "body": "bb82cd0cfbb46dfb4ffff0ddc05aecc52a434318fb6d3a3f3ebf19cd2c890d03",
         "prd": {
-          "prd.conflicts.planning": "b13572aa182e525d0cab34d3eb49a51f5714bd9c98526f84beeae4dca401efd7"
+          "prd.conflicts.planning": "7631722b0fe26eb006f78531764790f8deea1082ebfccf544782add0338774f5"
         },
         "spec": {
           "spec.planning.conflict-scores": "e56017044ed1e2c5c3c13e5bd93a673260a99ea1e307fd78ce4ac1b8b2613440",

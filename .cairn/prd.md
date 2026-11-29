@@ -600,6 +600,10 @@ Every pair of tasks that can run at the same time gets a conflict score.
 - A task already in the manifest is never moved (see planning again). For those, prddd recommends the change, such as putting one stack on another or starting one task before another, and a person applies it.
 - The plan flags a file that many parallel tasks share: the better fix may be to split the file, not to reorder the work.
 
+Done when:
+
+- Draft: With no judge configured, `prd plan` on three parallel tasks that all change `src/store.ts` prints that file under `hotspots`, with `reorder the work` or `split the file` and the reason. {#prd.conflicts.planning#v1}
+
 ### While running {#prd.conflicts.running}
 
 The orchestrator keeps the scores current from events, commits and presence, and acts on them.

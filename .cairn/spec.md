@@ -2624,7 +2624,7 @@ Tests:
 - `undo` restores the stack as it was without the ordering.
 - A lint test finds `bad-ordering` on an ordering after a gated task.
 - Properties of `separableOf`: a file with one declaration or a funnel never splits; adding a `uses` edge never turns "reorder the work" into "split the file"; a file that could not be read is always reported alone.
-- `prd judge --fresh`, with `conflicts.hotspot` open tasks sharing one file, sends no `separable` request and writes no `file` judgment; `prd plan` on the same tasks prints the hotspot and sends none either.
+- `prd judge --fresh`, with `conflicts.hotspot` open tasks sharing one file, sends no `separable` request and writes no `file` judgment; `prd plan` on the same tasks, with no judge configured, prints the hotspot with its reason and sends none either. (proves prd.conflicts.planning#v1)
 
 ### Planning a part {#spec.planning.planning-a-part}
 
