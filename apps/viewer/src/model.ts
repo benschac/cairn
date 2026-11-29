@@ -1,8 +1,7 @@
 import {
   LinesStep,
   Link,
-  Participant,
-  ParticipantId,
+  Presence,
   PassageStep,
   PrdSectionId,
   SectionId,
@@ -16,7 +15,8 @@ import {
 import { UiSchema } from "@effect/ui";
 import { Option, Result, Schema } from "effect";
 
-import { Resize, Widths } from "./panes.ts";
+import { Clipboard } from "./clipboard.ts";
+import { Resize, StacksSizing, Widths } from "./panes.ts";
 import { SectionReader } from "./readers.ts";
 import { SearchState } from "./search.ts";
 import { Node } from "./trace.ts";
@@ -167,11 +167,31 @@ export type Reader = typeof Reader.Type;
 
 /** The presence socket: opening, open, or closed or failed; a closed socket is not reopened. */
 export const PresenceConnection = UiSchema.TaggedEnum({
-  Connected: {},
+  AwaitingRoom: {},
+  Joined: { room: Presence, readers: Schema.Array(SectionReader) },
   Connecting: {},
   Disconnected: {},
 });
 export type PresenceConnection = typeof PresenceConnection.Type;
+
+const noReaders: ReadonlyArray<SectionReader> = [];
+
+export const roomReaders = (connection: PresenceConnection) =>
+  PresenceConnection.guards.Joined(connection) ? connection.readers : noReaders;
+
+export const LinkResource = UiSchema.TaggedEnum({
+  Patch: { path: Schema.String },
+  Session: { id: Schema.String },
+});
+export type LinkResource = typeof LinkResource.Type;
+
+export const WaitingStep = Schema.Struct({ index: Schema.Int, resource: LinkResource });
+
+export const LinkNavigation = UiSchema.TaggedEnum({
+  Idle: {},
+  AwaitingTrace: { link: Link },
+  AwaitingStep: { link: Link, step: WaitingStep },
+});
 
 export const Model = Schema.Struct({
   /** The diff style the code view draws diffs in. */
@@ -180,23 +200,16 @@ export const Model = Schema.Struct({
   detail: Schema.Array(Node),
   /** The models and reasoning switch: every model chip, mark and square shows. On at first. */
   isShowingModels: Schema.Boolean,
-  /** The section whose ID was just copied; its button reads "copied" until another reader click. */
-  maybeCopied: Schema.Option(PrdSectionId),
-  /** The path of the link just copied; the button that copies it reads "copied" until the next reader click. */
-  maybeCopiedLink: Schema.Option(Schema.String),
+  clipboard: Clipboard,
   /** What the last link that opened left out, or why the address was not a link, until dismissed. */
   maybeLinkNotice: Schema.Option(Schema.String),
   /** The text selected inside a PRD or spec section's passage, when there is some. */
   maybeSelectedPassage: Schema.Option(PassageSelection),
   /** A link waiting for the first trace, or for a patch or a session its steps read. */
-  maybePendingLink: Schema.Option(Link),
+  navigation: LinkNavigation,
   maybeHovered: Schema.Option(Node),
   /** What the reader's mount last measured for its curves; none until the three panes are in the page. */
   maybeMeasuredWires: Schema.Option(Measured),
-  maybeYou: Schema.Option(ParticipantId),
-  participants: Schema.Array(Participant),
-  /** Who else is reading which section: what the PRD pane draws of the room, kept the same reference until it changes. */
-  readers: Schema.Array(SectionReader),
   /** The patches the code view has asked for, by route path. A loaded one is never fetched again. */
   patches: Schema.Record(Schema.String, PatchData),
   /** The sessions the code view has asked for, by session ID. A loaded one is never fetched again. */
@@ -223,6 +236,6 @@ export const Model = Schema.Struct({
    * Whether a person has moved the stacks pane's divider. Until they do, the pane takes the width
    * its chart was measured at.
    */
-  hasChosenStacksWidth: Schema.Boolean,
+  stacksSizing: StacksSizing,
 });
 export type Model = typeof Model.Type;

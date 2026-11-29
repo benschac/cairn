@@ -19,6 +19,15 @@ export type Widths = typeof Widths.Type;
 
 export const INITIAL_WIDTHS: Widths = { detail: 600, prd: 520, spec: 440, stacks: 480 };
 
+/** Measuring the chart sets its width until a person first uses its divider. */
+export const StacksSizing = Schema.Literals(["followChart", "userSized"]);
+export type StacksSizing = typeof StacksSizing.Type;
+
+export const dividerUsed =
+  (pane: Pane) =>
+  (sizing: StacksSizing): StacksSizing =>
+    pane === "stacks" ? "userSized" : sizing;
+
 /** A pane's least and greatest width. */
 export interface Limits {
   readonly max: number;

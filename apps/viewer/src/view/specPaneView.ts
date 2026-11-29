@@ -189,13 +189,16 @@ const cardView = (
   trace: Trace,
   reader: Reader,
   isShowingModels: boolean,
-  maybeHovered: Option.Option<Node>,
+  hovered: Node | undefined,
   results: ReadonlyArray<SearchResult>,
-  maybeActive: Option.Option<Node>,
-  maybeCopiedLink: Option.Option<string>,
+  active: Node | undefined,
+  copiedLink: string | undefined,
   selectedSection: string,
   isSelectionOverLimit: boolean,
 ) => {
+  const maybeHovered = Option.fromUndefinedOr(hovered);
+  const maybeActive = Option.fromUndefinedOr(active);
+  const maybeCopiedLink = Option.fromUndefinedOr(copiedLink);
   const tasks = tasksOf(trace, section);
   const isCompleted = Array.isReadonlyArrayNonEmpty(tasks) && Array.every(tasks, isDone);
   const maybeChain = hoverChainOf(trace, maybeHovered);
@@ -393,10 +396,10 @@ export const specPaneView = (
                     trace,
                     reader,
                     isShowingModels,
-                    maybeHovered,
+                    Option.getOrUndefined(maybeHovered),
                     results,
-                    maybeActive,
-                    maybeCopiedLink,
+                    Option.getOrUndefined(maybeActive),
+                    Option.getOrUndefined(maybeCopiedLink),
                     // A card is given the selection only when it holds it.
                     selectedSection === section.id ? selectedSection : "",
                     selectedSection === section.id && isSelectionOverLimit,

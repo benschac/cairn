@@ -8,7 +8,7 @@ import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
 import { cardsOf, isCardless, searchedSectionOf, targetsOf } from "../src/reader.ts";
-import { NO_SEARCH, queried, searchTrace, type SearchResult } from "../src/search.ts";
+import { NO_SEARCH, chosen, queried, searchTrace, type SearchResult } from "../src/search.ts";
 import { chainOf, nodeKeyOf, type Node } from "../src/trace.ts";
 import { ScrollSearchTargets } from "../src/update.ts";
 import { PressDivider } from "../src/view/dividerView.ts";
@@ -352,10 +352,16 @@ it.effect(
       });
       const header = inside(data("spec", found.node.id), attr("aria-expanded"));
       const full = data("full-spec", found.node.id);
-      // The query has results, none of them active: the card is closed.
+      // A different result is active under the same query, so this card stays closed.
+      const other = Option.getOrThrow(
+        Array.findFirst(
+          searchTrace(demoTrace, "judgment"),
+          (result) => nodeKeyOf(result.node) !== nodeKeyOf(found.node),
+        ),
+      );
       const closed = yield* viewerScene(
         UiStruct.evolve(searching, {
-          search: (search) => UiStruct.evolve(search, { maybeActive: () => Option.none() }),
+          search: (search) => chosen(search, other.node),
         }),
       );
       closed
@@ -366,8 +372,7 @@ it.effect(
         .toBeAbsent();
       const open = yield* viewerScene(
         UiStruct.evolve(searching, {
-          search: (search) =>
-            UiStruct.evolve(search, { maybeActive: () => Option.some(found.node) }),
+          search: (search) => chosen(search, found.node),
         }),
       );
       open

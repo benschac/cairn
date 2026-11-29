@@ -1,10 +1,16 @@
 import { PrdSectionId, type Trace } from "@cairn/contract";
 import type { Html } from "@effect/ui/html";
-import { Array, Option, Record, Schema, String } from "effect";
+import { Array, Option, Record, Schema } from "effect";
 
 import { SEARCH_INPUT_ID } from "../command.ts";
 import { Message } from "../message.ts";
-import { snippetOf, type FieldKind, type SearchResult, type SearchState } from "../search.ts";
+import {
+  activeNodeOf,
+  SearchState,
+  snippetOf,
+  type FieldKind,
+  type SearchResult,
+} from "../search.ts";
 import { Node, nodeKeyOf, nodeTitleOf } from "../trace.ts";
 import { tagView, type TagKind } from "../ui/marks.ts";
 import { markedView } from "./nodeView.ts";
@@ -89,14 +95,12 @@ const resultView = (h: Html.H<Message>, trace: Trace, result: SearchResult, isAc
   );
 };
 
-const isActiveResult = (search: SearchState, result: SearchResult): boolean =>
-  Option.exists(search.maybeActive, (active) => nodeKeyOf(active) === nodeKeyOf(result.node));
-
 /** The count of results, or that there are none; nothing while the query is blank. */
 const statusText = (search: SearchState): string =>
-  Array.match(search.results, {
-    onEmpty: () => (String.isEmpty(String.trim(search.query)) ? "" : "No results."),
-    onNonEmpty: (results) =>
+  SearchState.match(search, {
+    Blank: () => "",
+    NoMatches: () => "No results.",
+    Matches: ({ results }) =>
       Array.length(results) === 1 ? "1 result." : `${Array.length(results)} results.`,
   });
 
@@ -106,7 +110,7 @@ const statusText = (search: SearchState): string =>
  * keeps a handled key from the page.
  */
 export const searchView = (h: Html.H<Message>, trace: Trace, search: SearchState) => {
-  const hasResults = Array.isReadonlyArrayNonEmpty(search.results);
+  const hasResults = SearchState.guards.Matches(search);
   return h.div
     .class("search-box")
     .attr("data-search", "")
@@ -123,7 +127,7 @@ export const searchView = (h: Html.H<Message>, trace: Trace, search: SearchState
         .attr("aria-controls", hasResults ? SEARCH_LISTBOX_ID : undefined)
         .attr(
           "aria-activedescendant",
-          Option.getOrUndefined(Option.map(search.maybeActive, optionIdOf)),
+          Option.getOrUndefined(Option.map(activeNodeOf(search), optionIdOf)),
         )
         .value(search.query)
         .on("input", ({ value }) => Message.ChangedSearchQuery({ query: value }))
@@ -138,8 +142,8 @@ export const searchView = (h: Html.H<Message>, trace: Trace, search: SearchState
           .attr("aria-label", "Search results")
           .class("search-list")
           .children(
-            Array.map(search.results, (result) =>
-              resultView(h, trace, result, isActiveResult(search, result)),
+            Array.map(search.results, (result, index) =>
+              resultView(h, trace, result, index === search.activeIndex),
             ),
           ),
     );

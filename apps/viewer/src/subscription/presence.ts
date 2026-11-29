@@ -4,6 +4,7 @@ import { Context, Effect, Filter, MutableRef, Option, Schema, Scope, Stream } fr
 
 import { Message } from "../message.ts";
 import { loadedTraceOf, type Model } from "../model.ts";
+import { activeNodeOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { InPage } from "./page.ts";
 
@@ -21,7 +22,7 @@ const READING_POLL = "100 millis";
  */
 export const readingOf = (model: Model): Option.Option<PrdSectionId> =>
   Option.flatMap(loadedTraceOf(model.trace), (trace) =>
-    currentOf(model.reader, searchedSectionOf(trace, model.search.maybeActive)),
+    currentOf(model.reader, searchedSectionOf(trace, activeNodeOf(model.search))),
   );
 
 const presenceUrl = () =>

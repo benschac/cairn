@@ -17,7 +17,15 @@ import { demoTrace } from "../src/demo.ts";
 import { init } from "../src/init.ts";
 import { linkOf, linkTargetsOf, trunkOf } from "../src/links.ts";
 import { Message } from "../src/message.ts";
-import { HighlightedTurn, Screen, Shown, TraceData, WHOLE_TASK, type Model } from "../src/model.ts";
+import {
+  LinkNavigation,
+  HighlightedTurn,
+  Screen,
+  Shown,
+  TraceData,
+  WHOLE_TASK,
+  type Model,
+} from "../src/model.ts";
 import { indexOf } from "../src/search.ts";
 import { linkRoute } from "../src/route.ts";
 import { openLink, update, withAddress } from "../src/update.ts";
@@ -103,7 +111,7 @@ const turnSession = Option.getOrThrow(
 
 /** The viewer before its first trace, with a link waiting for it, as `init` leaves it. */
 const waitingFor = (link: Link): Model =>
-  UiStruct.evolve(init().model, { maybePendingLink: () => Option.some(link) });
+  UiStruct.evolve(init().model, { navigation: () => LinkNavigation.AwaitingTrace({ link }) });
 
 const loaded = UiStruct.evolve(init().model, {
   trace: () => TraceData.Success({ data: demoTrace }),
@@ -133,7 +141,7 @@ it("the first trace opens a waiting link step by step, and fetches its diff once
   );
   expect(linkOf(model)).toEqual(link);
   // The file waits for its patch, so the link stays pending.
-  expect(model.maybePendingLink).toEqual(Option.some(link));
+  expect(model.navigation).toMatchObject({ _tag: "AwaitingStep", link });
   expect(model.maybeLinkNotice).toEqual(Option.none());
   expect(argsOf(opened, "FetchPatch")).toEqual([{ path: diffPath }]);
   expect(Array.length(argsOf(opened, "ScrollLinkTargets"))).toBe(1);
@@ -148,7 +156,7 @@ it("the first trace opens a waiting link step by step, and fetches its diff once
     Message.ReceivedPatch({ path: diffPath, result: Result.succeed(commitPatch) }),
   );
   expect(linkOf(arrived.model)).toEqual(link);
-  expect(arrived.model.maybePendingLink).toEqual(Option.none());
+  expect(arrived.model.navigation).toEqual(LinkNavigation.Idle());
   expect(arrived.model.maybeLinkNotice).toEqual(Option.none());
   expect(argsOf(arrived, "FetchPatch")).toEqual([]);
 
@@ -179,7 +187,7 @@ it("a patch without the link's file drops the file and its lines and says so", (
     }),
   );
   expect(linkOf(arrived)).toEqual(Array.take(link, 4));
-  expect(arrived.maybePendingLink).toEqual(Option.none());
+  expect(arrived.navigation).toEqual(LinkNavigation.Idle());
   expect(arrived.maybeLinkNotice).toEqual(
     Option.some(
       `Opened as far as the diff at ${String.takeLeft(head, 7)}. \`missing/gone.ts\` is not in that diff.`,
@@ -229,13 +237,13 @@ it("a turn opens its session's newest commit and highlights the turn while the s
   );
   expect(argsOf(opened, "FetchSession")).toEqual([{ id: session }]);
   // The turn waits for its session.
-  expect(Option.isSome(opened.model.maybePendingLink)).toBe(true);
+  expect(LinkNavigation.guards.AwaitingStep(opened.model.navigation)).toBe(true);
 });
 
 it("a click while a link waits for its patch cancels it, so the late patch leaves the click's screen", () => {
   const { model } = update(waitingFor(linkTo(FILE)), firstTrace);
   const clicked = update(model, Message.ClickedBackToPlan()).model;
-  expect(clicked.maybePendingLink).toEqual(Option.none());
+  expect(clicked.navigation).toEqual(LinkNavigation.Idle());
   const arrived = update(
     clicked,
     Message.ReceivedPatch({ path: diffPath, result: Result.succeed(commitPatch) }),
@@ -251,7 +259,7 @@ it("a turn that waited for its session is brought into view once the session arr
     opened.model,
     Message.ReceivedSession({ id: turnSession, result: Result.succeed(sessionWith(turnSession)) }),
   );
-  expect(arrived.model.maybePendingLink).toEqual(Option.none());
+  expect(arrived.model.navigation).toEqual(LinkNavigation.Idle());
   expect(argsOf(arrived, "ScrollLinkTargets")).toEqual([
     { targets: [{ block: "nearest", selectors: ['[id="turn-c1"]'] }] },
   ]);
@@ -300,7 +308,7 @@ it("a file before a turn of another session is still checked against its commit'
     opened.model,
     Message.ReceivedPatch({ path, result: Result.succeed(commitPatch) }),
   ).model;
-  expect(arrived.maybePendingLink).toEqual(Option.none());
+  expect(arrived.navigation).toEqual(LinkNavigation.Idle());
   expect(arrived.maybeLinkNotice).toEqual(
     Option.some(
       `Opened as far as commit ${String.takeLeft(first.sha, 7)}. \`missing/gone.ts\` is not in that diff.`,
@@ -404,7 +412,7 @@ const NOTHING_WRITTEN = { pushed: [], replaced: [] };
 it("a link opened in a new window opens on the first trace and writes one history entry per step", () => {
   const link = linkTo(FILE);
   const started = init(urlOf(link));
-  expect(started.model.maybePendingLink).toEqual(Option.some(link));
+  expect(started.model.navigation).toEqual(LinkNavigation.AwaitingTrace({ link }));
   expect(started.model.screen).toEqual(Screen.Reader());
   const opened = app(started.model, firstTrace);
   const { model } = opened;
@@ -435,7 +443,7 @@ it("a link opened in a new window opens on the first trace and writes one histor
 it("Back to the root before the first trace drops the link that was waiting for it", () => {
   const started = init(urlOf(linkTo(FILE))).model;
   const back = app(started, Message.ChangedUrl({ url: urlOf([]) }));
-  expect(back.model.maybePendingLink).toEqual(Option.none());
+  expect(back.model.navigation).toEqual(LinkNavigation.Idle());
   expect(writtenBy(back)).toEqual(NOTHING_WRITTEN);
   const loadedLater = app(back.model, firstTrace);
   expect(loadedLater.model.screen).toEqual(Screen.Reader());
@@ -446,7 +454,7 @@ it("an address that is not a link opens the reader under its notice, and writes 
   const url = Option.getOrThrow(urlFromString("http://localhost:4310/task/t1/file/x.ts"));
   const started = init(url).model;
   expect(started.screen).toEqual(Screen.Reader());
-  expect(started.maybePendingLink).toEqual(Option.none());
+  expect(started.navigation).toEqual(LinkNavigation.Idle());
   expect(started.maybeLinkNotice).toEqual(
     Option.some("This address is not a Cairn link: step 1 (file): must follow a diff or a commit."),
   );
@@ -660,4 +668,15 @@ it("an item's step scrolls the PRD pane to the item", () => {
   expect(Array.flatMap(targets, (target) => target.selectors)).toContain(
     `[data-prd-pane] [data-item="${ITEM}"]`,
   );
+});
+
+it("an unrelated patch updates the cache without replaying a waiting link", () => {
+  const waiting = openLink(loaded, linkTo(FILE)).model;
+  const received = update(
+    waiting,
+    Message.ReceivedPatch({ path: "/unrelated", result: Result.succeed("") }),
+  );
+  expect(received.model.detail).toBe(waiting.detail);
+  expect(received.model.screen).toBe(waiting.screen);
+  expect(argsOf(received, "ScrollLinkTargets")).toEqual([]);
 });

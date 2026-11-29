@@ -153,7 +153,10 @@ it.effect("clicking an item's ID copies it through the section ID command", () =
     s.pipe(readerMounted)
       .click(idButton(LINT))
       .pipe(
-        resolved(CopySectionId, Message.CompletedCopySectionId({ id: prd(LINT), isCopied: true })),
+        resolved(
+          CopySectionId,
+          Message.CompletedCopySectionId({ id: prd(LINT), request: 1, isCopied: true }),
+        ),
       )
       .expect(idButton(LINT))
       .toHaveText("copied");

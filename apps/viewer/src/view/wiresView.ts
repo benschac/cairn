@@ -16,6 +16,7 @@ import {
   String,
 } from "effect";
 
+import { onAnimationFrame } from "../animation-frame.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { svgFor } from "../effect-ui/svg.ts";
 import { endKeyInOf, stackBoxesOf, type Trunk } from "../boxes.ts";
@@ -85,7 +86,6 @@ const watchedIn = (body: Element): ReadonlyArray<Element> =>
 const measureWires = (body: Element, queue: Queue.Queue<WiresMessage, Cause.Done>) =>
   Effect.gen(function* () {
     const sent = MutableRef.make(Option.none<Measured>());
-    const frame = MutableRef.make(Option.none<number>());
     const report = () =>
       Option.match(
         Option.filter(
@@ -101,23 +101,7 @@ const measureWires = (body: Element, queue: Queue.Queue<WiresMessage, Cause.Done
           },
         },
       );
-    const schedule = () =>
-      Option.match(MutableRef.get(frame), {
-        onNone: () =>
-          MutableRef.set(
-            frame,
-            Option.some(
-              requestAnimationFrame(() => {
-                MutableRef.set(frame, Option.none());
-                report();
-              }),
-            ),
-          ),
-        onSome: () => undefined,
-      });
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => Option.map(MutableRef.get(frame), cancelAnimationFrame)),
-    );
+    const schedule = yield* onAnimationFrame(report);
     // A scroll does not bubble, so the body hears every pane's in the capture phase.
     yield* Effect.acquireRelease(
       Effect.sync(() => {

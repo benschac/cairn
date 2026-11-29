@@ -2,6 +2,7 @@ import { SectionId } from "@cairn/contract";
 import { Effect, MutableRef, Option, Queue, Schema, Stream, String } from "effect";
 import { Subscription } from "@effect/ui";
 
+import { onAnimationFrame } from "../animation-frame.ts";
 import { Message } from "../message.ts";
 import { PassageSelection } from "../model.ts";
 import { inPage } from "./page.ts";
@@ -81,7 +82,6 @@ const readSelection = (): Option.Option<PassageSelection> =>
  */
 const trackSelection = (queue: Queue.Enqueue<Message>) =>
   Effect.gen(function* () {
-    const frame = MutableRef.make<Option.Option<number>>(Option.none());
     const sent = MutableRef.make<Option.Option<PassageSelection>>(Option.none());
     const report = () => {
       const next = readSelection();
@@ -90,26 +90,10 @@ const trackSelection = (queue: Queue.Enqueue<Message>) =>
         Queue.offerUnsafe(queue, messageOf(next));
       }
     };
-    const schedule = () =>
-      Option.match(MutableRef.get(frame), {
-        onNone: () =>
-          MutableRef.set(
-            frame,
-            Option.some(
-              requestAnimationFrame(() => {
-                MutableRef.set(frame, Option.none());
-                report();
-              }),
-            ),
-          ),
-        onSome: () => undefined,
-      });
+    const schedule = yield* onAnimationFrame(report);
     yield* Effect.acquireRelease(
       Effect.sync(() => document.addEventListener("selectionchange", schedule)),
       () => Effect.sync(() => document.removeEventListener("selectionchange", schedule)),
-    );
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => Option.map(MutableRef.get(frame), cancelAnimationFrame)),
     );
   });
 

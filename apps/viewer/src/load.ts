@@ -1,17 +1,5 @@
 import { Session, Trace } from "@cairn/contract";
-import {
-  Duration,
-  Effect,
-  Filter,
-  Match,
-  Number,
-  Option,
-  Ref,
-  Result,
-  Schema,
-  Stream,
-  String,
-} from "effect";
+import { Duration, Effect, Match, Number, Option, Result, Schema, Stream, String } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
 /** The trace file could not be read at all. */
@@ -119,6 +107,24 @@ export const fetchTrace = (
     ),
   );
 
+/** None requests a full trace. Some revalidates the last successfully decoded trace. */
+type PollStep = readonly [
+  nextEtag: Option.Option<string>,
+  messages: ReadonlyArray<Result.Result<Trace, string>>,
+];
+
+const pollOnce = (etag: Option.Option<string>) =>
+  fetchTrace(etag).pipe(
+    Effect.match({
+      onFailure: (error): PollStep => [Option.none(), [Result.fail(error)]],
+      onSuccess: (response): PollStep =>
+        Option.match(response, {
+          onNone: (): PollStep => [etag, []],
+          onSome: ({ maybeEtag, trace }): PollStep => [maybeEtag, [Result.succeed(trace)]],
+        }),
+    }),
+  );
+
 /**
  * What `cairn serve` says about its trace, once now and then every `interval`: a trace that
  * changed, or the error that kept it from arriving. A `304` says nothing. An error forgets the
@@ -128,32 +134,7 @@ export const fetchTrace = (
 export const pollTrace = (
   interval: Duration.Input,
 ): Stream.Stream<Result.Result<Trace, string>, never, HttpClient.HttpClient> =>
-  Stream.unwrap(
-    Effect.map(Ref.make(Option.none<string>()), (etag) =>
-      Stream.tick(interval).pipe(
-        Stream.mapEffect(() =>
-          Ref.get(etag).pipe(
-            Effect.flatMap(fetchTrace),
-            Effect.tap((maybeFetched) =>
-              Option.match(maybeFetched, {
-                onNone: () => Effect.void,
-                onSome: (fetched) => Ref.set(etag, fetched.maybeEtag),
-              }),
-            ),
-            Effect.map(Option.map(({ trace }) => Result.succeed(trace))),
-            Effect.catch((error) =>
-              Ref.set(etag, Option.none()).pipe(Effect.as(Option.some(Result.fail(error)))),
-            ),
-          ),
-        ),
-        Stream.filterMap(
-          Filter.fromPredicateOption(
-            (polled: Option.Option<Result.Result<Trace, string>>) => polled,
-          ),
-        ),
-      ),
-    ),
-  );
+  Stream.tick(interval).pipe(Stream.mapAccumEffect(Option.none<string>, pollOnce));
 
 /**
  * Fetch a session by ID from the sessions route and decode it. A failed fetch fails as

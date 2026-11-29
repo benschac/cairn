@@ -6,7 +6,9 @@ import { focusTaskOf } from "../arrows.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { linkOf, passageButtonOf, pathOfLink, trailLinkOf } from "../links.ts";
 import { Message } from "../message.ts";
-import type { Model } from "../model.ts";
+import { copiedLinkOf, copiedSectionOf } from "../clipboard.ts";
+import { roomReaders, type Model } from "../model.ts";
+import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
 import { Resize } from "../panes.ts";
@@ -65,8 +67,11 @@ export const TRAILING_ROOM = 320;
  * Every pane is Effect UI (`spec.viewer.effect-ui.views`). The grid's `MeasureWires` is an Effect UI mount.
  */
 export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) => {
-  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, model.search.maybeActive));
-  const maybePreview = Option.orElse(model.maybeHovered, () => model.search.maybeActive);
+  const copiedLink = copiedLinkOf(model.clipboard);
+  const active = activeNodeOf(model.search);
+  const results = resultsOf(model.search);
+  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
+  const maybePreview = Option.orElse(model.maybeHovered, () => active);
   // The pinned section's link up to its step: the pin's step is the link's first.
   const pinnedPath = Option.match(model.reader.maybePinned, {
     onNone: () => "",
@@ -142,15 +147,15 @@ export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.reader.maybePinned,
             model.reader.isPrdCondensed,
             model.reader.prdOpened,
-            model.maybeCopied,
-            model.maybeCopiedLink,
+            copiedSectionOf(model.clipboard),
+            copiedLink,
             pinnedPath,
-            model.search.results,
-            model.search.maybeActive,
+            results,
+            active,
             model.reader.maybePassage,
             selectedSection,
             isSelectionOverLimit,
-            model.readers,
+            roomReaders(model.presenceConnection),
             markedOf(trace, model),
             model.reader.maybeLinksOpen,
             model.reader.isLinksTransitive,
@@ -163,9 +168,9 @@ export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.reader,
             model.isShowingModels,
             maybePreview,
-            model.search.results,
-            model.search.maybeActive,
-            model.maybeCopiedLink,
+            results,
+            active,
+            copiedLink,
             selectedSection,
             isSelectionOverLimit,
           ),
@@ -180,10 +185,10 @@ export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             Array.last(model.detail),
             maybePreview,
             focusTaskOf(model),
-            model.search.results,
-            model.search.maybeActive,
+            results,
+            active,
             model.reader.maybeFocus,
-            model.maybeCopiedLink,
+            copiedLink,
           ),
           dividerView(h, "stacks", model.widths),
           wiresView(
@@ -199,7 +204,7 @@ export const readerView = (h: Html.H<Message>, trace: Trace, model: Model, prese
         onEmpty: () => null,
         onNonEmpty: (trail) =>
           detailView(h, trace, trail, model.widths, model.patches, model.diffStyle, {
-            maybeCopied: model.maybeCopiedLink,
+            maybeCopied: copiedLink,
             trailPaths: Array.map(trail, (_, index) => pathOfLink(trailLinkOf(model, index))),
           }),
       }),

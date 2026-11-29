@@ -39,7 +39,6 @@ import {
   wentBack,
 } from "./detail.ts";
 import {
-  Needs,
   linkOf,
   linkTargetsOf,
   loadedOf,
@@ -48,17 +47,20 @@ import {
   pathOfLink,
   resolveLink,
   sharedLengthOf,
-  type Resolution,
 } from "./links.ts";
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
 import { describeTraceError, isDemoBuild, loadDemoTrace } from "./load.ts";
+import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
 import { Message } from "./message.ts";
 import { keptReaders, readersOf } from "./readers.ts";
 import { LoadUrl, PushUrl, ReplaceUrl, linkRoute } from "./route.ts";
 import {
   HighlightedTurn,
+  LinkNavigation,
+  LinkResource,
   PatchData,
   PresenceConnection,
+  roomReaders,
   Screen,
   SessionData,
   Shown,
@@ -70,6 +72,8 @@ import {
 } from "./model.ts";
 import {
   NO_SEARCH,
+  activeNodeOf,
+  resultsOf,
   chosen,
   moved,
   queried,
@@ -77,7 +81,7 @@ import {
   resultOf,
   type SearchState,
 } from "./search.ts";
-import { Resize, deltaOf, draggedTo, fittedTo, resized, stepOf } from "./panes.ts";
+import { Resize, deltaOf, dividerUsed, draggedTo, fittedTo, resized, stepOf } from "./panes.ts";
 import type { Trail } from "./detail.ts";
 import { ScrollTarget, isCardless, isOpenCard, isOpenPrdSection, targetsOf } from "./reader.ts";
 import { Node } from "./trace.ts";
@@ -439,30 +443,6 @@ const linkRequested = (
 };
 
 /**
- * The patch a waiting file step reads to be checked: the one its diff or commit opened. A later
- * step can move the code view off that patch, as a turn of another session does, so it is fetched
- * whatever the screen ends on, or the link would wait for it forever.
- */
-const waitedPathsOf = (link: Link, resolution: Resolution): ReadonlyArray<string> =>
-  Option.match(
-    Option.filter(
-      Option.flatMap(resolution.waiting, (index) => Array.get(link, index)),
-      Step.guards.file,
-    ),
-    {
-      onNone: () => [],
-      onSome: () =>
-        Array.fromOption(
-          Array.last(
-            Array.filterMap(resolution.resolved, ({ needs }) =>
-              Needs.guards.Patch(needs) ? Result.succeed(needs.path) : Result.failVoid,
-            ),
-          ),
-        ),
-    },
-  );
-
-/**
  * Opens a link. It is resolved against the trace and the data the model has, what a link holds is
  * cleared, and each step that resolves is applied the way its click is. A step still waiting for
  * its patch or session is applied too, with the steps after it, and the link stays pending until
@@ -481,7 +461,7 @@ export const openLink = (model: Model, link: Link): Return =>
 const openedFrom = (model: Model, link: Link, maybeArrivedFrom: Option.Option<number>): Return =>
   Option.match(traceOf(model), {
     onNone: () => ({
-      model: UiStruct.evolve(model, { maybePendingLink: () => Option.some(link) }),
+      model: UiStruct.evolve(model, { navigation: () => LinkNavigation.AwaitingTrace({ link }) }),
     }),
     onSome: (trace) => {
       const resolution = resolveLink(trace, link, loadedOf(model));
@@ -489,7 +469,7 @@ const openedFrom = (model: Model, link: Link, maybeArrivedFrom: Option.Option<nu
         Array.map(resolution.resolved, ({ step }) => step),
         Option.match(resolution.waiting, {
           onNone: () => [],
-          onSome: (index) => Array.drop(link, index),
+          onSome: ({ index }) => Array.drop(link, index),
         }),
       );
       const walked: Model = Array.reduce(steps, clearedForLink(model), (current: Model, step) =>
@@ -497,9 +477,21 @@ const openedFrom = (model: Model, link: Link, maybeArrivedFrom: Option.Option<nu
       );
       const applied = UiStruct.evolve(walked, {
         maybeLinkNotice: () => noticeOf(Result.succeed(resolution)),
-        maybePendingLink: () => Option.as(resolution.waiting, link),
+        navigation: () =>
+          Option.match(resolution.waiting, {
+            onNone: () => LinkNavigation.Idle(),
+            onSome: (step) => LinkNavigation.AwaitingStep({ link, step }),
+          }),
       });
-      const requested = linkRequested(applied, steps, waitedPathsOf(link, resolution));
+      const requested = linkRequested(
+        applied,
+        steps,
+        Array.fromOption(
+          Option.flatMap(resolution.waiting, ({ resource }) =>
+            LinkResource.guards.Patch(resource) ? Option.some(resource.path) : Option.none(),
+          ),
+        ),
+      );
       const before = linkOf(model);
       const after = linkOf(requested.model);
       const arrived: ReadonlyArray<Step> = Option.match(maybeArrivedFrom, {
@@ -544,15 +536,13 @@ const passageLinkCopied = (model: Model, section: SectionId): Return =>
     {
       onNone: () => ({ model }),
       onSome: ({ passage, trace }) => {
-        const opened = UiStruct.evolve(appliedStep(trace, model, passage), {
-          maybeCopiedLink: () => Option.none(),
-        });
+        const opened = appliedStep(trace, model, passage);
         const link = linkOf(opened);
         const upToPassage = Option.match(
           Array.findFirstIndex(link, (step) => step.kind === "passage"),
           { onNone: () => link, onSome: (index) => Array.take(link, index + 1) },
         );
-        return { commands: [CopyLink.make({ path: pathOfLink(upToPassage) })], model: opened };
+        return copyLink(opened, pathOfLink(upToPassage));
       },
     },
   );
@@ -581,23 +571,16 @@ const linesSelected = (
 const linesCleared = (model: Model): Model =>
   inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.none() }));
 
-/**
- * A link waiting for its data is resolved again when a patch or a session arrives: `received` is
- * the model with it, and `model` the one before. The steps that were waiting are brought into view.
- */
-const reopened = (model: Model, received: Model): Return =>
-  Option.match(received.maybePendingLink, {
-    onNone: () => ({ model: received }),
-    onSome: (link) =>
-      openedFrom(
-        received,
-        link,
-        Option.flatMap(
-          traceOf(model),
-          (trace) => resolveLink(trace, link, loadedOf(model)).waiting,
-        ),
-      ),
-  });
+const sameResource = Schema.toEquivalence(LinkResource);
+
+/** Only the response for the blocked step resumes navigation, starting at that step. */
+const reopened = (received: Model, resource: LinkResource): Return => {
+  const navigation = received.navigation;
+  return LinkNavigation.guards.AwaitingStep(navigation) &&
+    sameResource(navigation.step.resource, resource)
+    ? openedFrom(received, navigation.link, Option.some(navigation.step.index))
+    : { model: received };
+};
 
 /** The messages that bring a pending link its data, which reopen it rather than cancel it. */
 const isLinkData = Schema.is(
@@ -612,7 +595,7 @@ const isLinkData = Schema.is(
 const isSameScreen = (self: Screen, that: Screen): boolean =>
   Screen.guards.Code(self) === Screen.guards.Code(that);
 
-const pendingEquivalence = Option.makeEquivalence(Schema.toEquivalence(Link));
+const sameNavigation = Schema.toEquivalence(LinkNavigation);
 
 const linkEquivalence = Schema.toEquivalence(Link);
 
@@ -622,13 +605,13 @@ const linkEquivalence = Schema.toEquivalence(Link);
  * fills its cache and never reapplies the link over the newer choice.
  */
 const pendingCancelled = (model: Model, message: Message, result: Return): Return =>
-  Option.isSome(result.model.maybePendingLink) &&
+  !LinkNavigation.guards.Idle(result.model.navigation) &&
   !isLinkData(message) &&
-  pendingEquivalence(model.maybePendingLink, result.model.maybePendingLink) &&
+  sameNavigation(model.navigation, result.model.navigation) &&
   (!isSameScreen(model.screen, result.model.screen) ||
     !linkEquivalence(linkOf(model), linkOf(result.model)))
     ? UiStruct.evolve(result, {
-        model: (current) => UiStruct.evolve(current, { maybePendingLink: () => Option.none() }),
+        model: (current) => UiStruct.evolve(current, { navigation: () => LinkNavigation.Idle() }),
       })
     : result;
 
@@ -650,7 +633,7 @@ const selectedInReader = (model: Model, node: Node): Return => {
     search: (search) => chosen(search, node),
   });
   return Option.match(
-    Option.all({ result: resultOf(selected.search.results, node), trace: traceOf(model) }),
+    Option.all({ result: resultOf(resultsOf(selected.search), node), trace: traceOf(model) }),
     {
       onNone: () => ({ model: selected }),
       onSome: ({ result, trace }) =>
@@ -672,7 +655,7 @@ const selectedResult = (model: Model, node: Node): Return =>
 
 /** The model with this search, and the list scrolled to its active result so it is not offscreen. */
 const searchedWith = (model: Model, search: SearchState) => ({
-  commands: Array.map(Array.fromOption(search.maybeActive), (node) =>
+  commands: Array.map(Array.fromOption(activeNodeOf(search)), (node) =>
     ScrollSearchResult.make({ node }),
   ),
   model: UiStruct.evolve(model, { search: () => search }),
@@ -695,8 +678,7 @@ const unmarked = (model: Model): Model =>
  */
 const pinClicked = (model: Model, id: PrdSectionId): Return => ({
   model: UiStruct.evolve(unmarked(model), {
-    maybeCopied: () => Option.none(),
-    maybeCopiedLink: () => Option.none(),
+    clipboard: dismissCopy,
     reader: (reader) =>
       UiStruct.evolve(reader, {
         maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
@@ -768,8 +750,7 @@ const addressWritten = (model: Model, message: Message, next: Model) => {
   const link = linkOf(next);
   const isFirstTrace =
     isTraceSettled(message) &&
-    Option.isNone(traceOf(model)) &&
-    Option.isSome(model.maybePendingLink) &&
+    LinkNavigation.guards.AwaitingTrace(model.navigation) &&
     Option.isSome(traceOf(next));
   const written = (write: typeof PushUrl | typeof ReplaceUrl) =>
     Array.fromOption(Option.map(linkRoute.print(link), (path) => write.make({ path })));
@@ -801,6 +782,14 @@ export const withAddress =
     };
   };
 
+const copyLink = (model: Model, path: string): Return => {
+  const clipboard = startCopy(model.clipboard, CopyTarget.Link({ path }));
+  return {
+    commands: [CopyLink.make({ path, request: clipboard.request })],
+    model: UiStruct.evolve(model, { clipboard: () => clipboard }),
+  };
+};
+
 const updated = (model: Model, message: Message) =>
   Message.match(message, {
     // Back, Forward or a hash change opens the address's link without writing history. The address
@@ -812,18 +801,17 @@ const updated = (model: Model, message: Message) =>
         onFailure: (error) => ({
           model: UiStruct.evolve(clearedForLink(model), {
             maybeLinkNotice: () => noticeOf(Result.fail(error)),
-            maybePendingLink: () => Option.none(),
+            navigation: () => LinkNavigation.Idle(),
           }),
         }),
         onSuccess: (link) =>
           linkEquivalence(link, linkOf(model))
             ? {
-                model: Option.exists(
-                  model.maybePendingLink,
-                  (pending) => !linkEquivalence(pending, link),
-                )
-                  ? UiStruct.evolve(model, { maybePendingLink: () => Option.none() })
-                  : model,
+                model:
+                  !LinkNavigation.guards.Idle(model.navigation) &&
+                  !linkEquivalence(model.navigation.link, link)
+                    ? UiStruct.evolve(model, { navigation: () => LinkNavigation.Idle() })
+                    : model,
               }
             : openLink(model, link),
       }),
@@ -932,12 +920,15 @@ const updated = (model: Model, message: Message) =>
         onNone: () => ({ model }),
         onSome: () => codeOn(model, id, Option.none()),
       }),
-    ClickedCopyLink: ({ path }) => ({
-      commands: [CopyLink.make({ path })],
-      model: UiStruct.evolve(model, { maybeCopiedLink: () => Option.none() }),
-    }),
+    ClickedCopyLink: ({ path }) => copyLink(model, path),
     ClickedCopyPassageLink: ({ section }) => passageLinkCopied(model, section),
-    ClickedSectionId: ({ id }) => ({ commands: [CopySectionId.make({ id })], model }),
+    ClickedSectionId: ({ id }) => {
+      const clipboard = startCopy(model.clipboard, CopyTarget.Section({ id }));
+      return {
+        commands: [CopySectionId.make({ id, request: clipboard.request })],
+        model: UiStruct.evolve(model, { clipboard: () => clipboard }),
+      };
+    },
     // The pinned section stays current while the PRD scrolls.
     ClickedStatusLine: ({ id }) => pinClicked(model, id),
     ClickedItemAnnotation: ({ id }) => pinClicked(model, id),
@@ -1005,9 +996,6 @@ const updated = (model: Model, message: Message) =>
       searchedWith(model, queried(model.search, loadedTraceOf(model.trace), query)),
     ClosedPresence: () => ({
       model: UiStruct.evolve(model, {
-        maybeYou: () => Option.none(),
-        participants: () => [],
-        readers: () => [],
         presenceConnection: () => PresenceConnection.Disconnected(),
       }),
     }),
@@ -1023,15 +1011,14 @@ const updated = (model: Model, message: Message) =>
     SelectedDiffLines: ({ end, path, side, start }) => ({
       model: linesSelected(model, path, decodeLines({ end, kind: "lines", side, start })),
     }),
-    // A refused copy leaves the button as it was.
-    CompletedCopyLink: ({ isCopied, path }) => ({
+    CompletedCopyLink: ({ isCopied, request, path }) => ({
       model: UiStruct.evolve(model, {
-        maybeCopiedLink: () => (isCopied ? Option.some(path) : Option.none()),
+        clipboard: (state) => finishCopy(state, request, CopyTarget.Link({ path }), isCopied),
       }),
     }),
-    CompletedCopySectionId: ({ id, isCopied }) => ({
+    CompletedCopySectionId: ({ isCopied, request, id }) => ({
       model: UiStruct.evolve(model, {
-        maybeCopied: () => (isCopied ? Option.some(id) : Option.none()),
+        clipboard: (state) => finishCopy(state, request, CopyTarget.Section({ id }), isCopied),
       }),
     }),
     CompletedFocusDetailHeading: () => ({ model }),
@@ -1043,7 +1030,7 @@ const updated = (model: Model, message: Message) =>
     // Until a person moves its divider, the stacks pane is as wide as its chart.
     CompletedScrollStacks: ({ maybeChartWidth }) => ({
       model: Option.match(
-        Option.filter(maybeChartWidth, () => !model.hasChosenStacksWidth),
+        Option.filter(maybeChartWidth, () => model.stacksSizing === "followChart"),
         {
           onNone: () => model,
           onSome: (width) =>
@@ -1062,11 +1049,16 @@ const updated = (model: Model, message: Message) =>
       model: UiStruct.evolve(model, { maybeMeasuredWires: () => Option.some(measured) }),
     }),
     OpenedPresence: () => ({
-      model: UiStruct.evolve(model, { presenceConnection: () => PresenceConnection.Connected() }),
+      model: UiStruct.evolve(model, {
+        presenceConnection: (connection) =>
+          PresenceConnection.guards.Connecting(connection)
+            ? PresenceConnection.AwaitingRoom()
+            : connection,
+      }),
     }),
     PressedArrowOnDivider: ({ key, pane }) => ({
       model: UiStruct.evolve(model, {
-        hasChosenStacksWidth: (hasChosen) => hasChosen || pane === "stacks",
+        stacksSizing: dividerUsed(pane),
         widths: (widths) => resized(widths, pane, deltaOf(pane, stepOf(key))),
       }),
     }),
@@ -1075,7 +1067,7 @@ const updated = (model: Model, message: Message) =>
       model: Resize.guards.Resizing(model.resize)
         ? model
         : UiStruct.evolve(model, {
-            hasChosenStacksWidth: (hasChosen) => hasChosen || pane === "stacks",
+            stacksSizing: dividerUsed(pane),
             resize: () =>
               Resize.Resizing({
                 pane,
@@ -1119,8 +1111,7 @@ const updated = (model: Model, message: Message) =>
                   }
                 : {
                     model: UiStruct.evolve(unmarked(model), {
-                      maybeCopied: () => Option.none(),
-                      maybeCopiedLink: () => Option.none(),
+                      clipboard: dismissCopy,
                       reader: (reader) =>
                         UiStruct.evolve(reader, {
                           maybeFocus: () => Option.none(),
@@ -1135,7 +1126,7 @@ const updated = (model: Model, message: Message) =>
     PressedSearchArrowDown: () => searchedWith(model, moved(model.search, 1)),
     PressedSearchArrowUp: () => searchedWith(model, moved(model.search, -1)),
     PressedSearchEnter: () =>
-      Option.match(model.search.maybeActive, {
+      Option.match(activeNodeOf(model.search), {
         onNone: () => ({ model }),
         onSome: (node) => selectedResult(model, node),
       }),
@@ -1144,7 +1135,6 @@ const updated = (model: Model, message: Message) =>
     // without a fetch, or fetches it again after a failure. A link waiting for data is resolved again.
     ReceivedPatch: ({ path, result }) =>
       reopened(
-        model,
         UiStruct.evolve(model, {
           patches: Record.set(
             path,
@@ -1154,10 +1144,10 @@ const updated = (model: Model, message: Message) =>
             }),
           ),
         }),
+        LinkResource.Patch({ path }),
       ),
     ReceivedSession: ({ id, result }) =>
       reopened(
-        model,
         UiStruct.evolve(model, {
           sessions: Record.set(
             id,
@@ -1167,13 +1157,20 @@ const updated = (model: Model, message: Message) =>
             }),
           ),
         }),
+        LinkResource.Session({ id }),
       ),
     ReceivedPresence: ({ presence }) => ({
       model: UiStruct.evolve(model, {
-        participants: () => presence.participants,
-        maybeYou: () => Option.some(presence.you),
-        readers: (current) =>
-          keptReaders(current, readersOf(presence.participants, Option.some(presence.you))),
+        presenceConnection: (connection) =>
+          PresenceConnection.guards.Disconnected(connection)
+            ? connection
+            : PresenceConnection.Joined({
+                room: presence,
+                readers: keptReaders(
+                  roomReaders(connection),
+                  readersOf(presence.participants, presence.you),
+                ),
+              }),
       }),
     }),
     // Only the section at the top changes on a scroll.
@@ -1189,10 +1186,9 @@ const updated = (model: Model, message: Message) =>
       const searched = UiStruct.evolve(settled, {
         search: (search) => refreshed(search, loadedTraceOf(settled.trace)),
       });
-      return Option.match(
-        Option.filter(model.maybePendingLink, () => Option.isNone(traceOf(model))),
-        { onNone: () => ({ model: searched }), onSome: (link) => openLink(searched, link) },
-      );
+      return LinkNavigation.guards.AwaitingTrace(model.navigation)
+        ? openLink(searched, model.navigation.link)
+        : { model: searched };
     },
   });
 
@@ -1256,28 +1252,33 @@ export const ScrollLinkTargets = Command.make(
 /** Writes a section's ID to the clipboard, and says whether the browser took it. */
 export const CopySectionId = Command.make(
   "CopySectionId",
-  { args: { id: PrdSectionId } },
-  ({ id }) =>
+  { args: { id: PrdSectionId, request: Schema.Int } },
+  ({ id, request }) =>
     Effect.tryPromise({
       catch: () => "The browser refused to copy",
       try: () => navigator.clipboard.writeText(id),
     }).pipe(
       Effect.result,
       Effect.map((result) =>
-        Message.CompletedCopySectionId({ id, isCopied: Result.isSuccess(result) }),
+        Message.CompletedCopySectionId({ id, request, isCopied: Result.isSuccess(result) }),
       ),
     ),
 );
 
 /** Writes a link to the clipboard, with the page's origin in front of its path, and says whether the browser took it. */
-export const CopyLink = Command.make("CopyLink", { args: { path: Schema.String } }, ({ path }) =>
-  Effect.tryPromise({
-    catch: () => "The browser refused to copy",
-    try: () => navigator.clipboard.writeText(`${location.origin}${path}`),
-  }).pipe(
-    Effect.result,
-    Effect.map((result) => Message.CompletedCopyLink({ isCopied: Result.isSuccess(result), path })),
-  ),
+export const CopyLink = Command.make(
+  "CopyLink",
+  { args: { path: Schema.String, request: Schema.Int } },
+  ({ path, request }) =>
+    Effect.tryPromise({
+      catch: () => "The browser refused to copy",
+      try: () => navigator.clipboard.writeText(`${location.origin}${path}`),
+    }).pipe(
+      Effect.result,
+      Effect.map((result) =>
+        Message.CompletedCopyLink({ path, isCopied: Result.isSuccess(result), request }),
+      ),
+    ),
 );
 
 export const LoadTrace = Command.make("LoadTrace", { args: {} }, () =>

@@ -1,3 +1,4 @@
+import { copiedLinkOf } from "./clipboard.ts";
 import { UiSchema, UiStruct } from "@effect/ui";
 import {
   PassageStep,
@@ -51,6 +52,8 @@ import {
   type CodeScreen,
   type Model,
   type PassageSelection,
+  LinkResource,
+  WaitingStep,
   type PatchData,
 } from "./model.ts";
 import { Range } from "./range.ts";
@@ -113,7 +116,7 @@ export type Miss = typeof Miss.Type;
 export const Resolution = Schema.Struct({
   missing: Schema.Array(Miss),
   resolved: Schema.Array(OpenedStep),
-  waiting: Schema.Option(Schema.Int),
+  waiting: Schema.Option(WaitingStep),
 });
 export type Resolution = typeof Resolution.Type;
 
@@ -293,7 +296,7 @@ type Outcome = Data.TaggedEnum<{
     readonly step: Step;
   };
   Stop: { readonly fault: Fault };
-  Wait: {};
+  Wait: { readonly resource: LinkResource };
 }>;
 const Outcome = Data.taggedEnum<Outcome>();
 
@@ -345,7 +348,7 @@ const filesAt = (
   loaded.isDemo
     ? Result.fail(stops("patch-unavailable", DEMO_PATCH))
     : Option.match(Record.get(loaded.patches, path), {
-        onNone: () => Result.fail(Outcome.Wait()),
+        onNone: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
         onSome: (data) =>
           Match.valueTags(data, {
             Failed: ({ message }) => Result.fail(stops("patch-unavailable", message)),
@@ -355,7 +358,7 @@ const filesAt = (
                   Result.fail(stops("patch-unavailable", describePatchNotParsed(error))),
                 onSuccess: ({ files }) => Result.succeed(files),
               }),
-            Loading: () => Result.fail(Outcome.Wait()),
+            Loading: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
           }),
       });
 
@@ -513,7 +516,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
         : loaded.isDemo
           ? stops("sessions-unavailable", "Sessions need `cairn serve`.")
           : Option.match(Record.get(loaded.sessions, session), {
-              onNone: () => Outcome.Wait(),
+              onNone: () => Outcome.Wait({ resource: LinkResource.Session({ id: session }) }),
               onSome: Result.match({
                 onFailure: (reason) =>
                   stops("session-missing", `Session ${session} did not load: ${reason}.`),
@@ -562,7 +565,11 @@ export const resolveLink = (trace: Trace, link: Link, loaded: Loaded): Resolutio
             resolved,
             waiting: Option.none(),
           }),
-          Wait: () => ({ missing, resolved, waiting: Option.some(index) }),
+          Wait: ({ resource }) => ({
+            missing,
+            resolved,
+            waiting: Option.some({ index, resource }),
+          }),
         });
       },
     });
@@ -850,7 +857,7 @@ export const copyLinksOf = (model: Model): CopyLinks => {
   const link = linkOf(model);
   return {
     maybeAlone: Option.map(aloneOf(link, Array.length(link) - 1), pathOfLink),
-    maybeCopied: model.maybeCopiedLink,
+    maybeCopied: copiedLinkOf(model.clipboard),
     maybeTurn: (id) => Option.map(turnLinkOf(model, id), pathOfLink),
     maybeWhole: Option.map(Option.liftPredicate(link, Array.isReadonlyArrayNonEmpty), pathOfLink),
   };

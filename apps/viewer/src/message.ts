@@ -86,9 +86,9 @@ export const Message = UiSchema.TaggedEnum({
   /** The presence socket closed or failed. */
   ClosedPresence: {},
   /** The clipboard took the section's ID, or refused it. */
-  CompletedCopySectionId: { id: PrdSectionId, isCopied: Schema.Boolean },
-  /** The clipboard took the link's path, or refused it. */
-  CompletedCopyLink: { path: Schema.String, isCopied: Schema.Boolean },
+  CompletedCopySectionId: { id: PrdSectionId, request: Schema.Int, isCopied: Schema.Boolean },
+  /** The clipboard took the link, or refused it. */
+  CompletedCopyLink: { path: Schema.String, request: Schema.Int, isCopied: Schema.Boolean },
   CompletedFocusDetailHeading: {},
   CompletedScrollPrdSection: {},
   CompletedFocusSearchInput: {},

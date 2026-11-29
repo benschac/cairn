@@ -41,8 +41,11 @@ const linked = (steps: ReadonlyArray<unknown>) =>
   ).model;
 
 /** The clipboard taking the path the click sent. */
-const copied = (path: string) =>
-  resolved(CopyLink, Message.CompletedCopyLink({ isCopied: true, path }));
+const copied = (path: string, request = 1) =>
+  resolved(
+    CopyLink.make({ path, request }),
+    Message.CompletedCopyLink({ path, isCopied: true, request }),
+  );
 
 /** The button that copies `path`, in the part of the page `within` finds. */
 const copyButton = (within: Locator.Locator, path: string) =>
@@ -97,7 +100,7 @@ it.effect("a refused copy leaves the button as it was", () =>
       .pipe(
         resolved(
           CopyLink,
-          Message.CompletedCopyLink({ isCopied: false, path: "/section/prd.viewer" }),
+          Message.CompletedCopyLink({ path: "/section/prd.viewer", isCopied: false, request: 1 }),
         ),
       )
       .expect(heading)
@@ -177,7 +180,7 @@ it.effect(
         .toHaveText("Copy link")
         // The heading's own button copies the shown task, with nothing before it.
         .click(copyButton(data("detail-content"), `/task/${taskWithSpec.id}`))
-        .pipe(copying, copied(`/task/${taskWithSpec.id}`));
+        .pipe(copying, copied(`/task/${taskWithSpec.id}`, 2));
     }),
 );
 
@@ -268,7 +271,7 @@ it.effect(
         .expect(byRole("button", { name: "copied" }))
         .toExist()
         .click(byRole("button", { name: "Copy link" }))
-        .pipe(copying, copied(whole));
+        .pipe(copying, copied(whole, 2));
     }),
 );
 
@@ -645,4 +648,35 @@ it("a range that is not lines leaves the file with none", () => {
         .model,
     ),
   ).toEqual(linkOf(fileOpen));
+});
+
+it("a late clipboard completion cannot restore feedback dismissed by a reader click", () => {
+  const path = "/section/prd.viewer";
+  const pending = update(loaded, Message.ClickedCopyLink({ path })).model;
+  const dismissed = update(
+    pending,
+    Message.ClickedStatusLine({ id: PrdSectionId.make("prd.viewer") }),
+  ).model;
+  const late = update(
+    dismissed,
+    Message.CompletedCopyLink({ path, request: 1, isCopied: true }),
+  ).model;
+  assert(late).toEqual(dismissed);
+});
+
+it("the second click owns clipboard feedback even when both clicks copy the same path", () => {
+  const path = "/section/prd.viewer";
+  const clicked = Message.ClickedCopyLink({ path });
+  const first = update(loaded, clicked).model;
+  const second = update(first, clicked).model;
+  const stale = update(
+    second,
+    Message.CompletedCopyLink({ path, request: 1, isCopied: false }),
+  ).model;
+  assert(stale.clipboard).toEqual(second.clipboard);
+  const latest = update(
+    stale,
+    Message.CompletedCopyLink({ path, request: 2, isCopied: true }),
+  ).model;
+  assert(latest.clipboard).toMatchObject({ _tag: "Copied", target: { path } });
 });

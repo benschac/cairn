@@ -23,6 +23,7 @@ import {
   String,
 } from "effect";
 
+import { onAnimationFrame } from "../animation-frame.ts";
 import { diagramView } from "../diagram.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { memoView } from "../effect-ui/memo.ts";
@@ -101,7 +102,6 @@ type PrdMessage = typeof Message.cases.ScrolledPrd.Type;
 const trackScroll = (element: Element, queue: Queue.Queue<PrdMessage, Cause.Done>) =>
   Effect.gen(function* () {
     const sent = MutableRef.make(Option.none<PrdSectionId>());
-    const frame = MutableRef.make(Option.none<number>());
     const report = () =>
       Option.match(
         Option.filter(topSectionOf(element), (id) => !Option.contains(MutableRef.get(sent), id)),
@@ -113,26 +113,10 @@ const trackScroll = (element: Element, queue: Queue.Queue<PrdMessage, Cause.Done
           },
         },
       );
-    const schedule = () =>
-      Option.match(MutableRef.get(frame), {
-        onNone: () =>
-          MutableRef.set(
-            frame,
-            Option.some(
-              requestAnimationFrame(() => {
-                MutableRef.set(frame, Option.none());
-                report();
-              }),
-            ),
-          ),
-        onSome: () => undefined,
-      });
+    const schedule = yield* onAnimationFrame(report);
     yield* Effect.acquireRelease(
       Effect.sync(() => element.addEventListener("scroll", schedule)),
       () => Effect.sync(() => element.removeEventListener("scroll", schedule)),
-    );
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => Option.map(MutableRef.get(frame), cancelAnimationFrame)),
     );
     // Environments without ResizeObserver (jsdom) look at the scroll alone.
     if (Predicate.hasProperty(globalThis, "ResizeObserver")) {
@@ -597,15 +581,15 @@ const sectionView = (
 const prdBodyView = (
   h: Html.H<Message>,
   trace: Trace,
-  maybeCurrent: Option.Option<PrdSectionId>,
+  current: PrdSectionId | undefined,
   maybePinned: Option.Option<PrdSectionId>,
   isPrdCondensed: boolean,
   prdOpened: Record.ReadonlyRecord<string, boolean>,
-  maybeCopied: Option.Option<PrdSectionId>,
-  maybeCopiedLink: Option.Option<string>,
+  copied: PrdSectionId | undefined,
+  copiedLink: string | undefined,
   pinnedPath: string,
   results: ReadonlyArray<SearchResult>,
-  maybeActive: Option.Option<Node>,
+  active: Node | undefined,
   maybePassage: Option.Option<typeof PassageStep.Type>,
   selectedSection: string,
   isSelectionOverLimit: boolean,
@@ -614,6 +598,10 @@ const prdBodyView = (
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
 ) => {
+  const maybeCurrent = Option.fromUndefinedOr(current);
+  const maybeCopied = Option.fromUndefinedOr(copied);
+  const maybeCopiedLink = Option.fromUndefinedOr(copiedLink);
+  const maybeActive = Option.fromUndefinedOr(active);
   const markup: Markup = {
     document: documentOf(trace.prd.markdown),
     isLinksTransitive,
@@ -710,15 +698,15 @@ export const prdPaneView = (
         h,
         prdBodyView,
         trace,
-        maybeCurrent,
+        Option.getOrUndefined(maybeCurrent),
         maybePinned,
         isPrdCondensed,
         prdOpened,
-        maybeCopied,
-        maybeCopiedLink,
+        Option.getOrUndefined(maybeCopied),
+        Option.getOrUndefined(maybeCopiedLink),
         pinnedPath,
         results,
-        maybeActive,
+        Option.getOrUndefined(maybeActive),
         maybePassage,
         selectedSection,
         isSelectionOverLimit,

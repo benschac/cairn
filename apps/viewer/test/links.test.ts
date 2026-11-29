@@ -238,7 +238,7 @@ const stopOf = (link: Link, resolution: Resolution): number =>
   pipe(
     Option.firstSomeOf([
       Option.map(Array.findFirst(resolution.missing, isStopping), (miss) => miss.index),
-      resolution.waiting,
+      Option.map(resolution.waiting, ({ index }) => index),
     ]),
     Option.getOrElse(() => Array.length(link)),
   );
@@ -297,7 +297,7 @@ it.prop(
       const resolution = resolveLink(demoTrace, link, loaded);
       Option.match(resolution.waiting, {
         onNone: () => undefined,
-        onSome: (waiting) => {
+        onSome: ({ index: waiting }) => {
           expect(
             Array.every(resolution.missing, (miss) => miss.index < waiting && !isStopping(miss)),
           ).toBe(true);
@@ -519,7 +519,15 @@ it("a loaded patch without the file gives file-not-in-diff, and one with it open
   const link = [taskStep(twoCommits.id), diffStep(older.sha), fileStep("packages/cli/src/api.ts")];
   expect(reasonsOf(demoTrace, link, atOlder)).toEqual([{ index: 2, reason: "file-not-in-diff" }]);
   // Before the patch arrives the file step waits.
-  expect(resolveLink(demoTrace, link, NOTHING_LOADED).waiting).toEqual(Option.some(2));
+  expect(resolveLink(demoTrace, link, NOTHING_LOADED).waiting).toEqual(
+    Option.some({
+      index: 2,
+      resource: {
+        _tag: "Patch",
+        path: diffPathOf(Option.getOrThrow(rangeOf(twoCommits)).base, older.sha),
+      },
+    }),
+  );
   expect(reasonsOf(demoTrace, toLines([]), atOlder)).toEqual([]);
 });
 
@@ -541,7 +549,9 @@ it("a turn in the demo gives sessions-unavailable", () => {
   expect(reasonsOf(demoTrace, [turn], { isDemo: true, patches: {}, sessions: {} })).toEqual([
     { index: 0, reason: "sessions-unavailable" },
   ]);
-  expect(resolveLink(demoTrace, [turn], NOTHING_LOADED).waiting).toEqual(Option.some(0));
+  expect(resolveLink(demoTrace, [turn], NOTHING_LOADED).waiting).toEqual(
+    Option.some({ index: 0, resource: { _tag: "Session", id: session } }),
+  );
 });
 
 const segmentOf = (root: string) => decodeStep({ kind: "segment", root });

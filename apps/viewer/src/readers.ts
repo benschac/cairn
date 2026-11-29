@@ -22,13 +22,13 @@ export type SectionReader = typeof SectionReader.Type;
  */
 export const readersOf = (
   participants: ReadonlyArray<Participant>,
-  maybeYou: Option.Option<ParticipantId>,
+  you: ParticipantId,
 ): ReadonlyArray<SectionReader> =>
   Array.flatMap(participants, (participant) =>
     Option.match(participant.reading, {
       onNone: () => [],
       onSome: (section) =>
-        Option.contains(maybeYou, participant.id)
+        participant.id === you
           ? []
           : [{ id: participant.id, label: labelOf(participant), section }],
     }),

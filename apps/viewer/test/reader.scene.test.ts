@@ -242,7 +242,7 @@ it.effect(
         .pipe(
           resolved(
             CopySectionId,
-            Message.CompletedCopySectionId({ id: prd("prd.viewer"), isCopied: true }),
+            Message.CompletedCopySectionId({ id: prd("prd.viewer"), request: 1, isCopied: true }),
           ),
         )
         .expect(idButton("prd.viewer"))
@@ -265,7 +265,7 @@ it.effect("a refused copy leaves the ID as it was", () =>
       .pipe(
         resolved(
           CopySectionId,
-          Message.CompletedCopySectionId({ id: prd("prd.viewer"), isCopied: false }),
+          Message.CompletedCopySectionId({ id: prd("prd.viewer"), request: 1, isCopied: false }),
         ),
       )
       .expect(idButton("prd.viewer"))

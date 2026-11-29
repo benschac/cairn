@@ -10,7 +10,7 @@ import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
 import { cardsOf, type Cards } from "../src/reader.ts";
 import { chainOf } from "../src/trace.ts";
-import { CopySectionId } from "../src/update.ts";
+import { CopySectionId, update } from "../src/update.ts";
 import { linksOf, rowKey, specKey, taskKey, type Measured, type Panes } from "../src/wires.ts";
 import {
   both,
@@ -395,6 +395,38 @@ it.effect("a measurement renders the wires again and nothing else", () =>
 );
 
 it.effect(
+  "active search and clipboard feedback keep the document and card nodes across measurements",
+  () =>
+    Effect.gen(function* () {
+      const path = "/section/" + example.prd;
+      const searched = update(pinned, Message.ChangedSearchQuery({ query: example.prd })).model;
+      const linkPending = update(searched, Message.ClickedCopyLink({ path })).model;
+      const copiedLink = update(
+        linkPending,
+        Message.CompletedCopyLink({ path, request: 1, isCopied: true }),
+      ).model;
+      const sectionPending = update(searched, Message.ClickedSectionId({ id: example.prd })).model;
+      const copiedSection = update(
+        sectionPending,
+        Message.CompletedCopySectionId({ id: example.prd, request: 1, isCopied: true }),
+      ).model;
+      yield* Effect.forEach([searched, copiedLink, copiedSection], (model) =>
+        Effect.gen(function* () {
+          const scene = yield* viewerScene(model);
+          scene.pipe(opened(example.prd, unmeasuredWires));
+          const bodies = prdBodies(scene.view);
+          const cards = cardNodes(scene.view);
+          assert.lengthOf(bodies, 1);
+          assert.isAbove(Array.length(cards), 0);
+          scene.pipe(wiresMeasuredAs(everything));
+          assert.isTrue(sameNodes(bodies, prdBodies(scene.view)));
+          assert.isTrue(sameNodes(cards, cardNodes(scene.view)));
+        }),
+      );
+    }),
+);
+
+it.effect(
   "the PRD body is one lazy slot: it is rebuilt when the copied ID changes, and not by a measurement",
   () =>
     Effect.gen(function* () {
@@ -427,7 +459,7 @@ it.effect(
         .pipe(
           resolved(
             CopySectionId,
-            Message.CompletedCopySectionId({ id: prd(bare.id), isCopied: true }),
+            Message.CompletedCopySectionId({ id: prd(bare.id), request: 1, isCopied: true }),
           ),
         );
       assert.isFalse(sameNodes(bodyBeforeCopy, prdBodies(copying.view)));

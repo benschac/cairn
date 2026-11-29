@@ -119,7 +119,7 @@ it.effect("the presence connection opens, then closes and forgets the room", () 
       )
       .send(Message.OpenedPresence())
       .check(({ model }) =>
-        assert(model.presenceConnection).toEqual(PresenceConnection.Connected()),
+        assert(model.presenceConnection).toEqual(PresenceConnection.AwaitingRoom()),
       )
       .send(
         Message.ReceivedPresence({
@@ -129,12 +129,17 @@ it.effect("the presence connection opens, then closes and forgets the room", () 
           },
         }),
       )
-      .check(({ model }) => assert(model.maybeYou).toEqual(Option.some(you)))
+      .check(({ model }) =>
+        assert(model.presenceConnection).toMatchObject({ _tag: "Joined", room: { you } }),
+      )
       .send(Message.ClosedPresence())
       .check(({ model }) => {
         assert(model.presenceConnection).toEqual(PresenceConnection.Disconnected());
-        assert(model.maybeYou).toEqual(Option.none());
-        assert(model.participants).toEqual([]);
-      });
+      })
+      .send(Message.OpenedPresence())
+      .send(Message.ReceivedPresence({ presence: { participants: [], you } }))
+      .check(({ model }) =>
+        assert(model.presenceConnection).toEqual(PresenceConnection.Disconnected()),
+      );
   }),
 );

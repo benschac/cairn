@@ -1,6 +1,7 @@
 import { Array, Option, Result } from "effect";
 
-import { PresenceConnection, Screen, TraceData } from "./model.ts";
+import { Clipboard } from "./clipboard.ts";
+import { LinkNavigation, PresenceConnection, Screen, TraceData } from "./model.ts";
 import { noticeOf } from "./links.ts";
 import { isDemoBuild } from "./load.ts";
 import { INITIAL_WIDTHS, Resize } from "./panes.ts";
@@ -26,19 +27,21 @@ export const init = (url?: Url): Return => {
       diffStyle: "unified",
       detail: [],
       isShowingModels: true,
-      maybeCopied: Option.none(),
-      maybeCopiedLink: Option.none(),
+      clipboard: Clipboard.Idle({ request: 0 }),
       maybeLinkNotice: Result.match(opened, {
         onFailure: (error) => noticeOf(Result.fail(error)),
         onSuccess: () => Option.none(),
       }),
       maybeSelectedPassage: Option.none(),
-      maybePendingLink: Option.filter(Result.getSuccess(opened), Array.isReadonlyArrayNonEmpty),
+      navigation: Option.match(
+        Option.filter(Result.getSuccess(opened), Array.isReadonlyArrayNonEmpty),
+        {
+          onNone: () => LinkNavigation.Idle(),
+          onSome: (link) => LinkNavigation.AwaitingTrace({ link }),
+        },
+      ),
       maybeHovered: Option.none(),
       maybeMeasuredWires: Option.none(),
-      maybeYou: Option.none(),
-      participants: [],
-      readers: [],
       patches: {},
       sessions: {},
       openedTurns: {},
@@ -64,7 +67,7 @@ export const init = (url?: Url): Return => {
       screen: Screen.Reader(),
       trace: TraceData.Loading(),
       widths: INITIAL_WIDTHS,
-      hasChosenStacksWidth: false,
+      stacksSizing: "followChart",
     },
   };
 };

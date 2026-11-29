@@ -1,3 +1,4 @@
+import { UiSchema, UiStruct } from "@effect/ui";
 import { PrdSectionId, type SectionPrefix, type Trace, type TraceSection } from "@cairn/contract";
 import { Array, MutableRef, Number, Option, Order, Record, Schema, String, pipe } from "effect";
 
@@ -715,24 +716,30 @@ export const marksOf = (document: SectionPrefix, results: ReadonlyArray<SearchRe
 /**
  * This window's search: the query, what it finds, and the result whose chain is previewed.
  */
-export const SearchState = Schema.Struct({
-  maybeActive: Schema.Option(Node),
-  query: Schema.String,
-  results: Schema.Array(SearchResult),
+export const SearchState = UiSchema.TaggedEnum({
+  Blank: { query: Schema.String },
+  NoMatches: { query: Schema.String },
+  Matches: {
+    query: Schema.String,
+    results: Schema.NonEmptyArray(SearchResult),
+    activeIndex: Schema.Int,
+  },
 });
 export type SearchState = typeof SearchState.Type;
 
-export const NO_SEARCH: SearchState = {
-  maybeActive: Option.none(),
-  query: "",
-  results: [],
-};
+export const NO_SEARCH = SearchState.Blank({ query: "" });
+
+const noResults: ReadonlyArray<SearchResult> = [];
+export const resultsOf = (state: SearchState): ReadonlyArray<SearchResult> =>
+  SearchState.guards.Matches(state) ? state.results : noResults;
+
+export const activeNodeOf = (state: SearchState): Option.Option<Node> =>
+  SearchState.guards.Matches(state)
+    ? Option.map(Array.get(state.results, state.activeIndex), (result) => result.node)
+    : Option.none();
 
 const sameResults = Schema.toEquivalence(Schema.Array(SearchResult));
 const sameNode = Schema.toEquivalence(Node);
-
-const isFound = (results: ReadonlyArray<SearchResult>, node: Node): boolean =>
-  Array.some(results, (result) => sameNode(result.node, node));
 
 /** The result for a node, if the query matched it directly. */
 export const resultOf = (
@@ -751,19 +758,21 @@ const derive = (
   query: string,
   maybeKept: Option.Option<Node>,
 ): SearchState => {
+  if (String.isEmpty(String.trim(query))) return SearchState.Blank({ query });
   const found = Option.match(maybeTrace, {
-    onNone: () => [],
+    onNone: () => noResults,
     onSome: (trace) => searchTrace(trace, query),
   });
-  const results = sameResults(state.results, found) ? state.results : found;
-  return {
-    maybeActive: Option.orElse(
-      Option.filter(maybeKept, (node) => isFound(results, node)),
-      () => Option.map(Array.head(results), (first) => first.node),
+  if (!Array.isReadonlyArrayNonEmpty(found)) return SearchState.NoMatches({ query });
+  const results =
+    SearchState.guards.Matches(state) && sameResults(state.results, found) ? state.results : found;
+  const activeIndex = Option.getOrElse(
+    Option.flatMap(maybeKept, (node) =>
+      Array.findFirstIndex(results, (result) => sameNode(result.node, node)),
     ),
-    query,
-    results,
-  };
+    () => 0,
+  );
+  return SearchState.Matches({ query, results, activeIndex });
 };
 
 /** A new query starts again at its first result. */
@@ -775,23 +784,25 @@ export const queried = (
 
 /** The same query over a refreshed trace: the active result stays while it is still found. */
 export const refreshed = (state: SearchState, maybeTrace: Option.Option<Trace>): SearchState =>
-  derive(state, maybeTrace, state.query, state.maybeActive);
+  derive(state, maybeTrace, state.query, activeNodeOf(state));
 
 /** One result up or down the list, stopping at its ends. */
-export const moved = (state: SearchState, step: -1 | 1): SearchState => ({
-  ...state,
-  maybeActive: Option.orElse(
-    Option.flatMap(
-      Option.flatMap(state.maybeActive, (active) =>
-        Array.findFirstIndex(state.results, (result) => sameNode(result.node, active)),
-      ),
-      (index) => Option.map(Array.get(state.results, index + step), (result) => result.node),
-    ),
-    // Past either end there is no result to move to, so the active one stays.
-    () => state.maybeActive,
-  ),
-});
+export const moved = (state: SearchState, step: -1 | 1): SearchState =>
+  SearchState.guards.Matches(state)
+    ? UiStruct.evolve(state, {
+        activeIndex: (index) =>
+          Number.clamp(index + step, { minimum: 0, maximum: Array.length(state.results) - 1 }),
+      })
+    : state;
 
 /** A found node becomes the active result; any other is ignored. */
 export const chosen = (state: SearchState, node: Node): SearchState =>
-  isFound(state.results, node) ? { ...state, maybeActive: Option.some(node) } : state;
+  SearchState.guards.Matches(state)
+    ? Option.match(
+        Array.findFirstIndex(state.results, (result) => sameNode(result.node, node)),
+        {
+          onNone: () => state,
+          onSome: (index) => UiStruct.evolve(state, { activeIndex: () => index }),
+        },
+      )
+    : state;

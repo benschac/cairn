@@ -4,7 +4,7 @@ import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option } from "effect";
 
 import { Message } from "../src/message.ts";
-import { Screen, type Model } from "../src/model.ts";
+import { Screen, roomReaders, PresenceConnection, type Model } from "../src/model.ts";
 import { update } from "../src/update.ts";
 import {
   byRole,
@@ -135,9 +135,14 @@ it.effect(
       const repeated = afterRoom(first, roomAt(viewer));
       const read = afterRoom(first, roomAt(goal));
       // The room's participants are new values each frame, but who reads what is kept as it was.
-      assert(repeated.participants).not.toBe(first.participants);
-      assert(repeated.readers).toBe(first.readers);
-      assert(read.readers).not.toBe(first.readers);
+      assert(
+        PresenceConnection.guards.Joined(repeated.presenceConnection) &&
+          PresenceConnection.guards.Joined(first.presenceConnection) &&
+          repeated.presenceConnection.room.participants !==
+            first.presenceConnection.room.participants,
+      ).toBe(true);
+      assert(roomReaders(repeated.presenceConnection)).toBe(roomReaders(first.presenceConnection));
+      assert(roomReaders(read.presenceConnection)).not.toBe(roomReaders(first.presenceConnection));
       const s = yield* viewerScene(first);
       s.pipe(readerMounted)
         .expect(chipsAt(viewer))

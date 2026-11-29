@@ -16,10 +16,12 @@ const joinedText = (others: ReadonlyArray<Participant>) =>
     onNonEmpty: (present) => `Here now: ${Array.join(Array.map(present, labelOf), ", ")}`,
   });
 
-const presenceText = (model: Model, others: ReadonlyArray<Participant>) =>
+const presenceText = (model: Model) =>
   PresenceConnection.match(model.presenceConnection, {
-    Connected: () => joinedText(others),
-    Connecting: () => joinedText(others),
+    Joined: ({ room }) =>
+      joinedText(Array.filter(room.participants, (person) => person.id !== room.you)),
+    AwaitingRoom: () => joinedText([]),
+    Connecting: () => joinedText([]),
     Disconnected: () => "The presence connection is lost. Other participants are not shown.",
   });
 
@@ -38,13 +40,6 @@ const loadingView = (h: Html.H<Message>) =>
   h.p.attr("role", "status").attr("data-loading", "").children("Loading the trace...");
 
 const alertView = (h: Html.H<Message>, error: string) => h.p.attr("role", "alert").children(error);
-
-/** Everyone in the room but you. */
-const othersOf = (model: Model): ReadonlyArray<Participant> =>
-  Array.filter(
-    model.participants,
-    (participant) => !Option.contains(model.maybeYou, participant.id),
-  );
 
 /**
  * The viewer's whole view: the reader or the code view, in `main`.
@@ -77,7 +72,7 @@ export const view = (h: Html.H<Message>, model: Model) =>
  * alert above it, so the window never scrolls and each pane keeps its own scroll.
  */
 const readerScreenView = (h: Html.H<Message>, model: Model) => {
-  const presence = presenceText(model, othersOf(model));
+  const presence = presenceText(model);
   const loaded = (trace: Trace) => readerView(h, trace, model, presence);
   return h.main
     .attr(
