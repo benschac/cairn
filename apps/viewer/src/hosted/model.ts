@@ -7,6 +7,7 @@ import { DocLinks } from "./docLinks.ts";
 import { PlanSource } from "./plan.ts";
 import { HostedRoute } from "./route.ts";
 import { SettingsModel } from "./settings.ts";
+import { Sharing } from "./sharing.ts";
 
 /** A way in that goes through a provider's own page. */
 export const Provider = Schema.Literals(["github", "google"]);
@@ -94,5 +95,7 @@ export const HostedModel = Schema.Struct({
   planSource: PlanSource,
   /** The Members and Agents pages and the invitation page (`settings.ts`). */
   settings: SettingsModel,
+  /** The "Share" dialog of the PRD the reader shows (`sharing.ts`). */
+  sharing: Sharing,
 });
 export type HostedModel = typeof HostedModel.Type;

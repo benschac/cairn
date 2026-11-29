@@ -3,6 +3,7 @@ import {
   DocumentView,
   Entitlements,
   GateApproval,
+  Invitation,
   Me,
   MyWorkspace,
   NewWorkspace,
@@ -11,6 +12,8 @@ import {
   randomId,
   WaysIn,
   type RevisionKind,
+  type Access,
+  type MemberAccess,
 } from "@cairn/contract/hosted";
 import { HtmlFiles } from "@effect/ui/html";
 import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
@@ -33,6 +36,14 @@ import {
   type Rejection,
   type RoleName,
 } from "./settings.ts";
+import {
+  AccessReply,
+  GrantBody,
+  GuestBody,
+  MemberAccessBody,
+  VisibilityBody,
+  type GuestAccess,
+} from "./sharing.ts";
 
 // The hosted build's calls to its Worker: `GET /api/me`, `GET /api/sign-in-ways` and `POST /api/workspaces` of
 // the hosted contract, and the two sign-in routes of Better Auth, which the Worker mounts under `/api/auth/`
@@ -488,3 +499,85 @@ export const fetchInvitation = (token: string) =>
 /** `POST /api/invitations/:token/accept`: joins the person who is signed in, if the invitation is theirs. */
 export const acceptInvitation = (token: string) =>
   doneOrRejected(HttpClientRequest.post(`/api/invitations/${encodeURIComponent(token)}/accept`));
+
+// THE SHARING DIALOG (spec.hosted-launch.sharing-dialog)
+//
+// The routes of `spec.hosted-launch.members-and-invitations` for a PRD's guests and grants, and
+// `PATCH /api/documents/:id/visibility` of `spec.hosted-launch.visibility`. The spec gives no reply
+// shape for the invitation, which is read as the `Invitation` it made, and none for the others,
+// whose bodies the viewer does not read.
+
+const documentPath = (document: string) => `/api/documents/${document}`;
+
+const grantPath = (document: string, userId: string) =>
+  `${documentPath(document)}/grants/${encodeURIComponent(userId)}`;
+
+/** `GET /api/documents/:id/access`: who has access to the PRD, and why. For people who can manage it. */
+export const fetchAccess = (document: string) =>
+  answeredOrRejected(AccessReply)(HttpClientRequest.get(`${documentPath(document)}/access`));
+
+/** `POST /api/documents/:id/invitations`: an invitation to read or comment, by email. */
+export const inviteGuest = Effect.fn("inviteGuest")(function* (
+  document: string,
+  email: string,
+  access: GuestAccess,
+) {
+  const request = yield* withBody(
+    HttpClientRequest.post(`${documentPath(document)}/invitations`),
+    GuestBody,
+    { access, email },
+  );
+  return yield* answeredOrRejected(Invitation)(request);
+});
+
+/** `PUT /api/documents/:id/member-access`: what every workspace member has on the PRD. */
+export const setMemberAccess = Effect.fn("setMemberAccess")(function* (
+  document: string,
+  memberAccess: MemberAccess,
+) {
+  const request = yield* withBody(
+    HttpClientRequest.put(`${documentPath(document)}/member-access`),
+    MemberAccessBody,
+    { memberAccess },
+  );
+  return yield* doneOrRejected(request);
+});
+
+/** `PUT /api/documents/:id/grants/:user`: a member's or guest's own level on the PRD. */
+export const setGrant = Effect.fn("setGrant")(function* (
+  document: string,
+  userId: string,
+  access: Access,
+) {
+  const request = yield* withBody(HttpClientRequest.put(grantPath(document, userId)), GrantBody, {
+    access,
+  });
+  return yield* doneOrRejected(request);
+});
+
+/** `DELETE /api/documents/:id/grants/:user`: takes a grant away. */
+export const removeGrant = (document: string, userId: string) =>
+  doneOrRejected(HttpClientRequest.delete(grantPath(document, userId)));
+
+/**
+ * `PATCH /api/documents/:id/visibility` to public. It says `acknowledged: true`, which only the
+ * dialog's second step may send, so this is the one function that does.
+ */
+export const makePublic = Effect.fn("makePublic")(function* (document: string) {
+  const request = yield* withBody(
+    HttpClientRequest.patch(`${documentPath(document)}/visibility`),
+    VisibilityBody,
+    { acknowledged: true, visibility: "public" },
+  );
+  return yield* doneOrRejected(request);
+});
+
+/** `PATCH /api/documents/:id/visibility` to private. */
+export const makePrivate = Effect.fn("makePrivate")(function* (document: string) {
+  const request = yield* withBody(
+    HttpClientRequest.patch(`${documentPath(document)}/visibility`),
+    VisibilityBody,
+    { visibility: "private" },
+  );
+  return yield* doneOrRejected(request);
+});

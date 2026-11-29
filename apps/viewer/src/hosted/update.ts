@@ -33,6 +33,8 @@ import { docLinksFollowed, docLinksUpdated } from "./docLinksUpdate.ts";
 import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
 import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
 import { settingsEntered, settingsUpdated } from "./settingsUpdate.ts";
+import { Dialog, SharingMessage, shutSharing } from "./sharing.ts";
+import { sharingUpdated } from "./sharingUpdate.ts";
 
 // COMMANDS
 
@@ -205,6 +207,8 @@ const opened = (
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
         settings: () => settling.settings,
+        // A dialog belongs to the PRD it was opened on: another address shuts it.
+        sharing: (sharing) => (isShown ? sharing : shutSharing(sharing)),
       }),
     ),
   };
@@ -326,6 +330,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
     DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
     Settings: ({ message }) => settingsUpdated(model, hosted, message),
+    Sharing: ({ message }) => sharingUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating
@@ -526,6 +531,11 @@ const hostedStep = (model: Model, hosted: HostedModel, message: Message): Return
     Match.tag("Hosted", ({ message: fact }) => factUpdated(model, hosted, fact)),
     Match.tag("ChangedUrl", ({ url }) => addressChanged(model, hosted, routeOfUrl(url))),
     Match.tag("ClickedLink", ({ request }) => linkClicked(model, hosted, request)),
-    Match.tag("PressedEscape", () => escapePressed(model, hosted)),
+    // Escape shuts the sharing dialog while it is open, and the switcher otherwise.
+    Match.tag("PressedEscape", () =>
+      Dialog.guards.Closed(hosted.sharing.dialog)
+        ? escapePressed(model, hosted)
+        : sharingUpdated(model, hosted, SharingMessage.ClickedClose()),
+    ),
     Match.orElse(() => ({ model })),
   );

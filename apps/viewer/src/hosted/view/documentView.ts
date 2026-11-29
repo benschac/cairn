@@ -9,7 +9,10 @@ import { Opened } from "../directory.ts";
 import { readerRoute } from "../documents.ts";
 import type { HostedModel } from "../model.ts";
 import { pathOfRoute } from "../route.ts";
+import { SharingMessage } from "../sharing.ts";
+import { sharingMessage } from "../sharingUpdate.ts";
 import { exportPathOf } from "./documentListView.ts";
+import { sharingDialogView } from "./sharingView.ts";
 import { connectCardView } from "./emptyView.ts";
 import { backlinksView, resolvedLinksOf } from "./backlinksView.ts";
 import { planNoticeView } from "./planSourceView.ts";
@@ -34,6 +37,11 @@ const documentBarView = (h: Html.H<Message>, view: DocumentView) => {
         : null,
       h.a.class("btn").attr("href", `${base}/history`).children("History"),
       h.a.class("btn").attr("href", exportPathOf(view.id)).attr("download", "").children("Export"),
+      h.button
+        .class("btn")
+        .attr("type", "button")
+        .on("click", sharingMessage(SharingMessage.ClickedShare()))
+        .children("Share"),
     );
 };
 
@@ -70,6 +78,8 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
             resolvedLinksOf(hosted),
             backlinksView(h, hosted),
           ),
+          // After the reader, so the dialog opening does not move the PRD pane, which would mount it again.
+          sharingDialogView(h, hosted.sharing),
         ],
       }),
     );

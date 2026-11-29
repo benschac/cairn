@@ -8,6 +8,7 @@ import { DocLinksMessage } from "./docLinks.ts";
 import { Identity, Provider } from "./model.ts";
 import { PlanSourceMessage } from "./plan.ts";
 import { SettingsMessage } from "./settings.ts";
+import { SharingMessage } from "./sharing.ts";
 
 /**
  * What happens on the hosted build's screens, named as facts. The viewer's `Message` holds one as
@@ -22,6 +23,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   PlanSource: { message: PlanSourceMessage },
   /** What happens on the Members and Agents pages and the invitation page (`settings.ts`). */
   Settings: { message: SettingsMessage },
+  /** What happens in a PRD's sharing dialog (`sharing.ts`). */
+  Sharing: { message: SharingMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */
