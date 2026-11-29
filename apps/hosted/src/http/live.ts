@@ -4,6 +4,7 @@ import {
   DocumentId,
   HostedApi,
   InvalidInput,
+  StaleAuthorization,
   UserId,
   type Author,
   type Principal,
@@ -18,8 +19,7 @@ import { SqlSchema } from "effect/sql";
 import { HostedEnv } from "../env.ts";
 import { authorizeRead, loadFacts } from "../facts.ts";
 import { Principals } from "../principal.ts";
-import { StaleAuthorization } from "../room/rpc.ts";
-import { SOCKET_HEADER, SocketRequestJson, socketNameOf } from "../room/sockets.ts";
+import { SOCKET_HEADER, socketHeaderOf, socketNameOf } from "../room/sockets.ts";
 
 // `GET /api/documents/:id/live` (spec.hosted-launch.room, "Live updates"): the Worker decides
 // `document.read` on fresh facts, then asks the document's room for a socket that carries who opened
@@ -89,7 +89,7 @@ const opened = Effect.fn("opened")(function* (
   ).pipe(Effect.orDie);
   const epoch = yield* Effect.fromOption(accessEpoch).pipe(Effect.orDie);
   const author = yield* authorOf(principal);
-  const request = yield* Schema.encodeEffect(SocketRequestJson)({
+  const request = yield* socketHeaderOf({
     attachment: {
       access,
       author,
@@ -137,10 +137,10 @@ export const RoomSocketLive = HttpApiBuilder.group(HostedApi, "roomSocket", (han
         }
         const principals = yield* Principals;
         const { expiresAt, principal } = yield* principals.session;
-        // Decided again, once, on fresh facts when the room has moved past the epoch it was decided under.
+        // Decided again, once, on fresh facts when the room has moved past the epoch it was decided
+        // under. Stale a second time, the refusal is the answer, and the client tries again later.
         const response = yield* opened(params.id, principal, expiresAt).pipe(
           Effect.retry({ times: 1, while: isStale }),
-          Effect.catchIf(isStale, Effect.die),
         );
         return HttpServerResponse.raw(response);
       }).pipe(Effect.provideContext(services)),

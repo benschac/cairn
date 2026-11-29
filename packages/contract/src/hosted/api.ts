@@ -4,7 +4,7 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effec
 import { Slug } from "../manifest.ts";
 import { Access } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
-import { InvalidInput, NotFound, Unauthenticated } from "./errors.ts";
+import { InvalidInput, NotFound, StaleAuthorization, Unauthenticated } from "./errors.ts";
 import { DocumentId, UserId, WorkspaceId } from "./ids.ts";
 import { RoomSnapshot } from "./room.ts";
 import { Role, Workspace } from "./workspace.ts";
@@ -124,11 +124,12 @@ export class RoomStateApi extends HttpApiGroup.make("roomState").add(
 
 /**
  * The room's WebSocket, for anyone `document.read` allows: the request upgrades, and the room sends
- * each `RoomMessage` the socket may see. A request that does not ask to upgrade is `InvalidInput`.
+ * each `RoomMessage` the socket may see. A request that does not ask to upgrade is `InvalidInput`,
+ * and one the room refuses twice as decided under a stale epoch is `StaleAuthorization`.
  */
 export class RoomSocketApi extends HttpApiGroup.make("roomSocket").add(
   HttpApiEndpoint.get("live", "/api/documents/:id/live", {
-    error: [InvalidInput, NotFound, Unauthenticated],
+    error: [InvalidInput, NotFound, StaleAuthorization, Unauthenticated],
     params: { id: DocumentId },
   }),
 ) {}

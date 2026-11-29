@@ -30,6 +30,7 @@ import {
   RoomMessage,
   SaveInput,
   StaleComment,
+  StaleAuthorization,
   StaleRevision,
   Unauthenticated,
   WorkspaceId,
@@ -204,6 +205,7 @@ const errors = (revision: RevisionBody, comment: Comment) => [
     upgradeUrl: null,
     used: 3,
   }),
+  new StaleAuthorization({ message: "Access changed." }),
 ];
 
 it.prop("every HostedError round-trips", [RevisionBody, Comment], ([revision, comment]) => {
@@ -231,6 +233,7 @@ it.prop(
       "stale-revision",
       "stale-comment",
       "limit-reached",
+      "stale-authorization",
     ]);
   },
 );
@@ -245,10 +248,10 @@ it.prop(
   [RevisionBody, Comment],
   ([revision, comment]) => {
     expect(Array.map(errors(revision, comment), ErrorReporter.isIgnored)).toEqual(
-      Array.replicate(true, 8),
+      Array.replicate(true, 9),
     );
     expect(Array.map(errors(revision, comment), statusOf)).toEqual(
-      Array.map([404, 401, 403, 400, 409, 409, 409, 403], Option.some),
+      Array.map([404, 401, 403, 400, 409, 409, 409, 403, 409], Option.some),
     );
   },
 );
@@ -273,9 +276,10 @@ const codes = [
   "stale-revision",
   "stale-comment",
   "limit-reached",
+  "stale-authorization",
 ];
 
-it.prop("an error whose code is not one of the eight is refused", [Schema.String], ([code]) => {
+it.prop("an error whose code is not one of the nine is refused", [Schema.String], ([code]) => {
   if (Array.contains(codes, code)) return;
   expect(exits(HostedError, { code, message: "x" })).toBe(false);
 });
