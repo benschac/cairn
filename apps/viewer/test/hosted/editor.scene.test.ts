@@ -5,6 +5,7 @@ import { Array, Effect, Option, Result, Schema, String, Struct } from "effect";
 import { expect } from "vitest";
 
 import { Viewer } from "../../src/app.ts";
+import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import {
@@ -28,6 +29,7 @@ import { UrlRequest } from "../../src/url.ts";
 import { byRole, data, prdScrolledTo, sent, type ViewerSteps } from "../fixtures.ts";
 import {
   PERSONAL,
+  docLinksLoaded,
   documentOf,
   inHostedBuild,
   loadedOf,
@@ -177,6 +179,7 @@ const arrivesAtReader = (isWritten: boolean) => (s: ViewerSteps) => {
       }),
     ),
   );
+  s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
   s.pipe(
     prdScrolledTo(Option.getOrThrow(Array.head(prdTraceOf("Roadmap", MARKDOWN).prd.sections)).id),
   );
