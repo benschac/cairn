@@ -371,24 +371,6 @@ export const fileQuestions = Decision.make({
   input: FileJudgingInput,
 });
 
-/** A line that starts a top-level declaration, and its name. */
-const TOP_LEVEL =
-  /^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const|let|var|function\*?|class|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)/u;
-
-/**
- * The names a source file declares at its top level, in order, each once: every line that starts,
- * at its first column, a `const`, `let`, `var`, `function`, `class`, `interface`, `type`,
- * `enum` or `namespace`, exported or not.
- */
-export const declarationsOf = (source: string): ReadonlyArray<string> =>
-  Array.dedupe(
-    Array.getSomes(
-      Array.map(String.split(source, "\n"), (line) =>
-        pipe(line, String.match(TOP_LEVEL), Option.flatMap(Array.get(1))),
-      ),
-    ),
-  );
-
 /** What `separableInputOf` reads of a task: its title and its spec sections' summaries and bodies. */
 export interface SeparableTask {
   readonly sections: ReadonlyArray<{ readonly body: string; readonly summary: string }>;

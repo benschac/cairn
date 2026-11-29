@@ -196,15 +196,16 @@ const closureOf = (
 ): HashSet.HashSet<TaskId> => {
   const direct = (of: TaskId) => Option.getOrElse(Record.get(needs, of), Array.empty<TaskId>);
   let seen = HashSet.empty<TaskId>();
-  let todo = direct(id);
-  // loop: walks the dependency graph with a work list until no unseen task is left
-  while (Array.isReadonlyArrayNonEmpty(todo)) {
-    const [next, ...rest] = todo;
-    seen = HashSet.add(seen, next);
-    // Only what has not been seen is queued, so a dense graph does not queue each task many times.
-    todo = Array.appendAll(
-      rest,
-      Array.filter(direct(next), (dependency) => !HashSet.has(seen, dependency)),
+  let frontier = HashSet.fromIterable(direct(id));
+  // loop: goes one dependency further each pass, until a pass reaches nothing new
+  while (HashSet.size(frontier) > 0) {
+    seen = HashSet.union(seen, frontier);
+    // Each task is in one frontier only, so each is expanded once however many tasks need it.
+    frontier = HashSet.fromIterable(
+      Array.filter(
+        Array.flatMap(Array.fromIterable(frontier), direct),
+        (dependency) => !HashSet.has(seen, dependency),
+      ),
     );
   }
   return seen;

@@ -436,6 +436,40 @@ it.effect("judges a file enough open tasks share, and keeps its judgment on the 
   }),
 );
 
+it.effect(
+  "judges a large shared file that is not source, but not a source file too large to read",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Ref.make(0);
+      const large = String.repeat(1024 * 1024 + 1)("x");
+      const judgedFiles = (file: string) =>
+        Effect.map(
+          inCheckout(
+            {
+              "large.ts": large,
+              "large.bin": large,
+              "manifest.json": sharingManifest(defaults.conflicts.hotspot, file),
+              "prd.md": PRD,
+              "spec.md": SPEC,
+            },
+            judgePlan(both).pipe(Effect.provide(judging(calls, 0.9))),
+          ),
+          ({ after }) =>
+            Array.map(
+              Array.filter(
+                decodeJudgments(textOf(after, "judgments.json")).judgments,
+                ({ target }) => target.kind === "file",
+              ),
+              ({ target }) => target,
+            ),
+        );
+      const notSource = yield* judgedFiles(".cairn/large.bin");
+      const tooLarge = yield* judgedFiles(".cairn/large.ts");
+      expect(notSource).toEqual([{ kind: "file", path: ".cairn/large.bin" }]);
+      expect(tooLarge).toEqual([]);
+    }),
+);
+
 it.effect("does not read or judge a shared file outside the checkout", () =>
   Effect.gen(function* () {
     const calls = yield* Ref.make(0);
