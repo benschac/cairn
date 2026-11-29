@@ -66,7 +66,6 @@ const SessionRow = Model.extract(Sessions, "select");
 
 /** The `notes` row `addNote` inserts, the row `resolveNote` writes back and the row the reads select. */
 const NoteInsert = Model.extract(Notes, "insert");
-const NoteUpdate = Model.extract(Notes, "update");
 const NoteRow = Model.extract(Notes, "select");
 
 const ID_CHARACTERS = String.split("abcdefghijklmnopqrstuvwxyz0123456789", "");
@@ -184,9 +183,13 @@ export class TraceStore extends Context.Service<
         execute: (row) => sql`insert into notes ${sql.insert(row)}`,
       });
 
-      const updateNote = SqlSchema.void({
-        Request: NoteUpdate,
-        execute: (row) => sql`update notes set ${sql.update(row, ["id"])} where id = ${row.id}`,
+      // Only an open row may take the resolve transition. Concurrent resolvers retain
+      // the timestamp of the first successful update.
+      const resolveOpenNote = SqlSchema.void({
+        Request: Schema.Struct({ id: NoteId, resolvedAt: Schema.DateTimeUtcFromString }),
+        execute: ({ id, resolvedAt }) =>
+          sql`update notes set status = 'resolved', resolved_at = ${resolvedAt}
+              where id = ${id} and status = 'open'`,
       });
 
       const selectNote = SqlSchema.findOneOption({
@@ -208,18 +211,22 @@ export class TraceStore extends Context.Service<
         return stored;
       });
 
-      const resolveNote = Effect.fn("TraceStore.resolveNote")(function* (id: NoteId) {
+      const getNote = Effect.fn("TraceStore.getNote")(function* (id: NoteId) {
         const found = yield* selectNote(id);
-        const note = yield* Effect.fromOption(found).pipe(
+        return yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new NoteNotFound({ id })),
         );
+      });
+
+      const resolveNote = Effect.fn("TraceStore.resolveNote")(function* (id: NoteId) {
+        const note = yield* getNote(id);
         if (note.status === "resolved") {
           return note;
         }
         const resolvedAt = yield* DateTime.now;
-        const resolved: Note = Struct.assign(note, { resolvedAt, status: "resolved" as const });
-        yield* updateNote(resolved);
-        return resolved;
+        yield* resolveOpenNote({ id, resolvedAt });
+        // Another connection can win the transition after our read. Return the persisted winner.
+        return yield* getNote(id);
       });
 
       return TraceStore.of({

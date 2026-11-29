@@ -1,9 +1,24 @@
 import { Note, NoteId, NoteRecord, SessionId, TaskId } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, DateTime, Effect, FileSystem, Layer, Path, Schema, String, Struct } from "effect";
-import { SqlClient } from "effect/sql";
+import {
+  Array,
+  Context,
+  DateTime,
+  Deferred,
+  Duration,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Path,
+  Schema,
+  String,
+  Struct,
+} from "effect";
+import { SqlClient, Statement } from "effect/sql";
 import { SqlError } from "effect/sql/SqlError";
+import { TestClock } from "effect/testing";
 
 import {
   NoteNotFound,
@@ -197,6 +212,48 @@ it.effect("resolving a note sets its status and when, and changes nothing else",
     expect(again).toEqual(resolved);
     expect(read).toEqual([resolved]);
   }).pipe(Effect.provide(TraceStore.layerMemory)),
+);
+
+it.effect("concurrent resolutions perform a single open-to-resolved transition", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const filename = path.join(directory, "cairn.db");
+    const firstConnection = yield* Layer.build(
+      TraceStore.layerSql.pipe(Layer.provideMerge(sqliteClient(filename))),
+    );
+    const secondConnection = yield* Layer.build(TraceStore.layerAt(filename));
+    const firstStore = Context.get(firstConnection, TraceStore);
+    const secondStore = Context.get(secondConnection, TraceStore);
+    const sql = Context.get(firstConnection, SqlClient.SqlClient);
+    const note = yield* firstStore.addNote(review);
+    yield* sql`create table note_updates (id text)`;
+    yield* sql`create trigger count_resolves after update on notes begin
+                 insert into note_updates values (new.id); end`;
+    // Hold the first resolver after its read, before SQLite executes its update.
+    const writing = yield* Deferred.make<void>();
+    const resume = yield* Deferred.make<void>();
+    const firstRequest = yield* firstStore.resolveNote(note.id).pipe(
+      Effect.provideService(Statement.CurrentTransformer, (statement) =>
+        String.startsWith("update notes")(statement.compile()[0])
+          ? Deferred.succeed(writing, undefined).pipe(
+              Effect.andThen(Deferred.await(resume)),
+              Effect.as(statement),
+            )
+          : Effect.succeed(statement),
+      ),
+      Effect.forkScoped,
+    );
+    yield* Deferred.await(writing);
+    yield* TestClock.adjust(Duration.seconds(1));
+    const second = yield* secondStore.resolveNote(note.id);
+    yield* Deferred.succeed(resume, undefined);
+    const first = yield* Fiber.join(firstRequest);
+    expect(first).toEqual(second);
+    const updates = yield* sql`select id from note_updates`;
+    expect(updates).toEqual([{ id: note.id }]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("resolving a note that was never stored is NoteNotFound", () =>
