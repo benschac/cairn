@@ -441,6 +441,11 @@ it.effect("strict judging drops legacy hotspot flags and fresh judging sends no 
       Effect.gen(function* () {
         const reused = yield* judgePlan({ fresh: false, strict: true });
         expect(Array.some(reused.judgments, ({ target }) => target.kind === "file")).toBe(false);
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* (yield* MainCheckout).root;
+        const persisted = yield* fs.readFileString(path.join(root, ".cairn", "judgments.json"));
+        expect(decodeJudgments(persisted).judgments).toEqual(reused.judgments);
         yield* Ref.set(calls, 0);
         yield* judgePlan({ fresh: true, strict: true });
         // Two spec sections, one implemented PRD section, each task, and the stack.

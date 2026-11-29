@@ -15,6 +15,8 @@ interface HotspotTask {
 const FUNNEL = 0.75;
 // Consume complete path-like tokens before testing their shape, so a long identifier is scanned once.
 const TOKEN = /[$\u200c\u200d\p{ID_Continue}.@~[\]\\/-]+\(?/gu;
+// A subscript on the left operand distinguishes division from a directory separator.
+const INDEXED_DIVISION = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}.]*(?:\[[^\]\\/]+\])+\//u;
 const EXTENSION = /\.(?:[cm]?[jt]sx?|json|md|css|html)$/iu;
 const IDENTIFIER =
   /(?<![$\u200c\u200d\p{ID_Continue}])[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/gu;
@@ -22,7 +24,7 @@ const IDENTIFIER =
 const wordsIn = (node: Nodes): ReadonlyArray<string> =>
   node.type === "inlineCode"
     ? Array.flatMap(Array.fromIterable(String.matchAll(TOKEN)(node.value)), ([token]) =>
-        /[\\/]/u.test(token) || EXTENSION.test(token)
+        (/[\\/]/u.test(token) && !INDEXED_DIVISION.test(token)) || EXTENSION.test(token)
           ? []
           : Array.map(Array.fromIterable(String.matchAll(IDENTIFIER)(token)), ([word]) => word),
       )

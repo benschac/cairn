@@ -1075,43 +1075,46 @@ it.effect("the plan decides shared-file dependencies from source with and withou
       const drafts = Array.map(names, (name) =>
         draft(`Add ${name}`, `spec.${String.toLowerCase(name)}`),
       );
-      yield* Effect.forEach([false, true], (dependent) =>
-        Effect.gen(function* () {
-          const { root, run, text } = yield* setup({ "prd.md": PRD });
-          yield* fs.makeDirectory(path.join(root, "src"));
-          yield* fs.writeFileString(
-            path.join(root, "src/capture.ts"),
-            `export function collectNotes() { return ${dependent ? "indexNotes()" : "1"} }\nexport function indexNotes() { return 2 }\nexport function exportNotes() { return 3 }`,
-          );
-          const { lines, result } = yield* run({
-            drafts,
-            spec,
-            judge: dependent ? scriptedJudge() : Layer.empty,
-            options: { yes: true },
-          });
-          expect(Result.isSuccess(result)).toBe(true);
-          expect(lines).toContain("hotspots");
-          const line = Array.findFirst(
-            lines,
-            String.includes(dependent ? "reorder the work" : "split the file"),
-          );
-          const reported = Option.getOrThrow(line);
-          expect(reported).toContain("collectNotes");
-          expect(reported).toContain("indexNotes");
-          if (dependent) {
-            const recorded = yield* judgmentsIn(text);
-            expect(
-              Array.some(recorded.judgments, ({ question }) => question === "oneFeature"),
-            ).toBe(true);
-            expect(Array.some(recorded.judgments, ({ target }) => target.kind === "file")).toBe(
-              false,
+      yield* Effect.forEach(
+        Array.cartesian([false, true], [false, true]),
+        ([dependent, withJudge]) =>
+          Effect.gen(function* () {
+            const { root, run, text } = yield* setup({ "prd.md": PRD });
+            yield* fs.makeDirectory(path.join(root, "src"));
+            yield* fs.writeFileString(
+              path.join(root, "src/capture.ts"),
+              `export function collectNotes() { return ${dependent ? "indexNotes()" : "1"} }\nexport function indexNotes() { return 2 }\nexport function exportNotes() { return 3 }`,
             );
-          } else {
-            expect(reported).toContain("t1 collectNotes");
-            expect(reported).toContain("t2 indexNotes");
-            expect(reported).toContain("t3 exportNotes");
-          }
-        }),
+            const { lines, result } = yield* run({
+              drafts,
+              spec,
+              judge: withJudge ? scriptedJudge() : Layer.empty,
+              options: { yes: true },
+            });
+            expect(Result.isSuccess(result)).toBe(true);
+            expect(lines).toContain("hotspots");
+            const line = Array.findFirst(
+              lines,
+              String.includes(dependent ? "reorder the work" : "split the file"),
+            );
+            const reported = Option.getOrThrow(line);
+            expect(reported).toContain("collectNotes");
+            expect(reported).toContain("indexNotes");
+            if (withJudge) {
+              const recorded = yield* judgmentsIn(text);
+              expect(
+                Array.some(recorded.judgments, ({ question }) => question === "oneFeature"),
+              ).toBe(true);
+              expect(Array.some(recorded.judgments, ({ target }) => target.kind === "file")).toBe(
+                false,
+              );
+            }
+            if (!dependent) {
+              expect(reported).toContain("t1 collectNotes");
+              expect(reported).toContain("t2 indexNotes");
+              expect(reported).toContain("t3 exportNotes");
+            }
+          }),
       );
     }),
   ),
