@@ -1,7 +1,7 @@
 import { Array } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { declarationsOf } from "../src/declarations.ts";
+import { declarationsOf, shapeOf } from "../src/declarations.ts";
 
 const lines = (...each: ReadonlyArray<string>) => Array.join(each, "\n");
 
@@ -68,5 +68,55 @@ describe("declarationsOf", () => {
   it("reads a TSX file past JSX text", () => {
     const source = lines("export const View = () => <p>use ` here</p>;", "export const next = 1;");
     expect(declarationsOf("src/view.tsx", source)).toEqual(["View", "next"]);
+  });
+});
+
+describe("shapeOf", () => {
+  it("resolves value and type uses and ignores selectors, bindings and shadowed names", () => {
+    const source = lines(
+      "type Item = string;",
+      "const get = () => 1;",
+      "const source = { get: 2 };",
+      "function read(get: Item) { return source.get + get; }",
+      "const run = () => get();",
+      "type Container<Item> = { get: Item };",
+      "function shadow() { const get = 3; return get; }",
+    );
+    expect(shapeOf("store.ts", source)).toEqual([
+      { name: "Item", uses: [] },
+      { name: "get", uses: [] },
+      { name: "source", uses: [] },
+      { name: "read", uses: ["Item", "source"] },
+      { name: "run", uses: ["get"] },
+      { name: "Container", uses: [] },
+      { name: "shadow", uses: [] },
+    ]);
+  });
+  it("attributes each initializer separately and reads computed keys in destructuring", () => {
+    expect(shapeOf("store.ts", "const key = 'k', obj = {}, { [key]: a, b } = obj, c = a;")).toEqual(
+      [
+        { name: "key", uses: [] },
+        { name: "obj", uses: [] },
+        { name: "a", uses: ["key", "obj"] },
+        { name: "b", uses: ["key", "obj"] },
+        { name: "c", uses: ["a"] },
+      ],
+    );
+  });
+  it("keeps type and value references when the other namespace is shadowed", () => {
+    const source = lines(
+      "type X = string;",
+      "const make = () => 1;",
+      "function read<make>(X: X) { return make(); }",
+    );
+    expect(shapeOf("store.ts", source)).toEqual([
+      { name: "X", uses: [] },
+      { name: "make", uses: [] },
+      { name: "read", uses: ["X", "make"] },
+    ]);
+  });
+  it("distinguishes a fatal parse error from a valid file declaring nothing", () => {
+    expect(shapeOf("store.ts", "export const =")).toBeUndefined();
+    expect(shapeOf("store.ts", "export {};")).toEqual([]);
   });
 });
