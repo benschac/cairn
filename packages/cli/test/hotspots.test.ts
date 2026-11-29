@@ -16,13 +16,24 @@ it.effect("reports unreadable links separately from files that would be created"
       yield* fs.symlink(path.join(root, "missing.ts"), path.join(root, "dangling.ts"));
       yield* fs.writeFileString(path.join(root, "readme.md"), "documentation");
       yield* fs.writeFileString(path.join(root, "too-big.ts"), String.repeat(1024 * 1024 + 1)(" "));
-      const files = ["external/new.ts", "dangling.ts", "new/future.ts", "readme.md", "too-big.ts"];
+      yield* fs.makeDirectory(path.join(root, "internal"));
+      const files = [
+        "internal/../readme.md",
+        "missing/../../new.ts",
+        "external/new.ts",
+        "dangling.ts",
+        "new/future.ts",
+        "readme.md",
+        "too-big.ts",
+      ];
       const lines = yield* hotspotLinesOf(
         Array.map(files, (file) => ({ path: file, tasks: [] })),
         [],
         "",
       ).pipe(Effect.provide(MainCheckout.fixed(root)));
       expect(lines).toEqual([
+        "  internal/../readme.md    not JavaScript or TypeScript",
+        "  missing/../../new.ts    cannot be read safely: path leaves the checkout",
         "  external/new.ts    cannot be read safely: path leads outside the checkout",
         "  dangling.ts    cannot be read safely",
         "  new/future.ts    not written yet: each task would create it",

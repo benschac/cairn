@@ -1,4 +1,4 @@
-import { Array } from "effect";
+import { Array, String } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { declarationsOf, shapeOf } from "../src/declarations.ts";
@@ -8,7 +8,7 @@ const lines = (...each: ReadonlyArray<string>) => Array.join(each, "\n");
 describe("declarationsOf", () => {
   it("reads the top-level declarations of a file, each once, and none that are nested", () => {
     const source = lines(
-      'import { Array } from "effect";',
+      'import { Array, String } from "effect";',
       "export const historyOf = (commits) => commits;",
       "const pairKey = (a, b) => a + b;",
       "export interface Score {",
@@ -128,6 +128,30 @@ describe("shapeOf", () => {
       { name: "read", uses: ["X", "make"] },
     ]);
   });
+  it.each([
+    ["type Error = {}; const make = () => new Error();", "make", []],
+    ["const x=1; function f(){ if (true) { var x=2; } return x; }", "f", []],
+    ["const x=1; function f(){ if (true) { let x=2; } return x; }", "f", ["x"]],
+    ["const x=1; class C { static { let x=2; void x; } }", "C", []],
+    ["const x=1; function f(k){switch(k){case 0:const x=2; break; default:void x;}}", "f", []],
+    ["const x=1; function f(){switch(x){case 0:const x=2;}}", "f", ["x"]],
+    ["type R=string; type A<T>=T extends Array<infer R> ? R : never;", "A", []],
+    ["type R=string; type A<T>=T extends Array<infer R> ? never : R;", "A", ["R"]],
+    ["type Foo=string; type X=import('./other').Foo;", "X", []],
+    ["const key=1; type X={ [key:string]:number };", "X", []],
+    ["const meta=1; const url=import.meta.url;", "url", []],
+    ["const aliased = 1, local = 2; namespace N { export {local as aliased}; }", "N", ["local"]],
+    ["const A=1; enum E { A=2, B=A }", "E", []],
+    ["const A=1; enum E { B=A }", "E", ["A"]],
+    ["const x=1; namespace N { export const x=2; } namespace N { export const y=x; }", "N", []],
+    ["const x=1; namespace N { const x=2; } namespace N { export const y=x; }", "N", ["x"]],
+    ["function inject(){} class C { constructor(@inject() inject: number){} }", "C", ["inject"]],
+    ["type X=string; const C=class X { value!:X };", "C", []],
+    ["const seed=0; const chain=seed" + String.repeat(1200)(".next") + ";", "chain", ["seed"]],
+  ] as const)("resolves local bindings for %s", (source, name, uses) => {
+    expect(shapeOf("source.ts", source)).toContainEqual({ name, uses });
+  });
+
   it("distinguishes a fatal parse error from a valid file declaring nothing", () => {
     expect(shapeOf("store.ts", "export const =")).toBeUndefined();
     expect(shapeOf("store.ts", "export {};")).toEqual([]);
