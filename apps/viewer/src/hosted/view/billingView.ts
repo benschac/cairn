@@ -116,8 +116,16 @@ const noticeView = (h: Html.H<Message>, action: BillingAction) =>
     Working: ({ label }) => h.p.attr("role", "status").attr("data-working", "").children(label),
   });
 
-/** "Upgrade", with the seats it buys, which start at the members the workspace has. */
-const upgradeView = (h: Html.H<Message>, standing: Standing, billing: BillingModel) =>
+/**
+ * "Upgrade", with the seats it buys, which start at the members the workspace has. A personal
+ * workspace has one seat, so it has no field for them.
+ */
+const upgradeView = (
+  h: Html.H<Message>,
+  workspace: MyWorkspace,
+  standing: Standing,
+  billing: BillingModel,
+) =>
   h.form
     .class("field")
     .attr("data-upgrade", "")
@@ -125,15 +133,21 @@ const upgradeView = (h: Html.H<Message>, standing: Standing, billing: BillingMod
     .attr("novalidate", "")
     .on("submit", billingMessage(BillingMessage.SubmittedUpgrade()))
     .children(
-      h.label.attr("for", SEATS_FIELD_ID).children("Seats"),
-      h.input
-        .id(SEATS_FIELD_ID)
-        .attr("type", "number")
-        .attr("min", `${minimumSeats(standing)}`)
-        .attr("autocomplete", "off")
-        .value(billing.seats)
-        .disabled(BillingAction.guards.Working(billing.action))
-        .on("input", ({ value }) => billingMessage(BillingMessage.ChangedSeats({ seats: value }))),
+      workspace.kind === "personal"
+        ? h.p.attr("data-personal-seat", "").children("A personal workspace has one seat.")
+        : [
+            h.label.attr("for", SEATS_FIELD_ID).children("Seats"),
+            h.input
+              .id(SEATS_FIELD_ID)
+              .attr("type", "number")
+              .attr("min", `${minimumSeats(standing)}`)
+              .attr("autocomplete", "off")
+              .value(billing.seats)
+              .disabled(BillingAction.guards.Working(billing.action))
+              .on("input", ({ value }) =>
+                billingMessage(BillingMessage.ChangedSeats({ seats: value })),
+              ),
+          ],
       h.button
         .class("btn")
         .attr("type", "submit")
@@ -185,7 +199,7 @@ const listedView = (
       ? h.p.attr("data-kept", "").children(KEPT_NOTE)
       : null,
     noticeView(h, billing.action),
-    isOwner && canUpgrade(standing) ? upgradeView(h, standing, billing) : null,
+    isOwner && canUpgrade(standing) ? upgradeView(h, workspace, standing, billing) : null,
     isOwner && canManage(standing) ? manageView(h, billing) : null,
   ];
 };

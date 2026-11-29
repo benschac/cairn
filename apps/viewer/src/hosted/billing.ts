@@ -81,6 +81,9 @@ export const NO_BILLING: BillingModel = {
 /** The seats an upgrade starts with and may not go below: the members and pending invitations, and at least one. */
 export const minimumSeats = (standing: Standing): number => Number.max(standing.usage.members, 1);
 
+/** The seats a personal workspace buys: it has one member, who cannot invite another. */
+export const PERSONAL_SEATS = 1;
+
 const isSeatCount = Schema.is(Schema.Int);
 
 /** The seats a field holds, when it holds a whole number of at least `minimum`. */

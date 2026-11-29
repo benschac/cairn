@@ -279,6 +279,28 @@ it.effect(
     ),
 );
 
+it.effect(
+  "a personal workspace upgrades with one seat, has no seats field, and sends one whatever the plan holds",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* atBilling(
+          Struct.assign(ACME_OWNER, { kind: "personal" as const }),
+          Result.succeed(standingOf()),
+        );
+        s.expect(seats).toBeAbsent();
+        s.expect(data("personal-seat")).toHaveText("A personal workspace has one seat.");
+        s.click(upgrade);
+        s.expectExact(StartCheckout.make({ request: 1, seats: 1, workspace: ACME.id }));
+        s.resolve(
+          StartCheckout.make({ request: 1, seats: 1, workspace: ACME.id }),
+          checkoutAnswered(1, Result.succeed("https://checkout.stripe.test/session")),
+        );
+        s.resolve(LoadUrl.make({ href: "https://checkout.stripe.test/session" }), completed);
+      }),
+    ),
+);
+
 it.effect("a refused checkout shows the API's words and can be tried again", () =>
   inHostedBuild(
     Effect.gen(function* () {

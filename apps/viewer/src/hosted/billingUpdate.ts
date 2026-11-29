@@ -13,6 +13,7 @@ import {
   BillingMessage,
   canManage,
   canUpgrade,
+  PERSONAL_SEATS,
   minimumSeats,
   seatsOf,
   type BillingModel,
@@ -136,6 +137,14 @@ const isBillingOwner = (hosted: HostedModel, standing: Standing, workspace: stri
   Array.some(
     hosted.account.me.workspaces,
     (each) => each.id === workspace && each.role === "owner",
+  );
+
+/** Whether the workspace is a person's own: it has one member, who cannot invite another, so an upgrade has one seat. */
+const isPersonal = (hosted: HostedModel, workspace: string): boolean =>
+  Account.guards.SignedIn(hosted.account) &&
+  Array.some(
+    hosted.account.me.workspaces,
+    (each) => each.id === workspace && each.kind === "personal",
   );
 
 /** The plan the page holds, with the workspace it is of, once it has arrived. */
@@ -303,6 +312,11 @@ export const billingUpdated = (
             !canUpgrade(standing)
           ) {
             return { model };
+          }
+          if (isPersonal(hosted, workspace)) {
+            return started(model, hosted, "Opening checkout...", (request) =>
+              StartCheckout.make({ request, seats: PERSONAL_SEATS, workspace }),
+            );
           }
           const minimum = minimumSeats(standing);
           return Option.match(seatsOf(hosted.billing.seats, minimum), {
