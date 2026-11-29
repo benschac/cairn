@@ -3,6 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { DocumentsModel } from "./directory.ts";
+import { DocLinks } from "./docLinks.ts";
 import { PlanSource } from "./plan.ts";
 import { HostedRoute } from "./route.ts";
 
@@ -79,6 +80,8 @@ export type Account = typeof Account.Type;
  */
 export const HostedModel = Schema.Struct({
   account: Account,
+  /** The `doc:` links of the PRD the reader shows, resolved, and the PRDs that link to it (`docLinksUpdate.ts`). */
+  docLinks: DocLinks,
   /** The PRD list and the PRD the reader shows (`directory.ts`). */
   documents: DocumentsModel,
   /** What Better Auth reported in the address the page opened at, when a sign-in sent the person back unsigned. */

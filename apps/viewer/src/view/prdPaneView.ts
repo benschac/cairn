@@ -6,7 +6,7 @@ import {
   type Trace,
   type TraceSection,
 } from "@cairn/contract";
-import { Mount as UiMount } from "@effect/ui";
+import { Mount as UiMount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {
   Array,
@@ -39,6 +39,8 @@ import {
   type SectionHooks,
 } from "../markdown.ts";
 import { nodeSearchOf, type NodeSearch } from "../highlight.ts";
+import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
+import { docLinkView } from "../hosted/view/backlinksView.ts";
 import type { Range } from "../range.ts";
 import {
   coverageOf,
@@ -170,6 +172,8 @@ interface Markup {
   /** The section or item whose list of links is open, and whether it shows everything before and after. */
   readonly maybeLinksOpen: Option.Option<PrdSectionId>;
   readonly isLinksTransitive: boolean;
+  /** What each `doc:` link of a hosted PRD resolved to, by href. */
+  readonly docLinks: Readonly<Record<string, DocLinkTarget>>;
 }
 
 /**
@@ -238,6 +242,8 @@ const itemAnnotationView = (h: Html.H<Message>, markup: Markup, id: SectionId): 
 const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => ({
   blockAttributesOf: (offset: number) => ({ "data-block": blockKeyFor("prd", offset) }),
   diagramView: (source, key) => diagramView(h, source, key),
+  docLink: (href, text) =>
+    Option.map(Record.get(markup.docLinks, href), (target) => docLinkView(h, target, text)),
   itemAnnotation: (id) => itemAnnotationView(h, markup, id),
   itemAttributesOf: (id) => ({
     "data-current": Option.exists(markup.maybeCurrent, (current) => String.Equivalence(current, id))
@@ -606,12 +612,14 @@ const prdBodyView = (
   marked: string,
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
+  docLinks: Readonly<Record<string, DocLinkTarget>>,
 ) => {
   const maybeCurrent = Option.fromUndefinedOr(current);
   const maybeCopied = Option.fromUndefinedOr(copied);
   const maybeCopiedLink = Option.fromUndefinedOr(copiedLink);
   const maybeActive = Option.fromUndefinedOr(active);
   const markup: Markup = {
+    docLinks,
     document: documentOf(trace.prd.markdown),
     isLinksTransitive,
     linked: linkedMarksOf(trace, maybePassage, "prd"),
@@ -687,6 +695,8 @@ export const prdPaneView = (
   marked: string,
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
+  docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
+  footer: View.Children<Message, never> = [],
 ) =>
   h.div
     .attr("role", "region")
@@ -723,5 +733,7 @@ export const prdPaneView = (
         marked,
         maybeLinksOpen,
         isLinksTransitive,
+        docLinks,
       ),
+      footer,
     );

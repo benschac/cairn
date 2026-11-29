@@ -17,6 +17,7 @@ import {
   RenameDocument,
   documentsMessage,
 } from "../../src/hosted/documents.ts";
+import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { prdTraceOf } from "../../src/hosted/prdTrace.ts";
 import { LoadMe, RememberWorkspace } from "../../src/hosted/update.ts";
@@ -29,6 +30,7 @@ import { byRole, data, prdScrolledTo, sent, viewerProps, type ViewerSteps } from
 import {
   FREE_LIMITS,
   PERSONAL,
+  docLinksLoaded,
   documentOf,
   entitlementsOf,
   inHostedBuild,
@@ -202,6 +204,7 @@ it.effect(
           LoadDocument.make({ document: ROADMAP.id }),
           settledDocument(ROADMAP.id, Result.succeed(viewOf(renamed, MARKDOWN))),
         );
+        s.resolve(LoadDocLinks.make({ document: ROADMAP.id }), docLinksLoaded(ROADMAP.id));
         s.pipe(
           prdScrolledTo(
             Option.getOrThrow(Array.head(prdTraceOf("Roadmap", MARKDOWN).prd.sections)).id,
@@ -424,6 +427,7 @@ it.effect("New PRD opens the PRD it made, and Back to the list asks for the PRDs
         LoadDocument.make({ document: made.id }),
         settledDocument(made.id, Result.succeed(viewOf(made, "# Untitled PRD\n"))),
       );
+      s.resolve(LoadDocLinks.make({ document: made.id }), docLinksLoaded(made.id));
       s.pipe(prdScrolledTo("prd.untitled-prd"));
       s.expect(byRole("heading", { name: "Connect implementation" })).toExist();
       s.subscription(
@@ -440,7 +444,7 @@ it.effect("New PRD opens the PRD it made, and Back to the list asks for the PRDs
   ),
 );
 
-const openedReader = (path: string, view: ReturnType<typeof viewOf>) =>
+const openedReader = (path: string, view: ReturnType<typeof viewOf>, isLinked = true) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
       maybeUrl: urlFromString(`https://cairn.test${path}`),
@@ -451,6 +455,9 @@ const openedReader = (path: string, view: ReturnType<typeof viewOf>) =>
       LoadDocument.make({ document: view.id }),
       settledDocument(view.id, Result.succeed(view)),
     );
+    if (isLinked) {
+      s.resolve(LoadDocLinks.make({ document: view.id }), docLinksLoaded(view.id));
+    }
     return s;
   });
 
@@ -613,7 +620,7 @@ it.effect("a PRD of another workspace, and one that did not load, are not shown"
   inHostedBuild(
     Effect.gen(function* () {
       const elsewhere = documentOf("doc_cccccccccccc", "Roadmap", "w_bbbbbbbbbbbb");
-      const s = yield* openedReader(ROADMAP_PATH, viewOf(elsewhere, MARKDOWN));
+      const s = yield* openedReader(ROADMAP_PATH, viewOf(elsewhere, MARKDOWN), false);
       s.expect(byRole("alert")).toHaveText("That PRD is not in this workspace.");
       s.expect(byRole("region", { name: "PRD" })).toBeAbsent();
 

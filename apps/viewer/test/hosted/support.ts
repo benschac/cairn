@@ -3,6 +3,8 @@ import { Effect, Option, Record, Result, Schema, Struct } from "effect";
 import { vi } from "vitest";
 
 import { DocumentsMessage, type Loaded } from "../../src/hosted/directory.ts";
+import { DocLinksMessage, type LinkFacts } from "../../src/hosted/docLinks.ts";
+import { docLinksMessage } from "../../src/hosted/docLinksUpdate.ts";
 import { documentsMessage } from "../../src/hosted/documents.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Identity, type Way } from "../../src/hosted/model.ts";
@@ -150,3 +152,14 @@ export const workspaceLoaded = (
   result: Result.Result<Loaded, string>,
   filter = "",
 ) => documentsMessage(DocumentsMessage.SettledLoadWorkspace({ filter, result, workspace }));
+
+// THE LINKS BETWEEN PRDS
+
+/** What `GET /api/documents/:id/links` and `.../backlinks` answer for a PRD with neither. */
+export const NO_LINK_FACTS: LinkFacts = { backlinks: [], links: [] };
+
+/** The Message of `LoadDocLinks` answering with `result`, for the PRD it was asked about. */
+export const docLinksLoaded = (
+  document: string,
+  result: Result.Result<LinkFacts, string> = Result.succeed(NO_LINK_FACTS),
+) => docLinksMessage(DocLinksMessage.SettledLoadDocLinks({ document, result }));

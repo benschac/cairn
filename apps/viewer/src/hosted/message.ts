@@ -4,6 +4,7 @@ import { Schema } from "effect";
 
 import { Refused } from "./api.ts";
 import { DocumentsMessage } from "./directory.ts";
+import { DocLinksMessage } from "./docLinks.ts";
 import { Identity, Provider } from "./model.ts";
 import { PlanSourceMessage } from "./plan.ts";
 
@@ -14,6 +15,8 @@ import { PlanSourceMessage } from "./plan.ts";
 export const HostedMessage = UiSchema.TaggedEnum({
   /** What happens on the PRD list and in the reader of a hosted PRD (`directory.ts`). */
   Documents: { message: DocumentsMessage },
+  /** What happens to the links between PRDs and the backlinks (`docLinksUpdate.ts`). */
+  DocLinks: { message: DocLinksMessage },
   /** What happens to the plan's source revision and approvals (`planSource.ts`). */
   PlanSource: { message: PlanSourceMessage },
   /** The sign-in screen's email field changed. */

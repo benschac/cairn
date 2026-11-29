@@ -8,6 +8,8 @@ import {
   LAST_WORKSPACE_KEY,
   Refused,
   createWorkspace,
+  fetchBacklinks,
+  fetchDocLinks,
   fetchIdentity,
   rememberWorkspace,
   requestMagicLink,
@@ -271,4 +273,47 @@ it.effect.prop(
         assert(refused).toEqual(Result.void);
       }),
     ),
+);
+
+// LINKS BETWEEN PRDS
+
+const SOURCE = "doc_cccccccccccc";
+
+it.effect("the links and backlinks of a PRD are read from their two routes", () =>
+  unstubbed(
+    Effect.gen(function* () {
+      const links = [
+        {
+          excerpt: "Ship.",
+          href: "doc:doc_dddddddddddd",
+          sectionTitle: null,
+          state: "readable",
+          title: "Plan",
+        },
+        { href: "doc:doc_ffffffffffff", state: "unavailable" },
+      ];
+      const backlinks = [
+        { id: "doc_gggggggggggg", section: null, sectionTitle: null, title: "Overview" },
+      ];
+      const sent = serving(() => json(Array.length(sent) === 1 ? links : backlinks));
+      const read = yield* running(fetchDocLinks(SOURCE));
+      assert(read).toEqual(links);
+      const readBack = yield* running(fetchBacklinks(SOURCE));
+      assert(readBack).toEqual(backlinks);
+      assert(Array.map(sent, ({ method, url }) => [method, url])).toEqual([
+        ["GET", `https://cairn.test/api/documents/${SOURCE}/links`],
+        ["GET", `https://cairn.test/api/documents/${SOURCE}/backlinks`],
+      ]);
+    }),
+  ),
+);
+
+it.effect("a link the server answers with a state the viewer does not know is refused", () =>
+  unstubbed(
+    Effect.gen(function* () {
+      serving(() => json([{ href: "doc:doc_dddddddddddd", state: "hidden" }]));
+      const result = yield* Effect.result(running(fetchDocLinks(SOURCE)));
+      assert(Result.isFailure(result)).toBe(true);
+    }),
+  ),
 );

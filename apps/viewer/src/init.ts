@@ -3,6 +3,7 @@ import { Array, Match, Option, Result } from "effect";
 import { Clipboard } from "./clipboard.ts";
 import { NO_DOCUMENTS } from "./hosted/directory.ts";
 import { Account, type HostedModel } from "./hosted/model.ts";
+import { NO_DOC_LINKS } from "./hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
 import { HostedRoute, callbackErrorOf, routeOfUrl } from "./hosted/route.ts";
 import { LoadMe } from "./hosted/update.ts";
@@ -18,6 +19,7 @@ import { type Url } from "./url.ts";
 /** The hosted build at an address: nobody known yet, on the screen the address names. */
 const hostedAt = (url?: Url): HostedModel => ({
   account: Account.Checking(),
+  docLinks: NO_DOC_LINKS,
   documents: NO_DOCUMENTS,
   maybeCallbackError: Option.flatMap(Option.fromUndefinedOr(url), callbackErrorOf),
   maybeLast: Option.none(),

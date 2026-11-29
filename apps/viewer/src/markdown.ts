@@ -293,6 +293,11 @@ export interface SectionHooks<Message> {
    * Without it a diagram is a code block of its source.
    */
   readonly diagramView?: (source: string, key: string) => View.Content<Message>;
+  /**
+   * What a link whose href starts with `doc:` renders as, given the href and the link's text; none
+   * leaves it as any other link. The hosted reader resolves it against what the caller may read.
+   */
+  readonly docLink?: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
   /** What a stretch of plain text renders as, when no search marks it; the session pane turns redactions into chips. */
   readonly textView?: (text: string) => Rendered<Message>;
   /** Matched stretches to wrap, split across the inline elements they cross. */
@@ -319,6 +324,7 @@ interface RenderContext<Message> {
   readonly chipMessageOf: (key: string, id: string) => Option.Option<Message>;
   readonly headingOffset: number;
   readonly diagramView: (source: string, key: string) => View.Content<Message>;
+  readonly docLink: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
   readonly marks: Marks;
   readonly linked: Record.ReadonlyRecord<string, ReadonlyArray<Range>>;
   readonly textView: (text: string) => Rendered<Message>;
@@ -646,12 +652,20 @@ const render = <Message>(
             isMarked(at) ? leafView(context, node.value, at) : context.textView(node.value),
           ),
       ],
-      link: (node) => [
-        h.a
-          .class("lnk")
-          .attr("href", SAFE_HREF_PATTERN.test(node.url) ? node.url : undefined)
-          .children(renderInline(context, node.children, at)),
-      ],
+      link: (node) => {
+        const text = renderInline(context, node.children, at);
+        return Option.getOrElse(
+          Option.flatMap(Option.liftPredicate(node.url, String.startsWith("doc:")), (href) =>
+            context.docLink(href, text),
+          ),
+          () => [
+            h.a
+              .class("lnk")
+              .attr("href", SAFE_HREF_PATTERN.test(node.url) ? node.url : undefined)
+              .children(text),
+          ],
+        );
+      },
       list: (node) => {
         const list: Container<Message> = node.ordered === true ? h.ol : h.ul;
         return [list.children(renderBlocks(context, node.children))];
@@ -822,6 +836,7 @@ const contextOf = <Message>(
     itemAnnotation = () => [],
     itemAttributesOf = () => ({}),
     diagramView = (source, _key) => codeBlockView(h, source, DIAGRAM_LANGUAGE),
+    docLink = () => Option.none(),
     blockAttributesOf = () => ({}),
     headingOffset = 0,
     linked = {},
@@ -836,6 +851,7 @@ const contextOf = <Message>(
   chipMessageOf,
   decorate,
   diagramView,
+  docLink,
   h,
   headingOffset,
   itemAnnotation,

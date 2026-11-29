@@ -11,6 +11,7 @@ import type { HostedModel } from "../model.ts";
 import { pathOfRoute } from "../route.ts";
 import { exportPathOf } from "./documentListView.ts";
 import { connectCardView } from "./emptyView.ts";
+import { backlinksView, resolvedLinksOf } from "./backlinksView.ts";
 import { planNoticeView } from "./planSourceView.ts";
 
 /** The page's origin, which the connect command names; none where the page has no address. */
@@ -66,6 +67,8 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
                 hosted.documents.isConnectCopied,
               ),
             ),
+            resolvedLinksOf(hosted),
+            backlinksView(h, hosted),
           ),
         ],
       }),

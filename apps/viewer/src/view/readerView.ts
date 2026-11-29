@@ -13,6 +13,7 @@ import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
 import { Resize } from "../panes.ts";
+import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
@@ -78,10 +79,12 @@ export const readerView = (
   model: Model,
   presence: string,
   maybeCard: Option.Option<View.Content<Message>> = Option.none(),
+  docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
+  footer: View.Children<Message, never> = [],
 ) =>
   Option.match(maybeCard, {
     onNone: () => plannedReaderView(h, trace, model, presence),
-    onSome: (card) => prdOnlyReaderView(h, trace, model, card),
+    onSome: (card) => prdOnlyReaderView(h, trace, model, card, docLinks, footer),
   });
 
 /** The room the card beside a PRD with no plan asks for; a window too narrow for both puts it under the PRD. */
@@ -99,6 +102,8 @@ const prdOnlyReaderView = (
   trace: Trace,
   model: Model,
   card: View.Content<Message>,
+  docLinks: Readonly<Record<string, DocLinkTarget>>,
+  footer: View.Children<Message, never>,
 ) => {
   const active = activeNodeOf(model.search);
   const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
@@ -141,6 +146,8 @@ const prdOnlyReaderView = (
           markedOf(trace, model),
           model.reader.maybeLinksOpen,
           model.reader.isLinksTransitive,
+          docLinks,
+          footer,
         ),
       ),
       h.div

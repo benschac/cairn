@@ -29,6 +29,7 @@ import {
   type HostedModel,
   type Way,
 } from "./model.ts";
+import { docLinksFollowed, docLinksUpdated } from "./docLinksUpdate.ts";
 import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
 import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
 
@@ -315,6 +316,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
       documentsUpdated(model, hosted, message, (next, nextHosted, route) =>
         opened(next, nextHosted, Option.some(route), "push"),
       ),
+    DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
@@ -509,7 +511,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
  * settles) is ignored rather than drawn on a screen that has no reader.
  */
 export const hostedUpdate = (model: Model, hosted: HostedModel, message: Message): Return =>
-  planSourceFollowed(hostedStep(model, hosted, message));
+  docLinksFollowed(planSourceFollowed(hostedStep(model, hosted, message)));
 
 const hostedStep = (model: Model, hosted: HostedModel, message: Message): Return =>
   Match.value(message).pipe(

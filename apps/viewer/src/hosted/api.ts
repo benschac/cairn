@@ -16,6 +16,7 @@ import { HtmlFiles } from "@effect/ui/html";
 import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
+import { Backlink, ResolvedLink } from "./docLinks.ts";
 import { Identity, Provider, type Way } from "./model.ts";
 
 // The hosted build's calls to its Worker: `GET /api/me`, `GET /api/sign-in-ways` and `POST /api/workspaces` of
@@ -329,3 +330,13 @@ export const fetchRevisions = (id: string, kind: RevisionKind) =>
       HttpClientRequest.setUrlParam("kind", kind),
     ),
   );
+
+// LINKS BETWEEN PRDS
+
+/** `GET /api/documents/:id/links`: what each `doc:` link of the PRD resolves to for the caller. */
+export const fetchDocLinks = (id: string) =>
+  answeredAs(Schema.Array(ResolvedLink))(HttpClientRequest.get(`/api/documents/${id}/links`));
+
+/** `GET /api/documents/:id/backlinks`: the PRDs the caller can read that link to this one. */
+export const fetchBacklinks = (id: string) =>
+  answeredAs(Schema.Array(Backlink))(HttpClientRequest.get(`/api/documents/${id}/backlinks`));
