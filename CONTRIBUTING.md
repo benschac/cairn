@@ -8,7 +8,7 @@ commit trailers.
 
 ## How Cairn is licensed
 
-Cairn is licensed under `AGPL-3.0-only` ([LICENSE](LICENSE)); the
+Cairn is licensed under `FSL-1.1-ALv2` ([LICENSE](LICENSE)); the
 [README](README.md#license) explains what that means for people who use it.
 Contributions are accepted under the same license and the
 [CLA](CLA.md). Third-party code keeps its own license
@@ -24,7 +24,7 @@ Contributions are accepted under the same license and the
 **Why there is a CLA.** You keep the copyright in what you contribute. The CLA
 gives the maintainer a broad license to it, including the right to offer
 Cairn under other licenses (for example a commercial license next to the
-AGPL) and to change its licensing later. Without it, every contributor would
+FSL) and to change its licensing later. Without it, every contributor would
 have to be asked again before Cairn's licensing could change. The CLA also
 promises that each contribution stays available under the license Cairn used
 when you made it.
@@ -80,13 +80,14 @@ welcome.
 ## Third-party code
 
 - Do not paste code, text, images or fonts you did not write unless their
-  license allows it and is compatible with `AGPL-3.0-only`. MIT, BSD, ISC,
-  Apache-2.0 and similar permissive licenses are; "no license", proprietary
-  terms and licenses with field-of-use restrictions are not.
+  license allows it to be included in Cairn and licensed again under other
+  terms. MIT, BSD, ISC, Apache-2.0 and similar permissive licenses do; GPL,
+  AGPL and other copyleft licenses, "no license", proprietary terms and
+  licenses with field-of-use restrictions do not.
 - Submit third-party material in its own commit, say where it came from and
   under which license, and keep its copyright and license notices. Add it to
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- A new npm dependency needs a license compatible with `AGPL-3.0-only`.
+- A new npm dependency needs a permissive license of the same kind.
 
 ## If the CLA check fails
 

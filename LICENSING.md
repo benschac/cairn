@@ -2,30 +2,48 @@
 
 This file records how Cairn is licensed, the audit behind it, how the
 Contributor License Agreement (CLA) will be enforced, and what the maintainer
-still has to decide or set up. It was prepared on 2026-11-25 and is not legal
-advice. Items marked **Legal review** need a lawyer.
+still has to decide or set up. It was prepared on 2026-11-25, revised on
+2026-11-29 when the license changed from `AGPL-3.0-only` to `FSL-1.1-ALv2`, and
+is not legal advice. Items marked **Legal review** need a lawyer.
 
 ## The model
 
 | Layer                    | Terms                                                                      | Status                                  |
 | ------------------------ | -------------------------------------------------------------------------- | --------------------------------------- |
-| Community edition        | `AGPL-3.0-only`, [LICENSE](LICENSE)                                        | In effect                               |
-| Commercial license       | Negotiated case by case with the maintainer                                | Possible; nothing offered or priced yet |
+| Source-available edition | `FSL-1.1-ALv2`, [LICENSE](LICENSE)                                         | In effect since 2026-11-29              |
+| Future license           | `Apache-2.0` for each version, two years after it is made available        | Granted in the license                  |
+| Commercial license       | Negotiated case by case with the maintainer, for a competing use           | Possible; nothing offered or priced yet |
 | Enterprise functionality | May be proprietary later                                                   | Reserved; none exists                   |
 | Contributions            | Accepted under the [CLA](CLA.md), which lets the maintainer relicense them | CLA drafted, pending legal review       |
 
-The AGPL lets anyone use, change and sell Cairn. It does not forbid
-competition. What it does is require anyone who distributes Cairn, or offers a
-modified Cairn to users over a network, to give those users the source of
-their version under the AGPL. A proprietary fork or a closed hosted service
-built on Cairn's code is therefore not possible without a separate license.
-No restriction beyond the AGPL is added anywhere in the repository.
+The Functional Source License lets anyone use, change and redistribute Cairn
+for any purpose except a Competing Use: making it available to others in a
+commercial product or service that substitutes for Cairn, substitutes for
+another product or service the maintainer offers with it, or offers the same
+or substantially similar functionality. It has no copyleft: nobody has to
+publish their changes. Two years after a version is made available, that
+version is also licensed under Apache-2.0, and the restriction ends for it.
+A competing fork or hosted service built on Cairn's recent code is therefore
+not possible without a separate license. No restriction beyond the FSL is
+added anywhere in the repository.
+
+The FSL is not an open source license under the Open Source Definition,
+because it restricts a field of use. The README and [VISION.md](VISION.md)
+call Cairn source-available, not open source.
+
+**License history.** Cairn had no license until 2026-11-25, when commit
+`ef92c4f` put it under `AGPL-3.0-only`. On 2026-11-29 the maintainer, who
+holds all of the copyright (see
+[Historical contributions](#historical-contributions)), changed it to
+`FSL-1.1-ALv2`. The versions published in between were offered under the AGPL,
+and that offer cannot be withdrawn from copies already made: anyone may keep
+using those versions under it. Every later version is under the FSL only.
 
 **Names.** Cairn is the working name of the code in this repository. The
 product will be released as prdddd, at prdddd.com. prdtrace.com hosts the
 demo today and may later redirect to prdddd.com. The license and the CLA cover
-the code under any of these names. The AGPL licenses copyright and patents,
-not names, so "prdddd" and the domains stay the maintainer's.
+the code under any of these names. The FSL's Trademarks clause grants no
+right to names, so "prdddd" and the domains stay the maintainer's.
 
 **Cairn and what it produces.** The license covers Cairn's code. PRDs, specs,
 manifests, branches and code that users write or generate with Cairn are
@@ -33,29 +51,31 @@ theirs, and the [README](README.md#license) says so. Two things would blur
 that line, and neither happens today as far as this audit found:
 
 - If Cairn copies its own files into a user's repository (templates, hooks,
-  generated scaffolding), those copies are Cairn code under the AGPL. Before
-  shipping such a feature, license those templates permissively or add an
-  output exception (see [Open legal questions](#open-legal-questions)).
-- If a user links Cairn's packages into their own program, that program is a
-  combined work under the AGPL. Cairn's packages are `private` and not
+  generated scaffolding), those copies are Cairn code under the FSL, and its
+  terms travel with them. Before shipping such a feature, license those
+  templates permissively (see [Open legal questions](#open-legal-questions)).
+- If a user links Cairn's packages into their own program, that program
+  contains Cairn code, and the FSL's limit on competing use applies to it.
+  Cairn's packages are `private` and not
   published, so nobody can do this yet; see [Package boundaries](#package-boundaries).
 
 ## Package boundaries
 
-Every workspace package now declares `"license": "AGPL-3.0-only"`. No
-exception has been applied. The table records which packages could later be
-offered under Apache-2.0 so third-party integrations can depend on them
-without taking on the AGPL; each needs the maintainer's approval first.
+Every workspace package now declares `"license": "FSL-1.1-ALv2"`. No
+exception has been applied. The table records which packages could be offered
+under Apache-2.0 at once, instead of after two years, so third-party
+integrations can depend on them without the FSL's limit on competing use;
+each needs the maintainer's approval first.
 
-| Package           | Role                                                                                                                      | Recommendation                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `@cairn/core`     | The machines: planning, linting, stacks, the room. The orchestration engine.                                              | AGPL-3.0-only                                                               |
-| `@cairn/cli`      | The local process and the presence server.                                                                                | AGPL-3.0-only                                                               |
-| `@cairn/viewer`   | The Effect UI viewer.                                                                                                     | AGPL-3.0-only                                                               |
-| `@cairn/site`     | The Alchemy stack that deploys the demo to prdtrace.com.                                                                  | AGPL-3.0-only                                                               |
-| `@cairn/contract` | The Effect Schemas every package shares: the PRD, spec, manifest and trace formats, and the presence protocol's messages. | **Apache-2.0 candidate**                                                    |
-| `adapters`        | Planned in [VISION.md](VISION.md): the integration interfaces to agents and tools.                                        | **Apache-2.0 candidate** for its interface types; implementations stay AGPL |
-| Public SDKs       | None exist yet.                                                                                                           | Apache-2.0 candidate when one is written                                    |
+| Package           | Role                                                                                                                      | Recommendation                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `@cairn/core`     | The machines: planning, linting, stacks, the room. The orchestration engine.                                              | FSL-1.1-ALv2                                                               |
+| `@cairn/cli`      | The local process and the presence server.                                                                                | FSL-1.1-ALv2                                                               |
+| `@cairn/viewer`   | The Effect UI viewer.                                                                                                     | FSL-1.1-ALv2                                                               |
+| `@cairn/site`     | The Alchemy stack that deploys the demo to prdtrace.com.                                                                  | FSL-1.1-ALv2                                                               |
+| `@cairn/contract` | The Effect Schemas every package shares: the PRD, spec, manifest and trace formats, and the presence protocol's messages. | **Apache-2.0 candidate**                                                   |
+| `adapters`        | Planned in [VISION.md](VISION.md): the integration interfaces to agents and tools.                                        | **Apache-2.0 candidate** for its interface types; implementations stay FSL |
+| Public SDKs       | None exist yet.                                                                                                           | Apache-2.0 candidate when one is written                                   |
 
 **Why `@cairn/contract`.** It is the one package an outside tool would import
 to read or write Cairn's files or speak the presence protocol: an editor
@@ -77,19 +97,21 @@ to agree.
 From `pnpm licenses list -r` on 2026-11-25 (all workspace packages, including
 development tools). Production dependencies show the same licenses.
 
-| License           | Packages | Notes                                                                                                                                                            |
-| ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MIT               | 201      | Compatible.                                                                                                                                                      |
-| Apache-2.0        | 27       | Compatible with AGPLv3 (one way: Apache code can be in an AGPL work). Includes Alchemy, workerd, sharp, TypeScript and `@pierre/*`. Alchemy ships a NOTICE file. |
-| ISC               | 16       | Compatible.                                                                                                                                                      |
-| BSD-3-Clause      | 3        | Compatible: `d3-ease`, `diff`, `source-map-js`.                                                                                                                  |
-| BSD-2-Clause      | 1        | Compatible: `entities`.                                                                                                                                          |
-| MIT OR Apache-2.0 | 2        | Compatible.                                                                                                                                                      |
-| MPL-2.0           | 2        | `lightningcss`, a Vite build tool; not bundled into Cairn. Compatible in any case.                                                                               |
-| LGPL-3.0-or-later | 1        | `@img/sharp-libvips`, pulled in by Alchemy's Cloudflare runtime for `@cairn/site` deploys only; not distributed with Cairn. Compatible.                          |
+| License           | Packages | Notes                                                                                                                                   |
+| ----------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| MIT               | 201      | Compatible.                                                                                                                             |
+| Apache-2.0        | 27       | Compatible. Includes Alchemy, workerd, sharp, TypeScript and `@pierre/*`. Alchemy ships a NOTICE file.                                  |
+| ISC               | 16       | Compatible.                                                                                                                             |
+| BSD-3-Clause      | 3        | Compatible: `d3-ease`, `diff`, `source-map-js`.                                                                                         |
+| BSD-2-Clause      | 1        | Compatible: `entities`.                                                                                                                 |
+| MIT OR Apache-2.0 | 2        | Compatible.                                                                                                                             |
+| MPL-2.0           | 2        | `lightningcss`, a Vite build tool; not bundled into Cairn. Compatible in any case.                                                      |
+| LGPL-3.0-or-later | 1        | `@img/sharp-libvips`, pulled in by Alchemy's Cloudflare runtime for `@cairn/site` deploys only; not distributed with Cairn. Compatible. |
 
-No dependency is GPL-only, AGPL, unlicensed or under a non-commercial or
-field-of-use license. **Notice obligation:** `vite build` bundles the
+"Compatible" means the license lets the package be used in and shipped with
+an FSL-licensed Cairn, and with a commercially licensed one. No dependency is
+GPL-only, AGPL, unlicensed or under a non-commercial or field-of-use license.
+**Notice obligation:** `vite build` bundles the
 viewer's dependencies into the files served from prdtrace.com, and MIT, BSD
 and Apache-2.0 require their notices to travel with those copies. The build
 does not collect them yet (see [Follow-up work](#follow-up-work)).
@@ -101,7 +123,7 @@ does not collect them yet (see [Follow-up work](#follow-up-work)).
 | `.agent_sources/ratstack/source/`                                                | rat-stack skill and principles, read by agents                           | MIT, Copyright (c) 2026 Joel Hooks |
 | `.agent_sources/ratstack/source/skills/rat-stack-mode/`                          | Same, with a second notice                                               | MIT, Copyright (c) 2026 Lauren Tan |
 | `.agent_sources/ratstack/guide.txt`, `docs.txt`                                  | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                | Not stated; see open questions     |
-| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md` | Indexes and checklists written for Cairn, pointing at installed packages | Cairn's own; AGPL                  |
+| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md` | Indexes and checklists written for Cairn, pointing at installed packages | Cairn's own; FSL                   |
 
 The two rat-stack LICENSE files stay where they are, and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) gives the notice for Effect UI
@@ -125,7 +147,7 @@ So no external contribution exists, and nobody else's permission is needed to
 relicense the current code. The CLA is not retroactive: if someone else's
 work is ever merged before they sign, get their written agreement before
 relying on it to relicense. **Legal review:** AI-generated portions may have
-thin or no copyright protection, which limits what the AGPL (or a commercial
+thin or no copyright protection, which limits what the FSL (or a commercial
 license) can control in them; and the AI providers' terms on output ownership
 should be confirmed for the plans used.
 
@@ -295,7 +317,7 @@ To keep a dual-license model possible:
 - Keep the entity agreements and signature exports; a commercial licensee may
   ask for the chain of title.
 - Keep third-party code under permissive licenses. An AGPL or GPL dependency
-  could not be relicensed commercially.
+  could not be shipped under the FSL or relicensed commercially.
 - If a company is formed to hold Cairn, the maintainer assigns the copyright
   to it; the CLA's "successors and assigns" carries contributors' licenses
   over (**legal review**).
@@ -314,8 +336,8 @@ No pricing, payment or license-enforcement code is added.
 3. Is "Benjamin Schachter, an individual, and successors and assigns" the
    right recipient, or should a company be formed first?
 4. Does the patent license need adjusting for an individual recipient?
-5. Should Cairn add an AGPL section 7 "additional permission" for output, so
-   any template Cairn writes into a user's repository is free of AGPL terms?
+5. Should any template Cairn writes into a user's repository be licensed
+   permissively, so it is free of the FSL's terms?
 6. Are the AI-assisted contribution terms (section 8) enough, given unsettled
    law on the copyrightability of AI output?
 7. Under what terms are ratstack.sh's `llms.txt` and `llms-full.txt`
@@ -325,8 +347,12 @@ No pricing, payment or license-enforcement code is added.
    acceptable, and does the repository need a privacy notice for it (CLA
    Assistant can link one)?
 9. Should "prdddd" be cleared and registered as a trademark before launch,
-   and should the README state a name policy (AGPL section 7(e) allows
-   declining trademark rights in the license)?
+   and should the README state a name policy (the FSL's Trademarks clause
+   already grants no right to the names)?
+10. Is the FSL's "Competing Use" clear enough for Cairn, which is a local CLI,
+    a viewer and a hosted service? And since the FSL applies to "each version"
+    from "the date we make the Software available", does the two-year clock
+    run from each push to the public repository or from each tagged release?
 
 ## Follow-up work
 
@@ -336,9 +362,6 @@ No pricing, payment or license-enforcement code is added.
 - **Collect bundled notices in the viewer build**, for example with a Rollup
   license plugin writing `dist/third-party-licenses.txt`, and link it from
   the viewer.
-- **Add a source link to the viewer** (AGPL section 13 asks a network
-  service's users be offered the source; as copyright holder the maintainer
-  is not bound by it, but forks will be, and it sets the example).
 - **Check co-author trailers automatically** in an unprivileged
   `pull_request` job, if external contributions become frequent.
 - **Decide the Apache-2.0 candidates** in [Package boundaries](#package-boundaries).

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Cairn is licensed under `AGPL-3.0-only` (see [LICENSE](LICENSE)). The material
+Cairn is licensed under `FSL-1.1-ALv2` (see [LICENSE](LICENSE)). The material
 listed here was written by others, is included in or modifies this repository,
 and stays under its own license. Keep each notice when you copy or move the
 material.

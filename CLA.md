@@ -2,7 +2,7 @@
 
 > **DRAFT: PENDING LEGAL REVIEW. NOT IN EFFECT.**
 >
-> Version `0.1.0-draft`, 2026-11-25. No lawyer has reviewed this agreement and
+> Version `0.2.0-draft`, 2026-11-29. No lawyer has reviewed this agreement and
 > the maintainer has not approved it. Nobody is asked to sign it yet, and the
 > CLA check is not enforced. When a version is approved, this notice is
 > replaced by its version number and effective date, and earlier versions stay
@@ -62,8 +62,8 @@ derivative works.
 ## 4. Licensing of the Project
 
 The Maintainer may license Your Contributions, alone or as part of the
-Project, under any license or licenses, including `AGPL-3.0-only`, other open
-source licenses and proprietary commercial licenses, and may relicense,
+Project, under any license or licenses, including `FSL-1.1-ALv2`, open source
+licenses and proprietary commercial licenses, and may relicense,
 dual-license or change the licensing of the Project. This includes the right
 to grant sublicenses on such terms.
 
@@ -197,6 +197,7 @@ within the scope of their work accepts this agreement on its own behalf.
 
 ## Versions
 
-| Version       | Date       | Status                      |
-| ------------- | ---------- | --------------------------- |
-| `0.1.0-draft` | 2026-11-25 | Draft, pending legal review |
+| Version       | Date       | Status                                                      |
+| ------------- | ---------- | ----------------------------------------------------------- |
+| `0.1.0-draft` | 2026-11-25 | Draft, replaced before anyone was asked to sign             |
+| `0.2.0-draft` | 2026-11-29 | Draft, pending legal review; section 4 names `FSL-1.1-ALv2` |
