@@ -200,7 +200,7 @@ Also changed:
 - In `spec.planning.conflict-scores`, the comment on `conflicts.hotspot` says the plan reports the hotspot, not that judging asks about it.
 - `Files:` gained `packages/core/src/separable.ts` and `packages/cli/src/declarations.ts`. `Tests:` gained properties: one declaration or a funnel never splits; adding a `uses` edge never turns "reorder" into "split"; an `unread` shape is always alone.
 - `prd.conflicts.planning` said "Judging flags a plan where many parallel tasks share one file". It now says "The plan flags a file that many parallel tasks share", and the section's `writtenFrom` records the PRD section's new hash, as `prd plan --accept` would. Both review rounds found the conflict.
-- Lint gains one warning: `stale-task` on t142, which built the section before this edit. It is left in place because no task builds the new rules yet.
+- Three tasks build this, stacked on t142: t280 writes `separableOf` in core, t281 writes `shapeOf` in the CLI, and t282 prints the `hotspots` block and stops both commands asking `separable`. With them planned, the section's `writtenFrom.body` records the body as it is now, which settles the `stale-task` warning the edit had put on t142.
 
 ## What to measure before committing
 

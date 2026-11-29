@@ -6918,6 +6918,82 @@
       "commits": [],
       "sessions": [],
       "category": "feature"
+    },
+    {
+      "id": "t280",
+      "title": "Decide in core whether a hotspot file can be split",
+      "prdSections": ["prd.conflicts.planning"],
+      "specSections": ["spec.planning.conflict-ordering"],
+      "files": [
+        "packages/core/src/separable.ts",
+        "packages/core/src/index.ts",
+        "packages/core/test/separable.test.ts"
+      ],
+      "branch": "cairn-mvp/280-decide-in-core-whether-a-hotspot-file-can-be-split",
+      "parent": "t142",
+      "dependsOn": ["t142"],
+      "worktree": "wt-42",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t281",
+      "title": "Read what each top-level declaration of a hotspot file uses",
+      "prdSections": ["prd.conflicts.planning"],
+      "specSections": ["spec.planning.conflict-ordering"],
+      "files": ["packages/cli/src/declarations.ts", "packages/cli/test/declarations.test.ts"],
+      "branch": "cairn-mvp/281-read-what-each-top-level-declaration-of-a-hotspot-file-uses",
+      "parent": "t280",
+      "dependsOn": ["t280"],
+      "worktree": "wt-42",
+      "model": "opus",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t282",
+      "title": "Report hotspots in the plan from code and stop asking separable",
+      "prdSections": ["prd.conflicts.planning"],
+      "specSections": ["spec.planning.conflict-ordering"],
+      "files": [
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/commands/judge.ts",
+        "packages/cli/src/judge.ts",
+        "packages/core/src/judging/questions.ts",
+        "packages/cli/test/plan.test.ts",
+        "packages/cli/test/judge-command.test.ts",
+        "packages/cli/test/judge.test.ts",
+        "packages/core/test/questions.test.ts"
+      ],
+      "branch": "cairn-mvp/282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable",
+      "parent": "t281",
+      "dependsOn": ["t281"],
+      "worktree": "wt-42",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
     }
   ]
 }
