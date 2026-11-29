@@ -6918,6 +6918,341 @@
       "commits": [],
       "sessions": [],
       "category": "feature"
+    },
+    {
+      "id": "t267",
+      "title": "Give every hosted deployment setting a local default",
+      "prdSections": ["prd.local-dev.stack"],
+      "specSections": ["spec.hosted-launch.local-development.one-declaration"],
+      "files": [
+        "apps/hosted/src/config.ts",
+        "apps/hosted/src/local-settings.ts",
+        "apps/hosted/alchemy.run.ts",
+        "apps/hosted/test/local-settings.test.ts"
+      ],
+      "branch": "cairn-mvp/267-give-every-hosted-deployment-setting-a-local-default",
+      "parent": "t230",
+      "dependsOn": ["t230"],
+      "worktree": "wt-76",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t268",
+      "title": "Run managed billing on fixture plans with no payment provider",
+      "prdSections": ["prd.local-dev.stack"],
+      "specSections": ["spec.hosted-launch.local-development.one-declaration"],
+      "files": [
+        "apps/hosted/src/billing/fixture.ts",
+        "apps/hosted/src/billing/stripe.ts",
+        "apps/hosted/src/http/billing.ts",
+        "apps/hosted/test/billing-fixture.test.ts"
+      ],
+      "branch": "cairn-mvp/268-run-managed-billing-on-fixture-plans-with-no-payment-provider",
+      "parent": "t267",
+      "dependsOn": ["t267"],
+      "worktree": "wt-76",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t269",
+      "title": "Start alchemy dev on the hosted declaration through a local runner",
+      "prdSections": ["prd.local-dev"],
+      "specSections": ["spec.hosted-launch.local-development.one-declaration"],
+      "files": [
+        "scripts/dev-hosted/runner.ts",
+        "scripts/dev-hosted/declaration.test.ts",
+        "scripts/dev-hosted/fixtures/second-bucket/alchemy.run.ts",
+        "scripts/dev-hosted/fixtures/second-bucket/worker.ts"
+      ],
+      "branch": "cairn-mvp/269-start-alchemy-dev-on-the-hosted-declaration-through-a-local-runner",
+      "parent": "t194",
+      "dependsOn": ["t194"],
+      "worktree": "wt-77",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t270",
+      "title": "Work out each worktree's data directory and ports",
+      "prdSections": ["prd.local-dev.worktrees"],
+      "specSections": ["spec.hosted-launch.local-development.worktrees-and-agents"],
+      "files": ["scripts/dev-hosted/plan.ts", "scripts/dev-hosted/plan.test.ts"],
+      "branch": "cairn-mvp/270-work-out-each-worktree-s-data-directory-and-ports",
+      "parent": null,
+      "dependsOn": [],
+      "worktree": "wt-78",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t271",
+      "title": "Add pnpm dev:hosted to start the Worker and the viewer and print the address",
+      "prdSections": ["prd.local-dev", "prd.local-dev.stack"],
+      "specSections": [
+        "spec.hosted-launch.local-development.pnpm-dev-hosted",
+        "spec.hosted-launch.local-development.one-declaration"
+      ],
+      "files": [
+        "package.json",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/harness.ts",
+        "scripts/dev-hosted/local-stack.test.ts",
+        "scripts/dev-hosted/vitest.config.ts",
+        "scripts/dev-hosted/declaration.test.ts",
+        "apps/viewer/vite.config.ts",
+        ".gitignore"
+      ],
+      "branch": "cairn-mvp/271-add-pnpm-dev-hosted-to-start-the-worker-and-the-viewer-and-print-the-address",
+      "parent": null,
+      "dependsOn": ["t217", "t267", "t269", "t270"],
+      "worktree": "wt-78",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t272",
+      "title": "Print mail in the terminal and sign in through the printed link",
+      "prdSections": ["prd.local-dev.accounts"],
+      "specSections": ["spec.hosted-launch.local-development.sign-in-and-seed-data"],
+      "files": [
+        "apps/hosted/src/mailer.ts",
+        "apps/hosted/src/auth.ts",
+        "scripts/dev-hosted/harness.ts",
+        "scripts/dev-hosted/local-stack.test.ts"
+      ],
+      "branch": "cairn-mvp/272-print-mail-in-the-terminal-and-sign-in-through-the-printed-link",
+      "parent": "t271",
+      "dependsOn": ["t271"],
+      "worktree": "wt-78",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t273",
+      "title": "Turn on GitHub and Google sign-in from a local env file",
+      "prdSections": ["prd.local-dev.accounts"],
+      "specSections": ["spec.hosted-launch.local-development.sign-in-and-seed-data"],
+      "files": [
+        "scripts/dev-hosted/env-file.ts",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/seed.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts",
+        "apps/viewer/test/hosted/sign-in.scene.test.ts",
+        ".gitignore"
+      ],
+      "branch": "cairn-mvp/273-turn-on-github-and-google-sign-in-from-a-local-env-file",
+      "parent": "t272",
+      "dependsOn": ["t271"],
+      "worktree": "wt-79",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature",
+      "orderedAfter": [
+        {
+          "reason": "shares scripts/dev-hosted/local-stack.test.ts",
+          "task": "t272"
+        }
+      ]
+    },
+    {
+      "id": "t274",
+      "title": "Land a new member on their one team workspace",
+      "prdSections": ["prd.local-dev.accounts"],
+      "specSections": ["spec.hosted-launch.local-development.sign-in-and-seed-data"],
+      "files": [
+        "apps/viewer/src/hosted/update.ts",
+        "apps/viewer/test/hosted/landing.scene.test.ts"
+      ],
+      "branch": "cairn-mvp/274-land-a-new-member-on-their-one-team-workspace",
+      "parent": "t218",
+      "dependsOn": ["t218"],
+      "worktree": "wt-80",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t275",
+      "title": "Seed a workspace with three people, two PRDs and comment threads",
+      "prdSections": ["prd.local-dev.accounts"],
+      "specSections": ["spec.hosted-launch.local-development.sign-in-and-seed-data"],
+      "files": [
+        "scripts/dev-hosted/seed.ts",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/harness.ts",
+        "scripts/dev-hosted/seed.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts"
+      ],
+      "branch": "cairn-mvp/275-seed-a-workspace-with-three-people-two-prds-and-comment-threads",
+      "parent": null,
+      "dependsOn": ["t205", "t207", "t214", "t272"],
+      "worktree": "wt-78",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t276",
+      "title": "Check the local stack in CI with two worktrees side by side",
+      "prdSections": ["prd.local-dev.worktrees"],
+      "specSections": ["spec.hosted-launch.local-development.worktrees-and-agents"],
+      "files": [".github/workflows/ci.yml", "scripts/dev-hosted/local-stack.test.ts"],
+      "branch": "cairn-mvp/276-check-the-local-stack-in-ci-with-two-worktrees-side-by-side",
+      "parent": "t275",
+      "dependsOn": ["t275"],
+      "worktree": "wt-78",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": true,
+        "reasons": ["path:.github/workflows/**"]
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "test"
+    },
+    {
+      "id": "t277",
+      "title": "Run the schedule locally and test kept data, reset and live reload",
+      "prdSections": ["prd.local-dev.stack"],
+      "specSections": ["spec.hosted-launch.local-development.pnpm-dev-hosted"],
+      "files": [
+        "apps/hosted/src/worker.ts",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/local-stack.test.ts"
+      ],
+      "branch": "cairn-mvp/277-run-the-schedule-locally-and-test-kept-data-reset-and-live-reload",
+      "parent": "t275",
+      "dependsOn": ["t275"],
+      "worktree": "wt-81",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t278",
+      "title": "Accept a local address in prd connect and report into a seeded PRD",
+      "prdSections": ["prd.local-dev.accounts"],
+      "specSections": ["spec.hosted-launch.local-development.sign-in-and-seed-data"],
+      "files": [
+        "packages/cli/src/hosted-client.ts",
+        "packages/cli/test/connect.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts"
+      ],
+      "branch": "cairn-mvp/278-accept-a-local-address-in-cairn-connect-and-report-into-a-seeded-prd",
+      "parent": null,
+      "dependsOn": ["t228", "t275"],
+      "worktree": "wt-59",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t279",
+      "title": "Say how to run the hosted stack in the run-dev skill and AGENTS.md",
+      "prdSections": ["prd.local-dev.worktrees"],
+      "specSections": ["spec.hosted-launch.local-development.worktrees-and-agents"],
+      "files": [".claude/skills/run-dev/SKILL.md", "AGENTS.md"],
+      "branch": "cairn-mvp/279-say-how-to-run-the-hosted-stack-in-the-run-dev-skill-and-agents-md",
+      "parent": "t275",
+      "dependsOn": ["t275"],
+      "worktree": "wt-82",
+      "model": "sonnet",
+      "reasoning": "low",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "docs"
     }
   ]
 }

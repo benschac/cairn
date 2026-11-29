@@ -5297,7 +5297,7 @@
       "id": "spec.planning.cairn-plan",
       "title": "`prd plan`",
       "level": 3,
-      "line": 2190,
+      "line": 2236,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -5468,7 +5468,7 @@
       "id": "spec.planning.again",
       "title": "Planning again",
       "level": 3,
-      "line": 2221,
+      "line": 2267,
       "parent": "spec.planning",
       "children": ["spec.planning.again.cosmetic-edits", "spec.planning.again.mapping-items"],
       "human": false,
@@ -5595,7 +5595,7 @@
       "id": "spec.planning.again.cosmetic-edits",
       "title": "Cosmetic PRD edits",
       "level": 4,
-      "line": 2244,
+      "line": 2290,
       "parent": "spec.planning.again",
       "children": [],
       "human": false,
@@ -5706,7 +5706,7 @@
       "id": "spec.planning.again.mapping-items",
       "title": "Mapping new items",
       "level": 4,
-      "line": 2262,
+      "line": 2308,
       "parent": "spec.planning.again",
       "children": [],
       "human": false,
@@ -5807,7 +5807,7 @@
       "id": "spec.planning.stack-diagram",
       "title": "Stack diagram",
       "level": 3,
-      "line": 2286,
+      "line": 2332,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -5919,7 +5919,7 @@
       "id": "spec.planning.dry-run",
       "title": "Dry runs",
       "level": 3,
-      "line": 2303,
+      "line": 2349,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -6014,7 +6014,7 @@
       "id": "spec.planning.done-when",
       "title": "Done when",
       "level": 3,
-      "line": 2315,
+      "line": 2361,
       "parent": "spec.planning",
       "children": [
         "spec.planning.done-when.statements",
@@ -6103,7 +6103,7 @@
       "id": "spec.planning.done-when.statements",
       "title": "Statements",
       "level": 4,
-      "line": 2329,
+      "line": 2375,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -6328,7 +6328,7 @@
       "id": "spec.planning.done-when.asking-the-person",
       "title": "Asking the person",
       "level": 4,
-      "line": 2364,
+      "line": 2410,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -6625,7 +6625,7 @@
       "id": "spec.planning.done-when.judging-drafts",
       "title": "Judging drafts",
       "level": 4,
-      "line": 2410,
+      "line": 2456,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -6721,7 +6721,7 @@
       "id": "spec.planning.done-when.tracing-statements",
       "title": "Tracing statements",
       "level": 4,
-      "line": 2433,
+      "line": 2479,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -6978,7 +6978,7 @@
       "id": "spec.planning.done-when.statements-in-briefs-and-reviews",
       "title": "Statements in briefs and reviews",
       "level": 4,
-      "line": 2467,
+      "line": 2513,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -7143,7 +7143,7 @@
       "id": "spec.planning.task-categories",
       "title": "Task categories",
       "level": 3,
-      "line": 2495,
+      "line": 2541,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -7369,7 +7369,7 @@
       "id": "spec.planning.conflict-scores",
       "title": "Conflict scores",
       "level": 3,
-      "line": 2521,
+      "line": 2567,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -7638,7 +7638,7 @@
       "id": "spec.planning.conflict-ordering",
       "title": "Conflict ordering",
       "level": 3,
-      "line": 2563,
+      "line": 2609,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -7953,7 +7953,7 @@
       "id": "spec.planning.planning-a-part",
       "title": "Planning a part",
       "level": 3,
-      "line": 2601,
+      "line": 2647,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -8464,7 +8464,7 @@
       "id": "spec.planning.telemetry",
       "title": "Run telemetry",
       "level": 3,
-      "line": 2679,
+      "line": 2725,
       "parent": "spec.planning",
       "children": [
         "spec.planning.telemetry.cli-usage",
@@ -8512,7 +8512,7 @@
       "id": "spec.planning.telemetry.cli-usage",
       "title": "Usage from the agent CLI",
       "level": 4,
-      "line": 2686,
+      "line": 2732,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -8588,7 +8588,7 @@
       "id": "spec.planning.telemetry.run-folder",
       "title": "The run folder",
       "level": 4,
-      "line": 2699,
+      "line": 2745,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -8726,7 +8726,7 @@
       "id": "spec.planning.telemetry.breakdown",
       "title": "Waits, judging and the breakdown",
       "level": 4,
-      "line": 2729,
+      "line": 2775,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -8822,7 +8822,7 @@
       "id": "spec.planning.telemetry.otlp",
       "title": "OpenTelemetry export",
       "level": 4,
-      "line": 2742,
+      "line": 2788,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -8917,7 +8917,7 @@
       "id": "spec.lint",
       "title": "Lint",
       "level": 2,
-      "line": 2755,
+      "line": 2801,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -9197,7 +9197,7 @@
       "id": "spec.judging",
       "title": "Judging",
       "level": 2,
-      "line": 2786,
+      "line": 2832,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.judging.questions",
@@ -9252,7 +9252,7 @@
       "id": "spec.judging.questions",
       "title": "Questions",
       "level": 3,
-      "line": 2792,
+      "line": 2838,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9359,7 +9359,7 @@
       "id": "spec.judging.verdicts",
       "title": "Verdicts",
       "level": 3,
-      "line": 2822,
+      "line": 2868,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9477,7 +9477,7 @@
       "id": "spec.judging.judge-service",
       "title": "Judge service",
       "level": 3,
-      "line": 2841,
+      "line": 2887,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9577,7 +9577,7 @@
       "id": "spec.judging.checkpoints",
       "title": "Checkpoints",
       "level": 3,
-      "line": 2852,
+      "line": 2898,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9687,7 +9687,7 @@
       "id": "spec.judging.cairn-judge",
       "title": "`prd judge`",
       "level": 3,
-      "line": 2874,
+      "line": 2920,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9764,7 +9764,7 @@
       "id": "spec.judging.asking-during-planning",
       "title": "Asking during planning",
       "level": 3,
-      "line": 2886,
+      "line": 2932,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -9896,7 +9896,7 @@
       "id": "spec.judging.model-catalog",
       "title": "Model catalog",
       "level": 3,
-      "line": 2912,
+      "line": 2958,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -10411,7 +10411,7 @@
       "id": "spec.judging.openai-decisions",
       "title": "OpenAI Decisions",
       "level": 3,
-      "line": 2998,
+      "line": 3044,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -10812,7 +10812,7 @@
       "id": "spec.judging.comparing-decision-providers",
       "title": "Comparing decision providers",
       "level": 3,
-      "line": 3046,
+      "line": 3092,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11092,7 +11092,7 @@
       "id": "spec.judging.cloudflare-ai-gateway",
       "title": "Cloudflare AI Gateway",
       "level": 3,
-      "line": 3080,
+      "line": 3126,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11499,7 +11499,7 @@
       "id": "spec.judging.routing-from-history",
       "title": "Routing from history",
       "level": 3,
-      "line": 3127,
+      "line": 3173,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -11854,7 +11854,7 @@
       "id": "spec.status",
       "title": "Status",
       "level": 2,
-      "line": 3185,
+      "line": 3231,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.status.task-machine",
@@ -11891,7 +11891,7 @@
       "id": "spec.status.task-machine",
       "title": "Task machine",
       "level": 3,
-      "line": 3187,
+      "line": 3233,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -11980,7 +11980,7 @@
       "id": "spec.status.derivation",
       "title": "Derivation",
       "level": 3,
-      "line": 3195,
+      "line": 3241,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12093,7 +12093,7 @@
       "id": "spec.status.section-rollup",
       "title": "Section rollup",
       "level": 3,
-      "line": 3216,
+      "line": 3262,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12180,7 +12180,7 @@
       "id": "spec.status.cairn-status-and-cairn-approve",
       "title": "`prd status` and `prd approve`",
       "level": 3,
-      "line": 3232,
+      "line": 3278,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12284,7 +12284,7 @@
       "id": "spec.status.trailer-check",
       "title": "Trailer check",
       "level": 3,
-      "line": 3244,
+      "line": 3290,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12356,7 +12356,7 @@
       "id": "spec.status.attempts",
       "title": "Attempts",
       "level": 3,
-      "line": 3252,
+      "line": 3298,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12719,7 +12719,7 @@
       "id": "spec.status.outcome-metrics",
       "title": "Outcome metrics",
       "level": 3,
-      "line": 3291,
+      "line": 3337,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -12989,7 +12989,7 @@
       "id": "spec.status.cairn-stats",
       "title": "`prd stats`",
       "level": 3,
-      "line": 3333,
+      "line": 3379,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13189,7 +13189,7 @@
       "id": "spec.status.relation-index",
       "title": "Relation index",
       "level": 3,
-      "line": 3374,
+      "line": 3420,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13462,7 +13462,7 @@
       "id": "spec.status.section-links",
       "title": "Section links",
       "level": 3,
-      "line": 3422,
+      "line": 3468,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13626,7 +13626,7 @@
       "id": "spec.status.answers-from-the-index",
       "title": "Answers from the index",
       "level": 3,
-      "line": 3442,
+      "line": 3488,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -13876,7 +13876,7 @@
       "id": "spec.status.conflict-record",
       "title": "Conflict record",
       "level": 3,
-      "line": 3462,
+      "line": 3508,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -14014,7 +14014,7 @@
       "id": "spec.sessions",
       "title": "Sessions",
       "level": 2,
-      "line": 3492,
+      "line": 3538,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.sessions.trace-store",
@@ -14047,7 +14047,7 @@
       "id": "spec.sessions.trace-store",
       "title": "Trace store",
       "level": 3,
-      "line": 3494,
+      "line": 3540,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14211,7 +14211,7 @@
       "id": "spec.sessions.redaction",
       "title": "Redaction",
       "level": 3,
-      "line": 3525,
+      "line": 3571,
       "parent": "spec.sessions",
       "children": [],
       "human": true,
@@ -14336,7 +14336,7 @@
       "id": "spec.sessions.cairn-session",
       "title": "`prd session`",
       "level": 3,
-      "line": 3544,
+      "line": 3590,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14402,7 +14402,7 @@
       "id": "spec.sessions.reading",
       "title": "Reading a session",
       "level": 3,
-      "line": 3554,
+      "line": 3600,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14476,7 +14476,7 @@
       "id": "spec.sessions.usage-records",
       "title": "Usage records",
       "level": 3,
-      "line": 3579,
+      "line": 3625,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -14952,7 +14952,7 @@
       "id": "spec.sessions.api-equivalent-cost",
       "title": "API-equivalent cost",
       "level": 3,
-      "line": 3641,
+      "line": 3687,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -15194,7 +15194,7 @@
       "id": "spec.sessions.subscription-allowance",
       "title": "Subscription allowance",
       "level": 3,
-      "line": 3667,
+      "line": 3713,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -15491,7 +15491,7 @@
       "id": "spec.sessions.notes",
       "title": "Notes",
       "level": 3,
-      "line": 3718,
+      "line": 3764,
       "parent": "spec.sessions",
       "children": ["spec.sessions.notes.labels"],
       "human": false,
@@ -15885,7 +15885,7 @@
       "id": "spec.sessions.notes.labels",
       "title": "Note labels",
       "level": 4,
-      "line": 3757,
+      "line": 3803,
       "parent": "spec.sessions.notes",
       "children": [],
       "human": false,
@@ -15983,7 +15983,7 @@
       "id": "spec.orchestrator-adapter",
       "title": "Orchestrator adapter",
       "level": 2,
-      "line": 3771,
+      "line": 3817,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.orchestrator-adapter.attempts-and-verification",
@@ -16213,7 +16213,7 @@
       "id": "spec.orchestrator-adapter.attempts-and-verification",
       "title": "Attempts and verification",
       "level": 3,
-      "line": 3789,
+      "line": 3835,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -16552,7 +16552,7 @@
       "id": "spec.orchestrator-adapter.conflict-aware-running",
       "title": "Conflict-aware running",
       "level": 3,
-      "line": 3813,
+      "line": 3859,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -16919,7 +16919,7 @@
       "id": "spec.cli",
       "title": "CLI",
       "level": 2,
-      "line": 3872,
+      "line": 3918,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.cli.cairn-link",
@@ -17019,7 +17019,7 @@
       "id": "spec.cli.cairn-link",
       "title": "`prd link`",
       "level": 3,
-      "line": 3881,
+      "line": 3927,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -17380,7 +17380,7 @@
       "id": "spec.cli.documentation",
       "title": "Documentation",
       "level": 3,
-      "line": 3933,
+      "line": 3979,
       "parent": "spec.cli",
       "children": [
         "spec.cli.documentation.reference-from-code",
@@ -17456,7 +17456,7 @@
       "id": "spec.cli.documentation.reference-from-code",
       "title": "Reference from code",
       "level": 4,
-      "line": 3939,
+      "line": 3985,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17627,7 +17627,7 @@
       "id": "spec.cli.documentation.docs-site",
       "title": "Docs site",
       "level": 4,
-      "line": 3959,
+      "line": 4005,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17854,7 +17854,7 @@
       "id": "spec.cli.documentation.pages",
       "title": "Pages",
       "level": 4,
-      "line": 3982,
+      "line": 4028,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -17962,7 +17962,7 @@
       "id": "spec.cli.documentation.the-viewer-on-a-page",
       "title": "The viewer on a page",
       "level": 4,
-      "line": 4004,
+      "line": 4050,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -18076,7 +18076,7 @@
       "id": "spec.cli.agent-access",
       "title": "Agent access",
       "level": 3,
-      "line": 4019,
+      "line": 4065,
       "parent": "spec.cli",
       "children": [
         "spec.cli.agent-access.operations",
@@ -18224,7 +18224,7 @@
       "id": "spec.cli.agent-access.operations",
       "title": "Operations",
       "level": 4,
-      "line": 4033,
+      "line": 4079,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -18765,7 +18765,7 @@
       "id": "spec.cli.agent-access.review-checkpoints",
       "title": "Review checkpoints",
       "level": 4,
-      "line": 4099,
+      "line": 4145,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -19402,7 +19402,7 @@
       "id": "spec.cli.agent-access.mcp-server",
       "title": "MCP server",
       "level": 4,
-      "line": 4183,
+      "line": 4229,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -19867,7 +19867,7 @@
       "id": "spec.cli.agent-access.more-tools",
       "title": "More tools",
       "level": 4,
-      "line": 4241,
+      "line": 4287,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -20232,7 +20232,7 @@
       "id": "spec.cli.agent-access.agent-guide",
       "title": "Agent guide",
       "level": 4,
-      "line": 4269,
+      "line": 4315,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -20465,7 +20465,7 @@
       "id": "spec.cli.terminal-view",
       "title": "Terminal view",
       "level": 3,
-      "line": 4299,
+      "line": 4345,
       "parent": "spec.cli",
       "children": [
         "spec.cli.terminal-view.rendering-library",
@@ -20673,7 +20673,7 @@
       "id": "spec.cli.terminal-view.rendering-library",
       "title": "Rendering library",
       "level": 4,
-      "line": 4336,
+      "line": 4382,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21018,7 +21018,7 @@
       "id": "spec.cli.terminal-view.shared-derivations",
       "title": "Shared derivations",
       "level": 4,
-      "line": 4380,
+      "line": 4426,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21194,7 +21194,7 @@
       "id": "spec.cli.terminal-view.trace-stream",
       "title": "Trace stream",
       "level": 4,
-      "line": 4401,
+      "line": 4447,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21426,7 +21426,7 @@
       "id": "spec.cli.terminal-view.model-update-and-view",
       "title": "Model, update and view",
       "level": 4,
-      "line": 4429,
+      "line": 4475,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -21788,7 +21788,7 @@
       "id": "spec.cli.terminal-view.keys",
       "title": "Keys",
       "level": 4,
-      "line": 4477,
+      "line": 4523,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -22085,7 +22085,7 @@
       "id": "spec.cli.terminal-view.cairn-watch",
       "title": "`prd watch`",
       "level": 4,
-      "line": 4516,
+      "line": 4562,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -22401,7 +22401,7 @@
       "id": "spec.cli.cairn-doctor",
       "title": "`prd doctor`",
       "level": 3,
-      "line": 4564,
+      "line": 4610,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -22771,7 +22771,7 @@
       "id": "spec.patch-routes",
       "title": "Patch routes",
       "level": 2,
-      "line": 4632,
+      "line": 4678,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -22866,7 +22866,7 @@
       "id": "spec.server",
       "title": "Server",
       "level": 2,
-      "line": 4653,
+      "line": 4699,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -23030,7 +23030,7 @@
       "id": "spec.viewer",
       "title": "Viewer",
       "level": 2,
-      "line": 4676,
+      "line": 4722,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.viewer.model-and-messages",
@@ -23084,7 +23084,7 @@
       "id": "spec.viewer.model-and-messages",
       "title": "Model and messages",
       "level": 3,
-      "line": 4678,
+      "line": 4724,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23227,7 +23227,7 @@
       "id": "spec.viewer.markdown-rendering",
       "title": "Markdown rendering",
       "level": 3,
-      "line": 4694,
+      "line": 4740,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23311,7 +23311,7 @@
       "id": "spec.viewer.design-system",
       "title": "Design system",
       "level": 3,
-      "line": 4703,
+      "line": 4749,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23577,7 +23577,7 @@
       "id": "spec.viewer.reader",
       "title": "Reader",
       "level": 3,
-      "line": 4803,
+      "line": 4849,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -23865,7 +23865,7 @@
       "id": "spec.viewer.spec-cards",
       "title": "Spec cards",
       "level": 3,
-      "line": 4855,
+      "line": 4901,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24041,7 +24041,7 @@
       "id": "spec.viewer.fuzzy-matching",
       "title": "Fuzzy matching",
       "level": 3,
-      "line": 4882,
+      "line": 4928,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24101,7 +24101,7 @@
       "id": "spec.viewer.search-interaction",
       "title": "Search controls and chain highlighting",
       "level": 3,
-      "line": 4901,
+      "line": 4947,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24192,7 +24192,7 @@
       "id": "spec.viewer.prose-search",
       "title": "Prose search and inline highlights",
       "level": 3,
-      "line": 4923,
+      "line": 4969,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24265,7 +24265,7 @@
       "id": "spec.viewer.curves",
       "title": "Curves",
       "level": 3,
-      "line": 4945,
+      "line": 4991,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -24456,7 +24456,7 @@
       "id": "spec.viewer.stacks",
       "title": "Stacks",
       "level": 3,
-      "line": 4972,
+      "line": 5018,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.stacks.boxes",
@@ -24614,7 +24614,7 @@
       "id": "spec.viewer.stacks.boxes",
       "title": "Boxes, forks and finished trunks",
       "level": 4,
-      "line": 5012,
+      "line": 5058,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25003,7 +25003,7 @@
       "id": "spec.viewer.stacks.box-view",
       "title": "Drawing a box",
       "level": 4,
-      "line": 5054,
+      "line": 5100,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25272,7 +25272,7 @@
       "id": "spec.viewer.stacks.arrows",
       "title": "Parent arrows",
       "level": 4,
-      "line": 5078,
+      "line": 5124,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25487,7 +25487,7 @@
       "id": "spec.viewer.stacks.dependencies",
       "title": "Dependency arrows",
       "level": 4,
-      "line": 5102,
+      "line": 5148,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -25713,7 +25713,7 @@
       "id": "spec.viewer.models",
       "title": "Models and reasoning",
       "level": 3,
-      "line": 5127,
+      "line": 5173,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -25838,7 +25838,7 @@
       "id": "spec.viewer.panes",
       "title": "Panes",
       "level": 3,
-      "line": 5147,
+      "line": 5193,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26027,7 +26027,7 @@
       "id": "spec.viewer.presence",
       "title": "Presence in the reader",
       "level": 3,
-      "line": 5168,
+      "line": 5214,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26137,7 +26137,7 @@
       "id": "spec.viewer.detail-panel",
       "title": "Detail panel",
       "level": 3,
-      "line": 5183,
+      "line": 5229,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26285,7 +26285,7 @@
       "id": "spec.viewer.code-view",
       "title": "Code view",
       "level": 3,
-      "line": 5217,
+      "line": 5263,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26391,7 +26391,7 @@
       "id": "spec.viewer.diff-view",
       "title": "Diff view",
       "level": 3,
-      "line": 5244,
+      "line": 5290,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26584,7 +26584,7 @@
       "id": "spec.viewer.session-view",
       "title": "Session pane",
       "level": 3,
-      "line": 5270,
+      "line": 5316,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26651,7 +26651,7 @@
       "id": "spec.viewer.attribution",
       "title": "Hunks and turns",
       "level": 3,
-      "line": 5286,
+      "line": 5332,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26744,7 +26744,7 @@
       "id": "spec.viewer.detail-code",
       "title": "Code in the detail panel",
       "level": 3,
-      "line": 5306,
+      "line": 5352,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -26881,7 +26881,7 @@
       "id": "spec.viewer.canvas-removal",
       "title": "Replacing the canvas",
       "level": 3,
-      "line": 5320,
+      "line": 5366,
       "parent": "spec.viewer",
       "children": [],
       "human": true,
@@ -27041,7 +27041,7 @@
       "id": "spec.viewer.demo-data",
       "title": "Demo data",
       "level": 3,
-      "line": 5341,
+      "line": 5387,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -27157,7 +27157,7 @@
       "id": "spec.viewer.deep-links",
       "title": "Deep links",
       "level": 3,
-      "line": 5362,
+      "line": 5408,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.deep-links.resolving-a-link",
@@ -27237,7 +27237,7 @@
       "id": "spec.viewer.deep-links.resolving-a-link",
       "title": "Resolving a link",
       "level": 4,
-      "line": 5374,
+      "line": 5420,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -27662,7 +27662,7 @@
       "id": "spec.viewer.deep-links.opening-a-link",
       "title": "Opening a link",
       "level": 4,
-      "line": 5433,
+      "line": 5479,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -28138,7 +28138,7 @@
       "id": "spec.viewer.deep-links.copying-a-link",
       "title": "Copying a link",
       "level": 4,
-      "line": 5519,
+      "line": 5565,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -28538,7 +28538,7 @@
       "id": "spec.viewer.list-items",
       "title": "List items",
       "level": 3,
-      "line": 5560,
+      "line": 5606,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -28792,7 +28792,7 @@
       "id": "spec.viewer.cost-on-the-graph",
       "title": "Cost on the graph",
       "level": 3,
-      "line": 5586,
+      "line": 5632,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29082,7 +29082,7 @@
       "id": "spec.viewer.attempts-in-the-detail-panel",
       "title": "Attempts in the detail panel",
       "level": 3,
-      "line": 5624,
+      "line": 5670,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29222,7 +29222,7 @@
       "id": "spec.viewer.what-depends-on-what",
       "title": "What depends on what",
       "level": 3,
-      "line": 5646,
+      "line": 5692,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29458,7 +29458,7 @@
       "id": "spec.viewer.command-menu",
       "title": "Command menu",
       "level": 3,
-      "line": 5670,
+      "line": 5716,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29942,7 +29942,7 @@
       "id": "spec.viewer.notes",
       "title": "Notes",
       "level": 3,
-      "line": 5749,
+      "line": 5795,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -30158,7 +30158,7 @@
       "id": "spec.viewer.effect-ui",
       "title": "Effect UI",
       "level": 3,
-      "line": 5784,
+      "line": 5830,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.effect-ui.effect-upgrade",
@@ -30224,7 +30224,7 @@
       "id": "spec.viewer.effect-ui.effect-upgrade",
       "title": "Effect 4.1.6",
       "level": 4,
-      "line": 5802,
+      "line": 5848,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30302,7 +30302,7 @@
       "id": "spec.viewer.effect-ui.spike",
       "title": "Spike",
       "level": 4,
-      "line": 5813,
+      "line": 5859,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": true,
@@ -30455,7 +30455,7 @@
       "id": "spec.viewer.effect-ui.host",
       "title": "The host",
       "level": 4,
-      "line": 5837,
+      "line": 5883,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30576,7 +30576,7 @@
       "id": "spec.viewer.effect-ui.scene-tests",
       "title": "Scene tests",
       "level": 4,
-      "line": 5855,
+      "line": 5901,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30636,7 +30636,7 @@
       "id": "spec.viewer.effect-ui.views",
       "title": "Views",
       "level": 4,
-      "line": 5867,
+      "line": 5913,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30721,7 +30721,7 @@
       "id": "spec.viewer.effect-ui.foldkit-removal",
       "title": "Removing Foldkit",
       "level": 4,
-      "line": 5887,
+      "line": 5933,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30816,7 +30816,7 @@
       "id": "spec.viewer.effect-ui.components",
       "title": "Components",
       "level": 4,
-      "line": 5905,
+      "line": 5951,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -30890,7 +30890,7 @@
       "id": "spec.testing",
       "title": "Testing",
       "level": 2,
-      "line": 5919,
+      "line": 5965,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.testing.model-based",
@@ -30919,7 +30919,7 @@
       "id": "spec.testing.model-based",
       "title": "Model-based tests",
       "level": 3,
-      "line": 5923,
+      "line": 5969,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31015,7 +31015,7 @@
       "id": "spec.testing.presence-model",
       "title": "Presence against the room machine",
       "level": 3,
-      "line": 5943,
+      "line": 5989,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31087,7 +31087,7 @@
       "id": "spec.testing.viewer-models",
       "title": "Reader interactions against models",
       "level": 3,
-      "line": 5959,
+      "line": 6005,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31197,7 +31197,7 @@
       "id": "spec.testing.derivation-model",
       "title": "Derivation against a model of its inputs",
       "level": 3,
-      "line": 5989,
+      "line": 6035,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -31274,7 +31274,7 @@
       "id": "spec.acceptance",
       "title": "Acceptance",
       "level": 2,
-      "line": 6007,
+      "line": 6053,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -31425,7 +31425,7 @@
       "id": "spec.hosted-launch",
       "title": "Hosted launch",
       "level": 2,
-      "line": 6033,
+      "line": 6079,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.hosted-launch.hosted-contract",
@@ -31450,7 +31450,8 @@
         "spec.hosted-launch.plan-source",
         "spec.hosted-launch.billing",
         "spec.hosted-launch.self-hosting",
-        "spec.hosted-launch.launch-acceptance"
+        "spec.hosted-launch.launch-acceptance",
+        "spec.hosted-launch.local-development"
       ],
       "human": false,
       "implements": ["prd.launch"],
@@ -31658,7 +31659,7 @@
       "id": "spec.hosted-launch.hosted-contract",
       "title": "Hosted contract",
       "level": 3,
-      "line": 6071,
+      "line": 6117,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -33078,7 +33079,7 @@
       "id": "spec.hosted-launch.policy",
       "title": "Policy",
       "level": 3,
-      "line": 6228,
+      "line": 6274,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -33407,7 +33408,7 @@
       "id": "spec.hosted-launch.worker-and-storage",
       "title": "Worker and storage",
       "level": 3,
-      "line": 6293,
+      "line": 6339,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34226,7 +34227,7 @@
       "id": "spec.hosted-launch.accounts-and-workspaces",
       "title": "Accounts and workspaces",
       "level": 3,
-      "line": 6336,
+      "line": 6382,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34498,7 +34499,7 @@
       "id": "spec.hosted-launch.entitlements",
       "title": "Entitlements",
       "level": 3,
-      "line": 6368,
+      "line": 6414,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -34836,7 +34837,7 @@
       "id": "spec.hosted-launch.room",
       "title": "Room",
       "level": 3,
-      "line": 6401,
+      "line": 6447,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35286,7 +35287,7 @@
       "id": "spec.hosted-launch.revisions",
       "title": "Revisions",
       "level": 3,
-      "line": 6470,
+      "line": 6516,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35682,7 +35683,7 @@
       "id": "spec.hosted-launch.document-directory",
       "title": "Document directory",
       "level": 3,
-      "line": 6518,
+      "line": 6564,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -35976,7 +35977,7 @@
       "id": "spec.hosted-launch.members-and-invitations",
       "title": "Members and invitations",
       "level": 3,
-      "line": 6544,
+      "line": 6590,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -36334,7 +36335,7 @@
       "id": "spec.hosted-launch.agent-credentials-and-gate-approvals",
       "title": "Agent credentials and gate approvals",
       "level": 3,
-      "line": 6588,
+      "line": 6634,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -36676,7 +36677,7 @@
       "id": "spec.hosted-launch.visibility",
       "title": "Visibility",
       "level": 3,
-      "line": 6626,
+      "line": 6672,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37097,7 +37098,7 @@
       "id": "spec.hosted-launch.discussion",
       "title": "Discussion",
       "level": 3,
-      "line": 6698,
+      "line": 6744,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37558,7 +37559,7 @@
       "id": "spec.hosted-launch.links-between-prds",
       "title": "Links between PRDs",
       "level": 3,
-      "line": 6742,
+      "line": 6788,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -37792,7 +37793,7 @@
       "id": "spec.hosted-launch.data-sources",
       "title": "Data sources",
       "level": 3,
-      "line": 6765,
+      "line": 6811,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38017,7 +38018,7 @@
       "id": "spec.hosted-launch.workspace-screens",
       "title": "Workspace screens",
       "level": 3,
-      "line": 6792,
+      "line": 6838,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38481,7 +38482,7 @@
       "id": "spec.hosted-launch.workspace-settings",
       "title": "Workspace settings",
       "level": 3,
-      "line": 6849,
+      "line": 6895,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38689,7 +38690,7 @@
       "id": "spec.hosted-launch.sharing-dialog",
       "title": "Sharing dialog",
       "level": 3,
-      "line": 6870,
+      "line": 6916,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -38889,7 +38890,7 @@
       "id": "spec.hosted-launch.comments-in-the-reader",
       "title": "Comments in the reader",
       "level": 3,
-      "line": 6906,
+      "line": 6952,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39077,7 +39078,7 @@
       "id": "spec.hosted-launch.cairn-connect",
       "title": "`prd connect`",
       "level": 3,
-      "line": 6942,
+      "line": 6988,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39507,7 +39508,7 @@
       "id": "spec.hosted-launch.plan-source",
       "title": "Plan source",
       "level": 3,
-      "line": 6983,
+      "line": 7029,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -39743,7 +39744,7 @@
       "id": "spec.hosted-launch.billing",
       "title": "Billing",
       "level": 3,
-      "line": 7015,
+      "line": 7061,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40127,7 +40128,7 @@
       "id": "spec.hosted-launch.self-hosting",
       "title": "Self-hosting",
       "level": 3,
-      "line": 7069,
+      "line": 7115,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40663,7 +40664,7 @@
       "id": "spec.hosted-launch.launch-acceptance",
       "title": "Launch acceptance",
       "level": 3,
-      "line": 7124,
+      "line": 7170,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -40839,10 +40840,1395 @@
       }
     },
     {
+      "id": "spec.hosted-launch.local-development",
+      "title": "Local development",
+      "level": 3,
+      "line": 7212,
+      "parent": "spec.hosted-launch",
+      "children": [
+        "spec.hosted-launch.local-development.one-declaration",
+        "spec.hosted-launch.local-development.pnpm-dev-hosted",
+        "spec.hosted-launch.local-development.sign-in-and-seed-data",
+        "spec.hosted-launch.local-development.worktrees-and-agents"
+      ],
+      "human": false,
+      "implements": ["prd.local-dev"],
+      "files": [],
+      "dependsOn": ["spec.hosted-launch.worker-and-storage", "spec.hosted-launch.self-hosting"],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Defines `pnpm dev:hosted`, which runs the hosted product locally by running the same `apps/hosted/alchemy.run.ts` declaration under `alchemy dev`. It needs no Cloudflare account, secret or env file, and it covers local defaults, data persistence, printed sign-in links, seeding, per-worktree stacks, agent docs and one CI check.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.local-development#r1",
+          "level": "must",
+          "text": "`pnpm dev:hosted` must run the hosted product locally by running `apps/hosted/alchemy.run.ts` under `alchemy dev`, giving the Worker and its rooms in workerd, a local D1 database, a local bucket and the mail binding behind the same binding names."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r2",
+          "level": "must-not",
+          "text": "The local run must not need a Cloudflare account, a deploy, a secret or an env file."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r3",
+          "level": "must",
+          "text": "The declaration must stay the only one: local development uses the same declaration a deploy runs, and every setting a deployment takes must have a local default."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r4",
+          "level": "must",
+          "text": "The command must start the stack, keep its data, and print the address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r5",
+          "level": "must",
+          "text": "Sign-in must work locally by a printed link."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r6",
+          "level": "must",
+          "text": "A first start must seed people and PRDs."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r7",
+          "level": "must",
+          "text": "Each worktree must get its own stack."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r8",
+          "level": "must",
+          "text": "The agent docs must say how to use the local stack."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r9",
+          "level": "must",
+          "text": "One CI check must keep the local stack working."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r10",
+          "level": "must-not",
+          "text": "The command must not start Docker or look for it while the declaration has no Cloudflare Container."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#r11",
+          "level": "must",
+          "text": "Hosted tests must stay in the Workers test pool, and `apps/hosted/vitest.config.ts` must be left unchanged."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.local-development#command:pnpm-dev-hosted",
+          "kind": "command",
+          "name": "pnpm dev:hosted",
+          "location": null,
+          "description": "Runs the hosted product on a contributor's machine under `alchemy dev`, keeps its data and prints the address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#file:alchemy-run-ts",
+          "kind": "file",
+          "name": "apps/hosted/alchemy.run.ts",
+          "location": "apps/hosted/alchemy.run.ts",
+          "description": "The single declaration that a deploy and the local run both use."
+        },
+        {
+          "id": "spec.hosted-launch.local-development#file:vitest-config-ts",
+          "kind": "file",
+          "name": "apps/hosted/vitest.config.ts",
+          "location": "apps/hosted/vitest.config.ts",
+          "description": "Test configuration for the hosted tests; left as it is."
+        }
+      ],
+      "tests": [],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.local-development#d1",
+          "text": "The demo site needs nothing here: it is the viewer's `demo` build, which Vite already serves.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development#d2",
+          "text": "The planner's AI Gateway has no local form; planning from a laptop keeps calling the real gateway or the configured direct provider.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development#d3",
+          "text": "Docker is not started or looked for now, since prddd runs no Cloudflare Container. When a Container is added to the declaration, `alchemy dev` starts it and Docker is needed from then.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development#d4",
+          "text": "The local stack is a place to look, not a second test suite; the hosted tests stay in the Workers test pool and `apps/hosted/vitest.config.ts` is left as it is.",
+          "why": "The vitest config configures tests, not a local run."
+        }
+      ],
+      "writtenFrom": {
+        "body": null,
+        "prd": {
+          "prd.local-dev": "b9ee2a014112a97c3345c967ce2722066201f5610a0ab10f8666c0e8f6ab8823"
+        },
+        "spec": {
+          "spec.hosted-launch.worker-and-storage": "00ba44716b8ccf801e8538b57fb5dc7060b326b40f0e9fb630fb2f9e89090e28",
+          "spec.hosted-launch.self-hosting": "f2fee22d0019edd8477414235991ba5f95df30877ab9c328603660f9f509d7c8"
+        }
+      },
+      "indexedFrom": "7ce56ce412f3cb001e89e0886e7eded2dc6f142c73aee8d24ce3441b502a1063"
+    },
+    {
+      "id": "spec.hosted-launch.local-development.one-declaration",
+      "title": "One declaration",
+      "level": 4,
+      "line": 7240,
+      "parent": "spec.hosted-launch.local-development",
+      "children": [],
+      "human": false,
+      "implements": ["prd.local-dev", "prd.local-dev.stack"],
+      "files": [
+        "apps/hosted/alchemy.run.ts",
+        "apps/hosted/src/config.ts",
+        "apps/hosted/src/local-settings.ts",
+        "apps/hosted/src/billing/fixture.ts",
+        "apps/hosted/src/billing/stripe.ts",
+        "apps/hosted/src/http/billing.ts",
+        "scripts/dev-hosted/runner.ts",
+        "scripts/dev-hosted/declaration.test.ts",
+        "scripts/dev-hosted/fixtures/second-bucket/alchemy.run.ts",
+        "scripts/dev-hosted/fixtures/second-bucket/worker.ts",
+        "apps/hosted/test/local-settings.test.ts"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.worker-and-storage",
+        "spec.hosted-launch.self-hosting",
+        "spec.hosted-launch.entitlements",
+        "spec.hosted-launch.billing"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t267", "t268", "t269", "t271"],
+      "summary": "Declares all hosted resources once in apps/hosted/alchemy.run.ts, run by both `alchemy dev` and `alchemy deploy`, with a resource-agnostic local runner, three new config settings with a local-host guard, and a fixture billing provider so the stack runs locally with no Cloudflare credential, env file or payment provider.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r1",
+          "level": "must",
+          "text": "apps/hosted/alchemy.run.ts must be the one file that names a resource: the Worker, the PrdRoom namespace, the D1 database, the R2 bucket, the mail binding and the cron trigger."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r2",
+          "level": "must",
+          "text": "Both `alchemy dev` and `alchemy deploy` must run apps/hosted/alchemy.run.ts."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r3",
+          "level": "must-not",
+          "text": "No Wrangler file may exist anywhere in the repo."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r4",
+          "level": "must-not",
+          "text": "No other file may repeat a binding for local use."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r5",
+          "level": "must",
+          "text": "localRunner must be a scoped Effect that starts `alchemy dev` on the declaration as a child process through ChildProcess with an argument list."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r6",
+          "level": "must",
+          "text": "localRunner must make the local runtime persist under dataDir, using the persistence option Alchemy documents."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r7",
+          "level": "must",
+          "text": "localRunner must give the Worker ports.worker and return the Worker's address and a stream of the child's output lines."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r8",
+          "level": "must-not",
+          "text": "localRunner must take nothing about any one resource, so a resource added to the declaration needs no change to it."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r9",
+          "level": "must",
+          "text": "The child's environment must be `env` alone plus PATH and HOME, leaving out every variable whose name starts with CLOUDFLARE_ or CF_, so a machine's Cloudflare credential is not used."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r10",
+          "level": "must",
+          "text": "config.ts must gain CAIRN_ORIGIN, CAIRN_MAIL (send or print) and CAIRN_PAYMENTS (stripe or fixture), each with a default that leaves a deployment as it is: https://<CAIRN_DOMAIN>, send and stripe."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r11",
+          "level": "must",
+          "text": "localSettings(origin) must be pure and return every setting and secret the declaration reads as one record, with the local values the section lists."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r12",
+          "level": "must",
+          "text": "The local OPERATOR_TOKEN and auth secret must be fixed strings beginning `local-only-`."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r13",
+          "level": "must",
+          "text": "The command must pass the localSettings record as the child's environment, so no env file is read to start the stack."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r14",
+          "level": "must",
+          "text": "config.ts must fail to decode, naming the setting, when CAIRN_MAIL is print, CAIRN_PAYMENTS is fixture, or a secret begins `local-only-`, unless the host of CAIRN_ORIGIN is localhost or 127.0.0.1."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r15",
+          "level": "must",
+          "text": "With CAIRN_PAYMENTS fixture, billing/fixture.ts must provide the service billing/stripe.ts provides and call nothing outside the machine."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r16",
+          "level": "must",
+          "text": "Fixture checkout must set the workspace's subscriptions row to the plan and seats asked for with status active, and return the billing settings address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r17",
+          "level": "must",
+          "text": "Fixture portal must return the billing settings address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r18",
+          "level": "must",
+          "text": "With fixture payments, POST /api/billing/webhook must be 404."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#r19",
+          "level": "must",
+          "text": "The flags, persistence option and the way a program learns it runs locally must be taken from Alchemy's local development page and the installed Alchemy's declarations, not from memory."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#file:alchemy-run-ts",
+          "kind": "file",
+          "name": "apps/hosted/alchemy.run.ts",
+          "location": "apps/hosted/alchemy.run.ts",
+          "description": "The single declaration naming the Worker, PrdRoom namespace, D1 database, R2 bucket, mail binding and cron trigger; run by alchemy dev and alchemy deploy."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#function:local-runner",
+          "kind": "function",
+          "name": "localRunner",
+          "location": "scripts/dev-hosted/runner.ts",
+          "description": "Scoped Effect that starts `alchemy dev` on a declaration as a child process with persistence under dataDir, and returns the Worker's address and a stream of output lines.",
+          "signature": "localRunner({ declaration, dataDir, ports, env })"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#function:local-settings",
+          "kind": "function",
+          "name": "localSettings",
+          "location": "apps/hosted/src/local-settings.ts",
+          "description": "Pure function returning every setting and secret the declaration reads as one record of local values.",
+          "signature": "localSettings(origin)"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-origin",
+          "kind": "config-key",
+          "name": "CAIRN_ORIGIN",
+          "location": "apps/hosted/src/config.ts",
+          "description": "The origin that links, cookies and redirects use; defaults to https://<CAIRN_DOMAIN>."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-mail",
+          "kind": "config-key",
+          "name": "CAIRN_MAIL",
+          "location": "apps/hosted/src/config.ts",
+          "description": "Whether mail is sent or printed; defaults to send.",
+          "values": ["send", "print"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-payments",
+          "kind": "config-key",
+          "name": "CAIRN_PAYMENTS",
+          "location": "apps/hosted/src/config.ts",
+          "description": "Which payment provider is used; defaults to stripe.",
+          "values": ["stripe", "fixture"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#file:billing-fixture-ts",
+          "kind": "file",
+          "name": "billing/fixture.ts",
+          "location": "apps/hosted/src/billing/fixture.ts",
+          "description": "Fixture provider of the billing service that calls nothing outside the machine."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#route:post-api-billing-webhook",
+          "kind": "route",
+          "name": "POST /api/billing/webhook",
+          "location": "apps/hosted/src/http/billing.ts",
+          "description": "Billing webhook route; returns 404 when payments are the fixture."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#file:second-bucket-fixture",
+          "kind": "file",
+          "name": "scripts/dev-hosted/fixtures/second-bucket/alchemy.run.ts",
+          "location": "scripts/dev-hosted/fixtures/second-bucket/alchemy.run.ts",
+          "description": "Fixture declaration with one Worker and two buckets, used to test the runner."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t1",
+          "kind": "integration",
+          "text": "Start the local runner on the second-bucket fixture declaration; the Worker answers with the keys of its env and both buckets' bindings are among them, though the runner's arguments named no bucket.",
+          "proves": ["prd.local-dev#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t2",
+          "kind": "check",
+          "text": "Structural check: no wrangler.toml, wrangler.json or wrangler.jsonc in the repo; the dev:hosted command and apps/hosted's deploy script run the same alchemy.run.ts; no file under scripts/dev-hosted/ outside fixtures/ holds a binding name that apps/hosted/src/env.ts declares.",
+          "proves": ["prd.local-dev#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t3",
+          "kind": "example",
+          "text": "localSettings(\"http://localhost:4460\") decodes through config.ts with no other variable set.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t4",
+          "kind": "example",
+          "text": "Each of CAIRN_MAIL print, CAIRN_PAYMENTS fixture and a local-only- secret fails to decode with CAIRN_ORIGIN https://example.com, naming the setting.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t5",
+          "kind": "integration",
+          "text": "In the Workers test pool with the fixture payments layer, checkout for team with five seats gives entitlements of team with a members limit of 5, and the webhook route is 404.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#t6",
+          "kind": "example",
+          "text": "The runner's child environment holds no CLOUDFLARE_API_TOKEN when the parent's does.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#d1",
+          "text": "The guard that rejects local values (print mail, fixture payments, local-only- secrets) unless CAIRN_ORIGIN's host is localhost or 127.0.0.1 is the author's choice.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#d2",
+          "text": "Fixture checkout applies the plan at once, setting the subscription active, rather than simulating a payment flow.",
+          "why": "It is the simplest way to look at paid limits and the billing screen locally."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#d3",
+          "text": "The local OPERATOR_TOKEN and auth secret are fixed local-only- strings committed to the repo.",
+          "why": "They are in the repo on purpose and protect nothing."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.one-declaration#d4",
+          "text": "No Wrangler file exists; the Alchemy declaration is the only place bindings are named, for both local and deployed use.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": null,
+        "prd": {
+          "prd.local-dev": "b9ee2a014112a97c3345c967ce2722066201f5610a0ab10f8666c0e8f6ab8823",
+          "prd.local-dev.stack": "90a67a0e7ea449efd65839719ac2fee1b00287f7a9dc46f216114588bc768eb1"
+        },
+        "spec": {
+          "spec.hosted-launch.worker-and-storage": "00ba44716b8ccf801e8538b57fb5dc7060b326b40f0e9fb630fb2f9e89090e28",
+          "spec.hosted-launch.self-hosting": "f2fee22d0019edd8477414235991ba5f95df30877ab9c328603660f9f509d7c8",
+          "spec.hosted-launch.entitlements": "23d894c76ff2d0a811631de207302889b76ec2fa29aa71a4fcaf44f87811757b",
+          "spec.hosted-launch.billing": "7e28612e2e5aeb848b9b09b168e687e43bb63773a1ed75fa7a92647184a9123d"
+        }
+      },
+      "indexedFrom": "57ae688f4eacf1929d05dae084e53acc8d0d5f87fd183a637065f48b9877573a"
+    },
+    {
+      "id": "spec.hosted-launch.local-development.pnpm-dev-hosted",
+      "title": "`pnpm dev:hosted`",
+      "level": 4,
+      "line": 7304,
+      "parent": "spec.hosted-launch.local-development",
+      "children": [],
+      "human": false,
+      "implements": ["prd.local-dev", "prd.local-dev.stack"],
+      "files": [
+        "package.json",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/plan.ts",
+        "scripts/dev-hosted/harness.ts",
+        "scripts/dev-hosted/plan.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts",
+        "scripts/dev-hosted/vitest.config.ts",
+        "apps/viewer/vite.config.ts",
+        "apps/hosted/src/worker.ts",
+        ".gitignore"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.local-development.one-declaration",
+        "spec.hosted-launch.data-sources",
+        "spec.hosted-launch.workspace-screens",
+        "spec.hosted-launch.room",
+        "spec.refactors.atomic-writes"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t271", "t277"],
+      "summary": "Adds the `pnpm dev:hosted` command, an Effect script that starts the hosted Worker through Alchemy's local runner and the viewer through Vite on one worktree-specific data directory and port set. It seeds data, prints the address and sign-in people, and stops everything on exit. The section also specifies the shared test harness and the local-stack tests.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r1",
+          "level": "must",
+          "text": "The root package.json must have a `dev:hosted` script that runs `scripts/dev-hosted/dev-hosted.ts`, and `pnpm dev:hosted --reset` must pass `--reset` to it."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r2",
+          "level": "must-not",
+          "text": "`pnpm dev` must not change."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r3",
+          "level": "must",
+          "text": "The command must find the checkout root with `git rev-parse --show-toplevel`, which is the worktree's own root, not the main checkout's."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r4",
+          "level": "must",
+          "text": "The command must compute the data directory and ports with `localPlanOf`; the data directory is `<root>/.cairn-dev/hosted/` and `.gitignore` must list `.cairn-dev/`."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r5",
+          "level": "must",
+          "text": "With `--reset`, the command must remove the data directory before starting."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r6",
+          "level": "must",
+          "text": "The command must start `localRunner` on `apps/hosted/alchemy.run.ts` with `localSettings(origin)`, where origin is `http://localhost:<ports.web>`."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r7",
+          "level": "must",
+          "text": "The command must start Vite's dev server on `apps/viewer` in `hosted` mode on `ports.web`, with `CAIRN_DEV_WORKER` set to the Worker's address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r8",
+          "level": "must",
+          "text": "The command must wait up to 60 seconds for `GET /api/me` through the viewer's address to answer 401; on timeout it must print the child's last 40 lines and exit 1."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r9",
+          "level": "must",
+          "text": "The command must seed when the data is new, then print the address and seeded people, then pass the children's output through until Ctrl-C."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r10",
+          "level": "must",
+          "text": "Everything must be acquired in one Scope so that Ctrl-C, SIGTERM and a failure each stop both children."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r11",
+          "level": "must",
+          "text": "At step 8 the command must print the 'prddd hosted, running locally' block with the open address, worker address, data directory with reset hint, the owner, member and guest sign-in emails, and a line saying the sign-in link is printed there."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r12",
+          "level": "must",
+          "text": "In `hosted` mode with `CAIRN_DEV_WORKER` set, `apps/viewer/vite.config.ts` must proxy `/api`, `/sitemap.xml` and `/robots.txt` to the Worker, including WebSocket upgrades; without the variable it must add no proxy."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r13",
+          "level": "must",
+          "text": "The address to open is Vite's, so viewer changes show in the open page through hot reload; server-rendered public pages and share metadata are read at the worker address."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r14",
+          "level": "should",
+          "text": "If the installed Alchemy already runs Vite in front of the Worker under `alchemy dev` on one address, that must be used, the proxy not written, and one address printed."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r15",
+          "level": "must-not",
+          "text": "The command must not add its own watcher for the Worker; `alchemy dev` rebuilds and reloads it when source changes."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r16",
+          "level": "must",
+          "text": "Data must persist on disk between runs: D1, each room's SQLite and the bucket under the data directory."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r17",
+          "level": "must",
+          "text": "The scheduled handler must run every minute as deployed; if Alchemy's local runner does not fire cron triggers itself, the command must request the local runtime's scheduled endpoint once a minute."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r18",
+          "level": "must",
+          "text": "The scheduled handler in `worker.ts` must log one line, `scheduled: <n> pending revocations`, each time it runs."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r19",
+          "level": "must",
+          "text": "The command must write `running.json` with its process ID and address in the data directory using `replaceFile`, and remove it on exit."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r20",
+          "level": "must",
+          "text": "A second start in the same worktree while the first process is alive must print the running address and exit 1."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r21",
+          "level": "must",
+          "text": "`harness.ts` must export `startedStack`, `linkFor` and `signedIn` for the tests and the seed to share."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r22",
+          "level": "must-not",
+          "text": "`local-stack.test.ts` must not be part of `pnpm check`, because it starts real processes; it runs in Node under `scripts/dev-hosted/vitest.config.ts` via `pnpm test:local-stack` and drives HTTP."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#command:pnpm-dev-hosted",
+          "kind": "command",
+          "name": "pnpm dev:hosted",
+          "location": "package.json",
+          "description": "Root script running the local hosted stack; accepts --reset to start from empty data."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#flag:reset",
+          "kind": "flag",
+          "name": "--reset",
+          "location": "scripts/dev-hosted/dev-hosted.ts",
+          "description": "Removes the data directory before starting."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#file:dev-hosted-ts",
+          "kind": "file",
+          "name": "scripts/dev-hosted/dev-hosted.ts",
+          "location": "scripts/dev-hosted/dev-hosted.ts",
+          "description": "Effect script that runs the local hosted stack."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#file:harness-ts",
+          "kind": "file",
+          "name": "scripts/dev-hosted/harness.ts",
+          "location": "scripts/dev-hosted/harness.ts",
+          "description": "Exports helpers shared by the tests and the seed."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#file:running-json",
+          "kind": "file",
+          "name": "running.json",
+          "location": ".cairn-dev/hosted/running.json",
+          "description": "Holds the running process's ID and address; written with replaceFile and removed on exit; guards against a second run."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#file:vite-config-ts",
+          "kind": "file",
+          "name": "apps/viewer/vite.config.ts",
+          "location": "apps/viewer/vite.config.ts",
+          "description": "Viewer Vite config that proxies to the Worker in hosted mode when CAIRN_DEV_WORKER is set."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#config-key:cairn-dev-worker",
+          "kind": "config-key",
+          "name": "CAIRN_DEV_WORKER",
+          "location": "apps/viewer/vite.config.ts",
+          "description": "Environment variable holding the Worker's address; enables the viewer proxy."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#command:pnpm-test-local-stack",
+          "kind": "command",
+          "name": "pnpm test:local-stack",
+          "location": "scripts/dev-hosted/vitest.config.ts",
+          "description": "Runs local-stack.test.ts in Node; not part of pnpm check."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:started-stack",
+          "kind": "function",
+          "name": "startedStack",
+          "location": "scripts/dev-hosted/harness.ts",
+          "description": "Scoped; runs the command's own steps and returns the address, the worker address and the output lines so far.",
+          "signature": "startedStack({ dataDir, ports, reset })"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:link-for",
+          "kind": "function",
+          "name": "linkFor",
+          "location": "scripts/dev-hosted/harness.ts",
+          "description": "Waits for the next mail line to the address and returns its link.",
+          "signature": "linkFor(stack, email)"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:signed-in",
+          "kind": "function",
+          "name": "signedIn",
+          "location": "scripts/dev-hosted/harness.ts",
+          "description": "Requests a magic link, follows it and returns an HTTP client carrying the session cookie.",
+          "signature": "signedIn(stack, email)"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:local-plan-of",
+          "kind": "function",
+          "name": "localPlanOf",
+          "location": null,
+          "description": "Works out the data directory and ports; defined in the worktrees-and-agents section."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:local-runner",
+          "kind": "function",
+          "name": "localRunner",
+          "location": null,
+          "description": "Runs apps/hosted/alchemy.run.ts locally."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#function:local-settings",
+          "kind": "function",
+          "name": "localSettings",
+          "location": null,
+          "description": "Provides local settings for the runner given the origin.",
+          "signature": "localSettings(origin)"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#file:local-stack-test-ts",
+          "kind": "file",
+          "name": "scripts/dev-hosted/local-stack.test.ts",
+          "location": "scripts/dev-hosted/local-stack.test.ts",
+          "description": "Integration tests that start the real stack and drive HTTP."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t1",
+          "kind": "integration",
+          "text": "With no Cloudflare variables, an empty HOME and a temporary data directory, the command prints an `open` line with a localhost address; GET / returns the viewer's page and GET /api/me is 401 in the hosted error shape; no env file exists in the checkout.",
+          "proves": ["prd.local-dev#v1", "prd.local-dev.stack#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t2",
+          "kind": "integration",
+          "text": "The owner creates a PRD named 'Kept'. After stopping and restarting on the same data directory the list still holds 'Kept'. After a start with --reset the list holds the two seeded PRDs and no 'Kept'.",
+          "proves": ["prd.local-dev.stack#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t3",
+          "kind": "integration",
+          "text": "While running, the test rewrites one string in the /robots.txt handler in apps/hosted/src/http/public.ts, polls the route up to 15 seconds and finds the new text with the command's process ID unchanged; a finalizer restores the file.",
+          "proves": ["prd.local-dev.stack#v3"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t4",
+          "kind": "integration",
+          "text": "Within 90 seconds of the start, the output holds a `scheduled:` line.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t5",
+          "kind": "integration",
+          "text": "A second start on the same data directory exits 1 and prints the first one's address.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#t6",
+          "kind": "integration",
+          "text": "After Ctrl-C, both ports are free and running.json is gone.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#d1",
+          "text": "Use a Vite proxy to the Worker as the fallback when the installed Alchemy does not run Vite in front of the Worker on one address; if Alchemy does, use that and skip the proxy.",
+          "why": "The proxy needs nothing from Alchemy."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#d2",
+          "text": "The command adds no watcher of its own for the Worker; it relies on `alchemy dev` rebuilding and reloading.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#d3",
+          "text": "Allow only one run per worktree, enforced by running.json, so a second start exits 1.",
+          "why": "This keeps two processes off one database."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#d4",
+          "text": "The local-stack tests are run by `pnpm test:local-stack` and are kept out of `pnpm check`; they drive HTTP, and screens are looked at by a person or agent in a browser.",
+          "why": "They start real processes."
+        }
+      ],
+      "writtenFrom": {
+        "body": null,
+        "prd": {
+          "prd.local-dev": "b9ee2a014112a97c3345c967ce2722066201f5610a0ab10f8666c0e8f6ab8823",
+          "prd.local-dev.stack": "90a67a0e7ea449efd65839719ac2fee1b00287f7a9dc46f216114588bc768eb1"
+        },
+        "spec": {
+          "spec.hosted-launch.local-development.one-declaration": "57ae688f4eacf1929d05dae084e53acc8d0d5f87fd183a637065f48b9877573a",
+          "spec.hosted-launch.data-sources": "a0e3a938ff710dc85bedae0a6abcdb3f4b83cbec37301aedc0e89a480cded7da",
+          "spec.hosted-launch.workspace-screens": "af872ead781df9778045ef22a14b319b78eee086b9c923ab1e84babd521ba0c3",
+          "spec.hosted-launch.room": "62e9544cdf4d2abbc2c8c0aab257a3009dfb6263850e06a7f7fda60db78f5678",
+          "spec.refactors.atomic-writes": "10249fb8f5b23ceafbd7c21ac66da047953c3a964548bdd9c6126c666e6a0c43"
+        }
+      },
+      "indexedFrom": "ec7651005bd8c00b683aab048523758718aeace9504571876e2fe5939a27aa3f"
+    },
+    {
+      "id": "spec.hosted-launch.local-development.sign-in-and-seed-data",
+      "title": "Sign-in and seed data",
+      "level": 4,
+      "line": 7373,
+      "parent": "spec.hosted-launch.local-development",
+      "children": [],
+      "human": false,
+      "implements": ["prd.local-dev.accounts"],
+      "files": [
+        "apps/hosted/src/mailer.ts",
+        "apps/hosted/src/auth.ts",
+        "scripts/dev-hosted/env-file.ts",
+        "scripts/dev-hosted/seed.ts",
+        "scripts/dev-hosted/dev-hosted.ts",
+        "scripts/dev-hosted/harness.ts",
+        "scripts/dev-hosted/seed.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts",
+        "apps/viewer/src/hosted/update.ts",
+        "apps/viewer/test/hosted/sign-in.scene.test.ts",
+        "packages/cli/src/hosted-client.ts",
+        "packages/cli/test/connect.test.ts",
+        ".gitignore"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.local-development.pnpm-dev-hosted",
+        "spec.hosted-launch.accounts-and-workspaces",
+        "spec.hosted-launch.members-and-invitations",
+        "spec.hosted-launch.visibility",
+        "spec.hosted-launch.discussion",
+        "spec.hosted-launch.revisions",
+        "spec.hosted-launch.workspace-screens",
+        "spec.hosted-launch.cairn-connect"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t272", "t273", "t274", "t275", "t278"],
+      "summary": "Builds local sign-in without a mail service (printed magic links and invitations), optional GitHub/Google via an env file, a seed that populates a local Acme workspace through the hosted HTTP API, a landing rule for members with one team workspace, and `prd connect` support for localhost origins.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r1",
+          "level": "must",
+          "text": "With CAIRN_MAIL set to \"print\", the Mailer must send nothing and never call the mail binding."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r2",
+          "level": "must",
+          "text": "For each message the print Mailer must log one line holding the recipient, the subject and the first link in the body; sign-in links and invitations both print this way."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r3",
+          "level": "must",
+          "text": "A printed sign-in link must work once and expire after five minutes, as on a deployed site."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r4",
+          "level": "must",
+          "text": "On an http://localhost origin the session cookie must not be Secure; auth.ts must set the cookie options from the scheme of CAIRN_ORIGIN."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r5",
+          "level": "must",
+          "text": "env-file.ts must read apps/hosted/.env.local when it exists, and return nothing when the file is missing."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r6",
+          "level": "must",
+          "text": "env-file.ts must take only GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and ignore every other line."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r7",
+          "level": "must",
+          "text": "A provider must be added to CAIRN_AUTH only when both of its values are set."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r8",
+          "level": "must",
+          "text": "The command must print the callback address to register with each enabled provider, since the port belongs to the worktree."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r9",
+          "level": "must",
+          "text": "With no env file, CAIRN_AUTH must be \"email\" and the sign-in screen must draw email alone."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r10",
+          "level": "must",
+          "text": "The .gitignore must list apps/hosted/.env.local."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r11",
+          "level": "must",
+          "text": "seed.ts must run when the data directory has no seeded.json (first start and after --reset)."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r12",
+          "level": "must",
+          "text": "A data directory with data but no seeded.json must be treated as an interrupted seed and wiped before seeding."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r13",
+          "level": "must",
+          "text": "The seed must call the hosted API over HTTP as the three people would, through the client typed from the hosted contract's HttpApi."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r14",
+          "level": "must-not",
+          "text": "The seed must not have a route of its own or write any row directly."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r15",
+          "level": "must",
+          "text": "The seed must create owner@cairn.test, who signs up and creates the team workspace \"Acme\", and member@cairn.test, invited by email as a member, who accepts through the printed invitation."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r16",
+          "level": "must",
+          "text": "The seed must create the public PRD \"Roadmap\": imported, saved twice more for three revisions, then made public with acknowledged: true."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r17",
+          "level": "must",
+          "text": "The seed must create the private PRD \"Launch plan\": created, saved twice more for three revisions, and left private."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r18",
+          "level": "must",
+          "text": "The seed must invite guest@cairn.test as a commenter on \"Roadmap\", who accepts through the printed invitation."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r19",
+          "level": "must",
+          "text": "The seed must create on \"Roadmap\" a thread by the member on a passage with a reply by the guest, and on \"Launch plan\" a thread by the owner with a reply by the member."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r20",
+          "level": "must",
+          "text": "When the seed finishes it must write seeded.json with replaceFile, holding the three addresses, the workspace's ID and the two document IDs."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r21",
+          "level": "must",
+          "text": "Every start must print the people from seeded.json."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r22",
+          "level": "must",
+          "text": "A failed seed must print the failed step and the API's error, and the command must exit 1."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r23",
+          "level": "must",
+          "text": "With no last workspace, a person whose personal workspace has no PRD and who belongs to exactly one team workspace must land on that team workspace; the rule applies on a deployed site too."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r24",
+          "level": "must",
+          "text": "prd connect must take the local address of a seeded PRD as it takes any other."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r25",
+          "level": "must",
+          "text": "hosted-client.ts must accept an http://localhost or http://127.0.0.1 origin and refuse plain http to any other host."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r26",
+          "level": "must",
+          "text": "Credentials must be stored per origin, port included, so two worktrees' stacks do not share a session."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r27",
+          "level": "must",
+          "text": "Device authorization must run against the local Worker, with the person approving the code in the local site."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-mail",
+          "kind": "config-key",
+          "name": "CAIRN_MAIL",
+          "location": "apps/hosted/src/mailer.ts",
+          "description": "Selects the mailer; \"print\" logs mail lines instead of sending.",
+          "values": ["print"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#type:mailer",
+          "kind": "type",
+          "name": "Mailer",
+          "location": "apps/hosted/src/mailer.ts",
+          "description": "Mailer that in print mode logs recipient, subject and first link, and sends nothing."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-origin",
+          "kind": "config-key",
+          "name": "CAIRN_ORIGIN",
+          "location": "apps/hosted/src/auth.ts",
+          "description": "Site origin whose scheme decides the session cookie's Secure option."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-auth",
+          "kind": "config-key",
+          "name": "CAIRN_AUTH",
+          "location": null,
+          "description": "Lists the sign-in ways turned on; email by default, with GitHub and Google added when both values are set.",
+          "values": ["email"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:env-file-ts",
+          "kind": "file",
+          "name": "scripts/dev-hosted/env-file.ts",
+          "location": "scripts/dev-hosted/env-file.ts",
+          "description": "Reads apps/hosted/.env.local and takes the four provider names."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:env-local",
+          "kind": "file",
+          "name": "apps/hosted/.env.local",
+          "location": "apps/hosted/.env.local",
+          "description": "Optional git-ignored file holding GitHub and Google client IDs and secrets."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:seed-ts",
+          "kind": "file",
+          "name": "scripts/dev-hosted/seed.ts",
+          "location": "scripts/dev-hosted/seed.ts",
+          "description": "Seeds the local stack through the hosted API client."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:seeded-json",
+          "kind": "file",
+          "name": "seeded.json",
+          "location": null,
+          "description": "Written in the data directory after seeding; holds the three addresses, workspace ID and two document IDs.",
+          "fields": [
+            {
+              "description": "The three seeded addresses.",
+              "name": "addresses",
+              "optional": false,
+              "type": "string[]"
+            },
+            {
+              "description": "ID of the Acme workspace.",
+              "name": "workspaceId",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "IDs of Roadmap and Launch plan.",
+              "name": "documentIds",
+              "optional": false,
+              "type": "string[]"
+            }
+          ]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:update-ts",
+          "kind": "file",
+          "name": "apps/viewer/src/hosted/update.ts",
+          "location": "apps/viewer/src/hosted/update.ts",
+          "description": "Holds the landing rule for a sole team workspace."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#file:hosted-client-ts",
+          "kind": "file",
+          "name": "packages/cli/src/hosted-client.ts",
+          "location": "packages/cli/src/hosted-client.ts",
+          "description": "CLI hosted client; accepts localhost origins and stores credentials per origin."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#flag:reset",
+          "kind": "flag",
+          "name": "--reset",
+          "location": null,
+          "description": "Wipes the data directory so the seed runs again."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#command:cairn-connect",
+          "kind": "command",
+          "name": "prd connect",
+          "location": "packages/cli/src/hosted-client.ts",
+          "description": "Signs the CLI in to a hosted PRD address, with agent and sync subcommands."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t1",
+          "kind": "integration",
+          "text": "Request a magic link for member@cairn.test as the sign-in screen does; a mail line with a link appears in the command output; following it gives a session whose /api/me holds \"Acme\" and whose document list holds \"Roadmap\" and \"Launch plan\".",
+          "proves": ["prd.local-dev.accounts#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t2",
+          "kind": "scene",
+          "text": "Scene test: a member with an empty personal workspace and one team workspace lands on the team workspace's list.",
+          "proves": ["prd.local-dev.accounts#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t3",
+          "kind": "integration",
+          "text": "With no apps/hosted/.env.local, the ways in that the sign-in screen loads hold email alone.",
+          "proves": ["prd.local-dev.accounts#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t4",
+          "kind": "scene",
+          "text": "In sign-in.scene.test.ts, the screen drawn from the email-only answer has the email field and no GitHub or Google button.",
+          "proves": ["prd.local-dev.accounts#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t5",
+          "kind": "integration",
+          "text": "Signed in as guest@cairn.test, \"Roadmap\" is under sharedWithMe and opens, its threads hold the seeded thread with the guest's reply; \"Launch plan\" is not in sharedWithMe and its GET, state and live upgrade each give the 404 an unknown ID gives.",
+          "proves": ["prd.local-dev.accounts#v3"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t6",
+          "kind": "integration",
+          "text": "Each seeded PRD lists three revisions.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t7",
+          "kind": "integration",
+          "text": "Signed out, \"Roadmap\" is in /api/public/documents and \"Launch plan\" is not.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t8",
+          "kind": "integration",
+          "text": "A printed link is refused on its second use.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t9",
+          "kind": "example",
+          "text": "In seed.test.ts, env-file.ts turns GitHub on only with both of its values, ignores a CLOUDFLARE_API_TOKEN line, and returns nothing for a missing file.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t10",
+          "kind": "example",
+          "text": "In seed.test.ts, a data directory with no seeded.json is wiped before seeding.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t11",
+          "kind": "integration",
+          "text": "In a temporary repo with a .cairn/ and three event lines, prd connect <local address of \"Launch plan\"> signs in with the device code approved by the owner's session; prd connect agent ci and prd connect sync then run, and the room of \"Launch plan\" holds the three events with an agent: actor.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t12",
+          "kind": "example",
+          "text": "In connect.test.ts, an http://example.com address is refused, naming the scheme.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d1",
+          "text": "The seed goes through the hosted HTTP API client with no route of its own and no direct row writes.",
+          "why": "An API change that breaks the product therefore breaks the seed."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d2",
+          "text": "The guest is invited as a commenter to the public PRD \"Roadmap\".",
+          "why": "With one public and one private PRD, it is the only choice under which the other PRD is closed to the guest."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d3",
+          "text": "The seed uses a team workspace, \"Acme\".",
+          "why": "A personal workspace cannot have members."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d4",
+          "text": "Add a landing rule in update.ts: with no last workspace, a person with an empty personal workspace and exactly one team workspace lands on the team workspace, on deployed sites too.",
+          "why": "Without it the member's link could not open on the seeded workspace."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d5",
+          "text": "Sign-in links are read from the command's printed output by the seed and CI check, so no mail service is needed.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d6",
+          "text": "The callback address for GitHub and Google is printed by the command rather than fixed.",
+          "why": "The port belongs to the worktree."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#d7",
+          "text": "Plain http is accepted only for localhost and 127.0.0.1 origins in the CLI, and credentials are keyed per origin including port.",
+          "why": "So two worktrees' stacks do not share a session."
+        }
+      ],
+      "writtenFrom": {
+        "body": null,
+        "prd": {
+          "prd.local-dev.accounts": "1f92d37c837445768b1d5140a4951461dd0e22767aa77fcfff90ed60ef8e4f86"
+        },
+        "spec": {
+          "spec.hosted-launch.local-development.pnpm-dev-hosted": "ec7651005bd8c00b683aab048523758718aeace9504571876e2fe5939a27aa3f",
+          "spec.hosted-launch.accounts-and-workspaces": "4ccced17eea0043e9301dee08133a850648dc4408c63886ad2fd030888693831",
+          "spec.hosted-launch.members-and-invitations": "d3a3ba946c8703daff8bcb9fd4a8a2639f3534019fcf126d4508fb9c9ab77e5a",
+          "spec.hosted-launch.visibility": "014f8670e85b65bfb6e296486c13cce74cec8887e53d2a5b91d2da225764c01f",
+          "spec.hosted-launch.discussion": "9fd31daba254158605d0e0b4887d3a3b1790ffd302591978a823a17a36048ecd",
+          "spec.hosted-launch.revisions": "2d53a0075bef5625a008200ecb1f2bc3c618ff0cd1d017c9d94165441cf93e24",
+          "spec.hosted-launch.workspace-screens": "af872ead781df9778045ef22a14b319b78eee086b9c923ab1e84babd521ba0c3",
+          "spec.hosted-launch.cairn-connect": "abd7d6205b70579eef0dd03f014dadf1865b4b9a85dab1b875b499be0b2bb4d9"
+        }
+      },
+      "indexedFrom": "061ab445648c5ad3b826a267e7153a2d10888725d397ff684442495384884cfb"
+    },
+    {
+      "id": "spec.hosted-launch.local-development.worktrees-and-agents",
+      "title": "Worktrees and agents",
+      "level": 4,
+      "line": 7448,
+      "parent": "spec.hosted-launch.local-development",
+      "children": [],
+      "human": false,
+      "implements": ["prd.local-dev.worktrees"],
+      "files": [
+        "scripts/dev-hosted/plan.ts",
+        "scripts/dev-hosted/plan.test.ts",
+        "scripts/dev-hosted/local-stack.test.ts",
+        "package.json",
+        ".github/workflows/ci.yml",
+        ".claude/skills/run-dev/SKILL.md",
+        "AGENTS.md"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.local-development.pnpm-dev-hosted",
+        "spec.hosted-launch.local-development.sign-in-and-seed-data"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t270", "t276", "t279"],
+      "summary": "Gives each git worktree its own local hosted stack through a pure planning function in plan.ts that picks a data directory and a port block. It also adds agent docs for the stack, a rule in AGENTS.md, and a CI job that starts the stack, signs in and reads data.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r1",
+          "level": "must",
+          "text": "The data directory for a worktree's stack must be <root>/.cairn-dev/hosted/, inside the worktree, so two worktrees never share a database, a room or a bucket."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r2",
+          "level": "must",
+          "text": "Ports must come in blocks of ten, with the first block starting at 4400 + 10 × (n mod 400), where n is the first two bytes of the SHA-256 of the root's absolute path."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r3",
+          "level": "must",
+          "text": "In a block, web must be the first port and worker the second; the remaining ports are left for the local runtime's own needs."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r4",
+          "level": "must",
+          "text": "When isFree reports that a port of the block is taken, the next block must be tried, wrapping at 8400."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r5",
+          "level": "must",
+          "text": "When no free block is found after 400 tries, the command must exit 1 and say so."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r6",
+          "level": "must",
+          "text": "A worktree must keep its address from run to run while nothing else takes it, and two worktrees whose paths hash to the same block must still get different addresses."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r7",
+          "level": "must",
+          "text": "The run-dev skill (.claude/skills/run-dev/SKILL.md, or wherever the repo keeps it) and AGENTS.md must each gain a short part on the hosted stack: start it with `pnpm dev:hosted` and read the `open` line for the address; sign in as a seeded person by entering their address and opening the link the terminal prints; start again with `pnpm dev:hosted --reset` to wipe the data; each worktree has its own stack and address; the stack is for looking, and tests go in the Workers test pool as before."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r8",
+          "level": "must",
+          "text": "AGENTS.md must gain the rule that an agent that changes a hosted screen or route opens it in the running local stack before opening a pull request, and says in the pull request what it looked at."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r9",
+          "level": "must",
+          "text": "The root package.json must gain a `test:local-stack` script that runs scripts/dev-hosted/vitest.config.ts."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r10",
+          "level": "must",
+          "text": ".github/workflows/ci.yml must gain a job `local-stack` that installs and runs the local-stack test."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r11",
+          "level": "must-not",
+          "text": "The local-stack CI job must not set any secret or Cloudflare variable."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r12",
+          "level": "must",
+          "text": "A failed start, a failed sign-in or a failed read must fail the local-stack test, and so the CI job."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#r13",
+          "level": "must",
+          "text": "Because the workflow edit is on a gated path, a person must approve the task."
+        }
+      ],
+      "artifacts": [
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#function:local-plan-of",
+          "kind": "function",
+          "name": "localPlanOf",
+          "location": "scripts/dev-hosted/plan.ts",
+          "description": "Returns the data directory and the web and worker ports for a worktree root, skipping blocks whose ports are taken.",
+          "signature": "localPlanOf(root, isFree) => { dataDir, ports: { web, worker } }"
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#script:test-local-stack",
+          "kind": "command",
+          "name": "test:local-stack",
+          "location": "package.json",
+          "description": "Root package script that runs scripts/dev-hosted/vitest.config.ts."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#service:local-stack",
+          "kind": "service",
+          "name": "local-stack",
+          "location": ".github/workflows/ci.yml",
+          "description": "CI job that installs and runs the local-stack test, with no secret and no Cloudflare variable."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#file:skill-md",
+          "kind": "file",
+          "name": "SKILL.md",
+          "location": ".claude/skills/run-dev/SKILL.md",
+          "description": "The run-dev skill, which gains a short part on the hosted stack."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#file:agents-md",
+          "kind": "file",
+          "name": "AGENTS.md",
+          "location": "AGENTS.md",
+          "description": "Agent doc that gains a part on the hosted stack and the rule to look at changed screens in the local stack before a pull request."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#file:plan-test-ts",
+          "kind": "file",
+          "name": "plan.test.ts",
+          "location": "scripts/dev-hosted/plan.test.ts",
+          "description": "Holds the property tests for localPlanOf."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#file:local-stack-test-ts",
+          "kind": "file",
+          "name": "local-stack.test.ts",
+          "location": "scripts/dev-hosted/local-stack.test.ts",
+          "description": "Holds the integration tests that run real local stacks."
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t1",
+          "kind": "integration",
+          "text": "Two stacks run at the same time on the plans localPlanOf gives two different roots, each with its own temporary data directory. Their `open` lines differ, and a PRD the owner creates in the first is in the first's list and not in the second's.",
+          "proves": ["prd.local-dev.worktrees#v1"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t2",
+          "kind": "integration",
+          "text": "One test starts the stack, signs in as the member through the printed link and reads \"Roadmap\" with its three revisions. The local-stack job runs it, and breaking any of the three steps, tried once by the task and named in its pull request, fails the job.",
+          "proves": ["prd.local-dev.worktrees#v2"]
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t3",
+          "kind": "property",
+          "text": "dataDir is always under root.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t4",
+          "kind": "property",
+          "text": "Two different roots give different data directories.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t5",
+          "kind": "property",
+          "text": "Every port lies in 4400 to 8399.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t6",
+          "kind": "property",
+          "text": "web and worker differ.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t7",
+          "kind": "property",
+          "text": "A plan made while another plan's ports are taken shares no port with it.",
+          "proves": []
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#t8",
+          "kind": "property",
+          "text": "The same root and the same free ports give the same plan.",
+          "proves": []
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#d1",
+          "text": "The data directory lives inside each worktree at .cairn-dev/hosted/ rather than in a shared location.",
+          "why": "It is inside the worktree, so two worktrees never share a database, a room or a bucket."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#d2",
+          "text": "Ports are allocated in blocks of ten starting from a hash of the root's absolute path, with a fallback to the next block when one is taken.",
+          "why": "A worktree keeps its address from run to run while nothing else takes it, and two worktrees hashing to one block still get different addresses."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#d3",
+          "text": "The port range (4400 to 8399) and the block size (ten) are the author's choice.",
+          "why": null
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#d4",
+          "text": "Only web and worker use the first two ports of a block; the rest are left for the local runtime's own needs.",
+          "why": "The local runtime needs other ports of its own."
+        },
+        {
+          "id": "spec.hosted-launch.local-development.worktrees-and-agents#d5",
+          "text": "The hosted stack is for looking only; tests stay in the Workers test pool as before.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": null,
+        "prd": {
+          "prd.local-dev.worktrees": "7ecb6e3e7160895df95ad50e96be776f59d98fc3515d1452205dc07628ec3665"
+        },
+        "spec": {
+          "spec.hosted-launch.local-development.pnpm-dev-hosted": "ec7651005bd8c00b683aab048523758718aeace9504571876e2fe5939a27aa3f",
+          "spec.hosted-launch.local-development.sign-in-and-seed-data": "061ab445648c5ad3b826a267e7153a2d10888725d397ff684442495384884cfb"
+        }
+      },
+      "indexedFrom": "c9581b6ab9ac2ecb3ac518b51ca589d199902b2bd73b8133362e54c707ca6f3a"
+    },
+    {
       "id": "spec.refactors",
       "title": "Refactors",
       "level": 2,
-      "line": 7166,
+      "line": 7489,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.refactors.service-factories",
@@ -40874,7 +42260,7 @@
       "id": "spec.refactors.service-factories",
       "title": "Service factories",
       "level": 3,
-      "line": 7168,
+      "line": 7491,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -40933,7 +42319,7 @@
       "id": "spec.refactors.optional-services",
       "title": "Optional services",
       "level": 3,
-      "line": 7188,
+      "line": 7511,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -40990,7 +42376,7 @@
       "id": "spec.refactors.branching-conversations",
       "title": "Branching conversations",
       "level": 3,
-      "line": 7201,
+      "line": 7524,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41064,7 +42450,7 @@
       "id": "spec.refactors.carrying-context",
       "title": "Carrying context",
       "level": 3,
-      "line": 7214,
+      "line": 7537,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41137,7 +42523,7 @@
       "id": "spec.refactors.errors-that-render-themselves",
       "title": "Errors that render themselves",
       "level": 3,
-      "line": 7227,
+      "line": 7550,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41219,7 +42605,7 @@
       "id": "spec.refactors.atomic-writes",
       "title": "Atomic writes",
       "level": 3,
-      "line": 7242,
+      "line": 7565,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -41368,7 +42754,7 @@
       "id": "spec.refactors.variant-schemas",
       "title": "Variant schemas",
       "level": 3,
-      "line": 7280,
+      "line": 7603,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
