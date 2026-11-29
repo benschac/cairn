@@ -337,9 +337,7 @@ const revisionApplied = (hosted: HostedModel, document: string, revision: Revisi
     ),
     hosted: UiStruct.evolve(withSpec, {
       history: (open) =>
-        History.guards.Open(open) &&
-        isBrowsing(hosted, document) &&
-        !isOwnDuringRestore(hosted, open, revision)
+        History.guards.Open(open) && isBrowsing(hosted, document)
           ? UiStruct.evolve(open, {
               // A question about a restore is on the head the person saw: a newer revision drops it.
               maybeAsked: (asked) =>
@@ -356,16 +354,6 @@ const revisionApplied = (hosted: HostedModel, document: string, revision: Revisi
     }),
   };
 };
-
-/**
- * Whether a revision is the person's own, announced while their restore is on its way: the restore's
- * answer adds it to the list, and says it was added only if the list does not have it yet.
- */
-const isOwnDuringRestore = (
-  hosted: HostedModel,
-  history: Extract<History, { readonly _tag: "Open" }>,
-  revision: Revision,
-): boolean => history.isRestoring && isMine(hosted.account, revision);
 
 const holdsOpened = (hosted: HostedModel, document: string): boolean =>
   !Opened.guards.Closed(hosted.documents.opened) && hosted.documents.opened.document === document;

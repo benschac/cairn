@@ -852,6 +852,40 @@ it.effect(
     ),
 );
 
+it.effect("the person's own save of the other kind, announced during a restore, is listed", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* browsing();
+      connected(s, 3);
+      s.click(byRole("button", { name: "Restore revision 1" }));
+      s.click(byRole("button", { name: "Restore" }));
+      s.keepPending(
+        RestoreRevision.make({
+          base: revisionId("c"),
+          document: DOC.id,
+          revision: revisionId("a"),
+        }),
+      );
+      s.subscription(socket(0), revisionSent(4, "s", 1, "ada", "spec"));
+      s.expect(data("revisions", "spec")).toExist();
+      s.resolve(
+        RestoreRevision.make({
+          base: revisionId("c"),
+          document: DOC.id,
+          revision: revisionId("a"),
+        }),
+        historyMessage(
+          HistoryMessage.SettledRestore({
+            document: DOC.id,
+            result: Result.succeed(restoredBody),
+            revision: revisionId("a"),
+          }),
+        ),
+      );
+    }),
+  ),
+);
+
 it.effect("a document the person lost access to is no longer listed as shared with them", () =>
   inHostedBuild(
     Effect.gen(function* () {
