@@ -92,6 +92,19 @@ describe("shapeOf", () => {
       { name: "shadow", uses: [] },
     ]);
   });
+  it("uses the root of JSX member tags, including lowercase and nested roots", () => {
+    const source = lines(
+      "const icons = {}, Add = 1, set = 2, div = 3;",
+      "const view = () => <div><icons.Add/><icons.set.Add/></div>;",
+    );
+    expect(shapeOf("store.tsx", source)).toEqual([
+      { name: "icons", uses: [] },
+      { name: "Add", uses: [] },
+      { name: "set", uses: [] },
+      { name: "div", uses: [] },
+      { name: "view", uses: ["icons"] },
+    ]);
+  });
   it("attributes each initializer separately and reads computed keys in destructuring", () => {
     expect(shapeOf("store.ts", "const key = 'k', obj = {}, { [key]: a, b } = obj, c = a;")).toEqual(
       [

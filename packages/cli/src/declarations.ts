@@ -158,13 +158,15 @@ const referencesOf = (
               (node.type === "AssignmentPattern" && key === "left") ||
               (node.type === "RestElement" && key === "argument")
             )) &&
-          !(key === "name" && node.type === "JSXAttribute") &&
-          !(key === "property" && node.type === "JSXMemberExpression"),
+          (child.type !== "JSXIdentifier" ||
+            (node.type === "JSXMemberExpression" && key === "object") ||
+            ((node.type === "JSXOpeningElement" || node.type === "JSXClosingElement") &&
+              key === "name" &&
+              !/^[a-z]|-/u.test(child.name))),
       ),
     ),
   );
-  const lexical =
-    node.type === "Identifier" || (node.type === "JSXIdentifier" && /^[A-Z_$]/u.test(node.name));
+  const lexical = node.type === "Identifier" || node.type === "JSXIdentifier";
   return reference && lexical && HashSet.has(type ? types : names, node.name)
     ? Array.prepend(children, node.name)
     : children;

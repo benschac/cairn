@@ -1,3 +1,6 @@
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
+
 import type { ManifestTask } from "@prddd/contract";
 import type { Hotspot } from "@prddd/core/conflicts";
 import { sectionsOf } from "@prddd/core/sections";
@@ -25,7 +28,7 @@ const sourceOf = Effect.fn("hotspotSourceOf")(function* (root: string, file: str
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const realRoot = yield* fs.realPath(root);
-  const parts = String.split(path.sep)(file);
+  const parts = String.split(path.sep === "/" ? "/" : /[\\/]/u)(file);
   if (path.isAbsolute(file) || Array.contains(parts, "..")) {
     return yield* Effect.fail("cannot be read safely: path leaves the checkout");
   }
@@ -53,7 +56,40 @@ const sourceOf = Effect.fn("hotspotSourceOf")(function* (root: string, file: str
   if (info.type !== "File") return yield* Effect.fail("cannot be read safely: not a regular file");
   if (!SOURCE.test(file)) return yield* Effect.fail("not JavaScript or TypeScript");
   if (ByteSize.isGreaterThan(info.size, LARGEST)) return yield* Effect.fail("larger than 1 MiB");
-  return yield* fs.readFileString(real);
+  // O_NONBLOCK avoids waiting on a FIFO swapped in after stat. Read only through this handle.
+  const flags = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
+  return yield* Effect.acquireUseRelease(
+    Effect.tryPromise(() => open(real, flags)),
+    (handle) =>
+      Effect.gen(function* () {
+        const opened = yield* Effect.tryPromise(() => handle.stat({ bigint: true }));
+        const resolved = yield* fs.realPath(real);
+        if (
+          resolved !== real ||
+          !opened.isFile() ||
+          opened.dev !== info.dev ||
+          !Option.contains(info.ino, opened.ino)
+        ) {
+          return yield* Effect.fail("cannot be read safely: file changed during read");
+        }
+        if (opened.size > BigInt(ByteSize.toNumberUnsafe(LARGEST)))
+          return yield* Effect.fail("larger than 1 MiB");
+        const buffer = Buffer.alloc(Number(opened.size) + 1);
+        let used = 0;
+        // loop: reads may be short; the extra byte detects growth without reading an unbounded file.
+        while (used < buffer.length) {
+          const { bytesRead } = yield* Effect.tryPromise(() =>
+            handle.read(buffer, used, buffer.length - used),
+          );
+          if (bytesRead === 0) break;
+          used += bytesRead;
+        }
+        if (used !== Number(opened.size))
+          return yield* Effect.fail("cannot be read safely: file changed during read");
+        return buffer.toString("utf8", 0, used);
+      }),
+    (handle) => Effect.promise(() => handle.close()),
+  );
 });
 
 /** The plan prints one line for every hotspot, even when the source cannot be analyzed. */
