@@ -1,7 +1,18 @@
 import { EventJson } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Layer, Option, Path, Record, Schema, String } from "effect";
+import {
+  Array,
+  DateTime,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Record,
+  Schema,
+  String,
+} from "effect";
 
 import { approve, ApprovalRefused } from "../src/commands/approve.ts";
 import { Git } from "../src/git.ts";
@@ -114,6 +125,30 @@ it.live("approves a gated task in blocked_on_human and prints its new status", (
       const events = yield* loadEvents;
       expect(Array.length(events)).toBe(7);
     }),
+  ),
+);
+
+/** An event at `ts`, for a writer whose clock is not the approver's. */
+const eventAt = (ts: string, taskId: string, status: string) =>
+  encodeJson({ actor: "agent:a", status, taskId, ts, v: 1 });
+
+it.live("approves a task whose events are stamped later than the approver's clock", () =>
+  inCheckout(
+    {
+      "events.jsonl": `${eventAt("2999-01-01T00:01:00Z", "t1", "running")}\n${eventAt("2999-01-01T00:02:00Z", "t1", "done")}\n`,
+    },
+    ada,
+    () =>
+      Effect.gen(function* () {
+        // The approval has to sort after the event it answers, or the fold reads it as a finish.
+        const status = yield* approve("t1");
+        expect(status).toBe("done");
+        const events = yield* loadEvents;
+        const approval = Array.findFirst(events, (line) => line.actor === "human:Ada");
+        expect(Option.map(approval, (line) => DateTime.formatIso(line.ts))).toEqual(
+          Option.some("2999-01-01T00:02:00.001Z"),
+        );
+      }),
   ),
 );
 
