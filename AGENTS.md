@@ -18,24 +18,25 @@ Effect, XState 6 and `@xstate/effect` change quickly. Read the installed source
 and docs under `node_modules` instead of trusting memory.
 [.agent_sources/README.md](.agent_sources/README.md) is the way in:
 
-| Need                        | Start here                                                                                                                        |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Any Effect module           | `.agent_sources/effect/index.md`, then `core-index.md` for an export's line range in `node_modules/effect/dist/*.d.ts`            |
-| Review before a commit      | `.agent_sources/effect/checklist.md`: the smells to look for in your diff, the Effect API for each and the check that enforces it |
-| Typed questions to a model  | `.agent_sources/effect/decision-models.md`: `classify`, `rate`, `probability`, `locate`; the model judges, code decides           |
-| Comparing AI models         | `.agent_sources/effect/compare-models.md`: one `effect/ai` effect, a layer per model, a `DecisionModel` to pick the winner        |
-| A native pattern            | `.agent_sources/effect/native-to-effect.md`: the Effect replacement for a loop, comparator, `Set`, `JSON`, `Date`, ...            |
-| Environment and secrets     | `.agent_sources/patterns/shared-config.md`: the environment as a service, shared by the deploy and the runtime                    |
-| Handlers found by name      | `.agent_sources/patterns/layers-that-register.md`: a layer adds an entry to a registry; look it up when needed                    |
-| A correction given twice    | `.agent_sources/patterns/traits.md`: make it a checklist row a decision model can check a diff against                            |
-| GitHub App on Workers       | `.agent_sources/github.com/Effect-TS/janitor/`: App tokens, webhook signatures, rate budget; no license, read and never copy      |
-| Durable Object sync, outbox | `.agent_sources/github.com/MapleTechLabs/hazel/infra/durable-object-sync-plan.md`, then `packages/sync-do`; FSL, read, never copy |
-| Effect idioms               | `node_modules/effect/AGENTS.md` and `node_modules/effect/ai-docs/src/`                                                            |
-| XState, `@xstate/effect`    | `.agent_sources/xstate/index.md`, `.agent_sources/xstate-effect/index.md`                                                         |
-| Effect UI, `@effect/ui-kit` | `.agent_sources/effect-ui/index.md`, then `apps/viewer/EFFECT-UI.md` for what the viewer's move needs                             |
-| Model-based testing         | `node_modules/xstate/docs/model-based-testing.md`, then the `@xstate/test` README in `node_modules/@xstate/test/README.md`        |
-| Ratstack patterns           | `.agent_sources/ratstack/README.md`: offline `llms.txt` and `llms-full.txt` with line-range indexes                               |
-| Upstream source             | `.agent_sources/github.com/`: clones of effect, xstate, rat-stack, alchemy, ui, janitor, hazel (gitignored)                       |
+| Need                        | Start here                                                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Any Effect module           | `.agent_sources/effect/index.md`, then `core-index.md` for an export's line range in `node_modules/effect/dist/*.d.ts`              |
+| Review before a commit      | `.agent_sources/effect/checklist.md`: the smells to look for in your diff, the Effect API for each and the check that enforces it   |
+| Typed questions to a model  | `.agent_sources/effect/decision-models.md`: `classify`, `rate`, `probability`, `locate`; the model judges, code decides             |
+| Schemas built at runtime    | `.agent_sources/effect/schemas-from-the-model.md`: hydrate a `Schema` from config, the PRD or a model's reply, then ask for a value |
+| Comparing AI models         | `.agent_sources/effect/compare-models.md`: one `effect/ai` effect, a layer per model, a `DecisionModel` to pick the winner          |
+| A native pattern            | `.agent_sources/effect/native-to-effect.md`: the Effect replacement for a loop, comparator, `Set`, `JSON`, `Date`, ...              |
+| Environment and secrets     | `.agent_sources/patterns/shared-config.md`: the environment as a service, shared by the deploy and the runtime                      |
+| Handlers found by name      | `.agent_sources/patterns/layers-that-register.md`: a layer adds an entry to a registry; look it up when needed                      |
+| A correction given twice    | `.agent_sources/patterns/traits.md`: make it a checklist row a decision model can check a diff against                              |
+| GitHub App on Workers       | `.agent_sources/github.com/Effect-TS/janitor/`: App tokens, webhook signatures, rate budget; no license, read and never copy        |
+| Durable Object sync, outbox | `.agent_sources/github.com/MapleTechLabs/hazel/infra/durable-object-sync-plan.md`, then `packages/sync-do`; FSL, read, never copy   |
+| Effect idioms               | `node_modules/effect/AGENTS.md` and `node_modules/effect/ai-docs/src/`                                                              |
+| XState, `@xstate/effect`    | `.agent_sources/xstate/index.md`, `.agent_sources/xstate-effect/index.md`                                                           |
+| Effect UI, `@effect/ui-kit` | `.agent_sources/effect-ui/index.md`, then `apps/viewer/EFFECT-UI.md` for what the viewer's move needs                               |
+| Model-based testing         | `node_modules/xstate/docs/model-based-testing.md`, then the `@xstate/test` README in `node_modules/@xstate/test/README.md`          |
+| Ratstack patterns           | `.agent_sources/ratstack/README.md`: offline `llms.txt` and `llms-full.txt` with line-range indexes                                 |
+| Upstream source             | `.agent_sources/github.com/`: clones of effect, xstate, rat-stack, alchemy, ui, janitor, hazel (gitignored)                         |
 
 `.agent_sources` is hidden: name its path to `rg` or pass `--hidden`. Do not
 read a whole cached document; search its index and read the line range.
