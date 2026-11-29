@@ -7504,7 +7504,7 @@
               "type": "number"
             },
             {
-              "description": "Number of parallel tasks sharing one file before judging asks about it; defaults to 3.",
+              "description": "Number of parallel tasks sharing one file before the plan reports it as a hotspot; defaults to 3.",
               "name": "hotspot",
               "optional": false,
               "type": "number"
@@ -8043,7 +8043,7 @@
         {
           "id": "spec.planning.conflict-ordering#t12",
           "kind": "example",
-          "text": "A source fixture with two declarations, each named by a different task: with no reference between them `prd plan` prints `split the file`, and with a call added from one to the other it prints `reorder the work` and names both declarations.",
+          "text": "A source fixture with three declarations, each named by a different one of three parallel tasks: with no reference between them `prd plan` prints `split the file`, and with a call added from the first to the second it prints `reorder the work` and names those two declarations. The call reaches one of the other two declarations, below `FUNNEL`, so the dependency between the named pair decides.",
           "proves": []
         },
         {
@@ -8102,7 +8102,7 @@
         }
       ],
       "writtenFrom": {
-        "body": "d59def2dbd2883e18ed5a8dd53faad9bd6ffd9f3f59fc760e3eeee1bcae803c4",
+        "body": "55d5f34affa7f7cf1f4ddae0703204aaf4f9ca9d1eefbcfc7924b5970b35d2ab",
         "prd": {
           "prd.conflicts.planning": "68911a3e3def9eb107095fdb1879bfda86707827144f90757783022ef2beb8f0"
         },
