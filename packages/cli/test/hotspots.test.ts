@@ -32,3 +32,26 @@ it.effect("reports unreadable links separately from files that would be created"
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect("declines a file replaced between the path check and opening its handle", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const target = path.join(root, "source.ts");
+      const replacement = path.join(root, "replacement.ts");
+      yield* fs.writeFileString(target, "export const first = 1");
+      yield* fs.writeFileString(replacement, "export const second = 2");
+      const replaced = FileSystem.make({
+        ...fs,
+        stat: (file) => fs.stat(file).pipe(Effect.tap(() => fs.rename(replacement, target))),
+      });
+      const lines = yield* hotspotLinesOf([{ path: "source.ts", tasks: [] }], [], "").pipe(
+        Effect.provideService(FileSystem.FileSystem, replaced),
+        Effect.provide(MainCheckout.fixed(root)),
+      );
+      expect(lines).toEqual(["  source.ts    cannot be read safely: file changed during read"]);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
