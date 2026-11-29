@@ -373,8 +373,8 @@ Judgment = {
     | { kind: "draft"; title: string } // a draft that was split, so never got a TaskId
     | { kind: "prd"; id: PrdSectionId } // a PRD section, asked `built`
     | { kind: "stack" }
-    | { kind: "file"; path: string } // a source file many parallel tasks share, asked `separable`
-  question: "size" | "faithful" | "inScope" | "buildable" | "matches" | "category" | "model" | "reasoning" | "built" | "ordered" | "oneFeature" | "separable" | "complete" // "complete" is no longer asked; an older judgments.json still decodes
+    | { kind: "file"; path: string } // a source file many parallel tasks share; no longer asked
+  question: "size" | "faithful" | "inScope" | "buildable" | "matches" | "category" | "model" | "reasoning" | "built" | "ordered" | "oneFeature" | "separable" | "complete" // "complete" and "separable" are no longer asked; an older judgments.json still decodes
   verdict: "pass" | "flag" | "unsure"
   action: "none" | "split" | "routed" // what planning did because of it
   round: number // 1 for the first ask; a split's replacements are judged in round 2
@@ -2532,7 +2532,7 @@ conflicts: {
   additive: Array<string>; // defaults: ["**/index.ts"]
   high: number; // defaults to 0.5
   history: number; // commits of history to read; defaults to 500
-  hotspot: number; // parallel tasks sharing one file before judging asks about it; defaults to 3
+  hotspot: number; // parallel tasks sharing one file before the plan reports it as a hotspot; defaults to 3
 }
 ```
 
@@ -2563,7 +2563,7 @@ Tests:
 ### Conflict ordering {#spec.planning.conflict-ordering}
 
 - Implements: `prd.conflicts.planning`
-- Files: `packages/core/src/conflicts.ts`, `packages/core/src/stack.ts`, `packages/core/src/lint.ts`, `packages/core/src/judging/questions.ts`, `packages/contract/src/judgments.ts`, `packages/cli/src/commands/plan.ts`, `packages/core/test/conflicts.test.ts`, `packages/cli/test/plan.test.ts`
+- Files: `packages/core/src/conflicts.ts`, `packages/core/src/separable.ts`, `packages/core/src/stack.ts`, `packages/core/src/lint.ts`, `packages/core/src/judging/questions.ts`, `packages/contract/src/judgments.ts`, `packages/cli/src/declarations.ts`, `packages/cli/src/commands/plan.ts`, `packages/core/test/conflicts.test.ts`, `packages/cli/test/plan.test.ts`
 - Depends on: `spec.planning.conflict-scores`, `spec.contract.relation-kinds`, `spec.planning.stack-order`, `spec.planning.cairn-plan`, `spec.judging.questions`
 
 `orderingsOf(drafts, existing, scores, gates, config)` is pure. It runs after `stackOf` has ordered the new drafts and returns `{ applied, recommended }`. It walks high pairs, highest score first:
@@ -2590,13 +2590,31 @@ conflicts
 
 The task review question accepts `undo <n>`. That removes ordering `n`, runs `stackOf` again and prints the stack again.
 
-Judging. When `conflicts.hotspot` or more tasks that can run together share one source file, the fourth checkpoint asks `separable`, a probability decision: the tasks change parts of the file that do not depend on each other. Its input is the file's path, the names of its top-level declarations, and each task's title, its spec sections' summaries and the declarations those sections name. Code finds the hotspot; the judge is not asked to count or to weigh splitting against reordering. `yes` reports "split the file", `no` reports "reorder the work", and `unsure` reports the hotspot alone. `Judgment.target` gains `{ kind: "file"; path: string }`. The answer is only reported.
+Hotspots. When `conflicts.hotspot` or more tasks that can run together share one source file, code says whether the file can be split; no model is asked. The CLI reads the file from the main checkout, and `shapeOf(path, source)` gives core each top-level declaration's name with the other top-level names its statement references, as a type or a value. `separableOf(shape, tasks)` is pure. One declaration depends on another when it references it, directly or through other declarations of the file; two that only share a helper do not depend on each other. A task names a declaration when a code span in one of its spec sections' bodies holds the name as a word that is not part of a file path. The first rule that holds decides:
+
+- The file has one declaration: `reorder the work`.
+- One declaration reaches `FUNNEL` (0.75) or more of the others: `reorder the work`.
+- Two tasks name the same declaration, or one names a declaration that depends on one the other names: `reorder the work`.
+- Two or more tasks name declarations and none of theirs depends on another's: `split the file`, with each task's declarations and the tasks that name none.
+- Otherwise the hotspot is reported alone, with why: fewer than two tasks name a declaration, or the file declares nothing, is not written yet, is not JavaScript or TypeScript, does not parse or is larger than 1 MiB. A file does not parse when oxc reports an error and returns no statements.
+
+Plan output, after `conflicts`:
+
+```text
+hotspots
+  packages/cli/src/main.ts           t126 t151 t179 t188 t227 t235 t266  reorder the work: t126 and t151 both name prd
+  apps/viewer/src/reader.ts          t140 t165 t184 t190 t245            split the file: t165 countsOf, currentOf; t184 planCountsOf, ranOf; t140, t190, t245 name none
+  apps/viewer/src/hosted/update.ts   t218 t219 t220 t221 t222 t223 t245  not written yet: each task would create it
+```
+
+`separable` is no longer asked. The question and the `{ kind: "file"; path: string }` target stay in the contract so an older `judgments.json` still decodes. The result is only reported.
 
 Tests:
 
 - Properties: `applied` never involves a gated task; every task keeps the same `dependsOn`; no existing task changes; the result passes lint.
 - `undo` restores the stack as it was without the ordering.
 - A lint test finds `bad-ordering` on an ordering after a gated task.
+- Properties of `separableOf`: a file with one declaration or a funnel never splits; adding a `uses` edge never turns "reorder the work" into "split the file"; a file that could not be read is always reported alone.
 
 ### Planning a part {#spec.planning.planning-a-part}
 
@@ -2811,7 +2829,6 @@ Three `Decision.make` definitions from `effect/ai`, each an input schema and nam
 |             |                                                                                                                                                                                                                 | `ordered`    | probability                                   | It can be built and tested with only the tasks it depends on, needing nothing from `others` |
 | PRD section | Its title and body; each task that implements it, with its title, files and its spec sections' titles                                                                                                           | `built`      | probability                                   | The tasks build what the section asks                                                       |
 | Stack       | Feature, the PRD goal, every PRD section's ID and title, every task's title and sections                                                                                                                        | `oneFeature` | probability                                   | It builds one feature, not several that could ship alone                                    |
-| File        | Its path and the names of its top-level declarations; each task's title, with its spec sections' summaries and the declarations each section names                                                              | `separable`  | probability                                   | The tasks change parts of the file that do not depend on each other                         |
 
 The task input leaves out the planner's own model, reasoning and category, so Jev's choice does not lean on them. `category` is asked only when `config.categories` names two or more, as `model` is only with two models or more. A PRD section is asked `built` only when some task implements it; one that no task implements is lint's `unmapped-section`. A task's `others` are found in code, those sharing the most first.
 
@@ -2860,7 +2877,7 @@ Properties: raising a probability never turns `pass` into `flag`; lowering a lab
 2. Task size. A draft whose `size` is confidently `too_large` goes to `Planner.splitTask`, and the new drafts are judged again. `too_small`, `matches`, `inScope` and `category` are reported.
 3. Routing. Each draft's `model` and `reasoning` answers go through `routeOf`. A confident answer replaces the planner's value; otherwise the planner's value stays and the judgment is `unsure`.
 
-The fourth checkpoint runs in `prd plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, `oneFeature` for the stack, and `separable` for each file that `hotspotsOf` finds (see `spec.planning.conflict-ordering`). It only reports.
+The fourth checkpoint runs in `prd plan` after `stackOf` has ordered the drafts: `built` for each PRD section the new tasks implement, `ordered` for each new task, and `oneFeature` for the stack. It only reports.
 
 Bounds:
 
