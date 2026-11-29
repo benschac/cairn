@@ -4,7 +4,6 @@ import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@cairn/contract";
 import type { Config, Judgment, Judgments, ManifestTask, SpecIndex } from "@cairn/contract";
 import {
   TaskJudgingInput,
-  declarationsOf,
   fileQuestions,
   sectionsOf,
   separableInputOf,
@@ -41,6 +40,7 @@ import {
 } from "effect";
 import { AiError, Decision, DecisionModel } from "effect/ai";
 
+import { declarationsOf } from "./declarations.ts";
 import { MainCheckout } from "./main-checkout.ts";
 import { judgingAvailable, liveDecisionModel } from "./models.ts";
 import { RunLog } from "./run-log.ts";
@@ -525,14 +525,14 @@ export class Judge extends Context.Service<
     );
 }
 
-/** The files `declarationsOf` reads: JavaScript and TypeScript, not JSX. */
-const SOURCE = /\.[cm]?[jt]s$/u;
+/** The files `declarationsOf` reads: JavaScript and TypeScript, JSX included. */
+const SOURCE = /\.[cm]?[jt]sx?$/u;
 /** The largest hotspot file read for its declarations. */
 const LARGEST = ByteSize.mebibytes(1);
 
 /**
  * The source of a hotspot file in the main checkout: none for a file not written yet, and for one
- * that is not JavaScript or TypeScript, JSX included, which is not opened. A path that leaves the checkout,
+ * that is not JavaScript or TypeScript, which is not opened. A path that leaves the checkout,
  * through `..`, an absolute path or a symlink, or names anything but a regular file, and a source
  * file larger than `LARGEST`, is not read and fails, so no hotspot input is built for it.
  */
@@ -615,7 +615,10 @@ export const fileInputsOf = Effect.fn("fileInputsOf")(function* (
         Option.some({
           input: separableInputOf(
             hotspot.path,
-            Option.match(source, { onNone: () => [], onSome: declarationsOf }),
+            Option.match(source, {
+              onNone: () => [],
+              onSome: (text) => declarationsOf(hotspot.path, text),
+            }),
             Array.map(
               Array.getSomes(Array.map(hotspot.tasks, (id) => HashMap.get(byId, id))),
               ({ specSections, title }) => ({

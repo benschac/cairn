@@ -24,7 +24,6 @@ import {
   TaskJudgingInput,
   changeQuestions,
   draftQuestions,
-  declarationsOf,
   inputsOf,
   itemQuestions,
   noteQuestions,
@@ -842,93 +841,24 @@ describe("the planning questions", () => {
 });
 
 describe("separableInputOf", () => {
-  const SOURCE = Array.join(
-    [
-      'import { Array } from "effect";',
-      "",
-      "export const historyOf = (commits) => commits;",
-      "const pairKey = (a, b) => a + b;",
-      "export interface Score {",
-      "  readonly score: number;",
-      "}",
-      "  const nested = 1;",
-      "export function* walk() {}",
-      "export const historyOf = 2;",
-    ],
-    "\n",
-  );
-
-  it("reads the top-level declarations of a file, each once, and none that are nested", () => {
-    expect(declarationsOf(SOURCE)).toEqual(["historyOf", "pairKey", "Score", "walk"]);
-  });
-
-  it("reads no declaration quoted in a comment or literal, and each name a binding pattern binds", () => {
-    const source = Array.join(
-      [
-        "const doc = `",
-        "export const quoted = 1",
-        "${`nested ${{ a: 1 }.a}`}",
-        "export const stillQuoted = 2",
-        "`;",
-        "/*",
-        "export const commented = 1",
-        "*/",
-        "const tick = /`/u;",
-        "export const ratio = total / count / 2;",
-        'const quote = "`";',
-        "export const { read, write: put, ...rest } = api;",
-        "export const [first, , second = pick(a, b)] = list;",
-        "export const enum Mode {",
-        "  A,",
-        "}",
-        "export async function* pages() {}",
-      ],
-      "\n",
-    );
-    expect(declarationsOf(source)).toEqual([
-      "doc",
-      "tick",
-      "ratio",
-      "quote",
-      "read",
-      "put",
-      "rest",
-      "first",
-      "second",
-      "Mode",
-      "pages",
-    ]);
-  });
-
-  it("reads a regular expression after a condition, and no name from a computed key or a function body", () => {
-    const source = Array.join(
-      [
-        "function check(x) {",
-        "  if (x) /`/.test(x);",
-        "const { inside } = x;",
-        "}",
-        "export const next = 1;",
-        "export const { [keys.name]: local, keep } = values;",
-      ],
-      "\n",
-    );
-    expect(declarationsOf(source)).toEqual(["check", "next", "local", "keep"]);
-  });
-
   it("gives each section the declarations its body names as words", () => {
     expect(
-      separableInputOf("src/conflicts.ts", declarationsOf(SOURCE), [
-        {
-          sections: [
-            {
-              body: "`historyOf(commits)` counts changes; a Scored pair is not Score.",
-              summary: "History",
-            },
-          ],
-          title: "Count history",
-        },
-        { sections: [{ body: "Nothing here.", summary: "Other" }], title: "Other work" },
-      ]),
+      separableInputOf(
+        "src/conflicts.ts",
+        ["historyOf", "pairKey", "Score", "walk"],
+        [
+          {
+            sections: [
+              {
+                body: "`historyOf(commits)` counts changes; a Scored pair is not Score.",
+                summary: "History",
+              },
+            ],
+            title: "Count history",
+          },
+          { sections: [{ body: "Nothing here.", summary: "Other" }], title: "Other work" },
+        ],
+      ),
     ).toEqual({
       declarations: ["historyOf", "pairKey", "Score", "walk"],
       path: "src/conflicts.ts",
