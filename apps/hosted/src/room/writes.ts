@@ -50,6 +50,15 @@ export class RoomWrites extends Context.Service<
       write: Write<A, E, R>,
     ) => Effect.Effect<A, E | StaleAuthorization | RoomStateError, R>;
     /**
+     * Runs `effect` in the room's next turn, refused like a write when `epoch` is below
+     * `min_epoch`. It takes no `seq` and stores nothing: a socket opens this way, so a revocation
+     * cannot pass between the check and the socket.
+     */
+    readonly guarded: <A, E, R>(
+      epoch: number,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | StaleAuthorization | RoomStateError, R>;
+    /**
      * `accept` for a write a client may retry. A `clientId` the room has a result for gets that
      * result back, and nothing is written or broadcast. Otherwise the result is stored with the
      * write, as `result` encodes it.
@@ -123,6 +132,7 @@ export class RoomWrites extends Context.Service<
       return RoomWrites.of({
         seq: counter(SEQ),
         accept: (epoch, write) => turn(Effect.andThen(checked(epoch), write(next))),
+        guarded: (epoch, effect) => lock.withPermit(Effect.andThen(checked(epoch), effect)),
         acceptOnce: ({ clientId, epoch, result }, write) => {
           const Stored = Schema.fromJsonString(result);
           return turn(
