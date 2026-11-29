@@ -80,3 +80,21 @@ it("a section takes its parent section's ID as its namespace", () => {
     "## Saved views {#spec.saved-views-2}",
   ]);
 });
+
+it("assigns IDs only after the matching markdown fence closes", () => {
+  const input = Array.join(
+    [
+      "~~~~md",
+      "~~~",
+      "## Short fence",
+      "```",
+      "## Other delimiter",
+      "~~~~ lang",
+      "## Info string",
+      "~~~~~",
+      "## Outside",
+    ],
+    "\n",
+  );
+  expect(assignSectionIds(input, "prd").added).toEqual(["prd.outside"]);
+});

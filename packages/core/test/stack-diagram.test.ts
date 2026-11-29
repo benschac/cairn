@@ -310,3 +310,12 @@ it("a marker inside a fence or a line of prose is not a marker", () => {
   expect(String.startsWith(spec)(once)).toBe(true);
   expect(once).toContain("## Stacks {#spec.stacks}");
 });
+
+it("repairs a generated diagram whose opening fence changed length", () => {
+  const stacks = manifestOf([task(1, "opus", false)]);
+  const original = withStackDiagram("# Spec\n", stacks);
+  const edited = String.replace("```mermaid", "````mermaid")(original);
+  expect(withStackDiagram(edited, stacks)).toBe(original);
+  const retagged = String.replace("```mermaid", "````text")(original);
+  expect(withStackDiagram(retagged, stacks)).toBe(original);
+});

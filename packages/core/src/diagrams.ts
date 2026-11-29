@@ -1,6 +1,7 @@
-import { Array, Option, Predicate, Result, String, pipe } from "effect";
+import { Array, Option, Predicate, Result, pipe } from "effect";
 import { parse } from "pele";
 
+import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";
 import { linesOf } from "./section-ids.ts";
 
 /**
@@ -28,40 +29,6 @@ export interface MermaidBlock {
   readonly start: number;
 }
 
-/** A fence line: its delimiter, the first word of its info string and whatever follows that. */
-const FENCE_LINE = /^\s*(`{3,}|~{3,})\s*([^\s`]*)(.*)$/u;
-
-interface Fence {
-  readonly delimiter: string;
-  readonly language: string;
-  readonly rest: string;
-}
-
-const fenceOf = (line: string): Option.Option<Fence> =>
-  Option.map(
-    Option.fromNullOr(FENCE_LINE.exec(line)),
-    ([, delimiter = "", language = "", rest = ""]) => ({ delimiter, language, rest }),
-  );
-
-interface Scan {
-  readonly blocks: ReadonlyArray<MermaidBlock>;
-  /** The fence that is open, with its delimiter and whether it is a Mermaid one. */
-  readonly open: Option.Option<{
-    readonly delimiter: string;
-    readonly mermaid: boolean;
-    readonly start: number;
-  }>;
-}
-
-/**
- * Whether `fence` closes one opened with `opening`: a run of the same character at least as long,
- * with nothing after it. Delimiters are runs of one character, so that is what `startsWith` says.
- */
-const closes = (opening: string, fence: Fence) =>
-  String.startsWith(opening)(fence.delimiter) &&
-  String.isEmpty(fence.language) &&
-  String.isEmpty(String.trim(fence.rest));
-
 /**
  * The Mermaid blocks of `markdown`, top to bottom. A fence opens at a fence line outside a fence
  * and closes at a line of the same character, as long and with no info string, as CommonMark has
@@ -72,49 +39,24 @@ export const mermaidBlocksOf = (markdown: string): ReadonlyArray<MermaidBlock> =
   const lines = linesOf(markdown);
   const sourceOf = (start: number, end: number) =>
     Array.join(Array.take(Array.drop(lines, start + 1), end - start - 1), "\n");
-  const scanned = Array.reduce(
-    lines,
-    { blocks: [], open: Option.none() } satisfies Scan as Scan,
-    (scan, line, index): Scan =>
-      Option.match(fenceOf(line), {
-        onNone: () => scan,
-        onSome: (fence) =>
-          Option.match(scan.open, {
-            onNone: () => ({
-              blocks: scan.blocks,
-              open: Option.some({
-                delimiter: fence.delimiter,
-                mermaid: String.toLowerCase(fence.language) === "mermaid",
-                start: index,
-              }),
-            }),
-            onSome: ({ delimiter, mermaid, start }) =>
-              closes(delimiter, fence)
-                ? {
-                    blocks: mermaid
-                      ? Array.append(scan.blocks, {
-                          end: index + 1,
-                          source: sourceOf(start, index),
-                          start,
-                        })
-                      : scan.blocks,
-                    open: Option.none(),
-                  }
-                : scan,
-          }),
-      }),
-  );
-  return Option.match(scanned.open, {
-    onNone: () => scanned.blocks,
-    onSome: ({ mermaid, start }) =>
-      mermaid
-        ? Array.append(scanned.blocks, {
-            end: Array.length(lines),
-            source: sourceOf(start, Array.length(lines)),
-            start,
-          })
-        : scanned.blocks,
+  const block = (start: number, sourceEnd: number, end: number): MermaidBlock => ({
+    start,
+    end,
+    source: sourceOf(start, sourceEnd),
   });
+  const [last, closed] = Array.mapAccum(lines, outsideFence, (state: FenceState, line, index) => {
+    const next = stepFence(state, line, index);
+    return [
+      next,
+      state.kind === "mermaid" && next.kind === "outside"
+        ? Option.some(block(state.start, index, index + 1))
+        : Option.none<MermaidBlock>(),
+    ];
+  });
+  const blocks = Array.getSomes(closed);
+  return last.kind === "mermaid"
+    ? Array.append(blocks, block(last.start, Array.length(lines), Array.length(lines)))
+    : blocks;
 };
 
 /** `markdown` without the lines of `blocks`, fences included. Nothing else changes. */

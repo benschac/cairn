@@ -1,7 +1,8 @@
 import type { SectionPrefix } from "@cairn/contract";
 import { Array, HashMap, HashSet, Option, String, pipe } from "effect";
 
-const FENCE = /^\s*(?:```|~~~)/u;
+import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";
+
 const HEADING = /^(#{1,6})[ \t]+(.*?)[ \t]*$/u;
 const TRAILING_ID = /[ \t]*\{#([^}\s]+)\}$/u;
 const ITEM = /^ *(?:[-*+]|\d+[.)]) +(.*)$/u;
@@ -64,9 +65,10 @@ const namespaceOf = (ancestors: readonly Ancestor[], prefix: SectionPrefix): str
 
 /** Per line: is it a fence marker or inside a fenced block? Nothing there is a heading or a marker. */
 export const fencedOf = (lines: readonly string[]): readonly boolean[] =>
-  Array.mapAccum(lines, false, (fenced, line) =>
-    FENCE.test(line) ? [!fenced, true] : [fenced, fenced],
-  )[1];
+  Array.mapAccum(lines, outsideFence, (state: FenceState, line, index) => {
+    const next = stepFence(state, line, index);
+    return [next, state.kind !== "outside" || next.kind !== "outside"];
+  })[1];
 
 /** Per line: the heading on it, if it is one outside a fence. */
 export const headingsOf = (lines: readonly string[]): readonly Option.Option<Heading>[] =>

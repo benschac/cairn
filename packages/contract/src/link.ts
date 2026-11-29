@@ -143,63 +143,57 @@ export class LinkError extends Schema.TaggedError<LinkError, { readonly brand: u
 const linkError = (index: number, step: string, field: Option.Option<string>, reason: string) =>
   new LinkError({ field, index, reason, step });
 
-/** The steps each step must come directly after, when it has to follow one. */
-const PREDECESSORS: Record.ReadonlyRecord<StepKind, ReadonlyArray<StepKind>> = {
-  commit: [],
-  diff: ["task"],
-  file: ["diff", "commit"],
-  lines: ["file"],
-  note: [],
-  passage: [],
-  section: [],
-  segment: [],
-  stack: [],
-  task: [],
-  turn: [],
+type LinkState =
+  | { readonly kind: "reader" | "task" }
+  | {
+      readonly kind: "code";
+      readonly openedBy: "diff" | "commit";
+      readonly position: "root" | "file" | "lines";
+    }
+  | { readonly kind: "terminal"; readonly endedBy: "turn" | "note" };
+
+const readerPositions = {
+  section: "reader",
+  passage: "reader",
+  task: "task",
+  stack: "reader",
+  segment: "reader",
+} as const;
+
+/** Advance one step, retaining the opener so errors can name the step that restricted the link. */
+const advanceLink = (state: LinkState, step: StepKind): Result.Result<LinkState, string> => {
+  if (state.kind === "terminal") return Result.fail(`must not come after a ${state.endedBy}`);
+  if (state.kind === "code" && step !== "file" && step !== "lines" && step !== "turn") {
+    return Result.fail(`must not come after a ${state.openedBy}`);
+  }
+  if (step === "turn" || step === "note")
+    return Result.succeed({ kind: "terminal", endedBy: step });
+  if (step === "file" || step === "lines") {
+    const required = step === "file" ? "root" : "file";
+    if (state.kind === "code" && state.position === required) {
+      return Result.succeed({ kind: "code", openedBy: state.openedBy, position: step });
+    }
+    return Result.fail(step === "file" ? "must follow a diff or a commit" : "must follow a file");
+  }
+  if (step === "diff" && state.kind !== "task") return Result.fail("must follow a task");
+  if (step === "diff" || step === "commit") {
+    return Result.succeed({ kind: "code", openedBy: step, position: "root" });
+  }
+  return Result.succeed({ kind: readerPositions[step] });
 };
 
-/** Steps that end a link: nothing comes after them. */
-const LAST: ReadonlyArray<StepKind> = ["turn", "note"];
-
-/** Steps that open code: after one, only these may follow. */
-const CODE: ReadonlyArray<StepKind> = ["diff", "commit"];
-const AFTER_CODE: ReadonlyArray<StepKind> = ["file", "lines", "turn"];
-
-const firstOf = (steps: ReadonlyArray<Step>, kinds: ReadonlyArray<StepKind>) =>
-  Array.findFirst(steps, (step) => Array.contains(kinds, step.kind));
-
-/** The rule a step breaks, given the steps before it. */
-const ruleBroken = (earlier: ReadonlyArray<Step>, step: Step): Option.Option<string> =>
-  Option.firstSomeOf([
-    Option.map(firstOf(earlier, LAST), ({ kind }) => `must not come after a ${kind}`),
-    Array.contains(AFTER_CODE, step.kind)
-      ? Option.none()
-      : Option.map(firstOf(earlier, CODE), ({ kind }) => `must not come after a ${kind}`),
-    pipe(
-      Option.liftPredicate(PREDECESSORS[step.kind], Array.isReadonlyArrayNonEmpty),
-      Option.filter((kinds) =>
-        Option.match(Array.last(earlier), {
-          onNone: () => true,
-          onSome: (before) => !Array.contains(kinds, before.kind),
-        }),
-      ),
-      Option.map(
-        (kinds) =>
-          `must follow ${Array.join(
-            Array.map(kinds, (kind) => `a ${kind}`),
-            " or ",
-          )}`,
-      ),
-    ),
-  ]);
-
 /** The first step of `link` that breaks an ordering rule. */
-const misplaced = (link: ReadonlyArray<Step>): Option.Option<LinkError> =>
-  Array.findFirst(link, (step, index) =>
-    Option.map(ruleBroken(Array.take(link, index), step), (reason) =>
-      linkError(index, step.kind, Option.none(), reason),
-    ),
-  );
+const misplaced = (link: ReadonlyArray<Step>): Option.Option<LinkError> => {
+  let state: LinkState = { kind: "reader" };
+  // loop: report the first invalid transition and its index.
+  for (const [index, step] of link.entries()) {
+    const next = advanceLink(state, step.kind);
+    if (Result.isFailure(next))
+      return Option.some(linkError(index, step.kind, Option.none(), next.failure));
+    state = next.success;
+  }
+  return Option.none();
+};
 
 /** A list of steps that follows the ordering rules. */
 export const Link = Schema.Array(Step).check(

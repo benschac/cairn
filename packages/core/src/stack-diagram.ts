@@ -1,7 +1,8 @@
 import type { Manifest, ManifestTask, TaskId } from "@cairn/contract";
 import { Array, Option, Order, Record, String, pipe } from "effect";
 
-import { fencedOf, headingsOf, linesOf } from "./section-ids.ts";
+import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";
+import { headingsOf, linesOf } from "./section-ids.ts";
 import { TaskIdOrder, labelOf, stacksOf } from "./stacks.ts";
 
 /** What the diagram reads from a task. A `ManifestTask` fits. */
@@ -162,33 +163,25 @@ const blockOf = (manifest: Pick<DiagramManifest, "tasks">): ReadonlyArray<string
     ["```", "", STACKS_CLOSE],
   ]);
 
-/** The lines outside a fence that are `marker`, as indexes. */
-const markerLinesOf = (lines: ReadonlyArray<string>, marker: string): ReadonlyArray<number> => {
-  const isMarker: ReadonlyArray<boolean> = Array.zipWith(
-    lines,
-    fencedOf(lines),
-    (line, fenced) => !fenced && String.trim(line) === marker,
-  );
-  return Array.flatMap(isMarker, (is, index) => (is ? [index] : []));
-};
-
-/**
- * The stack diagram's markers in `lines`, as indexes: the first closing one that has an opening
- * one above it, and the nearest opening one. A marker is a line on its own outside a fence.
- */
+/** Find the first marker pair outside a fence. Inside the generated region an edited
+ * closing Mermaid fence must stay repairable by the next plan. */
 const markersOf = (
   lines: ReadonlyArray<string>,
 ): Option.Option<{ readonly close: number; readonly open: number }> => {
-  const opens = markerLinesOf(lines, STACKS_OPEN);
-  return pipe(
-    markerLinesOf(lines, STACKS_CLOSE),
-    Array.findFirst((close) =>
-      Option.map(
-        Array.findLast(opens, (open) => open < close),
-        (open) => ({ close, open }),
-      ),
-    ),
-  );
+  let fence: FenceState = outsideFence;
+  let opening = Option.none<number>();
+  // loop: stop at the first closing marker with an opening marker above it.
+  for (const [index, line] of lines.entries()) {
+    if (fence.kind === "outside") {
+      const marker = String.trim(line);
+      if (marker === STACKS_OPEN) opening = Option.some(index);
+      if (marker === STACKS_CLOSE && Option.isSome(opening)) {
+        return Option.some({ open: opening.value, close: index });
+      }
+    }
+    fence = stepFence(fence, line, index, Option.isSome(opening) ? "repairDiagram" : "markdown");
+  }
+  return Option.none();
 };
 
 /**
