@@ -17,6 +17,7 @@ import {
   signInWithProvider,
   type Refused,
 } from "./api.ts";
+import { billingEntered, billingUpdated } from "./billingUpdate.ts";
 import { documentsUpdated, entered } from "./documents.ts";
 import { HostedMessage } from "./message.ts";
 import {
@@ -188,21 +189,27 @@ const opened = (
   const loading = entered(hosted.documents, account, route, isShown);
   // So are the settings screens and the invitation page (`settingsUpdate.ts`).
   const settling = settingsEntered(hosted.settings, account, route, isShown);
+  // And the billing page (`billingUpdate.ts`).
+  const billed = billingEntered(hosted.billing, account, route, isShown);
   return {
     commands: Array.appendAll(
       Array.appendAll(
         Array.appendAll(
-          Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
-          Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+          Array.appendAll(
+            Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
+            Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+          ),
+          loading.commands,
         ),
-        loading.commands,
+        settling.commands,
       ),
-      settling.commands,
+      billed.commands,
     ),
     model: withHosted(
       model,
       UiStruct.evolve(hosted, {
         account: () => account,
+        billing: () => billed.billing,
         documents: () => loading.documents,
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
@@ -330,6 +337,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
     DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
     Settings: ({ message }) => settingsUpdated(model, hosted, message),
+    Billing: ({ message }) => billingUpdated(model, hosted, message),
     Sharing: ({ message }) => sharingUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>

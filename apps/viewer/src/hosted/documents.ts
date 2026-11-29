@@ -280,6 +280,7 @@ export const entered = (
     onSome: (route) =>
       HostedRoute.match(route, {
         Agents: () => unchanged,
+        Billing: () => unchanged,
         Edit: () => unchanged,
         Explore: () => unchanged,
         History: () => unchanged,

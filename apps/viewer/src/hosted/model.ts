@@ -2,6 +2,7 @@ import { Me, Way } from "@cairn/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
+import { BillingModel } from "./billing.ts";
 import { DocumentsModel } from "./directory.ts";
 import { DocLinks } from "./docLinks.ts";
 import { PlanSource } from "./plan.ts";
@@ -84,6 +85,8 @@ export const HostedModel = Schema.Struct({
   account: Account,
   /** The `doc:` links of the PRD the reader shows, resolved, and the PRDs that link to it (`docLinksUpdate.ts`). */
   docLinks: DocLinks,
+  /** The billing page (`billing.ts`). */
+  billing: BillingModel,
   /** The PRD list and the PRD the reader shows (`directory.ts`). */
   documents: DocumentsModel,
   /** What Better Auth reported in the address the page opened at, when a sign-in sent the person back unsigned. */

@@ -8,6 +8,7 @@ import { Account, type HostedModel } from "../model.ts";
 import { HostedRoute } from "../route.ts";
 import { documentListView } from "./documentListView.ts";
 import { agentsScreenView } from "./agentsView.ts";
+import { billingScreenView } from "./billingView.ts";
 import { documentScreenView } from "./documentView.ts";
 import { invitationScreenView, inviteSignInNoteView } from "./invitationView.ts";
 import { membersScreenView } from "./membersView.ts";
@@ -72,6 +73,7 @@ const routeView = (
 ) =>
   HostedRoute.match(route, {
     Agents: ({ params }) => agentsScreenView(h, me, params.workspace, hosted.settings.agents),
+    Billing: ({ params }) => billingScreenView(h, me, params.workspace, hosted.billing),
     Edit: () => placeholderView(h, "edit", "Editor", "The editor is not built yet."),
     Explore: () => exploreView(h),
     History: () => placeholderView(h, "history", "History", "The history is not built yet."),

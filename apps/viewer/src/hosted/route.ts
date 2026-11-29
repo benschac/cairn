@@ -15,6 +15,7 @@ const ofDocument = Struct.assign(inWorkspace, { document: Schema.String });
  */
 export const HostedRoute = Route.union({
   Agents: Route.make("/settings/w/:workspace/agents", { params: inWorkspace }),
+  Billing: Route.make("/settings/w/:workspace/billing", { params: inWorkspace }),
   Edit: Route.make("/w/:workspace/d/:document/edit", { params: ofDocument }),
   Explore: Route.make("/explore"),
   History: Route.make("/w/:workspace/d/:document/history", { params: ofDocument }),
@@ -48,6 +49,7 @@ export const pathOfRoute = (route: HostedRoute): string => HostedRoute.printPath
 export const workspaceOf = (route: HostedRoute): Option.Option<string> =>
   HostedRoute.match(route, {
     Agents: ({ params }) => Option.some(params.workspace),
+    Billing: ({ params }) => Option.some(params.workspace),
     Edit: ({ params }) => Option.some(params.workspace),
     Explore: () => Option.none(),
     History: ({ params }) => Option.some(params.workspace),
@@ -66,6 +68,9 @@ export const membersRoute = (workspace: string): HostedRoute =>
 
 export const agentsRoute = (workspace: string): HostedRoute =>
   HostedRoute.Agents({ params: { workspace } });
+
+export const billingRoute = (workspace: string): HostedRoute =>
+  HostedRoute.Billing({ params: { workspace } });
 
 /** The route of a workspace's PRD list. */
 export const workspaceRoute = (workspace: string): HostedRoute =>

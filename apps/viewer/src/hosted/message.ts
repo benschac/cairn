@@ -3,6 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { Refused } from "./api.ts";
+import { BillingMessage } from "./billing.ts";
 import { DocumentsMessage } from "./directory.ts";
 import { DocLinksMessage } from "./docLinks.ts";
 import { Identity, Provider } from "./model.ts";
@@ -25,6 +26,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   Settings: { message: SettingsMessage },
   /** What happens in a PRD's sharing dialog (`sharing.ts`). */
   Sharing: { message: SharingMessage },
+  /** What happens on the billing page (`billing.ts`). */
+  Billing: { message: BillingMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */

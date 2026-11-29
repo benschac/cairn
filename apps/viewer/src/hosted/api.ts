@@ -20,6 +20,7 @@ import { Effect, Number, Option, Schema, String, Struct, identity } from "effect
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
 import { Backlink, ResolvedLink } from "./docLinks.ts";
+import { CheckoutBody, PAID_PLAN, RedirectReply } from "./billing.ts";
 import { Identity, Provider, type Way } from "./model.ts";
 import {
   AgentsReply,
@@ -581,3 +582,33 @@ export const makePrivate = Effect.fn("makePrivate")(function* (document: string)
   );
   return yield* doneOrRejected(request);
 });
+
+// BILLING (spec.hosted-launch.billing)
+//
+// The routes of the billing section. A refusal keeps its status, so the page can tell a person
+// outside the workspace (`404`) from the rest.
+
+/** `GET /api/workspaces/:id/entitlements` for the billing page: the plan and what it uses, or the refusal with its status. */
+export const fetchStanding = (workspace: string) =>
+  answeredOrRejected(Entitlements)(
+    HttpClientRequest.get(`/api/workspaces/${workspace}/entitlements`),
+  );
+
+/** `POST /api/workspaces/:id/billing/checkout`: the address of a Checkout Session for `seats` seats of the paid plan. */
+export const startCheckout = Effect.fn("startCheckout")(function* (
+  workspace: string,
+  seats: number,
+) {
+  const request = yield* withBody(
+    HttpClientRequest.post(`/api/workspaces/${workspace}/billing/checkout`),
+    CheckoutBody,
+    { plan: PAID_PLAN, seats },
+  );
+  return yield* answeredOrRejected(RedirectReply)(request).pipe(Effect.map(Struct.get("url")));
+});
+
+/** `POST /api/workspaces/:id/billing/portal`: the address of the Customer Portal, for payment methods, seats, invoices and cancellation. */
+export const openPortal = (workspace: string) =>
+  answeredOrRejected(RedirectReply)(
+    HttpClientRequest.post(`/api/workspaces/${workspace}/billing/portal`),
+  ).pipe(Effect.map(Struct.get("url")));
