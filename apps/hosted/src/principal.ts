@@ -1,4 +1,4 @@
-import { AgentId, AgentRow, Principal, Unauthenticated } from "@cairn/contract/hosted";
+import { AgentId, AgentRow, Principal, Unauthenticated } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import {
   Array,
@@ -85,7 +85,7 @@ export class Principals extends Context.Service<
       HttpServerRequest.HttpServerRequest
     >;
   }
->()("@cairn/hosted/Principals") {
+>()("@prddd/hosted/Principals") {
   static readonly layer = Layer.effect(
     Principals,
     Effect.gen(function* () {

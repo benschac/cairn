@@ -1,5 +1,5 @@
-import { ManifestTask, TaskEvents } from "@cairn/contract";
-import type { TaskStatus } from "@cairn/contract";
+import { ManifestTask, TaskEvents } from "@prddd/contract";
+import type { TaskStatus } from "@prddd/contract";
 import { setupEffect } from "@xstate/effect";
 import { Schema } from "effect";
 import type { SnapshotFrom } from "xstate";

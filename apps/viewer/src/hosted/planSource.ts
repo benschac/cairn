@@ -1,4 +1,4 @@
-import type { DocumentView } from "@cairn/contract/hosted";
+import type { DocumentView } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Option, Record, Result, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";

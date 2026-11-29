@@ -55,7 +55,7 @@ const uniqueTurnIds = Schema.makeFilter<{ readonly turns: ReadonlyArray<Turn> }>
 });
 
 /**
- * A session as Cairn reads it: what `GET /api/sessions/:id` sends and the
+ * A session as prddd reads it: what `GET /api/sessions/:id` sends and the
  * session pane draws. Turn ids are unique; a duplicate is refused.
  */
 export const Session = Schema.Struct({

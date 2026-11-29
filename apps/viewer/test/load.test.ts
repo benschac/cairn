@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { TaskStatus, type Trace } from "@cairn/contract";
+import { TaskStatus, type Trace } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { vi } from "vitest";
 import {
@@ -116,7 +116,7 @@ it.effect("a failed first load shows the alert only", () =>
 
 // POLLING
 
-/** What a scripted `cairn serve` answers: a status, an ETag and a body, or a dropped connection. */
+/** What a scripted `prd serve` answers: a status, an ETag and a body, or a dropped connection. */
 type Answer =
   | { readonly status: number; readonly etag?: string; readonly body: unknown }
   | "offline";

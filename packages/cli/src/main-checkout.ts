@@ -9,7 +9,7 @@ export class NotARepository extends Schema.TaggedError<
   reason: Schema.String,
 }) {
   override get message() {
-    return `Cairn needs a git repository with a main checkout: ${this.reason}`;
+    return `prddd needs a git repository with a main checkout: ${this.reason}`;
   }
 }
 
@@ -17,7 +17,7 @@ export class NotARepository extends Schema.TaggedError<
 export class MainCheckout extends Context.Service<
   MainCheckout,
   { readonly root: Effect.Effect<string, NotARepository> }
->()("@cairn/cli/MainCheckout") {
+>()("@prddd/cli/MainCheckout") {
   /** A main checkout at a fixed directory, for tests. */
   static readonly fixed = (root: string) =>
     Layer.succeed(MainCheckout, MainCheckout.of({ root: Effect.succeed(root) }));

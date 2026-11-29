@@ -1,5 +1,5 @@
 import { expect as assert, it } from "@effect/vitest";
-import type { Trace } from "@cairn/contract";
+import type { Trace } from "@prddd/contract";
 import { Array, Effect, Option, Result, Schema, Stream } from "effect";
 import { vi } from "vitest";
 
@@ -44,11 +44,11 @@ it("the production mode, Vite's default, and the development mode name no source
   assert(sourceOfMode("")).toEqual(Option.none());
 });
 
-it.effect.prop("only cairn serve is polled", [Source], ([source]) =>
+it.effect.prop("only prd serve is polled", [Source], ([source]) =>
   Effect.sync(() => assert(loadsOnce(source)).toBe(source.kind !== "local")),
 );
 
-it("a test runs as cairn serve serves the viewer, and a stubbed source changes it", () => {
+it("a test runs as prd serve serves the viewer, and a stubbed source changes it", () => {
   assert(currentSource()).toEqual({ kind: "local" });
   assert(isDemoBuild()).toBe(false);
   vi.stubGlobal("__CAIRN_SOURCE__", "demo");

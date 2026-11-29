@@ -1,5 +1,5 @@
-import { PrdSectionId, SectionId, SpecSectionId, TaskStatus } from "@cairn/contract";
-import type { Section } from "@cairn/contract";
+import { PrdSectionId, SectionId, SpecSectionId, TaskStatus } from "@prddd/contract";
+import type { Section } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, pipe } from "effect";
 

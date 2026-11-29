@@ -1,4 +1,4 @@
-import { Manifest } from "@cairn/contract";
+import { Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Order, Result, Schema, String } from "effect";
 
@@ -191,7 +191,7 @@ it.prop(
         identified ? Result.failVoid : Result.succeed(lineOf(index)),
       ),
     );
-    expect(Array.every(findings, (finding) => String.includes("cairn ids")(finding.message))).toBe(
+    expect(Array.every(findings, (finding) => String.includes("prd ids")(finding.message))).toBe(
       true,
     );
   },

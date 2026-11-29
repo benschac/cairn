@@ -1,4 +1,4 @@
-import { CurrentUser, HostedApi } from "@cairn/contract/hosted";
+import { CurrentUser, HostedApi } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { Array, Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";

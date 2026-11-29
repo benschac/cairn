@@ -9,8 +9,8 @@ import {
   TaskId,
   TaskStatus,
   TestId,
-} from "@cairn/contract";
-import type { Relation, RelationKind, TraceSection } from "@cairn/contract";
+} from "@prddd/contract";
+import type { Relation, RelationKind, TraceSection } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Schema, String, Struct, pipe } from "effect";
 

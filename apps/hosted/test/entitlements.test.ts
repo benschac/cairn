@@ -11,7 +11,7 @@ import {
   newId,
   randomId,
   type WorkspaceId,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { expect, layer } from "@effect/vitest";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";

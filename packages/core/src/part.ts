@@ -1,5 +1,5 @@
-import { PrdSectionId, SpecSectionId, StatementId } from "@cairn/contract";
-import type { Section, SectionId } from "@cairn/contract";
+import { PrdSectionId, SpecSectionId, StatementId } from "@prddd/contract";
+import type { Section, SectionId } from "@prddd/contract";
 import {
   Array,
   HashSet,
@@ -15,7 +15,7 @@ import {
 
 import type { Item } from "./items.ts";
 
-/** The part of the PRD that `cairn plan <id>...` plans (see `spec.planning.planning-a-part`). */
+/** The part of the PRD that `prd plan <id>...` plans (see `spec.planning.planning-a-part`). */
 export interface Part {
   /** The named IDs plus every heading and list item under them. */
   readonly ids: HashSet.HashSet<PrdSectionId>;
@@ -23,10 +23,10 @@ export interface Part {
   readonly named: ReadonlyArray<PrdSectionId>;
 }
 
-/** Why an ID given to `cairn plan` names no part of the PRD. */
+/** Why an ID given to `prd plan` names no part of the PRD. */
 export type UnknownPartReason = "no-such-id" | "spec-id" | "statement-id";
 
-/** The IDs given to `cairn plan` that no PRD heading or list item has, in the order given. */
+/** The IDs given to `prd plan` that no PRD heading or list item has, in the order given. */
 export interface UnknownPartIds {
   readonly unknown: ReadonlyArray<{ readonly id: string; readonly reason: UnknownPartReason }>;
 }
@@ -167,7 +167,7 @@ export const partOf = (
   });
 };
 
-/** The line `cairn plan` prints for an ID it refuses, one per ID. */
+/** The line `prd plan` prints for an ID it refuses, one per ID. */
 export const refusalOf = ({ id, reason }: UnknownPartIds["unknown"][number]): string =>
   Match.value(reason).pipe(
     Match.when(
@@ -176,7 +176,7 @@ export const refusalOf = ({ id, reason }: UnknownPartIds["unknown"][number]): st
     ),
     Match.when(
       "spec-id",
-      () => `${id} is a spec section. cairn plan <id> takes PRD headings and list items.`,
+      () => `${id} is a spec section. prd plan <id> takes PRD headings and list items.`,
     ),
     Match.when(
       "statement-id",

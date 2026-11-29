@@ -1,8 +1,8 @@
-# Cairn — Vision
+# prddd — Vision
 
 ## What it is
 
-Cairn is a shared workspace for building from PRDs. People write and discuss
+prddd is a shared workspace for building from PRDs. People write and discuss
 intent, turn it into a spec and a stack of branches for agents to build, and
 share progress. Each PRD section traces to its commits and the agent session
 that wrote them. A PRD is useful before it has code or a generated plan.
@@ -11,7 +11,7 @@ that wrote them. A PRD is useful before it has code or a generated plan.
 
 Product managers, engineers and their collaborators, starting with engineers
 running agent-heavy, stacked-diff workflows. RinkSide is the dogfood project.
-The product launches as prdddd: hosted signup is the primary experience, with
+Hosted signup is the primary experience, with
 the source public and self-hosting available for people who want to operate it.
 
 ## What has to work first
@@ -22,13 +22,13 @@ keeps it private. Launch includes whole-document permissions, comments,
 PRD-to-PRD links, basic revision history and restore, and paid workspace plans
 with clear seat and document limits.
 
-`cairn plan` remains the implementation path: one command turns a PRD into a
+`prd plan` remains the implementation path: one command turns a PRD into a
 spec and a stack I'd approve, with every task linked to a PRD section and the
 risky ones gated. The PRD's Hosted launch section defines the release gates.
 
 ## Presence, from the first step
 
-Cairn is multiplayer. A participant can be a human or an agent. Launch includes
+prddd is multiplayer. A participant can be a human or an agent. Launch includes
 presence, durable discussion and live agent progress. Basic document saves
 detect conflicts and preserve drafts. Simultaneous text editing and automatic
 offline merging can follow without blocking useful collaboration.
@@ -52,7 +52,7 @@ offline merging can follow without blocking useful collaboration.
 - Someone else runs it on their own repo.
 - Someone signs up without a checkout, shares their own PRD and gets feedback.
 - A guest can read one invited PRD without seeing other private workspace data.
-- I build a Cairn feature with Cairn: its own PRD, spec and stack go through `cairn plan`.
+- I build a prddd feature with prddd: its own PRD, spec and stack go through `prd plan`.
 
 ## Stack and deploy
 

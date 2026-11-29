@@ -5,7 +5,7 @@ import {
   type Trace,
   type TraceSection,
   type TraceTask,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Predicate, Schema, String } from "effect";

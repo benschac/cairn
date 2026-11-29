@@ -1,4 +1,4 @@
-import type { Trace, TraceCommit, TraceTask } from "@cairn/contract";
+import type { Trace, TraceCommit, TraceTask } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Match, Option } from "effect";

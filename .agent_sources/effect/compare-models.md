@@ -133,7 +133,7 @@ free text to parse, and it is a layer too, swappable like the models it judges.
   scripted judge picked. Count calls to show that a failed candidate does not
   stop the others.
 
-## Where Cairn uses it, or should
+## Where prddd uses it, or should
 
 Checked against `main` at `56fd882` on 2026-11-26. `pnpm tasks <id>` shows a
 task's current state.
@@ -146,7 +146,7 @@ task's current state.
 | `packages/cli/src/planner.ts:629` (`Planner.layerWith`) | Yields `LanguageModel` when the layer is built and re-provides it on every call. | The lookup is hoisted, so one `Planner` is one model. To compare planners, provide one `Planner` layer per candidate. |
 | `packages/cli/src/judge.ts:286` (`Judge.layerWith`) | The same for `DecisionModel`. | One `Judge` is one decision provider. |
 | `packages/core/src/judging/questions.ts` (`taskQuestions`) | `Decision.classify` whose criteria are the model names in `judge.models`. | Step 3: the judge picks a label that is a model name. Here it routes a task to a model, rather than picking a winning answer. |
-| `packages/cli/src/commands/plan.ts` (`dryRun`, t114) | `cairn plan --dry-run --source --provider --model` plans in memory with one planner and prints a totals line. | Comparing planners (`prd.planning.comparing`) is two runs by hand and a person reading two lines. |
+| `packages/cli/src/commands/plan.ts` (`dryRun`, t114) | `prd plan --dry-run --source --provider --model` plans in memory with one planner and prints a totals line. | Comparing planners (`prd.planning.comparing`) is two runs by hand and a person reading two lines. |
 
 ### Gap in written code
 
@@ -166,13 +166,13 @@ task's current state.
 | Task | Spec section | What the pattern gives it |
 | --- | --- | --- |
 | t146 Add the OpenAI Decisions layer | `spec.judging.openai-decisions` | A second `DecisionModel` layer built with `DecisionModel.make`. `Judge.layerWith` takes it unchanged: the judge's provider is the layer provided. |
-| t147 Compare decision providers within a budget | `spec.judging.comparing-decision-providers` | `cairn judge --compare` is this pattern with decision models: the same `requestsOf` requests to `{ typesafe, openai }` through `Effect.all` with `mode: "result"`, one row per answer, disagreement computed from the typed labels. Run the requests one at a time under the budget check, not unbounded. |
+| t147 Compare decision providers within a budget | `spec.judging.comparing-decision-providers` | `prd judge --compare` is this pattern with decision models: the same `requestsOf` requests to `{ typesafe, openai }` through `Effect.all` with `mode: "result"`, one row per answer, disagreement computed from the typed labels. Run the requests one at a time under the budget check, not unbounded. |
 | t143, t145 Model catalog and routing | `spec.judging.model-catalog` | The catalog grows past Anthropic models. `taskQuestions` is already the classify step; the catalog only changes its criteria. |
 | t150 Rank models from history | `spec.judging.routing-from-history` | Shadow mode keeps the judge's choice beside the history's. Not model fan-out: the ranking is arithmetic over recorded attempts. |
 
 ### Beyond the PRD, would need a PRD change first
 
-- **`cairn plan --dry-run --compare a,b`.** Plan the same PRD with several
+- **`prd plan --dry-run --compare a,b`.** Plan the same PRD with several
   planners at once and print one totals line each, instead of one run per
   planner. With a judge set, `stackQuestions` and `sectionQuestions` could
   score each candidate plan. `prd.planning.comparing` asks only for two runs

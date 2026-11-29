@@ -7,8 +7,8 @@ import {
   Manifest,
   SpecIndex,
   SpecIndexJson,
-} from "@cairn/contract";
-import type { Config, Judgments } from "@cairn/contract";
+} from "@prddd/contract";
+import type { Config, Judgments } from "@prddd/contract";
 import {
   Array,
   Effect,
@@ -25,7 +25,7 @@ import { MainCheckout, type NotARepository } from "./main-checkout.ts";
 
 export const CAIRN_DIRECTORY = ".cairn";
 
-/** A file Cairn needs is not in `.cairn/`, as opposed to being there and malformed. */
+/** A file prddd needs is not in `.cairn/`, as opposed to being there and malformed. */
 export class MissingFile extends Schema.TaggedError<
   MissingFile,
   { readonly brand: unique symbol }
@@ -177,13 +177,13 @@ export const loadConfig: Loaded<Config> = optional("config.json", decodeDocument
   Effect.map(Option.getOrElse(() => defaultConfig)),
 );
 
-/** `.cairn/spec.json`, the spec index. Absent is none: it is derived and `cairn plan` writes it. */
+/** `.cairn/spec.json`, the spec index. Absent is none: it is derived and `prd plan` writes it. */
 export const loadSpecIndex: Loaded<Option.Option<SpecIndex>> = optional(
   "spec.json",
   decodeDocument(SpecIndexJson),
 );
 
-/** `.cairn/judgments.json`. Absent is none: it is derived and `cairn plan` writes it. */
+/** `.cairn/judgments.json`. Absent is none: it is derived and `prd plan` writes it. */
 export const loadJudgments: Loaded<Option.Option<Judgments>> = optional(
   "judgments.json",
   decodeDocument(JudgmentsJson),

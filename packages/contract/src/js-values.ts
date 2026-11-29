@@ -7,7 +7,7 @@ import { type Trailers, formatTrailers } from "./trailers.ts";
 
 export { formatTrailers };
 
-/** Thrown by the functions of `@cairn/contract/js`: `path` is the field that was refused, empty for the whole input. */
+/** Thrown by the functions of `@prddd/contract/js`: `path` is the field that was refused, empty for the whole input. */
 export class CairnContractError extends Schema.TaggedError<
   CairnContractError,
   { readonly brand: unique symbol }

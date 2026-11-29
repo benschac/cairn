@@ -1,4 +1,4 @@
-import { SessionId, Sha, Trace, TraceDocument, type TraceTask } from "@cairn/contract";
+import { SessionId, Sha, Trace, TraceDocument, type TraceTask } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Effect, Schema, String, Struct } from "effect";
 

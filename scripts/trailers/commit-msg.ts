@@ -6,7 +6,7 @@
 // it never lands. On a branch that is not a task's `branch` in .cairn/manifest.json, or with no branch checked out,
 // as in a rebase, the message passes. Cairn-Session is not required.
 
-import { Manifest } from "@cairn/contract";
+import { Manifest } from "@prddd/contract";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {

@@ -75,5 +75,5 @@ and `reportedDuring(request)` returns what was reported while a request ran. To 
 
 The same shape works where a failure becomes something other than a response. An error that carries its own
 code and hint, read through one small protocol, replaces a central function that maps every error and turns
-a forgotten one into `internal`. Cairn's operations (`OperationError` for the CLI and MCP adapters) and the
+a forgotten one into `internal`. prddd's operations (`OperationError` for the CLI and MCP adapters) and the
 hosted API's `HostedError` are planned this way; see `prd.refactors.errors-that-render-themselves`.

@@ -1,4 +1,4 @@
-import { Event, PrdSectionId, SectionId, TaskId, Trace, type SectionStatus } from "@cairn/contract";
+import { Event, PrdSectionId, SectionId, TaskId, Trace, type SectionStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, HashSet, Option, Schema, Struct } from "effect";
 

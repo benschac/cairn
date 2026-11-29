@@ -6,8 +6,8 @@ import {
   PrdSectionId,
   SpecSectionId,
   TaskId,
-} from "@cairn/contract";
-import type { JudgmentTarget } from "@cairn/contract";
+} from "@prddd/contract";
+import type { JudgmentTarget } from "@prddd/contract";
 import {
   FileJudgingInput,
   PrdSectionJudgingInput,
@@ -16,8 +16,8 @@ import {
   TaskJudgingInput,
   verdictOf,
   yesNoOf,
-} from "@cairn/core";
-import type { JudgingInputs } from "@cairn/core";
+} from "@prddd/core";
+import type { JudgingInputs } from "@prddd/core";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
@@ -58,7 +58,7 @@ class Calls extends Context.Service<
     /** The most requests that were in flight at once. */
     readonly most: Effect.Effect<number>;
   }
->()("@cairn/cli/test/judge/Calls") {}
+>()("@prddd/cli/test/judge/Calls") {}
 
 interface Script {
   /** What the first calls fail with, in order; later calls answer. */
@@ -160,7 +160,7 @@ const seenOf = Calls.use((calls) => calls.seen);
 const seenCount = Effect.map(seenOf, Array.length);
 const mostOf = Calls.use((calls) => calls.most);
 
-/** Generated inputs, with each section and task ID and each file path once, as `cairn plan` gives them. */
+/** Generated inputs, with each section and task ID and each file path once, as `prd plan` gives them. */
 const Inputs = Schema.Struct({
   files: Schema.Array(Schema.Struct({ input: FileJudgingInput, path: Schema.String })).check(
     Schema.isMaxLength(2),

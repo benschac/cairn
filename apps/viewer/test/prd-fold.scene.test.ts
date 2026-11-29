@@ -2,7 +2,7 @@ import { UiStruct } from "@effect/ui";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect } from "effect";
 
-import { SectionId } from "@cairn/contract";
+import { SectionId } from "@prddd/contract";
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";

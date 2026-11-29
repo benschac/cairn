@@ -1,4 +1,4 @@
-import { type Participant, ParticipantId, PrdSectionId } from "@cairn/contract";
+import { type Participant, ParticipantId, PrdSectionId } from "@prddd/contract";
 import { Array, Match, Option, Schema } from "effect";
 
 /** How the room names a participant: their name, and "(agent)" after an agent's. */

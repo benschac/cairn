@@ -7,8 +7,8 @@ import {
   Step,
   type Link,
   type TraceTask,
-} from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+} from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String, pipe } from "effect";
 
@@ -456,7 +456,7 @@ it("an address that is not a link opens the reader under its notice, and writes 
   expect(started.screen).toEqual(Screen.Reader());
   expect(started.navigation).toEqual(LinkNavigation.Idle());
   expect(started.maybeLinkNotice).toEqual(
-    Option.some("This address is not a Cairn link: step 1 (file): must follow a diff or a commit."),
+    Option.some("This address is not a prddd link: step 1 (file): must follow a diff or a commit."),
   );
   expect(writtenBy(app(started, firstTrace))).toEqual(NOTHING_WRITTEN);
   // Back to such an address says the same and clears what was open.

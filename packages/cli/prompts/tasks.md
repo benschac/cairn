@@ -1,4 +1,4 @@
-You are breaking a technical spec into tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Cairn, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
+You are breaking a technical spec into tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
 
 ## What a task is
 
@@ -45,7 +45,7 @@ These tasks are already in the plan and cannot change. A new task may depend on 
 
 ## What you do not decide
 
-You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. Cairn derives all of these from the fields above, with code that is tested. The order of the `drafts` array carries no meaning, although listing the tasks in the order you would build them is a good habit. Do not put IDs, branch names or gate information into any field.
+You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. prddd derives all of these from the fields above, with code that is tested. The order of the `drafts` array carries no meaning, although listing the tasks in the order you would build them is a good habit. Do not put IDs, branch names or gate information into any field.
 
 ## The reply
 

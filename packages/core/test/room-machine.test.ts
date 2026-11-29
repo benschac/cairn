@@ -1,4 +1,4 @@
-import { Participant, PrdSectionId } from "@cairn/contract";
+import { Participant, PrdSectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, Struct } from "effect";
 import { initialTransition, transition } from "xstate";

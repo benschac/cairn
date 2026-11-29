@@ -9,7 +9,7 @@ import {
   type TaskId,
   type Trace,
   type TraceTask,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Boolean, Effect, Option, Record, Result, Schema, String } from "effect";
 
@@ -721,7 +721,7 @@ const NO_BUTTONS = 0;
 
 /**
  * The next Model and Commands for a Message. The hosted build has its own screens and answers its
- * own Messages (`hosted/update.ts`); the demo and `cairn serve` have the reader.
+ * own Messages (`hosted/update.ts`); the demo and `prd serve` have the reader.
  */
 export const update = (model: Model, message: Message): Return =>
   Option.match(model.maybeHosted, {

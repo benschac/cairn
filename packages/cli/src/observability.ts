@@ -15,7 +15,7 @@ import { FetchHttpClient } from "effect/http";
 import type { HttpClient } from "effect/http";
 import { OtlpExporter, OtlpSerialization, OtlpTracer } from "effect/observability";
 
-/** The version `cairn` reports: its own, and the service version of the spans it exports. */
+/** The version `prd` reports: its own, and the service version of the spans it exports. */
 export const CLI_VERSION = "0.0.0";
 
 /**
@@ -55,7 +55,7 @@ export const tracerOptions = (endpoint: string, headers: string) => ({
   headers: headersOf(headers),
   resource: { serviceName: "cairn", serviceVersion: CLI_VERSION },
   // The exit of a command waits for the last spans for this long, and no longer: an endpoint that is
-  // not answering must not keep `cairn` from ending.
+  // not answering must not keep `prd` from ending.
   shutdownTimeout: Duration.seconds(2),
   url: tracesUrl(endpoint),
 });

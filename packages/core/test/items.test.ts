@@ -1,4 +1,4 @@
-import { SECTION_ID } from "@cairn/contract";
+import { SECTION_ID } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Schema, String, pipe } from "effect";
 
@@ -6,7 +6,7 @@ import { assignItemIds, itemsOf, sectionIdsOf, sectionsOf } from "../src/index.t
 
 const Words = Schema.Literals([
   "Save the current filters",
-  "`cairn lint` checks every task",
+  "`prd lint` checks every task",
   "[Section IDs](#prd.section-ids) rules",
   "!!!",
   "**Bold** and _plain_ words",
@@ -188,18 +188,18 @@ it("two items with the same first words under one heading get -2 and -3", () => 
       doc(
         "## CLI {#prd.cli}",
         "",
-        "- `cairn lint` checks a task {#}",
-        "- `cairn lint` warns about a statement {#}",
-        "- Cairn lint again {#}",
+        "- `prd lint` checks a task {#}",
+        "- `prd lint` warns about a statement {#}",
+        "- PRD lint again {#}",
         "- Other {#}",
         "- !!! {#}",
       ),
     ),
   ).toEqual({
     added: [
-      "prd.cli.cairn-lint",
-      "prd.cli.cairn-lint-2",
-      "prd.cli.cairn-lint-3",
+      "prd.cli.prd-lint",
+      "prd.cli.prd-lint-2",
+      "prd.cli.prd-lint-3",
       "prd.cli.other",
       "prd.cli.item",
     ],
@@ -207,9 +207,9 @@ it("two items with the same first words under one heading get -2 and -3", () => 
     markdown: doc(
       "## CLI {#prd.cli}",
       "",
-      "- `cairn lint` checks a task {#prd.cli.cairn-lint}",
-      "- `cairn lint` warns about a statement {#prd.cli.cairn-lint-2}",
-      "- Cairn lint again {#prd.cli.cairn-lint-3}",
+      "- `prd lint` checks a task {#prd.cli.prd-lint}",
+      "- `prd lint` warns about a statement {#prd.cli.prd-lint-2}",
+      "- PRD lint again {#prd.cli.prd-lint-3}",
       "- Other {#prd.cli.other}",
       "- !!! {#prd.cli.item}",
     ),

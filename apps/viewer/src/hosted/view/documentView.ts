@@ -1,4 +1,4 @@
-import { atLeast, type DocumentView } from "@cairn/contract/hosted";
+import { atLeast, type DocumentView } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Option, Predicate } from "effect";
 

@@ -1,5 +1,5 @@
 {
-  "name": "@cairn/core",
+  "name": "@prddd/core",
   "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
@@ -15,7 +15,7 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
-    "@cairn/contract": "workspace:*",
+    "@prddd/contract": "workspace:*",
     "@xstate/effect": "catalog:",
     "effect": "catalog:",
     "mdast-util-from-markdown": "2.1.0",

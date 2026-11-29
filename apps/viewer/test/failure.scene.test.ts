@@ -1,4 +1,4 @@
-import { ParticipantId } from "@cairn/contract";
+import { ParticipantId } from "@prddd/contract";
 import { it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 

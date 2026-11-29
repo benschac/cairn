@@ -1,5 +1,5 @@
-import { Event, Manifest, Sha, TaskStatus } from "@cairn/contract";
-import type { Actor, TraceWarningKind } from "@cairn/contract";
+import { Event, Manifest, Sha, TaskStatus } from "@prddd/contract";
+import type { Actor, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Predicate, Record, Schema, String, Struct, pipe } from "effect";
 

@@ -11,7 +11,7 @@ export type Answer = (
 
 /** The requests a recording `HttpClient` was sent, in order. */
 export class Wire extends Recorder<Wire, HttpClientRequest.HttpClientRequest>()(
-  "@cairn/cli/test/Wire",
+  "@prddd/cli/test/Wire",
 ) {
   /** An `HttpClient` that never touches the network: it records each request and answers it with `answer`. */
   static readonly client = (answer: Answer): Layer.Layer<HttpClient.HttpClient | Wire> =>

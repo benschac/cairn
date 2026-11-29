@@ -1,4 +1,4 @@
-import { PrdSectionId, TaskId } from "@cairn/contract";
+import { PrdSectionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Hash, Number, Option, Record, Schema, String, pipe } from "effect";
 

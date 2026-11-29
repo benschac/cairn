@@ -1,4 +1,4 @@
-import { Config as CairnConfig } from "@cairn/contract";
+import { Config as CairnConfig } from "@prddd/contract";
 import {
   Array,
   Effect,

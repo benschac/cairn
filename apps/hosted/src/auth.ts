@@ -1,5 +1,5 @@
 import { BetterAuth, Database } from "@alchemy.run/better-auth";
-import { Slug } from "@cairn/contract";
+import { Slug } from "@prddd/contract";
 import {
   Authentication,
   CurrentUser,
@@ -11,7 +11,7 @@ import {
   newId,
   randomId,
   type Workspace,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { RuntimeContext } from "alchemy/RuntimeContext";
 import { APIError } from "better-auth/api";
@@ -91,7 +91,7 @@ const oauthApp = (
     : Effect.succeed({ clientId, clientSecret, enabled: false });
 
 export class AccountSettings extends Context.Service<AccountSettings, AccountSettingsShape>()(
-  "@cairn/hosted/AccountSettings",
+  "@prddd/hosted/AccountSettings",
 ) {
   /** Decodes the settings from the Worker's bindings. */
   static readonly layer = Layer.effect(
@@ -166,7 +166,7 @@ const organizationSlug = (owner: UserId, kind: Workspace["kind"], id: string) =>
 
 /**
  * A new workspace with `owner` as its owner, in one D1 batch: Better Auth's organization and
- * membership, the `workspaces` row with Cairn's ID and kind, and the `usage` row.
+ * membership, the `workspaces` row with prddd's ID and kind, and the `usage` row.
  */
 export const createWorkspace = Effect.fn("createWorkspace")(function* (input: {
   readonly owner: UserId;
@@ -240,9 +240,9 @@ const isPersonal = Effect.fn("isPersonal")(function* (organizationId: string) {
 
 /** The email that carries a sign-in link. */
 export const signInMail = (to: string, url: string): Mail => ({
-  html: `<p><a href="${String.replaceAll("&", "&amp;")(url)}">Sign in to Cairn</a></p><p>The link works once and expires in five minutes. If you did not ask for it, ignore this email.</p>`,
-  subject: "Sign in to Cairn",
-  text: `Sign in to Cairn:\n\n${url}\n\nThe link works once and expires in five minutes. If you did not ask for it, ignore this email.\n`,
+  html: `<p><a href="${String.replaceAll("&", "&amp;")(url)}">Sign in to prddd</a></p><p>The link works once and expires in five minutes. If you did not ask for it, ignore this email.</p>`,
+  subject: "Sign in to prddd",
+  text: `Sign in to prddd:\n\n${url}\n\nThe link works once and expires in five minutes. If you did not ask for it, ignore this email.\n`,
   to,
 });
 
@@ -251,10 +251,10 @@ const SIGN_IN_PATHS = ["/sign-in/magic-link", "/magic-link/verify"];
 /**
  * The organization plugin's routes that would change a workspace without its `workspaces` and
  * `usage` rows: a rename, a deletion, and a role change, which also takes a list of roles where
- * Cairn's `Role` is one. They stay off until a route keeps the rows in step.
+ * prddd's `Role` is one. They stay off until a route keeps the rows in step.
  *
- * Membership is off too until Cairn's own member and invitation routes (see
- * spec.hosted-launch.members-and-invitations) do it with Cairn's rows: removing or leaving keeps the
+ * Membership is off too until prddd's own member and invitation routes (see
+ * spec.hosted-launch.members-and-invitations) do it with prddd's rows: removing or leaving keeps the
  * person's document grants, and an invitation can carry several roles, which `Role` cannot hold.
  */
 const UNGUARDED_ORGANIZATION_PATHS = [
@@ -291,7 +291,7 @@ export interface AuthCallbacks {
 /**
  * Better Auth's options for these settings, apart from the database: GitHub, Google and a magic link
  * that works once for five minutes; linking only on a provider-confirmed email; workspaces on the
- * organization plugin; and device authorization for `cairn connect`.
+ * organization plugin; and device authorization for `prd connect`.
  */
 export const authOptions = (settings: AccountSettingsShape, callbacks: AuthCallbacks) => ({
   basePath: "/api/auth",
@@ -330,7 +330,7 @@ export const authOptions = (settings: AccountSettingsShape, callbacks: AuthCallb
         beforeCreateInvitation: ({ organization: org }) => callbacks.checkInvitation(org.id),
       },
     }),
-    // `cairn connect` signs in once through the browser (see spec.hosted-launch.cairn-connect), and
+    // `prd connect` signs in once through the browser (see spec.hosted-launch.cairn-connect), and
     // sends the session token it is given as a bearer token.
     deviceAuthorization({ verificationUri: "/device", expiresIn: "10m", interval: "5s" }),
     bearer(),
@@ -405,7 +405,7 @@ export class Auth extends Context.Service<
       HttpServerRequest.HttpServerRequest
     >;
   }
->()("@cairn/hosted/Auth") {
+>()("@prddd/hosted/Auth") {
   static readonly layer = Layer.effect(
     Auth,
     Effect.gen(function* () {

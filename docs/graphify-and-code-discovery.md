@@ -1,30 +1,30 @@
 # Graphify and code discovery
 
 Findings from an assessment on 2026-11-29 of whether [Graphify](https://github.com/Graphify-Labs/graphify)
-would help agents find their way around a codebase, and what Cairn should build on it. This file
+would help agents find their way around a codebase, and what prddd should build on it. This file
 records what was read, what was measured, what is predicted and not yet observed, and what to try
 next, so the next session does not have to find it again.
 
 Graphify was **not run**. Everything said about its behaviour comes from reading its source on the
-`v8` branch that day. The Cairn numbers were measured on `main` at `25dafd4`, once each.
+`v8` branch that day. The prddd numbers were measured on `main` at `25dafd4`, once each.
 
 ## The goal
 
 An agent starts from a feature request, a symptom, an error message, a file or a symbol, and finds
 the requirement, the code that owns the behaviour and the test. A later agent reuses that discovery.
-This should work for agents building Cairn and for a team that brings an existing repository.
+This should work for agents building prddd and for a team that brings an existing repository.
 
-Cairn already records typed relations between PRD sections, spec sections, tasks and declared tests
+prddd already records typed relations between PRD sections, spec sections, tasks and declared tests
 (`packages/core/src/relation-index.ts`), and the viewer searches their text. The gap is the step
 from those records to the code in the current checkout.
 
 ## Where it stands
 
-- **Do not build a Graphify integration yet.** Cairn's commit trailers already answer the test case
+- **Do not build a Graphify integration yet.** prddd's commit trailers already answer the test case
   below in both directions, and Graphify's source says it misses the two hops that case turns on.
 - **The manifest's file lists are the weak side of any join.** About half of what task commits
   touched is not in the task's `files`.
-- **A trial is still worth an hour.** Graphify's symbol edges may help on a repository with no Cairn
+- **A trial is still worth an hour.** Graphify's symbol edges may help on a repository with no prddd
   history, which is a new customer's first day. Nothing here measures that.
 
 ## The test case
@@ -42,7 +42,7 @@ A good answer gives the rule to edit, the hook that calls it, the requirement be
 that would catch a regression, and says which hops are declared, which are visible in source and
 which are inferred.
 
-## What Cairn already knows
+## What prddd already knows
 
 The commit that added `check.ts`, `1b0df88`, carries `Cairn-Task: t117` and
 `Cairn-Section: spec.status.trailer-check`. Git therefore maps the rule file to its task, its spec
@@ -116,7 +116,7 @@ distinctive and everything is TypeScript. The graph earns more where names are c
 | "which trailers a commit requires" to `refusal` | Agent's work | `graphify query` matches by case-folded substring and IDF over node labels. Its skill has the model pick tokens from the graph's vocabulary first.      |
 
 One thing to check first in a trial: a call inside `Effect.gen(function* () { ... })` may be
-attributed to the anonymous generator instead of the named handler. Most of Cairn's calls are
+attributed to the anonymous generator instead of the named handler. Most of prddd's calls are
 written that way. The step from a `Context.Service` to the Layer that implements it is not a call
 at all, so no call graph will show it.
 
@@ -146,7 +146,7 @@ A short discovery skill, with nothing installed:
 
 ## What is worth building
 
-- **`cairn context`**, read-only, over the relation index plus an index from file to task to section
+- **`prd context`**, read-only, over the relation index plus an index from file to task to section
   derived from commit trailers. It returns a reading list and says for each hop whether it is
   declared in the plan, recorded in a commit or seen in source.
 - **A lint** for a task whose commits touched code its `files` does not list. Writing the discovery
@@ -155,7 +155,7 @@ A short discovery skill, with nothing installed:
   is a port; the adapter that reads `graph.json` lives outside. Its links are labelled as inferred
   and never shown as declared.
 
-## Joining Cairn's records to a code graph
+## Joining prddd's records to a code graph
 
 The repository-relative path is the right key. The checkout revision is the wrong test of
 freshness.
@@ -184,7 +184,7 @@ If it passes, compare fresh agents on the same questions and checkout:
 - **A fixed answer key,** written before any run: owner, entry point, test and requirement for each
   question. Two or three runs per arm.
 - **Questions:** the trailer case in both directions; a request in user vocabulary that differs
-  from the symbol names; a repository with no Cairn history; a follow-up after the owning symbol
+  from the symbol names; a repository with no prddd history; a follow-up after the owning symbol
   moved.
 - **Measures:** correct and complete answers, wrong or unsupported links, tool calls, tokens,
   wall-clock time, and the cost of building and refreshing the graph.

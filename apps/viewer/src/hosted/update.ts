@@ -1,4 +1,4 @@
-import type { Me } from "@cairn/contract/hosted";
+import type { Me } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Match, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";

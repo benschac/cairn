@@ -1,6 +1,6 @@
-import { TaskId, TaskStatus } from "@cairn/contract";
-import type { RelationIndex } from "@cairn/core/relation-index";
-import { Stack, StackTask, TaskIdOrder, stacksOf } from "@cairn/core/stacks";
+import { TaskId, TaskStatus } from "@prddd/contract";
+import type { RelationIndex } from "@prddd/core/relation-index";
+import { Stack, StackTask, TaskIdOrder, stacksOf } from "@prddd/core/stacks";
 import { Array, Number, Option, Record, Schema, String, Struct, pipe } from "effect";
 
 import { trunkOf } from "./links.ts";

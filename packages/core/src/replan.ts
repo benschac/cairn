@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { BodyHash, PrdSectionId, SpecSectionId, TaskId } from "@cairn/contract";
+import { BodyHash, PrdSectionId, SpecSectionId, TaskId } from "@prddd/contract";
 import type {
   IndexedSection,
   Manifest,
@@ -8,7 +8,7 @@ import type {
   Section,
   SectionId,
   SpecIndex,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import {
   Array,
   HashSet,
@@ -208,14 +208,14 @@ interface Recorded {
   readonly section: Section;
 }
 
-/** A person edited the section: its body hash differs from the one Cairn wrote. */
+/** A person edited the section: its body hash differs from the one prddd wrote. */
 const edited = ({ entry, section }: Recorded): boolean =>
   Option.exists(
     Option.fromNullOr(entry.writtenFrom.body),
     (hash) => hash !== bodyHashOf(section.body),
   );
 
-/** Cairn wrote the section and nobody edited it since. */
+/** prddd wrote the section and nobody edited it since. */
 const untouched = (found: Recorded): boolean =>
   Predicate.isNotNull(found.entry.writtenFrom.body) && !edited(found);
 
@@ -248,7 +248,7 @@ export interface StaleTask {
 
 /** What went out of date since the spec was written (see `spec.planning.again`). */
 export interface Staleness {
-  /** Out-of-date sections Cairn wrote, nobody edited and no task builds: `cairn plan` writes them again. */
+  /** Out-of-date sections prddd wrote, nobody edited and no task builds: `prd plan` writes them again. */
   readonly rewritable: ReadonlyArray<SpecSectionId>;
   /** Every out-of-date section, rewritable or not, in document order. */
   readonly outOfDate: ReadonlyArray<StaleSection>;
@@ -315,7 +315,7 @@ export const stalenessOf = (
  * A PRD item with an ID that no key covers, and the spec sections that may already build it
  * (`spec.planning.again.mapping-items`): those that implement the heading the item is under or an
  * item it sits under, by their own `Implements` or one they inherit, that have an `Implements`
- * line of their own for `withImplements` to add the item to, and that Cairn wrote and nobody
+ * line of their own for `withImplements` to add the item to, and that prddd wrote and nobody
  * edited.
  */
 export const UnmappedItem = Schema.Struct({
@@ -372,9 +372,9 @@ export const unmappedItemsOf = (
   });
 };
 
-/** What a second `cairn plan` has to do (see `spec.planning.again`). Each list is in document or manifest order. */
+/** What a second `prd plan` has to do (see `spec.planning.again`). Each list is in document or manifest order. */
 export const Replan = Schema.Struct({
-  /** Spec sections Cairn wrote, nobody edited and no task builds, whose PRD sections changed: written again. */
+  /** Spec sections prddd wrote, nobody edited and no task builds, whose PRD sections changed: written again. */
   rewritable: Schema.Array(SpecSectionId),
   /** Every other spec section that implements a changed PRD section: reported. */
   staleSections: Schema.Array(SpecSectionId),
@@ -417,7 +417,7 @@ export const replanDetailsOf = (
 };
 
 /**
- * What a second `cairn plan` adds to a plan (see `spec.planning.again`). `prd` and `spec` are the
+ * What a second `prd plan` adds to a plan (see `spec.planning.again`). `prd` and `spec` are the
  * markdown of `prd.md` and `spec.md`, `index` is `spec.json`, and there is no manifest when the
  * tasks have not been planned yet. Nothing here changes a task: the existing ones are reported,
  * never rewritten.
@@ -506,7 +506,7 @@ const implementedOf = (
   );
 
 /**
- * What a part run of `cairn plan` acts on (see `spec.planning.planning-a-part`): `replan`, the
+ * What a part run of `prd plan` acts on (see `spec.planning.planning-a-part`): `replan`, the
  * whole-plan `replanOf`, narrowed to `part`. `index` is `spec.json`, which gives each spec
  * section's own and inherited `Implements`.
  *

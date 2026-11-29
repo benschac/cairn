@@ -21,7 +21,7 @@ dist-hosted/
 # generated indexes beside them in .agent_sources/ are tracked.
 .agent_sources/github.com/
 
-# What each cairn plan run recorded: its entries and every call's prompt and reply.
+# What each prd plan run recorded: its entries and every call's prompt and reply.
 .cairn/runs/
 
 # pnpm content-addressable store, when pnpm puts it inside the checkout

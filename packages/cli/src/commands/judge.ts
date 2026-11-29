@@ -1,6 +1,6 @@
-import { JudgmentTarget, Judgments } from "@cairn/contract";
-import type { Config, Judgment, Manifest, ManifestTask } from "@cairn/contract";
-import { hotspotsOf, inputsOf, sectionsOf, verdictOf } from "@cairn/core";
+import { JudgmentTarget, Judgments } from "@prddd/contract";
+import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
+import { hotspotsOf, inputsOf, sectionsOf, verdictOf } from "@prddd/core";
 import {
   Array,
   Console,
@@ -22,18 +22,18 @@ import { Judge, fileInputsOf } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { CAIRN_DIRECTORY, loadConfig, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 
-/** `cairn judge --strict` found a `flag`. */
+/** `prd judge --strict` found a `flag`. */
 export class JudgeFlagged extends Schema.TaggedError<
   JudgeFlagged,
   { readonly brand: unique symbol }
 >()("JudgeFlagged", { flags: Schema.Int }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `cairn judge found ${this.flags} ${this.flags === 1 ? "flag" : "flags"}`;
+    return `prd judge found ${this.flags} ${this.flags === 1 ? "flag" : "flags"}`;
   }
 }
 
-/** What `judgePlan` takes: the two flags of `cairn judge`. */
+/** What `judgePlan` takes: the two flags of `prd judge`. */
 export interface JudgeOptions {
   /** Ignore previous judgments and ask again. */
   readonly fresh: boolean;
@@ -140,7 +140,7 @@ const placeOf = (
 };
 
 /**
- * A judgment as `cairn judge` prints it: `file:line judge:<question> <verdict> <message>`. `lines`
+ * A judgment as `prd judge` prints it: `file:line judge:<question> <verdict> <message>`. `lines`
  * holds the line of each section ID in `spec.md` and `prd.md`.
  */
 export const formatJudgment = (

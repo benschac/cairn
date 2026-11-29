@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { NodeServices } from "@effect/platform-node";
-import { Trace } from "@cairn/contract";
+import { Trace } from "@prddd/contract";
 import { Array, Effect, Record, Schema, String } from "effect";
 
 import { wantedOf, writePatches } from "./demo-patches.ts";

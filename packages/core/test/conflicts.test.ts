@@ -7,8 +7,8 @@ import {
   TaskDraft,
   TaskId,
   defaultConfig,
-} from "@cairn/contract";
-import type { HumanGate } from "@cairn/contract";
+} from "@prddd/contract";
+import type { HumanGate } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Result, Schema, Struct } from "effect";
 

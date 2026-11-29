@@ -6,8 +6,8 @@ import {
   UserId,
   WorkspaceId,
   type Forbidden,
-} from "@cairn/contract/hosted";
-import { Facts, denialOf, type Action } from "@cairn/core";
+} from "@prddd/contract/hosted";
+import { Facts, denialOf, type Action } from "@prddd/core";
 import { D1Client } from "@effect/sql-d1";
 import { Effect, Match, Option, Schema, Struct } from "effect";
 import { SqlSchema } from "effect/sql";

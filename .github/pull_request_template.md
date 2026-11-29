@@ -1,6 +1,6 @@
 ## What this changes
 
-<!-- What it does and why. Name the Cairn task and spec sections if it builds one. -->
+<!-- What it does and why. Name the prddd task and spec sections if it builds one. -->
 
 ## Checks
 

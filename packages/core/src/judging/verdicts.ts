@@ -1,5 +1,5 @@
-import { ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@cairn/contract";
-import type { Config, Judgment, JudgmentQuestion, ManifestTask, Verdict } from "@cairn/contract";
+import { ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@prddd/contract";
+import type { Config, Judgment, JudgmentQuestion, ManifestTask, Verdict } from "@prddd/contract";
 import { Match, Number, Option, Record, Result, Schema, pipe } from "effect";
 import type { Decision } from "effect/ai";
 

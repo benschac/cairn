@@ -9,7 +9,7 @@
 // left out; the report still prints.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Manifest, SpecIndexJson } from "@cairn/contract";
+import { Manifest, SpecIndexJson } from "@prddd/contract";
 import {
   Array,
   Console,
@@ -205,7 +205,7 @@ const tasks = Effect.fn("tasks")(function* ({ task }: { task: Option.Option<stri
   const { decided, unavailable } = yield* Array.match(asked, {
     onEmpty: () =>
       Effect.succeed({ decided: Array.empty<Decided>(), unavailable: Option.none<string>() }),
-    // .env is a fallback to the shell environment for the key and the gateway token, as for the cairn CLI.
+    // .env is a fallback to the shell environment for the key and the gateway token, as for the prd CLI.
     onNonEmpty: (some) => judgeThreads(some, judge, environmentLayer),
   });
   yield* Option.match(unavailable, {

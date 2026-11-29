@@ -1,4 +1,4 @@
-import { IndexProse, PrdSectionId, TaskDraft, defaultConfig } from "@cairn/contract";
+import { IndexProse, PrdSectionId, TaskDraft, defaultConfig } from "@prddd/contract";
 import type {
   Category,
   Config,
@@ -6,9 +6,9 @@ import type {
   Section,
   SectionKeys,
   SpecSectionId,
-} from "@cairn/contract";
-import { drawsOf, mermaidBlocksOf, sectionsOf, withoutMermaidBlocks } from "@cairn/core";
-import type { Drafted } from "@cairn/core";
+} from "@prddd/contract";
+import { drawsOf, mermaidBlocksOf, sectionsOf, withoutMermaidBlocks } from "@prddd/core";
+import type { Drafted } from "@prddd/core";
 import {
   Array,
   Console,
@@ -164,7 +164,7 @@ const DraftJson = Schema.fromJsonString(TaskDraft, { space: 2 });
 /** The part of a section `index` reads: its ID, to name the items, its text, and why it is read. */
 export type IndexTarget = Pick<Section, "body" | "title"> & {
   readonly id: SpecSectionId;
-  /** Why it is read: it has no entry in `spec.json`, its body changed, or Cairn wrote it. */
+  /** Why it is read: it has no entry in `spec.json`, its body changed, or prddd wrote it. */
   readonly reason: IndexReason;
 };
 
@@ -576,7 +576,7 @@ const refusedText = (error: unknown) =>
  * the sizes in characters of the turn it sent and of the reply, the tokens and cost when they are
  * known, and whether it failed. A retry is a model call of its own, a follow-up turn of the same
  * chat, so it has its own entry and line. The line goes where the program's logger sends it:
- * stderr for `cairn`.
+ * stderr for `prd`.
  */
 const timedFor =
   (config: Pick<Config, "planner">) =>
@@ -783,7 +783,7 @@ export class Planner extends Context.Service<
      * Markdown for new spec sections that implement `prdSections`, written to sit in `spec`, each
      * naming the section it goes under. `rewrite` names sections of `spec` to write again under
      * the same ID. The spec section leaves open how a rewrite is asked for; this is the fourth
-     * argument. `part` is the part of the PRD a `cairn plan <id>` run plans, and is absent on a run
+     * argument. `part` is the part of the PRD a `prd plan <id>` run plans, and is absent on a run
      * of the whole PRD. With it, a section whose `Implements`, `Defers` or `Context` names an
      * ID outside it is sent back once with the error, and then fails with a `PlannerError`.
      */
@@ -841,7 +841,7 @@ export class Planner extends Context.Service<
       refused?: ReadonlyArray<Drafted>,
     ) => Effect.Effect<ReadonlyArray<Drafted>, PlannerError>;
   }
->()("@cairn/cli/Planner") {
+>()("@prddd/cli/Planner") {
   /**
    * Plans with whichever `LanguageModel` the environment provides, and prompts that show the
    * model `config.judge.models`. It reads the prompt files when it is built, so a missing or

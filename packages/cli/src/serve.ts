@@ -28,7 +28,7 @@ const port = Config.Port("CAIRN_PRESENCE_PORT").pipe(Config.withDefault(4310));
 export class ViewerDirectory extends Context.Service<
   ViewerDirectory,
   { readonly directory: string }
->()("@cairn/cli/ViewerDirectory") {
+>()("@prddd/cli/ViewerDirectory") {
   /** The viewer's build output in this repository. */
   static readonly built = Layer.effect(
     ViewerDirectory,
@@ -98,7 +98,7 @@ export const server = HttpRouter.serve(Routes).pipe(
   Layer.provide(NodeHttpServer.layerConfig(createServer, { port })),
 );
 
-/** `cairn serve`: runs until interrupted. */
+/** `prd serve`: runs until interrupted. */
 export const serveCommand = Command.make("serve", {}, () => Layer.launch(server)).pipe(
   Command.withDescription("Serve the viewer, the trace API and presence"),
 );

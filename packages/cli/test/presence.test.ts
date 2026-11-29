@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 
-import { ParticipantKind, PrdSectionId, PresenceJson, ReadingJson } from "@cairn/contract";
-import type { Presence } from "@cairn/contract";
+import { ParticipantKind, PrdSectionId, PresenceJson, ReadingJson } from "@prddd/contract";
+import type { Presence } from "@prddd/contract";
 import { NodeHttpServer, NodeSocket } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Layer, Option, Schema, Stream, String, Struct } from "effect";

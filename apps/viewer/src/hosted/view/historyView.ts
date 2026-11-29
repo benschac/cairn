@@ -1,5 +1,5 @@
-import type { Trace } from "@cairn/contract";
-import { atLeast, type Revision, type RevisionBody } from "@cairn/contract/hosted";
+import type { Trace } from "@prddd/contract";
+import { atLeast, type Revision, type RevisionBody } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, DateTime, Option } from "effect";
 

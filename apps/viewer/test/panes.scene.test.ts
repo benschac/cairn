@@ -1,4 +1,4 @@
-import { Trace } from "@cairn/contract";
+import { Trace } from "@prddd/contract";
 import { UiStruct } from "@effect/ui";
 import { expect as assert, it } from "@effect/vitest";
 import { Effect, MutableRef, Option, Schema } from "effect";

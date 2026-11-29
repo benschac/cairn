@@ -1,4 +1,4 @@
-import { HostedApi, NotFound } from "@cairn/contract/hosted";
+import { HostedApi, NotFound } from "@prddd/contract/hosted";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";

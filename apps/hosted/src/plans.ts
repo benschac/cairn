@@ -1,5 +1,5 @@
-import { Slug } from "@cairn/contract";
-import { Limits, PaidLimits, type WorkspaceId } from "@cairn/contract/hosted";
+import { Slug } from "@prddd/contract";
+import { Limits, PaidLimits, type WorkspaceId } from "@prddd/contract/hosted";
 import { Context, Effect, Layer, Match, Schema, String } from "effect";
 
 import { AccountSettings, SettingsInvalid, planOf } from "./auth.ts";
@@ -44,7 +44,7 @@ export const unlimited: Limits = {
 const PlansJson = Schema.fromJsonString(Plans);
 
 export class PlanSettings extends Context.Service<PlanSettings, PlanSettingsShape>()(
-  "@cairn/hosted/PlanSettings",
+  "@prddd/hosted/PlanSettings",
 ) {
   /**
    * Decodes `PLANS` under managed billing, and fails with `SettingsInvalid` naming the field that

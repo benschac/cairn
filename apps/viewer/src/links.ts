@@ -14,8 +14,8 @@ import {
   type Trace,
   type TraceSection,
   type TraceTask,
-} from "@cairn/contract";
-import { stacksOf, type Stack } from "@cairn/core/stacks";
+} from "@prddd/contract";
+import { stacksOf, type Stack } from "@prddd/core/stacks";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import {
   Array,
@@ -509,7 +509,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
       )
         ? stops("session-missing", `No commit in the trace has session ${session}.`)
         : loaded.isDemo
-          ? stops("sessions-unavailable", "Sessions need `cairn serve`.")
+          ? stops("sessions-unavailable", "Sessions need `prd serve`.")
           : Option.match(Record.get(loaded.sessions, session), {
               onNone: () => Outcome.Wait({ resource: LinkResource.Session({ id: session }) }),
               onSome: Result.match({
@@ -594,7 +594,7 @@ const stepNameOf: (step: Step) => string = Step.match({
  */
 export const noticeOf = (outcome: Result.Result<Resolution, LinkError>): Option.Option<string> =>
   Result.match(outcome, {
-    onFailure: (error) => Option.some(`This address is not a Cairn link: ${error.message}.`),
+    onFailure: (error) => Option.some(`This address is not a prddd link: ${error.message}.`),
     onSuccess: ({ missing, resolved }) =>
       Option.map(Option.liftPredicate(missing, Array.isReadonlyArrayNonEmpty), (misses) =>
         Array.join(

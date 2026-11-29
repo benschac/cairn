@@ -7,7 +7,7 @@ import {
   UserId,
   Workspace,
   WorkspaceId,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { Effect, Schema, Struct } from "effect";
 import { SqlSchema } from "effect/sql";
@@ -16,7 +16,7 @@ import { SqlSchema } from "effect/sql";
  * Every read of D1 the Worker makes. A row decodes through a schema built from the contract's, so a
  * value outside its schema, such as a workspace of an unknown kind, fails the read with a
  * `SchemaError` instead of reaching the caller as a row. Better Auth's tables keep its camelCase
- * columns and Cairn's are snake_case, as the numbered migrations make them.
+ * columns and prddd's are snake_case, as the numbered migrations make them.
  */
 
 /** A workspace a person belongs to, from `member` joined to `workspaces`. */

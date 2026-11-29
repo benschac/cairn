@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@cairn/contract";
-import type { Config, Judgment, Judgments, ManifestTask, SpecIndex } from "@cairn/contract";
+import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
+import type { Config, Judgment, Judgments, ManifestTask, SpecIndex } from "@prddd/contract";
 import {
   TaskJudgingInput,
   fileQuestions,
@@ -12,8 +12,8 @@ import {
   stackQuestions,
   taskQuestionsFor,
   verdictOf,
-} from "@cairn/core";
-import type { Answer, Hotspot, JudgingInputs } from "@cairn/core";
+} from "@prddd/core";
+import type { Answer, Hotspot, JudgingInputs } from "@prddd/core";
 import {
   Array,
   Context,
@@ -364,7 +364,7 @@ export class Judge extends Context.Service<
       inputs: ReadonlyArray<AskInput<S["Type"]>>,
     ) => Effect.Effect<ReadonlyArray<Decision.Outcomes<D>>, JudgeError>;
   }
->()("@cairn/cli/Judge") {
+>()("@prddd/cli/Judge") {
   /**
    * Judges with whichever `DecisionModel` the environment provides (`spec.judging.judge-service`).
    *
@@ -395,7 +395,7 @@ export class Judge extends Context.Service<
         /**
          * Runs a `DecisionModel` request with its rate-limit retries, and records a `call` entry
          * for each try (`spec.planning.telemetry.breakdown`): the gateway reports no tokens or cost
-         * to Cairn, so those are left out.
+         * to prddd, so those are left out.
          */
         const retried = <A, R>(target: string, call: Effect.Effect<A, AiError.AiError, R>) =>
           Effect.gen(function* () {
@@ -514,7 +514,7 @@ export class Judge extends Context.Service<
   /**
    * `live` when `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv` is set, and no `Judge` at all
    * otherwise. Which layer is provided is the whole switch (`spec.refactors.optional-services`):
-   * `cairn plan` asks for the judge with `Effect.serviceOption` and skips its checkpoints when
+   * `prd plan` asks for the judge with `Effect.serviceOption` and skips its checkpoints when
    * there is none, so it keeps no flag of its own to agree with this one.
    */
   static readonly whenConfigured = (config: Config) =>
@@ -582,7 +582,7 @@ const sourceOf = Effect.fn("sourceOf")(function* (root: string, file: string) {
  * top-level declarations of the file in the main checkout, and for each of its tasks the title and,
  * for each spec section, the summary from `spec.json` and the declarations the section's body in
  * `spec` names. A file the plan creates is not there yet and has no declarations; a hotspot whose
- * file cannot be read safely is left out. `cairn plan` and `cairn judge` both build the file
+ * file cannot be read safely is left out. `prd plan` and `prd judge` both build the file
  * inputs here, so a judgment one records is one the other finds current.
  */
 export const fileInputsOf = Effect.fn("fileInputsOf")(function* (

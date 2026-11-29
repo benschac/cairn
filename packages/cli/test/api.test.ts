@@ -18,7 +18,7 @@ import {
 import { HttpClient, HttpRouter, HttpServerRespondable } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { Manifest, Session, SessionId, TaskId, TraceJson } from "@cairn/contract";
+import { Manifest, Session, SessionId, TaskId, TraceJson } from "@prddd/contract";
 import { ApiRoutes, GitFailed, MalformedParams, Repository, RevisionUnknown } from "../src/api.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -73,7 +73,7 @@ const TempWorkspace = Layer.unwrap(
 );
 
 /** Each cause the server logged as an error, printed. */
-class Logged extends Recorder<Logged, string>()("@cairn/cli/test/Logged") {}
+class Logged extends Recorder<Logged, string>()("@prddd/cli/test/Logged") {}
 
 // The server's reporter, logging into `Logged` instead of the console.
 const Reporting = ReportedFailures.pipe(

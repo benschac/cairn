@@ -1,4 +1,4 @@
-import { Manifest, PrdSectionId, SpecIndex, SpecSectionId } from "@cairn/contract";
+import { Manifest, PrdSectionId, SpecIndex, SpecSectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
@@ -30,7 +30,7 @@ import {
 import type { Finding, Replan } from "../src/index.ts";
 
 /**
- * A plan as `cairn plan` writes it, before anything changes: PRD section `i` is `prd.s<i>`, and
+ * A plan as `prd plan` writes it, before anything changes: PRD section `i` is `prd.s<i>`, and
  * spec section `j` is `spec.p<j>`, which implements `prd.s<j mod n>` and `prd.s<also mod n>`. A
  * nested spec section sits under the level-2 section before it. A last `spec.rest` section gives
  * every PRD section as context, so the plan covers its PRD.
@@ -120,7 +120,7 @@ const specOf = (shape: Shape, edited: boolean): string =>
 const decodeIndex = Schema.decodeUnknownSync(SpecIndex);
 const decodeManifest = Schema.decodeUnknownSync(Manifest);
 
-/** `spec.json` as `cairn plan` records it when it writes the plan, before anything changes. */
+/** `spec.json` as `prd plan` records it when it writes the plan, before anything changes. */
 const indexOf = (shape: Shape): SpecIndex => {
   const prdHashes: Record.ReadonlyRecord<string, string> = Record.fromEntries(
     Array.getSomes(
@@ -455,7 +455,7 @@ it.prop(
   },
 );
 
-/** One spec section built by `t1`, one a person wrote and one Cairn wrote, all implementing `prd.goal`. */
+/** One spec section built by `t1`, one a person wrote and one prddd wrote, all implementing `prd.goal`. */
 const EXAMPLE: Shape = {
   prd: [{ changed: true }],
   spec: [
@@ -478,7 +478,7 @@ it("a stale section names the PRD sections that changed and how to settle it", (
       file: "spec.md",
       line: Option.some(3),
       message:
-        "spec.p0 implements prd.s0, which changed after spec.p0 was written. Update the section if it needs it, then run cairn plan --accept spec.p0.",
+        "spec.p0 implements prd.s0, which changed after spec.p0 was written. Update the section if it needs it, then run prd plan --accept spec.p0.",
       rule: "stale-section",
       severity: "warning",
     },
@@ -486,7 +486,7 @@ it("a stale section names the PRD sections that changed and how to settle it", (
       file: "spec.md",
       line: Option.some(10),
       message:
-        "spec.p1 implements prd.s0, which changed after spec.p1 was written. Update the section if it needs it, then run cairn plan --accept spec.p1.",
+        "spec.p1 implements prd.s0, which changed after spec.p1 was written. Update the section if it needs it, then run prd plan --accept spec.p1.",
       rule: "stale-section",
       severity: "warning",
     },
@@ -494,7 +494,7 @@ it("a stale section names the PRD sections that changed and how to settle it", (
       file: "spec.md",
       line: Option.some(16),
       message:
-        "spec.p2 implements prd.s0, which changed after spec.p2 was written. Update the section if it needs it, then run cairn plan --accept spec.p2.",
+        "spec.p2 implements prd.s0, which changed after spec.p2 was written. Update the section if it needs it, then run prd plan --accept spec.p2.",
       rule: "stale-section",
       severity: "warning",
     },
@@ -685,7 +685,7 @@ it.prop(
  * an ID `prd.h<i>.i<j>` and may be nested one level deeper than the item before it. Spec part `k`
  * has its own `Implements` naming headings and items by their place in `ids`, may be nested
  * under the part before it, and may have been written by a person (`human`, no `writtenFrom.body`)
- * or edited by one since Cairn wrote it.
+ * or edited by one since prddd wrote it.
  */
 const ItemPlan = Schema.Struct({
   headings: Schema.Array(

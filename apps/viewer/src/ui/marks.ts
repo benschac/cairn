@@ -1,4 +1,4 @@
-import type { SectionStatus } from "@cairn/contract";
+import type { SectionStatus } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 

@@ -1,4 +1,4 @@
-import { Config as CairnConfig } from "@cairn/contract";
+import { Config as CairnConfig } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, ConfigProvider, Effect, Layer, Option, Predicate, Ref, Schema } from "effect";
 import { Decision, DecisionModel } from "effect/ai";

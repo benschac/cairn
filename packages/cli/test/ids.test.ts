@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { assignSectionIds } from "@cairn/core";
+import { assignSectionIds } from "@prddd/core";
 
 import { ids, MissingSectionIds } from "../src/commands/ids.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -113,7 +113,7 @@ const doneWhen = (ask: string) =>
   `# Title\n\n## CLI\n\n- Lint. {#prd.cli.lint}\n  Done when:\n  - Lint shows it. {#prd.cli.lint#v2}\n  - Lint warns. ${ask}\n\nDone when:\n\n- Plan runs.\n`;
 
 const withItems =
-  "# Title\n\n## CLI\n\n- `cairn lint` checks tasks. {#}\n- Plain item\n- Named {#prd.cli.named}\n";
+  "# Title\n\n## CLI\n\n- `prd lint` checks tasks. {#}\n- Plain item\n- Named {#prd.cli.named}\n";
 
 it.effect("fills a list item's {#} after the headings and prints its ID", () =>
   Effect.scoped(
@@ -123,9 +123,9 @@ it.effect("fills a list item's {#} after the headings and prints its ID", () =>
       const [prd] = yield* readBoth;
       const lines = yield* printed;
       expect(prd).toBe(
-        "# Title {#prd.title}\n\n## CLI {#prd.cli}\n\n- `cairn lint` checks tasks. {#prd.cli.cairn-lint}\n- Plain item\n- Named {#prd.cli.named}\n",
+        "# Title {#prd.title}\n\n## CLI {#prd.cli}\n\n- `prd lint` checks tasks. {#prd.cli.prd-lint}\n- Plain item\n- Named {#prd.cli.named}\n",
       );
-      expect(lines).toContain("Added prd.cli.cairn-lint");
+      expect(lines).toContain("Added prd.cli.prd-lint");
       expect(lines).not.toContain("Added prd.cli.plain-item");
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
@@ -141,7 +141,7 @@ it.effect("--check writes nothing and fails while an item still asks for an ID",
       const lines = yield* printed;
       expect(Schema.is(MissingSectionIds)(error)).toBe(true);
       expect(files).toEqual([identified, fullySet(bare, "spec")]);
-      expect(lines).toEqual(["Missing prd.cli.cairn-lint"]);
+      expect(lines).toEqual(["Missing prd.cli.prd-lint"]);
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
@@ -189,7 +189,7 @@ it.effect("an item with no heading above it is reported, left as written, and fa
       ]);
       const error = yield* Effect.flip(run(true));
       expect(Schema.is(MissingSectionIds)(error)).toBe(true);
-      expect(error.message).toBe("1 headings, items or statements lack an ID; run cairn ids");
+      expect(error.message).toBe("1 headings, items or statements lack an ID; run prd ids");
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );

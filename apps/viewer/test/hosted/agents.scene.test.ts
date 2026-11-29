@@ -120,9 +120,7 @@ it.effect(
 
         s.expect(data("agent-token")).toHaveText(TOKEN);
         s.expect(data("gates-note")).toHaveText("Agents cannot approve gates.");
-        s.expect(data("agent-command")).toHaveText(
-          "cairn connect agent builder --actions progress",
-        );
+        s.expect(data("agent-command")).toHaveText("prd connect agent builder --actions progress");
         s.expect(data("new-agent")).toBeAbsent();
         s.expect(data("agent", builder.id)).toHaveText(/builder/u);
         s.resolve(
@@ -560,7 +558,7 @@ it.effect("a name with a quote, a space or a semicolon is quoted in the command"
   Effect.sync(() => {
     const agent = agentOf("agt_eeeeeeeeeeee", "it's; rm -rf ~", "u_ada", [ROADMAP.id], ["comment"]);
     expect(connectCommandOf(agent)).toBe(
-      "cairn connect agent 'it'\\''s; rm -rf ~' --actions comment",
+      "prd connect agent 'it'\\''s; rm -rf ~' --actions comment",
     );
   }),
 );
@@ -587,7 +585,7 @@ it.effect("an agent that only reads has no --actions in its command", () =>
           TOKEN,
         ),
       );
-      s.expect(data("agent-command")).toHaveText("cairn connect agent reader");
+      s.expect(data("agent-command")).toHaveText("prd connect agent reader");
       s.resolve(
         LoadAgents.make({ workspace: ACME.id }),
         agentsLoaded(ACME.id, Result.succeed(fleetOf([]))),

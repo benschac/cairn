@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Cairn · PRD, spec and stacks prototypes</title>
+    <title>prddd · PRD, spec and stacks prototypes</title>
     <style>
       * {
         box-sizing: border-box;
@@ -2226,7 +2226,7 @@
           {
             id: "prd.cairn-mvp",
             level: 1,
-            title: "Cairn MVP",
+            title: "prddd MVP",
             parent: null,
             html: "<p>A local tool that traces a feature from PRD to spec to stacked diffs to commits to agent sessions, and renders that trace as a read-only canvas. Built to be shippable in one day and dogfooded on RinkSide.<\/p>",
             specs: [],
@@ -2352,7 +2352,7 @@
             level: 2,
             title: "Section IDs",
             parent: "prd.cairn-mvp",
-            html: '<p>Every heading in <code>prd.md<\/code> and <code>spec.md<\/code> carries a stable ID using a trailing attribute:<\/p><pre data-lang="markdown"><code>## Saved views {#prd.saved-views}\n\n### Persist filter state {#spec.saved-views.persist}<\/code><\/pre><p>Rules:<\/p><ul><li>IDs are lowercase, dot-namespaced, prefixed <code>prd.<\/code> or <code>spec.<\/code>.<\/li><li><code>cairn ids<\/code> adds missing IDs in place and never rewrites existing ones.<\/li><li>Renaming a heading keeps its ID. Deleting a heading with linked tasks is a lint error.<\/li><\/ul>',
+            html: '<p>Every heading in <code>prd.md<\/code> and <code>spec.md<\/code> carries a stable ID using a trailing attribute:<\/p><pre data-lang="markdown"><code>## Saved views {#prd.saved-views}\n\n### Persist filter state {#spec.saved-views.persist}<\/code><\/pre><p>Rules:<\/p><ul><li>IDs are lowercase, dot-namespaced, prefixed <code>prd.<\/code> or <code>spec.<\/code>.<\/li><li><code>prd ids<\/code> adds missing IDs in place and never rewrites existing ones.<\/li><li>Renaming a heading keeps its ID. Deleting a heading with linked tasks is a lint error.<\/li><\/ul>',
             specs: [
               "spec.contract.section-ids",
               "spec.sections.parsing",
@@ -2379,7 +2379,7 @@
             level: 2,
             title: "CLI",
             parent: "prd.cairn-mvp",
-            html: "<ul><li><code>cairn init<\/code> creates <code>.cairn/<\/code> and a PRD template.<\/li><li><code>cairn ids<\/code> assigns missing section IDs in <code>prd.md<\/code> and <code>spec.md<\/code>.<\/li><li><code>cairn plan<\/code> calls a model to generate <code>spec.md<\/code> and <code>spec.json<\/code> from <code>prd.md<\/code>, then generates <code>manifest.json<\/code>: tasks, stack order, parent links, model and reasoning level per task, human gates. A decision model checks the breakdown at each step (see judging the plan). Prints the plan with what judging changed and reported, and waits for approval.<\/li><li><code>cairn lint<\/code> checks that every task references real section IDs, every PRD section maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on.<\/li><li><code>cairn judge<\/code> judges the current spec and manifest again and writes <code>judgments.json<\/code>.<\/li><li><code>cairn status<\/code> prints the manifest as a tree with status.<\/li><li><code>cairn serve<\/code> starts the local viewer.<\/li><\/ul>",
+            html: "<ul><li><code>prd init<\/code> creates <code>.cairn/<\/code> and a PRD template.<\/li><li><code>prd ids<\/code> assigns missing section IDs in <code>prd.md<\/code> and <code>spec.md<\/code>.<\/li><li><code>prd plan<\/code> calls a model to generate <code>spec.md<\/code> and <code>spec.json<\/code> from <code>prd.md<\/code>, then generates <code>manifest.json<\/code>: tasks, stack order, parent links, model and reasoning level per task, human gates. A decision model checks the breakdown at each step (see judging the plan). Prints the plan with what judging changed and reported, and waits for approval.<\/li><li><code>prd lint<\/code> checks that every task references real section IDs, every PRD section maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on.<\/li><li><code>prd judge<\/code> judges the current spec and manifest again and writes <code>judgments.json<\/code>.<\/li><li><code>prd status<\/code> prints the manifest as a tree with status.<\/li><li><code>prd serve<\/code> starts the local viewer.<\/li><\/ul>",
             specs: [
               "spec.sections.cairn-ids",
               "spec.planning.planner-service",
@@ -2418,7 +2418,7 @@
             level: 2,
             title: "Orchestrator contract",
             parent: "prd.cairn-mvp",
-            html: '<p>The existing orchestrator reads <code>manifest.json<\/code> and runs tasks. It must:<\/p><ol start="1"><li>Append one line to <code>events.jsonl<\/code> per state change: <code>{&quot;ts&quot;, &quot;taskId&quot;, &quot;status&quot;, &quot;detail&quot;}<\/code>.<\/li><li>Start every task whose dependencies are <code>done<\/code> or <code>landed<\/code>, and whose dependencies on other stacks are <code>landed<\/code>. Run ready tasks in parallel, each in its <code>worktree<\/code>. Stacks are managed with Graphite: each task is one diff, created with <code>gt create<\/code> on top of its parent, or on <code>baseBranch<\/code> when it has no parent. Graphite owns branches, restacking and pull requests; neither Cairn nor the orchestrator rebases a branch by hand.<\/li><li>Add commit trailers to every commit:<pre><code>Cairn-Task: t1\nCairn-Section: spec.saved-views.persist\nCairn-Session: s_8f2k1q<\/code><\/pre><\/li><\/ol><ol start="4"><li>Redact the session log, then store it in <code>.cairn/cairn.db<\/code> under its <code>Cairn-Session<\/code> ID.<\/li><li>Attach later notes, reviews, and annotations to the session ID in <code>cairn.db<\/code>, never to the commit. The trailer is an immutable pointer; the database holds everything that can change.<\/li><li>Stop and emit <code>blocked_on_human<\/code> for any task with <code>humanGate.required<\/code>, and do not start its children.<\/li><\/ol><p>Cairn derives manifest status from <code>events.jsonl<\/code> and git, so the orchestrator never edits <code>manifest.json<\/code> directly.<\/p>',
+            html: '<p>The existing orchestrator reads <code>manifest.json<\/code> and runs tasks. It must:<\/p><ol start="1"><li>Append one line to <code>events.jsonl<\/code> per state change: <code>{&quot;ts&quot;, &quot;taskId&quot;, &quot;status&quot;, &quot;detail&quot;}<\/code>.<\/li><li>Start every task whose dependencies are <code>done<\/code> or <code>landed<\/code>, and whose dependencies on other stacks are <code>landed<\/code>. Run ready tasks in parallel, each in its <code>worktree<\/code>. Stacks are managed with Graphite: each task is one diff, created with <code>gt create<\/code> on top of its parent, or on <code>baseBranch<\/code> when it has no parent. Graphite owns branches, restacking and pull requests; neither prddd nor the orchestrator rebases a branch by hand.<\/li><li>Add commit trailers to every commit:<pre><code>Cairn-Task: t1\nCairn-Section: spec.saved-views.persist\nCairn-Session: s_8f2k1q<\/code><\/pre><\/li><\/ol><ol start="4"><li>Redact the session log, then store it in <code>.cairn/cairn.db<\/code> under its <code>Cairn-Session<\/code> ID.<\/li><li>Attach later notes, reviews, and annotations to the session ID in <code>cairn.db<\/code>, never to the commit. The trailer is an immutable pointer; the database holds everything that can change.<\/li><li>Stop and emit <code>blocked_on_human<\/code> for any task with <code>humanGate.required<\/code>, and do not start its children.<\/li><\/ol><p>prddd derives manifest status from <code>events.jsonl<\/code> and git, so the orchestrator never edits <code>manifest.json<\/code> directly.<\/p>',
             specs: [
               "spec.contract.events",
               "spec.contract.trailers",
@@ -2470,7 +2470,7 @@
             level: 2,
             title: "Judging the plan",
             parent: "prd.cairn-mvp",
-            html: "<p>A plan can pass lint and still be wrong: a task too big for one agent session, a task given a stronger model than it needs, a spec section that drifts from the PRD, a stack that bundles two features. Lint checks structure. Judging uses a decision model at each step of breaking the PRD down, so the plan a human approves is already sized right and routed to the right models.<\/p><p>The decision model is TypeSafe's Jev, built for typed decisions with calibrated confidence rather than text. The language model writes; Jev decides. Every answer comes with probabilities and a confidence, and code, not the model, decides what an answer means, using thresholds in <code>.cairn/config.json<\/code>.<\/p><p>Checkpoints in <code>cairn plan<\/code>:<\/p><ol><li>After the spec is written: is each section sized right? A section judged too large is broken down into smaller sections. Is it faithful to the PRD sections it implements, and could an agent build it without asking a question? Those are reported.<\/li><li>After tasks are drafted: is each task one reviewable diff? A task judged too large is broken down into smaller tasks, and the new tasks are judged again.<\/li><li>Once tasks are the right size: which model and reasoning level does each task need? Jev's choice replaces the planner's when Jev is confident.<\/li><li>The stack as a whole: does it build every PRD section, can each task be built and tested with only the tasks below it, and is it one feature? Those are reported.<\/li><\/ol><p>Rules:<\/p><ul><li>A low-confidence answer never acts. It is reported as <code>unsure<\/code>, and the planner's draft stands.<\/li><li>Breaking down is bounded: at most two rounds, so planning always ends.<\/li><li>Judging never decides gates, IDs, branch names or order. Those stay deterministic.<\/li><li>Judging shapes the draft before a human sees it. The plan output shows what was broken down and which models were changed, and why. The human still approves the plan.<\/li><li>A spec section a human wrote or edited is never rewritten. Judging only reports on it.<\/li><li>After the manifest is written, <code>cairn judge<\/code> reports on it again and changes nothing. <code>cairn judge --strict<\/code> exits non-zero on a flag, for CI.<\/li><li>Jev's key comes from <code>TYPESAFE_API_KEY<\/code> and is never stored. Without a key, Cairn plans with the planner's drafts as they are and says that judging was skipped.<\/li><li>Each judgment records a hash of what it judged. When the section or task changes, the judgment is stale, and <code>cairn judge<\/code> asks again only for what changed.<\/li><li>The model version is pinned in config and recorded in <code>judgments.json<\/code>, so a decision can be traced to the model that made it.<\/li><\/ul>",
+            html: "<p>A plan can pass lint and still be wrong: a task too big for one agent session, a task given a stronger model than it needs, a spec section that drifts from the PRD, a stack that bundles two features. Lint checks structure. Judging uses a decision model at each step of breaking the PRD down, so the plan a human approves is already sized right and routed to the right models.<\/p><p>The decision model is TypeSafe's Jev, built for typed decisions with calibrated confidence rather than text. The language model writes; Jev decides. Every answer comes with probabilities and a confidence, and code, not the model, decides what an answer means, using thresholds in <code>.cairn/config.json<\/code>.<\/p><p>Checkpoints in <code>prd plan<\/code>:<\/p><ol><li>After the spec is written: is each section sized right? A section judged too large is broken down into smaller sections. Is it faithful to the PRD sections it implements, and could an agent build it without asking a question? Those are reported.<\/li><li>After tasks are drafted: is each task one reviewable diff? A task judged too large is broken down into smaller tasks, and the new tasks are judged again.<\/li><li>Once tasks are the right size: which model and reasoning level does each task need? Jev's choice replaces the planner's when Jev is confident.<\/li><li>The stack as a whole: does it build every PRD section, can each task be built and tested with only the tasks below it, and is it one feature? Those are reported.<\/li><\/ol><p>Rules:<\/p><ul><li>A low-confidence answer never acts. It is reported as <code>unsure<\/code>, and the planner's draft stands.<\/li><li>Breaking down is bounded: at most two rounds, so planning always ends.<\/li><li>Judging never decides gates, IDs, branch names or order. Those stay deterministic.<\/li><li>Judging shapes the draft before a human sees it. The plan output shows what was broken down and which models were changed, and why. The human still approves the plan.<\/li><li>A spec section a human wrote or edited is never rewritten. Judging only reports on it.<\/li><li>After the manifest is written, <code>prd judge<\/code> reports on it again and changes nothing. <code>prd judge --strict<\/code> exits non-zero on a flag, for CI.<\/li><li>Jev's key comes from <code>TYPESAFE_API_KEY<\/code> and is never stored. Without a key, prddd plans with the planner's drafts as they are and says that judging was skipped.<\/li><li>Each judgment records a hash of what it judged. When the section or task changes, the judgment is stale, and <code>prd judge<\/code> asks again only for what changed.<\/li><li>The model version is pinned in config and recorded in <code>judgments.json<\/code>, so a decision can be traced to the model that made it.<\/li><\/ul>",
             specs: ["spec.contract.judgments", "spec.models", "spec.judging"],
             defers: [],
             context: [],
@@ -2492,7 +2492,7 @@
             level: 2,
             title: "Viewer",
             parent: "prd.cairn-mvp",
-            html: "<p>Local web app served by <code>cairn serve<\/code>, read-only, polling or file-watching <code>.cairn/<\/code> and git.<\/p><p>Layout:<\/p><ul><li>Left column: rendered <code>prd.md<\/code>. Each section shows a status badge rolled up from its tasks.<\/li><li>Middle column: rendered <code>spec.md<\/code> with the same badges.<\/li><li>Right column: the stacks, drawn the way the spec draws its own stack diagram (see Stacks below).<\/li><li>Curves: SVG bezier curves linking PRD section to spec section to task node. Hovering any node highlights its full chain.<\/li><li>Task detail panel: the task's diff and its commits (each opens the code view), session files, events timeline, gate reasons, and judgments.<\/li><li>Judgment markers: a spec section or task node with a <code>flag<\/code> or <code>unsure<\/code> judgment shows a marker. Stale judgments are shown as stale.<\/li><\/ul><p>Suggested stack: Foldkit SPA for the viewer, a markdown renderer that preserves heading IDs, and a tiny Node server exposing <code>.cairn/<\/code> files and <code>git log --format<\/code> with trailers, plus reads from <code>cairn.db<\/code>.<\/p>",
+            html: "<p>Local web app served by <code>prd serve<\/code>, read-only, polling or file-watching <code>.cairn/<\/code> and git.<\/p><p>Layout:<\/p><ul><li>Left column: rendered <code>prd.md<\/code>. Each section shows a status badge rolled up from its tasks.<\/li><li>Middle column: rendered <code>spec.md<\/code> with the same badges.<\/li><li>Right column: the stacks, drawn the way the spec draws its own stack diagram (see Stacks below).<\/li><li>Curves: SVG bezier curves linking PRD section to spec section to task node. Hovering any node highlights its full chain.<\/li><li>Task detail panel: the task's diff and its commits (each opens the code view), session files, events timeline, gate reasons, and judgments.<\/li><li>Judgment markers: a spec section or task node with a <code>flag<\/code> or <code>unsure<\/code> judgment shows a marker. Stale judgments are shown as stale.<\/li><\/ul><p>Suggested stack: Foldkit SPA for the viewer, a markdown renderer that preserves heading IDs, and a tiny Node server exposing <code>.cairn/<\/code> files and <code>git log --format<\/code> with trailers, plus reads from <code>cairn.db<\/code>.<\/p>",
             specs: [
               "spec.libraries",
               "spec.contract.trace",
@@ -2569,7 +2569,7 @@
             level: 2,
             title: "Code view",
             parent: "prd.cairn-mvp",
-            html: "<p>The canvas shows where the work stands. The code view shows the work itself: the code each task changed, beside the agent conversation that changed it. It is read-only, like the rest of the viewer.<\/p><p>It opens from a task or a commit in the detail panel and fills the window. &quot;Back to canvas&quot; returns to the canvas as it was left, with its pins and layout.<\/p><p>Layout:<\/p><ul><li>Left: the stacks as a tree. Each stack lists its tasks from the bottom up, with status and gate marker; each task lists its commits; the selected task or commit lists the files it changed as a directory tree. Selecting a task shows its whole diff, selecting a commit shows that commit alone, and selecting a file scrolls the diff to it.<\/li><li>Middle: the selected task's diff: everything its branch adds on top of its parent, the stacked diff as it is reviewed in its pull request. Selecting one of its commits narrows the diff to that commit. Every file is in one scroll. Files on gated paths come first, labelled with the pattern that gated them.<\/li><li>Right: the agent session that made the selected commit, or the task's latest commit when the whole task is shown, found through its <code>Cairn-Session<\/code> trailer. Prompts, replies and tool calls in order, each tool call on one line (its name and its file or command) until opened. Redactions show where they were made.<\/li><\/ul><p>A task's diff runs from the parent of its first commit to its last commit, so it reads the same before and after the branch lands and is deleted.<\/p><p>Code in a diff is syntax-highlighted by its file's language, in the same colours as code blocks in the documents, in both the unified and the split view. A file in a language Cairn cannot highlight shows as plain text, with its added and removed lines still marked.<\/p><p>Code and conversation link both ways:<\/p><ul><li>Each hunk is marked with the turn that wrote it. Clicking the mark scrolls the session to that tool call and opens it.<\/li><li>Clicking an edit in the session marks the hunks it wrote and scrolls the diff to the first.<\/li><li>A hunk is matched to the session's file edits by file and by the lines it adds or removes. A line written another way, by a shell command, a formatter or a code generator, matches no edit; its hunk says it is not traced to a turn, and the session is still shown.<\/li><li>A commit with no session, or with a session Cairn cannot read, shows its diff alone and says why.<\/li><\/ul><p>Cairn reads Claude Code session logs first. Other agents' logs come with their adapters.<\/p>",
+            html: "<p>The canvas shows where the work stands. The code view shows the work itself: the code each task changed, beside the agent conversation that changed it. It is read-only, like the rest of the viewer.<\/p><p>It opens from a task or a commit in the detail panel and fills the window. &quot;Back to canvas&quot; returns to the canvas as it was left, with its pins and layout.<\/p><p>Layout:<\/p><ul><li>Left: the stacks as a tree. Each stack lists its tasks from the bottom up, with status and gate marker; each task lists its commits; the selected task or commit lists the files it changed as a directory tree. Selecting a task shows its whole diff, selecting a commit shows that commit alone, and selecting a file scrolls the diff to it.<\/li><li>Middle: the selected task's diff: everything its branch adds on top of its parent, the stacked diff as it is reviewed in its pull request. Selecting one of its commits narrows the diff to that commit. Every file is in one scroll. Files on gated paths come first, labelled with the pattern that gated them.<\/li><li>Right: the agent session that made the selected commit, or the task's latest commit when the whole task is shown, found through its <code>Cairn-Session<\/code> trailer. Prompts, replies and tool calls in order, each tool call on one line (its name and its file or command) until opened. Redactions show where they were made.<\/li><\/ul><p>A task's diff runs from the parent of its first commit to its last commit, so it reads the same before and after the branch lands and is deleted.<\/p><p>Code in a diff is syntax-highlighted by its file's language, in the same colours as code blocks in the documents, in both the unified and the split view. A file in a language prddd cannot highlight shows as plain text, with its added and removed lines still marked.<\/p><p>Code and conversation link both ways:<\/p><ul><li>Each hunk is marked with the turn that wrote it. Clicking the mark scrolls the session to that tool call and opens it.<\/li><li>Clicking an edit in the session marks the hunks it wrote and scrolls the diff to the first.<\/li><li>A hunk is matched to the session's file edits by file and by the lines it adds or removes. A line written another way, by a shell command, a formatter or a code generator, matches no edit; its hunk says it is not traced to a turn, and the session is still shown.<\/li><li>A commit with no session, or with a session prddd cannot read, shows its diff alone and says why.<\/li><\/ul><p>prddd reads Claude Code session logs first. Other agents' logs come with their adapters.<\/p>",
             specs: [
               "spec.contract.session",
               "spec.sessions.reading",
@@ -2589,7 +2589,7 @@
             level: 2,
             title: "Implementation in Effect",
             parent: "prd.cairn-mvp",
-            html: "<p>The CLI and local server are written in Effect, so every side effect is a typed service that tests can swap out.<\/p><ul><li>Schemas: manifest, events, config, and commit trailers are Effect Schema definitions. Every file read from <code>.cairn/<\/code> is decoded through them, and failures are typed errors naming the bad field.<\/li><li>Services as Layers: <code>Git<\/code> (branches, log, trailers), <code>TraceStore<\/code> (<code>cairn.db<\/code>), <code>Planner<\/code> (model calls that write the spec and tasks), <code>Judge<\/code> (decision-model calls that judge them), <code>Orchestrator<\/code> (adapter to the user's runner), <code>Redactor<\/code>, and <code>Clock<\/code>.<\/li><li>Models: two kinds, each behind an <code>effect/ai<\/code> service. A language model writes (<code>LanguageModel<\/code>, for <code>Planner<\/code>); a decision model judges (<code>DecisionModel<\/code>, for <code>Judge<\/code>). Swapping a provider changes one Layer. Each can take a base URL, so a user can route calls through a gateway such as Cloudflare AI Gateway; Cairn does not require one.<\/li><li>Composition: one composition root per entrypoint (CLI, server). Live Layers in production; test Layers (fake git, in-memory SQLite, scripted planner, scripted judge) in tests.<\/li><li>Tests: <code>@effect/vitest<\/code> with <code>it.effect<\/code> and <code>it.layer<\/code>. Status derivation, gate detection, and lint run against test Layers with no real repo.<\/li><li>Viewer: Foldkit. Interaction logic (selection, chain highlighting, drawer state) lives in the pure update function and is unit tested without a render loop. Rendering only draws.<\/li><\/ul>",
+            html: "<p>The CLI and local server are written in Effect, so every side effect is a typed service that tests can swap out.<\/p><ul><li>Schemas: manifest, events, config, and commit trailers are Effect Schema definitions. Every file read from <code>.cairn/<\/code> is decoded through them, and failures are typed errors naming the bad field.<\/li><li>Services as Layers: <code>Git<\/code> (branches, log, trailers), <code>TraceStore<\/code> (<code>cairn.db<\/code>), <code>Planner<\/code> (model calls that write the spec and tasks), <code>Judge<\/code> (decision-model calls that judge them), <code>Orchestrator<\/code> (adapter to the user's runner), <code>Redactor<\/code>, and <code>Clock<\/code>.<\/li><li>Models: two kinds, each behind an <code>effect/ai<\/code> service. A language model writes (<code>LanguageModel<\/code>, for <code>Planner<\/code>); a decision model judges (<code>DecisionModel<\/code>, for <code>Judge<\/code>). Swapping a provider changes one Layer. Each can take a base URL, so a user can route calls through a gateway such as Cloudflare AI Gateway; prddd does not require one.<\/li><li>Composition: one composition root per entrypoint (CLI, server). Live Layers in production; test Layers (fake git, in-memory SQLite, scripted planner, scripted judge) in tests.<\/li><li>Tests: <code>@effect/vitest<\/code> with <code>it.effect<\/code> and <code>it.layer<\/code>. Status derivation, gate detection, and lint run against test Layers with no real repo.<\/li><li>Viewer: Foldkit. Interaction logic (selection, chain highlighting, drawer state) lives in the pure update function and is unit tested without a render loop. Rendering only draws.<\/li><\/ul>",
             specs: ["spec.package-layout", "spec.libraries", "spec.models"],
             defers: [],
             context: [],
@@ -2600,7 +2600,7 @@
             level: 2,
             title: "Contract package",
             parent: "prd.cairn-mvp",
-            html: "<p><code>@cairn/contract<\/code> is the single source of truth for everything an orchestrator reads or writes, and it must work from plain JavaScript.<\/p><ul><li>Effect Schema definitions for manifest, events, config, trailers, and judgments.<\/li><li>Generated JSON Schema files, so any language can validate <code>.cairn/<\/code> files.<\/li><li>Plain JS entry points: <code>parseManifest(json)<\/code>, <code>parseEvent(line)<\/code>, <code>formatTrailers(task)<\/code>. Each returns a result or throws an error naming the bad field. Callers need no Effect knowledge.<\/li><li>Shipped <code>.d.ts<\/code> types, so JS users get editor autocomplete and checked JSDoc.<\/li><li>A <code>version<\/code> field on every file, with migrations in the package, so old manifests keep loading.<\/li><\/ul><p>Adapters for Claude subagents, Pi, and plain shell scripts import only this package.<\/p>",
+            html: "<p><code>@prddd/contract<\/code> is the single source of truth for everything an orchestrator reads or writes, and it must work from plain JavaScript.<\/p><ul><li>Effect Schema definitions for manifest, events, config, trailers, and judgments.<\/li><li>Generated JSON Schema files, so any language can validate <code>.cairn/<\/code> files.<\/li><li>Plain JS entry points: <code>parseManifest(json)<\/code>, <code>parseEvent(line)<\/code>, <code>formatTrailers(task)<\/code>. Each returns a result or throws an error naming the bad field. Callers need no Effect knowledge.<\/li><li>Shipped <code>.d.ts<\/code> types, so JS users get editor autocomplete and checked JSDoc.<\/li><li>A <code>version<\/code> field on every file, with migrations in the package, so old manifests keep loading.<\/li><\/ul><p>Adapters for Claude subagents, Pi, and plain shell scripts import only this package.<\/p>",
             specs: ["spec.contract", "spec.contract.trace", "spec.contract.javascript-entry"],
             defers: [],
             context: [],
@@ -2626,7 +2626,7 @@
             level: 2,
             title: "Acceptance criteria",
             parent: "prd.cairn-mvp",
-            html: "<ul><li>Running <code>cairn init<\/code>, <code>cairn plan<\/code>, and the orchestrator on a real RinkSide feature produces a manifest with at least three stacked tasks.<\/li><li>Every commit on those branches has Cairn trailers, including a <code>Cairn-Session<\/code> ID that resolves to a redacted session in <code>cairn.db<\/code>.<\/li><li>A task touching a migrations path is gated and its children do not start until it is approved.<\/li><li>Opening a task in the code view shows its whole stacked diff with syntax-highlighted code, and each of its commits can be shown alone.<\/li><li>Fuzzy search finds abbreviated and mistyped titles and prose, marks the matched text, and brings the selected result and its chain into view; clearing it preserves pins and the drawer.<\/li><li>The viewer shows correct status for every PRD section, and clicking a PRD section reaches its commits in two clicks or fewer.<\/li><li><code>cairn lint<\/code> catches an orphaned section ID and an unmapped PRD section.<\/li><li>A drafted task judged too large is broken down before the plan is printed, and the plan output says so.<\/li><li>A task's model is changed only when Jev is confident; otherwise the planner's choice stands and is reported as <code>unsure<\/code>.<\/li><li>A judgment on a task that has since changed shows as stale.<\/li><li>With no <code>TYPESAFE_API_KEY<\/code>, <code>cairn plan<\/code> still writes the manifest and says that judging was skipped.<\/li><li>In the code view, a hunk an agent wrote with its edit tools reaches the tool call that wrote it in one click, and a hunk written another way says it is not traced.<\/li><\/ul>",
+            html: "<ul><li>Running <code>prd init<\/code>, <code>prd plan<\/code>, and the orchestrator on a real RinkSide feature produces a manifest with at least three stacked tasks.<\/li><li>Every commit on those branches has prddd trailers, including a <code>Cairn-Session<\/code> ID that resolves to a redacted session in <code>cairn.db<\/code>.<\/li><li>A task touching a migrations path is gated and its children do not start until it is approved.<\/li><li>Opening a task in the code view shows its whole stacked diff with syntax-highlighted code, and each of its commits can be shown alone.<\/li><li>Fuzzy search finds abbreviated and mistyped titles and prose, marks the matched text, and brings the selected result and its chain into view; clearing it preserves pins and the drawer.<\/li><li>The viewer shows correct status for every PRD section, and clicking a PRD section reaches its commits in two clicks or fewer.<\/li><li><code>prd lint<\/code> catches an orphaned section ID and an unmapped PRD section.<\/li><li>A drafted task judged too large is broken down before the plan is printed, and the plan output says so.<\/li><li>A task's model is changed only when Jev is confident; otherwise the planner's choice stands and is reported as <code>unsure<\/code>.<\/li><li>A judgment on a task that has since changed shows as stale.<\/li><li>With no <code>TYPESAFE_API_KEY<\/code>, <code>prd plan<\/code> still writes the manifest and says that judging was skipped.<\/li><li>In the code view, a hunk an agent wrote with its edit tools reaches the tool call that wrote it in one click, and a hunk written another way says it is not traced.<\/li><\/ul>",
             specs: ["spec.viewer.detail-panel", "spec.acceptance"],
             defers: [],
             context: [],
@@ -2637,7 +2637,7 @@
             level: 2,
             title: "One-day build order",
             parent: "prd.cairn-mvp",
-            html: "<ol><li>Section ID parser and <code>cairn ids<\/code> (1h).<\/li><li>Manifest schema, <code>cairn plan<\/code> prompt, and <code>cairn lint<\/code> (2h).<\/li><li>Judging: questions, verdicts, <code>cairn judge<\/code> (1h).<\/li><li>Orchestrator contract: events, trailers, session IDs in <code>cairn.db<\/code>, redaction (2h).<\/li><li>Status derivation from events and git (1h).<\/li><li>Viewer: three columns, badges, curves, detail panel, judgment markers (3h).<\/li><li>Fuzzy search follow-up: title/ID/branch matching, search navigation and chain highlighting, then prose search and inline marks (roughly 2–3 engineering days including verification; separate from the original one-day baseline).<\/li><li>Dogfood on one RinkSide feature and fix what breaks (1h).<\/li><\/ol>",
+            html: "<ol><li>Section ID parser and <code>prd ids<\/code> (1h).<\/li><li>Manifest schema, <code>prd plan<\/code> prompt, and <code>prd lint<\/code> (2h).<\/li><li>Judging: questions, verdicts, <code>prd judge<\/code> (1h).<\/li><li>Orchestrator contract: events, trailers, session IDs in <code>cairn.db<\/code>, redaction (2h).<\/li><li>Status derivation from events and git (1h).<\/li><li>Viewer: three columns, badges, curves, detail panel, judgment markers (3h).<\/li><li>Fuzzy search follow-up: title/ID/branch matching, search navigation and chain highlighting, then prose search and inline marks (roughly 2–3 engineering days including verification; separate from the original one-day baseline).<\/li><li>Dogfood on one RinkSide feature and fix what breaks (1h).<\/li><\/ol>",
             specs: [],
             defers: [],
             context: ["spec.format"],
@@ -2703,7 +2703,7 @@
             level: 3,
             title: "Architecture",
             parent: "prd.v2-multiplayer-on-cloudflare",
-            html: "<ul><li>One Durable Object per room (one feature). It holds the Loro document, applies updates, and fans them out over hibernatable WebSockets.<\/li><li>Storage: Durable Object SQLite for updates and snapshots. R2 for version snapshots and opt-in redacted sessions.<\/li><li>Single writer for LWW state: statuses and leases are written through the room's Durable Object, which serializes them.<\/li><li>Local bridge: <code>cairn connect<\/code> links a repo's <code>.cairn/<\/code> to a room. It pushes events, commit SHAs, and session IDs, and pulls PRD and spec edits back to markdown on disk.<\/li><li>Offline: the viewer still works on local files. Loro merges edits made while disconnected.<\/li><li>Deploy: Worker, Durable Object namespace, R2 bucket, and the Foldkit site, all defined in Alchemy. Room tokens live in each room's storage, so no signing key is needed yet. Model keys never reach the server.<\/li><\/ul>",
+            html: "<ul><li>One Durable Object per room (one feature). It holds the Loro document, applies updates, and fans them out over hibernatable WebSockets.<\/li><li>Storage: Durable Object SQLite for updates and snapshots. R2 for version snapshots and opt-in redacted sessions.<\/li><li>Single writer for LWW state: statuses and leases are written through the room's Durable Object, which serializes them.<\/li><li>Local bridge: <code>prd connect<\/code> links a repo's <code>.cairn/<\/code> to a room. It pushes events, commit SHAs, and session IDs, and pulls PRD and spec edits back to markdown on disk.<\/li><li>Offline: the viewer still works on local files. Loro merges edits made while disconnected.<\/li><li>Deploy: Worker, Durable Object namespace, R2 bucket, and the Foldkit site, all defined in Alchemy. Room tokens live in each room's storage, so no signing key is needed yet. Model keys never reach the server.<\/li><\/ul>",
             specs: [],
             defers: [],
             context: [],
@@ -2757,7 +2757,7 @@
         spec: {
           "spec.cairn-mvp-spec": {
             id: "spec.cairn-mvp-spec",
-            title: "Cairn MVP spec",
+            title: "prddd MVP spec",
             parent: null,
             human: false,
             implements: [],
@@ -2765,11 +2765,11 @@
             dependsOn: [],
             tasks: [],
             summary:
-              "This spec turns prd.md into code, sets the format that `cairn plan` writes, and lists what is already built.",
+              "This spec turns prd.md into code, sets the format that `prd plan` writes, and lists what is already built.",
             requirements: [],
             decisions: [],
             tests: 0,
-            html: '<p>This spec turns <span class="lnk">prd.md<\/span> into code. It is the first spec Cairn has, so it also sets the format that <code>cairn plan<\/code> writes.<\/p><p>Already built: the section ID parser (<code>packages/core/src/section-ids.ts<\/code>), a task machine without <code>failed<\/code>, the presence room and server, and a viewer that lists demo rows. Everything else below is new.<\/p>',
+            html: '<p>This spec turns <span class="lnk">prd.md<\/span> into code. It is the first spec prddd has, so it also sets the format that <code>prd plan<\/code> writes.<\/p><p>Already built: the section ID parser (<code>packages/core/src/section-ids.ts<\/code>), a task machine without <code>failed<\/code>, the presence room and server, and a viewer that lists demo rows. Everything else below is new.<\/p>',
           },
           "spec.format": {
             id: "spec.format",
@@ -2803,7 +2803,7 @@
               ],
             ],
             tests: 0,
-            html: '<p>Each spec section starts with a list of keys, before any prose. <code>cairn lint<\/code>, the planner and the viewer read them.<\/p><div class="tbl"><table><thead><tr><th>Key<\/th><th>Value<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>Implements<\/code><\/td><td>PRD section IDs<\/td><td>Curves, rollup, coverage<\/td><\/tr><tr><td><code>Files<\/code><\/td><td>Paths it will touch; a trailing <code>/<\/code> is a dir<\/td><td>Plan-time gate detection<\/td><\/tr><tr><td><code>Depends on<\/code><\/td><td>Spec section IDs<\/td><td>Stack order<\/td><\/tr><tr><td><code>Defers<\/code><\/td><td>PRD section IDs left for later<\/td><td>Coverage; the viewer shows them as deferred<\/td><\/tr><tr><td><code>Context<\/code><\/td><td>PRD section IDs that need no code<\/td><td>Coverage; the viewer shows no badge<\/td><\/tr><\/tbody><\/table><\/div><p>IDs are written in backticks and separated by commas. A key applies to its section and every section below it.<\/p><p>A PRD section is covered when it, or a section under it, appears in some <code>Implements<\/code>, <code>Defers<\/code> or <code>Context<\/code> key. A <code>Defers<\/code> or <code>Context<\/code> key covers the sections under the one it names too. &quot;Under&quot; means in the heading tree, not by ID prefix: the top heading does not namespace its children, so <a class="ref" data-act="jump" data-id="prd.goal"><code>prd.goal<\/code><\/a> sits under <a class="ref" data-act="jump" data-id="prd.cairn-mvp"><code>prd.cairn-mvp<\/code><\/a>.<\/p>',
+            html: '<p>Each spec section starts with a list of keys, before any prose. <code>prd lint<\/code>, the planner and the viewer read them.<\/p><div class="tbl"><table><thead><tr><th>Key<\/th><th>Value<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>Implements<\/code><\/td><td>PRD section IDs<\/td><td>Curves, rollup, coverage<\/td><\/tr><tr><td><code>Files<\/code><\/td><td>Paths it will touch; a trailing <code>/<\/code> is a dir<\/td><td>Plan-time gate detection<\/td><\/tr><tr><td><code>Depends on<\/code><\/td><td>Spec section IDs<\/td><td>Stack order<\/td><\/tr><tr><td><code>Defers<\/code><\/td><td>PRD section IDs left for later<\/td><td>Coverage; the viewer shows them as deferred<\/td><\/tr><tr><td><code>Context<\/code><\/td><td>PRD section IDs that need no code<\/td><td>Coverage; the viewer shows no badge<\/td><\/tr><\/tbody><\/table><\/div><p>IDs are written in backticks and separated by commas. A key applies to its section and every section below it.<\/p><p>A PRD section is covered when it, or a section under it, appears in some <code>Implements<\/code>, <code>Defers<\/code> or <code>Context<\/code> key. A <code>Defers<\/code> or <code>Context<\/code> key covers the sections under the one it names too. &quot;Under&quot; means in the heading tree, not by ID prefix: the top heading does not namespace its children, so <a class="ref" data-act="jump" data-id="prd.goal"><code>prd.goal<\/code><\/a> sits under <a class="ref" data-act="jump" data-id="prd.cairn-mvp"><code>prd.cairn-mvp<\/code><\/a>.<\/p>',
           },
           "spec.scope": {
             id: "spec.scope",
@@ -2816,13 +2816,13 @@
             tasks: ["t41"],
             summary: "Scopes the spec to v1 and keeps the already-built presence piece.",
             requirements: [
-              ["must", "`cairn serve` keeps serving `/presence` next to the trace API."],
+              ["must", "`prd serve` keeps serving `/presence` next to the trace API."],
             ],
             decisions: [
               ["Cover v1 only; presence is the one v2 piece already built and it stays.", null],
             ],
             tests: 0,
-            html: "<p>This spec covers v1. Presence is the one v2 piece already built, and it stays: <code>cairn serve<\/code> keeps serving <code>/presence<\/code> next to the trace API.<\/p>",
+            html: "<p>This spec covers v1. Presence is the one v2 piece already built, and it stays: <code>prd serve<\/code> keeps serving <code>/presence<\/code> next to the trace API.<\/p>",
           },
           "spec.package-layout": {
             id: "spec.package-layout",
@@ -2896,10 +2896,10 @@
                 "Leave out Cloudflare AI Gateway as a dependency.",
                 "It is a proxy, not a library; baseUrl in config lets a user route through it.",
               ],
-              ["Leave out Workers AI.", "Cairn runs on the user's machine, not in a Worker."],
+              ["Leave out Workers AI.", "prddd runs on the user's machine, not in a Worker."],
             ],
             tests: 0,
-            html: '<p>Already installed, and kept:<\/p><div class="tbl"><table><thead><tr><th>Library<\/th><th>Version<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>effect<\/code><\/td><td>4.1.5<\/td><td>Schema, services, <code>effect/cli<\/code>, <code>effect/ai<\/code>, HTTP<\/td><\/tr><tr><td><code>xstate<\/code> and <code>@xstate/effect<\/code><\/td><td>6.0.0-beta.4, 1.0.0-beta.3<\/td><td>Task and room machines<\/td><\/tr><tr><td><code>foldkit<\/code><\/td><td>0.171.0<\/td><td>The viewer<\/td><\/tr><\/tbody><\/table><\/div><p>New:<\/p><div class="tbl"><table><thead><tr><th>Library<\/th><th>Version<\/th><th>License<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>@pierre/diffs<\/code><\/td><td>1.6.4<\/td><td>Apache-2.0<\/td><td>Parsing patches into hunks and rendering task and commit diffs<\/td><\/tr><tr><td><code>@pierre/highlights<\/code><\/td><td>0.5.2<\/td><td>Apache-2.0<\/td><td>Syntax colours for fenced code in the viewer<\/td><\/tr><tr><td><code>pele<\/code><\/td><td>1.13.0<\/td><td>MIT<\/td><td>Drawing Mermaid diagrams as SVG in the viewer<\/td><\/tr><tr><td><code>@xyflow/system<\/code><\/td><td>1.0.0<\/td><td>MIT<\/td><td>Bezier paths, viewport math and pan/zoom for the canvas<\/td><\/tr><tr><td><code>@effect/ai-anthropic<\/code><\/td><td>4.1.5<\/td><td>MIT<\/td><td>The live <code>LanguageModel<\/code>, for the <code>Planner<\/code><\/td><\/tr><tr><td><code>@effect/ai-typesafe<\/code><\/td><td>4.1.5<\/td><td>MIT<\/td><td>The live <code>DecisionModel<\/code> (Jev), for the <code>Judge<\/code><\/td><\/tr><tr><td><code>mdast-util-from-markdown<\/code>, <code>mdast-util-gfm<\/code>, <code>micromark-extension-gfm<\/code><\/td><td>2.1.0, 3.1.0, 3.0.0<\/td><td>MIT<\/td><td>Markdown to nodes for the viewer<\/td><\/tr><\/tbody><\/table><\/div><p>Built into Node 24, so no package: <code>node:sqlite<\/code> for <code>cairn.db<\/code>, and <code>path.matchesGlob<\/code> for gate patterns. Diffs come from <code>git<\/code>, so the CLI needs no diff library.<\/p><p>Considered and left out:<\/p><ul><li><code>@pierre/words<\/code> renders markdown to HTML strings through WebAssembly and is built for streaming model output. It drops raw HTML and checks URLs, but its output is still a string, so the viewer would need <code>innerHTML<\/code> for the whole document, and its hooks take and return HTML strings, so the <code>{#id}<\/code> headings, their <code>data-section<\/code> attributes and the title buttons that send Messages would have to be rebuilt from strings. Its Mermaid plugin needs <code>pele<\/code> anyway, and its code plugin needs <code>@pierre/highlights<\/code>; the viewer uses both directly. It may suit streaming session logs later.<\/li><li><code>mermaid<\/code> for diagrams: 123 MB unpacked with d3, cytoscape and elkjs behind it, and an asynchronous render that needs a DOM. <code>pele<\/code> draws the same syntax (Mermaid 12.1.0) synchronously from one dependency-free package, and escapes the diagram text itself.<\/li><li>Shiki, through <code>@pierre/diffs<\/code>, for code blocks: it loads grammars asynchronously, so a block would need a Model field and Messages to arrive after the first render. <code>@pierre/highlights<\/code> returns tokens synchronously, and the view turns them into spans with no <code>innerHTML<\/code>. It is in beta, so its version is pinned exactly. Diffs use it too: <code>@pierre/diffs<\/code> takes <code>preferredHighlighter: &quot;highlights&quot;<\/code>, so one set of lexers colours both fences and diffs and Shiki is never loaded.<\/li><li>A SQLite package such as <code>better-sqlite3<\/code>, since <code>node:sqlite<\/code> needs no native build.<\/li><li>Rete, JointJS, Cytoscape, Drawflow and LiteGraph. Each owns its scene and graph state, which would put state in two places beside the Foldkit model.<\/li><li><code>elkjs<\/code> for layout: EPL-2.0 or GPL-3.0 and 8 MB. <code>@dagrejs/dagre<\/code> (MIT) is the choice when layout stops being fixed.<\/li><li>The AI SDK (<code>ai<\/code>, <code>@ai-sdk/anthropic<\/code>, <code>@ai-sdk/typesafe-ai<\/code>). It would add a second schema language and a Promise API beside Effect, and <code>effect/ai<\/code> already covers both language and decision models with Effect Schema.<\/li><li>Cloudflare AI Gateway as a dependency. It is a proxy, not a library; <code>baseUrl<\/code> in config lets a user route through it (see <code>spec.models<\/code>).<\/li><li>Workers AI. Cairn runs on the user\'s machine, not in a Worker.<\/li><\/ul>',
+            html: '<p>Already installed, and kept:<\/p><div class="tbl"><table><thead><tr><th>Library<\/th><th>Version<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>effect<\/code><\/td><td>4.1.5<\/td><td>Schema, services, <code>effect/cli<\/code>, <code>effect/ai<\/code>, HTTP<\/td><\/tr><tr><td><code>xstate<\/code> and <code>@xstate/effect<\/code><\/td><td>6.0.0-beta.4, 1.0.0-beta.3<\/td><td>Task and room machines<\/td><\/tr><tr><td><code>foldkit<\/code><\/td><td>0.171.0<\/td><td>The viewer<\/td><\/tr><\/tbody><\/table><\/div><p>New:<\/p><div class="tbl"><table><thead><tr><th>Library<\/th><th>Version<\/th><th>License<\/th><th>Used for<\/th><\/tr><\/thead><tbody><tr><td><code>@pierre/diffs<\/code><\/td><td>1.6.4<\/td><td>Apache-2.0<\/td><td>Parsing patches into hunks and rendering task and commit diffs<\/td><\/tr><tr><td><code>@pierre/highlights<\/code><\/td><td>0.5.2<\/td><td>Apache-2.0<\/td><td>Syntax colours for fenced code in the viewer<\/td><\/tr><tr><td><code>pele<\/code><\/td><td>1.13.0<\/td><td>MIT<\/td><td>Drawing Mermaid diagrams as SVG in the viewer<\/td><\/tr><tr><td><code>@xyflow/system<\/code><\/td><td>1.0.0<\/td><td>MIT<\/td><td>Bezier paths, viewport math and pan/zoom for the canvas<\/td><\/tr><tr><td><code>@effect/ai-anthropic<\/code><\/td><td>4.1.5<\/td><td>MIT<\/td><td>The live <code>LanguageModel<\/code>, for the <code>Planner<\/code><\/td><\/tr><tr><td><code>@effect/ai-typesafe<\/code><\/td><td>4.1.5<\/td><td>MIT<\/td><td>The live <code>DecisionModel<\/code> (Jev), for the <code>Judge<\/code><\/td><\/tr><tr><td><code>mdast-util-from-markdown<\/code>, <code>mdast-util-gfm<\/code>, <code>micromark-extension-gfm<\/code><\/td><td>2.1.0, 3.1.0, 3.0.0<\/td><td>MIT<\/td><td>Markdown to nodes for the viewer<\/td><\/tr><\/tbody><\/table><\/div><p>Built into Node 24, so no package: <code>node:sqlite<\/code> for <code>cairn.db<\/code>, and <code>path.matchesGlob<\/code> for gate patterns. Diffs come from <code>git<\/code>, so the CLI needs no diff library.<\/p><p>Considered and left out:<\/p><ul><li><code>@pierre/words<\/code> renders markdown to HTML strings through WebAssembly and is built for streaming model output. It drops raw HTML and checks URLs, but its output is still a string, so the viewer would need <code>innerHTML<\/code> for the whole document, and its hooks take and return HTML strings, so the <code>{#id}<\/code> headings, their <code>data-section<\/code> attributes and the title buttons that send Messages would have to be rebuilt from strings. Its Mermaid plugin needs <code>pele<\/code> anyway, and its code plugin needs <code>@pierre/highlights<\/code>; the viewer uses both directly. It may suit streaming session logs later.<\/li><li><code>mermaid<\/code> for diagrams: 123 MB unpacked with d3, cytoscape and elkjs behind it, and an asynchronous render that needs a DOM. <code>pele<\/code> draws the same syntax (Mermaid 12.1.0) synchronously from one dependency-free package, and escapes the diagram text itself.<\/li><li>Shiki, through <code>@pierre/diffs<\/code>, for code blocks: it loads grammars asynchronously, so a block would need a Model field and Messages to arrive after the first render. <code>@pierre/highlights<\/code> returns tokens synchronously, and the view turns them into spans with no <code>innerHTML<\/code>. It is in beta, so its version is pinned exactly. Diffs use it too: <code>@pierre/diffs<\/code> takes <code>preferredHighlighter: &quot;highlights&quot;<\/code>, so one set of lexers colours both fences and diffs and Shiki is never loaded.<\/li><li>A SQLite package such as <code>better-sqlite3<\/code>, since <code>node:sqlite<\/code> needs no native build.<\/li><li>Rete, JointJS, Cytoscape, Drawflow and LiteGraph. Each owns its scene and graph state, which would put state in two places beside the Foldkit model.<\/li><li><code>elkjs<\/code> for layout: EPL-2.0 or GPL-3.0 and 8 MB. <code>@dagrejs/dagre<\/code> (MIT) is the choice when layout stops being fixed.<\/li><li>The AI SDK (<code>ai<\/code>, <code>@ai-sdk/anthropic<\/code>, <code>@ai-sdk/typesafe-ai<\/code>). It would add a second schema language and a Promise API beside Effect, and <code>effect/ai<\/code> already covers both language and decision models with Effect Schema.<\/li><li>Cloudflare AI Gateway as a dependency. It is a proxy, not a library; <code>baseUrl<\/code> in config lets a user route through it (see <code>spec.models<\/code>).<\/li><li>Workers AI. prddd runs on the user\'s machine, not in a Worker.<\/li><\/ul>',
           },
           "spec.contract": {
             id: "spec.contract",
@@ -2980,10 +2980,10 @@
               ],
               [
                 "must-not",
-                "Nothing reads status, commits or sessions to decide anything; they are a snapshot Cairn writes.",
+                "Nothing reads status, commits or sessions to decide anything; they are a snapshot prddd writes.",
               ],
               ["must", "Derived status (spec.status.derivation) is the truth."],
-              ["must", "Only Cairn writes manifest.json."],
+              ["must", "Only prddd writes manifest.json."],
               ["must", "ManifestTask gains dependsOn: the tasks this one needs."],
               ["must", "Task IDs are t1, t2, … in dependency order."],
               [
@@ -2994,11 +2994,11 @@
             decisions: [
               [
                 "status, commits and sessions are a snapshot; derived status is the truth.",
-                "Cairn writes them but nothing reads them to decide anything.",
+                "prddd writes them but nothing reads them to decide anything.",
               ],
             ],
             tests: 0,
-            html: '<pre data-lang="ts"><code>Manifest = {\n  version: 1\n  feature: Slug\n  baseBranch: string\n  tasks: NonEmptyArray&lt;ManifestTask&gt;\n}\n\nManifestTask = {\n  id: TaskId // t1, t2, ... in dependency order (see spec.planning.stack-order)\n  title: NonEmptyString\n  prdSections: NonEmptyArray&lt;PrdSectionId&gt;\n  specSections: NonEmptyArray&lt;SpecSectionId&gt;\n  files: Array&lt;string&gt; // new: the declared files plan-time detection runs on\n  branch: string // &lt;feature&gt;/&lt;NN&gt;-&lt;slug&gt;\n  parent: TaskId | null // see spec.planning.stack-order\n  dependsOn: Array&lt;TaskId&gt; // new: the tasks this one needs\n  worktree: string | null // new: where it is built; null is the repo\'s own checkout\n  model: NonEmptyString\n  reasoning: &quot;low&quot; | &quot;medium&quot; | &quot;high&quot; | &quot;xhigh&quot; | &quot;max&quot;\n  humanGate: { required: boolean; reasons: Array&lt;GateReason&gt; }\n  status: TaskStatus\n  commits: Array&lt;Sha&gt;\n  sessions: Array&lt;SessionId&gt;\n}\n\nGateReason = &quot;tag:human&quot; | `path:${string}`\nTaskStatus = &quot;pending&quot; | &quot;running&quot; | &quot;blocked_on_human&quot; | &quot;failed&quot; | &quot;done&quot; | &quot;landed&quot;<\/code><\/pre><p><code>TaskStatus<\/code> gains <code>failed<\/code>. The existing <code>Task<\/code> schema, with one <code>section<\/code> and a <code>gated<\/code> flag, is replaced by <code>ManifestTask<\/code>; the machine and the viewer move to it.<\/p><p><code>status<\/code>, <code>commits<\/code> and <code>sessions<\/code> are a snapshot. Cairn writes them; nothing reads them to decide anything. Derived status (see <code>spec.status.derivation<\/code>) is the truth. Only Cairn writes <code>manifest.json<\/code>.<\/p>',
+            html: '<pre data-lang="ts"><code>Manifest = {\n  version: 1\n  feature: Slug\n  baseBranch: string\n  tasks: NonEmptyArray&lt;ManifestTask&gt;\n}\n\nManifestTask = {\n  id: TaskId // t1, t2, ... in dependency order (see spec.planning.stack-order)\n  title: NonEmptyString\n  prdSections: NonEmptyArray&lt;PrdSectionId&gt;\n  specSections: NonEmptyArray&lt;SpecSectionId&gt;\n  files: Array&lt;string&gt; // new: the declared files plan-time detection runs on\n  branch: string // &lt;feature&gt;/&lt;NN&gt;-&lt;slug&gt;\n  parent: TaskId | null // see spec.planning.stack-order\n  dependsOn: Array&lt;TaskId&gt; // new: the tasks this one needs\n  worktree: string | null // new: where it is built; null is the repo\'s own checkout\n  model: NonEmptyString\n  reasoning: &quot;low&quot; | &quot;medium&quot; | &quot;high&quot; | &quot;xhigh&quot; | &quot;max&quot;\n  humanGate: { required: boolean; reasons: Array&lt;GateReason&gt; }\n  status: TaskStatus\n  commits: Array&lt;Sha&gt;\n  sessions: Array&lt;SessionId&gt;\n}\n\nGateReason = &quot;tag:human&quot; | `path:${string}`\nTaskStatus = &quot;pending&quot; | &quot;running&quot; | &quot;blocked_on_human&quot; | &quot;failed&quot; | &quot;done&quot; | &quot;landed&quot;<\/code><\/pre><p><code>TaskStatus<\/code> gains <code>failed<\/code>. The existing <code>Task<\/code> schema, with one <code>section<\/code> and a <code>gated<\/code> flag, is replaced by <code>ManifestTask<\/code>; the machine and the viewer move to it.<\/p><p><code>status<\/code>, <code>commits<\/code> and <code>sessions<\/code> are a snapshot. prddd writes them; nothing reads them to decide anything. Derived status (see <code>spec.status.derivation<\/code>) is the truth. Only prddd writes <code>manifest.json<\/code>.<\/p>',
           },
           "spec.contract.events": {
             id: "spec.contract.events",
@@ -3088,7 +3088,7 @@
             ],
             decisions: [],
             tests: 1,
-            html: '<p><code>Trace<\/code> is what the server sends and the viewer draws. <code>cairn status --json<\/code> prints it, and the demo loads one from a file.<\/p><pre data-lang="ts"><code>Trace = {\n  version: 1\n  feature: Slug\n  baseBranch: string\n  prd: TraceDocument\n  spec: TraceDocument\n  tasks: Array&lt;TraceTask&gt; // manifest order\n  sections: Array&lt;{ id: SectionId; status: SectionStatus }&gt; // every PRD and spec section\n  warnings: Array&lt;TraceWarning&gt;\n  judgments: Array&lt;Judgment &amp; { stale: boolean }&gt; // empty until the judging work fills it (see spec.server)\n}\n\nTraceDocument = {\n  path: string // &quot;.cairn/prd.md&quot; or &quot;.cairn/spec.md&quot;\n  markdown: string // the whole file, rendered by the viewer\n  sections: Array&lt;TraceSection&gt;\n}\n\nTraceSection = {\n  id: SectionId\n  title: string // without the {#id}\n  level: number\n  line: number\n  parent: SectionId | null\n  human: boolean\n  keys: {\n    // own keys plus inherited ones; all empty in the PRD\n    implements: Array&lt;PrdSectionId&gt;\n    files: Array&lt;string&gt;\n    dependsOn: Array&lt;SpecSectionId&gt;\n    defers: Array&lt;PrdSectionId&gt;\n    context: Array&lt;PrdSectionId&gt;\n  }\n}\n\nTraceTask = Omit&lt;ManifestTask, &quot;status&quot; | &quot;commits&quot;&gt; &amp; {\n  status: TaskStatus // derived, not the manifest snapshot\n  waiting: boolean // pending, with a blocked_on_human task below it\n  gate: { required: boolean; reasons: Array&lt;GateReason&gt; } // effective: plan time plus the files its commits changed\n  commits: Array&lt;TraceCommit&gt;\n  events: Array&lt;Event&gt; // sorted as derivation sorts them\n}\n\nTraceCommit = {\n  sha: Sha\n  parents: Array&lt;Sha&gt;\n  subject: string\n  files: Array&lt;string&gt;\n  sections: Array&lt;SpecSectionId&gt; // from Cairn-Section trailers\n  session: SessionId | null // from Cairn-Session\n}\n\nTraceWarning = {\n  kind: &quot;illegal-transition&quot; | &quot;non-human-approval&quot; | &quot;unknown-task&quot; | &quot;missing-trailers&quot; | &quot;landed-without-approval&quot; | &quot;missing-session&quot;\n  message: string\n  taskId: TaskId | null\n  sha: Sha | null\n}<\/code><\/pre><p><code>TraceSection<\/code> is declared here rather than imported from core\'s <code>Section<\/code>, so the viewer depends only on the contract. The trace carries no positions: the viewer lays everything out itself (see <code>spec.viewer.model-and-messages<\/code>).<\/p><p>The viewer is built against this schema and the demo trace, so it does not wait for the CLI or the server. The demo trace has to decode through <code>Trace<\/code>; a test checks it.<\/p>',
+            html: '<p><code>Trace<\/code> is what the server sends and the viewer draws. <code>prd status --json<\/code> prints it, and the demo loads one from a file.<\/p><pre data-lang="ts"><code>Trace = {\n  version: 1\n  feature: Slug\n  baseBranch: string\n  prd: TraceDocument\n  spec: TraceDocument\n  tasks: Array&lt;TraceTask&gt; // manifest order\n  sections: Array&lt;{ id: SectionId; status: SectionStatus }&gt; // every PRD and spec section\n  warnings: Array&lt;TraceWarning&gt;\n  judgments: Array&lt;Judgment &amp; { stale: boolean }&gt; // empty until the judging work fills it (see spec.server)\n}\n\nTraceDocument = {\n  path: string // &quot;.cairn/prd.md&quot; or &quot;.cairn/spec.md&quot;\n  markdown: string // the whole file, rendered by the viewer\n  sections: Array&lt;TraceSection&gt;\n}\n\nTraceSection = {\n  id: SectionId\n  title: string // without the {#id}\n  level: number\n  line: number\n  parent: SectionId | null\n  human: boolean\n  keys: {\n    // own keys plus inherited ones; all empty in the PRD\n    implements: Array&lt;PrdSectionId&gt;\n    files: Array&lt;string&gt;\n    dependsOn: Array&lt;SpecSectionId&gt;\n    defers: Array&lt;PrdSectionId&gt;\n    context: Array&lt;PrdSectionId&gt;\n  }\n}\n\nTraceTask = Omit&lt;ManifestTask, &quot;status&quot; | &quot;commits&quot;&gt; &amp; {\n  status: TaskStatus // derived, not the manifest snapshot\n  waiting: boolean // pending, with a blocked_on_human task below it\n  gate: { required: boolean; reasons: Array&lt;GateReason&gt; } // effective: plan time plus the files its commits changed\n  commits: Array&lt;TraceCommit&gt;\n  events: Array&lt;Event&gt; // sorted as derivation sorts them\n}\n\nTraceCommit = {\n  sha: Sha\n  parents: Array&lt;Sha&gt;\n  subject: string\n  files: Array&lt;string&gt;\n  sections: Array&lt;SpecSectionId&gt; // from Cairn-Section trailers\n  session: SessionId | null // from Cairn-Session\n}\n\nTraceWarning = {\n  kind: &quot;illegal-transition&quot; | &quot;non-human-approval&quot; | &quot;unknown-task&quot; | &quot;missing-trailers&quot; | &quot;landed-without-approval&quot; | &quot;missing-session&quot;\n  message: string\n  taskId: TaskId | null\n  sha: Sha | null\n}<\/code><\/pre><p><code>TraceSection<\/code> is declared here rather than imported from core\'s <code>Section<\/code>, so the viewer depends only on the contract. The trace carries no positions: the viewer lays everything out itself (see <code>spec.viewer.model-and-messages<\/code>).<\/p><p>The viewer is built against this schema and the demo trace, so it does not wait for the CLI or the server. The demo trace has to decode through <code>Trace<\/code>; a test checks it.<\/p>',
           },
           "spec.contract.session": {
             id: "spec.contract.session",
@@ -3118,12 +3118,12 @@
             ],
             decisions: [
               [
-                "cairn.db keeps the redacted log as the agent wrote it; Session is how Cairn reads it.",
+                "cairn.db keeps the redacted log as the agent wrote it; Session is how prddd reads it.",
                 "A better reader later needs no migration.",
               ],
             ],
             tests: 0,
-            html: "<p><code>Session<\/code> is what <code>GET /api/sessions/:id<\/code> sends and the session pane draws. <code>cairn.db<\/code> keeps the redacted log as the agent wrote it; <code>Session<\/code> is how Cairn reads it (see <code>spec.sessions.reading<\/code>), so a better reader later needs no migration.<\/p><pre data-lang=\"ts\"><code>Session = {\n  version: 1\n  id: SessionId\n  taskId: TaskId\n  format: &quot;claude-code&quot; | &quot;unknown&quot;\n  turns: Array&lt;Turn&gt; // log order\n  skipped: number // lines of a read type that did not decode\n  redactions: Record&lt;string, number&gt; // count per kind\n  notes: Array&lt;SessionNote&gt;\n}\n\nTurn = PromptTurn | ReplyTurn | ToolTurn\n\nPromptTurn = { kind: &quot;prompt&quot;; id: string; at: DateTime.Utc; text: string } // id: the log line's uuid\nReplyTurn = { kind: &quot;reply&quot;; id: string; at: DateTime.Utc; text: string }\n\nToolTurn = {\n  kind: &quot;tool&quot;\n  id: string // the tool call's id, which its result repeats\n  at: DateTime.Utc\n  name: string // &quot;Edit&quot;, &quot;Write&quot;, &quot;Bash&quot;, ...\n  target: string | null // the file path or command, for the one-line summary\n  input: string // the call's input as JSON text\n  output: string // the result's text; empty when no result arrived\n  failed: boolean\n  edits: Array&lt;FileEdit&gt;\n}\n\nFileEdit = {\n  path: string // relative to the checkout the agent ran in\n  added: Array&lt;string&gt; // lines the edit wrote, without the &quot;+&quot;\n  removed: Array&lt;string&gt; // lines it removed, without the &quot;-&quot;\n}\n\nSessionNote = { kind: &quot;note&quot; | &quot;review&quot; | &quot;annotation&quot;; author: string; body: string; at: DateTime.Utc }<\/code><\/pre><p>Turn IDs are unique within a session; the schema refuses a duplicate.<\/p>",
+            html: "<p><code>Session<\/code> is what <code>GET /api/sessions/:id<\/code> sends and the session pane draws. <code>cairn.db<\/code> keeps the redacted log as the agent wrote it; <code>Session<\/code> is how prddd reads it (see <code>spec.sessions.reading<\/code>), so a better reader later needs no migration.<\/p><pre data-lang=\"ts\"><code>Session = {\n  version: 1\n  id: SessionId\n  taskId: TaskId\n  format: &quot;claude-code&quot; | &quot;unknown&quot;\n  turns: Array&lt;Turn&gt; // log order\n  skipped: number // lines of a read type that did not decode\n  redactions: Record&lt;string, number&gt; // count per kind\n  notes: Array&lt;SessionNote&gt;\n}\n\nTurn = PromptTurn | ReplyTurn | ToolTurn\n\nPromptTurn = { kind: &quot;prompt&quot;; id: string; at: DateTime.Utc; text: string } // id: the log line's uuid\nReplyTurn = { kind: &quot;reply&quot;; id: string; at: DateTime.Utc; text: string }\n\nToolTurn = {\n  kind: &quot;tool&quot;\n  id: string // the tool call's id, which its result repeats\n  at: DateTime.Utc\n  name: string // &quot;Edit&quot;, &quot;Write&quot;, &quot;Bash&quot;, ...\n  target: string | null // the file path or command, for the one-line summary\n  input: string // the call's input as JSON text\n  output: string // the result's text; empty when no result arrived\n  failed: boolean\n  edits: Array&lt;FileEdit&gt;\n}\n\nFileEdit = {\n  path: string // relative to the checkout the agent ran in\n  added: Array&lt;string&gt; // lines the edit wrote, without the &quot;+&quot;\n  removed: Array&lt;string&gt; // lines it removed, without the &quot;-&quot;\n}\n\nSessionNote = { kind: &quot;note&quot; | &quot;review&quot; | &quot;annotation&quot;; author: string; body: string; at: DateTime.Utc }<\/code><\/pre><p>Turn IDs are unique within a session; the schema refuses a duplicate.<\/p>",
           },
           "spec.contract.config": {
             id: "spec.contract.config",
@@ -3163,7 +3163,7 @@
                 "must",
                 "The answer shapes mirror effect/ai RateAnswer, ProbabilityAnswer and Unanswered.",
               ],
-              ["must", "Only Cairn writes judgments.json."],
+              ["must", "Only prddd writes judgments.json."],
               ["must", "A missing judgments.json decodes to no judgments."],
               [
                 "must",
@@ -3173,7 +3173,7 @@
             ],
             decisions: [],
             tests: 0,
-            html: "<pre data-lang=\"ts\"><code>Judgments = {\n  version: 1\n  model: string // the decision model that answered, e.g. &quot;jev-1.14.0&quot;\n  judgments: Array&lt;Judgment&gt;\n}\n\nJudgment = {\n  target:\n    | { kind: &quot;section&quot;; id: SpecSectionId }\n    | { kind: &quot;task&quot;; id: TaskId }\n    | { kind: &quot;draft&quot;; title: string } // a draft that was split, so never got a TaskId\n    | { kind: &quot;stack&quot; }\n  question: &quot;size&quot; | &quot;faithful&quot; | &quot;buildable&quot; | &quot;matches&quot; | &quot;model&quot; | &quot;reasoning&quot; | &quot;complete&quot; | &quot;ordered&quot; | &quot;oneFeature&quot;\n  verdict: &quot;pass&quot; | &quot;flag&quot; | &quot;unsure&quot;\n  action: &quot;none&quot; | &quot;split&quot; | &quot;routed&quot; // what planning did because of it\n  round: number // 1 for the first ask; a split's replacements are judged in round 2\n  answer: RateAnswer | ProbabilityAnswer | Unanswered\n  message: string\n  inputHash: Sha256Hex\n  at: DateTimeUtc\n}\n\nRateAnswer = { label: string; probabilities: Record&lt;string, number&gt;; confidence: number | undefined }\nProbabilityAnswer = { probability: number }\nUnanswered = { unanswered: &quot;Refused&quot; | &quot;Missing&quot; | &quot;Invalid&quot;; description: string }<\/code><\/pre><p>The answer shapes mirror <code>effect/ai<\/code>'s <code>RateAnswer<\/code>, <code>ProbabilityAnswer<\/code> and <code>Unanswered<\/code>; a <code>classify<\/code> answer uses <code>RateAnswer<\/code>'s shape. Judgments on drafts that became tasks are keyed by the task's ID once <code>stackOf<\/code> assigns it. Only Cairn writes <code>judgments.json<\/code>. A missing file decodes to no judgments.<\/p>",
+            html: "<pre data-lang=\"ts\"><code>Judgments = {\n  version: 1\n  model: string // the decision model that answered, e.g. &quot;jev-1.14.0&quot;\n  judgments: Array&lt;Judgment&gt;\n}\n\nJudgment = {\n  target:\n    | { kind: &quot;section&quot;; id: SpecSectionId }\n    | { kind: &quot;task&quot;; id: TaskId }\n    | { kind: &quot;draft&quot;; title: string } // a draft that was split, so never got a TaskId\n    | { kind: &quot;stack&quot; }\n  question: &quot;size&quot; | &quot;faithful&quot; | &quot;buildable&quot; | &quot;matches&quot; | &quot;model&quot; | &quot;reasoning&quot; | &quot;complete&quot; | &quot;ordered&quot; | &quot;oneFeature&quot;\n  verdict: &quot;pass&quot; | &quot;flag&quot; | &quot;unsure&quot;\n  action: &quot;none&quot; | &quot;split&quot; | &quot;routed&quot; // what planning did because of it\n  round: number // 1 for the first ask; a split's replacements are judged in round 2\n  answer: RateAnswer | ProbabilityAnswer | Unanswered\n  message: string\n  inputHash: Sha256Hex\n  at: DateTimeUtc\n}\n\nRateAnswer = { label: string; probabilities: Record&lt;string, number&gt;; confidence: number | undefined }\nProbabilityAnswer = { probability: number }\nUnanswered = { unanswered: &quot;Refused&quot; | &quot;Missing&quot; | &quot;Invalid&quot;; description: string }<\/code><\/pre><p>The answer shapes mirror <code>effect/ai<\/code>'s <code>RateAnswer<\/code>, <code>ProbabilityAnswer<\/code> and <code>Unanswered<\/code>; a <code>classify<\/code> answer uses <code>RateAnswer<\/code>'s shape. Judgments on drafts that became tasks are keyed by the task's ID once <code>stackOf<\/code> assigns it. Only prddd writes <code>judgments.json<\/code>. A missing file decodes to no judgments.<\/p>",
           },
           "spec.contract.spec-index": {
             id: "spec.contract.spec-index",
@@ -3187,7 +3187,7 @@
             summary:
               "Defines spec.json, a structured copy of spec.md: derived fields filled by code and prose fields extracted by Planner.index; written by hand until the CLI exists.",
             requirements: [
-              ["must", "cairn plan writes spec.json whenever it writes spec.md or manifest.json."],
+              ["must", "prd plan writes spec.json whenever it writes spec.md or manifest.json."],
               ["must", "Code fills the derived fields from spec.md and manifest.json."],
               [
                 "must",
@@ -3204,7 +3204,7 @@
             ],
             decisions: [["Derive structure in code and extract prose with the Planner.", null]],
             tests: 0,
-            html: '<p><code>spec.json<\/code> is a structured copy of <code>spec.md<\/code>, so the planner, the judge and other tools read the spec without parsing markdown.<\/p><pre data-lang="ts"><code>SpecIndex = {\n  version: 1\n  source: string // &quot;.cairn/spec.md&quot;\n  prd: string\n  manifest: string\n  sections: Array&lt;IndexedSection&gt; // in document order\n}\n\nIndexedSection = {\n  // derived by code from spec.md and manifest.json\n  id: SpecSectionId\n  title: string\n  level: number\n  line: number\n  parent: SpecSectionId | null\n  children: Array&lt;SpecSectionId&gt;\n  human: boolean\n  implements: Array&lt;PrdSectionId&gt; // own keys only, not inherited\n  files: Array&lt;string&gt;\n  dependsOn: Array&lt;SpecSectionId&gt;\n  defers: Array&lt;PrdSectionId&gt;\n  context: Array&lt;PrdSectionId&gt;\n  tasks: Array&lt;TaskId&gt; // tasks whose specSections name this section\n  // extracted from the section\'s prose by Planner.index\n  summary: string\n  requirements: Array&lt;{ id: `${SpecSectionId}#r${number}`; level: &quot;must&quot; | &quot;must-not&quot; | &quot;should&quot; | &quot;may&quot;; text: string }&gt;\n  artifacts: Array&lt;Artifact&gt; // { id, kind, name, location, description, ...kind-specific fields }\n  tests: Array&lt;{ id: `${SpecSectionId}#t${number}`; kind: &quot;check&quot; | &quot;example&quot; | &quot;property&quot; | &quot;scene&quot; | &quot;integration&quot; | &quot;mutation&quot;; text: string }&gt;\n  decisions: Array&lt;{ id: `${SpecSectionId}#d${number}`; text: string; why: string | null }&gt; // null when the spec gives no reason\n}<\/code><\/pre><p><code>cairn plan<\/code> writes <code>spec.json<\/code> whenever it writes <code>spec.md<\/code> or <code>manifest.json<\/code>. Code fills the derived fields. <code>Planner.index<\/code> fills the rest, one call per section whose body changed; a section whose body is unchanged keeps its entry.<\/p><p>Until the CLI exists, <code>spec.json<\/code> is written by hand in this format, and the lint rule <code>index-drift<\/code> is what keeps it honest.<\/p>',
+            html: '<p><code>spec.json<\/code> is a structured copy of <code>spec.md<\/code>, so the planner, the judge and other tools read the spec without parsing markdown.<\/p><pre data-lang="ts"><code>SpecIndex = {\n  version: 1\n  source: string // &quot;.cairn/spec.md&quot;\n  prd: string\n  manifest: string\n  sections: Array&lt;IndexedSection&gt; // in document order\n}\n\nIndexedSection = {\n  // derived by code from spec.md and manifest.json\n  id: SpecSectionId\n  title: string\n  level: number\n  line: number\n  parent: SpecSectionId | null\n  children: Array&lt;SpecSectionId&gt;\n  human: boolean\n  implements: Array&lt;PrdSectionId&gt; // own keys only, not inherited\n  files: Array&lt;string&gt;\n  dependsOn: Array&lt;SpecSectionId&gt;\n  defers: Array&lt;PrdSectionId&gt;\n  context: Array&lt;PrdSectionId&gt;\n  tasks: Array&lt;TaskId&gt; // tasks whose specSections name this section\n  // extracted from the section\'s prose by Planner.index\n  summary: string\n  requirements: Array&lt;{ id: `${SpecSectionId}#r${number}`; level: &quot;must&quot; | &quot;must-not&quot; | &quot;should&quot; | &quot;may&quot;; text: string }&gt;\n  artifacts: Array&lt;Artifact&gt; // { id, kind, name, location, description, ...kind-specific fields }\n  tests: Array&lt;{ id: `${SpecSectionId}#t${number}`; kind: &quot;check&quot; | &quot;example&quot; | &quot;property&quot; | &quot;scene&quot; | &quot;integration&quot; | &quot;mutation&quot;; text: string }&gt;\n  decisions: Array&lt;{ id: `${SpecSectionId}#d${number}`; text: string; why: string | null }&gt; // null when the spec gives no reason\n}<\/code><\/pre><p><code>prd plan<\/code> writes <code>spec.json<\/code> whenever it writes <code>spec.md<\/code> or <code>manifest.json<\/code>. Code fills the derived fields. <code>Planner.index<\/code> fills the rest, one call per section whose body changed; a section whose body is unchanged keeps its entry.<\/p><p>Until the CLI exists, <code>spec.json<\/code> is written by hand in this format, and the lint rule <code>index-drift<\/code> is what keeps it honest.<\/p>',
           },
           "spec.contract.javascript-entry": {
             id: "spec.contract.javascript-entry",
@@ -3216,9 +3216,9 @@
             dependsOn: [],
             tasks: ["t14", "t15", "t16"],
             summary:
-              "Defines @cairn/contract/js, an Effect-free entry of parse, format, append and migrate functions plus shipped types and JSON Schemas.",
+              "Defines @prddd/contract/js, an Effect-free entry of parse, format, append and migrate functions plus shipped types and JSON Schemas.",
             requirements: [
-              ["must", "@cairn/contract/js exports functions that need no Effect."],
+              ["must", "@prddd/contract/js exports functions that need no Effect."],
               [
                 "must",
                 "parseManifest, parseEvent and parseConfig return the decoded value or throw a CairnContractError with path and a message.",
@@ -3246,7 +3246,7 @@
             ],
             decisions: [],
             tests: 1,
-            html: "<p><code>@cairn/contract/js<\/code> exports functions that need no Effect:<\/p><ul><li><code>parseManifest(input)<\/code>, <code>parseEvent(line)<\/code>, <code>parseConfig(input)<\/code> return the decoded value or throw a <code>CairnContractError<\/code> with <code>path<\/code> (the field path) and a message.<\/li><li><code>formatTrailers({ taskId, sections, sessionId })<\/code> returns the trailer block. <code>trailerArgs(...)<\/code> returns the same as <code>--trailer<\/code> arguments for <code>git commit<\/code>.<\/li><li><code>appendEvent(path, event)<\/code> validates the event and appends it in a single <code>O_APPEND<\/code> write, so concurrent writers never interleave lines.<\/li><li><code>cairnDir(cwd)<\/code> returns the main checkout's <code>.cairn/<\/code> the same way the CLI finds it, so an orchestrator working in a worktree appends to the shared <code>events.jsonl<\/code>.<\/li><li><code>migrateManifest(input)<\/code> upgrades older versions. Version 1 is the only one, so for now it checks the version and returns the input.<\/li><\/ul><p>The package ships <code>.d.ts<\/code> files and <code>schema/{manifest,event,config}.schema.json<\/code>, generated with <code>Schema.toJsonSchemaDocument<\/code>. A test regenerates them and fails if the committed files differ, so <code>pnpm check<\/code> catches drift.<\/p>",
+            html: "<p><code>@prddd/contract/js<\/code> exports functions that need no Effect:<\/p><ul><li><code>parseManifest(input)<\/code>, <code>parseEvent(line)<\/code>, <code>parseConfig(input)<\/code> return the decoded value or throw a <code>CairnContractError<\/code> with <code>path<\/code> (the field path) and a message.<\/li><li><code>formatTrailers({ taskId, sections, sessionId })<\/code> returns the trailer block. <code>trailerArgs(...)<\/code> returns the same as <code>--trailer<\/code> arguments for <code>git commit<\/code>.<\/li><li><code>appendEvent(path, event)<\/code> validates the event and appends it in a single <code>O_APPEND<\/code> write, so concurrent writers never interleave lines.<\/li><li><code>cairnDir(cwd)<\/code> returns the main checkout's <code>.cairn/<\/code> the same way the CLI finds it, so an orchestrator working in a worktree appends to the shared <code>events.jsonl<\/code>.<\/li><li><code>migrateManifest(input)<\/code> upgrades older versions. Version 1 is the only one, so for now it checks the version and returns the input.<\/li><\/ul><p>The package ships <code>.d.ts<\/code> files and <code>schema/{manifest,event,config}.schema.json<\/code>, generated with <code>Schema.toJsonSchemaDocument<\/code>. A test regenerates them and fails if the committed files differ, so <code>pnpm check<\/code> catches drift.<\/p>",
           },
           "spec.sections": {
             id: "spec.sections",
@@ -3257,7 +3257,7 @@
             files: [],
             dependsOn: [],
             tasks: [],
-            summary: "Groups the section parsing and cairn ids specs.",
+            summary: "Groups the section parsing and prd ids specs.",
             requirements: [],
             decisions: [],
             tests: 0,
@@ -3300,7 +3300,7 @@
           },
           "spec.sections.cairn-ids": {
             id: "spec.sections.cairn-ids",
-            title: "cairn ids",
+            title: "prd ids",
             parent: "spec.sections",
             human: false,
             implements: ["prd.cli", "prd.section-ids"],
@@ -3308,11 +3308,11 @@
             dependsOn: ["spec.sections.parsing"],
             tasks: ["t24"],
             summary:
-              "cairn ids assigns missing section IDs in prd.md and spec.md, with a --check mode.",
+              "prd ids assigns missing section IDs in prd.md and spec.md, with a --check mode.",
             requirements: [
               [
                 "must",
-                "cairn ids runs assignSectionIds on prd.md with prefix prd and on spec.md with prefix spec.",
+                "prd ids runs assignSectionIds on prd.md with prefix prd and on spec.md with prefix spec.",
               ],
               ["must", "It writes a file only when IDs were added."],
               ["must", "It prints each added ID."],
@@ -3426,16 +3426,16 @@
               ["must-not", "Keys are never written and never logged."],
               ["must", "The Redactor adds both keys' values to its secret set."],
               ["must", "A command that calls no model never reads a key."],
-              ["must", "cairn plan without ANTHROPIC_API_KEY fails before it changes any file."],
+              ["must", "prd plan without ANTHROPIC_API_KEY fails before it changes any file."],
               ["must", "planner.baseUrl and judge.baseUrl become each client's apiUrl."],
-              ["must-not", "Cairn ships no gateway and needs no Cloudflare account."],
+              ["must-not", "prddd ships no gateway and needs no Cloudflare account."],
               ["must", "The Jev model is pinned to a version, and judgments.json records it."],
               ["must-not", "No test reads a key or touches the network."],
             ],
             decisions: [
               [
                 "Support a gateway only through planner.baseUrl and judge.baseUrl.",
-                "Setting them routes calls through a proxy such as Cloudflare AI Gateway; Cairn ships no gateway and needs no Cloudflare account.",
+                "Setting them routes calls through a proxy such as Cloudflare AI Gateway; prddd ships no gateway and needs no Cloudflare account.",
               ],
               [
                 "Pin the Jev model to jev-1.14.0, not jev-latest.",
@@ -3443,7 +3443,7 @@
               ],
             ],
             tests: 0,
-            html: "<p>Cairn uses two kinds of model, each behind an <code>effect/ai<\/code> service. <code>models.ts<\/code> builds both Layers from config, and the CLI composition root provides them.<\/p><div class=\"tbl\"><table><thead><tr><th>Service<\/th><th>Does<\/th><th>Live provider<\/th><th>Key<\/th><th>Used by<\/th><\/tr><\/thead><tbody><tr><td><code>LanguageModel<\/code><\/td><td>Writes text and schema-decoded objects<\/td><td><code>@effect/ai-anthropic<\/code>, <code>AnthropicLanguageModel.model(planner.model)<\/code><\/td><td><code>ANTHROPIC_API_KEY<\/code><\/td><td><code>Planner<\/code><\/td><\/tr><tr><td><code>DecisionModel<\/code><\/td><td>Answers typed questions with probabilities<\/td><td><code>@effect/ai-typesafe<\/code>, <code>TypeSafeDecisionModel.model(judge.model)<\/code><\/td><td><code>TYPESAFE_API_KEY<\/code><\/td><td><code>Judge<\/code><\/td><\/tr><\/tbody><\/table><\/div><ul><li>Keys are read with <code>Config.Redacted<\/code>, never written and never logged. The <code>Redactor<\/code> adds both keys' values to its secret set, so a key in the shell environment is stripped from session logs like one in <code>.env<\/code>.<\/li><li>Layers are built only when a command needs them. A command that calls no model never reads a key. <code>cairn plan<\/code> without <code>ANTHROPIC_API_KEY<\/code> fails before it changes any file.<\/li><li><code>planner.baseUrl<\/code> and <code>judge.baseUrl<\/code> become each client's <code>apiUrl<\/code>. Setting them routes calls through a proxy, such as Cloudflare AI Gateway for logs, caching and spend. Cairn ships no gateway and needs no Cloudflare account.<\/li><li>The Jev model is pinned (<code>jev-1.14.0<\/code>, not <code>jev-latest<\/code>) so the same input gets the same model, and <code>judgments.json<\/code> records it.<\/li><li>No test reads a key or touches the network. <code>Planner<\/code> and <code>Judge<\/code> tests provide scripted Layers.<\/li><\/ul>",
+            html: "<p>prddd uses two kinds of model, each behind an <code>effect/ai<\/code> service. <code>models.ts<\/code> builds both Layers from config, and the CLI composition root provides them.<\/p><div class=\"tbl\"><table><thead><tr><th>Service<\/th><th>Does<\/th><th>Live provider<\/th><th>Key<\/th><th>Used by<\/th><\/tr><\/thead><tbody><tr><td><code>LanguageModel<\/code><\/td><td>Writes text and schema-decoded objects<\/td><td><code>@effect/ai-anthropic<\/code>, <code>AnthropicLanguageModel.model(planner.model)<\/code><\/td><td><code>ANTHROPIC_API_KEY<\/code><\/td><td><code>Planner<\/code><\/td><\/tr><tr><td><code>DecisionModel<\/code><\/td><td>Answers typed questions with probabilities<\/td><td><code>@effect/ai-typesafe<\/code>, <code>TypeSafeDecisionModel.model(judge.model)<\/code><\/td><td><code>TYPESAFE_API_KEY<\/code><\/td><td><code>Judge<\/code><\/td><\/tr><\/tbody><\/table><\/div><ul><li>Keys are read with <code>Config.Redacted<\/code>, never written and never logged. The <code>Redactor<\/code> adds both keys' values to its secret set, so a key in the shell environment is stripped from session logs like one in <code>.env<\/code>.<\/li><li>Layers are built only when a command needs them. A command that calls no model never reads a key. <code>prd plan<\/code> without <code>ANTHROPIC_API_KEY<\/code> fails before it changes any file.<\/li><li><code>planner.baseUrl<\/code> and <code>judge.baseUrl<\/code> become each client's <code>apiUrl<\/code>. Setting them routes calls through a proxy, such as Cloudflare AI Gateway for logs, caching and spend. prddd ships no gateway and needs no Cloudflare account.<\/li><li>The Jev model is pinned (<code>jev-1.14.0<\/code>, not <code>jev-latest<\/code>) so the same input gets the same model, and <code>judgments.json<\/code> records it.<\/li><li>No test reads a key or touches the network. <code>Planner<\/code> and <code>Judge<\/code> tests provide scripted Layers.<\/li><\/ul>",
           },
           "spec.planning": {
             id: "spec.planning",
@@ -3454,7 +3454,7 @@
             files: [],
             dependsOn: [],
             tasks: [],
-            summary: "Groups the planner service, stack order and cairn plan specs.",
+            summary: "Groups the planner service, stack order and prd plan specs.",
             requirements: [],
             decisions: [],
             tests: 0,
@@ -3575,7 +3575,7 @@
           },
           "spec.planning.cairn-plan": {
             id: "spec.planning.cairn-plan",
-            title: "cairn plan",
+            title: "prd plan",
             parent: "spec.planning",
             human: false,
             implements: ["prd.cli"],
@@ -3590,7 +3590,7 @@
             ],
             tasks: ["t30", "t64"],
             summary:
-              "cairn plan assigns IDs, generates or reuses the spec, drafts and orders tasks, lints in memory, confirms and writes manifest.json.",
+              "prd plan assigns IDs, generates or reuses the spec, drafts and orders tasks, lints in memory, confirms and writes manifest.json.",
             requirements: [
               ["must", "Assign missing IDs in prd.md."],
               [
@@ -3628,7 +3628,7 @@
               ],
             ],
             tests: 0,
-            html: "<ol><li>Assign missing IDs in <code>prd.md<\/code>.<\/li><li>If <code>spec.md<\/code> is missing, or <code>--respec<\/code> is passed, generate it and assign its IDs. Otherwise keep the human's edits and plan from the file as it is.<\/li><li>Draft tasks.<\/li><li>If <code>TYPESAFE_API_KEY<\/code> is set, <code>refine<\/code> the spec and drafts (see <code>spec.judging.checkpoints<\/code>). Otherwise print <code>Judging skipped: TYPESAFE_API_KEY is not set.<\/code> and keep the drafts as they are.<\/li><li>Compute gates, order the stack, ask the stack questions, and lint the result in memory.<\/li><li>Print what judging changed, then the stack as <code>cairn status<\/code> would, with lint findings and <code>flag<\/code> or <code>unsure<\/code> judgments, and ask <code>Write manifest.json? [y/N]<\/code>. <code>--yes<\/code> skips the question.<\/li><li>Refuse to write if lint has errors, or if an existing manifest has a task that is not <code>pending<\/code>. Re-planning a started stack is v2's rebase flow. Judgments never block the write.<\/li><li>Write <code>spec.md<\/code> if it was generated or split, then <code>spec.json<\/code>, <code>manifest.json<\/code> and <code>judgments.json<\/code>.<\/li><\/ol>",
+            html: "<ol><li>Assign missing IDs in <code>prd.md<\/code>.<\/li><li>If <code>spec.md<\/code> is missing, or <code>--respec<\/code> is passed, generate it and assign its IDs. Otherwise keep the human's edits and plan from the file as it is.<\/li><li>Draft tasks.<\/li><li>If <code>TYPESAFE_API_KEY<\/code> is set, <code>refine<\/code> the spec and drafts (see <code>spec.judging.checkpoints<\/code>). Otherwise print <code>Judging skipped: TYPESAFE_API_KEY is not set.<\/code> and keep the drafts as they are.<\/li><li>Compute gates, order the stack, ask the stack questions, and lint the result in memory.<\/li><li>Print what judging changed, then the stack as <code>prd status<\/code> would, with lint findings and <code>flag<\/code> or <code>unsure<\/code> judgments, and ask <code>Write manifest.json? [y/N]<\/code>. <code>--yes<\/code> skips the question.<\/li><li>Refuse to write if lint has errors, or if an existing manifest has a task that is not <code>pending<\/code>. Re-planning a started stack is v2's rebase flow. Judgments never block the write.<\/li><li>Write <code>spec.md<\/code> if it was generated or split, then <code>spec.json<\/code>, <code>manifest.json<\/code> and <code>judgments.json<\/code>.<\/li><\/ol>",
           },
           "spec.lint": {
             id: "spec.lint",
@@ -3660,7 +3660,7 @@
               ],
               [
                 "must",
-                "Rule missing-id (error) fires when: A heading has no ID. The message says to run cairn ids.",
+                "Rule missing-id (error) fires when: A heading has no ID. The message says to run prd ids.",
               ],
               ["must", "Rule duplicate-id (error) fires when: Two headings share an ID."],
               [
@@ -3687,7 +3687,7 @@
             ],
             decisions: [],
             tests: 0,
-            html: '<p><code>lint(prd, spec, manifest, config)<\/code> is pure and returns a list of <code>Finding<\/code>, each <code>{ rule, severity, file, line, message }<\/code>. The command prints <code>file:line rule message<\/code> and exits 1 on any error.<\/p><div class="tbl"><table><thead><tr><th>Rule<\/th><th>Severity<\/th><th>Fires when<\/th><\/tr><\/thead><tbody><tr><td><code>unknown-section<\/code><\/td><td>error<\/td><td>A task or spec key names an ID that no heading has, including a deleted heading<\/td><\/tr><tr><td><code>unmapped-section<\/code><\/td><td>error<\/td><td>A PRD section is not covered (see <code>spec.format<\/code>)<\/td><\/tr><tr><td><code>missing-id<\/code><\/td><td>error<\/td><td>A heading has no ID. The message says to run <code>cairn ids<\/code><\/td><\/tr><tr><td><code>duplicate-id<\/code><\/td><td>error<\/td><td>Two headings share an ID<\/td><\/tr><tr><td><code>wrong-prefix<\/code><\/td><td>error<\/td><td>A <code>spec.<\/code> ID in <code>prd.md<\/code>, or the reverse<\/td><\/tr><tr><td><code>bad-parent<\/code><\/td><td>error<\/td><td>A parent or dependency that is not in the manifest, or a cycle<\/td><\/tr><tr><td><code>parent-mismatch<\/code><\/td><td>error<\/td><td><code>parent<\/code> differs from what <code>parentOf<\/code> computes from <code>dependsOn<\/code><\/td><\/tr><tr><td><code>worktree-clash<\/code><\/td><td>error<\/td><td>Two tasks share a <code>worktree<\/code> and neither depends on the other<\/td><\/tr><tr><td><code>gate-mismatch<\/code><\/td><td>error<\/td><td><code>humanGate<\/code> differs from what plan-time detection computes<\/td><\/tr><tr><td><code>no-commits-landed<\/code><\/td><td>warning<\/td><td>A task is <code>landed<\/code> with no commits<\/td><\/tr><tr><td><code>index-drift<\/code><\/td><td>warning<\/td><td>A derived field in <code>spec.json<\/code> differs from <code>spec.md<\/code> or <code>manifest.json<\/code>; the message names the section and field<\/td><\/tr><\/tbody><\/table><\/div>',
+            html: '<p><code>lint(prd, spec, manifest, config)<\/code> is pure and returns a list of <code>Finding<\/code>, each <code>{ rule, severity, file, line, message }<\/code>. The command prints <code>file:line rule message<\/code> and exits 1 on any error.<\/p><div class="tbl"><table><thead><tr><th>Rule<\/th><th>Severity<\/th><th>Fires when<\/th><\/tr><\/thead><tbody><tr><td><code>unknown-section<\/code><\/td><td>error<\/td><td>A task or spec key names an ID that no heading has, including a deleted heading<\/td><\/tr><tr><td><code>unmapped-section<\/code><\/td><td>error<\/td><td>A PRD section is not covered (see <code>spec.format<\/code>)<\/td><\/tr><tr><td><code>missing-id<\/code><\/td><td>error<\/td><td>A heading has no ID. The message says to run <code>prd ids<\/code><\/td><\/tr><tr><td><code>duplicate-id<\/code><\/td><td>error<\/td><td>Two headings share an ID<\/td><\/tr><tr><td><code>wrong-prefix<\/code><\/td><td>error<\/td><td>A <code>spec.<\/code> ID in <code>prd.md<\/code>, or the reverse<\/td><\/tr><tr><td><code>bad-parent<\/code><\/td><td>error<\/td><td>A parent or dependency that is not in the manifest, or a cycle<\/td><\/tr><tr><td><code>parent-mismatch<\/code><\/td><td>error<\/td><td><code>parent<\/code> differs from what <code>parentOf<\/code> computes from <code>dependsOn<\/code><\/td><\/tr><tr><td><code>worktree-clash<\/code><\/td><td>error<\/td><td>Two tasks share a <code>worktree<\/code> and neither depends on the other<\/td><\/tr><tr><td><code>gate-mismatch<\/code><\/td><td>error<\/td><td><code>humanGate<\/code> differs from what plan-time detection computes<\/td><\/tr><tr><td><code>no-commits-landed<\/code><\/td><td>warning<\/td><td>A task is <code>landed<\/code> with no commits<\/td><\/tr><tr><td><code>index-drift<\/code><\/td><td>warning<\/td><td>A derived field in <code>spec.json<\/code> differs from <code>spec.md<\/code> or <code>manifest.json<\/code>; the message names the section and field<\/td><\/tr><\/tbody><\/table><\/div>',
           },
           "spec.judging": {
             id: "spec.judging",
@@ -3776,12 +3776,12 @@
               ],
               [
                 "must",
-                "In cairn judge, a confident routing answer that differs from the manifest is a flag.",
+                "In prd judge, a confident routing answer that differs from the manifest is a flag.",
               ],
             ],
             decisions: [],
             tests: 4,
-            html: "<p><code>verdictOf(question, outcome, thresholds, task?)<\/code> is pure and returns <code>pass<\/code>, <code>flag<\/code> or <code>unsure<\/code>:<\/p><ul><li>A probability: <code>pass<\/code> at or above <code>judge.pass<\/code>, <code>flag<\/code> below <code>judge.flag<\/code>, <code>unsure<\/code> between.<\/li><li><code>size<\/code>: <code>unsure<\/code> when confidence is below <code>judge.minConfidence<\/code>; otherwise <code>pass<\/code> for <code>right<\/code> and <code>flag<\/code> for the other two, with the label in the message.<\/li><li>An unanswered decision (refused, missing or invalid) is <code>unsure<\/code>, with the reason in the message.<\/li><\/ul><p><code>model<\/code> and <code>reasoning<\/code> choose rather than judge. <code>routeOf(answers, draft, thresholds)<\/code> returns the model and reasoning to use, each with <code>source: &quot;judge&quot; | &quot;planner&quot;<\/code>. An answer with confidence at or above <code>judge.minConfidence<\/code> gives Jev's label and <code>pass<\/code>; a lower one keeps the planner's value and gives <code>unsure<\/code>. In <code>cairn judge<\/code>, which changes nothing, a confident answer that differs from the manifest is a <code>flag<\/code>.<\/p><p>Properties: raising a probability never turns <code>pass<\/code> into <code>flag<\/code>; lowering confidence never turns <code>unsure<\/code> into <code>pass<\/code>; an unanswered decision is never <code>pass<\/code>; <code>routeOf<\/code> never returns a model that is not in <code>judge.models<\/code>.<\/p>",
+            html: "<p><code>verdictOf(question, outcome, thresholds, task?)<\/code> is pure and returns <code>pass<\/code>, <code>flag<\/code> or <code>unsure<\/code>:<\/p><ul><li>A probability: <code>pass<\/code> at or above <code>judge.pass<\/code>, <code>flag<\/code> below <code>judge.flag<\/code>, <code>unsure<\/code> between.<\/li><li><code>size<\/code>: <code>unsure<\/code> when confidence is below <code>judge.minConfidence<\/code>; otherwise <code>pass<\/code> for <code>right<\/code> and <code>flag<\/code> for the other two, with the label in the message.<\/li><li>An unanswered decision (refused, missing or invalid) is <code>unsure<\/code>, with the reason in the message.<\/li><\/ul><p><code>model<\/code> and <code>reasoning<\/code> choose rather than judge. <code>routeOf(answers, draft, thresholds)<\/code> returns the model and reasoning to use, each with <code>source: &quot;judge&quot; | &quot;planner&quot;<\/code>. An answer with confidence at or above <code>judge.minConfidence<\/code> gives Jev's label and <code>pass<\/code>; a lower one keeps the planner's value and gives <code>unsure<\/code>. In <code>prd judge<\/code>, which changes nothing, a confident answer that differs from the manifest is a <code>flag<\/code>.<\/p><p>Properties: raising a probability never turns <code>pass<\/code> into <code>flag<\/code>; lowering confidence never turns <code>unsure<\/code> into <code>pass<\/code>; an unanswered decision is never <code>pass<\/code>; <code>routeOf<\/code> never returns a model that is not in <code>judge.models<\/code>.<\/p>",
           },
           "spec.judging.judge-service": {
             id: "spec.judging.judge-service",
@@ -3829,7 +3829,7 @@
                 "must",
                 "refine runs the section, task-size and routing checkpoints in order and returns the refined spec, drafts and judgments.",
               ],
-              ["must", "Sections are split only when cairn plan generated the spec in this run."],
+              ["must", "Sections are split only when prd plan generated the spec in this run."],
               ["must-not", "A spec a human wrote or edited is never rewritten."],
               [
                 "must",
@@ -3847,7 +3847,7 @@
                 "must",
                 "Every change is a judgment with action split or routed, printed before the stack.",
               ],
-              ["must", "The stack checkpoint runs in cairn plan after stackOf and only reports."],
+              ["must", "The stack checkpoint runs in prd plan after stackOf and only reports."],
               [
                 "must",
                 "Without TYPESAFE_API_KEY, refine returns its input unchanged with no judgments.",
@@ -3855,11 +3855,11 @@
             ],
             decisions: [["Bound splitting by rounds and by coverage.", null]],
             tests: 4,
-            html: "<p><code>refine({ prd, spec, drafts, specGenerated })<\/code> runs the first three checkpoints in order and returns the refined spec, the refined drafts and the judgments behind every change:<\/p><ol><li>Sections, only when <code>specGenerated<\/code> is true. A section whose <code>size<\/code> is <code>too_large<\/code> with confidence at or above <code>judge.minConfidence<\/code> goes to <code>Planner.splitSection<\/code>. Its replacement sections get IDs and are judged again. <code>too_small<\/code>, <code>faithful<\/code> and <code>buildable<\/code> are reported. A spec a human wrote or edited is reported on, never rewritten.<\/li><li>Task size. A draft whose <code>size<\/code> is confidently <code>too_large<\/code> goes to <code>Planner.splitTask<\/code>, and the new drafts are judged again. <code>too_small<\/code> and <code>matches<\/code> are reported.<\/li><li>Routing. Each draft's <code>model<\/code> and <code>reasoning<\/code> answers go through <code>routeOf<\/code>. A confident answer replaces the planner's value; otherwise the planner's value stays and the judgment is <code>unsure<\/code>.<\/li><\/ol><p>The fourth checkpoint, the stack questions, runs in <code>cairn plan<\/code> after <code>stackOf<\/code> has ordered the drafts. It only reports.<\/p><p>Bounds:<\/p><ul><li>Steps 1 and 2 run at most <code>judge.maxRounds<\/code> rounds each. Anything still too large after the last round is reported as <code>flag<\/code>.<\/li><li>A split has to cover what it replaces: the replacement sections keep the original's <code>Implements<\/code>, and the new drafts together keep the original's spec sections and files. A split that drops one is discarded, the original is kept, and the judgment says why.<\/li><li>Every change is a judgment with <code>action: &quot;split&quot;<\/code> or <code>action: &quot;routed&quot;<\/code>. <code>cairn plan<\/code> prints them before the stack, for example <code>split  draft &quot;Add the trace store&quot; into 2 tasks (size too_large, confidence 0.83)<\/code> and <code>routed t12 sonnet to haiku (confidence 0.91)<\/code>.<\/li><li>Without <code>TYPESAFE_API_KEY<\/code>, <code>refine<\/code> returns its input unchanged with no judgments.<\/li><\/ul><p>Tests use the scripted <code>Judge<\/code> and <code>Planner<\/code> layers: one <code>too_large<\/code> answer causes one split; a split that drops a spec section is discarded; rounds stop at <code>judge.maxRounds<\/code> even when every answer is <code>too_large<\/code>; a low-confidence <code>model<\/code> answer leaves the planner's model.<\/p>",
+            html: "<p><code>refine({ prd, spec, drafts, specGenerated })<\/code> runs the first three checkpoints in order and returns the refined spec, the refined drafts and the judgments behind every change:<\/p><ol><li>Sections, only when <code>specGenerated<\/code> is true. A section whose <code>size<\/code> is <code>too_large<\/code> with confidence at or above <code>judge.minConfidence<\/code> goes to <code>Planner.splitSection<\/code>. Its replacement sections get IDs and are judged again. <code>too_small<\/code>, <code>faithful<\/code> and <code>buildable<\/code> are reported. A spec a human wrote or edited is reported on, never rewritten.<\/li><li>Task size. A draft whose <code>size<\/code> is confidently <code>too_large<\/code> goes to <code>Planner.splitTask<\/code>, and the new drafts are judged again. <code>too_small<\/code> and <code>matches<\/code> are reported.<\/li><li>Routing. Each draft's <code>model<\/code> and <code>reasoning<\/code> answers go through <code>routeOf<\/code>. A confident answer replaces the planner's value; otherwise the planner's value stays and the judgment is <code>unsure<\/code>.<\/li><\/ol><p>The fourth checkpoint, the stack questions, runs in <code>prd plan<\/code> after <code>stackOf<\/code> has ordered the drafts. It only reports.<\/p><p>Bounds:<\/p><ul><li>Steps 1 and 2 run at most <code>judge.maxRounds<\/code> rounds each. Anything still too large after the last round is reported as <code>flag<\/code>.<\/li><li>A split has to cover what it replaces: the replacement sections keep the original's <code>Implements<\/code>, and the new drafts together keep the original's spec sections and files. A split that drops one is discarded, the original is kept, and the judgment says why.<\/li><li>Every change is a judgment with <code>action: &quot;split&quot;<\/code> or <code>action: &quot;routed&quot;<\/code>. <code>prd plan<\/code> prints them before the stack, for example <code>split  draft &quot;Add the trace store&quot; into 2 tasks (size too_large, confidence 0.83)<\/code> and <code>routed t12 sonnet to haiku (confidence 0.91)<\/code>.<\/li><li>Without <code>TYPESAFE_API_KEY<\/code>, <code>refine<\/code> returns its input unchanged with no judgments.<\/li><\/ul><p>Tests use the scripted <code>Judge<\/code> and <code>Planner<\/code> layers: one <code>too_large<\/code> answer causes one split; a split that drops a spec section is discarded; rounds stop at <code>judge.maxRounds<\/code> even when every answer is <code>too_large<\/code>; a low-confidence <code>model<\/code> answer leaves the planner's model.<\/p>",
           },
           "spec.judging.cairn-judge": {
             id: "spec.judging.cairn-judge",
-            title: "cairn judge",
+            title: "prd judge",
             parent: "spec.judging",
             human: false,
             implements: [],
@@ -3867,11 +3867,11 @@
             dependsOn: ["spec.judging.judge-service", "spec.contract.judgments"],
             tasks: ["t65"],
             summary:
-              "cairn judge judges the current spec and manifest, writes judgments.json and prints flag and unsure lines; --fresh asks again and --strict exits 1 on a flag.",
+              "prd judge judges the current spec and manifest, writes judgments.json and prints flag and unsure lines; --fresh asks again and --strict exits 1 on a flag.",
             requirements: [
               [
                 "must",
-                "cairn judge judges the current spec.md and manifest.json and writes .cairn/judgments.json.",
+                "prd judge judges the current spec.md and manifest.json and writes .cairn/judgments.json.",
               ],
               [
                 "must",
@@ -3883,7 +3883,7 @@
             ],
             decisions: [],
             tests: 0,
-            html: "<p><code>cairn judge<\/code> judges the current <code>spec.md<\/code> and <code>manifest.json<\/code>, writes <code>.cairn/judgments.json<\/code>, and prints one line per <code>flag<\/code> or <code>unsure<\/code>: <code>file:line judge:&lt;question&gt; &lt;verdict&gt; &lt;message&gt;<\/code>, with the probability or the label and confidence. Task lines point at the task's first spec section.<\/p><ul><li><code>--fresh<\/code> ignores previous judgments and asks again.<\/li><li><code>--strict<\/code> exits 1 on any <code>flag<\/code>. Without it the command exits 0 unless it fails.<\/li><li>It never writes <code>manifest.json<\/code>, <code>spec.md<\/code>, <code>spec.json<\/code> or <code>prd.md<\/code>. To act on a flag, edit the spec or re-run <code>cairn plan<\/code> while every task is <code>pending<\/code>.<\/li><\/ul>",
+            html: "<p><code>prd judge<\/code> judges the current <code>spec.md<\/code> and <code>manifest.json<\/code>, writes <code>.cairn/judgments.json<\/code>, and prints one line per <code>flag<\/code> or <code>unsure<\/code>: <code>file:line judge:&lt;question&gt; &lt;verdict&gt; &lt;message&gt;<\/code>, with the probability or the label and confidence. Task lines point at the task's first spec section.<\/p><ul><li><code>--fresh<\/code> ignores previous judgments and asks again.<\/li><li><code>--strict<\/code> exits 1 on any <code>flag<\/code>. Without it the command exits 0 unless it fails.<\/li><li>It never writes <code>manifest.json<\/code>, <code>spec.md<\/code>, <code>spec.json<\/code> or <code>prd.md<\/code>. To act on a flag, edit the spec or re-run <code>prd plan<\/code> while every task is <code>pending<\/code>.<\/li><\/ul>",
           },
           "spec.status": {
             id: "spec.status",
@@ -3895,7 +3895,7 @@
             dependsOn: [],
             tasks: [],
             summary:
-              "Groups the task machine, derivation, section rollup and cairn status/approve specs.",
+              "Groups the task machine, derivation, section rollup and prd status/approve specs.",
             requirements: [],
             decisions: [],
             tests: 0,
@@ -4018,7 +4018,7 @@
           },
           "spec.status.cairn-status-and-cairn-approve": {
             id: "spec.status.cairn-status-and-cairn-approve",
-            title: "cairn status and cairn approve",
+            title: "prd status and prd approve",
             parent: "spec.status",
             human: false,
             implements: ["prd.cli", "prd.human-gates"],
@@ -4030,23 +4030,23 @@
             dependsOn: ["spec.status.derivation"],
             tasks: ["t21", "t35", "t36"],
             summary:
-              "cairn status prints the stack and warnings; cairn approve records a human approval; Git.log reads task branches.",
+              "prd status prints the stack and warnings; prd approve records a human approval; Git.log reads task branches.",
             requirements: [
               [
                 "must",
-                "cairn status prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings.",
+                "prd status prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings.",
               ],
               ["must", "A task that waits for another stack to land names what it waits for."],
-              ["must", "cairn status --json prints the Trace the server serves."],
+              ["must", "prd status --json prints the Trace the server serves."],
               [
                 "must",
-                "cairn status and cairn status --json both refresh the manifest snapshot when it changed.",
+                "prd status and prd status --json both refresh the manifest snapshot when it changed.",
               ],
               [
                 "must",
-                'cairn approve <taskId> appends { status: "done", actor: "human:<git user.name>" } and prints the new status.',
+                'prd approve <taskId> appends { status: "done", actor: "human:<git user.name>" } and prints the new status.',
               ],
-              ["must", "cairn approve refuses a task that is not blocked_on_human."],
+              ["must", "prd approve refuses a task that is not blocked_on_human."],
               [
                 "must",
                 "Git.log reads each task branch with git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session) and git show --name-only for changed files.",
@@ -4059,7 +4059,7 @@
               ],
             ],
             tests: 0,
-            html: "<p><code>cairn status<\/code> prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. <code>--json<\/code> prints the <code>Trace<\/code> the server serves. Both refresh the manifest snapshot when it changed.<\/p><p><code>cairn approve &lt;taskId&gt;<\/code> appends <code>{ status: &quot;done&quot;, actor: &quot;human:&lt;git user.name&gt;&quot; }<\/code> and prints the new status. It refuses a task that is not <code>blocked_on_human<\/code>. The PRD has no way to approve a gate; this is it.<\/p><p><code>Git.log<\/code> reads each task branch with <code>git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session)<\/code> and <code>git show --name-only<\/code> for changed files.<\/p>",
+            html: "<p><code>prd status<\/code> prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. <code>--json<\/code> prints the <code>Trace<\/code> the server serves. Both refresh the manifest snapshot when it changed.<\/p><p><code>prd approve &lt;taskId&gt;<\/code> appends <code>{ status: &quot;done&quot;, actor: &quot;human:&lt;git user.name&gt;&quot; }<\/code> and prints the new status. It refuses a task that is not <code>blocked_on_human<\/code>. The PRD has no way to approve a gate; this is it.<\/p><p><code>Git.log<\/code> reads each task branch with <code>git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session)<\/code> and <code>git show --name-only<\/code> for changed files.<\/p>",
           },
           "spec.sessions": {
             id: "spec.sessions",
@@ -4165,30 +4165,30 @@
           },
           "spec.sessions.cairn-session": {
             id: "spec.sessions.cairn-session",
-            title: "cairn session",
+            title: "prd session",
             parent: "spec.sessions",
             human: false,
             implements: ["prd.orchestrator-contract"],
             files: ["packages/cli/src/commands/session.ts"],
             dependsOn: ["spec.sessions.trace-store", "spec.sessions.redaction"],
             tasks: ["t37"],
-            summary: "Specifies the `cairn session put` and `cairn session note` commands.",
+            summary: "Specifies the `prd session put` and `prd session note` commands.",
             requirements: [
               [
                 "must",
-                "`cairn session put` redacts the log, stores it and prints the session ID, generating one if none is given.",
+                "`prd session put` redacts the log, stores it and prints the session ID, generating one if none is given.",
               ],
-              ["must", "`cairn session note <id> --kind review <text>` adds a note."],
-              ["must", "Redaction lives in Cairn, not in each adapter."],
+              ["must", "`prd session note <id> --kind review <text>` adds a note."],
+              ["must", "Redaction lives in prddd, not in each adapter."],
             ],
             decisions: [
               [
-                "Redaction lives in Cairn, not in each adapter.",
+                "Redaction lives in prddd, not in each adapter.",
                 "One implementation to get right and to test.",
               ],
             ],
             tests: 0,
-            html: "<ul><li><code>cairn session put --task t1 [--id s_x] &lt; log.jsonl<\/code> redacts, stores and prints the session ID, generating one if none is given.<\/li><li><code>cairn session note &lt;id&gt; --kind review &lt;text&gt;<\/code> adds a note.<\/li><\/ul><p>Redaction lives in Cairn, not in each adapter, so there is one implementation to get right and to test.<\/p>",
+            html: "<ul><li><code>prd session put --task t1 [--id s_x] &lt; log.jsonl<\/code> redacts, stores and prints the session ID, generating one if none is given.<\/li><li><code>prd session note &lt;id&gt; --kind review &lt;text&gt;<\/code> adds a note.<\/li><\/ul><p>Redaction lives in prddd, not in each adapter, so there is one implementation to get right and to test.<\/p>",
           },
           "spec.sessions.reading": {
             id: "spec.sessions.reading",
@@ -4222,7 +4222,7 @@
             ],
             decisions: [],
             tests: 2,
-            html: "<p><code>sessionOf(log, stored)<\/code> in core is pure. It takes the redacted JSONL and the stored row's ID, task, redaction counts and notes, and returns a <code>Session<\/code>. It reads Claude Code's log, decoding each line through a schema of only the fields it uses. Those schemas live in core, not the contract: the format is Claude Code's, not Cairn's.<\/p><div class=\"tbl\"><table><thead><tr><th>Line<\/th><th>Read as<\/th><\/tr><\/thead><tbody><tr><td><code>type: &quot;user&quot;<\/code> whose content is a string or <code>text<\/code> blocks<\/td><td>A prompt<\/td><\/tr><tr><td><code>type: &quot;user&quot;<\/code> whose content is <code>tool_result<\/code> blocks<\/td><td>The output of the tool turn with the same <code>tool_use_id<\/code>; <code>failed<\/code> from <code>is_error<\/code><\/td><\/tr><tr><td><code>type: &quot;assistant&quot;<\/code><\/td><td>A reply per <code>text<\/code> block and a tool turn per <code>tool_use<\/code> block, in block order<\/td><\/tr><tr><td>Any other <code>type<\/code>, such as <code>attachment<\/code> or <code>api-request<\/code><\/td><td>Skipped and not counted<\/td><\/tr><\/tbody><\/table><\/div><p>Edits come from <code>toolUseResult<\/code> on the line that carries a tool result:<\/p><ul><li>An edit or overwrite has <code>filePath<\/code> and <code>structuredPatch<\/code>, a list of hunks whose <code>lines<\/code> start with <code>+<\/code>, <code>-<\/code> or a space. The <code>+<\/code> lines become <code>added<\/code> and the <code>-<\/code> lines <code>removed<\/code>.<\/li><li>A new file (<code>type: &quot;create&quot;<\/code>) has <code>filePath<\/code> and <code>content<\/code>, and every line of <code>content<\/code> is added.<\/li><li><code>path<\/code> is <code>filePath<\/code> relative to the line's <code>cwd<\/code>, the checkout the agent ran in, which for a parallel task is its worktree rather than the repo's own checkout. An edit to a file outside <code>cwd<\/code> is left out.<\/li><\/ul><p>A line of a read type that does not decode is skipped and counted. A log in which no line has a <code>type<\/code>, a <code>uuid<\/code> and a <code>message<\/code> is <code>format: &quot;unknown&quot;<\/code> with no turns. A tool call with no result keeps an empty <code>output<\/code> and no edits.<\/p><p>Tests: a fixture trimmed from one of this repo's sessions and run through <code>redact<\/code>, checked turn by turn; a property that every <code>tool_use<\/code> ID gives exactly one tool turn, and that each edit's <code>added<\/code> and <code>removed<\/code> are exactly the <code>+<\/code> and <code>-<\/code> lines of its patch.<\/p>",
+            html: "<p><code>sessionOf(log, stored)<\/code> in core is pure. It takes the redacted JSONL and the stored row's ID, task, redaction counts and notes, and returns a <code>Session<\/code>. It reads Claude Code's log, decoding each line through a schema of only the fields it uses. Those schemas live in core, not the contract: the format is Claude Code's, not prddd's.<\/p><div class=\"tbl\"><table><thead><tr><th>Line<\/th><th>Read as<\/th><\/tr><\/thead><tbody><tr><td><code>type: &quot;user&quot;<\/code> whose content is a string or <code>text<\/code> blocks<\/td><td>A prompt<\/td><\/tr><tr><td><code>type: &quot;user&quot;<\/code> whose content is <code>tool_result<\/code> blocks<\/td><td>The output of the tool turn with the same <code>tool_use_id<\/code>; <code>failed<\/code> from <code>is_error<\/code><\/td><\/tr><tr><td><code>type: &quot;assistant&quot;<\/code><\/td><td>A reply per <code>text<\/code> block and a tool turn per <code>tool_use<\/code> block, in block order<\/td><\/tr><tr><td>Any other <code>type<\/code>, such as <code>attachment<\/code> or <code>api-request<\/code><\/td><td>Skipped and not counted<\/td><\/tr><\/tbody><\/table><\/div><p>Edits come from <code>toolUseResult<\/code> on the line that carries a tool result:<\/p><ul><li>An edit or overwrite has <code>filePath<\/code> and <code>structuredPatch<\/code>, a list of hunks whose <code>lines<\/code> start with <code>+<\/code>, <code>-<\/code> or a space. The <code>+<\/code> lines become <code>added<\/code> and the <code>-<\/code> lines <code>removed<\/code>.<\/li><li>A new file (<code>type: &quot;create&quot;<\/code>) has <code>filePath<\/code> and <code>content<\/code>, and every line of <code>content<\/code> is added.<\/li><li><code>path<\/code> is <code>filePath<\/code> relative to the line's <code>cwd<\/code>, the checkout the agent ran in, which for a parallel task is its worktree rather than the repo's own checkout. An edit to a file outside <code>cwd<\/code> is left out.<\/li><\/ul><p>A line of a read type that does not decode is skipped and counted. A log in which no line has a <code>type<\/code>, a <code>uuid<\/code> and a <code>message<\/code> is <code>format: &quot;unknown&quot;<\/code> with no turns. A tool call with no result keeps an empty <code>output<\/code> and no edits.<\/p><p>Tests: a fixture trimmed from one of this repo's sessions and run through <code>redact<\/code>, checked turn by turn; a property that every <code>tool_use<\/code> ID gives exactly one tool turn, and that each edit's <code>added<\/code> and <code>removed<\/code> are exactly the <code>+<\/code> and <code>-<\/code> lines of its patch.<\/p>",
           },
           "spec.orchestrator-adapter": {
             id: "spec.orchestrator-adapter",
@@ -4238,12 +4238,12 @@
             ],
             tasks: ["t38"],
             summary:
-              "Lists what the existing orchestrator must do per task using only @cairn/contract/js and the CLI.",
+              "Lists what the existing orchestrator must do per task using only @prddd/contract/js and the CLI.",
             requirements: [
               ["must", "Read the manifest with `parseManifest`."],
               [
                 "must",
-                "Take every task that is `pending` in `cairn status --json` whose dependencies are `done` or `landed`, and whose dependencies off its own chain are `landed`, and run them in parallel; how many run at once is the orchestrator's choice.",
+                "Take every task that is `pending` in `prd status --json` whose dependencies are `done` or `landed`, and whose dependencies off its own chain are `landed`, and run them in parallel; how many run at once is the orchestrator's choice.",
               ],
               [
                 "must",
@@ -4254,20 +4254,20 @@
                 "must",
                 "Run the agent with a new session ID; its first commit is `gt create <branch> -m <message>` and later ones are `gt modify --commit -m <message>`, each message ending with the `formatTrailers` block.",
               ],
-              ["must", "Pipe the session log to `cairn session put`."],
+              ["must", "Pipe the session log to `prd session put`."],
               [
                 "must",
                 "Call `appendEvent` with `failed`, or `blocked_on_human` when `humanGate.required`, and `done` otherwise.",
               ],
-              ["must", "A blocked task stops its chain until `cairn approve`."],
-              ["must", "The orchestrator uses only `@cairn/contract/js` and the CLI."],
+              ["must", "A blocked task stops its chain until `prd approve`."],
+              ["must", "The orchestrator uses only `@prddd/contract/js` and the CLI."],
               [
                 "must",
                 "`gt submit --stack` opens or updates one pull request per task, and `gt sync` pulls baseBranch, deletes merged branches and restacks the rest.",
               ],
               [
                 "must-not",
-                "Neither Cairn nor the orchestrator rebases a branch by hand; Graphite owns branches, restacking and pull requests.",
+                "Neither prddd nor the orchestrator rebases a branch by hand; Graphite owns branches, restacking and pull requests.",
               ],
               [
                 "must",
@@ -4283,7 +4283,7 @@
               ["Stacks are managed with Graphite.", null],
             ],
             tests: 0,
-            html: "<p>What the existing orchestrator does per task, using only <code>@cairn/contract/js<\/code> and the CLI:<\/p><ol><li>Read the manifest with <code>parseManifest<\/code>. Take every task that is <code>pending<\/code> in <code>cairn status --json<\/code> whose dependencies are <code>done<\/code> or <code>landed<\/code>, and whose dependencies off its own chain are <code>landed<\/code>. Run them in parallel. How many run at once is the orchestrator's choice; the plan only guarantees that tasks running at once have different worktrees.<\/li><li>Work in the task's <code>worktree<\/code>: the repo's own checkout when it is <code>null<\/code>, otherwise <code>git worktree add ../&lt;repo&gt;-&lt;worktree&gt;<\/code> the first time it is used. There, <code>gt checkout<\/code> the parent branch, or <code>baseBranch<\/code> after <code>gt sync<\/code> when the task has no parent, so it starts from the latest <code>baseBranch<\/code>.<\/li><li><code>appendEvent<\/code> with <code>running<\/code>.<\/li><li>Run the agent with a new session ID. Its first commit is <code>gt create &lt;branch&gt; -m &lt;message&gt;<\/code>, and later ones are <code>gt modify --commit -m &lt;message&gt;<\/code>. Each message ends with the <code>formatTrailers<\/code> block. <code>gt modify<\/code> restacks the branches above automatically.<\/li><li>Pipe the session log to <code>cairn session put<\/code>.<\/li><li><code>appendEvent<\/code> with <code>failed<\/code>, or with <code>blocked_on_human<\/code> when <code>humanGate.required<\/code> and <code>done<\/code> otherwise. A blocked task stops its chain until <code>cairn approve<\/code>.<\/li><\/ol><p>Graphite does the rest of the stack work: <code>gt submit --stack<\/code> opens or updates one pull request per task, and <code>gt sync<\/code> pulls <code>baseBranch<\/code>, deletes merged branches and restacks what is left. Landing is still read from git (see <code>spec.status.derivation<\/code>): a squash merge carries the task's trailers onto <code>baseBranch<\/code>. Graphite runs git hooks by default, so <code>pnpm check<\/code> still gates every commit; <code>--no-verify<\/code> is refused as before.<\/p><p>The <code>adapters<\/code> package from the vision comes later. For dogfooding, this list is the contract the orchestrator has to meet.<\/p>",
+            html: "<p>What the existing orchestrator does per task, using only <code>@prddd/contract/js<\/code> and the CLI:<\/p><ol><li>Read the manifest with <code>parseManifest<\/code>. Take every task that is <code>pending<\/code> in <code>prd status --json<\/code> whose dependencies are <code>done<\/code> or <code>landed<\/code>, and whose dependencies off its own chain are <code>landed<\/code>. Run them in parallel. How many run at once is the orchestrator's choice; the plan only guarantees that tasks running at once have different worktrees.<\/li><li>Work in the task's <code>worktree<\/code>: the repo's own checkout when it is <code>null<\/code>, otherwise <code>git worktree add ../&lt;repo&gt;-&lt;worktree&gt;<\/code> the first time it is used. There, <code>gt checkout<\/code> the parent branch, or <code>baseBranch<\/code> after <code>gt sync<\/code> when the task has no parent, so it starts from the latest <code>baseBranch<\/code>.<\/li><li><code>appendEvent<\/code> with <code>running<\/code>.<\/li><li>Run the agent with a new session ID. Its first commit is <code>gt create &lt;branch&gt; -m &lt;message&gt;<\/code>, and later ones are <code>gt modify --commit -m &lt;message&gt;<\/code>. Each message ends with the <code>formatTrailers<\/code> block. <code>gt modify<\/code> restacks the branches above automatically.<\/li><li>Pipe the session log to <code>prd session put<\/code>.<\/li><li><code>appendEvent<\/code> with <code>failed<\/code>, or with <code>blocked_on_human<\/code> when <code>humanGate.required<\/code> and <code>done<\/code> otherwise. A blocked task stops its chain until <code>prd approve<\/code>.<\/li><\/ol><p>Graphite does the rest of the stack work: <code>gt submit --stack<\/code> opens or updates one pull request per task, and <code>gt sync<\/code> pulls <code>baseBranch<\/code>, deletes merged branches and restacks what is left. Landing is still read from git (see <code>spec.status.derivation<\/code>): a squash merge carries the task's trailers onto <code>baseBranch<\/code>. Graphite runs git hooks by default, so <code>pnpm check<\/code> still gates every commit; <code>--no-verify<\/code> is refused as before.<\/p><p>The <code>adapters<\/code> package from the vision comes later. For dogfooding, this list is the contract the orchestrator has to meet.<\/p>",
           },
           "spec.cli": {
             id: "spec.cli",
@@ -4299,23 +4299,23 @@
             dependsOn: [],
             tasks: ["t22", "t23"],
             summary:
-              "Specifies the single cairn binary built with effect/cli and the cairn init command.",
+              "Specifies the single prd binary built with effect/cli and the prd init command.",
             requirements: [
-              ["must", "Ship one `cairn` binary built with `effect/cli`."],
+              ["must", "Ship one `prd` binary built with `effect/cli`."],
               [
                 "must",
                 "Each command finds .cairn/ in the repo's main checkout, from git rev-parse --path-format=absolute --git-common-dir, not from the current worktree.",
               ],
               [
                 "must",
-                "`cairn init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and the default `config.json`.",
+                "`prd init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and the default `config.json`.",
               ],
-              ["must", "`cairn init` adds `.cairn/cairn.db` to `.gitignore`."],
-              ["must-not", "`cairn init` overwrites an existing `.cairn/`; it refuses."],
+              ["must", "`prd init` adds `.cairn/cairn.db` to `.gitignore`."],
+              ["must-not", "`prd init` overwrites an existing `.cairn/`; it refuses."],
             ],
             decisions: [],
             tests: 0,
-            html: "<p>One <code>cairn<\/code> binary built with <code>effect/cli<\/code>. Each command finds <code>.cairn/<\/code> in the repo's main checkout, from <code>git rev-parse --path-format=absolute --git-common-dir<\/code>, not from the current worktree. Commands run inside a worktree read and write the same <code>events.jsonl<\/code> and <code>cairn.db<\/code> as everyone else.<\/p><p><code>cairn init<\/code> creates <code>.cairn/<\/code> with a PRD template, an empty <code>events.jsonl<\/code> and the default <code>config.json<\/code>, and adds <code>.cairn/cairn.db<\/code> to <code>.gitignore<\/code>. It refuses to overwrite an existing <code>.cairn/<\/code>.<\/p>",
+            html: "<p>One <code>prd<\/code> binary built with <code>effect/cli<\/code>. Each command finds <code>.cairn/<\/code> in the repo's main checkout, from <code>git rev-parse --path-format=absolute --git-common-dir<\/code>, not from the current worktree. Commands run inside a worktree read and write the same <code>events.jsonl<\/code> and <code>cairn.db<\/code> as everyone else.<\/p><p><code>prd init<\/code> creates <code>.cairn/<\/code> with a PRD template, an empty <code>events.jsonl<\/code> and the default <code>config.json<\/code>, and adds <code>.cairn/cairn.db<\/code> to <code>.gitignore<\/code>. It refuses to overwrite an existing <code>.cairn/<\/code>.<\/p>",
           },
           "spec.patch-routes": {
             id: "spec.patch-routes",
@@ -4377,12 +4377,9 @@
             ],
             tasks: ["t34", "t39", "t40", "t41", "t67", "t78"],
             summary:
-              "Specifies the cairn serve HTTP and WebSocket routes on port 4310 and how the viewer polls them.",
+              "Specifies the prd serve HTTP and WebSocket routes on port 4310 and how the viewer polls them.",
             requirements: [
-              [
-                "must",
-                "`cairn serve` runs the existing server on port 4310 with the listed routes.",
-              ],
+              ["must", "`prd serve` runs the existing server on port 4310 with the listed routes."],
               [
                 "must",
                 "`GET /api/trace` returns the `Trace` with an `ETag` from a hash of the inputs.",
@@ -4419,7 +4416,7 @@
               ],
             ],
             tests: 0,
-            html: "<p><code>cairn serve<\/code> runs the existing server on port 4310 with these routes:<\/p><div class=\"tbl\"><table><thead><tr><th>Route<\/th><th>Returns<\/th><\/tr><\/thead><tbody><tr><td><code>GET /api/trace<\/code><\/td><td>The <code>Trace<\/code>: both documents' markdown and sections, the derived tasks, section statuses, commits, events, judgments and warnings. An <code>ETag<\/code> from a hash of the inputs<\/td><\/tr><tr><td><code>GET /api/sessions/:id<\/code><\/td><td>The <code>Session<\/code>: the stored log read by <code>sessionOf<\/code>, with its redaction counts and notes. <code>404<\/code> for an unknown ID<\/td><\/tr><tr><td><code>GET /api/commits/:sha<\/code><\/td><td><code>git show --patch<\/code> output as text, which <code>parsePatchFiles<\/code> reads (see <code>spec.patch-routes<\/code>)<\/td><\/tr><tr><td><code>GET /api/diffs/:base/:head<\/code><\/td><td><code>git diff --patch<\/code> output as text for a task's whole diff (see <code>spec.patch-routes<\/code>)<\/td><\/tr><tr><td><code>WS /presence<\/code><\/td><td>Unchanged<\/td><\/tr><tr><td><code>GET /*<\/code><\/td><td>The built viewer. In dev, Vite serves it and proxies <code>/api<\/code><\/td><\/tr><\/tbody><\/table><\/div><p>The viewer polls <code>/api/trace<\/code> every two seconds with <code>If-None-Match<\/code> (the viewer side is in <code>spec.viewer.model-and-messages<\/code>). A file watcher can replace polling later; the PRD allows either.<\/p><p><code>Trace<\/code> is a contract schema (see <code>spec.contract.trace<\/code>), so the server encodes and the viewer decodes the same type.<\/p><p>Each judgment in the <code>Trace<\/code> carries <code>stale: boolean<\/code>. The server recomputes <code>inputsOf<\/code> and marks a judgment stale when its <code>inputHash<\/code> no longer matches.<\/p>",
+            html: "<p><code>prd serve<\/code> runs the existing server on port 4310 with these routes:<\/p><div class=\"tbl\"><table><thead><tr><th>Route<\/th><th>Returns<\/th><\/tr><\/thead><tbody><tr><td><code>GET /api/trace<\/code><\/td><td>The <code>Trace<\/code>: both documents' markdown and sections, the derived tasks, section statuses, commits, events, judgments and warnings. An <code>ETag<\/code> from a hash of the inputs<\/td><\/tr><tr><td><code>GET /api/sessions/:id<\/code><\/td><td>The <code>Session<\/code>: the stored log read by <code>sessionOf<\/code>, with its redaction counts and notes. <code>404<\/code> for an unknown ID<\/td><\/tr><tr><td><code>GET /api/commits/:sha<\/code><\/td><td><code>git show --patch<\/code> output as text, which <code>parsePatchFiles<\/code> reads (see <code>spec.patch-routes<\/code>)<\/td><\/tr><tr><td><code>GET /api/diffs/:base/:head<\/code><\/td><td><code>git diff --patch<\/code> output as text for a task's whole diff (see <code>spec.patch-routes<\/code>)<\/td><\/tr><tr><td><code>WS /presence<\/code><\/td><td>Unchanged<\/td><\/tr><tr><td><code>GET /*<\/code><\/td><td>The built viewer. In dev, Vite serves it and proxies <code>/api<\/code><\/td><\/tr><\/tbody><\/table><\/div><p>The viewer polls <code>/api/trace<\/code> every two seconds with <code>If-None-Match<\/code> (the viewer side is in <code>spec.viewer.model-and-messages<\/code>). A file watcher can replace polling later; the PRD allows either.<\/p><p><code>Trace<\/code> is a contract schema (see <code>spec.contract.trace<\/code>), so the server encodes and the viewer decodes the same type.<\/p><p>Each judgment in the <code>Trace<\/code> carries <code>stale: boolean<\/code>. The server recomputes <code>inputsOf<\/code> and marks a judgment stale when its <code>inputHash<\/code> no longer matches.<\/p>",
           },
           "spec.viewer": {
             id: "spec.viewer",
@@ -4477,7 +4474,7 @@
               ],
               [
                 "must",
-                "Under cairn serve, a subscription in load.ts fetches /api/trace every two seconds with If-None-Match.",
+                "Under prd serve, a subscription in load.ts fetches /api/trace every two seconds with If-None-Match.",
               ],
               [
                 "must",
@@ -4494,7 +4491,7 @@
             ],
             decisions: [],
             tests: 0,
-            html: "<p>The model holds the trace, the hovered node, the pins, the drawer, whether all curves are shown, the drag in progress, each moved item's offset, the measured node positions, the canvas viewport, the screen (the canvas or the code view, see <code>spec.viewer.code-view<\/code>) and the patches and sessions loaded so far. The drawer is closed, or open on a node. Messages: <code>SettledLoadTrace<\/code>, <code>HoveredNode<\/code>, <code>LeftNode<\/code>, <code>ClickedNode<\/code>, <code>ClickedClearPins<\/code>, <code>ClickedShowAllCurves<\/code>, <code>ClickedDrawerTask<\/code>, <code>ReceivedPatch<\/code>, <code>ClickedCloseDrawer<\/code>, <code>MeasuredLayout<\/code>, <code>PannedOrZoomed<\/code>, <code>MeasuredPane<\/code>, <code>ClickedFit<\/code>, <code>PressedMoveHandle<\/code>, <code>MovedDragPointer<\/code>, <code>ReleasedDragPointer<\/code>, <code>PressedArrowOnMoveHandle<\/code>, <code>ClickedMoveHandle<\/code>, <code>SuppressedClickAfterDrag<\/code>, <code>PressedAfterDrag<\/code>, <code>ClickedResetLayout<\/code>, <code>ClickedOpenCode<\/code>, <code>ClickedBackToCanvas<\/code>, <code>ClickedTreeTask<\/code>, <code>ClickedTreeCommit<\/code>, <code>ClickedTreeFile<\/code>, <code>ReceivedSession<\/code>, <code>ClickedDiffStyle<\/code>, <code>ClickedTurn<\/code>, <code>ClickedHunkMark<\/code>.<\/p><p><code>chainOf(trace, node)<\/code> is pure: the PRD sections, spec sections and tasks linked to a node, in both directions. Hovering previews the chain. Clicking anywhere on a node pins its chain in the next free colour from a fixed palette and opens the node's drawer; clicking it again unpins it and closes its drawer if the drawer is on it. Several pins stay lit at once, each in its colour: a node takes the fill of the top chain holding it and a stripe down its left edge for each pin holding it, and a curve takes the colour of the top pin holding both its ends. The hover preview sits on top of the pins and never hides them. Closing the drawer keeps the pins; &quot;Clear pins&quot; removes them all. Pins are local to one window for now.<\/p><p>Layout as the PRD gives it: PRD, spec, then the stacks. Each section heading carries its rollup badge, and each task node shows branch, model, status and a gate marker. A spec section or task node with a <code>flag<\/code> or <code>unsure<\/code> judgment also shows a judgment marker, dimmed when the judgment is stale.<\/p><p>The stacks area draws the plan's stack diagram: one box per stack, the boxes in rows over the base branch. <code>stacksOf(tasks)<\/code> lays it out (see <code>spec.viewer.stacks<\/code>).<\/p><p>Loading: under <code>cairn serve<\/code>, a subscription in <code>load.ts<\/code> fetches <code>/api/trace<\/code> every two seconds with <code>If-None-Match<\/code> (see <code>spec.server<\/code>). A <code>200<\/code> is decoded through the <code>Trace<\/code> schema and sends <code>SettledLoadTrace<\/code> with the trace; a <code>304<\/code> sends nothing; a network or decode error sends <code>SettledLoadTrace<\/code> with the error, and the view shows the error above the last good trace. The demo build (<code>vite build --mode demo<\/code>) loads <code>demo-trace.json<\/code> once and never polls.<\/p>",
+            html: "<p>The model holds the trace, the hovered node, the pins, the drawer, whether all curves are shown, the drag in progress, each moved item's offset, the measured node positions, the canvas viewport, the screen (the canvas or the code view, see <code>spec.viewer.code-view<\/code>) and the patches and sessions loaded so far. The drawer is closed, or open on a node. Messages: <code>SettledLoadTrace<\/code>, <code>HoveredNode<\/code>, <code>LeftNode<\/code>, <code>ClickedNode<\/code>, <code>ClickedClearPins<\/code>, <code>ClickedShowAllCurves<\/code>, <code>ClickedDrawerTask<\/code>, <code>ReceivedPatch<\/code>, <code>ClickedCloseDrawer<\/code>, <code>MeasuredLayout<\/code>, <code>PannedOrZoomed<\/code>, <code>MeasuredPane<\/code>, <code>ClickedFit<\/code>, <code>PressedMoveHandle<\/code>, <code>MovedDragPointer<\/code>, <code>ReleasedDragPointer<\/code>, <code>PressedArrowOnMoveHandle<\/code>, <code>ClickedMoveHandle<\/code>, <code>SuppressedClickAfterDrag<\/code>, <code>PressedAfterDrag<\/code>, <code>ClickedResetLayout<\/code>, <code>ClickedOpenCode<\/code>, <code>ClickedBackToCanvas<\/code>, <code>ClickedTreeTask<\/code>, <code>ClickedTreeCommit<\/code>, <code>ClickedTreeFile<\/code>, <code>ReceivedSession<\/code>, <code>ClickedDiffStyle<\/code>, <code>ClickedTurn<\/code>, <code>ClickedHunkMark<\/code>.<\/p><p><code>chainOf(trace, node)<\/code> is pure: the PRD sections, spec sections and tasks linked to a node, in both directions. Hovering previews the chain. Clicking anywhere on a node pins its chain in the next free colour from a fixed palette and opens the node's drawer; clicking it again unpins it and closes its drawer if the drawer is on it. Several pins stay lit at once, each in its colour: a node takes the fill of the top chain holding it and a stripe down its left edge for each pin holding it, and a curve takes the colour of the top pin holding both its ends. The hover preview sits on top of the pins and never hides them. Closing the drawer keeps the pins; &quot;Clear pins&quot; removes them all. Pins are local to one window for now.<\/p><p>Layout as the PRD gives it: PRD, spec, then the stacks. Each section heading carries its rollup badge, and each task node shows branch, model, status and a gate marker. A spec section or task node with a <code>flag<\/code> or <code>unsure<\/code> judgment also shows a judgment marker, dimmed when the judgment is stale.<\/p><p>The stacks area draws the plan's stack diagram: one box per stack, the boxes in rows over the base branch. <code>stacksOf(tasks)<\/code> lays it out (see <code>spec.viewer.stacks<\/code>).<\/p><p>Loading: under <code>prd serve<\/code>, a subscription in <code>load.ts<\/code> fetches <code>/api/trace<\/code> every two seconds with <code>If-None-Match<\/code> (see <code>spec.server<\/code>). A <code>200<\/code> is decoded through the <code>Trace<\/code> schema and sends <code>SettledLoadTrace<\/code> with the trace; a <code>304<\/code> sends nothing; a network or decode error sends <code>SettledLoadTrace<\/code> with the error, and the view shows the error above the last good trace. The demo build (<code>vite build --mode demo<\/code>) loads <code>demo-trace.json<\/code> once and never polls.<\/p>",
           },
           "spec.viewer.markdown-rendering": {
             id: "spec.viewer.markdown-rendering",
@@ -4912,7 +4909,7 @@
               ],
               [
                 "must",
-                "In the demo build the tree works and the diff and session panes say they need cairn serve.",
+                "In the demo build the tree works and the diff and session panes say they need prd serve.",
               ],
             ],
             decisions: [
@@ -4922,7 +4919,7 @@
               ],
             ],
             tests: 1,
-            html: "<p>The model's <code>screen<\/code> is <code>Canvas<\/code>, or <code>Code<\/code> with the selected task, what is shown of it (<code>WholeTask<\/code>, or <code>OneCommit<\/code> with its SHA) and the selected file. Pins, offsets, the drawer and the viewport stay in the model while the code view is open, so &quot;Back to canvas&quot; (<code>ClickedBackToCanvas<\/code>) returns to the canvas as it was: the canvas mounts start again and read the viewport back from the model.<\/p><p>Two ways in, each sending <code>ClickedOpenCode<\/code> with a task and an optional commit:<\/p><ul><li>&quot;Open code&quot; on a task in the drawer opens its whole diff.<\/li><li>A commit in the drawer opens that commit.<\/li><\/ul><p>A task with no commits opens with a middle pane that says so.<\/p><p>The screen is three panes across the window, under a top bar with &quot;Back to canvas&quot;, the task's ID and branch, then for the whole task its commit count and short <code>base..head<\/code>, or for one commit its subject and short SHA, and the diff style toggle:<\/p><ul><li>Tree, 280px wide, with its own scroll. Stacks in <code>stackLayoutOf<\/code> column order, each headed by the branch it starts from. Under each stack, its tasks from the bottom of the stack up, each with ID, title, status and gate marker; under each task, its commits, oldest first. The selected task's or commit's files show under it as a directory tree, where a directory with one child joins it (<code>src/view/<\/code>); a whole task's files are the union of its commits' files. <code>ClickedTreeTask<\/code> selects a task's whole diff, <code>ClickedTreeCommit<\/code> one commit and <code>ClickedTreeFile<\/code> a file. Every row is a button, so the tree can be walked with Tab, and the selected row has <code>aria-current<\/code>.<\/li><li>Diff, the rest of the width: see <code>spec.viewer.diff-view<\/code>.<\/li><li>Session, 420px wide, with its own scroll: see <code>spec.viewer.session-view<\/code>. For a whole task it shows the session of the task's latest commit.<\/li><\/ul><p>Loading: selecting a whole task fetches <code>/api/diffs/:base/:head<\/code>, where <code>head<\/code> is its newest commit and <code>base<\/code> the first parent of its oldest; selecting one commit fetches <code>/api/commits/:sha<\/code> (see <code>spec.patch-routes<\/code>). Either sends <code>ReceivedPatch<\/code> with the route's path and the patch text or the error. When the selected commit has a session not yet loaded, it fetches <code>/api/sessions/:id<\/code> and sends <code>ReceivedSession<\/code> with the <code>Session<\/code>, decoded through its schema, or the error. The model keeps each patch and session it has received, keyed by route path and session ID, so going back to a task or commit draws it without a fetch. A failed fetch shows its error in its pane and is tried again the next time it is selected.<\/p><p>In the demo build there is no server: the tree works, and the diff and session panes say they need <code>cairn serve<\/code>.<\/p><p>Tests: Scene tests open the code view from a drawer commit and from &quot;Open code&quot;, select a task, a commit and a file in the tree and check the selection and the route each requests, and go back to the canvas and find the pins as they were.<\/p>",
+            html: "<p>The model's <code>screen<\/code> is <code>Canvas<\/code>, or <code>Code<\/code> with the selected task, what is shown of it (<code>WholeTask<\/code>, or <code>OneCommit<\/code> with its SHA) and the selected file. Pins, offsets, the drawer and the viewport stay in the model while the code view is open, so &quot;Back to canvas&quot; (<code>ClickedBackToCanvas<\/code>) returns to the canvas as it was: the canvas mounts start again and read the viewport back from the model.<\/p><p>Two ways in, each sending <code>ClickedOpenCode<\/code> with a task and an optional commit:<\/p><ul><li>&quot;Open code&quot; on a task in the drawer opens its whole diff.<\/li><li>A commit in the drawer opens that commit.<\/li><\/ul><p>A task with no commits opens with a middle pane that says so.<\/p><p>The screen is three panes across the window, under a top bar with &quot;Back to canvas&quot;, the task's ID and branch, then for the whole task its commit count and short <code>base..head<\/code>, or for one commit its subject and short SHA, and the diff style toggle:<\/p><ul><li>Tree, 280px wide, with its own scroll. Stacks in <code>stackLayoutOf<\/code> column order, each headed by the branch it starts from. Under each stack, its tasks from the bottom of the stack up, each with ID, title, status and gate marker; under each task, its commits, oldest first. The selected task's or commit's files show under it as a directory tree, where a directory with one child joins it (<code>src/view/<\/code>); a whole task's files are the union of its commits' files. <code>ClickedTreeTask<\/code> selects a task's whole diff, <code>ClickedTreeCommit<\/code> one commit and <code>ClickedTreeFile<\/code> a file. Every row is a button, so the tree can be walked with Tab, and the selected row has <code>aria-current<\/code>.<\/li><li>Diff, the rest of the width: see <code>spec.viewer.diff-view<\/code>.<\/li><li>Session, 420px wide, with its own scroll: see <code>spec.viewer.session-view<\/code>. For a whole task it shows the session of the task's latest commit.<\/li><\/ul><p>Loading: selecting a whole task fetches <code>/api/diffs/:base/:head<\/code>, where <code>head<\/code> is its newest commit and <code>base<\/code> the first parent of its oldest; selecting one commit fetches <code>/api/commits/:sha<\/code> (see <code>spec.patch-routes<\/code>). Either sends <code>ReceivedPatch<\/code> with the route's path and the patch text or the error. When the selected commit has a session not yet loaded, it fetches <code>/api/sessions/:id<\/code> and sends <code>ReceivedSession<\/code> with the <code>Session<\/code>, decoded through its schema, or the error. The model keeps each patch and session it has received, keyed by route path and session ID, so going back to a task or commit draws it without a fetch. A failed fetch shows its error in its pane and is tried again the next time it is selected.<\/p><p>In the demo build there is no server: the tree works, and the diff and session panes say they need <code>prd serve<\/code>.<\/p><p>Tests: Scene tests open the code view from a drawer commit and from &quot;Open code&quot;, select a task, a commit and a file in the tree and check the selection and the route each requests, and go back to the canvas and find the pins as they were.<\/p>",
           },
           "spec.viewer.diff-view": {
             id: "spec.viewer.diff-view",
@@ -4948,7 +4945,7 @@
                 "must",
                 "`parsePatchFiles` from `@pierre/diffs` turns the patch into `ParsedPatch`.",
               ],
-              ["must-not", "Cairn's code parse hunks itself; it reads the structure."],
+              ["must-not", "prddd's code parse hunks itself; it reads the structure."],
               [
                 "must",
                 "The selection renders through one vanilla `CodeView` inside a Foldkit `Mount`, one `diff` item per file with ID `diff:<path>` under a sticky path header.",
@@ -4983,7 +4980,7 @@
             ],
             decisions: [
               [
-                "Use @pierre/diffs structures and its vanilla CodeView in a Mount rather than parsing hunks in Cairn.",
+                "Use @pierre/diffs structures and its vanilla CodeView in a Mount rather than parsing hunks in prddd.",
                 null,
               ],
               [
@@ -4996,7 +4993,7 @@
               ],
             ],
             tests: 3,
-            html: "<p><code>ReceivedPatch<\/code> carries the patch text: <code>git show<\/code> output for one commit, <code>git diff<\/code> output for a whole task. <code>parsePatchFiles<\/code> from <code>@pierre/diffs<\/code> turns it into <code>ParsedPatch<\/code>: for a commit, the commit message as <code>patchMetadata<\/code>, then one <code>FileDiffMetadata<\/code> per file with its hunks; a whole task's patch has no message. Cairn's code reads that structure; it does not parse hunks itself.<\/p><p>The selected task or commit renders in the code view's middle pane through <code>@pierre/diffs<\/code>' vanilla <code>CodeView<\/code>, a virtualized list that owns its own DOM, inside one Foldkit <code>Mount<\/code>. Each file is one <code>diff<\/code> item with the ID <code>diff:&lt;path&gt;<\/code>, under a sticky header with its path. The mount creates the list, calls <code>setup<\/code> on its element and <code>setItems<\/code> with the commit's files, and calls <code>cleanUp()<\/code> on unmount. The element is keyed by the patch's route path, so another task or commit gets a new list.<\/p><p>Mount arguments are fixed when the element appears, so later model changes reach the list the way the viewport reaches the canvas mount: through attributes on the element, which a <code>MutationObserver<\/code> in the mount watches. A change to <code>data-diff-style<\/code> calls <code>setOptions<\/code>, <code>data-file<\/code> scrolls to that file's item with <code>scrollTo<\/code>, and <code>data-turn<\/code> is the highlighted turn (see <code>spec.viewer.attribution<\/code>).<\/p><p>Options:<\/p><ul><li><code>diffStyle<\/code>: <code>unified<\/code>, with a toggle for <code>split<\/code> (<code>ClickedDiffStyle<\/code>). The toggle is model state.<\/li><li><code>lineDiffType<\/code>: <code>word-alt<\/code>, the default, which highlights changed words in a line.<\/li><li><code>hunkSeparators<\/code>: <code>line-info<\/code>, the default. A diff parsed from a patch has only the patch's lines, so expanding context needs <code>loadDiffFiles<\/code> and a route that returns both versions of a file. That waits until someone asks for it.<\/li><li>Light and dark follow <code>themeType: &quot;system&quot;<\/code>.<\/li><li><code>preferredHighlighter<\/code>: <code>highlights<\/code>, with <code>theme: { light: &quot;pierre-light&quot;, dark: &quot;pierre-dark&quot; }<\/code>.<\/li><\/ul><p>Code in a diff is syntax-highlighted. With the Highlights backend a diff uses the same lexers and the same light palette as fenced code in the documents (<code>spec.viewer.markdown-rendering<\/code>). Each file's language is the one <code>@pierre/diffs<\/code> infers from its path; a language with no lexer is plain text and keeps its added and removed marks. Highlighting happens inside the mount, which owns that DOM, so it needs no Message. <code>diffOptionsOf(style)<\/code> in <code>diff.ts<\/code> is pure and gives the options the mount passes, so a unit test can check them.<\/p><p>The files touched by a human-gated path are listed first, in the list and in the tree, with the matching pattern as a label. Review notes from <code>cairn.db<\/code> can later use the same line annotations as the turn marks.<\/p><p>Snabbdom hooks do not fire in Scene tests, so a Scene sees the mount element and not the diff inside it. Scene tests check the mount element's key and attributes. Unit tests check the patch-to-files step against real <code>git show<\/code> and <code>git diff<\/code> output, and that <code>diffOptionsOf<\/code> names the Highlights backend and both themes.<\/p>",
+            html: "<p><code>ReceivedPatch<\/code> carries the patch text: <code>git show<\/code> output for one commit, <code>git diff<\/code> output for a whole task. <code>parsePatchFiles<\/code> from <code>@pierre/diffs<\/code> turns it into <code>ParsedPatch<\/code>: for a commit, the commit message as <code>patchMetadata<\/code>, then one <code>FileDiffMetadata<\/code> per file with its hunks; a whole task's patch has no message. prddd's code reads that structure; it does not parse hunks itself.<\/p><p>The selected task or commit renders in the code view's middle pane through <code>@pierre/diffs<\/code>' vanilla <code>CodeView<\/code>, a virtualized list that owns its own DOM, inside one Foldkit <code>Mount<\/code>. Each file is one <code>diff<\/code> item with the ID <code>diff:&lt;path&gt;<\/code>, under a sticky header with its path. The mount creates the list, calls <code>setup<\/code> on its element and <code>setItems<\/code> with the commit's files, and calls <code>cleanUp()<\/code> on unmount. The element is keyed by the patch's route path, so another task or commit gets a new list.<\/p><p>Mount arguments are fixed when the element appears, so later model changes reach the list the way the viewport reaches the canvas mount: through attributes on the element, which a <code>MutationObserver<\/code> in the mount watches. A change to <code>data-diff-style<\/code> calls <code>setOptions<\/code>, <code>data-file<\/code> scrolls to that file's item with <code>scrollTo<\/code>, and <code>data-turn<\/code> is the highlighted turn (see <code>spec.viewer.attribution<\/code>).<\/p><p>Options:<\/p><ul><li><code>diffStyle<\/code>: <code>unified<\/code>, with a toggle for <code>split<\/code> (<code>ClickedDiffStyle<\/code>). The toggle is model state.<\/li><li><code>lineDiffType<\/code>: <code>word-alt<\/code>, the default, which highlights changed words in a line.<\/li><li><code>hunkSeparators<\/code>: <code>line-info<\/code>, the default. A diff parsed from a patch has only the patch's lines, so expanding context needs <code>loadDiffFiles<\/code> and a route that returns both versions of a file. That waits until someone asks for it.<\/li><li>Light and dark follow <code>themeType: &quot;system&quot;<\/code>.<\/li><li><code>preferredHighlighter<\/code>: <code>highlights<\/code>, with <code>theme: { light: &quot;pierre-light&quot;, dark: &quot;pierre-dark&quot; }<\/code>.<\/li><\/ul><p>Code in a diff is syntax-highlighted. With the Highlights backend a diff uses the same lexers and the same light palette as fenced code in the documents (<code>spec.viewer.markdown-rendering<\/code>). Each file's language is the one <code>@pierre/diffs<\/code> infers from its path; a language with no lexer is plain text and keeps its added and removed marks. Highlighting happens inside the mount, which owns that DOM, so it needs no Message. <code>diffOptionsOf(style)<\/code> in <code>diff.ts<\/code> is pure and gives the options the mount passes, so a unit test can check them.<\/p><p>The files touched by a human-gated path are listed first, in the list and in the tree, with the matching pattern as a label. Review notes from <code>cairn.db<\/code> can later use the same line annotations as the turn marks.<\/p><p>Snabbdom hooks do not fire in Scene tests, so a Scene sees the mount element and not the diff inside it. Scene tests check the mount element's key and attributes. Unit tests check the patch-to-files step against real <code>git show<\/code> and <code>git diff<\/code> output, and that <code>diffOptionsOf<\/code> names the Highlights backend and both themes.<\/p>",
           },
           "spec.viewer.session-view": {
             id: "spec.viewer.session-view",
@@ -5030,7 +5027,7 @@
             ],
             decisions: [],
             tests: 1,
-            html: "<p>The right pane draws the selected commit's session, named by its <code>Cairn-Session<\/code> trailer. A commit with no session says so. A session with <code>format: &quot;unknown&quot;<\/code> says Cairn cannot read that agent's log yet. The count of <code>skipped<\/code> lines shows at the bottom when it is not zero.<\/p><ul><li>At the top: the session ID, its notes and the redaction count per kind.<\/li><li>A prompt or a reply renders through the markdown renderer (<code>spec.viewer.markdown-rendering<\/code>), which writes no raw HTML, so a session cannot inject markup. A label and a rule tell prompts from replies, not colour alone.<\/li><li>A tool turn is one button line: its name, its <code>target<\/code>, and a mark when it failed or wrote edits. <code>ClickedTurn<\/code> opens it, showing its input and output as preformatted text cut at 200 lines with a button for the rest, and highlights its hunks (see <code>spec.viewer.attribution<\/code>).<\/li><li><code>[REDACTED:&lt;kind&gt;]<\/code> in any text renders as a chip naming the kind.<\/li><li>Each turn's element has the ID <code>turn-&lt;id&gt;<\/code>. When the highlighted turn changes from the diff side, a command scrolls that element into view.<\/li><\/ul><p>Tests: Scene tests over a fixture <code>Session<\/code> check that turns are listed in order, a failed tool call shows its mark, clicking a tool turn opens it, a redaction shows as a chip, and an unknown format and a commit with no session show their messages.<\/p>",
+            html: "<p>The right pane draws the selected commit's session, named by its <code>Cairn-Session<\/code> trailer. A commit with no session says so. A session with <code>format: &quot;unknown&quot;<\/code> says prddd cannot read that agent's log yet. The count of <code>skipped<\/code> lines shows at the bottom when it is not zero.<\/p><ul><li>At the top: the session ID, its notes and the redaction count per kind.<\/li><li>A prompt or a reply renders through the markdown renderer (<code>spec.viewer.markdown-rendering<\/code>), which writes no raw HTML, so a session cannot inject markup. A label and a rule tell prompts from replies, not colour alone.<\/li><li>A tool turn is one button line: its name, its <code>target<\/code>, and a mark when it failed or wrote edits. <code>ClickedTurn<\/code> opens it, showing its input and output as preformatted text cut at 200 lines with a button for the rest, and highlights its hunks (see <code>spec.viewer.attribution<\/code>).<\/li><li><code>[REDACTED:&lt;kind&gt;]<\/code> in any text renders as a chip naming the kind.<\/li><li>Each turn's element has the ID <code>turn-&lt;id&gt;<\/code>. When the highlighted turn changes from the diff side, a command scrolls that element into view.<\/li><\/ul><p>Tests: Scene tests over a fixture <code>Session<\/code> check that turns are listed in order, a failed tool call shows its mark, clicking a tool turn opens it, a redaction shows as a chip, and an unknown format and a commit with no session show their messages.<\/p>",
           },
           "spec.viewer.attribution": {
             id: "spec.viewer.attribution",
@@ -5082,14 +5079,14 @@
             requirements: [
               [
                 "must",
-                "The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `cairn status --json`.",
+                "The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `prd status --json`.",
               ],
               ["must", "This replaces the three hand-written rows in `demo.ts`."],
               ["may", "Until the CLI exists, the fixture is written by hand."],
             ],
             decisions: [],
             tests: 0,
-            html: "<p>The demo, and the site deployed from it, loads a <code>Trace<\/code> built from this repo's own <code>.cairn/<\/code> by <code>cairn status --json<\/code>. It replaces the three hand-written rows in <code>demo.ts<\/code>. Until the CLI exists, the fixture is written by hand.<\/p>",
+            html: "<p>The demo, and the site deployed from it, loads a <code>Trace<\/code> built from this repo's own <code>.cairn/<\/code> by <code>prd status --json<\/code>. It replaces the three hand-written rows in <code>demo.ts<\/code>. Until the CLI exists, the fixture is written by hand.<\/p>",
           },
           "spec.acceptance": {
             id: "spec.acceptance",
@@ -5104,11 +5101,11 @@
             requirements: [
               [
                 "must",
-                "Check three or more stacked tasks on a RinkSide feature with a dogfood run, keeping `cairn status` output with the feature.",
+                "Check three or more stacked tasks on a RinkSide feature with a dogfood run, keeping `prd status` output with the feature.",
               ],
               [
                 "must",
-                "`cairn status` warns on a commit without trailers or with a session missing from `cairn.db`.",
+                "`prd status` warns on a commit without trailers or with a session missing from `cairn.db`.",
               ],
               ["must", "No child leaves `pending` before a human approves its gated parent."],
               [
@@ -5135,7 +5132,7 @@
             ],
             decisions: [],
             tests: 6,
-            html: "<div class=\"tbl\"><table><thead><tr><th>PRD criterion<\/th><th>How it is checked<\/th><\/tr><\/thead><tbody><tr><td>Three or more stacked tasks on a RinkSide feature<\/td><td>Dogfood run; <code>cairn status<\/code> output kept with the feature<\/td><\/tr><tr><td>Trailers and resolvable sessions<\/td><td><code>cairn status<\/code> warns on a commit without trailers or with a session missing from <code>cairn.db<\/code><\/td><\/tr><tr><td>A migrations task is gated and blocks children<\/td><td>Derivation property test: no child leaves <code>pending<\/code> before a human approves its gated parent<\/td><\/tr><tr><td>Correct status and two clicks to commits<\/td><td>Rollup property tests; a Scene test clicks a section and then a commit<\/td><\/tr><tr><td>Lint catches orphaned and unmapped sections<\/td><td>Lint tests for <code>unknown-section<\/code> and <code>unmapped-section<\/code><\/td><\/tr><tr><td>An oversized draft is broken down before printing<\/td><td><code>refine<\/code> test: a scripted <code>too_large<\/code> answer splits a draft, and the plan output lists the split<\/td><\/tr><tr><td>A model changes only when Jev is confident<\/td><td><code>routeOf<\/code> property test and a <code>refine<\/code> test with a low-confidence <code>model<\/code> answer<\/td><\/tr><tr><td>A changed task's judgment shows stale<\/td><td>Trace test: edit a task and check <code>stale<\/code><\/td><\/tr><tr><td>Planning without <code>TYPESAFE_API_KEY<\/code> still writes<\/td><td><code>cairn plan<\/code> test with no key: manifest written, skip message printed<\/td><\/tr><tr><td>A task's stacked diff opens highlighted<\/td><td>Patch route tests; a Scene opens a task and finds its range requested and mounted; <code>diffOptionsOf<\/code> test<\/td><\/tr><tr><td>Hunks reach the turn that wrote them<\/td><td><code>attributionOf<\/code> property test; a story sends <code>ClickedHunkMark<\/code> and a Scene finds the turn<\/td><\/tr><tr><td>Fuzzy search finds and highlights text and its chain<\/td><td>Matching properties and Scene tests for navigation, markdown spans, refresh, and preserving pins on clear<\/td><\/tr><\/tbody><\/table><\/div>",
+            html: "<div class=\"tbl\"><table><thead><tr><th>PRD criterion<\/th><th>How it is checked<\/th><\/tr><\/thead><tbody><tr><td>Three or more stacked tasks on a RinkSide feature<\/td><td>Dogfood run; <code>prd status<\/code> output kept with the feature<\/td><\/tr><tr><td>Trailers and resolvable sessions<\/td><td><code>prd status<\/code> warns on a commit without trailers or with a session missing from <code>cairn.db<\/code><\/td><\/tr><tr><td>A migrations task is gated and blocks children<\/td><td>Derivation property test: no child leaves <code>pending<\/code> before a human approves its gated parent<\/td><\/tr><tr><td>Correct status and two clicks to commits<\/td><td>Rollup property tests; a Scene test clicks a section and then a commit<\/td><\/tr><tr><td>Lint catches orphaned and unmapped sections<\/td><td>Lint tests for <code>unknown-section<\/code> and <code>unmapped-section<\/code><\/td><\/tr><tr><td>An oversized draft is broken down before printing<\/td><td><code>refine<\/code> test: a scripted <code>too_large<\/code> answer splits a draft, and the plan output lists the split<\/td><\/tr><tr><td>A model changes only when Jev is confident<\/td><td><code>routeOf<\/code> property test and a <code>refine<\/code> test with a low-confidence <code>model<\/code> answer<\/td><\/tr><tr><td>A changed task's judgment shows stale<\/td><td>Trace test: edit a task and check <code>stale<\/code><\/td><\/tr><tr><td>Planning without <code>TYPESAFE_API_KEY<\/code> still writes<\/td><td><code>prd plan<\/code> test with no key: manifest written, skip message printed<\/td><\/tr><tr><td>A task's stacked diff opens highlighted<\/td><td>Patch route tests; a Scene opens a task and finds its range requested and mounted; <code>diffOptionsOf<\/code> test<\/td><\/tr><tr><td>Hunks reach the turn that wrote them<\/td><td><code>attributionOf<\/code> property test; a story sends <code>ClickedHunkMark<\/code> and a Scene finds the turn<\/td><\/tr><tr><td>Fuzzy search finds and highlights text and its chain<\/td><td>Matching properties and Scene tests for navigation, markdown spans, refresh, and preserving pins on clear<\/td><\/tr><\/tbody><\/table><\/div>",
           },
         },
         tasks: {
@@ -5540,7 +5537,7 @@
           },
           t22: {
             id: "t22",
-            title: "Add the cairn binary and cairn init",
+            title: "Add the prd binary and prd init",
             branch: "cairn-mvp/22-cli-init",
             model: "sonnet",
             reasoning: "medium",
@@ -5578,7 +5575,7 @@
           },
           t24: {
             id: "t24",
-            title: "Add cairn ids",
+            title: "Add prd ids",
             branch: "cairn-mvp/24-cairn-ids",
             model: "haiku",
             reasoning: "medium",
@@ -5634,7 +5631,7 @@
           },
           t27: {
             id: "t27",
-            title: "Add cairn lint",
+            title: "Add prd lint",
             branch: "cairn-mvp/27-cairn-lint",
             model: "haiku",
             reasoning: "low",
@@ -5696,7 +5693,7 @@
           },
           t30: {
             id: "t30",
-            title: "Add cairn plan",
+            title: "Add prd plan",
             branch: "cairn-mvp/30-cairn-plan",
             model: "sonnet",
             reasoning: "high",
@@ -5794,7 +5791,7 @@
           },
           t35: {
             id: "t35",
-            title: "Add cairn status",
+            title: "Add prd status",
             branch: "cairn-mvp/35-cairn-status",
             model: "sonnet",
             reasoning: "medium",
@@ -5815,7 +5812,7 @@
           },
           t36: {
             id: "t36",
-            title: "Add cairn approve",
+            title: "Add prd approve",
             branch: "cairn-mvp/36-cairn-approve",
             model: "sonnet",
             reasoning: "medium",
@@ -5835,7 +5832,7 @@
           },
           t37: {
             id: "t37",
-            title: "Add cairn session put and note",
+            title: "Add prd session put and note",
             branch: "cairn-mvp/37-cairn-session",
             model: "sonnet",
             reasoning: "medium",
@@ -5911,7 +5908,7 @@
           },
           t41: {
             id: "t41",
-            title: "Add cairn serve with the built viewer",
+            title: "Add prd serve with the built viewer",
             branch: "cairn-mvp/41-cairn-serve",
             model: "sonnet",
             reasoning: "low",
@@ -6167,7 +6164,7 @@
           },
           t68: {
             id: "t68",
-            title: "Poll /api/trace under cairn serve",
+            title: "Poll /api/trace under prd serve",
             branch: "cairn-mvp/68-api-trace-polling",
             model: "sonnet",
             reasoning: "medium",
@@ -6396,7 +6393,7 @@
           },
           t64: {
             id: "t64",
-            title: "Run the checkpoints inside cairn plan",
+            title: "Run the checkpoints inside prd plan",
             branch: "cairn-mvp/64-plan-checkpoints",
             model: "sonnet",
             reasoning: "high",
@@ -6412,7 +6409,7 @@
           },
           t65: {
             id: "t65",
-            title: "Add cairn judge",
+            title: "Add prd judge",
             branch: "cairn-mvp/65-cairn-judge",
             model: "sonnet",
             reasoning: "medium",
@@ -18239,7 +18236,7 @@
           return "Deferred. The spec leaves this section for a later version, so no task builds it yet.";
         if (inherited(id, "context"))
           return "Context. The spec reads this section but says it needs no code of its own.";
-        return "No spec section names this one. cairn lint would report it as unmapped-section.";
+        return "No spec section names this one. prd lint would report it as unmapped-section.";
       }
       const short = (b) => b.replace("cairn-mvp/", "");
       const sum = (h, k) => D.commits[h].files.reduce((a, f) => a + f[k], 0);
@@ -18557,7 +18554,7 @@
         return (
           '<header class="top"><span class="brand">' +
           LOGO +
-          'Cairn</span><span class="path">cairn-mvp / <b>PRD</b> / spec / stacks / code</span><span class="grow"></span><span class="meta">.cairn/prd.md → spec.md → ' +
+          'prddd</span><span class="path">cairn-mvp / <b>PRD</b> / spec / stacks / code</span><span class="grow"></span><span class="meta">.cairn/prd.md → spec.md → ' +
           D.stacks.length +
           " stacks · read-only</span></header>"
         );
@@ -18565,7 +18562,7 @@
       function docHead() {
         const r = roll(ROOT.id);
         return (
-          '<div class="doc-head"><div class="crumb">.cairn/prd.md · written by hand, section IDs added by cairn ids</div><h1>' +
+          '<div class="doc-head"><div class="crumb">.cairn/prd.md · written by hand, section IDs added by prd ids</div><h1>' +
           esc(ROOT.title) +
           '</h1><div class="prose">' +
           ROOT.html +
@@ -19092,7 +19089,7 @@
         return (
           '<header class="top"><span class="brand">' +
           LOGO +
-          'Cairn</span><span class="path">cairn-mvp / <b>PRD</b> / spec / stacks / code</span><span class="grow"></span><button class="toggle" data-act="models" aria-pressed="' +
+          'prddd</span><span class="path">cairn-mvp / <b>PRD</b> / spec / stacks / code</span><span class="grow"></span><button class="toggle" data-act="models" aria-pressed="' +
           S.models +
           '" title="Show which model and reasoning level ran, or will run, each task"><span class="box">' +
           (S.models ? "✓" : "") +

@@ -1,9 +1,8 @@
-# Launch readiness: self-hosted and managed prdddd
+# Launch readiness: self-hosted and managed prddd
 
 Audited 2026-11-25 at checkout `5b69891`. This records findings and a proposed
 launch sequence; it does not change the accepted PRD, spec, manifest, pricing,
-license or deployment. Cairn is the working name; the README names the release
-product prdddd and its intended domain prdddd.com.
+license or deployment. The release name is prddd and its domain is prddd.com.
 
 ## Product outcome
 
@@ -94,7 +93,7 @@ credits introduce another cost and isolation boundary and can follow later.
 
 See [hosted services research](hosted-services.md) for official sources and
 integration uncertainties. Better Auth organization membership fits the
-workspace model; Cairn still needs resource authorization. Stripe Checkout and
+workspace model; prddd still needs resource authorization. Stripe Checkout and
 the customer portal are candidates for managed billing. Exact integration APIs
 must be checked against the installed Alchemy version before implementation.
 
@@ -106,9 +105,9 @@ Separate demo and real production modes; package CLI dependencies and viewer
 assets; document prerequisites and a fresh-repository quickstart. Verify the
 core planning path and make incomplete commands/features explicit.
 
-Exit: install the release outside the Cairn checkout, initialize a fresh repo,
+Exit: install the release outside the prddd checkout, initialize a fresh repo,
 plan with a supported provider, serve the user's own PRD, follow a deep link,
-restart and retain the project. Never silently fall back to Cairn's demo.
+restart and retain the project. Never silently fall back to prddd's demo.
 
 ### 2. Build the shared PRD product
 
@@ -155,7 +154,7 @@ own account and restores a backup. Users complete onboarding without the owner.
 ### 5. Launch the demonstrated promise
 
 Prepare a product explanation, example public PRD, screenshots/demo, pricing,
-support path and service policies. Align prdddd branding/domain. Resolve the
+support path and service policies. Align prddd branding/domain. Resolve the
 README's active-signing description against CONTRIBUTING.md's explicit draft,
 inactive CLA status; the existing licensing documents remain authoritative.
 

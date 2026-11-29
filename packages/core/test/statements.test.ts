@@ -1,5 +1,5 @@
-import { IndexedSection, ManifestTask, SpecSectionId, ownerOf } from "@cairn/contract";
-import type { StatementId } from "@cairn/contract";
+import { IndexedSection, ManifestTask, SpecSectionId, ownerOf } from "@prddd/contract";
+import type { StatementId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Record, Result, Schema, String, Struct, pipe } from "effect";
 
@@ -14,7 +14,7 @@ import {
 
 const Words = Schema.Literals([
   "Saving the filters shows the name",
-  "`cairn lint` warns on a draft",
+  "`prd lint` warns on a draft",
   "[Section IDs](#prd.section-ids) read well",
   "**Bold** and _plain_ words",
   "Café menu",

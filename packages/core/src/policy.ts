@@ -12,7 +12,7 @@ import {
   Workspace,
   WorkspaceId,
   atLeast,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 
 // The hosted policy (spec.hosted-launch.policy): the one place that says whether a principal may act.
 // It is pure, takes no subscription input, and allows nothing that a rule below does not allow.

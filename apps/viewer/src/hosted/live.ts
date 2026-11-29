@@ -4,7 +4,7 @@ import {
   type DocumentView,
   type Revision,
   RoomMessage,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { Command, Subscription, UiStruct } from "@effect/ui";
 import {
   Array,

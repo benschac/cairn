@@ -14,13 +14,13 @@ a plain repository search skips it.
 | [effect/](effect/)                                   | Generated indexes of the installed `effect` and `@effect/*` packages, and the native-to-Effect table. Tracked.                                                                                                                                                                                                                                                                                         |
 | [xstate/](xstate/), [xstate-effect/](xstate-effect/) | Indexes of the installed XState docs and the `@xstate/effect` README. Tracked.                                                                                                                                                                                                                                                                                                                         |
 | [effect-ui/](effect-ui/) | An index of Effect UI's guide, worked examples and source, at the commit the viewer pins. Tracked; the clone it points into is not. |
-| [patterns/](patterns/)                               | Patterns from talks and posts, each with its credit, the code, and where it applies in Cairn. Tracked. |
+| [patterns/](patterns/)                               | Patterns from talks and posts, each with its credit, the code, and where it applies in prddd. Tracked. |
 | [ratstack/](ratstack/)                               | The rat-stack corpus and its topic index. Tracked.                                                                                                                                                                                                                                                                                                                                                     |
 | `github.com/`                                        | Full upstream clones (Effect-TS/effect, statelyai/xstate, joelhooks/rat-stack, Effect-TS/ui, alchemy, effect-solutions, Effect-TS/janitor, MapleTechLabs/hazel) for source-level lookups. Janitor is the Effect team's GitHub App on Cloudflare and has no license: read it for patterns and copy none of its code; clone it with `git clone https://github.com/Effect-TS/janitor .agent_sources/github.com/Effect-TS/janitor`. Ignored by git; search them by explicit path, for example `rg -n 'makeBy' .agent_sources/github.com/Effect-TS/effect/packages/effect/src/Array.ts`. They may be ahead of or behind the installed versions, so check `node_modules` before relying on one. |
 
-`github.com/MapleTechLabs/hazel` is Hazel, a chat app on the hosted stack Cairn is
+`github.com/MapleTechLabs/hazel` is Hazel, a chat app on the hosted stack prddd is
 building: a shared D1 directory, one SQLite Durable Object per entity, Effect and
-Alchemy. It is licensed FSL-1.1-ALv2, which Cairn's AGPL cannot take in: read it for
+Alchemy. It is licensed FSL-1.1-ALv2, which prddd's AGPL cannot take in: read it for
 patterns and copy none of its code. The exception is
 `scripts/oxlint-plugins/anti-slop`, which is MIT. Start with these:
 
@@ -59,8 +59,8 @@ installed version.
 | [effect/errors-that-render-themselves.md](effect/errors-that-render-themselves.md) | How a domain error renders its own HTTP response and stays out of error reporting when it is expected: `HttpServerRespondable`, `ErrorReporter`, `ProblemDetails` and `HttpApiSchema.status`, with the traps found in this repository. |
 | [effect/atomic-writes.md](effect/atomic-writes.md) | How to write a file a reader never sees half done: stage it beside the target and `rename` it to replace or `link` it to create, with `replaceFile` and `createFile` in `packages/cli/src/atomic-write.ts` and the traps found in this repository. |
 | [effect/variant-schemas.md](effect/variant-schemas.md) | How to declare a record's fields once and extract a schema for each place it goes, with each field saying which variants have it: `VariantSchema.make`, `FieldOnly`, `Field`, `extract` and `Model` for a table, where they do not fit, and the traps found in this repository. |
-| [effect/decision-models.md](effect/decision-models.md) | Ask a model a typed question (`Decision.classify`, `rate`, `probability`, `locate`) and get typed answers with probabilities: how to write the questions and read the answers, Jev's limits, and where Cairn uses it or could. |
-| [effect/compare-models.md](effect/compare-models.md) | Run one `effect/ai` effect on several models by providing a different layer to each copy, then pick a winner with a `DecisionModel`; and where Cairn uses it or should. |
+| [effect/decision-models.md](effect/decision-models.md) | Ask a model a typed question (`Decision.classify`, `rate`, `probability`, `locate`) and get typed answers with probabilities: how to write the questions and read the answers, Jev's limits, and where prddd uses it or could. |
+| [effect/compare-models.md](effect/compare-models.md) | Run one `effect/ai` effect on several models by providing a different layer to each copy, then pick a winner with a `DecisionModel`; and where prddd uses it or should. |
 | [effect/checklist.md](effect/checklist.md) | The review to run while writing Effect code and before committing: each smell, its Effect API, the check that enforces it, a worked example in this repository, and `rg` scans for a diff. |
 
 Run `pnpm install` first. Then, before writing or reviewing Effect code:
@@ -144,7 +144,7 @@ in `.cairn/prd.md` where it applies.
 
 ## Ratstack
 
-Ratstack covers Cairn's stack (Cloudflare, Alchemy, Effect, XState; its Foldkit material predates the viewer's move to Effect UI, so use [Effect UI](effect-ui/index.md) for the viewer), so it is the first place to look for a pattern. Follow [the Ratstack workflow](ratstack/README.md): search [the agent guide index](ratstack/guide-index.md) or [the corpus index](ratstack/index.md), then read only that line range of `guide.txt` or `docs.txt`. `ratstack/source/` is the pinned `rat-stack-mode` skill; `github.com/joelhooks/rat-stack/` is the full repository for package source, lint rules and the other skills.
+Ratstack covers prddd's stack (Cloudflare, Alchemy, Effect, XState; its Foldkit material predates the viewer's move to Effect UI, so use [Effect UI](effect-ui/index.md) for the viewer), so it is the first place to look for a pattern. Follow [the Ratstack workflow](ratstack/README.md): search [the agent guide index](ratstack/guide-index.md) or [the corpus index](ratstack/index.md), then read only that line range of `guide.txt` or `docs.txt`. `ratstack/source/` is the pinned `rat-stack-mode` skill; `github.com/joelhooks/rat-stack/` is the full repository for package source, lint rules and the other skills.
 
 | Reference | When to consult it | Upstream |
 | --- | --- | --- |

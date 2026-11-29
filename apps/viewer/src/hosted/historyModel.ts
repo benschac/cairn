@@ -1,5 +1,5 @@
-import { Trace } from "@cairn/contract";
-import { DocumentView, Revision, RevisionBody } from "@cairn/contract/hosted";
+import { Trace } from "@prddd/contract";
+import { DocumentView, Revision, RevisionBody } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Array, Schema } from "effect";
 

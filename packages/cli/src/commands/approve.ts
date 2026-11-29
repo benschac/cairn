@@ -1,6 +1,6 @@
-import { EventJson } from "@cairn/contract";
-import type { TaskStatus } from "@cairn/contract";
-import { traceOf } from "@cairn/core";
+import { EventJson } from "@prddd/contract";
+import type { TaskStatus } from "@prddd/contract";
+import { traceOf } from "@prddd/core";
 import {
   Array,
   Console,
@@ -23,7 +23,7 @@ import { CAIRN_DIRECTORY } from "../workspace.ts";
 
 const EVENTS_FILE = "events.jsonl";
 
-/** `cairn approve` will not record the approval: `reason` says why. */
+/** `prd approve` will not record the approval: `reason` says why. */
 export class ApprovalRefused extends Schema.TaggedError<
   ApprovalRefused,
   { readonly brand: unique symbol }
@@ -36,7 +36,7 @@ export class ApprovalRefused extends Schema.TaggedError<
 const encodeEvent = Schema.encodeSync(EventJson);
 
 /**
- * `cairn approve <taskId>`: appends `{ status: "done", actor: "human:<git user.name>" }` to the main
+ * `prd approve <taskId>`: appends `{ status: "done", actor: "human:<git user.name>" }` to the main
  * checkout's `.cairn/events.jsonl`, creating it when missing, and returns the task's new derived
  * status. The event is stamped now, or just after the task's latest event when that is later, so
  * it always sorts last. It refuses an unknown task, a task that is not `blocked_on_human` and a repository with

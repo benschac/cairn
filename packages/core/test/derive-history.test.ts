@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { EventJson, Manifest } from "@cairn/contract";
+import { EventJson, Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String, pipe } from "effect";
 

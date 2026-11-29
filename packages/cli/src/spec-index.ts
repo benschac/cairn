@@ -1,5 +1,5 @@
-import { IndexProse, SpecIndexJson, SpecSectionId } from "@cairn/contract";
-import type { IndexedSection, ManifestTask, SpecIndex, StatementId } from "@cairn/contract";
+import { IndexProse, SpecIndexJson, SpecSectionId } from "@prddd/contract";
+import type { IndexedSection, ManifestTask, SpecIndex, StatementId } from "@prddd/contract";
 import {
   bodyHashOf,
   derivedOf,
@@ -10,7 +10,7 @@ import {
   statementsOf,
   taskStatementsOf,
   withoutStackDiagram,
-} from "@cairn/core";
+} from "@prddd/core";
 import {
   Array,
   Console,
@@ -56,13 +56,13 @@ export interface SpecIndexInput {
    */
   readonly changed: ReadonlyArray<SpecSectionId>;
   /**
-   * Sections Cairn writes or rewrites in this run, which are indexed again. Each records the
+   * Sections prddd writes or rewrites in this run, which are indexed again. Each records the
    * hash of its body in `writtenFrom`, replacing an old one. Any other section keeps the
    * `writtenFrom` of its entry, or records null when it has none, because a person wrote it.
    */
   readonly written: ReadonlyArray<SpecSectionId>;
   /**
-   * Sections Cairn edited in place without writing them again, such as one an item was added to the
+   * Sections prddd edited in place without writing them again, such as one an item was added to the
    * `Implements` of (`spec.planning.again.mapping-items`). Each records the hash of its body now in
    * `writtenFrom.body` and keeps the recorded PRD hashes.
    */
@@ -79,8 +79,8 @@ const readOf = withoutStackDiagram;
 /**
  * The sections whose entry was read from a body that `spec.md` no longer has: the hash of the body
  * differs from `indexedFrom`. The stack diagram is not part of what is compared. An entry made
- * before `indexedFrom` was recorded has none. One for a section Cairn wrote is compared with
- * `writtenFrom.body`, the body as Cairn wrote it. One for a section a person wrote has a null
+ * before `indexedFrom` was recorded has none. One for a section prddd wrote is compared with
+ * `writtenFrom.body`, the body as prddd wrote it. One for a section a person wrote has a null
  * `writtenFrom.body` and so nothing to compare: nothing shows that its prose is still what the
  * body says, and it is named. Either is read once more and then has an `indexedFrom`. These are
  * the `changed` sections of `SpecIndexInput`.
@@ -136,7 +136,7 @@ const knownProofsOf = Effect.fn("knownProofsOf")(function* (
 });
 
 /**
- * Why `Planner.index` reads a section: no entry before, Cairn wrote it in this run (a rewrite that
+ * Why `Planner.index` reads a section: no entry before, prddd wrote it in this run (a rewrite that
  * also changed the body counts as written), or its body changed since the entry was made.
  */
 const reasonOf = (

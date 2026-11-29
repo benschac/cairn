@@ -1,6 +1,6 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId, TaskId } from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+import { PrdSectionId, TaskId } from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, HashSet, Option, Record, Result, Schema } from "effect";
 

@@ -1,4 +1,4 @@
-// Writes the JSON Schemas of what a file in .cairn/ holds, for `@cairn/contract/js` to ship
+// Writes the JSON Schemas of what a file in .cairn/ holds, for `@prddd/contract/js` to ship
 // (spec.contract.javascript-entry):
 //
 //   node packages/contract/scripts/generate-schema.ts           write schema/*.schema.json
@@ -37,7 +37,7 @@ export const schemaDocuments = {
   "manifest.schema.json": standalone(Manifest),
   "event.schema.json": standalone(Event),
   "config.schema.json": standalone(Config),
-  // What the hosted Worker, the viewer and `cairn connect` exchange (spec.hosted-launch.hosted-contract).
+  // What the hosted Worker, the viewer and `prd connect` exchange (spec.hosted-launch.hosted-contract).
   "hosted-document.schema.json": standalone(DocumentView),
   "hosted-entitlements.schema.json": standalone(Entitlements),
   "hosted-error.schema.json": standalone(HostedError),

@@ -1,4 +1,4 @@
-import { PrdSectionId, PresenceJson, ReadingJson } from "@cairn/contract";
+import { PrdSectionId, PresenceJson, ReadingJson } from "@prddd/contract";
 import { Subscription } from "@effect/ui";
 import { Context, Effect, Filter, MutableRef, Option, Schema, Scope, Stream } from "effect";
 

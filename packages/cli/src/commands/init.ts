@@ -1,21 +1,21 @@
 import { Array, Console, Effect, FileSystem, Path, Runtime, Schema, String } from "effect";
 import { Command } from "effect/cli";
 
-import { defaultConfig } from "@cairn/contract";
+import { defaultConfig } from "@prddd/contract";
 
 import { replaceFile } from "../atomic-write.ts";
 import { MainCheckout } from "../main-checkout.ts";
 
 export const CAIRN_DIRECTORY = ".cairn";
 export const IGNORED_LINE = ".cairn/cairn.db";
-/** The part of the config `cairn init` writes out, pretty-printed. */
+/** The part of the config `prd init` writes out, pretty-printed. */
 const InitConfigJson = Schema.fromJsonString(
   Schema.Struct({ version: Schema.Literal(1), humanPaths: Schema.Array(Schema.String) }),
   { space: 2 },
 );
 
 /**
- * The config `cairn init` writes: the version and the default `humanPaths`, listed so a project
+ * The config `prd init` writes: the version and the default `humanPaths`, listed so a project
  * sees them and edits them for its own stack (`spec.cli`). Every other field decodes to its default.
  */
 export const DEFAULT_CONFIG = `${Schema.encodeSync(InitConfigJson)({
@@ -30,7 +30,7 @@ export class AlreadyInitialized extends Schema.TaggedError<
 >()("AlreadyInitialized", { directory: Schema.String }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `${this.directory} already exists; cairn init does not overwrite it`;
+    return `${this.directory} already exists; prd init does not overwrite it`;
   }
 }
 

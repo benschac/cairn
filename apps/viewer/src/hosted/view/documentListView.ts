@@ -1,4 +1,4 @@
-import type { Document, MyWorkspace } from "@cairn/contract/hosted";
+import type { Document, MyWorkspace } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, String } from "effect";
 

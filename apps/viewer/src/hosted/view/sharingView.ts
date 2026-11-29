@@ -1,5 +1,5 @@
-import type { Access, MemberAccess } from "@cairn/contract/hosted";
-import { Access as AccessSchema, MemberAccess as MemberAccessSchema } from "@cairn/contract/hosted";
+import type { Access, MemberAccess } from "@prddd/contract/hosted";
+import { Access as AccessSchema, MemberAccess as MemberAccessSchema } from "@prddd/contract/hosted";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Schema } from "effect";
@@ -43,7 +43,7 @@ export const PUBLIC_STAYS_PRIVATE =
 /** The first step of making a PRD private: what changes at once, and what cannot be taken back. */
 export const PRIVATE_EFFECTS: ReadonlyArray<string> = [
   "Signed-out visitors lose access at the next load.",
-  "The PRD leaves Cairn's discovery and search at once.",
+  "The PRD leaves prddd's discovery and search at once.",
   "Copies others have made, and search engines' caches, cannot be recalled at once.",
 ];
 

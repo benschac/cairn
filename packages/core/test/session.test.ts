@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { Session, SessionId, TaskId } from "@cairn/contract";
+import { Session, SessionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Schema, String } from "effect";
 

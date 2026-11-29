@@ -18,7 +18,7 @@ import {
 } from "effect";
 import { AiError, DecisionModel } from "effect/ai";
 
-import { Manifest } from "@cairn/contract";
+import { Manifest } from "@prddd/contract";
 import { PlatformError } from "effect";
 import { classify, type Decided, type Evidence, isOpenIn, Thread } from "./report.ts";
 import { judgeThreads, loadConfig } from "./reply-questions.ts";

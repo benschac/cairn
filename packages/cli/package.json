@@ -1,21 +1,19 @@
 {
-  "name": "@cairn/cli",
+  "name": "@prddd/cli",
   "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
   "bin": {
-    "cairn": "src/main.ts"
+    "prd": "src/main.ts"
   },
   "type": "module",
   "scripts": {
-    "cairn": "node src/main.ts",
+    "prd": "node src/main.ts",
     "dev": "node src/main.ts serve",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
-    "@cairn/contract": "workspace:*",
-    "@cairn/core": "workspace:*",
     "@effect/ai-anthropic": "4.1.6",
     "@effect/ai-openai": "4.1.6",
     "@effect/ai-openai-compat": "4.1.6",
@@ -23,6 +21,8 @@
     "@effect/ai-typesafe": "4.1.6",
     "@effect/platform-node": "4.1.6",
     "@effect/sql-sqlite-node": "4.1.6",
+    "@prddd/contract": "workspace:*",
+    "@prddd/core": "workspace:*",
     "@xstate/effect": "catalog:",
     "effect": "catalog:",
     "oxc-parser": "0.160.0",

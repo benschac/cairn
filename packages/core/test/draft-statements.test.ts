@@ -1,4 +1,4 @@
-import { PrdSectionId, StatementId, ownerOf } from "@cairn/contract";
+import { PrdSectionId, StatementId, ownerOf } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, pipe } from "effect";
 
@@ -7,7 +7,7 @@ import type { DraftAnswer, Drafted } from "../src/index.ts";
 
 const Words = Schema.Literals([
   "Saving the filters shows the name",
-  "`cairn lint` warns on a draft",
+  "`prd lint` warns on a draft",
   "[Section IDs](#prd.section-ids) read well",
   "Café menu",
   "One",

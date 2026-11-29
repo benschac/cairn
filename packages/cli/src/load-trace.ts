@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { rollupOf, traceOf } from "@cairn/core";
-import type { TraceInput } from "@cairn/core";
+import { rollupOf, traceOf } from "@prddd/core";
+import type { TraceInput } from "@prddd/core";
 import { Effect, Option, Schema, Struct } from "effect";
 
 import { Git } from "./git.ts";
@@ -49,7 +49,7 @@ export const loadTraceInput = Effect.gen(function* () {
 });
 
 /**
- * What the server and `cairn status --json` build the Trace from: `loadTraceInput` and the notes in
+ * What the server and `prd status --json` build the Trace from: `loadTraceInput` and the notes in
  * `cairn.db`. A stored note that does not decode is a defect, as a session's row is in the server.
  */
 export const loadServedTraceInput = Effect.gen(function* () {

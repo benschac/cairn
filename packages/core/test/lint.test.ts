@@ -1,5 +1,5 @@
-import { IndexedSection, Manifest, Slug, defaultConfig } from "@cairn/contract";
-import type { SpecIndex } from "@cairn/contract";
+import { IndexedSection, Manifest, Slug, defaultConfig } from "@prddd/contract";
+import type { SpecIndex } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, Struct } from "effect";
 

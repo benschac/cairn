@@ -1,4 +1,4 @@
-import type { PrdSectionId, Trace } from "@cairn/contract";
+import type { PrdSectionId, Trace } from "@prddd/contract";
 import { Mount as UiMount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {

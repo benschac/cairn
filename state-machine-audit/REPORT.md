@@ -1,11 +1,11 @@
-# State machine audit: Cairn
+# State machine audit: prddd
 
 Run on 2026-11-29 against `main` at `2c36db2`. Whole repository, three machines modelled.
 
 - **Inventory:** about 45 lifecycles across `packages/core`, `packages/contract`,
   `packages/cli`, `apps/viewer`, `apps/hosted` and `scripts`. Two are XState machines; the
   rest are implicit.
-- **Modelled in TLA+:** the task status fold with `cairn approve`, the hosted entitlement
+- **Modelled in TLA+:** the task status fold with `prd approve`, the hosted entitlement
   reservation, and `pnpm land --push`.
 - **TLC:** 11 runs. The 3 baseline runs (no faults) pass every invariant. The 8 fault runs
   each produce a counterexample.
@@ -22,7 +22,7 @@ Classes: **confirmed** means TLC produced the trace and I read each step in the 
 
 ### F1. A recorded human approval can be ignored (confirmed, needs out-of-order timestamps)
 
-`cairn approve` passes its guard, appends its line, and the task stays `blocked_on_human`
+`prd approve` passes its guard, appends its line, and the task stays `blocked_on_human`
 (or becomes `failed`). Nothing warns: the human's line was used as a `finish`, not an
 `approve`.
 
@@ -140,20 +140,20 @@ The session pane has the same shape (`sessionView.ts:260`).
 Smallest change: request the patch and session in `SettledLoadTrace` when the screen is
 `Code`. A `Story` test would settle a second trace with one more commit and expect the diff.
 
-### F6. `cairn plan --respec` checks the manifest snapshot, not the derived status (read, not modelled)
+### F6. `prd plan --respec` checks the manifest snapshot, not the derived status (read, not modelled)
 
 `startedOf` (`packages/cli/src/commands/plan.ts:1757-1760`) tests `task.status === "pending"`
-on `manifest.json`. That field is only refreshed by `cairn status`. A task that has started
+on `manifest.json`. That field is only refreshed by `prd status`. A task that has started
 in `events.jsonl` or git, with a stale snapshot, does not block `--respec`.
 
 Smallest change: derive the statuses with `traceOf` there, as `approve` does.
 
-### F7. `cairn plan` writes whole files from copies read minutes earlier (from the inventory, not verified by me)
+### F7. `prd plan` writes whole files from copies read minutes earlier (from the inventory, not verified by me)
 
 `prd.md`, `spec.md`, `manifest.json` and `judgments.json` are read at the start of a run and
 replaced after model calls and questions (`plan.ts:1963` against `1880`; `1546` against
 `1741`; `738-770`). Each replace is atomic; none checks that the file is unchanged. An edit
-made in an editor during the run, or a `cairn status` or `cairn judge` in another terminal,
+made in an editor during the run, or a `prd status` or `prd judge` in another terminal,
 is overwritten.
 
 ## 2. Inventory
@@ -162,21 +162,21 @@ Kinds: **X** XState machine, **E** explicit tagged enum, **I** implicit.
 
 | Machine                                                                                  | Kind  | Where the state lives                                       | Writers                               |
 | ---------------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------- | ------------------------------------- |
-| Task status                                                                              | X + I | Derived by `core/src/derive.ts` from `events.jsonl` and git | agents, `cairn approve`, git          |
-| Manifest status snapshot                                                                 | I     | `manifest.json` `status`                                    | `cairn plan`, `cairn status`          |
+| Task status                                                                              | X + I | Derived by `core/src/derive.ts` from `events.jsonl` and git | agents, `prd approve`, git            |
+| Manifest status snapshot                                                                 | I     | `manifest.json` `status`                                    | `prd plan`, `prd status`              |
 | Human gate                                                                               | I     | `humanGate` in the manifest, recomputed in `derive.ts:199`  | plan, every derive                    |
 | Section rollup                                                                           | I     | Derived, `core/src/rollup.ts:157`                           | none                                  |
 | Task readiness (`canStart`, `waitsOn`)                                                   | I     | Derived, `core/src/relation-index.ts`                       | none                                  |
 | Presence room                                                                            | X     | In memory, `core/src/room-machine.ts` (one state)           | every socket                          |
 | Presence connection                                                                      | I     | Effect scope in `cli/src/presence.ts:70-107`                | per socket                            |
-| Draft statements                                                                         | I     | `Draft:` prefix and id in `prd.md`                          | plan, hand edits, `cairn ids`         |
+| Draft statements                                                                         | I     | `Draft:` prefix and id in `prd.md`                          | plan, hand edits, `prd ids`           |
 | Spec section staleness                                                                   | I     | Hashes in `spec.json`, `core/src/replan.ts:266`             | plan                                  |
-| `cairn plan` run                                                                         | I     | Which `.cairn/` files exist and how fresh                   | plan, ids, judge, status              |
-| Judgments and judge cache                                                                | I     | `judgments.json`                                            | plan, `cairn judge`                   |
+| `prd plan` run                                                                           | I     | Which `.cairn/` files exist and how fresh                   | plan, ids, judge, status              |
+| Judgments and judge cache                                                                | I     | `judgments.json`                                            | plan, `prd judge`                     |
 | Refine rounds, planner retry                                                             | I     | In memory (`refine.ts`, `planner.ts`)                       | one process                           |
 | Run log                                                                                  | I     | `.cairn/runs/<run>/run.jsonl`                               | one process                           |
-| Notes                                                                                    | I     | `notes.status` + `resolved_at` in `cairn.db`                | `cairn note`                          |
-| `cairn init`                                                                             | I     | `.cairn/` absent, staged, published                         | init                                  |
+| Notes                                                                                    | I     | `notes.status` + `resolved_at` in `cairn.db`                | `prd note`                            |
+| `prd init`                                                                               | I     | `.cairn/` absent, staged, published                         | init                                  |
 | Session log reader                                                                       | I     | Fold in `core/src/session.ts:283`                           | none                                  |
 | Trace load (`TraceData`)                                                                 | E     | `model.trace`                                               | poll                                  |
 | Pending link and address                                                                 | I     | `maybePendingLink`, URL derived by `linkOf`                 | many messages                         |
@@ -335,10 +335,10 @@ Intent sources: `land.ts:278`, `293`.
   them without it. F3 is the three paths that do today.
 - **Entitlement reservation**: a reservation row with an id and a created time instead of a
   bare counter, so a release names its reserve and the cron can expire the abandoned ones.
-- **`cairn plan` run**: the phases already exist as steps; what is missing is a version
+- **`prd plan` run**: the phases already exist as steps; what is missing is a version
   (a hash read at the start, compared before each replace) so a stale copy is refused
   instead of written.
-- **`FINISHED`**: one export in `@cairn/contract`, used by core and the viewer.
+- **`FINISHED`**: one export in `@prddd/contract`, used by core and the viewer.
 
 ## 5. Not covered
 

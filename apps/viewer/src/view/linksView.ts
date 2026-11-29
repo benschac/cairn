@@ -1,5 +1,5 @@
-import { SectionId, type PrdSectionId, type TaskId, type Trace } from "@cairn/contract";
-import type { NextTask, SectionLink, SectionLinks } from "@cairn/core/section-links";
+import { SectionId, type PrdSectionId, type TaskId, type Trace } from "@prddd/contract";
+import type { NextTask, SectionLink, SectionLinks } from "@prddd/core/section-links";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, String } from "effect";
 

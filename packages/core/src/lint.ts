@@ -1,4 +1,4 @@
-import { DerivedSection, SectionPrefix, SpecSectionId, ownerOf } from "@cairn/contract";
+import { DerivedSection, SectionPrefix, SpecSectionId, ownerOf } from "@prddd/contract";
 import type {
   HumanGate,
   Manifest,
@@ -8,7 +8,7 @@ import type {
   Section,
   SpecIndex,
   TaskId,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import {
   Array,
   Equal,
@@ -172,7 +172,7 @@ const missingIds = (document: Document): ReadonlyArray<Finding> =>
             "missing-id",
             document.file,
             Option.some(section.line),
-            `The heading "${section.title}" has no ID. Run cairn ids to add one.`,
+            `The heading "${section.title}" has no ID. Run prd ids to add one.`,
           ),
         )
       : Result.failVoid,
@@ -198,7 +198,7 @@ const badDiagrams = (file: LintFile, markdown: string): ReadonlyArray<Finding> =
 /**
  * The fence of a file that no later line closes, at the line that opened it. The scan reads every
  * line after it as code, so a heading there is no section: `missing-id` does not report it and
- * `cairn ids` gives it no ID.
+ * `prd ids` gives it no ID.
  */
 const unclosedFences = (file: LintFile, markdown: string): ReadonlyArray<Finding> =>
   Array.map(Option.toArray(unclosedFenceOf(linesOf(markdown))), (opened) =>
@@ -240,7 +240,7 @@ const diagramDrift = (spec: string, manifest: Option.Option<Manifest>): Readonly
                     ),
                 ),
               ),
-              "The stack diagram does not match manifest.json. Run cairn plan to draw it again.",
+              "The stack diagram does not match manifest.json. Run prd plan to draw it again.",
             ),
           ];
     },
@@ -384,7 +384,7 @@ export const staleFindings = (staleness: Staleness): ReadonlyArray<Finding> =>
         "stale-section",
         "spec.md",
         Option.some(section.line),
-        `${id} implements ${Array.join(changed, ", ")}, which changed after ${id} was written. Update the section if it needs it, then run cairn plan --accept ${id}.`,
+        `${id} implements ${Array.join(changed, ", ")}, which changed after ${id} was written. Update the section if it needs it, then run prd plan --accept ${id}.`,
       ),
     ),
     Array.flatMap(staleness.tasks, ({ edited, stale, task }) =>
@@ -526,11 +526,11 @@ const indexDrift = (
   return Array.flatten([
     Array.flatMap(expected, (section) =>
       Option.match(Record.get(entries, section.id), {
-        onNone: () => [drift(`spec.json has no entry for ${section.id}. Run cairn plan.`)],
+        onNone: () => [drift(`spec.json has no entry for ${section.id}. Run prd plan.`)],
         onSome: (entry) =>
           Array.map(driftedKeys(entry, section), (key) =>
             drift(
-              `${section.id}'s ${key} in spec.json differs from spec.md or manifest.json. Run cairn plan.`,
+              `${section.id}'s ${key} in spec.json differs from spec.md or manifest.json. Run prd plan.`,
             ),
           ),
       }),
@@ -540,7 +540,7 @@ const indexDrift = (
         ? Result.failVoid
         : Result.succeed(
             drift(
-              `spec.json has an entry for ${entry.id}, which spec.md does not have. Run cairn plan.`,
+              `spec.json has an entry for ${entry.id}, which spec.md does not have. Run prd plan.`,
             ),
           ),
     ),
@@ -751,7 +751,7 @@ const statementName = (statement: Statement): string =>
     onSome: (id) => id,
   });
 
-/** A statement that is still a draft: Cairn wrote it and no person has confirmed it. */
+/** A statement that is still a draft: prddd wrote it and no person has confirmed it. */
 const draftStatements = (statements: ReadonlyArray<Statement>): ReadonlyArray<Finding> =>
   Array.filterMap(statements, (statement) =>
     statement.draft
@@ -760,7 +760,7 @@ const draftStatements = (statements: ReadonlyArray<Statement>): ReadonlyArray<Fi
             "draft-statement",
             "prd.md",
             Option.some(statement.line),
-            `The statement ${statementName(statement)} is a draft. Confirm it in prd.md, or run cairn plan to be asked.`,
+            `The statement ${statementName(statement)} is a draft. Confirm it in prd.md, or run prd plan to be asked.`,
           ),
         )
       : Result.failVoid,

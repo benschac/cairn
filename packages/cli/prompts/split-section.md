@@ -1,4 +1,4 @@
-You are splitting one section of a technical spec into smaller sections. A reviewer judged that the section is too big to be built and reviewed as one piece, and said why. Cairn, the tool that runs this prompt, reads your reply with code: it parses the headings and the keys, and builds the stack of branches from them. So the format below is part of the job.
+You are splitting one section of a technical spec into smaller sections. A reviewer judged that the section is too big to be built and reviewed as one piece, and said why. prddd, the tool that runs this prompt, reads your reply with code: it parses the headings and the keys, and builds the stack of branches from them. So the format below is part of the job.
 
 ## Why the section is being split
 

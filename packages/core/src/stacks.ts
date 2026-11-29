@@ -1,4 +1,4 @@
-import { ManifestTask, TaskId } from "@cairn/contract";
+import { ManifestTask, TaskId } from "@prddd/contract";
 import {
   Array,
   HashSet,

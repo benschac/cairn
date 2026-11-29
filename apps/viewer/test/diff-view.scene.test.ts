@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { Sha } from "@cairn/contract";
+import { Sha } from "@prddd/contract";
 import { Locator } from "@effect/ui/testing";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Predicate, Option, Result, String, Struct } from "effect";
@@ -200,7 +200,7 @@ const siteReplying = (body: string, contentType: string, status = 200) =>
 
 it.effect("a text/html reply is a patch the build does not have, and its pane says so", () =>
   Effect.gen(function* () {
-    yield* siteReplying("<!doctype html><title>Cairn</title>", "text/html; charset=utf-8");
+    yield* siteReplying("<!doctype html><title>prddd</title>", "text/html; charset=utf-8");
     const failure = yield* Effect.flip(fetchDemoPatch(wholePath));
     assert(failure).toBe(MISSING_PATCH);
     const s = yield* viewerScene(

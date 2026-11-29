@@ -1,4 +1,4 @@
-import type { PrdSectionId, SpecSectionId } from "@cairn/contract";
+import type { PrdSectionId, SpecSectionId } from "@prddd/contract";
 import { Array, HashMap, Option, Record, String } from "effect";
 
 import { keyEntriesOf, keyLineIndexesOf, sectionsOf } from "./sections.ts";

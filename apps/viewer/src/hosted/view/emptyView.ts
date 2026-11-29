@@ -11,7 +11,7 @@ export const GETTING_STARTED = "/docs/getting-started/";
 export const CONNECT_DOCS = "/docs/hosted-getting-started/";
 
 /** The command that joins a repository to the PRD at `address`. */
-export const connectCommandOf = (address: string): string => `cairn connect ${address}`;
+export const connectCommandOf = (address: string): string => `prd connect ${address}`;
 
 /**
  * A workspace with no PRDs: the two ways to make one, one sentence on what a PRD is, and the page

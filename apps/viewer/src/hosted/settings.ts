@@ -6,7 +6,7 @@ import {
   Invitation,
   Member,
   Role,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Predicate, Schema } from "effect";
 

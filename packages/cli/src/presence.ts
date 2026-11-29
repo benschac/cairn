@@ -1,5 +1,5 @@
-import { ClientFrameJson, ParticipantId, ParticipantKind, PresenceJson } from "@cairn/contract";
-import { roomMachine } from "@cairn/core";
+import { ClientFrameJson, ParticipantId, ParticipantKind, PresenceJson } from "@prddd/contract";
+import { roomMachine } from "@prddd/core";
 import { createEffectActor, send, snapshots } from "@xstate/effect";
 import type { EffectActor } from "@xstate/effect";
 import { Context, Effect, Layer, Number, Option, Ref, Schema, Stream } from "effect";
@@ -37,7 +37,7 @@ export class Room extends Context.Service<
     /** Adds a participant for the life of the current scope and returns its id. */
     readonly join: (query: PresenceQuery) => Effect.Effect<ParticipantId, never, Scope.Scope>;
   }
->()("@cairn/cli/Room") {
+>()("@prddd/cli/Room") {
   static readonly layer = Layer.effect(
     Room,
     Effect.gen(function* () {

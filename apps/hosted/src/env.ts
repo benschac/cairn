@@ -11,7 +11,7 @@ declare global {
 }
 
 /** The Worker's bindings, as `alchemy.run.ts` declares them. */
-export class HostedEnv extends Context.Service<HostedEnv, WorkerEnv>()("@cairn/hosted/HostedEnv") {
+export class HostedEnv extends Context.Service<HostedEnv, WorkerEnv>()("@prddd/hosted/HostedEnv") {
   /** The bindings, and D1 as the `SqlClient`. Built once per isolate, from the bindings alone. */
   static readonly layer = (env: WorkerEnv) =>
     Layer.merge(Layer.succeed(HostedEnv, env), D1Client.layer({ db: env.DB }));

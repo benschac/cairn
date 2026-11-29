@@ -1,4 +1,4 @@
-import { PrdSectionId, StatementId, ownerOf } from "@cairn/contract";
+import { PrdSectionId, StatementId, ownerOf } from "@prddd/contract";
 import type {
   IndexedSection,
   IndexedTask,
@@ -6,7 +6,7 @@ import type {
   Section,
   TestId,
   TraceStatement,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import {
   Array,
   Equal,
@@ -29,7 +29,7 @@ import { markerLinesOf, sectionsOf } from "./sections.ts";
 
 /** A done-when statement of `prd.md`, as `statementsOf` reads it (see `spec.planning.done-when.statements`). */
 export interface Statement {
-  /** A statement that begins `Draft: `: Cairn wrote it and no person has confirmed it. */
+  /** A statement that begins `Draft: `: prddd wrote it and no person has confirmed it. */
   readonly draft: boolean;
   /** Its own text has a `<!-- human -->` marker. */
   readonly human: boolean;

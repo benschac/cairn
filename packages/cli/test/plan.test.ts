@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
-import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@cairn/contract";
-import type { Judgment } from "@cairn/contract";
+import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@prddd/contract";
+import type { Judgment } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -41,7 +41,7 @@ import {
   UP_TO_DATE,
   WRITE_QUESTION,
 } from "../src/commands/plan.ts";
-import { inputsOf } from "@cairn/core";
+import { inputsOf } from "@prddd/core";
 
 import { Git } from "../src/git.ts";
 import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";
@@ -82,7 +82,7 @@ class Seen extends Context.Service<
     readonly specs: Ref.Ref<ReadonlyArray<string>>;
     readonly tasks: Ref.Ref<ReadonlyArray<{ readonly prd: string; readonly spec: string }>>;
   }
->()("@cairn/cli/test/Seen") {}
+>()("@prddd/cli/test/Seen") {}
 
 /** A planner that answers `spec` with `markdown` and `tasks` with `drafts`, and remembers each call. */
 const scriptedPlanner = (
@@ -110,7 +110,7 @@ const scriptedPlanner = (
 interface Plan {
   readonly answers?: ReadonlyArray<string>;
   readonly drafts?: ReadonlyArray<TaskDraft>;
-  /** The judge of the run: none provides no `Judge`, as `cairn plan` does without a key. */
+  /** The judge of the run: none provides no `Judge`, as `prd plan` does without a key. */
   readonly judge?: Layer.Layer<Judge> | typeof Layer.empty;
   readonly options?: {
     readonly dryRun?: boolean;
@@ -125,7 +125,7 @@ interface Plan {
 
 const NAMES = ["prd.md", "spec.md", "manifest.json", "judgments.json"] as const;
 
-/** A repository root whose `.cairn/` holds the given files, and a way to run `cairn plan` in it. */
+/** A repository root whose `.cairn/` holds the given files, and a way to run `prd plan` in it. */
 const setup = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -919,7 +919,7 @@ it.effect("with the key set, every section, task and the stack is judged and rec
 );
 
 it.effect(
-  "every task judgment the plan records has the hash cairn judge computes, so judging again asks nothing",
+  "every task judgment the plan records has the hash prd judge computes, so judging again asks nothing",
   () =>
     inRepository(
       Effect.gen(function* () {

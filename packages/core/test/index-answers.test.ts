@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
-import { Event, Manifest, SpecIndex, SpecSectionId, PrdSectionId, TaskId } from "@cairn/contract";
-import type { TaskStatus } from "@cairn/contract";
+import { Event, Manifest, SpecIndex, SpecSectionId, PrdSectionId, TaskId } from "@prddd/contract";
+import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Record, Schema, String, Struct } from "effect";
 
@@ -111,7 +111,7 @@ const SPEC_INDEX = {
 };
 
 it.prop(
-  "the trace that cairn status --json prints, the index the viewer builds from it and the index of the files agree on what each task waits on (spec.status.answers-from-the-index#t1)",
+  "the trace that prd status --json prints, the index the viewer builds from it and the index of the files agree on what each task waits on (spec.status.answers-from-the-index#t1)",
   [Plan],
   ([plan]) => {
     const manifest = manifestOf(plan);

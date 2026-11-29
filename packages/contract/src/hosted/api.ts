@@ -13,7 +13,7 @@ import { Role, Workspace } from "./workspace.ts";
  * field, in place of the `HttpApi`'s empty `400`. The Worker provides it once, where the API is built.
  */
 export class DecodeFailures extends HttpApiMiddleware.Service<DecodeFailures>()(
-  "@cairn/contract/hosted/DecodeFailures",
+  "@prddd/contract/hosted/DecodeFailures",
   { error: InvalidInput },
 ) {}
 
@@ -28,14 +28,14 @@ export type User = typeof User.Type;
 
 /** The person a request is signed in as, provided by `Authentication`. */
 export class CurrentUser extends Context.Service<CurrentUser, User>()(
-  "@cairn/contract/hosted/CurrentUser",
+  "@prddd/contract/hosted/CurrentUser",
 ) {}
 
 /** Resolves the request's session to `CurrentUser`; a request with none is `Unauthenticated`. */
 export class Authentication extends HttpApiMiddleware.Service<
   Authentication,
   { provides: CurrentUser }
->()("@cairn/contract/hosted/Authentication", { error: Unauthenticated }) {}
+>()("@prddd/contract/hosted/Authentication", { error: Unauthenticated }) {}
 
 /** A workspace the person belongs to, with their role in it and the plan it is on. */
 export const MyWorkspace = Workspace.pipe(Schema.fieldsAssign({ plan: Slug, role: Role }));

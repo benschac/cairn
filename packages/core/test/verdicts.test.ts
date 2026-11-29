@@ -1,5 +1,5 @@
-import { Config, ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@cairn/contract";
-import type { Verdict } from "@cairn/contract";
+import { Config, ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@prddd/contract";
+import type { Verdict } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Order, Record, Result, Schema, String, pipe } from "effect";
 

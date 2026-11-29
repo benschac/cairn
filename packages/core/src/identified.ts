@@ -1,5 +1,5 @@
-import { SpecSectionId } from "@cairn/contract";
-import type { Section } from "@cairn/contract";
+import { SpecSectionId } from "@prddd/contract";
+import type { Section } from "@prddd/contract";
 import { Array, Predicate, Result, Schema } from "effect";
 
 const isSpecSectionId = Schema.is(SpecSectionId);

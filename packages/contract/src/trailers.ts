@@ -83,7 +83,7 @@ const single = (
 
 const decodeTrailers = Schema.decodeUnknownResult(Trailers);
 
-/** Reads the Cairn trailers out of a commit message. Other lines are ignored. */
+/** Reads the prddd trailers out of a commit message. Other lines are ignored. */
 export const parseTrailers = (message: string): Result.Result<Trailers, TrailerError> =>
   Result.gen(function* () {
     const trailers = Array.filterMap(String.split(message, /\r?\n/u), readTrailer);

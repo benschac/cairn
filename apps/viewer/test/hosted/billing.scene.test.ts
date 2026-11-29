@@ -1,4 +1,4 @@
-import { Entitlements } from "@cairn/contract/hosted";
+import { Entitlements } from "@prddd/contract/hosted";
 import { it } from "@effect/vitest";
 import { HtmlScene } from "@effect/ui/html/testing";
 import { Effect, Option, Result, Schema, Struct } from "effect";

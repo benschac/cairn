@@ -18,7 +18,7 @@ import {
   WaysIn,
   type Access,
   type MemberAccess,
-} from "@cairn/contract/hosted";
+} from "@prddd/contract/hosted";
 import { HtmlFiles } from "@effect/ui/html";
 import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";

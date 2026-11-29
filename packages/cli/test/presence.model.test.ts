@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 
-import { ParticipantId, PrdSectionId, PresenceJson, ReadingJson } from "@cairn/contract";
-import type { Participant, ParticipantKind, Presence, RoomEvents } from "@cairn/contract";
-import { roomMachine } from "@cairn/core";
+import { ParticipantId, PrdSectionId, PresenceJson, ReadingJson } from "@prddd/contract";
+import type { Participant, ParticipantKind, Presence, RoomEvents } from "@prddd/contract";
+import { roomMachine } from "@prddd/core";
 import { NodeHttpServer, NodeSocket } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { assertTestCoverage, propertyTest, replayTest } from "@xstate/test";

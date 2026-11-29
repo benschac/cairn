@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { Presence, PresenceJson, PrdSectionId, ReadingJson } from "@cairn/contract";
+import { Presence, PresenceJson, PrdSectionId, ReadingJson } from "@prddd/contract";
 import { assert, it } from "@effect/vitest";
 import {
   Array,

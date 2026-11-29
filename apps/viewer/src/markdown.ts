@@ -15,7 +15,7 @@ import type {
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
-import { PrdSectionId, SectionId } from "@cairn/contract";
+import { PrdSectionId, SectionId } from "@prddd/contract";
 import {
   Array,
   Hash,

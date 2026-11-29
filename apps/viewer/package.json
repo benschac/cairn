@@ -1,5 +1,5 @@
 {
-  "name": "@cairn/viewer",
+  "name": "@prddd/viewer",
   "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
@@ -14,13 +14,13 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
-    "@cairn/contract": "workspace:*",
-    "@cairn/core": "workspace:*",
     "@effect/platform-browser": "4.1.6",
     "@effect/ui": "catalog:effect-ui",
     "@effect/ui-kit": "catalog:effect-ui",
     "@pierre/diffs": "1.6.4",
     "@pierre/highlights": "0.5.2",
+    "@prddd/contract": "workspace:*",
+    "@prddd/core": "workspace:*",
     "effect": "catalog:",
     "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm": "3.1.0",

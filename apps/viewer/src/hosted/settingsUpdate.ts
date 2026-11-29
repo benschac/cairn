@@ -1,4 +1,4 @@
-import { Role } from "@cairn/contract/hosted";
+import { Role } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Number, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";

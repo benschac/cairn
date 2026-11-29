@@ -1,5 +1,5 @@
-import { PrdSectionId, SectionId, Session, SpecSectionId, Step, type Link } from "@cairn/contract";
-import { stacksOf } from "@cairn/core/stacks";
+import { PrdSectionId, SectionId, Session, SpecSectionId, Step, type Link } from "@prddd/contract";
+import { stacksOf } from "@prddd/core/stacks";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Result, Schema, String, pipe } from "effect";
 

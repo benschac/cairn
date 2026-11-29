@@ -1,4 +1,4 @@
-import { SectionId, TaskId } from "@cairn/contract";
+import { SectionId, TaskId } from "@prddd/contract";
 import { it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 

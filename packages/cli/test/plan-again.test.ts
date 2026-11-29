@@ -5,9 +5,9 @@ import {
   SpecIndexJson,
   SpecSectionId,
   TaskDraft,
-} from "@cairn/contract";
-import type { IndexedSection, PrdSectionId, SpecIndex } from "@cairn/contract";
-import { bodyHashOf, lint, readHashOf, sectionsOf } from "@cairn/core";
+} from "@prddd/contract";
+import type { IndexedSection, PrdSectionId, SpecIndex } from "@prddd/contract";
+import { bodyHashOf, lint, readHashOf, sectionsOf } from "@prddd/core";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -130,7 +130,7 @@ class Seen extends Context.Service<
     readonly asked: Ref.Ref<Asked>;
     readonly shown: Ref.Ref<ReadonlyArray<string>>;
   }
->()("@cairn/cli/test/plan-again/Seen") {}
+>()("@prddd/cli/test/plan-again/Seen") {}
 
 /** What the scripted planner answers. */
 interface Script {
@@ -199,7 +199,7 @@ interface Run {
   readonly git?:
     | Layer.Layer<Git, never, ChildProcessSpawner.ChildProcessSpawner>
     | typeof Layer.empty;
-  /** The judge of the run: none provides no `Judge`, as `cairn plan` does without a key. */
+  /** The judge of the run: none provides no `Judge`, as `prd plan` does without a key. */
   readonly judge?: Layer.Layer<Judge> | typeof Layer.empty;
   readonly options?: Partial<PlanOptions>;
   readonly sections?: string;
@@ -217,7 +217,7 @@ const optionsOf = (given: Partial<PlanOptions> = {}): PlanOptions => ({
 
 const NAMES = ["prd.md", "spec.md", "manifest.json", "spec.json"] as const;
 
-/** A repository whose `.cairn/` holds the given files, and a way to run `cairn plan` in it. */
+/** A repository whose `.cairn/` holds the given files, and a way to run `prd plan` in it. */
 const setup = (files: Readonly<Record<string, string>>) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -512,7 +512,7 @@ it.effect("--accept records the current PRD hashes of a section and changes noth
   inRepository(
     Effect.gen(function* () {
       const { indexOf, run, snapshot, text, write } = yield* changed;
-      // A person has edited the section too: accepting does not make the edit Cairn's.
+      // A person has edited the section too: accepting does not make the edit prddd's.
       const spec = yield* text("spec.md");
       yield* write("spec.md", String.replace("Keep a note.", "Keep a note, my way.")(spec));
       const before = yield* indexOf;
@@ -575,7 +575,7 @@ it.effect(
             (section) => readHashOf(section.body),
           ),
         );
-        // The section depended on nothing when Cairn wrote it. A person adds a dependency.
+        // The section depended on nothing when prddd wrote it. A person adds a dependency.
         const atFirst = yield* recorded;
         const spec = yield* text("spec.md");
         yield* write(
@@ -626,7 +626,7 @@ it.effect("--accept of a section the index lacks is refused and writes nothing",
   ),
 );
 
-/** A repository whose spec section was written by Cairn, nobody edited it and no task builds it. */
+/** A repository whose spec section was written by prddd, nobody edited it and no task builds it. */
 const unbuilt = Effect.gen(function* () {
   const repository = yield* setup({ "prd.md": PRD });
   yield* repository.run({ options: { spec: true } });
@@ -646,7 +646,7 @@ Keep a note and a title.
 `;
 
 it.effect(
-  "a section Cairn wrote, nobody edited and no task builds is written again in its place",
+  "a section prddd wrote, nobody edited and no task builds is written again in its place",
   () =>
     inRepository(
       Effect.gen(function* () {
@@ -670,7 +670,7 @@ it.effect(
           Array.findFirst(index.sections, (found) => found.id === "spec.capture"),
         );
         expect(entry.files).toEqual(["src/other.ts"]);
-        // The rewrite is what the index says Cairn wrote, so nobody has edited it.
+        // The rewrite is what the index says prddd wrote, so nobody has edited it.
         expect(editedOf(spec, index)).toEqual([]);
       }),
     ),
@@ -711,7 +711,7 @@ const commitPrd = (root: string, subject: string) =>
 const TYPO = String.replace("Keep a note.", "Keep a ntoe.")(PRD);
 
 /**
- * A repository in git whose PRD had a typo when Cairn wrote its spec, which no task builds, and has
+ * A repository in git whose PRD had a typo when prddd wrote its spec, which no task builds, and has
  * it fixed now. `committed` says whether the PRD the spec was written from was committed; without
  * it, only the fixed PRD is, so no revision has the body the spec was written from.
  */
@@ -749,7 +749,7 @@ const cosmeticRun = (root: string, probability: number): Run => ({
 });
 
 const COSMETIC_LINE =
-  "stale  spec.capture (likely cosmetic: prd.capture, 0.06), run cairn plan --accept spec.capture";
+  "stale  spec.capture (likely cosmetic: prd.capture, 0.06), run prd plan --accept spec.capture";
 
 const REWRITE_ASKED = [{ prdSections: ["prd.capture"], rewrite: ["spec.capture"] }];
 
@@ -1138,7 +1138,7 @@ it.effect.prop(
         tasks: [],
         tests: [],
         title: section.title,
-        // By position, the title first: Cairn wrote it and its entry records no `indexedFrom`; a person
+        // By position, the title first: prddd wrote it and its entry records no `indexedFrom`; a person
         // wrote it and its entry records one; a person wrote it and nothing says what it was read from.
         writtenFrom: { body: at % 3 === 0 ? bodyHashOf(section.body) : null, prd: {} },
         ...(at % 3 === 1 ? { indexedFrom: bodyHashOf(section.body) } : {}),
@@ -1286,7 +1286,7 @@ it.effect(
         );
         const mapped = yield* unmappedOf(text);
         expect(mapped).toEqual([]);
-        // Cairn made the edit, so the section's body hash is recorded again and it is not a person's.
+        // prddd made the edit, so the section's body hash is recorded again and it is not a person's.
         const index = yield* indexOf;
         const capture = Option.getOrThrow(
           Array.findFirst(index.sections, (entry) => entry.id === "spec.capture"),

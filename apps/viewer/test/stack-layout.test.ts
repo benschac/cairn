@@ -1,5 +1,5 @@
-import { Manifest, TaskId } from "@cairn/contract";
-import { TaskIdOrder } from "@cairn/core/stacks";
+import { Manifest, TaskId } from "@prddd/contract";
+import { TaskIdOrder } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Order, Record, Schema, pipe } from "effect";
 

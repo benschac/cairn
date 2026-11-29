@@ -1,5 +1,5 @@
-import { SectionId } from "@cairn/contract";
-import type { Anchor, AnchorState, RevisionBody } from "@cairn/contract/hosted";
+import { SectionId } from "@prddd/contract";
+import type { Anchor, AnchorState, RevisionBody } from "@prddd/contract/hosted";
 import {
   Array,
   Match,

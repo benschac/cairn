@@ -1,7 +1,7 @@
 // Whether a board thread's latest reply ends the thread, asked of a decision model. The wording lives here; the
 // thresholds are code. Without a judge, or when it is unsure or fails, report.ts's regex decides (see `isOpen`).
 
-import { Config } from "@cairn/contract";
+import { Config } from "@prddd/contract";
 import {
   Array,
   Duration,

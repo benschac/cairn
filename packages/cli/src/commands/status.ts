@@ -1,6 +1,6 @@
-import { TaskId, Trace } from "@cairn/contract";
-import type { Manifest, TraceTask } from "@cairn/contract";
-import { traceOf } from "@cairn/core";
+import { TaskId, Trace } from "@prddd/contract";
+import type { Manifest, TraceTask } from "@prddd/contract";
+import { traceOf } from "@prddd/core";
 import {
   Array,
   Console,
@@ -161,7 +161,7 @@ const readinessOf = (task: Pick<TraceTask, "canStart" | "waitsOn">): Option.Opti
 
 const encodeTrace = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 }));
 
-/** The text of `cairn status`: each stack as a tree, then one line per warning. */
+/** The text of `prd status`: each stack as a tree, then one line per warning. */
 export const statusLines = (trace: Trace): ReadonlyArray<string> => {
   const traced = Record.fromIterableBy(trace.tasks, (task) => task.id);
   const tasks = Array.map(trace.tasks, (task) =>
@@ -178,7 +178,7 @@ export const statusLines = (trace: Trace): ReadonlyArray<string> => {
 };
 
 /**
- * `cairn status`: each stack as a tree, one line per task with its status, branch, model and gate,
+ * `prd status`: each stack as a tree, one line per task with its status, branch, model and gate,
  * then the warnings; or with `json` the Trace. Both bring the manifest's snapshot up to date.
  */
 export const status = Effect.fn("status")(function* (options: { readonly json: boolean }) {

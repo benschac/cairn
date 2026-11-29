@@ -1,5 +1,5 @@
-import { Trace } from "@cairn/contract";
-import { Document, DocumentView, Entitlements } from "@cairn/contract/hosted";
+import { Trace } from "@prddd/contract";
+import { Document, DocumentView, Entitlements } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
@@ -70,7 +70,7 @@ export const DocumentsModel = Schema.Struct({
   directory: Directory,
   /** The text of the title filter, which the list was asked for when it was typed. */
   filter: Schema.String,
-  /** The clipboard took the `cairn connect` command the reader's card offers. */
+  /** The clipboard took the `prd connect` command the reader's card offers. */
   isConnectCopied: Schema.Boolean,
   opened: Opened,
 });

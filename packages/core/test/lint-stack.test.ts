@@ -1,5 +1,5 @@
-import { Manifest, ManifestTask, Sha, Slug, TaskDraft, TaskId } from "@cairn/contract";
-import type { HumanGate } from "@cairn/contract";
+import { Manifest, ManifestTask, Sha, Slug, TaskDraft, TaskId } from "@prddd/contract";
+import type { HumanGate } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Order, Record, Result, Schema, String, Struct } from "effect";
 

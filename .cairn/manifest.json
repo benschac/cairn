@@ -489,7 +489,7 @@
     },
     {
       "id": "t22",
-      "title": "Add the cairn binary and cairn init",
+      "title": "Add the prd binary and prd init",
       "prdSections": ["prd.cli", "prd.repo-layout"],
       "specSections": ["spec.cli", "spec.package-layout"],
       "files": [
@@ -535,7 +535,7 @@
     },
     {
       "id": "t24",
-      "title": "Add cairn ids",
+      "title": "Add prd ids",
       "prdSections": ["prd.cli", "prd.section-ids"],
       "specSections": ["spec.sections.cairn-ids"],
       "files": [
@@ -603,7 +603,7 @@
     },
     {
       "id": "t27",
-      "title": "Add cairn lint",
+      "title": "Add prd lint",
       "prdSections": ["prd.cli", "prd.acceptance-criteria"],
       "specSections": ["spec.lint"],
       "files": [
@@ -682,7 +682,7 @@
     },
     {
       "id": "t30",
-      "title": "Add cairn plan",
+      "title": "Add prd plan",
       "prdSections": ["prd.cli", "prd.manifest-schema", "prd.planning.two-reviews"],
       "specSections": ["spec.planning.cairn-plan"],
       "files": [
@@ -800,7 +800,7 @@
     },
     {
       "id": "t35",
-      "title": "Add cairn status",
+      "title": "Add prd status",
       "prdSections": ["prd.cli", "prd.orchestrator-contract", "prd.acceptance-criteria"],
       "specSections": ["spec.status.cairn-status-and-cairn-approve"],
       "files": [
@@ -825,7 +825,7 @@
     },
     {
       "id": "t36",
-      "title": "Add cairn approve",
+      "title": "Add prd approve",
       "prdSections": ["prd.cli", "prd.human-gates"],
       "specSections": ["spec.status.cairn-status-and-cairn-approve"],
       "files": [
@@ -849,7 +849,7 @@
     },
     {
       "id": "t37",
-      "title": "Add cairn session put",
+      "title": "Add prd session put",
       "prdSections": ["prd.orchestrator-contract", "prd.redaction"],
       "specSections": ["spec.sessions.cairn-session"],
       "files": [
@@ -941,7 +941,7 @@
     },
     {
       "id": "t41",
-      "title": "Add cairn serve with the built viewer",
+      "title": "Add prd serve with the built viewer",
       "prdSections": ["prd.cli", "prd.viewer"],
       "specSections": ["spec.server", "spec.scope"],
       "files": [
@@ -1248,7 +1248,7 @@
     },
     {
       "id": "t68",
-      "title": "Poll /api/trace under cairn serve",
+      "title": "Poll /api/trace under prd serve",
       "prdSections": ["prd.viewer"],
       "specSections": ["spec.viewer.model-and-messages"],
       "files": [
@@ -1534,7 +1534,7 @@
     },
     {
       "id": "t64",
-      "title": "Run the checkpoints inside cairn plan",
+      "title": "Run the checkpoints inside prd plan",
       "prdSections": ["prd.judging-the-plan", "prd.cli"],
       "specSections": ["spec.planning.cairn-plan"],
       "files": ["packages/cli/src/commands/plan.ts", "packages/cli/test/plan.test.ts"],
@@ -1554,7 +1554,7 @@
     },
     {
       "id": "t65",
-      "title": "Add cairn judge",
+      "title": "Add prd judge",
       "prdSections": ["prd.judging-the-plan", "prd.cli"],
       "specSections": ["spec.judging.cairn-judge"],
       "files": [
@@ -2725,7 +2725,7 @@
     },
     {
       "id": "t110",
-      "title": "Keep diagrams true in cairn lint and cairn plan",
+      "title": "Keep diagrams true in prd lint and prd plan",
       "prdSections": ["prd.planning.diagrams"],
       "specSections": ["spec.lint", "spec.planning.planner-service", "spec.planning.stack-diagram"],
       "files": [
@@ -2825,7 +2825,7 @@
     },
     {
       "id": "t114",
-      "title": "Add dry runs and one-run planner choices to cairn plan",
+      "title": "Add dry runs and one-run planner choices to prd plan",
       "prdSections": ["prd.planning.comparing"],
       "specSections": ["spec.planning.dry-run"],
       "files": [
@@ -2952,7 +2952,7 @@
     },
     {
       "id": "t119",
-      "title": "Add cairn link",
+      "title": "Add prd link",
       "prdSections": ["prd.deep-links.agents"],
       "specSections": ["spec.cli.cairn-link"],
       "files": [
@@ -3177,7 +3177,7 @@
     },
     {
       "id": "t126",
-      "title": "Store notes and add cairn note",
+      "title": "Store notes and add prd note",
       "prdSections": ["prd.viewer.notes", "prd.cli"],
       "specSections": ["spec.sessions.notes"],
       "files": [
@@ -3286,7 +3286,7 @@
     },
     {
       "id": "t130",
-      "title": "Parse list items and fill their IDs in cairn ids",
+      "title": "Parse list items and fill their IDs in prd ids",
       "prdSections": ["prd.section-ids.items", "prd.cli"],
       "specSections": ["spec.sections.list-items"],
       "files": [
@@ -3421,7 +3421,7 @@
     },
     {
       "id": "t135",
-      "title": "Show a task's statements in its brief, cairn status and cairn approve",
+      "title": "Show a task's statements in its brief, prd status and prd approve",
       "prdSections": ["prd.done-when.tracing"],
       "specSections": ["spec.planning.done-when.statements-in-briefs-and-reviews"],
       "files": [
@@ -3823,7 +3823,7 @@
     },
     {
       "id": "t151",
-      "title": "Add cairn stats",
+      "title": "Add prd stats",
       "prdSections": ["prd.outcomes.reporting", "prd.cli"],
       "specSections": ["spec.status.cairn-stats"],
       "files": [
@@ -4382,7 +4382,7 @@
     },
     {
       "id": "t173",
-      "title": "Plan a named part with cairn plan <id>",
+      "title": "Plan a named part with prd plan <id>",
       "prdSections": ["prd.planning.part"],
       "specSections": ["spec.planning.planning-a-part"],
       "files": [
@@ -4514,7 +4514,7 @@
     },
     {
       "id": "t178",
-      "title": "Drive cairn plan through the plan decisions",
+      "title": "Drive prd plan through the plan decisions",
       "prdSections": ["prd.agent-access", "prd.planning.two-reviews"],
       "specSections": ["spec.cli.agent-access.review-checkpoints"],
       "files": [
@@ -4538,7 +4538,7 @@
     },
     {
       "id": "t179",
-      "title": "Add cairn mcp with operation tools over stdio",
+      "title": "Add prd mcp with operation tools over stdio",
       "prdSections": ["prd.agent-access", "prd.cli"],
       "specSections": ["spec.cli.agent-access.mcp-server"],
       "files": [
@@ -4783,7 +4783,7 @@
     },
     {
       "id": "t188",
-      "title": "Add cairn watch with a read-only terminal loop",
+      "title": "Add prd watch with a read-only terminal loop",
       "prdSections": ["prd.terminal.terminals", "prd.terminal.library", "prd.cli"],
       "specSections": ["spec.cli.terminal-view.cairn-watch"],
       "files": [
@@ -5839,7 +5839,7 @@
     },
     {
       "id": "t228",
-      "title": "Sync documents, events, plans and approvals with cairn connect sync",
+      "title": "Sync documents, events, plans and approvals with prd connect sync",
       "prdSections": ["prd.launch.history", "prd.launch.membership", "prd.launch.acceptance"],
       "specSections": ["spec.hosted-launch.cairn-connect"],
       "files": [
@@ -5911,7 +5911,7 @@
     },
     {
       "id": "t231",
-      "title": "Back up and restore a deployment with cairn admin",
+      "title": "Back up and restore a deployment with prd admin",
       "prdSections": ["prd.launch.plans", "prd.launch.acceptance"],
       "specSections": ["spec.hosted-launch.self-hosting"],
       "files": [
@@ -6019,7 +6019,7 @@
     },
     {
       "id": "t235",
-      "title": "Add cairn doctor with git, config and planner checks",
+      "title": "Add prd doctor with git, config and planner checks",
       "prdSections": ["prd.cli.doctor"],
       "specSections": ["spec.cli.cairn-doctor"],
       "files": [

@@ -1,4 +1,4 @@
-You are reading one section of a technical spec and writing down what it says in a structured form. Cairn, the tool that runs this prompt, keeps a structured copy of the spec in `spec.json`, so that the planner, the judge and other tools read the spec without parsing markdown. Code has already filled in the section's heading, keys and tasks. You fill in the rest, from the section's prose alone. Your reply is read by code, so it must follow the shape below exactly.
+You are reading one section of a technical spec and writing down what it says in a structured form. prddd, the tool that runs this prompt, keeps a structured copy of the spec in `spec.json`, so that the planner, the judge and other tools read the spec without parsing markdown. Code has already filled in the section's heading, keys and tasks. You fill in the rest, from the section's prose alone. Your reply is read by code, so it must follow the shape below exactly.
 
 ## The section
 

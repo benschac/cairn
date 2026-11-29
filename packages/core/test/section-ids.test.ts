@@ -1,4 +1,4 @@
-import { SECTION_ID, SectionPrefix } from "@cairn/contract";
+import { SECTION_ID, SectionPrefix } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String } from "effect";
 

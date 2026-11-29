@@ -1,4 +1,4 @@
-import type { TaskId } from "@cairn/contract";
+import type { TaskId } from "@prddd/contract";
 import { Order, String } from "effect";
 
 /** Orders task ids by their number, so `t2` comes before `t10`. */

@@ -3,9 +3,9 @@ import { test } from "node:test";
 
 import { readFileSync } from "node:fs";
 
-import { Event, Manifest, SessionId, TaskId, defaultConfig } from "@cairn/contract";
-import type { TaskStatus } from "@cairn/contract";
-import { GitCommit, derive } from "@cairn/core";
+import { Event, Manifest, SessionId, TaskId, defaultConfig } from "@prddd/contract";
+import type { TaskStatus } from "@prddd/contract";
+import { GitCommit, derive } from "@prddd/core";
 import { Array, DateTime, Option, Schema, String } from "effect";
 
 import { eventsOf, firstDifference, latest, parseShown, SHOW_FORMAT } from "./plan.ts";

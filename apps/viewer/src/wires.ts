@@ -1,4 +1,4 @@
-import type { PrdSectionId, TaskId, Trace } from "@cairn/contract";
+import type { PrdSectionId, TaskId, Trace } from "@prddd/contract";
 import { Array, HashSet, Match, Number, Option, Predicate, Record, Schema, String } from "effect";
 
 import type { Trunk } from "./boxes.ts";

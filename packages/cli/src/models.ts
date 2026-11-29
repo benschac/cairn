@@ -1,4 +1,4 @@
-import type { Config as CairnConfig } from "@cairn/contract";
+import type { Config as CairnConfig } from "@prddd/contract";
 import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import {
@@ -57,7 +57,7 @@ export const plannerKeyVariable = (config: CairnConfig) =>
 
 /**
  * The key a model needs could not be read. The message names the variable and never holds a
- * value, so `cairn plan` can print it and stop before it changes a file.
+ * value, so `prd plan` can print it and stop before it changes a file.
  */
 export class ModelKeyError extends Schema.TaggedError<
   ModelKeyError,
@@ -107,7 +107,7 @@ export const isSmallCall = (call: string) => Array.contains<string>(SMALL_CALLS,
 export class SmallLanguageModel extends Context.Service<
   SmallLanguageModel,
   LanguageModel.LanguageModel
->()("@cairn/cli/SmallLanguageModel") {}
+>()("@prddd/cli/SmallLanguageModel") {}
 
 /**
  * The model name for a call: `planner.small` for the small calls when it is set, and

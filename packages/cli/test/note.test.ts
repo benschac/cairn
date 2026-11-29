@@ -7,7 +7,7 @@ import {
   SessionId,
   SpecSectionId,
   TaskId,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { expect, it } from "@effect/vitest";
@@ -122,7 +122,7 @@ const inCheckout = <A, E>(
     }),
   ).pipe(Effect.provide(NodeServices.layer));
 
-/** The tokens of a review of line 40 of a file in t74's diff, as typed after `cairn note add`. */
+/** The tokens of a review of line 40 of a file in t74's diff, as typed after `prd note add`. */
 const DIFF_LINE = ["t74", "--file", "src/store.ts", "--line", "40"];
 
 const options = {
@@ -135,7 +135,7 @@ const options = {
 const lastLine = Effect.map(TestConsole.logLines, (lines) => Array.last(lines));
 
 it.effect(
-  "a review on a diff line stores the anchor cairn link prints, and prints the note's link",
+  "a review on a diff line stores the anchor prd link prints, and prints the note's link",
   () =>
     inCheckout(
       Effect.gen(function* () {

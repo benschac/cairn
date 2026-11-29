@@ -1,4 +1,4 @@
-import { LinesStep, Session } from "@cairn/contract";
+import { LinesStep, Session } from "@prddd/contract";
 import {
   CodeView,
   parsePatchFiles,
@@ -49,7 +49,7 @@ export interface PatchFiles {
 
 /**
  * The files of a patch: `git show --patch` output for one commit, or `git diff --patch` output
- * for a range. The library reads the hunks; Cairn only collects what it returns.
+ * for a range. The library reads the hunks; prddd only collects what it returns.
  */
 export const parsePatch = (text: string): Result.Result<PatchFiles, PatchNotParsed> =>
   Result.map(

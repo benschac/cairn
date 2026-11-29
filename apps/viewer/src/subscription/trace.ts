@@ -8,7 +8,7 @@ import { loadsOnce } from "../source.ts";
 import { inPage } from "./page.ts";
 
 /**
- * Under `cairn serve` the trace is polled for as long as the page lives. The demo and the hosted
+ * Under `prd serve` the trace is polled for as long as the page lives. The demo and the hosted
  * service load once, in `LoadTrace`.
  */
 export const traceMessages = (isLoadedOnce: boolean) =>

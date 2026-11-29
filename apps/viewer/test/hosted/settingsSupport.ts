@@ -1,4 +1,4 @@
-import { Agent, Entitlements, Invitation, Member } from "@cairn/contract/hosted";
+import { Agent, Entitlements, Invitation, Member } from "@prddd/contract/hosted";
 import { Array, Option, Result, Schema, String, Struct } from "effect";
 
 import { settingsMessage } from "../../src/hosted/settingsUpdate.ts";

@@ -1,4 +1,4 @@
-import { atLeast, type Revision, type RevisionBody } from "@cairn/contract/hosted";
+import { atLeast, type Revision, type RevisionBody } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import {
   Array,

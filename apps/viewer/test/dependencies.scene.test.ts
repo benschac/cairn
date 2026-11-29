@@ -1,7 +1,7 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId, SectionId, TaskId, type TaskStatus, type Trace } from "@cairn/contract";
-import { indexOf } from "@cairn/core/relation-index";
-import { sectionLinksOf } from "@cairn/core/section-links";
+import { PrdSectionId, SectionId, TaskId, type TaskStatus, type Trace } from "@prddd/contract";
+import { indexOf } from "@prddd/core/relation-index";
+import { sectionLinksOf } from "@prddd/core/section-links";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Record, Struct } from "effect";
 

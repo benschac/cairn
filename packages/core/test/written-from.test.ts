@@ -1,5 +1,5 @@
-import { SpecSectionId } from "@cairn/contract";
-import type { BodyHash, IndexedSection, SpecIndex } from "@cairn/contract";
+import { SpecSectionId } from "@prddd/contract";
+import type { BodyHash, IndexedSection, SpecIndex } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String } from "effect";
 

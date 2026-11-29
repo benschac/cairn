@@ -1,4 +1,4 @@
-import type { FileEdit, Session, Turn } from "@cairn/contract";
+import type { FileEdit, Session, Turn } from "@prddd/contract";
 import {
   Array,
   HashMap,

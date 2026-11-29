@@ -1,4 +1,4 @@
-import type { Actor, ManifestTask } from "@cairn/contract";
+import type { Actor, ManifestTask } from "@prddd/contract";
 import { Array, DateTime, Match, Option, pipe, String } from "effect";
 
 /** A commit as `git show` prints it for the demo: its sha, parents, subject, commit time and changed files. */

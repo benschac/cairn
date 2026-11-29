@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId, TaskId } from "@cairn/contract";
+import { PrdSectionId, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Locator } from "@effect/ui/testing";
 import { Array, Effect, Option, Schema } from "effect";
@@ -35,12 +35,12 @@ const statusLine = (id: string) => data("status-line", id);
 const idButton = (id: string) => data("section-id", id);
 const currentHeadings = inside(data("prd-pane"), data("current"));
 
-it.effect("the top bar names Cairn and the feature, and shows the search and who is here", () =>
+it.effect("the top bar names prddd and the feature, and shows the search and who is here", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(reading);
     s.pipe(readerMounted)
       .expect(inside(data("topbar"), tag("h1")))
-      .toHaveText("Cairn")
+      .toHaveText("prddd")
       .expect(inside(data("topbar"), data("feature")))
       .toHaveText(demoTrace.feature)
       .expect(byRole("combobox", { name: "Search sections and tasks" }))
@@ -62,7 +62,7 @@ it.effect(
       const s = yield* viewerScene(reading);
       s.pipe(readerMounted)
         .expect(data("prd-title"))
-        .toHaveText("Cairn MVP")
+        .toHaveText("prddd MVP")
         .expect(data("plan-count"))
         .toHaveText(`${done} of ${total} tasks done`)
         .expect(byRole("meter", { name: "Tasks done" }))

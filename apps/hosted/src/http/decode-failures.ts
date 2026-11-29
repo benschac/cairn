@@ -1,4 +1,4 @@
-import { DecodeFailures, InvalidInput } from "@cairn/contract/hosted";
+import { DecodeFailures, InvalidInput } from "@prddd/contract/hosted";
 import { Array, Effect, Option, Predicate, SchemaIssue } from "effect";
 import { HttpApiMiddleware } from "effect/http-api";
 import type { HttpApiError } from "effect/http-api";

@@ -1,4 +1,4 @@
-import { Me, Way } from "@cairn/contract/hosted";
+import { Me, Way } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
@@ -17,7 +17,7 @@ import { Sharing } from "./sharing.ts";
 export const Provider = Schema.Literals(["github", "google"]);
 export type Provider = typeof Provider.Type;
 
-// A way into Cairn: a provider's page, or a link sent by email. The contract declares them, and the
+// A way into prddd: a provider's page, or a link sent by email. The contract declares them, and the
 // Worker reports which are on.
 export { Way };
 

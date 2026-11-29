@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { Event, StatementId, TaskId, TraceStatement, type Trace } from "@cairn/contract";
+import { Event, StatementId, TaskId, TraceStatement, type Trace } from "@prddd/contract";
 import { it } from "@effect/vitest";
 import { Array, Effect, Schema } from "effect";
 

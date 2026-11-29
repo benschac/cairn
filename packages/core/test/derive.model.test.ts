@@ -6,7 +6,7 @@ import {
   SpecSectionId,
   TaskId,
   TaskStatus,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { setupEffect } from "@xstate/effect";
 import { assertTestCoverage, mergeEventGenerators, propertyTest, replayTest } from "@xstate/test";

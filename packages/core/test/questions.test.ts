@@ -1,4 +1,4 @@
-import { Config, JudgmentQuestion, Manifest, PrdSectionId, Reasoning, Slug } from "@cairn/contract";
+import { Config, JudgmentQuestion, Manifest, PrdSectionId, Reasoning, Slug } from "@prddd/contract";
 import { describe, expect, it } from "@effect/vitest";
 import {
   Array,

@@ -1,8 +1,8 @@
 import { Array, Console, Effect, Option, Runtime, Schema } from "effect";
 import { Command } from "effect/cli";
 
-import { lint } from "@cairn/core";
-import type { Finding } from "@cairn/core";
+import { lint } from "@prddd/core";
+import type { Finding } from "@prddd/core";
 
 import {
   CAIRN_DIRECTORY,
@@ -13,18 +13,18 @@ import {
   loadSpecIndex,
 } from "../workspace.ts";
 
-/** `cairn lint` found errors. Warnings alone do not fail it. */
+/** `prd lint` found errors. Warnings alone do not fail it. */
 export class LintErrors extends Schema.TaggedError<LintErrors, { readonly brand: unique symbol }>()(
   "LintErrors",
   { errors: Schema.Int },
 ) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `cairn lint found ${this.errors} ${this.errors === 1 ? "error" : "errors"}`;
+    return `prd lint found ${this.errors} ${this.errors === 1 ? "error" : "errors"}`;
   }
 }
 
-/** A finding as `cairn lint` prints it: `file:line rule message`, the file under `.cairn/`, and no `:line` when it has none. */
+/** A finding as `prd lint` prints it: `file:line rule message`, the file under `.cairn/`, and no `:line` when it has none. */
 export const formatFinding = (finding: Finding): string =>
   `${CAIRN_DIRECTORY}/${finding.file}${Option.match(finding.line, {
     onNone: () => "",

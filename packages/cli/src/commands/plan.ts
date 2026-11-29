@@ -8,7 +8,7 @@ import {
   Sha256Hex,
   Slug,
   SpecSectionId,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import type {
   Config as CairnConfig,
   Judgment,
@@ -17,7 +17,7 @@ import type {
   Section,
   SpecIndex,
   TaskDraft,
-} from "@cairn/contract";
+} from "@prddd/contract";
 import {
   assignItemIds,
   assignSectionIds,
@@ -50,7 +50,7 @@ import {
   withItemMappings,
   withStackDiagram,
   yesNoOf,
-} from "@cairn/core";
+} from "@prddd/core";
 import type {
   Conflict,
   Finding,
@@ -61,7 +61,7 @@ import type {
   Replan,
   StaleSection,
   UnmappedItem,
-} from "@cairn/core";
+} from "@prddd/core";
 import {
   Array,
   Cause,
@@ -140,7 +140,7 @@ export class RespecRefused extends Schema.TaggedError<
 >()("RespecRefused", { tasks: Schema.Array(Schema.String) }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `cairn plan --respec is refused: ${Array.join(this.tasks, ", ")} left pending. Re-planning a started stack is not supported.`;
+    return `prd plan --respec is refused: ${Array.join(this.tasks, ", ")} left pending. Re-planning a started stack is not supported.`;
   }
 }
 
@@ -162,11 +162,11 @@ export class PlannerRefused extends Schema.TaggedError<
 >()("PlannerRefused", { reason: Schema.String }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `cairn plan: ${this.reason}`;
+    return `prd plan: ${this.reason}`;
   }
 }
 
-/** `cairn plan <id>` named IDs it cannot plan, or `--respec` came with IDs: nothing was written. */
+/** `prd plan <id>` named IDs it cannot plan, or `--respec` came with IDs: nothing was written. */
 export class PartRefused extends Schema.TaggedError<
   PartRefused,
   { readonly brand: unique symbol }
@@ -185,11 +185,11 @@ export const NOT_PLANNED_YET = "Not planned yet:";
 export const RESPEC_TAKES_NO_IDS = "--respec plans the whole spec from nothing and takes no IDs.";
 export const DRAFT_QUESTION = "Draft tasks from this spec? [y/N]";
 export const WRITE_QUESTION = "Write manifest.json? [y/N]";
-export const EDIT_SPEC = "Edit .cairn/spec.md, then run cairn plan again.";
+export const EDIT_SPEC = "Edit .cairn/spec.md, then run prd plan again.";
 /** How long an interrupted run waits for a fresh spec's index before it exits without one. */
 export const INDEX_GRACE = Duration.seconds(30);
 export const INDEX_NOT_SAVED =
-  "Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md Cairn generated. Run cairn plan --respec to regenerate the spec.";
+  "Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.";
 
 /** The branch tasks start from, until the PRD can name another. */
 const BASE_BRANCH = "main";
@@ -211,7 +211,7 @@ export interface PlannerChoice {
   readonly source: CairnConfig["planner"]["source"] | undefined;
 }
 
-/** What `cairn plan` was asked: `--spec`, `--yes`, `--respec`, `--accept`, `--dry-run` and the planner flags. */
+/** What `prd plan` was asked: `--spec`, `--yes`, `--respec`, `--accept`, `--dry-run` and the planner flags. */
 export interface PlanOptions {
   /** A spec section whose PRD sections are accepted as they are now (`spec.planning.again`). It plans nothing. */
   readonly accept?: string | undefined;
@@ -381,7 +381,7 @@ const undoOf = (answer: string): Option.Option<number> =>
 
 /**
  * The judge of the judging checkpoints (`spec.judging.checkpoints`), when the run was given one.
- * It is asked for, not required (`spec.refactors.optional-services`): `cairn plan` provides a
+ * It is asked for, not required (`spec.refactors.optional-services`): `prd plan` provides a
  * `Judge` only when `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv` is set
  * (`Judge.whenConfigured`). Without one, the first call prints once that judging was skipped.
  */
@@ -429,7 +429,7 @@ export class AcceptRefused extends Schema.TaggedError<
 >()("AcceptRefused", { reason: Schema.String, section: Schema.String }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `cairn plan --accept ${this.section} is refused: ${this.reason}`;
+    return `prd plan --accept ${this.section} is refused: ${this.reason}`;
   }
 }
 
@@ -513,7 +513,7 @@ const NO_INDEX: SpecIndex = {
 const isPrdSectionId = Schema.is(PrdSectionId);
 
 /**
- * The PRD sections and list items that no spec section covers, as `cairn lint` counts them: a
+ * The PRD sections and list items that no spec section covers, as `prd lint` counts them: a
  * section whose items are named is covered, and an item is covered when a key names it.
  * `replanOf`'s `uncovered` holds headings only, and its `unmappedItems` are planned only when no
  * candidate builds them (`spec.planning.again.mapping-items`), so a part run reads the items here,
@@ -562,7 +562,7 @@ const replanFor = (
 /**
  * Says which sections a part run left alone that the whole plan would have written again: they
  * implement the part and something outside it, and a PRD section they implement changed. Lint does
- * not report a section Cairn could rewrite, so the run does.
+ * not report a section prddd could rewrite, so the run does.
  */
 const reportMoved = Effect.fn("plan.reportMoved")(function* (
   spec: ReadonlyArray<Section>,
@@ -583,7 +583,7 @@ const reportMoved = Effect.fn("plan.reportMoved")(function* (
         formatFinding({
           file: "spec.md",
           line: Option.some(line),
-          message: `${id} implements the part and sections outside it, and a PRD section it implements changed, so this run left it as it was. Update it if it needs it, then run cairn plan --accept ${id}.`,
+          message: `${id} implements the part and sections outside it, and a PRD section it implements changed, so this run left it as it was. Update it if it needs it, then run prd plan --accept ${id}.`,
           rule: "stale-section",
           severity: "warning",
         }),
@@ -600,7 +600,7 @@ const notPlannedYet = (part: HashSet.HashSet<string>, finding: Finding) =>
   (finding.rule === "unmapped-section" || finding.rule === "unmapped-item") &&
   !HashSet.has(part, Array.headNonEmpty(String.split(finding.message, " ")));
 
-/** Replaces one file in `.cairn/` atomically, so `cairn serve` and an interrupted plan never see it half written. */
+/** Replaces one file in `.cairn/` atomically, so `prd serve` and an interrupted plan never see it half written. */
 const writeCairn = Effect.fn("plan.write")(function* (name: string, content: string) {
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
@@ -695,10 +695,10 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
 });
 
 /**
- * `judgments` with each new task's earlier judgments given the hash `cairn judge` computes for the
+ * `judgments` with each new task's earlier judgments given the hash `prd judge` computes for the
  * task. `refine` asked them of drafts before `stackOf`, when a task had no `others`; those
  * questions do not read `others`, so a judgment whose hash is the task's input with `others` left
- * empty holds for the input with them, and `cairn judge` then keeps it instead of asking again. A
+ * empty holds for the input with them, and `prd judge` then keeps it instead of asking again. A
  * judgment asked of a different input, such as a dependency named by ID, keeps its hash.
  */
 const restamped = Effect.fn("plan.restamped")(function* (
@@ -818,9 +818,9 @@ interface IndexChange {
   readonly changed: ReadonlyArray<SpecSectionId>;
   /** `spec.json` as it is on disk. A section it has keeps its entry. */
   readonly previous: Option.Option<SpecIndex>;
-  /** Sections Cairn writes or rewrites in this run. */
+  /** Sections prddd writes or rewrites in this run. */
   readonly written: ReadonlyArray<SpecSectionId>;
-  /** Sections Cairn edited in place, whose `writtenFrom.body` is recorded again. */
+  /** Sections prddd edited in place, whose `writtenFrom.body` is recorded again. */
   readonly rehashed?: ReadonlyArray<SpecSectionId> | undefined;
 }
 
@@ -959,7 +959,7 @@ const cosmeticLine = (id: SpecSectionId, cosmetic: ReadonlyArray<Cosmetic>) =>
   `stale  ${id} (likely cosmetic: ${Array.join(
     Array.map(cosmetic, (found) => `${found.id}, ${Number.round(found.probability, 2)}`),
     "; ",
-  )}), run cairn plan --accept ${id}`;
+  )}), run prd plan --accept ${id}`;
 
 /**
  * `replan` with the sections whose PRD changes look cosmetic left unwritten
@@ -1920,7 +1920,7 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (
 /**
  * `--accept`: records the current hashes of the PRD sections a spec section implements, and of the
  * spec sections it depends on, in its `writtenFrom` in `spec.json`, so the section is no longer out
- * of date. Nothing else changes: not the body hash, which stays what Cairn wrote or null for a
+ * of date. Nothing else changes: not the body hash, which stays what prddd wrote or null for a
  * person's section, and not another section.
  */
 const accept = Effect.fn("plan.accept")(function* (section: string) {
@@ -2011,7 +2011,7 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
 
 /**
  * Runs a fresh spec's checkpoint so an interrupt does not lose it (`spec.planning.cairn-plan`).
- * The checkpoint records which sections Cairn generated, and without it the next run takes them
+ * The checkpoint records which sections prddd generated, and without it the next run takes them
  * for a person's. An interrupted run waits for it for `INDEX_GRACE`, then cancels it, and says the
  * index was not saved unless `indexed` says it was: a provider that never answers cannot keep the
  * process alive. Only that wait is uninterruptible, so a failing index call still cancels its
@@ -2053,7 +2053,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
     const automatic = options.yes || options.dryRun === true;
     const output = yield* reviewOutput(automatic);
     // An interrupt cancels the prompt or draft immediately, and the run still finishes recording
-    // which sections Cairn generated, with or without `--yes`. A dry run writes to memory, so its
+    // which sections prddd generated, with or without `--yes`. A dry run writes to memory, so its
     // index would be lost either way and an interrupt cancels it too.
     const durableCheckpoint = options.dryRun === true ? checkpoint : durable(checkpoint, indexed);
     const request = proposeTasks(inputs, kept, true, specIdsOf, output.resume);
@@ -2076,7 +2076,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
           new PlannerError({
             call: "tasks",
             reason:
-              "The spec changed while tasks were being drafted. Run cairn plan again to use the edited spec.",
+              "The spec changed while tasks were being drafted. Run prd plan again to use the edited spec.",
           }),
       );
       yield* verifyApproved;
@@ -2124,7 +2124,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
 });
 
 /**
- * Runs the steps of `cairn plan` (`spec.planning.cairn-plan`): the done-when statements, the spec,
+ * Runs the steps of `prd plan` (`spec.planning.cairn-plan`): the done-when statements, the spec,
  * then the tasks, each followed by a question. On a plan that has a spec or tasks already it plans again
  * (`spec.planning.again`): spec sections for PRD sections nothing covers, tasks for spec sections
  * nothing builds, and a report of what went stale; no task in the manifest changes. The judging

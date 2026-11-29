@@ -1,5 +1,5 @@
-import { JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@cairn/contract";
-import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@cairn/contract";
+import { JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
+import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@prddd/contract";
 import {
   StackJudgingInput,
   assignSectionIds,
@@ -8,7 +8,7 @@ import {
   verdictOf,
   sectionIdsOf,
   sectionsOf,
-} from "@cairn/core";
+} from "@prddd/core";
 import type {
   Answer,
   Route,
@@ -16,7 +16,7 @@ import type {
   SectionJudgingInput,
   SectionText,
   TaskJudgingInput,
-} from "@cairn/core";
+} from "@prddd/core";
 import {
   Array,
   Effect,
@@ -103,7 +103,7 @@ const textsOf = (
     ),
   );
 
-/** A spec section as `inputsOf` gives it, so the hash matches what `cairn judge` computes. */
+/** A spec section as `inputsOf` gives it, so the hash matches what `prd judge` computes. */
 const sectionInputOf =
   (prd: HashMap.HashMap<string, Section>) =>
   (section: Section): SectionJudgingInput => ({
@@ -116,7 +116,7 @@ const sectionInputOf =
 /**
  * A draft as a task input. Its `dependsOn` already holds titles, or IDs of planned tasks. It has
  * no `others`: until `stackOf` orders the drafts nothing says what a draft does not depend on, so
- * `ordered` waits for `cairn plan`'s fourth checkpoint.
+ * `ordered` waits for `prd plan`'s fourth checkpoint.
  */
 const draftInputOf = (
   prd: HashMap.HashMap<string, Section>,

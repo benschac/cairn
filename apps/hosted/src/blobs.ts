@@ -1,5 +1,5 @@
-import { WellFormedText } from "@cairn/contract";
-import type { DocumentId, RevisionId } from "@cairn/contract/hosted";
+import { WellFormedText } from "@prddd/contract";
+import type { DocumentId, RevisionId } from "@prddd/contract/hosted";
 import { Context, Effect, Layer, Predicate, Schema } from "effect";
 
 /** A revision body of more than this many bytes lives in R2, not in the room's SQLite. */
@@ -82,7 +82,7 @@ export class Blobs extends Context.Service<
     /** The body a `store` returned, unchanged. */
     readonly read: (stored: StoredBody) => Effect.Effect<string, BlobFailure | BlobMissing>;
   }
->()("@cairn/hosted/Blobs") {
+>()("@prddd/hosted/Blobs") {
   /** The service over an R2 bucket. */
   static readonly layer = (bucket: R2Bucket) =>
     Layer.succeed(

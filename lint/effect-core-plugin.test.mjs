@@ -487,17 +487,17 @@ const boundaryCases = [
   [
     "core: Effect and its decision port",
     "packages/core/src/boundary-5.ts",
-    'import { Effect, Schema } from "effect"\nimport { Decision } from "effect/ai"\nimport { Manifest } from "@cairn/contract"\nexport const f = [Effect, Schema, Decision, Manifest]',
+    'import { Effect, Schema } from "effect"\nimport { Decision } from "effect/ai"\nimport { Manifest } from "@prddd/contract"\nexport const f = [Effect, Schema, Decision, Manifest]',
     [],
   ],
   [
     "core: the CLI and the apps",
     "packages/core/src/boundary-6.ts",
-    'import { serve } from "@cairn/cli/serve"\nimport { view } from "@cairn/viewer"\nimport { api } from "@cairn/hosted"\nimport { client } from "@cairn/client"\nimport { git } from "../../cli/src/git.ts"\nimport { serve as root } from "../../../packages/cli/src/serve.ts"\nexport const f = [serve, view, api, client, git, root]',
+    'import { serve } from "@prddd/cli/serve"\nimport { view } from "@prddd/viewer"\nimport { api } from "@prddd/hosted"\nimport { client } from "@prddd/client"\nimport { git } from "../../cli/src/git.ts"\nimport { serve as root } from "../../../packages/cli/src/serve.ts"\nexport const f = [serve, view, api, client, git, root]',
     [
-      "@cairn/cli/serve",
-      "@cairn/viewer",
-      "@cairn/hosted",
+      "@prddd/cli/serve",
+      "@prddd/viewer",
+      "@prddd/hosted",
       "../../cli/src/git.ts",
       "../../../packages/cli/src/serve.ts",
     ],
@@ -505,8 +505,8 @@ const boundaryCases = [
   [
     "contract: core",
     "packages/contract/src/boundary-7.ts",
-    'import { lint } from "@cairn/core"\nimport { stack } from "../../core/src/stack.ts"\nimport { gates } from "../../../packages/core/src/gates.ts"\nexport const f = [lint, stack, gates]',
-    ["@cairn/core", "../../core/src/stack.ts", "../../../packages/core/src/gates.ts"],
+    'import { lint } from "@prddd/core"\nimport { stack } from "../../core/src/stack.ts"\nimport { gates } from "../../../packages/core/src/gates.ts"\nexport const f = [lint, stack, gates]',
+    ["@prddd/core", "../../core/src/stack.ts", "../../../packages/core/src/gates.ts"],
   ],
   [
     "contract: Node IO",
@@ -529,19 +529,19 @@ const boundaryCases = [
   [
     "contract JS entry: only the git lookup and synchronous event append",
     "packages/contract/src/js.ts",
-    'import { execFileSync } from "node:child_process"\nimport { readFileSync, writeSync } from "node:fs"\nimport { spawn } from "node:child_process"\nimport { readFile } from "node:fs/promises"\nimport { lint } from "@cairn/core"\nexport const f = [execFileSync, readFileSync, writeSync, spawn, readFile, lint]',
+    'import { execFileSync } from "node:child_process"\nimport { readFileSync, writeSync } from "node:fs"\nimport { spawn } from "node:child_process"\nimport { readFile } from "node:fs/promises"\nimport { lint } from "@prddd/core"\nexport const f = [execFileSync, readFileSync, writeSync, spawn, readFile, lint]',
     [
       "readFileSync from node:fs",
       "spawn from node:child_process",
       "node:fs/promises",
-      "@cairn/core",
+      "@prddd/core",
     ],
   ],
   [
     "core: orchestrator entry",
     "packages/core/src/boundary-js.ts",
-    'import { appendEvent } from "@cairn/contract/js"\nimport { cairnDir } from "../../contract/src/js.ts"\nexport const f = [appendEvent, cairnDir]',
-    ["@cairn/contract/js", "../../contract/src/js.ts"],
+    'import { appendEvent } from "@prddd/contract/js"\nimport { cairnDir } from "../../contract/src/js.ts"\nexport const f = [appendEvent, cairnDir]',
+    ["@prddd/contract/js", "../../contract/src/js.ts"],
   ],
   [
     "contract: orchestrator entry",

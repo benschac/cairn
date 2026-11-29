@@ -1,4 +1,4 @@
-import { DocumentView, RevisionBody, RevisionKind } from "@cairn/contract/hosted";
+import { DocumentView, RevisionBody, RevisionKind } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Option, Schema } from "effect";
 

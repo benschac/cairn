@@ -1,4 +1,4 @@
-import { DocumentView, Revision, RoomMessage } from "@cairn/contract/hosted";
+import { DocumentView, Revision, RoomMessage } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Array, Duration, Number, Schema } from "effect";
 
