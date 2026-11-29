@@ -14,6 +14,7 @@ import { invitationScreenView, inviteSignInNoteView } from "./invitationView.ts"
 import { membersScreenView } from "./membersView.ts";
 import { editorScreenView } from "./editorView.ts";
 import { historyScreenView, revisionScreenView } from "./historyView.ts";
+import { noAccessView } from "./liveView.ts";
 import { signInView } from "./signInView.ts";
 import { topbarView } from "./topbarView.ts";
 
@@ -102,7 +103,10 @@ const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
       Option.match(hosted.maybeRoute, {
         onNone: () =>
           placeholderView(h, "not-found", "Not found", "There is nothing at this address."),
-        onSome: (route) => routeView(h, model, me, hosted, route),
+        onSome: (route) =>
+          Option.getOrElse(noAccessView(h, hosted, route), () =>
+            routeView(h, model, me, hosted, route),
+          ),
       }),
     // Public discovery is the one screen a person can open without signing in.
     SignedOut: (account) =>

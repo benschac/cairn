@@ -21,6 +21,7 @@ import { billingEntered, billingUpdated } from "./billingUpdate.ts";
 import { documentsUpdated, entered } from "./documents.ts";
 import { askedBeforeLeaving, editorEntered, editorUpdated } from "./editor.ts";
 import { historyEntered, historyUpdated } from "./history.ts";
+import { liveEntered, liveUpdated } from "./live.ts";
 import { HostedMessage } from "./message.ts";
 import {
   Account,
@@ -220,6 +221,7 @@ const opened = (
         documents: () => loading.documents,
         editor: () => editing.editor,
         history: () => browsing.history,
+        live: (live) => liveEntered(live, route),
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
         settings: () => settling.settings,
@@ -356,6 +358,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
       historyUpdated(model, hosted, message, (next, nextHosted, route) =>
         opened(next, nextHosted, Option.some(route), "push"),
       ),
+    Live: ({ message }) => liveUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating

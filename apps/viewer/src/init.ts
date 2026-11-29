@@ -4,6 +4,7 @@ import { Clipboard } from "./clipboard.ts";
 import { NO_DOCUMENTS } from "./hosted/directory.ts";
 import { NO_EDITOR } from "./hosted/editorModel.ts";
 import { NO_HISTORY } from "./hosted/historyModel.ts";
+import { NO_LIVE } from "./hosted/liveModel.ts";
 import { Account, type HostedModel } from "./hosted/model.ts";
 import { NO_DOC_LINKS } from "./hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
@@ -28,6 +29,7 @@ const hostedAt = (url?: Url): HostedModel => ({
   documents: NO_DOCUMENTS,
   editor: NO_EDITOR,
   history: NO_HISTORY,
+  live: NO_LIVE,
   maybeCallbackError: Option.flatMap(Option.fromUndefinedOr(url), callbackErrorOf),
   maybeLast: Option.none(),
   maybeRoute: Option.match(Option.fromUndefinedOr(url), {

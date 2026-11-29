@@ -26,6 +26,7 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/h
 import { Backlink, ResolvedLink } from "./docLinks.ts";
 import { CheckoutBody, PAID_PLAN, RedirectReply } from "./billing.ts";
 import { SaveFailure } from "./editorModel.ts";
+import { RoomState } from "./liveModel.ts";
 import { Identity, Provider, type Way } from "./model.ts";
 import {
   AgentsReply,
@@ -707,3 +708,12 @@ export const restoreRevision = Effect.fn("restoreRevision")(function* (
         Effect.mapError(refused),
       );
 });
+
+// THE ROOM
+
+/**
+ * `GET /api/documents/:id/state`: what the document's room holds, which a client fetches each
+ * time its socket opens (`spec.hosted-launch.room`). Only the fields the screens read are decoded.
+ */
+export const fetchRoomState = (document: string) =>
+  answeredAs(RoomState)(HttpClientRequest.get(`/api/documents/${document}/state`));

@@ -240,7 +240,7 @@ export const historyEntered = (
 const listedOf = (body: RevisionBody): Revision => pipe(body, Struct.omit(["markdown"]));
 
 /** The revisions newest first, one of each ID, from the ones listed and the ones just asked for. */
-const mergedRevisions = (
+export const mergedRevisions = (
   listed: ReadonlyArray<Revision>,
   asked: ReadonlyArray<Revision>,
 ): ReadonlyArray<Revision> =>

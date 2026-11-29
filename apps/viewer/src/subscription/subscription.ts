@@ -1,5 +1,6 @@
 import { Subscription } from "@effect/ui";
 
+import { liveSubscription } from "../hosted/live.ts";
 import { unsavedSubscription } from "../hosted/unsaved.ts";
 import type { Message } from "../message.ts";
 import type { Model } from "../model.ts";
@@ -26,4 +27,5 @@ export const subscriptions = ({
   selectionSubscription,
   traceSubscription,
   unsavedSubscription(model),
+  liveSubscription(model),
 ];

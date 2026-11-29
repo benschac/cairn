@@ -9,6 +9,7 @@ import { editorMessage } from "../editor.ts";
 import { Editor, EditorMessage, isUnsaved, type Stale } from "../editorModel.ts";
 import type { HostedModel } from "../model.ts";
 import { HostedRoute, pathOfRoute } from "../route.ts";
+import { savedByView } from "./liveView.ts";
 
 const TEXT_FIELD_ID = "editor-text";
 const THEIRS_FIELD_ID = "editor-theirs";
@@ -183,6 +184,7 @@ export const editorScreenView = (h: Html.H<Message>, hosted: HostedModel) =>
     .class("hosted-screen")
     .attr("data-screen", "edit")
     .children(
+      savedByView(h, hosted),
       Editor.match(hosted.editor, {
         Closed: () => null,
         Failed: ({ document, error }) => [
