@@ -158,6 +158,7 @@ export default defineConfig({
     "core/no-native-collection": "error",
     "core/no-native-loop": "error",
     "core/no-native-sort": "error",
+    "core/no-nested-effect-callbacks": "error",
     "core/no-set-dedupe": "error",
     "core/no-switch": "error",
     "core/no-typeof-check": "error",

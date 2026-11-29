@@ -17,6 +17,121 @@ const effect = "import { Array, Effect, Order } from 'effect'\n";
 // compares the whole set, so a case also proves the other rules stay quiet.
 const lintCases = [
   [
+    "Effect.flatMap result captured by a nested map",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(2), second => first + second))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "piped aliased Effect.andThen with a destructured result",
+    `import { Effect as E } from 'effect'
+     export const f = E.succeed({ value: 1 }).pipe(E.andThen(({ value: first }) =>
+       first > 0 ? E.succeed(2).pipe(E.tap(second => E.log(first + second))) : E.void))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "namespace Effect.tap returns a nested flatMap",
+    `import * as E from 'effect/Effect'
+     export const f = E.tap(E.succeed(1), first => {
+       return E.flatMap(E.succeed(2), second => E.succeed(first + second))
+     })`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "aliased Effect functions imported from their module",
+    `import { succeed, flatMap as chain, andThen as next } from 'effect/Effect'
+     export const f = chain(succeed(1), first => next(succeed(2), second => succeed(first + second)))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "three successive callbacks retain the earliest result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.andThen(Effect.void, () =>
+        Effect.map(Effect.succeed(3), third => first + third)))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "nested map still runs when mapError follows it",
+    `import { Effect, pipe } from 'effect'
+     declare const read: Effect.Effect<number, string>
+     export const f = Effect.flatMap(read, first =>
+       pipe(read, Effect.map(second => first + second), Effect.mapError(message => ({ message }))))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "a piped registration retains the inner Effect",
+    `${effect}declare function register(handler: Effect.Effect<number>): Effect.Effect<void>
+      export const f = Effect.flatMap(Effect.succeed(1), first =>
+        Effect.map(Effect.succeed(2), second => first + second).pipe(register))`,
+    null,
+  ],
+  [
+    "pipe wraps the inner Effect as a value",
+    `import { Effect, pipe } from 'effect'
+     export const f = Effect.flatMap(Effect.succeed(1), first =>
+       pipe(Effect.map(Effect.succeed(2), second => first + second), Effect.succeed))`,
+    null,
+  ],
+  [
+    "type query mentions the outer binding without capturing its value",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(2), second => second as typeof first))`,
+    null,
+  ],
+  [
+    "flat sequential Effect pipeline",
+    `${effect}export const f = Effect.succeed(1).pipe(
+      Effect.flatMap(first => Effect.succeed(first + 2)),
+      Effect.map(second => second * 3))`,
+    null,
+  ],
+  [
+    "outer result used only to build the input to the inner map",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(first), second => second + 1))`,
+    null,
+  ],
+  [
+    "inner parameter shadows the outer result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(2), first => first + 1))`,
+    null,
+  ],
+  [
+    "a local Effect parameter shadows the imported module",
+    `${effect}export const f = (Effect: Pick<typeof import('effect/Effect'), 'flatMap' | 'map' | 'succeed'>) =>
+      Effect.flatMap(Effect.succeed(1), first => Effect.map(Effect.succeed(2), second => first + second))`,
+    null,
+  ],
+  [
+    "failure and finalizer callbacks capture the outer result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.fail('missing').pipe(
+        Effect.catch(() => Effect.map(Effect.succeed(2), second => first + second)),
+        Effect.onExit(() => Effect.tap(Effect.succeed(3), third => Effect.log(first + third)))))`,
+    null,
+  ],
+  [
+    "recovery and finalization use their own callback arguments",
+    `${effect}export const f = Effect.fail('missing').pipe(
+      Effect.catch(error => Effect.map(Effect.succeed('reason'), label => ({ label, error }))),
+      Effect.onExit(exit => Effect.tap(Effect.succeed('finished'), label => Effect.log(label, exit))))`,
+    null,
+  ],
+  [
+    "route registration retains an Effect for a later request",
+    `${effect}declare function register(handler: Effect.Effect<number>): Effect.Effect<void>
+      export const f = Effect.flatMap(Effect.succeed(1), first =>
+        register(Effect.map(Effect.succeed(2), second => first + second)))`,
+    null,
+  ],
+  [
+    "map returns an Effect as a value",
+    `${effect}export const f = Effect.map(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(2), second => first + second))`,
+    null,
+  ],
+  [
     "native sort with comparator",
     `${effect}export const f = (xs: number[]) => [...xs].sort((a, b) => a - b)`,
     ["no-array-spread", "no-native-sort"],
