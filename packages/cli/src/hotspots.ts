@@ -29,13 +29,20 @@ const sourceOf = Effect.fn("hotspotSourceOf")(function* (root: string, file: str
   const path = yield* Path.Path;
   const realRoot = yield* fs.realPath(root);
   const parts = String.split(path.sep === "/" ? "/" : /[\\/]/u)(file);
-  if (path.isAbsolute(file) || Array.contains(parts, "..")) {
+  const normalized = path.normalize(file);
+  if (
+    path.isAbsolute(file) ||
+    normalized === ".." ||
+    String.startsWith(`..${path.sep}`)(normalized)
+  ) {
     return yield* Effect.fail("cannot be read safely: path leaves the checkout");
   }
   let real = realRoot;
   // loop: resolve ancestors in order and stop at the first missing or unsafe component.
   for (const part of parts) {
     const next = path.join(real, part);
+    if (part === ".." && real === realRoot)
+      return yield* Effect.fail("cannot be read safely: path leaves the checkout");
     const found = yield* fs.lstat(next).pipe(
       Effect.asSome,
       Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
@@ -57,18 +64,22 @@ const sourceOf = Effect.fn("hotspotSourceOf")(function* (root: string, file: str
   if (!SOURCE.test(file)) return yield* Effect.fail("not JavaScript or TypeScript");
   if (ByteSize.isGreaterThan(info.size, LARGEST)) return yield* Effect.fail("larger than 1 MiB");
   // O_NONBLOCK avoids waiting on a FIFO swapped in after stat. Read only through this handle.
-  const flags = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
+  // Darwin exposes O_NOFOLLOW_ANY in sys/fcntl.h but Node omits it from fs.constants.
+  const noSymlinks = process.platform === "darwin" ? 0x20000000 : constants.O_NOFOLLOW;
+  const flags = constants.O_RDONLY | constants.O_NONBLOCK | noSymlinks;
   return yield* Effect.acquireUseRelease(
     Effect.tryPromise(() => open(real, flags)),
     (handle) =>
       Effect.gen(function* () {
         const opened = yield* Effect.tryPromise(() => handle.stat({ bigint: true }));
-        const resolved = yield* fs.realPath(real);
+        const resolved = yield* fs.realPath(
+          process.platform === "linux" ? `/proc/self/fd/${handle.fd}` : real,
+        );
         if (
           resolved !== real ||
           !opened.isFile() ||
-          opened.dev !== info.dev ||
-          !Option.contains(info.ino, opened.ino)
+          BigInt.asUintN(64, opened.dev) !== info.dev ||
+          !Option.contains(info.ino, BigInt.asUintN(64, opened.ino))
         ) {
           return yield* Effect.fail("cannot be read safely: file changed during read");
         }
@@ -122,14 +133,18 @@ export const hotspotLinesOf = Effect.fn("hotspotLinesOf")(function* (
   );
   return yield* Effect.forEach(hotspots, (hotspot) =>
     sourceOf(root, hotspot.path).pipe(
-      Effect.map((source) =>
-        Option.match(Option.fromUndefinedOr(shapeOf(hotspot.path, source)), {
-          onNone: () => "does not parse",
-          onSome: (declarations) =>
-            separableOf(
-              declarations,
-              Array.getSomes(Array.map(hotspot.tasks, (id) => HashMap.get(byId, id))),
-            ),
+      Effect.flatMap((source) =>
+        Effect.try({
+          try: () =>
+            Option.match(Option.fromUndefinedOr(shapeOf(hotspot.path, source)), {
+              onNone: () => "does not parse",
+              onSome: (declarations) =>
+                separableOf(
+                  declarations,
+                  Array.getSomes(Array.map(hotspot.tasks, (id) => HashMap.get(byId, id))),
+                ),
+            }),
+          catch: () => "could not analyze declarations",
         }),
       ),
       Effect.catch((error) =>

@@ -13,14 +13,18 @@ interface HotspotTask {
 }
 
 const FUNNEL = 0.75;
-const PATH = /(?:[\w.$@~-]+[\\/])+[\w.$@~-]*|[\w$-]+\.(?:[cm]?[jt]sx?|json|md|css|html)\b/giu;
-const IDENTIFIER = /[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/gu;
+// Consume complete path-like tokens before testing their shape, so a long identifier is scanned once.
+const TOKEN = /[$\u200c\u200d\p{ID_Continue}.@~[\]\\/-]+\(?/gu;
+const EXTENSION = /\.(?:[cm]?[jt]sx?|json|md|css|html)$/iu;
+const IDENTIFIER =
+  /(?<![$\u200c\u200d\p{ID_Continue}])[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/gu;
 
 const wordsIn = (node: Nodes): ReadonlyArray<string> =>
   node.type === "inlineCode"
-    ? Array.map(
-        Array.fromIterable(String.matchAll(IDENTIFIER)(String.replace(PATH, " ")(node.value))),
-        ([word]) => word,
+    ? Array.flatMap(Array.fromIterable(String.matchAll(TOKEN)(node.value)), ([token]) =>
+        /[\\/]/u.test(token) || EXTENSION.test(token)
+          ? []
+          : Array.map(Array.fromIterable(String.matchAll(IDENTIFIER)(token)), ([word]) => word),
       )
     : Predicate.hasProperty(node, "children")
       ? Array.flatMap(node.children, wordsIn)
@@ -54,9 +58,15 @@ export const separableOf = (
     }
     return HashSet.remove(seen, start);
   };
-  // Check one root at a time so a large chain never materializes an all-pairs closure.
-  const funnel = Array.findFirst(names, (name) => {
+  // A descendant reaches at most what its ancestor reaches. Start at roots so a chain
+  // needs one walk, then visit any components entered through cycles.
+  const referenced = HashSet.fromIterable(Array.flatMap(declarations, ({ uses }) => uses));
+  const roots = Array.filter(names, (name) => !HashSet.has(referenced, name));
+  let checked = HashSet.empty<string>();
+  const funnel = Array.findFirst(Array.appendAll(roots, names), (name) => {
+    if (HashSet.has(checked, name)) return Option.none();
     const reached = reaches(name);
+    checked = HashSet.add(HashSet.union(checked, reached), name);
     const count = HashSet.size(reached);
     if (count < FUNNEL * (Array.length(names) - 1)) return Option.none();
     const examples = Array.join(Array.take(reached, 3), ", ");

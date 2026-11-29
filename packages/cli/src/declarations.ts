@@ -78,7 +78,58 @@ const referenceAt = (node: Node, key: string) =>
   !(key === "key" && !("computed" in node && node.computed)) &&
   !(key === "property" && node.type === "MemberExpression" && !node.computed) &&
   !(key === "right" && node.type === "TSQualifiedName") &&
+  node.type !== "MetaProperty" &&
+  !(key === "parameters" && node.type === "TSIndexSignature") &&
+  !(key === "exported" && node.type === "ExportSpecifier") &&
   !(key === "name" && node.type === "TSTypeParameter");
+
+const fieldsOf = (node: Node): ReadonlyArray<string> =>
+  Option.getOrElse(Option.fromUndefinedOr(visitorKeys[node.type]), () => []);
+
+const declarationOf = (statement: Statement) =>
+  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+    ? statement.declaration
+    : statement;
+
+const bindingsOf = (statements: ReadonlyArray<Statement>, type: boolean) =>
+  Array.flatMap(statements, (s) => {
+    const statement = declarationOf(s);
+    if (Predicate.isNull(statement)) return [];
+    const typeOnly =
+      statement.type === "TSTypeAliasDeclaration" || statement.type === "TSInterfaceDeclaration";
+    const both =
+      statement.type === "ClassDeclaration" ||
+      statement.type === "TSModuleDeclaration" ||
+      statement.type === "TSEnumDeclaration";
+    return both || typeOnly === type ? declaredBy(statement) : [];
+  });
+
+const functionScope = (node: Node) => "params" in node && "body" in node;
+
+/** Collect bindings hoisted across a subtree without crossing the next scope that owns them. */
+const subtreeNames = (root: Node, kind: "var" | "infer"): ReadonlyArray<string> => {
+  const pending = [root];
+  const found: string[] = [];
+  // loop: walk nested syntax without consuming the JavaScript call stack.
+  while (Array.isArrayNonEmpty(pending)) {
+    const node = Array.lastNonEmpty(pending);
+    pending.pop();
+    if (
+      (kind === "var" && (functionScope(node) || node.type === "StaticBlock")) ||
+      (kind === "infer" && node.type === "TSConditionalType")
+    )
+      continue;
+    if (kind === "var" && node.type === "VariableDeclaration" && node.kind === "var")
+      found.push(...declaredBy(node));
+    if (kind === "infer" && node.type === "TSInferType") found.push(node.typeParameter.name.name);
+    Array.forEach(fieldsOf(node), (key) =>
+      Array.forEach(childrenAt(node, key), (child) => {
+        pending.push(child);
+      }),
+    );
+  }
+  return found;
+};
 
 const localNames = (node: Node, type: boolean): ReadonlyArray<string> => {
   const params =
@@ -91,85 +142,122 @@ const localNames = (node: Node, type: boolean): ReadonlyArray<string> => {
     "typeParameters" in node && node.typeParameters?.type === "TSTypeParameterDeclaration"
       ? Array.map(node.typeParameters.params, (p) => p.name.name)
       : [];
-  const block = node.type === "BlockStatement" || node.type === "TSModuleBlock" ? node.body : [];
-  const declarations = Array.flatMap(block, (s) => {
-    const statement = s.type === "ExportNamedDeclaration" ? s.declaration : s;
-    if (Predicate.isNull(statement) || statement.type === "ExpressionStatement") return [];
-    const typeOnly =
-      statement.type === "TSTypeAliasDeclaration" || statement.type === "TSInterfaceDeclaration";
-    const both =
-      statement.type === "ClassDeclaration" ||
-      statement.type === "TSModuleDeclaration" ||
-      statement.type === "TSEnumDeclaration";
-    return both || typeOnly === type ? declaredBy(statement) : [];
-  });
-  if (type)
+  const block =
+    node.type === "BlockStatement" || node.type === "TSModuleBlock" || node.type === "StaticBlock"
+      ? node.body
+      : node.type === "SwitchStatement"
+        ? Array.flatMap(node.cases, (c) => c.consequent)
+        : [];
+  const declarations = bindingsOf(block, type);
+  if (type) {
+    if (node.type === "ClassExpression" && Predicate.isNotNull(node.id))
+      return Array.prepend(generics, node.id.name);
     return Array.appendAll(declarations, node.type === "TSMappedType" ? [node.key.name] : generics);
-  const locals =
-    node.type === "BlockStatement" || node.type === "TSModuleBlock"
-      ? declarations
-      : node.type === "CatchClause" && Predicate.isNotNull(node.param)
-        ? boundBy(node.param)
-        : node.type === "ForStatement" && node.init?.type === "VariableDeclaration"
-          ? declaredBy(node.init)
-          : (node.type === "ForInStatement" || node.type === "ForOfStatement") &&
-              node.left.type === "VariableDeclaration"
-            ? declaredBy(node.left)
-            : (node.type === "FunctionExpression" || node.type === "ClassExpression") &&
-                Predicate.isNotNull(node.id)
-              ? [node.id.name]
-              : [];
+  }
+  if (node.type === "TSEnumBody")
+    return Array.flatMap(node.members, ({ id }) =>
+      id.type === "Identifier" ? [id.name] : id.type === "Literal" ? [id.value] : [],
+    );
+  const locals = Array.isReadonlyArrayNonEmpty(block)
+    ? declarations
+    : node.type === "CatchClause" && Predicate.isNotNull(node.param)
+      ? boundBy(node.param)
+      : node.type === "ForStatement" && node.init?.type === "VariableDeclaration"
+        ? declaredBy(node.init)
+        : (node.type === "ForInStatement" || node.type === "ForOfStatement") &&
+            node.left.type === "VariableDeclaration"
+          ? declaredBy(node.left)
+          : (node.type === "FunctionExpression" || node.type === "ClassExpression") &&
+              Predicate.isNotNull(node.id)
+            ? [node.id.name]
+            : [];
   return Array.appendAll(params, locals);
 };
 
-const referencesOf = (
-  node: Node,
-  visible: HashSet.HashSet<string>,
-  visibleTypes: HashSet.HashSet<string>,
-  type = false,
-  reference = true,
-): ReadonlyArray<string> => {
-  const names = Array.reduce(localNames(node, false), visible, (remaining, local) =>
-    HashSet.remove(remaining, local),
-  );
-  const types = Array.reduce(localNames(node, true), visibleTypes, (remaining, local) =>
-    HashSet.remove(remaining, local),
-  );
-  const keys: ReadonlyArray<string> = Option.getOrElse(
-    Option.fromUndefinedOr(visitorKeys[node.type]),
-    () => [],
-  );
-  const children = Array.flatMap(keys, (key) =>
-    Array.flatMap(childrenAt(node, key), (child) =>
-      referencesOf(
-        child,
-        names,
-        types,
-        node.type === "TSTypeReference" ||
+interface Scope {
+  readonly values: HashSet.HashSet<string>;
+  readonly types: HashSet.HashSet<string>;
+}
+
+const without = (names: HashSet.HashSet<string>, bindings: ReadonlyArray<string>) =>
+  Array.reduce(bindings, names, (remaining, local) => HashSet.remove(remaining, local));
+
+interface Frame {
+  readonly node: Node;
+  readonly scope: Scope;
+  readonly decoratorScope: Scope;
+  readonly type: boolean;
+  readonly reference: boolean;
+}
+
+const childReference = ({ node, reference }: Frame, key: string, child: Node) =>
+  referenceAt(node, key) &&
+  (reference ||
+    !(
+      node.type === "ObjectPattern" ||
+      node.type === "ArrayPattern" ||
+      node.type === "TSQualifiedName" ||
+      (node.type === "Property" && key === "value") ||
+      (node.type === "AssignmentPattern" && key === "left") ||
+      (node.type === "RestElement" && key === "argument")
+    )) &&
+  (child.type !== "JSXIdentifier" ||
+    (node.type === "JSXMemberExpression" && key === "object") ||
+    ((node.type === "JSXOpeningElement" || node.type === "JSXClosingElement") &&
+      key === "name" &&
+      !/^[a-z]|-/u.test(child.name)));
+
+const referencesOf = (root: Node, initial: Scope): ReadonlyArray<string> => {
+  const pending: Frame[] = [
+    { node: root, scope: initial, decoratorScope: initial, type: false, reference: true },
+  ];
+  const found: string[] = [];
+  // loop: carry bindings down arbitrarily deep expressions without recursive calls.
+  while (Array.isArrayNonEmpty(pending)) {
+    const frame = Array.lastNonEmpty(pending);
+    pending.pop();
+    const { node, scope, type, reference } = frame;
+    if (
+      reference &&
+      (node.type === "Identifier" || node.type === "JSXIdentifier") &&
+      HashSet.has(type ? scope.types : scope.values, node.name)
+    )
+      found.push(node.name);
+    const inner = {
+      values: without(scope.values, localNames(node, false)),
+      types: without(scope.types, localNames(node, true)),
+    };
+    const children = Array.flatMap(fieldsOf(node), (key) => {
+      if (node.type === "TSImportType" && key === "qualifier") return [];
+      let nested: Scope = inner;
+      if (key === "discriminant" && node.type === "SwitchStatement") nested = scope;
+      if (key === "decorators") nested = frame.decoratorScope;
+      if (key === "body" && functionScope(node)) {
+        const vars = Array.flatMap(childrenAt(node, key), (body) => subtreeNames(body, "var"));
+        nested = { values: without(inner.values, vars), types: inner.types };
+      }
+      if (key === "trueType" && node.type === "TSConditionalType")
+        nested = {
+          values: inner.values,
+          types: without(inner.types, subtreeNames(node.extendsType, "infer")),
+        };
+      return Array.map(childrenAt(node, key), (child): Frame => ({
+        node: child,
+        scope: nested,
+        decoratorScope: functionScope(node) ? scope : frame.decoratorScope,
+        type:
+          node.type === "TSTypeReference" ||
           node.type === "TSInterfaceHeritage" ||
           node.type === "TSClassImplements" ||
           (node.type === "TSQualifiedName" && type),
-        referenceAt(node, key) &&
-          (reference ||
-            !(
-              node.type === "ObjectPattern" ||
-              node.type === "ArrayPattern" ||
-              (node.type === "Property" && key === "value") ||
-              (node.type === "AssignmentPattern" && key === "left") ||
-              (node.type === "RestElement" && key === "argument")
-            )) &&
-          (child.type !== "JSXIdentifier" ||
-            (node.type === "JSXMemberExpression" && key === "object") ||
-            ((node.type === "JSXOpeningElement" || node.type === "JSXClosingElement") &&
-              key === "name" &&
-              !/^[a-z]|-/u.test(child.name))),
-      ),
-    ),
-  );
-  const lexical = node.type === "Identifier" || node.type === "JSXIdentifier";
-  return reference && lexical && HashSet.has(type ? types : names, node.name)
-    ? Array.prepend(children, node.name)
-    : children;
+        reference: childReference(frame, key, child),
+      }));
+    });
+    Array.forEach(Array.reverse(children), (child) => {
+      pending.push(child);
+    });
+  }
+  return found;
 };
 
 /** Collect direct in-file references. Core computes reachability from these edges. */
@@ -178,7 +266,29 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
   if (Array.isReadonlyArrayNonEmpty(errors) && Array.isReadonlyArrayEmpty(program.body))
     return undefined;
   const names = Array.dedupe(Array.flatMap(program.body, topLevelOf));
-  const visible = HashSet.fromIterable(names);
+  const visible = {
+    values: HashSet.fromIterable(bindingsOf(program.body, false)),
+    types: HashSet.fromIterable(bindingsOf(program.body, true)),
+  };
+  const namespaceExports = Array.groupBy(
+    Array.flatMap(program.body, (s) => {
+      const declaration = declarationOf(s);
+      return declaration?.type === "TSModuleDeclaration" &&
+        declaration.id.type === "Identifier" &&
+        declaration.body?.type === "TSModuleBlock"
+        ? [
+            {
+              name: declaration.id.name,
+              statements: Array.filter(
+                declaration.body.body,
+                (member) => member.type === "ExportNamedDeclaration",
+              ),
+            },
+          ]
+        : [];
+    }),
+    (ns) => ns.name,
+  );
   const rows = Array.flatMap(program.body, (statement) => {
     const declaration =
       statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
@@ -188,7 +298,22 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
         : [{ node: statement, owned: topLevelOf(statement) }];
     return Array.flatMap(units, ({ node, owned }) => {
       if (Array.isReadonlyArrayEmpty(owned)) return [];
-      const references = Array.dedupe(referencesOf(node, visible, visible));
+      const shared =
+        declaration?.type === "TSModuleDeclaration" && declaration.id.type === "Identifier"
+          ? Array.flatMap(
+              Option.getOrElse(
+                Option.fromUndefinedOr(namespaceExports[declaration.id.name]),
+                () => [],
+              ),
+              (ns) => ns.statements,
+            )
+          : [];
+      const references = Array.dedupe(
+        referencesOf(node, {
+          values: without(visible.values, bindingsOf(shared, false)),
+          types: without(visible.types, bindingsOf(shared, true)),
+        }),
+      );
       return Array.map(owned, (name) => ({
         name,
         uses: Array.filter(references, (ref) => ref !== name),
