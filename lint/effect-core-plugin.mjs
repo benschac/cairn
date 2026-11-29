@@ -340,6 +340,140 @@ const noYieldInLoop = {
   },
 };
 
+const SUCCESS_CALLBACKS = new Set(["flatMap", "andThen", "map", "tap"]);
+const WORKFLOW_OPERATORS = new Set([...SUCCESS_CALLBACKS, "mapError"]);
+
+// Resolve imports through their references so aliases and locally shadowed names stay distinct.
+const effectImports = (source) => {
+  const imports = new WeakMap();
+  for (const declaration of source.ast.body) {
+    if (declaration.type !== "ImportDeclaration") continue;
+    const module = declaration.source.value;
+    if (!["effect", "effect/Effect", "effect/Function"].includes(module)) continue;
+    for (const specifier of declaration.specifiers) {
+      const path =
+        specifier.type === "ImportNamespaceSpecifier"
+          ? module
+          : module + "/" + specifier.imported?.name;
+      for (const variable of source.getDeclaredVariables(specifier)) {
+        for (const reference of variable.references) imports.set(reference.identifier, path);
+      }
+    }
+  }
+  return imports;
+};
+
+const importedPath = (node, imports) => {
+  const value = unwrap(node);
+  if (value.type === "Identifier") return imports.get(value);
+  if (value.type !== "MemberExpression" || value.computed) return undefined;
+  const receiver = importedPath(value.object, imports);
+  return receiver && receiver + "/" + value.property.name;
+};
+
+const effectOperation = (call, imports) => {
+  if (call?.type !== "CallExpression") return undefined;
+  const path = importedPath(call.callee, imports);
+  if (path === "effect/pipe" || path === "effect/Function/pipe") return "pipe";
+  return path?.startsWith("effect/Effect/") ? path.slice("effect/Effect/".length) : undefined;
+};
+
+const isPipeMember = (node) =>
+  node?.type === "MemberExpression" && !node.computed && node.property.name === "pipe";
+
+// Only known data-last operators after the candidate preserve the computation we followed.
+// A stage such as register or Effect.succeed can store that computation as a value.
+const preservesWorkflow = (call, child, imports) => {
+  if (isPipeMember(call.callee) || effectOperation(call, imports) === "pipe") {
+    const remaining = call.arguments.slice(call.arguments.indexOf(child) + 1);
+    return remaining.every(
+      (stage) =>
+        WORKFLOW_OPERATORS.has(effectOperation(stage, imports)) && stage.arguments.length === 1,
+    );
+  }
+  return (
+    call.arguments.length === 2 &&
+    call.arguments[0] === child &&
+    WORKFLOW_OPERATORS.has(effectOperation(call, imports))
+  );
+};
+
+// Follow the returned workflow. An argument to an arbitrary call (e.g. router.add) may
+// instead be a separately installed Effect with its own lifetime.
+const returningCallback = (node, imports) => {
+  for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
+    if (TRANSPARENT.has(parent.type)) continue;
+    if (parent.type === "ConditionalExpression" && parent.test !== child) continue;
+    if (isPipeMember(parent) && parent.object === child) continue;
+    if (parent.type === "CallExpression" && preservesWorkflow(parent, child, imports)) continue;
+    if (parent.type === "ReturnStatement") {
+      for (let owner = parent.parent; owner; owner = owner.parent) {
+        if (FUNCTIONS.has(owner.type)) return owner;
+      }
+    }
+    if (parent.type === "ArrowFunctionExpression" && parent.body === child) return parent;
+    break;
+  }
+  return undefined;
+};
+
+const readsParameterValue = (reference, scope) => {
+  if (
+    reference.from.variableScope !== scope ||
+    !reference.isRead() ||
+    reference.resolved?.defs[0]?.type !== "Parameter"
+  )
+    return false;
+  // Oxlint resolves the operand of a TypeScript type query as a value reference too.
+  for (let node = reference.identifier; node !== scope.block; node = node.parent) {
+    if (
+      node.type === "TSTypeQuery" ||
+      node.type === "TSTypeAliasDeclaration" ||
+      node.type === "TSTypeAnnotation" ||
+      node.type === "TSInterfaceDeclaration" ||
+      node.type === "TSTypeParameterInstantiation"
+    )
+      return false;
+  }
+  return true;
+};
+
+const noNestedEffectCallbacks = {
+  meta: { type: "suggestion", schema: [] },
+  create(context) {
+    if (!importsEffect(context)) return {};
+    const imports = effectImports(context.sourceCode);
+    return {
+      CallExpression(node) {
+        const callback = unwrap(node.arguments.at(-1));
+        if (
+          !callback ||
+          !FUNCTIONS.has(callback.type) ||
+          !SUCCESS_CALLBACKS.has(effectOperation(node, imports))
+        )
+          return;
+        const scope = context.sourceCode.getScope(callback);
+        const captured = scope.through.filter((reference) => readsParameterValue(reference, scope));
+        if (!captured.length) return;
+        for (let call = node; call;) {
+          const outer = returningCallback(call, imports);
+          call = outer?.parent;
+          const op = effectOperation(call, imports);
+          if (!SUCCESS_CALLBACKS.has(op) || op === "map" || call.arguments.at(-1) !== outer) return;
+          if (captured.some((reference) => reference.resolved.defs[0].node === outer)) {
+            context.report({
+              node: node.callee,
+              message:
+                "This nested Effect success callback uses an earlier callback's result. Use Effect.gen with yield* or Effect.Do with Effect.bind to keep the steps in one scope.",
+            });
+            return;
+          }
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "core" },
   rules: {
@@ -348,6 +482,7 @@ export default {
     "no-native-collection": noNativeCollection,
     "no-native-loop": noNativeLoop,
     "no-native-sort": noNativeSort,
+    "no-nested-effect-callbacks": noNestedEffectCallbacks,
     "no-set-dedupe": noSetDedupe,
     "no-switch": noSwitch,
     "no-typeof-check": noTypeofCheck,
