@@ -1370,9 +1370,6 @@ flowchart BT
   subgraph s72["Stack 72 · planning"]
     direction BT
     t142["t142 · 142-order-high-scoring-pairs-at-plan-time<br/>Order high-scoring pairs at plan time<br/>wt-42"]
-    t280["t280 · 280-decide-in-core-whether-a-hotspot-file-can-be-split<br/>Decide in core whether a hotspot file can be split<br/>wt-42"]
-    t281["t281 · 281-read-what-each-top-level-declaration-of-a-hotspot-file-uses<br/>Read what each top-level declaration of a hotspot file uses<br/>wt-42"]
-    t282["t282 · 282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable<br/>Report hotspots in the plan from code and stop asking separable<br/>wt-42"]
   end
   subgraph s73["Stack 73 · judging"]
     direction BT
@@ -1705,6 +1702,12 @@ flowchart BT
     t264["t264 · 264-write-each-runs-calls-to-cairn-runs<br/>Write each run's calls to .cairn/runs<br/>wt-75"]
     t265["t265 · 265-record-waits-and-print-a-runs-breakdown<br/>Record waits and judge calls, and print a run's breakdown<br/>wt-75"]
     t266["t266 · 266-export-a-runs-spans-over-opentelemetry<br/>Export a run's spans over OpenTelemetry<br/>wt-75"]
+  end
+  subgraph s143["Stack 143 · planning"]
+    direction BT
+    t280["t280 · 280-decide-in-core-whether-a-hotspot-file-can-be-split<br/>Decide in core whether a hotspot file can be split<br/>wt-76"]
+    t281["t281 · 281-read-what-each-top-level-declaration-of-a-hotspot-file-uses<br/>Read what each top-level declaration of a hotspot file uses<br/>wt-76"]
+    t282["t282 · 282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable<br/>Report hotspots in the plan from code and stop asking separable<br/>wt-76"]
   end
   main --> t1
   main --> t2
@@ -2177,7 +2180,7 @@ flowchart BT
   t263 --> t264
   t264 --> t265
   t265 --> t266
-  t142 --> t280
+  main --> t280
   t280 --> t281
   t281 --> t282
   class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281 opus

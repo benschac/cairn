@@ -6930,9 +6930,9 @@
         "packages/core/test/separable.test.ts"
       ],
       "branch": "cairn-mvp/280-decide-in-core-whether-a-hotspot-file-can-be-split",
-      "parent": "t142",
-      "dependsOn": ["t142"],
-      "worktree": "wt-42",
+      "parent": null,
+      "dependsOn": [],
+      "worktree": "wt-76",
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
@@ -6953,7 +6953,7 @@
       "branch": "cairn-mvp/281-read-what-each-top-level-declaration-of-a-hotspot-file-uses",
       "parent": "t280",
       "dependsOn": ["t280"],
-      "worktree": "wt-42",
+      "worktree": "wt-76",
       "model": "opus",
       "reasoning": "high",
       "humanGate": {
@@ -6983,7 +6983,7 @@
       "branch": "cairn-mvp/282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable",
       "parent": "t281",
       "dependsOn": ["t281"],
-      "worktree": "wt-42",
+      "worktree": "wt-76",
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
