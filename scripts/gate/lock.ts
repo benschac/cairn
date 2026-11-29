@@ -5,7 +5,7 @@
 // A check killed before it could give the lock back leaves a holder whose process is gone; the next check
 // clears it.
 
-import { Clock, Effect, FileSystem, Option, Predicate, Ref, Schedule, Schema } from "effect";
+import { Clock, Effect, FileSystem, Option, Predicate, Schema } from "effect";
 
 /** The lock file in git's common directory, beside the record of checked commits. */
 export const LOCK_FILE = "cairn-check.lock";
@@ -103,42 +103,44 @@ const clearStale = Effect.fnUntraced(function* (file: string, seen: string, mine
   }).pipe(Effect.ensuring(release(guard, mine)));
 });
 
-/** Waits until this check holds the lock, clearing a stale holder and saying whose check it waits for. */
+type LockAttempt =
+  | { readonly kind: "acquired" }
+  | { readonly kind: "retry" }
+  | { readonly kind: "held"; readonly text: string; readonly holder: Holder };
+
+const attemptLock = Effect.fnUntraced(function* (file: string, mine: string) {
+  if (yield* tryTake(file, mine)) return { kind: "acquired" } as const;
+  const seen = yield* readLock(file);
+  if (Option.isNone(seen)) return { kind: "retry" } as const;
+
+  const holder = decodeHolder(seen.value);
+  if (Option.isSome(holder) && (yield* isRunning(holder.value.pid))) {
+    return { kind: "held", text: seen.value, holder: holder.value } as const;
+  }
+  if (yield* clearStale(file, seen.value, mine)) {
+    yield* Effect.logWarning(
+      `Cleared the check lock left by ${Option.match(holder, { onNone: () => "a file that names no check", onSome: (found) => `pid ${found.pid}, which is no longer running` })}.`,
+    );
+  }
+  return { kind: "retry" } as const;
+});
+
+/** Acquisition retries until it owns the lock. A live holder is announced once per change. */
 const take = Effect.fnUntraced(function* (file: string, mine: string) {
-  const reported = yield* Ref.make(Option.none<string>());
-  const attempt = Effect.gen(function* () {
-    if (yield* tryTake(file, mine)) return true;
-    const seen = yield* readLock(file);
-    // Given back between the two reads: try again.
-    if (Option.isNone(seen)) return false;
-    const holder = decodeHolder(seen.value);
-    const running = yield* Option.match(holder, {
-      // The gate always writes a holder, so a lock without one was not left by a check.
-      onNone: () => Effect.succeed(false),
-      onSome: (found) => isRunning(found.pid),
-    });
-    if (!running) {
-      const cleared = yield* clearStale(file, seen.value, mine);
-      if (!cleared) return false;
-      yield* Effect.logWarning(
-        `Cleared the check lock left by ${Option.match(holder, { onNone: () => "a file that names no check", onSome: (found) => `pid ${found.pid}, which is no longer running` })}.`,
-      );
-      return false;
+  let previous = Option.none<string>();
+  // loop: stop on acquisition and retain the last announced holder between polls.
+  while (true) {
+    const attempt: LockAttempt = yield* attemptLock(file, mine);
+    if (attempt.kind === "acquired") {
+      if (Option.isSome(previous))
+        yield* Effect.logInfo("The other check finished; this one starts now.");
+      return;
     }
-    const last = yield* Ref.get(reported);
-    if (!Option.contains(last, seen.value)) {
-      yield* Ref.set(reported, seen);
-      yield* Option.match(holder, {
-        onNone: () => Effect.void,
-        onSome: (found) => Effect.logInfo(waitingMessage(found)),
-      });
+    if (attempt.kind === "held" && !Option.contains(previous, attempt.text)) {
+      yield* Effect.logInfo(waitingMessage(attempt.holder));
+      previous = Option.some(attempt.text);
     }
-    return false;
-  });
-  yield* Effect.repeat(attempt, { schedule: Schedule.spaced(POLL), until: (taken) => taken });
-  const waited = yield* Ref.get(reported);
-  if (Option.isSome(waited)) {
-    yield* Effect.logInfo("The other check finished; this one starts now.");
+    yield* Effect.sleep(POLL);
   }
 });
 

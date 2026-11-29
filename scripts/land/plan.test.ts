@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Array, Option, Record, Result } from "effect";
+import { Array, Effect, Option, Record, Result, Schema } from "effect";
 
 import {
   blockers,
@@ -13,6 +13,8 @@ import {
   type PullRequest,
   REQUIRED_CHECK,
 } from "./plan.ts";
+
+import { publishStack, PushRefused } from "./publish.ts";
 
 const pull = (
   number: number,
@@ -241,4 +243,64 @@ await test("mergeBlocker refuses a pull request whose commits include a merge, n
     Option.getOrThrow(mergeBlocker(["aaa Merge a", "bbb Merge b"])),
     /has 2 merge commits \(aaa Merge a, \.\.\.\)/,
   );
+});
+
+const exercise = async (pulls: readonly PullRequest[], failures: readonly string[]) => {
+  const calls: string[] = [];
+  const perform = (name: string) =>
+    Effect.suspend(() => {
+      calls.push(name);
+      return Array.contains(failures, name) ? Effect.fail(name) : Effect.void;
+    });
+  const outcome = await Effect.runPromise(
+    Effect.result(
+      publishStack(pulls, {
+        retarget: (pr) => perform(`move ${pr.number}`),
+        restore: (pr) => perform(`restore ${pr.number}`),
+        push: perform("push"),
+        detail: (error) => error,
+      }),
+    ),
+  );
+  return { calls, outcome };
+};
+await test("publishing moves bases in order, restores only confirmed moves on failure, and pushes once", async () => {
+  const stack = [pull(2, "b", "a"), pull(3, "c", "b")];
+  assert.deepEqual((await exercise([], [])).calls, ["push"]);
+  const success = await exercise(stack, []);
+  assert.ok(Result.isSuccess(success.outcome));
+  assert.deepEqual(success.calls, ["move 2", "move 3", "push"]);
+  const partial = await exercise(stack, ["move 3"]);
+  assert.deepEqual(partial.calls, ["move 2", "move 3", "restore 2"]);
+  assert.ok(Result.isFailure(partial.outcome) && Schema.is(PushRefused)(partial.outcome.failure));
+  assert.equal(partial.outcome.failure.restored, 1);
+  assert.equal(partial.outcome.failure.detail, "move 3");
+  const refused = await exercise(stack, ["push"]);
+  assert.deepEqual(refused.calls, ["move 2", "move 3", "push", "restore 2", "restore 3"]);
+  assert.ok(Result.isFailure(refused.outcome) && Schema.is(PushRefused)(refused.outcome.failure));
+  assert.equal(refused.outcome.failure.restored, 2);
+});
+
+await test("rollback attempts every confirmed move and reports each base that still needs restoring", async () => {
+  const stack = [pull(2, "b", "a"), pull(3, "c", "b"), pull(4, "d", "c")];
+  const { calls, outcome } = await exercise(stack, ["push", "restore 2", "restore 4"]);
+  assert.deepEqual(calls, [
+    "move 2",
+    "move 3",
+    "move 4",
+    "push",
+    "restore 2",
+    "restore 3",
+    "restore 4",
+  ]);
+  assert.ok(Result.isFailure(outcome));
+  assert.equal(outcome.failure.restored, 1);
+  assert.equal(outcome.failure.detail, "push");
+  assert.deepEqual(outcome.failure.unresolved, [
+    { number: 2, base: "a", detail: "restore 2" },
+    { number: 4, base: "c", detail: "restore 4" },
+  ]);
+  assert.match(outcome.failure.message, /push/);
+  assert.match(outcome.failure.message, /#2 to a: restore 2/);
+  assert.match(outcome.failure.message, /#4 to c: restore 4/);
 });

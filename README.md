@@ -11,6 +11,8 @@ Cairn is the working name. The product will be released as **prdddd**, at
 
 ## Contributing
 
+[Reading Cairn’s state machines](docs/state-machines.md) traces the planning, viewer and repository workflows to their transition rules.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Contributors sign the
 [Contributor License Agreement](CLA.md) once, from their first pull request.
 Using Cairn does not require a CLA.

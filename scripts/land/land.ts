@@ -46,6 +46,7 @@ import {
   PULL_FIELDS,
   PullRequest,
 } from "./plan.ts";
+import { publishStack } from "./publish.ts";
 
 const TRUNK = "main";
 const REMOTE = "origin";
@@ -88,16 +89,6 @@ class StackBlocked extends Schema.TaggedError<StackBlocked>()("StackBlocked", {
   override readonly [Runtime.errorReported] = false;
   override get message() {
     return `${this.blocked} of ${this.total} pull requests are blocked; nothing was changed`;
-  }
-}
-
-class PushRefused extends Schema.TaggedError<PushRefused>()("PushRefused", {
-  restored: Schema.Int,
-  detail: Schema.String,
-}) {
-  override readonly [Runtime.errorReported] = false;
-  override get message() {
-    return `Nothing landed; restored ${this.restored} base branches. ${this.detail}`;
   }
 }
 
@@ -272,32 +263,16 @@ const land = Effect.fn("land")(function* ({
     );
   }
 
-  const setBase = (pull: PullRequest, base: string) =>
-    sh("gh", ["pr", "edit", `${pull.number}`, "--base", base]);
-  const retargeted = yield* Ref.make<PullRequest[]>([]);
-  // Puts back every base branch already moved to main, then reports why nothing landed.
-  const restore = (detail: string) =>
-    Effect.gen(function* () {
-      const done = yield* Ref.get(retargeted);
-      yield* Effect.forEach(done, (pull) => setBase(pull, pull.baseRefName), { discard: true });
-      return yield* new PushRefused({ restored: done.length, detail });
-    });
-  yield* Effect.forEach(
-    retarget,
-    (pull) =>
-      setBase(pull, TRUNK).pipe(
-        Effect.andThen(Ref.update(retargeted, (done) => Array.append(done, pull))),
-      ),
-    { discard: true },
-  ).pipe(
+  yield* publishStack(retarget, {
+    retarget: (pull) => sh("gh", ["pr", "edit", `${pull.number}`, "--base", TRUNK]),
+    restore: (pull) => sh("gh", ["pr", "edit", `${pull.number}`, "--base", pull.baseRefName]),
     // No force: git refuses unless this is a fast-forward of the remote main.
-    Effect.andThen(sh("git", ["push", REMOTE, `${tip}:refs/heads/${TRUNK}`])),
-    Effect.catchTags({
-      CommandFailed: (failed) =>
-        restore(String.isNonEmpty(failed.stderr) ? failed.stderr : failed.message),
-      PlatformError: (failed) => restore(failed.message),
-    }),
-  );
+    push: sh("git", ["push", REMOTE, `${tip}:refs/heads/${TRUNK}`]),
+    detail: (failed) =>
+      Schema.is(CommandFailed)(failed) && String.isNonEmpty(failed.stderr)
+        ? failed.stderr
+        : failed.message,
+  });
   yield* Effect.logInfo(
     `Pushed ${short(tip)} to ${TRUNK}; waiting for GitHub to mark ${stack.length} pull requests merged`,
   );

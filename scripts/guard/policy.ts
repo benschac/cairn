@@ -38,33 +38,30 @@ const SHORTEST_NO_VERIFY = "--no-veri".length;
 const segmentsOf = (command: string): string[][] => {
   const segments: string[][] = [[]];
   let word = "";
-  let started = false;
-  let quote = "";
+  // An empty quoted word is an argument too. Closing a quote returns to the same word.
+  let state: "betweenWords" | "word" | "singleQuoted" | "doubleQuoted" = "betweenWords";
   const endWord = () => {
-    if (started) {
-      segments.at(-1)?.push(word);
-    }
+    if (state !== "betweenWords") segments.at(-1)?.push(word);
     word = "";
-    started = false;
+    state = "betweenWords";
   };
+  // loop: an escape consumes the next character along with the backslash.
   for (let index = 0; index < command.length; index += 1) {
     const char = command.charAt(index);
-    if (quote !== "") {
-      if (char === quote) {
-        quote = "";
-      } else if (char === "\\" && quote === '"') {
-        index += 1;
-        word += command.charAt(index);
-      } else {
-        word += char;
-      }
-    } else if (char === "'" || char === '"') {
-      quote = char;
-      started = true;
+    if (state === "singleQuoted") {
+      if (char === "'") state = "word";
+      else word += char;
+    } else if (state === "doubleQuoted") {
+      if (char === '"') state = "word";
+      else if (char === "\\") word += command.charAt(++index);
+      else word += char;
+    } else if (char === "'") {
+      state = "singleQuoted";
+    } else if (char === '"') {
+      state = "doubleQuoted";
     } else if (char === "\\") {
-      index += 1;
-      word += command.charAt(index);
-      started = true;
+      word += command.charAt(++index);
+      state = "word";
     } else if (BREAKS.has(char)) {
       endWord();
       segments.push([]);
@@ -72,7 +69,7 @@ const segmentsOf = (command: string): string[][] => {
       endWord();
     } else {
       word += char;
-      started = true;
+      state = "word";
     }
   }
   endWord();
