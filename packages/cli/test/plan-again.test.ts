@@ -7,7 +7,9 @@ import {
   TaskDraft,
 } from "@prddd/contract";
 import type { IndexedSection, PrdSectionId, SpecIndex } from "@prddd/contract";
-import { bodyHashOf, lint, readHashOf, sectionsOf } from "@prddd/core";
+import { lint } from "@prddd/core/lint";
+import { bodyHashOf, readHashOf } from "@prddd/core/replan";
+import { sectionsOf } from "@prddd/core/sections";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

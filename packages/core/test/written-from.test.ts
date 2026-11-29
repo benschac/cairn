@@ -3,14 +3,10 @@ import type { BodyHash, IndexedSection, SpecIndex } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String } from "effect";
 
-import {
-  STACKS_CLOSE,
-  STACKS_OPEN,
-  bodyHashOf,
-  derivedOf,
-  readHashOf,
-  sectionsOf,
-} from "../src/index.ts";
+import { bodyHashOf, readHashOf } from "../src/replan.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { derivedOf } from "../src/spec-index.ts";
+import { STACKS_CLOSE, STACKS_OPEN } from "../src/stack-diagram.ts";
 
 const PRD = "# Product {#prd.product}\n";
 const decodeId = Schema.decodeSync(SpecSectionId);

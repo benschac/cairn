@@ -5,15 +5,17 @@ import type { Config, Judgment, Judgments, ManifestTask, SpecIndex } from "@prdd
 import {
   TaskJudgingInput,
   fileQuestions,
-  sectionsOf,
   separableInputOf,
   prdSectionQuestions,
   sectionQuestions,
   stackQuestions,
   taskQuestionsFor,
-  verdictOf,
-} from "@prddd/core";
-import type { Answer, Hotspot, JudgingInputs } from "@prddd/core";
+} from "@prddd/core/judging/questions";
+import { verdictOf } from "@prddd/core/judging/verdicts";
+import { sectionsOf } from "@prddd/core/sections";
+import type { Hotspot } from "@prddd/core/conflicts";
+import type { JudgingInputs } from "@prddd/core/judging/questions";
+import type { Answer } from "@prddd/core/judging/verdicts";
 import {
   Array,
   Context,

@@ -1,4 +1,6 @@
-import { itemsOf, sectionsOf, statementsOf } from "@prddd/core";
+import { itemsOf } from "@prddd/core/items";
+import { sectionsOf } from "@prddd/core/sections";
+import { statementsOf } from "@prddd/core/statements";
 import { MutableRef, Option } from "effect";
 
 export const readPrd = (markdown: string) => {

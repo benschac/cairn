@@ -3,8 +3,8 @@ import type { Section } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, pipe } from "effect";
 
-import { rollupOf } from "../src/index.ts";
-import type { RollupTask } from "../src/index.ts";
+import { rollupOf } from "../src/rollup.ts";
+import type { RollupTask } from "../src/rollup.ts";
 
 const prdId = Schema.decodeSync(PrdSectionId);
 const specId = Schema.decodeSync(SpecSectionId);

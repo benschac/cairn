@@ -1,5 +1,5 @@
 import type { Manifest, Sha } from "@prddd/contract";
-import { sectionIdsOf } from "@prddd/core";
+import { sectionIdsOf } from "@prddd/core/section-ids";
 import { Array, Console, Effect, Layer, Option, Record, Stdio, Struct, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 

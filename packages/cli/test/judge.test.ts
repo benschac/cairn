@@ -14,10 +14,9 @@ import {
   SectionJudgingInput,
   StackJudgingInput,
   TaskJudgingInput,
-  verdictOf,
-  yesNoOf,
-} from "@prddd/core";
-import type { JudgingInputs } from "@prddd/core";
+} from "@prddd/core/judging/questions";
+import { verdictOf, yesNoOf } from "@prddd/core/judging/verdicts";
+import type { JudgingInputs } from "@prddd/core/judging/questions";
 import { expect, it } from "@effect/vitest";
 import {
   Array,

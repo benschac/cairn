@@ -7,8 +7,9 @@ import type {
   SectionKeys,
   SpecSectionId,
 } from "@prddd/contract";
-import { drawsOf, mermaidBlocksOf, sectionsOf, withoutMermaidBlocks } from "@prddd/core";
-import type { Drafted } from "@prddd/core";
+import { drawsOf, mermaidBlocksOf, withoutMermaidBlocks } from "@prddd/core/diagrams";
+import { sectionsOf } from "@prddd/core/sections";
+import type { Drafted } from "@prddd/core/statements";
 import {
   Array,
   Console,

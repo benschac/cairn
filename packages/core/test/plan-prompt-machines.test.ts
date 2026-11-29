@@ -2,7 +2,8 @@ import { expect, it } from "@effect/vitest";
 import { Array, Schema } from "effect";
 import { initialTransition, transition } from "xstate";
 
-import { draftPromptMachine, manifestReviewMachine, refinementMachine } from "../src/index.ts";
+import { draftPromptMachine, manifestReviewMachine } from "../src/plan-prompt-machines.ts";
+import { refinementMachine } from "../src/refinement-machine.ts";
 
 it.prop(
   "a rewrite treats its next line literally and ignores later answers",

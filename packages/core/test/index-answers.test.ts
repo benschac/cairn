@@ -5,8 +5,12 @@ import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Record, Schema, String, Struct } from "effect";
 
-import { indexOf, lint, rollupOf, stacksOf, traceOf } from "../src/index.ts";
-import type { StatusOf } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import { indexOf } from "../src/relation-index.ts";
+import { rollupOf } from "../src/rollup.ts";
+import { stacksOf } from "../src/stacks.ts";
+import { traceOf } from "../src/trace.ts";
+import type { StatusOf } from "../src/relation-index.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

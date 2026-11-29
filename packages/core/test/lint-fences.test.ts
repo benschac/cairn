@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String } from "effect";
 
-import { assignSectionIds, lint } from "../src/index.ts";
-import type { Finding, LintFile } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import { assignSectionIds } from "../src/section-ids.ts";
+import type { Finding, LintFile } from "../src/lint.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

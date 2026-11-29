@@ -1,5 +1,5 @@
 import { Manifest } from "@prddd/contract";
-import { withStackDiagram } from "@prddd/core";
+import { withStackDiagram } from "@prddd/core/stack-diagram";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Option, Path, Record, Schema } from "effect";

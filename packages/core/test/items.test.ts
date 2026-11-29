@@ -2,7 +2,9 @@ import { SECTION_ID } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Schema, String, pipe } from "effect";
 
-import { assignItemIds, itemsOf, sectionIdsOf, sectionsOf } from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { assignItemIds, sectionIdsOf } from "../src/section-ids.ts";
+import { sectionsOf } from "../src/sections.ts";
 
 const Words = Schema.Literals([
   "Save the current filters",

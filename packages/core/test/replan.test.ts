@@ -13,21 +13,14 @@ import {
   pipe,
 } from "effect";
 
-import {
-  bodyHashOf,
-  cosmeticOf,
-  derivedOf,
-  itemsOf,
-  lint,
-  outOfDateOf,
-  replanDetailsOf,
-  replanOf,
-  sectionsOf,
-  staleFindings,
-  withImplements,
-  withItemMappings,
-} from "../src/index.ts";
-import type { Finding, Replan } from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { lint, staleFindings } from "../src/lint.ts";
+import { bodyHashOf, cosmeticOf, outOfDateOf, replanDetailsOf, replanOf } from "../src/replan.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { derivedOf } from "../src/spec-index.ts";
+import { withImplements, withItemMappings } from "../src/spec-merge.ts";
+import type { Finding } from "../src/lint.ts";
+import type { Replan } from "../src/replan.ts";
 
 /**
  * A plan as `prd plan` writes it, before anything changes: PRD section `i` is `prd.s<i>`, and

@@ -141,6 +141,7 @@ that.
   machines and the viewer use these types; do not redeclare them.
 - `packages/core`: the machines. A lifecycle is an XState machine built with
   `setupEffect`, whose context and events are schemas from the contract.
+  Import each core module by its subpath, for example `@prddd/core/sections`.
 - Ports inside, adapters outside: `packages/contract` and `packages/core` take
   plain values and do no IO. A job that needs disk, git, a socket or a model is
   a `Context.Service` declared in core and implemented in `packages/cli`, which

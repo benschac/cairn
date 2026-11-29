@@ -2,16 +2,13 @@ import { PrdSectionId, SpecIndex, SpecSectionId, TaskId } from "@prddd/contract"
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Order, Result, Schema, String } from "effect";
 
-import {
-  derivedOf,
-  itemsOf,
-  partOf,
-  refusalOf,
-  replanOf,
-  scopeOf,
-  sectionsOf,
-} from "../src/index.ts";
-import type { Part, Replan } from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { partOf, refusalOf } from "../src/part.ts";
+import { replanOf, scopeOf } from "../src/replan.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { derivedOf } from "../src/spec-index.ts";
+import type { Part } from "../src/part.ts";
+import type { Replan } from "../src/replan.ts";
 
 /**
  * A PRD as a run of headings and list items. Node `k` is `prd.n<k>` when it has an ID. An item

@@ -1,16 +1,12 @@
 import { IndexProse, SpecIndexJson, SpecSectionId } from "@prddd/contract";
 import type { IndexedSection, ManifestTask, SpecIndex, StatementId } from "@prddd/contract";
-import {
-  bodyHashOf,
-  derivedOf,
-  identifiedOf,
-  itemsOf,
-  readHashOf,
-  sectionsOf,
-  statementsOf,
-  taskStatementsOf,
-  withoutStackDiagram,
-} from "@prddd/core";
+import { itemsOf } from "@prddd/core/items";
+import { identifiedOf } from "@prddd/core/identified";
+import { bodyHashOf, readHashOf } from "@prddd/core/replan";
+import { sectionsOf } from "@prddd/core/sections";
+import { derivedOf } from "@prddd/core/spec-index";
+import { withoutStackDiagram } from "@prddd/core/stack-diagram";
+import { statementsOf, taskStatementsOf } from "@prddd/core/statements";
 import {
   Array,
   Console,

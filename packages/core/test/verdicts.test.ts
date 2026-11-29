@@ -3,7 +3,7 @@ import type { Verdict } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Order, Record, Result, Schema, String, pipe } from "effect";
 
-import { routeOf, verdictOf, yesNoOf } from "../src/index.ts";
+import { routeOf, verdictOf, yesNoOf } from "../src/judging/verdicts.ts";
 
 /** Thresholds as config decodes them: `pass` above `flag`, every number in [0, 1]. */
 const Judge = Config.fields.judge;

@@ -2,8 +2,8 @@ import { Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String } from "effect";
 
-import { lint } from "../src/index.ts";
-import type { Finding, LintRule } from "../src/index.ts";
+import { lint } from "../src/lint.ts";
+import type { Finding, LintRule } from "../src/lint.ts";
 
 /** `prd.cli` is on line 3, and item `k` of its list is on line `5 + k`. */
 const prdOf = (items: ReadonlyArray<string>) =>

@@ -17,7 +17,6 @@ import type { Decision } from "effect/ai";
 
 import {
   MAX_OTHERS,
-  sectionsOf,
   PrdSectionJudgingInput,
   SectionJudgingInput,
   StackJudgingInput,
@@ -36,7 +35,8 @@ import {
   taskQuestions,
   taskQuestionsFor,
   taskQuestionsWithoutModel,
-} from "../src/index.ts";
+} from "../src/judging/questions.ts";
+import { sectionsOf } from "../src/sections.ts";
 
 const PRD = Array.join(
   [

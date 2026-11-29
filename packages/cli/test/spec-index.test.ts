@@ -7,7 +7,9 @@ import {
   TaskId,
 } from "@prddd/contract";
 import type { IndexProse, SpecIndex } from "@prddd/contract";
-import { STACKS_CLOSE, STACKS_OPEN, bodyHashOf, sectionsOf } from "@prddd/core";
+import { bodyHashOf } from "@prddd/core/replan";
+import { sectionsOf } from "@prddd/core/sections";
+import { STACKS_CLOSE, STACKS_OPEN } from "@prddd/core/stack-diagram";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {

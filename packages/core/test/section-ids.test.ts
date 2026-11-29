@@ -2,7 +2,7 @@ import { SECTION_ID, SectionPrefix } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String } from "effect";
 
-import { assignSectionIds, sectionIdsOf } from "../src/index.ts";
+import { assignSectionIds, sectionIdsOf } from "../src/section-ids.ts";
 
 const Words = Schema.Literals([
   "Saved views",

@@ -3,17 +3,13 @@ import type { HumanGate } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Order, Record, Result, Schema, String, Struct } from "effect";
 
-import {
-  STACKS_CLOSE,
-  STACKS_OPEN,
-  TaskIdOrder,
-  gateOf,
-  lint,
-  sectionsOf,
-  stackOf,
-  withStackDiagram,
-} from "../src/index.ts";
-import type { Finding, LintRule } from "../src/index.ts";
+import { gateOf } from "../src/gates.ts";
+import { lint } from "../src/lint.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { stackOf } from "../src/stack.ts";
+import { STACKS_CLOSE, STACKS_OPEN, withStackDiagram } from "../src/stack-diagram.ts";
+import { TaskIdOrder } from "../src/task-order.ts";
+import type { Finding, LintRule } from "../src/lint.ts";
 
 const PRD = Array.join(
   [

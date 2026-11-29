@@ -2917,7 +2917,7 @@ Properties: raising a probability never turns `pass` into `flag`; lowering a lab
 
 ### Judge service {#spec.judging.judge-service}
 
-- Files: `packages/cli/src/judge.ts`, `packages/core/src/judging/questions.ts`, `packages/core/src/index.ts`, `packages/core/test/questions.test.ts`
+- Files: `packages/cli/src/judge.ts`, `packages/core/src/judging/questions.ts`, `packages/core/test/questions.test.ts`
 - Depends on: `spec.models`, `spec.judging.verdicts`
 
 `Judge.judge(inputs, previous)` returns `Judgments`. For each target it hashes the encoded input with SHA-256. A task's hash also covers `judge.models`, its names and descriptions sorted by name, because the descriptions are the `model` question's criteria: any change to the catalog, a description alone included, asks every task again. `inputHashesOf(inputs, judge)` gives every target's hash, so the server's stale check computes the same value. A previous judgment with the same hash and model is kept without a call, for the questions the target still asks. The rest go to `DecisionModel.decideSettled`, one request per target with all its questions, four requests at a time. A task's `model` question is left out of the request when `judge.models` names fewer than two models, since there is nothing to choose between; core's `taskQuestionsWithoutModel` is the task definition without it.
@@ -2963,7 +2963,7 @@ Tests use the scripted `Judge` and `Planner` layers: one `too_large` answer caus
 ### Asking during planning {#spec.judging.asking-during-planning}
 
 - Implements: `prd.judging-the-plan`
-- Files: `packages/cli/src/judge.ts`, `packages/core/src/judging/questions.ts`, `packages/core/src/judging/verdicts.ts`, `packages/core/src/index.ts`, `packages/cli/test/judge.test.ts`, `packages/core/test/questions.test.ts`
+- Files: `packages/cli/src/judge.ts`, `packages/core/src/judging/questions.ts`, `packages/core/src/judging/verdicts.ts`, `packages/cli/test/judge.test.ts`, `packages/core/test/questions.test.ts`
 - Depends on: `spec.judging.judge-service`, `spec.judging.verdicts`
 
 Planning asks the judge narrow questions where code then acts. `Judge.ask(definition, inputs)` asks one definition about many inputs and returns each input's `Decision.Outcomes`, in input order. It follows `Judge.judge`'s rules: `DecisionModel.decideSettled`, four requests at a time, rate-limit retries, and a `JudgeError` naming the input's label on any other failure. It writes no `judgments.json`: the caller acts on the answer and prints what it did. A caller with no judge (no key and no `judge.gatewayTokenEnv`) does not call it and plans as it would without one.
@@ -4457,7 +4457,7 @@ Tests:
 #### Shared derivations {#spec.cli.terminal-view.shared-derivations}
 
 - Implements: `prd.terminal.shared`
-- Files: `packages/core/src/status-tree.ts`, `packages/core/src/ran.ts`, `packages/core/src/index.ts`, `packages/cli/src/commands/status.ts`, `apps/viewer/src/reader.ts`, `packages/core/test/status-tree.test.ts`
+- Files: `packages/core/src/status-tree.ts`, `packages/core/src/ran.ts`, `packages/cli/src/commands/status.ts`, `apps/viewer/src/reader.ts`, `packages/core/test/status-tree.test.ts`
 - Depends on: `spec.status.cairn-status-and-cairn-approve`, `spec.planning.stack-diagram`, `spec.viewer.models`
 
 Counts, tree order and what ran must have one implementation, so three functions move into `core`:
@@ -7634,7 +7634,7 @@ Tests:
 ### Variant schemas {#spec.refactors.variant-schemas}
 
 - Implements: `prd.refactors.variant-schemas`
-- Files: `packages/contract/src/spec-index.ts`, `packages/contract/test/spec-index.test.ts`, `packages/contract/src/manifest.ts`, `packages/contract/src/task-draft.ts`, `packages/contract/test/task-draft.test.ts`, `packages/core/src/spec-index.ts`, `packages/core/src/lint.ts`, `packages/core/src/index.ts`, `packages/cli/src/planner.ts`, `packages/cli/src/spec-index.ts`, `packages/cli/src/trace-store.ts`, `packages/cli/test/trace-store.test.ts`, `.agent_sources/effect/variant-schemas.md`, `.agent_sources/effect/checklist.md`, `.agent_sources/README.md`
+- Files: `packages/contract/src/spec-index.ts`, `packages/contract/test/spec-index.test.ts`, `packages/contract/src/manifest.ts`, `packages/contract/src/task-draft.ts`, `packages/contract/test/task-draft.test.ts`, `packages/core/src/spec-index.ts`, `packages/core/src/lint.ts`, `packages/cli/src/planner.ts`, `packages/cli/src/spec-index.ts`, `packages/cli/src/trace-store.ts`, `packages/cli/test/trace-store.test.ts`, `.agent_sources/effect/variant-schemas.md`, `.agent_sources/effect/checklist.md`, `.agent_sources/README.md`
 
 The contract's `spec-index.ts` makes the toolkit for a `spec.json` entry with `VariantSchema.make({ variants: ["entry", "derived", "prose"], defaultVariant: "entry" })`. Each field is `derived`, `FieldOnly(["entry", "derived"])`, or `prose`, `FieldOnly(["entry", "prose"])`. `IndexedSection`, `DerivedSection` and `IndexProse` are extracted from the one declaration, and the contract exports all three: `IndexProse` was a pick in the planner and `DerivedSection` an `Omit` type in core. `specIndexOf` takes an existing entry's prose with `Struct.keys(IndexProse.fields)` instead of a list of names of its own, and lint's `index-drift` compares each derived field with `DerivedSection`'s schema of it.
 

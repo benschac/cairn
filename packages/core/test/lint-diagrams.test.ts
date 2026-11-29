@@ -4,15 +4,10 @@ import { Manifest } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Result, Schema, String, pipe } from "effect";
 
-import {
-  STACKS_CLOSE,
-  STACKS_OPEN,
-  lint,
-  mermaidBlocksOf,
-  withStackDiagram,
-  withoutMermaidBlocks,
-} from "../src/index.ts";
-import type { Finding, LintFile, LintRule } from "../src/index.ts";
+import { mermaidBlocksOf, withoutMermaidBlocks } from "../src/diagrams.ts";
+import { lint } from "../src/lint.ts";
+import { STACKS_CLOSE, STACKS_OPEN, withStackDiagram } from "../src/stack-diagram.ts";
+import type { Finding, LintFile, LintRule } from "../src/lint.ts";
 
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 

@@ -2,7 +2,7 @@ import { DIAGRAM_SOURCE_LIMIT } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema, String, pipe } from "effect";
 
-import { drawsOf } from "../src/index.ts";
+import { drawsOf } from "../src/diagrams.ts";
 
 const NodeId = Schema.Literals(["a", "b", "c", "d", "e"]);
 const Direction = Schema.Literals(["TD", "LR", "BT", "RL"]);

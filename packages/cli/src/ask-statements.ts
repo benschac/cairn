@@ -1,14 +1,11 @@
 import { PrdSectionId } from "@prddd/contract";
 import type { Config, Section, StatementId } from "@prddd/contract";
-import {
-  draftPromptMachine,
-  draftQuestions,
-  partQuestions,
-  settle,
-  withDrafts,
-  yesNoOf,
-} from "@prddd/core";
-import type { DraftInput, Drafted, PartInput } from "@prddd/core";
+import { draftQuestions, partQuestions } from "@prddd/core/judging/questions";
+import { yesNoOf } from "@prddd/core/judging/verdicts";
+import { draftPromptMachine } from "@prddd/core/plan-prompt-machines";
+import { settle, withDrafts } from "@prddd/core/statements";
+import type { DraftInput, PartInput } from "@prddd/core/judging/questions";
+import type { Drafted } from "@prddd/core/statements";
 import {
   Array,
   Console,

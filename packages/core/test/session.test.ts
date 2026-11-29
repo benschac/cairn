@@ -4,7 +4,7 @@ import { Session, SessionId, TaskId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Schema, String } from "effect";
 
-import { sessionOf, type StoredSession } from "../src/index.ts";
+import { sessionOf, type StoredSession } from "../src/session.ts";
 
 const stored: StoredSession = {
   id: Schema.decodeSync(SessionId)("s_abc123"),

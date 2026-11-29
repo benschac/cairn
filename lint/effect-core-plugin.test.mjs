@@ -620,8 +620,8 @@ const boundaryCases = [
   [
     "contract: core",
     "packages/contract/src/boundary-7.ts",
-    'import { lint } from "@prddd/core"\nimport { stack } from "../../core/src/stack.ts"\nimport { gates } from "../../../packages/core/src/gates.ts"\nexport const f = [lint, stack, gates]',
-    ["@prddd/core", "../../core/src/stack.ts", "../../../packages/core/src/gates.ts"],
+    'import { lint } from "@prddd/core/lint"\nimport { stack } from "../../core/src/stack.ts"\nimport { gates } from "../../../packages/core/src/gates.ts"\nexport const f = [lint, stack, gates]',
+    ["@prddd/core/lint", "../../core/src/stack.ts", "../../../packages/core/src/gates.ts"],
   ],
   [
     "contract: Node IO",
@@ -644,12 +644,12 @@ const boundaryCases = [
   [
     "contract JS entry: only the git lookup and synchronous event append",
     "packages/contract/src/js.ts",
-    'import { execFileSync } from "node:child_process"\nimport { readFileSync, writeSync } from "node:fs"\nimport { spawn } from "node:child_process"\nimport { readFile } from "node:fs/promises"\nimport { lint } from "@prddd/core"\nexport const f = [execFileSync, readFileSync, writeSync, spawn, readFile, lint]',
+    'import { execFileSync } from "node:child_process"\nimport { readFileSync, writeSync } from "node:fs"\nimport { spawn } from "node:child_process"\nimport { readFile } from "node:fs/promises"\nimport { lint } from "@prddd/core/lint"\nexport const f = [execFileSync, readFileSync, writeSync, spawn, readFile, lint]',
     [
       "readFileSync from node:fs",
       "spawn from node:child_process",
       "node:fs/promises",
-      "@prddd/core",
+      "@prddd/core/lint",
     ],
   ],
   [

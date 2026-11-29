@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
-import { rollupOf, traceOf } from "@prddd/core";
-import type { TraceInput } from "@prddd/core";
+import { rollupOf } from "@prddd/core/rollup";
+import { traceOf } from "@prddd/core/trace";
+import type { TraceInput } from "@prddd/core/trace";
 import { Effect, Option, Schema, Struct } from "effect";
 
 import { Git } from "./git.ts";

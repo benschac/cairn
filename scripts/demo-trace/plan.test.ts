@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 import { Event, Manifest, SessionId, TaskId, defaultConfig } from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
-import { GitCommit, derive } from "@prddd/core";
+import { GitCommit, derive } from "@prddd/core/derive";
 import { Array, DateTime, Option, Schema, String } from "effect";
 
 import { eventsOf, firstDifference, latest, parseShown, SHOW_FORMAT } from "./plan.ts";

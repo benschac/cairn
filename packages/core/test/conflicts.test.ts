@@ -13,24 +13,23 @@ import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Result, Schema, Struct } from "effect";
 
 import {
-  STACKS_CLOSE,
-  STACKS_OPEN,
   changesOf,
   conflictsOf,
-  gateOf,
   historyOf,
   hotspotsOf,
-  indexOf,
-  lint,
   orderingOf,
   orderingsOf,
   scoreOf,
-  sectionsOf,
-  stackOf,
   togetherOf,
-  withStackDiagram,
-} from "../src/index.ts";
-import type { History, IndexTask } from "../src/index.ts";
+} from "../src/conflicts.ts";
+import { gateOf } from "../src/gates.ts";
+import { lint } from "../src/lint.ts";
+import { indexOf } from "../src/relation-index.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { stackOf } from "../src/stack.ts";
+import { STACKS_CLOSE, STACKS_OPEN, withStackDiagram } from "../src/stack-diagram.ts";
+import type { History } from "../src/conflicts.ts";
+import type { IndexTask } from "../src/relation-index.ts";
 
 const config = defaultConfig.conflicts;
 

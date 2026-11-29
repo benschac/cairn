@@ -3,14 +3,10 @@ import type { StatementId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Record, Result, Schema, String, Struct, pipe } from "effect";
 
-import {
-  assignStatementIds,
-  itemsOf,
-  lint,
-  sectionsOf,
-  statementsOf,
-  taskStatementsOf,
-} from "../src/index.ts";
+import { itemsOf } from "../src/items.ts";
+import { lint } from "../src/lint.ts";
+import { sectionsOf } from "../src/sections.ts";
+import { assignStatementIds, statementsOf, taskStatementsOf } from "../src/statements.ts";
 
 const Words = Schema.Literals([
   "Saving the filters shows the name",

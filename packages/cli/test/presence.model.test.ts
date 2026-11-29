@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { ParticipantId, PrdSectionId, PresenceJson, ReadingJson } from "@prddd/contract";
 import type { Participant, ParticipantKind, Presence, RoomEvents } from "@prddd/contract";
-import { roomMachine } from "@prddd/core";
+import { roomMachine } from "@prddd/core/room-machine";
 import { NodeHttpServer, NodeSocket } from "@effect/platform-node";
 import { it } from "@effect/vitest";
 import { assertTestCoverage, propertyTest, replayTest } from "@xstate/test";

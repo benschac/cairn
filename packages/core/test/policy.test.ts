@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Match, Option, Order, Predicate, Record, Schema, Struct } from "effect";
 
-import { Action, Facts, decide, denialOf, type Level } from "../src/index.ts";
+import { Action, Facts, decide, denialOf, type Level } from "../src/policy.ts";
 
 // The policy's properties (spec.hosted-launch.policy) run over facts generated from the contract's
 // schemas. Generated IDs almost never meet, so a situation lines some of them up: the person's role in

@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { assignSectionIds } from "@prddd/core";
+import { assignSectionIds } from "@prddd/core/section-ids";
 
 import { ids, MissingSectionIds } from "../src/commands/ids.ts";
 import { MainCheckout } from "../src/main-checkout.ts";

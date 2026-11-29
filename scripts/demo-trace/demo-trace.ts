@@ -12,7 +12,9 @@
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Event, EventJson, Manifest, SpecIndexJson, Trace, defaultConfig } from "@prddd/contract";
-import { GitCommit, PRD_PATH, SPEC_PATH, rollupOf, traceOf } from "@prddd/core";
+import { GitCommit } from "@prddd/core/derive";
+import { rollupOf } from "@prddd/core/rollup";
+import { PRD_PATH, SPEC_PATH, traceOf } from "@prddd/core/trace";
 import {
   Array,
   Console,

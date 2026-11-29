@@ -1,6 +1,7 @@
 import type { Section, Trace, TraceSection } from "@prddd/contract";
 import { Slug } from "@prddd/contract";
-import { assignSectionIds, sectionsOf } from "@prddd/core";
+import { assignSectionIds } from "@prddd/core/section-ids";
+import { sectionsOf } from "@prddd/core/sections";
 import { Array, Option, Schema, String, pipe } from "effect";
 
 // A hosted PRD with no plan, as the reader reads it: a Trace with the PRD and nothing else. The
