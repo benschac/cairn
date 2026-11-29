@@ -384,30 +384,46 @@ it.effect(
     ),
 );
 
-it.effect("a fresh plan saves its section judgments before the index", () =>
+it.effect("an interrupted run that saved its index does not say the index was lost", () =>
   inRepository(
     Effect.gen(function* () {
-      const { read, root } = yield* setup({ "prd.md": PRD });
-      const found = yield* Ref.make<ReadonlyArray<Option.Option<string>>>([]);
-      yield* freshPlan(
-        root,
-        {
-          // An interrupted run says the index was lost whenever this checkpoint does not finish,
-          // which is true only while the index is its last write.
-          index: () =>
-            read("judgments.json").pipe(
-              Effect.flatMap((judgments) => Ref.update(found, Array.append(judgments))),
-              Effect.as(INDEXED),
-            ),
-          tasks: () => Effect.succeed(DRAFTS),
-        },
-        true,
-        scriptedTerminal([]),
-        scriptedJudge(),
+      // The judgments on disk do not decode, so the checkpoint fails after it has saved the index.
+      const { root, text } = yield* setup({ "judgments.json": "not json", "prd.md": PRD });
+      const indexing = yield* Deferred.make<void>();
+      const drafting = yield* Deferred.make<void>();
+      const cancelled = yield* Deferred.make<void>();
+      const run = yield* Effect.forkChild(
+        freshPlan(
+          root,
+          {
+            index: () =>
+              Deferred.succeed(indexing, undefined).pipe(
+                Effect.andThen(Deferred.await(cancelled)),
+                Effect.as(INDEXED),
+              ),
+            tasks: () =>
+              Deferred.succeed(drafting, undefined).pipe(
+                Effect.andThen(Effect.never),
+                Effect.ensuring(Deferred.succeed(cancelled, undefined)),
+              ),
+          },
+          true,
+          scriptedTerminal([]),
+          scriptedJudge(),
+        ),
       );
-      const judgments = yield* Ref.get(found);
-      expect(Array.isReadonlyArrayNonEmpty(judgments)).toBe(true);
-      expect(Array.every(judgments, Option.isSome)).toBe(true);
+      yield* Deferred.await(indexing);
+      yield* Deferred.await(drafting);
+      yield* Fiber.interrupt(run);
+      const contents = yield* text("spec.json");
+      const index = yield* Schema.decodeEffect(SpecIndexJson)(contents);
+      expect(Array.every(index.sections, ({ writtenFrom }) => writtenFrom.body !== null)).toBe(
+        true,
+      );
+      const judgments = yield* text("judgments.json");
+      expect(judgments).toBe("not json");
+      const errors = yield* TestConsole.errorLines;
+      expect(errors).not.toContain(INDEX_NOT_SAVED);
     }),
   ),
 );

@@ -64,6 +64,7 @@ import {
   Cause,
   Console,
   DateTime,
+  Deferred,
   Duration,
   Effect,
   Exit,
@@ -1319,25 +1320,29 @@ const specStep = Effect.fn("plan.specStep")(function* (
     // A respec replaces the manifest too, so the tasks of the one on disk are not the new spec's.
     const ids = specIdsOf(spec);
     const fresh = !options.spec && !options.respec && Option.isNone(manifest);
-    // The index is written last, so a checkpoint that did not finish is one whose `spec.json` was
-    // not saved, which is what an interrupted run reports (`INDEX_NOT_SAVED`).
-    const checkpoint = writeJudgments(inputs).pipe(
-      Effect.andThen(
-        writeIndex(
-          prd,
-          options.respec ? Option.none() : manifest,
-          {
-            changed: [],
-            previous: Option.none(),
-            written: ids,
-          },
-          fresh ? Option.some(spec) : Option.none(),
-        ),
-      ),
+    // The index is saved first: it holds the provenance, and a judgments write that fails must
+    // not lose it. `indexed` lets an interrupted run tell which of the two was not saved.
+    const indexed = yield* Deferred.make<void>();
+    const checkpoint = writeIndex(
+      prd,
+      options.respec ? Option.none() : manifest,
+      {
+        changed: [],
+        previous: Option.none(),
+        written: ids,
+      },
+      fresh ? Option.some(spec) : Option.none(),
+    ).pipe(
+      Effect.andThen(Deferred.succeed(indexed, undefined)),
+      Effect.andThen(writeJudgments(inputs)),
     );
     const sections = Array.length(shown);
     if (fresh) {
-      return { sections, wrote: true, fresh: { checkpoint, spec } };
+      return {
+        sections,
+        wrote: true,
+        fresh: { checkpoint, indexed: Deferred.isDone(indexed), spec },
+      };
     }
     yield* checkpoint;
     return { sections, wrote: true };
@@ -1993,11 +1998,12 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
 /**
  * Runs a fresh spec's checkpoint so an interrupt does not lose it (`spec.planning.cairn-plan`).
  * The checkpoint records which sections Cairn generated, and without it the next run takes them
- * for a person's. An interrupted run waits for it for `INDEX_GRACE`, then cancels it and says the
- * index was not saved: a provider that never answers cannot keep the process alive. Only that wait
- * is uninterruptible, so a failing index call still cancels its siblings.
+ * for a person's. An interrupted run waits for it for `INDEX_GRACE`, then cancels it, and says the
+ * index was not saved unless `indexed` says it was: a provider that never answers cannot keep the
+ * process alive. Only that wait is uninterruptible, so a failing index call still cancels its
+ * siblings.
  */
-const durable = <E, R>(checkpoint: Effect.Effect<void, E, R>) =>
+const durable = <E, R>(checkpoint: Effect.Effect<void, E, R>, indexed: Effect.Effect<boolean>) =>
   Effect.uninterruptibleMask((restore) =>
     Effect.flatMap(Effect.forkChild(checkpoint), (running) =>
       restore(Fiber.join(running)).pipe(
@@ -2006,12 +2012,10 @@ const durable = <E, R>(checkpoint: Effect.Effect<void, E, R>) =>
           Cause.hasInterruptsOnly(cause)
             ? Fiber.await(running).pipe(
                 Effect.timeoutOption(INDEX_GRACE),
-                Effect.flatMap((ended) =>
-                  // The line is printed first: cancelling a CLI planner waits for its process.
-                  Option.exists(ended, Exit.isSuccess)
-                    ? Effect.void
-                    : Console.error(INDEX_NOT_SAVED).pipe(Effect.andThen(Fiber.interrupt(running))),
-                ),
+                Effect.andThen(indexed),
+                // The line is printed first: cancelling a CLI planner waits for its process.
+                Effect.flatMap((saved) => (saved ? Effect.void : Console.error(INDEX_NOT_SAVED))),
+                Effect.andThen(Fiber.interrupt(running)),
               )
             : Effect.void,
         ),
@@ -2031,13 +2035,13 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   const kept = options.respec ? Option.none<Manifest>() : manifest;
   let proposal: Option.Option<TaskProposal>;
   if ("fresh" in step) {
-    const { checkpoint, spec } = step.fresh;
+    const { checkpoint, indexed, spec } = step.fresh;
     const automatic = options.yes || options.dryRun === true;
     const output = yield* reviewOutput(automatic);
     // An interrupt cancels the prompt or draft immediately, and the run still finishes recording
     // which sections Cairn generated, with or without `--yes`. A dry run writes to memory, so its
     // index would be lost either way and an interrupt cancels it too.
-    const durableCheckpoint = options.dryRun === true ? checkpoint : durable(checkpoint);
+    const durableCheckpoint = options.dryRun === true ? checkpoint : durable(checkpoint, indexed);
     const request = proposeTasks(inputs, kept, true, specIdsOf, output.resume);
     // A failed draft still leaves the spec checkpoint available for the next run.
     // A failed checkpoint interrupts the pending prompt or model request.
