@@ -310,6 +310,48 @@ const finishOf = (result: ClaudeResult) => {
   } as const;
 };
 
+const claudeAnswer = Effect.fnUntraced(function* (finished: Finished) {
+  const result = yield* Schema.decodeEffect(ClaudeResult)(finished.stdout).pipe(
+    Effect.mapError(() =>
+      failure(
+        "generateText",
+        new AiError.InvalidResponseError({
+          description: withStderr(
+            "claude did not print a JSON result: " + String.slice(0, 200)(finished.stdout),
+            finished.stderr,
+          ),
+        }),
+      ),
+    ),
+  );
+  const plainText = Option.fromUndefinedOr(result.result);
+  if (result.is_error === true) {
+    return yield* failure(
+      "generateText",
+      new AiError.InternalProviderError({
+        description: withStderr(
+          `claude reported an error: ${Option.getOrElse(plainText, () => "no message")}`,
+          finished.stderr,
+        ),
+      }),
+    );
+  }
+  const structured = Option.fromUndefinedOr(result.structured_output);
+  const text = Option.isSome(structured)
+    ? yield* Schema.encodeEffect(SchemaJson)(structured.value).pipe(
+        Effect.mapError(() =>
+          failure(
+            "generateObject",
+            new AiError.InvalidResponseError({
+              description: "claude's structured output is not JSON",
+            }),
+          ),
+        ),
+      )
+    : Option.getOrElse(plainText, () => "");
+  return { finish: finishOf(result), text };
+});
+
 /**
  * The answer's text from what each CLI printed. It is not checked here: a structured answer that is
  * prose or does not fit the schema is for `generateObject` to decode, so it fails with a decode
@@ -321,55 +363,7 @@ const answerOf = (cli: CliName, finished: Finished) =>
     Match.when("codex", () =>
       Effect.succeed({ finish: emptyFinish, text: String.trim(finished.stdout) }),
     ),
-    Match.when("claude", () =>
-      Schema.decodeEffect(ClaudeResult)(finished.stdout).pipe(
-        Effect.mapError(() =>
-          failure(
-            "generateText",
-            new AiError.InvalidResponseError({
-              description: withStderr(
-                "claude did not print a JSON result: " + String.slice(0, 200)(finished.stdout),
-                finished.stderr,
-              ),
-            }),
-          ),
-        ),
-        Effect.flatMap((result) =>
-          Effect.map(
-            result.is_error === true
-              ? Effect.fail(
-                  failure(
-                    "generateText",
-                    new AiError.InternalProviderError({
-                      description: withStderr(
-                        `claude reported an error: ${Option.getOrElse(Option.fromUndefinedOr(result.result), () => "no message")}`,
-                        finished.stderr,
-                      ),
-                    }),
-                  ),
-                )
-              : Option.match(Option.fromUndefinedOr(result.structured_output), {
-                  onNone: () =>
-                    Effect.succeed(
-                      Option.getOrElse(Option.fromUndefinedOr(result.result), () => ""),
-                    ),
-                  onSome: (value) =>
-                    Schema.encodeEffect(SchemaJson)(value).pipe(
-                      Effect.mapError(() =>
-                        failure(
-                          "generateObject",
-                          new AiError.InvalidResponseError({
-                            description: "claude's structured output is not JSON",
-                          }),
-                        ),
-                      ),
-                    ),
-                }),
-            (text) => ({ finish: finishOf(result), text }),
-          ),
-        ),
-      ),
-    ),
+    Match.when("claude", () => claudeAnswer(finished)),
     Match.exhaustive,
   );
 

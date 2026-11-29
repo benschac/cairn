@@ -213,52 +213,35 @@ export class Git extends Context.Service<
             ),
         });
         const git = Git.of({
-          fileAt: (path, revision) =>
-            Effect.flatMap(SynchronizedRef.get(ref), (repo) =>
-              Effect.flatMap(revisionOf(repo, revision), (sha) =>
-                Effect.fromOption(HashMap.get(nodeOf(repo, sha).tree, path)).pipe(
-                  Effect.mapError(() =>
-                    refused(
-                      ["show", `${revision}:${path}`],
-                      `path '${path}' does not exist in '${revision}'`,
-                    ),
-                  ),
-                ),
+          fileAt: Effect.fnUntraced(function* (path: string, revision: string) {
+            const repo = yield* SynchronizedRef.get(ref);
+            const sha = yield* revisionOf(repo, revision);
+            return yield* Effect.fromOption(HashMap.get(nodeOf(repo, sha).tree, path), () =>
+              refused(
+                ["show", `${revision}:${path}`],
+                `path '${path}' does not exist in '${revision}'`,
               ),
-            ),
-          revisionsOf: (path, limit) =>
-            Effect.flatMap(SynchronizedRef.get(ref), (repo) =>
-              Effect.map(headOf(repo, baseBranch), (head) =>
-                Array.take(
-                  Array.filter(
-                    // Newest first, as git log prints them.
-                    Array.sort(
-                      Array.fromIterable(ancestorsOf(repo, head)),
-                      Order.flip(Order.String),
-                    ),
-                    (sha) => Array.contains(nodeOf(repo, sha).files, path),
-                  ),
-                  limit,
-                ),
-              ),
-            ),
+            );
+          }),
+          revisionsOf: Effect.fnUntraced(function* (path: string, limit: number) {
+            const repo = yield* SynchronizedRef.get(ref);
+            const head = yield* headOf(repo, baseBranch);
+            return pipe(
+              newestAncestors(repo, head),
+              Array.filter((sha) => Array.contains(nodeOf(repo, sha).files, path)),
+              Array.take(limit),
+            );
+          }),
           userName: Effect.succeed(userName),
-          history: (base, n) =>
-            Effect.flatMap(SynchronizedRef.get(ref), (repo) =>
-              Effect.map(headOf(repo, base), (head) =>
-                Array.take(
-                  Array.map(
-                    // Newest first, as git log prints them.
-                    Array.sort(
-                      Array.fromIterable(ancestorsOf(repo, head)),
-                      Order.flip(Order.String),
-                    ),
-                    (sha): Changed => ({ files: nodeOf(repo, sha).files, sha }),
-                  ),
-                  n,
-                ),
-              ),
-            ),
+          history: Effect.fnUntraced(function* (base: string, n: number) {
+            const repo = yield* SynchronizedRef.get(ref);
+            const head = yield* headOf(repo, base);
+            return pipe(
+              newestAncestors(repo, head),
+              Array.map((sha): Changed => ({ files: nodeOf(repo, sha).files, sha })),
+              Array.take(n),
+            );
+          }),
           log: (manifest) =>
             Effect.flatMap(SynchronizedRef.get(ref), (repo) => {
               const reach = (name: string) =>
@@ -391,6 +374,10 @@ const ancestorsOf = (repo: Repo, sha: Sha): HashSet.HashSet<Sha> => {
       : Array.reduce(nodeOf(repo, next).parents, HashSet.add(seen, next), walk);
   return walk(HashSet.empty(), sha);
 };
+
+// Synthetic SHAs increase in commit order, so descending order matches git log.
+const newestAncestors = (repo: Repo, head: Sha) =>
+  Array.sort(Array.fromIterable(ancestorsOf(repo, head)), Order.flip(Order.String));
 
 /** The head `ours` takes when merging `theirs` needs no merge commit: itself, or `theirs` by fast-forward. */
 const fastForward = (repo: Repo, ours: Sha, theirs: Sha): Option.Option<Sha> =>

@@ -72,18 +72,15 @@ interface TextReply {
   readonly text: string;
 }
 
-const replyFrom = (path: string): Effect.Effect<TextReply, string, HttpClient.HttpClient> =>
-  HttpClient.HttpClient.pipe(
-    Effect.flatMap((client) => client.get(path)),
-    Effect.flatMap((response) =>
-      Effect.map(response.text, (text) => ({
-        contentType: response.headers["content-type"],
-        status: response.status,
-        text,
-      })),
-    ),
-    Effect.mapError((error) => error.message),
-  );
+const replyFrom = Effect.fnUntraced(
+  function* (path: string) {
+    const client = yield* HttpClient.HttpClient;
+    const response = yield* client.get(path);
+    const text = yield* response.text;
+    return { contentType: response.headers["content-type"], status: response.status, text };
+  },
+  Effect.mapError((error) => error.message),
+);
 
 /** The body of a reply, or for an error status the body as the reason, else its status. */
 const textOf = ({ status, text }: TextReply): Effect.Effect<string, string> =>
@@ -120,42 +117,37 @@ export const TRACE_POLL_INTERVAL = "2 seconds";
 /** The status that says the trace is the one the viewer already holds. */
 const NOT_MODIFIED = 304;
 
+const traceLoadError = (error: { readonly message: string }) =>
+  `The trace did not load: ${error.message}`;
+
 /**
  * Ask `/api/trace` once, with the ETag of the last trace as `If-None-Match`. None for a `304`;
  * some trace and its ETag for a `200`. A failed request, an error status or a body that does
  * not decode fails with the sentence the viewer shows above the last good trace.
  */
-export const fetchTrace = (
+export const fetchTrace = Effect.fnUntraced(function* (
   maybeEtag: Option.Option<string>,
-): Effect.Effect<
+): Effect.fn.Return<
   Option.Option<{ readonly trace: Trace; readonly maybeEtag: Option.Option<string> }>,
   string,
   HttpClient.HttpClient
-> =>
-  HttpClient.HttpClient.pipe(
-    Effect.flatMap((client) =>
-      client.get("/api/trace", {
-        headers: Option.match(maybeEtag, {
-          onNone: () => ({}),
-          onSome: (etag) => ({ "if-none-match": etag }),
-        }),
-      }),
-    ),
-    Effect.mapError((error) => `The trace did not load: ${error.message}`),
-    Effect.flatMap((response) =>
-      response.status === NOT_MODIFIED
-        ? Effect.succeedNone
-        : Number.isGreaterThanOrEqualTo(response.status, FIRST_ERROR_STATUS)
-          ? Effect.fail(`The trace did not load: HTTP ${response.status}`)
-          : response.json.pipe(
-              Effect.mapError((error) => `The trace did not load: ${error.message}`),
-              Effect.flatMap((json) => decodeTrace(json).pipe(Effect.mapError(describeTraceError))),
-              Effect.map((trace) =>
-                Option.some({ maybeEtag: Option.fromUndefinedOr(response.headers["etag"]), trace }),
-              ),
-            ),
-    ),
-  );
+> {
+  const client = yield* HttpClient.HttpClient;
+  const headers = Option.match(maybeEtag, {
+    onNone: () => ({}),
+    onSome: (etag) => ({ "if-none-match": etag }),
+  });
+  const response = yield* client
+    .get("/api/trace", { headers })
+    .pipe(Effect.mapError(traceLoadError));
+  if (response.status === NOT_MODIFIED) return Option.none();
+  if (Number.isGreaterThanOrEqualTo(response.status, FIRST_ERROR_STATUS)) {
+    return yield* Effect.fail(`The trace did not load: HTTP ${response.status}`);
+  }
+  const json = yield* response.json.pipe(Effect.mapError(traceLoadError));
+  const trace = yield* decodeTrace(json).pipe(Effect.mapError(describeTraceError));
+  return Option.some({ maybeEtag: Option.fromUndefinedOr(response.headers["etag"]), trace });
+});
 
 /** None requests a full trace. Some revalidates the last successfully decoded trace. */
 type PollStep = readonly [
