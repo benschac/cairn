@@ -2775,10 +2775,13 @@ Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: ea
 | `index-drift`       | warning  | A derived field in `spec.json` differs from `spec.md` or `manifest.json`; the message names the section and field          |
 | `bad-diagram`       | error    | A Mermaid block in `prd.md` or `spec.md` does not draw; the message carries the parser's error                             |
 | `diagram-drift`     | error    | The text between the stack diagram's markers differs from `stackDiagramOf(manifest)`. The message says to run `cairn plan` |
+| `unclosed-fence`    | error    | A code fence in `prd.md` or `spec.md` is never closed. The finding is at the line that opened it                           |
 | `stale-section`     | warning  | A spec section implements a PRD section that changed after the spec section was written (see `spec.planning.again`)        |
 | `stale-task`        | warning  | A task builds a spec section that is stale or was edited after the task was planned                                        |
 
 `drawsOf(mermaid)` in `diagrams.ts` returns the parser's error or nothing. It parses with `pele`, the library the viewer draws with, so a block that passes lint draws in the viewer. Read `pele`'s `core` and `detect` declarations for a parse that needs no DOM; lint runs in Node. `diagram-drift` does not fire on a spec with no markers and no manifest.
+
+`unclosed-fence` reports the fence that the scan of a file ends inside, which `unclosedFenceOf` in `markdown-fence.ts` finds. A fence closes only at a line of its own character, at least as long, with nothing after it, as CommonMark has it. So when a block is nested in fences of one length, the first bare fence line closes the outer fence and the second opens one that runs to the end of the file. Every heading after it is read as code: it gets no section ID, and `missing-id` does not report it. The message says so, and that a nested fence needs a longer outer fence or `~~~`.
 
 ## Judging {#spec.judging}
 

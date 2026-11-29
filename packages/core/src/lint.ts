@@ -28,6 +28,7 @@ import { gateOf } from "./gates.ts";
 import type { GateConfig } from "./gates.ts";
 import { itemsOf } from "./items.ts";
 import type { Item } from "./items.ts";
+import { unclosedFenceOf } from "./markdown-fence.ts";
 import { stalenessOf, uncoveredItemsOf, uncoveredOf } from "./replan.ts";
 import type { Staleness } from "./replan.ts";
 import { linesOf } from "./section-ids.ts";
@@ -62,6 +63,7 @@ export const LintRule = Schema.Literals([
   "no-commits-landed",
   "bad-diagram",
   "diagram-drift",
+  "unclosed-fence",
   "stale-section",
   "stale-task",
   "unknown-category",
@@ -110,6 +112,7 @@ const SEVERITY: { readonly [Rule in LintRule]: Severity } = {
   "unknown-category": "error",
   "statement-owner": "error",
   "task-without-statement": "warning",
+  "unclosed-fence": "error",
   "unknown-section": "error",
   "unmapped-item": "error",
   "unmapped-section": "error",
@@ -190,6 +193,21 @@ const badDiagrams = (file: LintFile, markdown: string): ReadonlyArray<Finding> =
           ),
         ),
     }),
+  );
+
+/**
+ * The fence of a file that no later line closes, at the line that opened it. The scan reads every
+ * line after it as code, so a heading there is no section: `missing-id` does not report it and
+ * `cairn ids` gives it no ID.
+ */
+const unclosedFences = (file: LintFile, markdown: string): ReadonlyArray<Finding> =>
+  Array.map(Option.toArray(unclosedFenceOf(linesOf(markdown))), (opened) =>
+    findingOf(
+      "unclosed-fence",
+      file,
+      Option.some(opened + 1),
+      "The code fence opened here is never closed, so every heading after it gets no section ID. Close it; a fence nested inside another needs a longer outer fence, or ~~~.",
+    ),
   );
 
 /**
@@ -833,6 +851,8 @@ export const lint = (
     unmappedItems(prdDocument, specDocument),
     badDiagrams("prd.md", prd),
     badDiagrams("spec.md", spec),
+    unclosedFences("prd.md", prd),
+    unclosedFences("spec.md", spec),
     diagramDrift(spec, manifest),
     Option.match(manifest, {
       onNone: () => [],
