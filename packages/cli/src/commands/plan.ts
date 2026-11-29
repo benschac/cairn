@@ -182,6 +182,10 @@ export const RESPEC_TAKES_NO_IDS = "--respec plans the whole spec from nothing a
 export const DRAFT_QUESTION = "Draft tasks from this spec? [y/N]";
 export const WRITE_QUESTION = "Write manifest.json? [y/N]";
 export const EDIT_SPEC = "Edit .cairn/spec.md, then run cairn plan again.";
+/** How long an interrupted run waits for a fresh spec's index before it exits without one. */
+export const INDEX_GRACE = Duration.seconds(30);
+export const INDEX_NOT_SAVED =
+  "Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md Cairn generated. Run cairn plan --respec to regenerate the spec.";
 
 /** The branch tasks start from, until the PRD can name another. */
 const BASE_BRANCH = "main";
@@ -1980,6 +1984,34 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
   return yield* askStatements(judged.prd, options, savePrd, owners, judged.notes);
 });
 
+/**
+ * Runs a fresh spec's checkpoint so an interrupt does not lose it (`spec.planning.cairn-plan`).
+ * The checkpoint records which sections Cairn generated, and without it the next run takes them
+ * for a person's. An interrupted run waits for it for `INDEX_GRACE`, then cancels it and says the
+ * index was not saved: a provider that never answers cannot keep the process alive. Only that wait
+ * is uninterruptible, so a failing index call still cancels its siblings.
+ */
+const durable = <E, R>(checkpoint: Effect.Effect<void, E, R>) =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.flatMap(Effect.forkChild(checkpoint), (running) =>
+      restore(Fiber.join(running)).pipe(
+        // A checkpoint that failed has interrupted siblings in its cause, and is not an interrupt.
+        Effect.onError((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Fiber.await(running).pipe(
+                Effect.timeoutOption(INDEX_GRACE),
+                Effect.flatMap((ended) =>
+                  Option.exists(ended, Exit.isSuccess)
+                    ? Effect.void
+                    : Fiber.interrupt(running).pipe(Effect.andThen(Console.error(INDEX_NOT_SAVED))),
+                ),
+              )
+            : Effect.void,
+        ),
+      ),
+    ),
+  );
+
 /** The spec and the tasks: what `steps` does once the PRD's statements are settled. */
 const planSteps = Effect.fn("plan.planSteps")(function* (
   inputs: Inputs,
@@ -1995,12 +2027,10 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
     const { checkpoint, spec } = step.fresh;
     const automatic = options.yes || options.dryRun === true;
     const output = yield* reviewOutput(automatic);
-    // An interactive interrupt cancels the prompt or draft immediately. Finish recording
-    // which sections Cairn generated before exiting, so the next run can replan them.
-    // Only the wait is uninterruptible: a failing index call can still cancel its siblings.
-    const durableCheckpoint = automatic
-      ? checkpoint
-      : Effect.forkChild(checkpoint).pipe(Effect.flatMap(Fiber.join), Effect.uninterruptible);
+    // An interrupt cancels the prompt or draft immediately, and the run still finishes recording
+    // which sections Cairn generated, with or without `--yes`. A dry run writes to memory, so its
+    // index would be lost either way and an interrupt cancels it too.
+    const durableCheckpoint = options.dryRun === true ? checkpoint : durable(checkpoint);
     const request = proposeTasks(inputs, kept, true, specIdsOf, output.resume);
     // A failed draft still leaves the spec checkpoint available for the next run.
     // A failed checkpoint interrupts the pending prompt or model request.
