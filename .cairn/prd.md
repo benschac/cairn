@@ -1,6 +1,6 @@
 # Cairn MVP {#prd.cairn-mvp}
 
-A shared workspace for building from PRDs: write and discuss intent, turn it into a spec and stacked tasks, follow implementation, and share progress. Cairn is the working name; the product launches as prdddd. The hosted service is the primary signup experience, with an open-source, self-hostable option and a local CLI for repository and agent workflows.
+A shared workspace for building from PRDs: write and discuss intent, turn it into a spec and stacked tasks, follow implementation, and share progress. Cairn is the working name; the product launches as prdddd. The hosted service is the primary signup experience, with a source-available, self-hostable option and a local CLI for repository and agent workflows.
 
 ## Goal {#prd.goal}
 

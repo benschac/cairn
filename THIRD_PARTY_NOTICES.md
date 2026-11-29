@@ -53,6 +53,22 @@ Cairn's code, and is not covered by Cairn's license.
   They remain the work of their authors under whatever terms the site applies;
   see [LICENSING.md](LICENSING.md#open-legal-questions).
 
+## Agent skills
+
+`.agents/skills/` holds skills that agents read while working on Cairn. Most
+were installed from other publishers; they are reference material, not part
+of Cairn's code, and are not covered by Cairn's license.
+
+- `.agents/skills/stately/scripts/engine/` is adapted from the pstack
+  statechart checking engine under the MIT License, Copyright (c) 2026 Lauren
+  Tan. The full text is in
+  [LICENSE.md](.agents/skills/stately/scripts/engine/LICENSE.md), and
+  [NOTICE.md](.agents/skills/stately/scripts/engine/NOTICE.md) gives the
+  source and the local adaptations.
+- The other installed skills remain the work of their authors under whatever
+  terms they were published with; see
+  [LICENSING.md](LICENSING.md#open-legal-questions).
+
 ## npm dependencies
 
 Dependencies installed from npm are not committed here; each package carries
