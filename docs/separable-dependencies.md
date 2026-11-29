@@ -187,13 +187,14 @@ Applied to `.cairn/spec.md` on the branch `cairn/separable-in-code` on 2026-11-2
 >   apps/viewer/src/hosted/update.ts   t218 t219 t220 t221 t222 t223 t245  not written yet: each task would create it
 > ```
 >
-> `separable` is no longer asked. The question and the `{ kind: "file"; path: string }` target stay in the contract so an older `judgments.json` still decodes. The result is only reported.
+> `separable` is no longer asked, by `prd plan` or by `prd judge`. The question and the `{ kind: "file"; path: string }` target stay in the contract so an older `judgments.json` still decodes. The result is only reported: `prd judge` builds no file input and writes no `file` judgment, so a hotspot never changes what `prd judge --strict` exits with.
 
 Also changed:
 
 - In `spec.judging.questions`, the `File` row left the question table.
 - In `spec.contract.judgments`, the `file` target's comment became "no longer asked", and the `question` comment became `"complete" and "separable" are no longer asked; an older judgments.json still decodes`.
 - In `spec.judging.checkpoints`, the fourth checkpoint no longer lists `separable`.
+- `prd judge` asked `separable` too, on its own, and `--strict` exits 1 on any flag, so a decided hotspot failed it. The section now says `prd judge` builds no file input, and that a hotspot never changes what `--strict` exits with. That is a change in behaviour. `Files:` and `Tests:` cover the command and its test. The second-model review found this.
 - In `spec.planning.conflict-scores`, the comment on `conflicts.hotspot` says the plan reports the hotspot, not that judging asks about it.
 - `Files:` gained `packages/core/src/separable.ts` and `packages/cli/src/declarations.ts`. `Tests:` gained properties: one declaration or a funnel never splits; adding a `uses` edge never turns "reorder" into "split"; an `unread` shape is always alone.
 - Not changed: `prd.conflicts.planning` still says "Judging flags a plan where many parallel tasks share one file". It should become "The plan flags"; a PRD edit also regenerates the demo trace.

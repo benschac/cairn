@@ -2563,7 +2563,7 @@ Tests:
 ### Conflict ordering {#spec.planning.conflict-ordering}
 
 - Implements: `prd.conflicts.planning`
-- Files: `packages/core/src/conflicts.ts`, `packages/core/src/separable.ts`, `packages/core/src/stack.ts`, `packages/core/src/lint.ts`, `packages/core/src/judging/questions.ts`, `packages/contract/src/judgments.ts`, `packages/cli/src/declarations.ts`, `packages/cli/src/commands/plan.ts`, `packages/core/test/conflicts.test.ts`, `packages/cli/test/plan.test.ts`
+- Files: `packages/core/src/conflicts.ts`, `packages/core/src/separable.ts`, `packages/core/src/stack.ts`, `packages/core/src/lint.ts`, `packages/core/src/judging/questions.ts`, `packages/contract/src/judgments.ts`, `packages/cli/src/declarations.ts`, `packages/cli/src/judge.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/commands/judge.ts`, `packages/core/test/conflicts.test.ts`, `packages/cli/test/plan.test.ts`, `packages/cli/test/judge-command.test.ts`
 - Depends on: `spec.planning.conflict-scores`, `spec.contract.relation-kinds`, `spec.planning.stack-order`, `spec.planning.cairn-plan`, `spec.judging.questions`
 
 `orderingsOf(drafts, existing, scores, gates, config)` is pure. It runs after `stackOf` has ordered the new drafts and returns `{ applied, recommended }`. It walks high pairs, highest score first:
@@ -2607,7 +2607,7 @@ hotspots
   apps/viewer/src/hosted/update.ts   t218 t219 t220 t221 t222 t223 t245  not written yet: each task would create it
 ```
 
-`separable` is no longer asked. The question and the `{ kind: "file"; path: string }` target stay in the contract so an older `judgments.json` still decodes. The result is only reported.
+`separable` is no longer asked, by `prd plan` or by `prd judge`. The question and the `{ kind: "file"; path: string }` target stay in the contract so an older `judgments.json` still decodes. The result is only reported: `prd judge` builds no file input and writes no `file` judgment, so a hotspot never changes what `prd judge --strict` exits with.
 
 Tests:
 
@@ -2615,6 +2615,7 @@ Tests:
 - `undo` restores the stack as it was without the ordering.
 - A lint test finds `bad-ordering` on an ordering after a gated task.
 - Properties of `separableOf`: a file with one declaration or a funnel never splits; adding a `uses` edge never turns "reorder the work" into "split the file"; a file that could not be read is always reported alone.
+- `prd judge --fresh`, with `conflicts.hotspot` open tasks sharing one file, sends no `separable` request and writes no `file` judgment; `prd plan` on the same tasks prints the hotspot and sends none either.
 
 ### Planning a part {#spec.planning.planning-a-part}
 
