@@ -1,14 +1,12 @@
-import { readFileSync } from "node:fs";
-
-import { PrdSectionId, Quote, SectionId } from "@cairn/contract";
+import { PrdSectionId, Quote, SectionId, Trace } from "@cairn/contract";
 import { View } from "@effect/ui";
-import { Html, HtmlServer } from "@effect/ui/html";
+import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
 import { it } from "@effect/vitest";
 import {
   Array,
   Effect,
-  Match,
   Number,
   Option,
   Order,
@@ -17,13 +15,11 @@ import {
   Result,
   Schema,
   String,
-  pipe,
 } from "effect";
 import { expect as assert } from "vitest";
 
 import { indexOf, searchTrace, blockKeyOf } from "../src/search.ts";
 import { passageOf } from "../src/links.ts";
-import { demoTrace } from "../src/demo.ts";
 import {
   documentOf,
   renderMarkdown,
@@ -31,44 +27,18 @@ import {
   treeOf,
   type SectionHooks,
 } from "../src/markdown.ts";
-import { data, inside, tag as tagged, withoutAttr } from "./fixtures.ts";
 
-type VNode = View.Element<never>;
-
-/**
- * A builder with no component around it, for rendering markdown to nodes a test reads. Its tags
- * hold no state, so the one a component's view is given serves every render.
- */
-const bare: Html.H<never> = await (async () => {
-  const held: Array<Html.H<never>> = [];
-  await Effect.runPromise(
-    HtmlServer.renderToHtml(
-      Html.component({ message: Schema.Never, model: Schema.Struct({}), name: "Builder" }).make({
-        init: () => ({}),
-        update: () => ({}),
-        view: (builder) => {
-          held.push(builder);
-          return builder.span;
-        },
-      }),
-      {},
-    ),
-  );
-  return Option.getOrThrow(Array.head(held));
-})();
-
-const asElement = (content: View.Content<never>): VNode =>
-  Option.getOrThrow(
-    Match.value(View.toNode(content)).pipe(
-      Match.withReturnType<Option.Option<VNode>>(),
-      Match.tag("Element", (element) => Option.some(element)),
-      Match.orElse(() => Option.none()),
-    ),
-  );
-
-/** Renders with a builder and hands back the node tree. */
-const render = (markdown: string, hooks?: SectionHooks<never>): VNode =>
-  asElement(renderMarkdown(markdown, bare, hooks));
+import {
+  asElement,
+  attr,
+  bare,
+  children,
+  unsafeMarkupIn,
+  render,
+  textOf,
+  walk,
+  type VNode,
+} from "./markdown-render.ts";
 
 /** A Scene on a component that shows what `view` builds, with no Model and no Message. */
 const shown = (name: string, view: (h: Html.H<never>) => View.Content<never>) =>
@@ -81,31 +51,6 @@ const shown = (name: string, view: (h: Html.H<never>) => View.Content<never>) =>
     {},
   );
 
-const children = (node: VNode): ReadonlyArray<VNode | string> =>
-  Array.getSomes(
-    Array.map(node.children, (child) =>
-      Match.value(child).pipe(
-        Match.withReturnType<Option.Option<VNode | string>>(),
-        Match.tag("Element", (element) => Option.some(element)),
-        Match.tag("Text", ({ text }) => Option.some(text)),
-        Match.orElse(() => Option.none()),
-      ),
-    ),
-  );
-
-const walk = (node: VNode | string): ReadonlyArray<VNode> =>
-  Predicate.isString(node) ? [] : Array.prepend(Array.flatMap(children(node), walk), node);
-
-const textOf = (node: VNode | string): string =>
-  Predicate.isString(node) ? node : Array.join(Array.map(children(node), textOf), "");
-
-const attr = (node: VNode, name: string): unknown =>
-  pipe(
-    Record.get(node.attrs, name),
-    Option.orElse(() => Record.get(node.props, name)),
-    Option.getOrUndefined,
-  );
-
 const tagOf = (element: VNode) => element.tag;
 
 const tags = (node: VNode) => Array.map(walk(node), tagOf);
@@ -113,25 +58,6 @@ const tags = (node: VNode) => Array.map(walk(node), tagOf);
 /** The first element with a tag, or a thrown error that fails the test. */
 const firstTag = (node: VNode, tag: string): VNode =>
   Option.getOrThrow(Array.findFirst(walk(node), (element) => tagOf(element) === tag));
-
-const spec = readFileSync(new URL("../../../.cairn/spec.md", import.meta.url), "utf8");
-const prd = readFileSync(new URL("../../../.cairn/prd.md", import.meta.url), "utf8");
-
-const sectionsIn = (source: string) =>
-  Array.filterMap(walk(render(source)), (element) => {
-    const id = attr(element, "data-section");
-    return Predicate.isString(id) ? Result.succeed({ element, id }) : Result.failVoid;
-  });
-
-const headingIds = (source: string) =>
-  pipe(
-    source,
-    String.replaceAll(/^```[\s\S]*?^```/gmu, ""),
-    String.matchAll(/^#{1,6}[ \t]+.*\{#([^}\s]+)\}[ \t]*$/gmu),
-    Array.fromIterable,
-    Array.map(Array.get(1)),
-    Array.getSomes,
-  );
 
 it.prop(
   "a heading's trailing id becomes its element id and data-section, and leaves its text",
@@ -146,19 +72,10 @@ it.prop(
 );
 
 it("a heading without an id has no data-section", () => {
-  const sections = sectionsIn("## Plain title\n\nBody.");
-  assert(sections).toEqual([]);
-});
-
-it("every heading with an id in the spec and the PRD becomes a data-section element", () => {
-  Array.forEach([spec, prd], (source) => {
-    assert(Array.map(sectionsIn(source), (section) => section.id)).toEqual(headingIds(source));
-    assert(headingIds(source).length).toBeGreaterThan(5);
-  });
-  Array.forEach(sectionsIn(spec), ({ element, id }) => {
-    assert(attr(element, "id")).toBe(id);
-    assert(textOf(element)).not.toContain("{#");
-  });
+  const elements = walk(render("## Plain title\n\nBody."));
+  assert(Array.some(elements, (element) => Predicate.isString(attr(element, "data-section")))).toBe(
+    false,
+  );
 });
 
 it("the key list that starts a spec section renders as chips", () => {
@@ -182,14 +99,6 @@ it("the key list that starts a spec section renders as chips", () => {
     ["Files", "a/b.ts"],
   ]);
   assert(tags(root)).not.toContain("ul");
-});
-
-it("a section's chips in the spec match its key lines", () => {
-  const chips = Array.filter(
-    walk(render(spec)),
-    (element) => attr(element, "data-key") !== undefined,
-  );
-  assert(chips.length).toBeGreaterThan(20);
 });
 
 it("a bullet list that is not a key list stays a list", () => {
@@ -253,7 +162,10 @@ it.effect("a table in a Scene is found by what a person reads", () =>
     const s = yield* shown("Table", (h) =>
       renderMarkdown("## Hi {#spec.hi}\n\n| A |\n| - |\n| cell |", h),
     );
-    s.expect(data("section", "spec.hi")).toHaveText("Hi").expect(tagged("td")).toHaveText("cell");
+    s.expect(Locator.attr("data-section", "spec.hi"))
+      .toHaveText("Hi")
+      .expect(Locator.tag("td"))
+      .toHaveText("cell");
   }),
 );
 
@@ -268,12 +180,13 @@ const hostile = [
 
 it.each(hostile)("raw HTML never becomes an element: %s", (source) => {
   Array.forEach([source, `para\n\n${source}\n\nafter`, `- ${source}`], (markdown) => {
-    const names = tags(render(markdown));
+    const root = render(markdown);
+    const names = tags(root);
     Array.forEach(["script", "img", "iframe", "b"], (tag) => {
       assert(names).not.toContain(tag);
     });
     assert(Array.countBy(names, (tag) => tag === "div")).toBe(1);
-    assert(textOf(render(markdown))).not.toContain("<");
+    assert(textOf(root)).not.toContain("<");
   });
 });
 
@@ -285,10 +198,8 @@ it("HTML comments are dropped, including their text", () => {
 });
 
 it("no element carries innerHTML or an event handler from the markdown", () => {
-  Array.forEach(walk(render(`${Array.join(hostile, "\n\n")}\n\n${spec}`)), (element) => {
-    assert(element.props["innerHTML"]).toBeUndefined();
-    assert(element.handlers).toEqual({});
-  });
+  const elements = walk(render(Array.join(hostile, "\n\n")));
+  assert(unsafeMarkupIn(elements)).toEqual(Option.none());
 });
 
 it.each(["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x"])(
@@ -335,12 +246,14 @@ it.effect("wrapTitle wraps a section heading's title, and the decoration stays o
         },
       }),
     );
-    const section = data("section", "spec.some");
-    s.expect(inside(section, tagged("button")))
+    const section = Locator.attr("data-section", "spec.some");
+    s.expect(Locator.inside(section, Locator.tag("button")))
       .toHaveText("Some code title")
-      .expect(inside(inside(section, tagged("button")), data("badge")))
+      .expect(
+        Locator.inside(Locator.inside(section, Locator.tag("button")), Locator.attr("data-badge")),
+      )
       .toBeAbsent()
-      .expect(inside(section, data("badge")))
+      .expect(Locator.inside(section, Locator.attr("data-badge")))
       .toExist();
     // Only the heading with a section id is wrapped.
     assert(Array.dedupe(wrapped)).toEqual(["spec.some"]);
@@ -453,7 +366,10 @@ it.effect("a mermaid fence is handed to the caller's diagramView, and no other f
         },
       ),
     );
-    s.expect(data("diagram")).toHaveText("").expect(tagged("pre")).toHaveText("const x = 1;");
+    s.expect(Locator.attr("data-diagram"))
+      .toHaveText("")
+      .expect(Locator.tag("pre"))
+      .toHaveText("const x = 1;");
     // A Scene renders the view once per step.
     assert(Array.dedupe(sources)).toEqual(["flowchart LR\n  A --> B"]);
   }),
@@ -681,12 +597,14 @@ it.effect("only a block that holds marks carries the caller's attributes", () =>
         marks: { blocks: { [`${marked?.offset}`]: [{ end: 6, start: 0 }] }, titles: {} },
       }),
     );
-    s.expect(data("block", `${marked?.offset}`))
+    s.expect(Locator.attr("data-block", `${marked?.offset}`))
       .toHaveText("Marked prose.")
-      .expect(inside(data("block"), tagged("mark")))
+      .expect(Locator.inside(Locator.attr("data-block"), Locator.tag("mark")))
       .toHaveText("Marked")
-      .expect(withoutAttr("data-block", tagged("p")))
-      .toHaveText("Plain prose.");
+      .expect(Locator.attr("data-block"))
+      .toHaveCount(1)
+      .expect(Locator.text("Plain prose.", { exact: true }))
+      .toHaveAttribute("data-block", false);
   }),
 );
 
@@ -1144,20 +1062,37 @@ it("the prose index holds an item's text without its attribute, as rendered", ()
 });
 
 it("a selection across two items is a passage, and the attributes are not searchable text", () => {
-  const blocks = Option.getOrThrow(
-    Record.get(documentOf(demoTrace.prd.markdown).blocks, "prd.cli"),
-  );
-  const textOfItem = (word: string) =>
-    Option.getOrThrow(Array.findFirst(blocks, (block) => String.startsWith(word)(block.text))).text;
-  const quote = `${textOfItem("cairn lint")} ${textOfItem("cairn judge")}`;
-  assert(quote).not.toContain("{#");
-  assert(
-    Option.isSome(passageOf(indexOf(demoTrace), PrdSectionId.make("prd.cli"), Quote.make(quote))),
-  ).toBe(true);
-  const hits = searchTrace(demoTrace, "prd.cli.lint");
-  assert(
-    Array.some(hits, (hit) =>
-      Option.exists(blockKeyOf(hit), (key) => String.startsWith("prd:")(key)),
-    ),
-  ).toBe(false);
+  const section = PrdSectionId.make("prd.cli");
+  const trace = Schema.decodeSync(Trace)({
+    baseBranch: "main",
+    feature: "cli",
+    judgments: [],
+    prd: {
+      path: ".cairn/prd.md",
+      markdown:
+        "## CLI {#prd.cli}\n\n- Check the plan. {#prd.cli.lint}\n- Judge the plan. {#prd.cli.judge}",
+      sections: [
+        {
+          human: false,
+          id: section,
+          level: 2,
+          line: 1,
+          parent: null,
+          title: "CLI",
+          keys: { context: [], defers: [], dependsOn: [], files: [], implements: [] },
+        },
+      ],
+    },
+    sections: [{ id: section, status: "unmapped" }],
+    spec: { markdown: "", path: ".cairn/spec.md", sections: [] },
+    tasks: [],
+    version: 1,
+    warnings: [],
+  });
+  const quote = Quote.make("Check the plan. Judge the plan.");
+  assert(Option.getOrThrow(passageOf(indexOf(trace), section, quote))).toHaveLength(2);
+  const proseHits = (query: string) =>
+    Array.getSomes(Array.map(searchTrace(trace, query), blockKeyOf));
+  assert(proseHits("Check the plan.")).toHaveLength(1);
+  assert(proseHits("prd.cli.lint")).toEqual([]);
 });

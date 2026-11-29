@@ -1,9 +1,10 @@
+import { Trace } from "@cairn/contract";
 import { UiStruct } from "@effect/ui";
 import { expect as assert, it } from "@effect/vitest";
-import { Effect, MutableRef, Option } from "effect";
+import { Effect, MutableRef, Option, Schema } from "effect";
 
 import { Message } from "../src/message.ts";
-import { Screen, type Model } from "../src/model.ts";
+import { TraceData, type Model } from "../src/model.ts";
 import { update } from "../src/update.ts";
 import { pressOnDivider, renderedWidthOf } from "../src/view/dividerView.ts";
 import { ScrollStacksToBottom } from "../src/view/stackChipsView.ts";
@@ -12,7 +13,7 @@ import {
   containing,
   data,
   dividersRunning,
-  loaded,
+  ordinary,
   prdScrolledTo,
   readerMounted,
   unmeasuredWires,
@@ -21,7 +22,34 @@ import {
   type ViewerSteps,
 } from "./fixtures.ts";
 
-const reading = UiStruct.evolve(loaded, { screen: () => Screen.Reader() });
+// A drag re-renders all three panes on each movement. One heading is enough for the
+// PRD scroll mount, and the stacks mount supplies the measured chart width in these scenes.
+const trace = Schema.decodeSync(Trace)({
+  baseBranch: "main",
+  feature: "panes",
+  judgments: [],
+  prd: {
+    markdown: "# Goal {#prd.goal}",
+    path: ".cairn/prd.md",
+    sections: [
+      {
+        human: false,
+        id: "prd.goal",
+        keys: { context: [], defers: [], dependsOn: [], files: [], implements: [] },
+        level: 1,
+        line: 1,
+        parent: null,
+        title: "Goal",
+      },
+    ],
+  },
+  sections: [{ id: "prd.goal", status: "unmapped" }],
+  spec: { markdown: "", path: ".cairn/spec.md", sections: [] },
+  tasks: [],
+  version: 1,
+  warnings: [],
+});
+const reading = UiStruct.evolve(ordinary, { trace: () => TraceData.Success({ data: trace }) });
 
 const prdDivider = byRole("separator", { name: "Resize the PRD pane" });
 const specDivider = byRole("separator", { name: "Resize the spec pane" });
