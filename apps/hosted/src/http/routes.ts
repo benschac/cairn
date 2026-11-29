@@ -10,8 +10,10 @@ import { ViewerAssetsRoute } from "./assets.ts";
 import { NoStore } from "./caching.ts";
 import { DecodeFailuresLive } from "./decode-failures.ts";
 import { EntitlementsLive } from "./entitlements.ts";
+import { RoomSocketLive } from "./live.ts";
 import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
+import { RoomStateLive } from "./state.ts";
 import { WorkspacesLive } from "./workspaces.ts";
 
 /** Any method on a path under `/api/` that no route claims: `NotFound`, in the error shape. */
@@ -39,7 +41,16 @@ export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
 export const Routes = routesFor(
   Layer.mergeAll(
     HttpApiBuilder.layer(HostedApi).pipe(
-      Layer.provide(Layer.mergeAll(MeLive, SignInLive, WorkspacesLive, EntitlementsLive)),
+      Layer.provide(
+        Layer.mergeAll(
+          MeLive,
+          SignInLive,
+          WorkspacesLive,
+          EntitlementsLive,
+          RoomStateLive,
+          RoomSocketLive,
+        ),
+      ),
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,

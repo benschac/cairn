@@ -35,3 +35,17 @@ export const RoomMessage = Schema.Union([
   }),
 ]);
 export type RoomMessage = typeof RoomMessage.Type;
+
+/**
+ * What `GET /api/documents/:id/state` returns: what the room holds now. A client fetches it each
+ * time its socket opens, replaces what it held, and then ignores every message whose `seq` is at or
+ * below this one.
+ */
+export const RoomSnapshot = Schema.Struct({
+  approvals: Schema.Array(GateApproval),
+  revisions: Schema.Array(Revision),
+  seq: Seq,
+  threads: Schema.Array(ThreadView),
+  traceHash: Schema.NullOr(Sha256Hex),
+});
+export type RoomSnapshot = typeof RoomSnapshot.Type;

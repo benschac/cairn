@@ -396,11 +396,16 @@ export class Auth extends Context.Service<
       HttpServerRequest.HttpServerRequest | Scope.Scope
     >;
     /**
-     * The request's signed-in person, or none, and the cookies Better Auth set while reading the
-     * session: a refreshed session token once the session is past its update age, or a cleared one.
+     * The request's signed-in person, or none, when their session ends, and the cookies Better Auth
+     * set while reading the session: a refreshed session token once the session is past its update
+     * age, or a cleared one.
      */
     readonly session: Effect.Effect<
-      { readonly user: Option.Option<User>; readonly cookies: Cookies.Cookies },
+      {
+        readonly user: Option.Option<User>;
+        readonly expiresAt: Option.Option<DateTime.Utc>;
+        readonly cookies: Cookies.Cookies;
+      },
       never,
       HttpServerRequest.HttpServerRequest
     >;
@@ -433,6 +438,9 @@ export class Auth extends Context.Service<
           });
           return {
             cookies: Cookies.fromSetCookie(read.headers.getSetCookie()),
+            expiresAt: Option.flatMap(Option.fromNullOr(read.response), ({ session }) =>
+              DateTime.make(session.expiresAt),
+            ),
             user: signedIn,
           };
         }).pipe(Effect.provide(RuntimeContext.phantom)),

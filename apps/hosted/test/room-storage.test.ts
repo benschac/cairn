@@ -8,7 +8,8 @@ import { identity } from "effect/Function";
 import { SqlClient, SqlSchema } from "effect/sql";
 
 import { BlobMissing, Blobs, blobKey, type StoredBody } from "../src/blobs.ts";
-import { PrdRoom, RoomState, type RoomServices } from "../src/room/room.ts";
+import { PrdRoom, type RoomServices } from "../src/room/room.ts";
+import { RoomState } from "../src/room/store.ts";
 
 /** Runs `effect` inside the room of `document`, with the room's services, as a call into it would. */
 const inRoom = <A, E>(

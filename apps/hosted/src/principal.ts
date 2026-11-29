@@ -84,6 +84,12 @@ export class Principals extends Context.Service<
       Unauthenticated,
       HttpServerRequest.HttpServerRequest
     >;
+    /** `current`, and when a person's session ends; none for an agent or anonymous request. */
+    readonly session: Effect.Effect<
+      { readonly expiresAt: Option.Option<DateTime.Utc>; readonly principal: Principal },
+      Unauthenticated,
+      HttpServerRequest.HttpServerRequest
+    >;
   }
 >()("@prddd/hosted/Principals") {
   static readonly layer = Layer.effect(
@@ -156,27 +162,34 @@ export class Principals extends Context.Service<
         yield* HttpEffect.appendPreResponseHandler((_request, response) =>
           Effect.succeed(HttpServerResponse.mergeCookies(response, session.cookies)),
         );
-        return Option.match(session.user, {
-          onNone: () => anonymous,
-          onSome: (user): Principal => ({ kind: "user", userId: user.id }),
+        return {
+          expiresAt: session.expiresAt,
+          principal: Option.match(session.user, {
+            onNone: () => anonymous,
+            onSome: (user): Principal => ({ kind: "user", userId: user.id }),
+          }),
+        };
+      });
+
+      const resolved = Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const token = Option.flatMap(
+          Option.flatMap(Headers.get(request.headers, "authorization"), String.match(AGENT_BEARER)),
+          Array.get(1),
+        );
+        return yield* Option.match(token, {
+          onNone: () => person,
+          onSome: (raw) =>
+            Effect.map(agent(Redacted.make(raw)), (principal) => ({
+              expiresAt: Option.none<DateTime.Utc>(),
+              principal,
+            })),
         });
       });
 
       return Principals.of({
-        current: Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          const token = Option.flatMap(
-            Option.flatMap(
-              Headers.get(request.headers, "authorization"),
-              String.match(AGENT_BEARER),
-            ),
-            Array.get(1),
-          );
-          return yield* Option.match(token, {
-            onNone: () => person,
-            onSome: (raw) => agent(Redacted.make(raw)),
-          });
-        }),
+        current: Effect.map(resolved, ({ principal }) => principal),
+        session: resolved,
       });
     }),
   ).pipe(Layer.provide(Digest.layerWebCrypto));
