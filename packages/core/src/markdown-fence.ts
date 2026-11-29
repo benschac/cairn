@@ -16,14 +16,20 @@ export const outsideFence: FenceState = { kind: "outside" };
 
 const fenceLine = /^\s*(`{3,}|~{3,})\s*([^\s`]*)(.*)$/u;
 
-/** An open fence consumes every line until a bare delimiter of the same kind and sufficient length. */
+/** An opening fence may follow the markers of the list items it starts; a closing fence never does. */
+const openingLine = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}|~{3,})\s*([^\s`]*)(.*)$/u;
+
+/**
+ * An open fence consumes every line until a bare delimiter of the same kind and sufficient length.
+ * A backtick fence's info string holds no backtick, so a line that starts with a code span opens nothing.
+ */
 export const stepFence = (
   state: FenceState,
   line: string,
   index: number,
   mode: "markdown" | "repairDiagram" = "markdown",
 ): FenceState =>
-  Option.match(String.match(fenceLine)(line), {
+  Option.match(String.match(FenceState.guards.outside(state) ? openingLine : fenceLine)(line), {
     onNone: () => state,
     onSome: ([, delimiter = "", language = "", rest = ""]) => {
       if (!FenceState.guards.outside(state)) {
@@ -33,6 +39,9 @@ export const stepFence = (
           String.isEmpty(language) &&
           String.isEmpty(String.trim(rest));
         return matches || repairing ? outsideFence : state;
+      }
+      if (String.startsWith("`")(delimiter) && String.includes("`")(rest)) {
+        return state;
       }
       return String.toLowerCase(language) === "mermaid"
         ? { kind: "mermaid", delimiter, start: index }
