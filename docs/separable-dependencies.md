@@ -94,6 +94,7 @@ A declaration depends on another when its statement references it in the file, a
 
 - **A task adds a declaration.** It has no node; 198 of the 522 declarations built tasks changed were new. Rules 1 and 2 still answer; elsewhere the task is listed as naming none.
 - **File not written yet.** Alone. Of three built later, one was separable, so code does not choose.
+- **Cannot be read safely.** Alone, as `unreadable`. `sourceOf` already refuses a path that is not a regular file, one that leads outside the checkout, and a read that fails; today such a hotspot is left out with a warning. It is never reported as not written yet. The second review round found this.
 - **Does not parse.** oxc returns no statements for the whole file, those before the error included, and at least one error; conflict markers do the same. `shapeOf` must read `errors`: errors with an empty body is `unparsed`, never "no declarations". A recoverable error keeps the body. The doc comment on `declarationsOf` says only what follows the error is lost.
 - **Generated and additive files.** `hotspotsOf` already drops them.
 - **Re-exports.** `export { a as b }` and `export * from` declare nothing. A file of only these is reported alone.
@@ -124,7 +125,7 @@ export const FileShape = Schema.Union([
   }),
   Schema.Struct({
     kind: Schema.Literal("unread"),
-    reason: Schema.Literals(["unsupported", "unwritten", "unparsed", "tooLarge"]),
+    reason: Schema.Literals(["unsupported", "unwritten", "unreadable", "unparsed", "tooLarge"]),
   }),
 ]).pipe(Schema.toTaggedUnion("kind"));
 export type FileShape = typeof FileShape.Type;
@@ -146,6 +147,7 @@ export const Separable = Schema.Union([
     reason: Schema.Literals([
       "unsupported",
       "unwritten",
+      "unreadable",
       "unparsed",
       "tooLarge",
       "empty",
@@ -176,7 +178,7 @@ Applied to `.cairn/spec.md` on the branch `cairn/separable-in-code` on 2026-11-2
 > - One declaration reaches `FUNNEL` (0.75) or more of the others: `reorder the work`.
 > - Two tasks name the same declaration, or one names a declaration that depends on one the other names: `reorder the work`.
 > - Two or more tasks name declarations and none of theirs depends on another's: `split the file`, with each task's declarations and the tasks that name none.
-> - Otherwise the hotspot is reported alone, with why: fewer than two tasks name a declaration, or the file declares nothing, is not written yet, is not JavaScript or TypeScript, does not parse or is larger than 1 MiB. A file does not parse when oxc reports an error and returns no statements.
+> - Otherwise the hotspot is reported alone, with why: fewer than two tasks name a declaration, or the file declares nothing, is not written yet, is not JavaScript or TypeScript, cannot be read safely, does not parse or is larger than 1 MiB. A file cannot be read safely when it is not a regular file, its path leads outside the checkout or the read fails; it is never taken for one not written yet. A file does not parse when oxc reports an error and returns no statements.
 >
 > Plan output, after `conflicts`:
 >
@@ -197,7 +199,7 @@ Also changed:
 - `prd judge` asked `separable` too, on its own, and `--strict` exits 1 on any flag, so a decided hotspot failed it. The section now says `prd judge` builds no file input, and that a hotspot never changes what `--strict` exits with. That is a change in behaviour. `Files:` and `Tests:` cover the command and its test. The second-model review found this.
 - In `spec.planning.conflict-scores`, the comment on `conflicts.hotspot` says the plan reports the hotspot, not that judging asks about it.
 - `Files:` gained `packages/core/src/separable.ts` and `packages/cli/src/declarations.ts`. `Tests:` gained properties: one declaration or a funnel never splits; adding a `uses` edge never turns "reorder" into "split"; an `unread` shape is always alone.
-- Not changed: `prd.conflicts.planning` still says "Judging flags a plan where many parallel tasks share one file". It should become "The plan flags"; a PRD edit also regenerates the demo trace.
+- `prd.conflicts.planning` said "Judging flags a plan where many parallel tasks share one file". It now says "The plan flags a file that many parallel tasks share", and the section's `writtenFrom` records the PRD section's new hash, as `prd plan --accept` would. Both review rounds found the conflict.
 - Lint gains one warning: `stale-task` on t142, which built the section before this edit. It is left in place because no task builds the new rules yet.
 
 ## What to measure before committing

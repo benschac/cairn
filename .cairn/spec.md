@@ -2596,7 +2596,7 @@ Hotspots. When `conflicts.hotspot` or more tasks that can run together share one
 - One declaration reaches `FUNNEL` (0.75) or more of the others: `reorder the work`.
 - Two tasks name the same declaration, or one names a declaration that depends on one the other names: `reorder the work`.
 - Two or more tasks name declarations and none of theirs depends on another's: `split the file`, with each task's declarations and the tasks that name none.
-- Otherwise the hotspot is reported alone, with why: fewer than two tasks name a declaration, or the file declares nothing, is not written yet, is not JavaScript or TypeScript, does not parse or is larger than 1 MiB. A file does not parse when oxc reports an error and returns no statements.
+- Otherwise the hotspot is reported alone, with why: fewer than two tasks name a declaration, or the file declares nothing, is not written yet, is not JavaScript or TypeScript, cannot be read safely, does not parse or is larger than 1 MiB. A file cannot be read safely when it is not a regular file, its path leads outside the checkout or the read fails; it is never taken for one not written yet. A file does not parse when oxc reports an error and returns no statements.
 
 Plan output, after `conflicts`:
 

@@ -7950,7 +7950,14 @@
       "writtenFrom": {
         "body": "9407e24c2ad350f4ac08776bd95cad98e57320b2f11477c3292bda682a7c07c3",
         "prd": {
-          "prd.conflicts.planning": "608dc7d946e8d0a246891f6736c6dc8f778ae7393aac64fc5e8fc1f16546b836"
+          "prd.conflicts.planning": "b13572aa182e525d0cab34d3eb49a51f5714bd9c98526f84beeae4dca401efd7"
+        },
+        "spec": {
+          "spec.planning.conflict-scores": "e56017044ed1e2c5c3c13e5bd93a673260a99ea1e307fd78ce4ac1b8b2613440",
+          "spec.contract.relation-kinds": "85d1749e228341c004aefa5deb731fe83a19e989956ecca4c348465fd85d4485",
+          "spec.planning.stack-order": "da1f3c328cfeaafeaafb13f492d1ee0c1208333514087bf0af43319c20a481ef",
+          "spec.planning.cairn-plan": "8829c8ff9ea7b29d651e817a9477c76ee2a43b0373970ec631140d00d99ffcec",
+          "spec.judging.questions": "c1ae76ffee8ff42df3b4b3844c8c1e78ba890c487fdad7dcaa69898e10ffb940"
         }
       }
     },
