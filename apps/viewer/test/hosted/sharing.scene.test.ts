@@ -16,6 +16,7 @@ import {
   setMemberAccess,
 } from "../../src/hosted/api.ts";
 import { DocumentsMessage, Opened } from "../../src/hosted/directory.ts";
+import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Dialog, SharingMessage, Step, type Roster } from "../../src/hosted/sharing.ts";
@@ -50,6 +51,7 @@ import { ACME_ADMIN, ACME_MEMBER, refusal } from "./settingsSupport.ts";
 import {
   ACME,
   PERSONAL,
+  docLinksLoaded,
   documentOf,
   inHostedBuild,
   loadedOf,
@@ -173,6 +175,7 @@ const atReader = (document: Document, access: string, workspace = ACME_ADMIN) =>
       LoadDocument.make({ document: document.id }),
       settledDocument(document.id, Result.succeed(viewOf(document, MARKDOWN, access))),
     );
+    s.resolve(LoadDocLinks.make({ document: document.id }), docLinksLoaded(document.id));
     s.pipe(prdScrolledTo("prd.roadmap"));
     return s;
   });
