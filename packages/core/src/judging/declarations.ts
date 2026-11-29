@@ -1,12 +1,15 @@
 import { Array, Option, String, Struct, pipe } from "effect";
 
 /**
- * Where the scanner is: in code, with the braces it has opened there, or inside a comment, a
- * string, a template literal, a regular expression or a regular expression's character class.
+ * Where the scanner is: in code, with the braces and parentheses it has opened there, or inside a
+ * comment, a string, a template literal, a regular expression or a regular expression's character
+ * class.
  */
 interface Context {
   readonly kind: "block" | "class" | "code" | "double" | "line" | "regex" | "single" | "template";
   readonly braces: number;
+  /** For each parenthesis open, whether it holds the condition of an `if`, `while`, `for` or `with`. */
+  readonly parens: ReadonlyArray<boolean>;
 }
 
 interface Scan {
@@ -22,8 +25,8 @@ interface Scan {
   readonly skip: number;
 }
 
-const CODE: Context = { braces: 0, kind: "code" };
-const inside = (kind: Context["kind"]): Context => ({ braces: 0, kind });
+const CODE: Context = { braces: 0, kind: "code", parens: [] };
+const inside = (kind: Context["kind"]): Context => ({ braces: 0, kind, parens: [] });
 
 /** After one of these, or at the start, a `/` opens a regular expression rather than dividing. */
 const BEFORE_REGEX = "(,=:[!&|?{};+-*%<>~^";
@@ -43,6 +46,8 @@ const KEYWORDS_BEFORE_REGEX = [
   "void",
   "yield",
 ];
+/** After the condition of one of these, a statement starts, so a `/` opens a regular expression. */
+const CONTROL = ["for", "if", "while", "with"];
 const WORD = /^[\w$]$/u;
 const SPACE = /^\s$/u;
 
@@ -118,20 +123,30 @@ const step = (scan: Scan, char: string, next: string): Scan => {
     return leave(scan);
   }
   const braces = char === "{" ? at.braces + 1 : char === "}" ? at.braces - 1 : at.braces;
+  const parens =
+    char === "("
+      ? Array.append(at.parens, Array.contains(CONTROL, scan.word))
+      : char === ")"
+        ? Array.dropRight(at.parens, 1)
+        : at.parens;
+  const endsCondition = char === ")" && Option.getOrElse(Array.last(at.parens), () => false);
   const word = WORD.test(char) ? (WORD.test(scan.last) ? `${scan.word}${char}` : char) : "";
+  const inner = Struct.assign(at, { braces, parens });
   return SPACE.test(char)
-    ? Struct.assign(scan, { at: Struct.assign(at, { braces }) })
-    : Struct.assign(scan, { at: Struct.assign(at, { braces }), last: char, word });
+    ? Struct.assign(scan, { at: inner })
+    : Struct.assign(scan, { at: inner, last: endsCondition ? ";" : char, word });
 };
 
 const topLevel = (scan: Scan) => scan.at.kind === "code" && Array.isReadonlyArrayEmpty(scan.around);
 
 /**
  * `source` with every character outside top-level code, in comments, strings, template literals and
- * regular expressions, turned into a space. Line breaks stay, so a line is where it was.
+ * regular expressions, turned into a space, and the depth of braces at each character: `-1` for one
+ * that is not top-level code. Line breaks stay, so a line is where it was.
  */
-const codeOf = (source: string): string => {
-  const chars = Array.fromIterable(source);
+const codeOf = (source: string) => {
+  // UTF-16 code units, so a position here is a position in the string a match gives.
+  const chars = String.split("")(source);
   const start: Scan = { around: [], at: CODE, escaped: false, last: "", skip: 0, word: "" };
   const [, kept] = Array.mapAccum(chars, start, (scan, char, at) => {
     const after = step(
@@ -139,9 +154,19 @@ const codeOf = (source: string): string => {
       char,
       Option.getOrElse(Array.get(chars, at + 1), () => ""),
     );
-    return [after, (topLevel(scan) && topLevel(after)) || char === "\n" ? char : " "] as const;
+    const top = topLevel(scan) && topLevel(after);
+    return [
+      after,
+      [top || char === "\n" ? char : " ", top ? scan.at.braces : -1] as const,
+    ] as const;
   });
-  return Array.join(kept, "");
+  return {
+    code: Array.join(
+      Array.map(kept, ([char]) => char),
+      "",
+    ),
+    depths: Array.map(kept, ([, depth]) => depth),
+  };
 };
 
 /** A line that starts a declaration: its name, or the bracket that opens its binding pattern. */
@@ -153,33 +178,46 @@ const CLOSERS = ["}", "]", ")"];
 
 /**
  * The names a binding pattern such as `{ read, write: put, ...rest }` or `[first, second = 0]`
- * binds, read from the bracket at `from` in `code` to the one that closes it. A key before `:`
- * and a default after `=` bind nothing.
+ * binds, read from the bracket at `from` in `code` to the one that closes it. A key before `:`,
+ * a computed key such as `[keys.name]` in an object pattern and a default after `=` bind nothing.
  */
 const bindingsOf = (code: string, from: number): ReadonlyArray<string> => {
   let names = Array.empty<string>();
   let pending = Option.none<string>();
   let depth = 0;
-  let defaultAt = Option.none<number>();
+  let brackets = Array.empty<string>();
+  // What is being skipped, a default or a computed key, and the depth it started at.
+  let skipping = Option.none<{ readonly depth: number; readonly key: boolean }>();
   // loop: reads tokens only as far as the bracket that closes the pattern
   for (const [token] of String.matchAll(PATTERN_TOKEN)(String.slice(from)(code))) {
     const opens = Array.contains(OPENERS, token);
     const closes = Array.contains(CLOSERS, token);
-    if (Option.isSome(defaultAt)) {
-      if ((token === "," || closes) && depth === defaultAt.value) {
-        defaultAt = Option.none();
-      }
+    const after = opens ? depth + 1 : closes ? depth - 1 : depth;
+    const inObject = Option.exists(Array.last(brackets), (bracket) => bracket === "{");
+    if (Option.isSome(skipping)) {
+      const ends = skipping.value.key
+        ? closes && after === skipping.value.depth
+        : (token === "," || closes) && depth === skipping.value.depth;
+      skipping = ends ? Option.none() : skipping;
     } else if (token === ":") {
       pending = Option.none();
     } else if (token === "=" || token === "," || opens || closes) {
       names = Array.appendAll(names, Option.toArray(pending));
       pending = Option.none();
-      defaultAt = token === "=" ? Option.some(depth) : Option.none();
+      skipping =
+        token === "=" || (token === "[" && inObject)
+          ? Option.some({ depth, key: token === "[" })
+          : Option.none();
     } else if (token !== "...") {
       names = Array.appendAll(names, Option.toArray(pending));
       pending = Option.some(token);
     }
-    depth = opens ? depth + 1 : closes ? depth - 1 : depth;
+    brackets = opens
+      ? Array.append(brackets, token)
+      : closes
+        ? Array.dropRight(brackets, 1)
+        : brackets;
+    depth = after;
     if (depth === 0) {
       break;
     }
@@ -190,19 +228,24 @@ const bindingsOf = (code: string, from: number): ReadonlyArray<string> => {
 /**
  * The names a JavaScript or TypeScript file declares at its top level, in order, each once: each
  * `const`, `let`, `var`, `function`, `class`, `interface`, `type`, `enum` and `namespace`
- * that starts a line at its first column, exported or not, and each name a top-level binding
- * pattern binds. Comments, strings, template literals and regular expressions are skipped, so a
- * declaration quoted inside one is not read.
+ * that starts a line at its first column outside any braces, exported or not, and each name a
+ * top-level binding pattern binds. Comments, strings, template literals and regular expressions are
+ * skipped, so a declaration quoted inside one is not read. JSX is not read.
  */
 export const declarationsOf = (source: string): ReadonlyArray<string> => {
-  const code = codeOf(source);
+  const { code, depths } = codeOf(source);
   return Array.dedupe(
     Array.flatMap(Array.fromIterable(String.matchAll(DECLARATION)(code)), (found) =>
       pipe(
-        Option.fromUndefinedOr(found[1]),
+        Option.fromUndefinedOr(found.index),
+        Option.filter((at) => Option.exists(Array.get(depths, at), (depth) => depth === 0)),
         Option.match({
-          onNone: () => bindingsOf(code, (found.index ?? 0) + String.length(found[0]) - 1),
-          onSome: (name) => [name],
+          onNone: () => [],
+          onSome: (at) =>
+            Option.match(Option.fromUndefinedOr(found[1]), {
+              onNone: () => bindingsOf(code, at + String.length(found[0]) - 1),
+              onSome: (name) => [name],
+            }),
         }),
       ),
     ),

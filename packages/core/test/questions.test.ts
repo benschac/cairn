@@ -900,6 +900,21 @@ describe("separableInputOf", () => {
     ]);
   });
 
+  it("reads a regular expression after a condition, and no name from a computed key or a function body", () => {
+    const source = Array.join(
+      [
+        "function check(x) {",
+        "  if (x) /`/.test(x);",
+        "const { inside } = x;",
+        "}",
+        "export const next = 1;",
+        "export const { [keys.name]: local, keep } = values;",
+      ],
+      "\n",
+    );
+    expect(declarationsOf(source)).toEqual(["check", "next", "local", "keep"]);
+  });
+
   it("gives each section the declarations its body names as words", () => {
     expect(
       separableInputOf("src/conflicts.ts", declarationsOf(SOURCE), [
