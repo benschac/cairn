@@ -7,6 +7,7 @@ import { expect } from "vitest";
 
 import { Viewer } from "../../src/app.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
+import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
 import {
   LoadEditor,
@@ -33,7 +34,15 @@ import { PushUrl } from "../../src/route.ts";
 import { RestoreRevision } from "../../src/hosted/history.ts";
 import { UrlRequest } from "../../src/url.ts";
 import { byRole, data, prdScrolledTo, sent, type ViewerSteps } from "../fixtures.ts";
-import { PERSONAL, documentOf, inHostedBuild, meOf, signedIn, viewOf } from "./support.ts";
+import {
+  PERSONAL,
+  docLinksLoaded,
+  documentOf,
+  inHostedBuild,
+  meOf,
+  signedIn,
+  viewOf,
+} from "./support.ts";
 
 // The room socket of an open PRD: what a message from it does to the reader, the editor and the
 // history, which of its messages are heard, and how the socket comes back. The socket itself is a
@@ -169,6 +178,7 @@ const reading = (
         DocumentsMessage.SettledLoadDocument({ document: DOC.id, result: Result.succeed(view) }),
       ),
     );
+    s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
     s.pipe(prdScrolledTo(FIRST_SECTION));
     return s;
   });
@@ -260,6 +270,7 @@ it.effect(
             }),
           ),
         );
+        s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
         s.pipe(prdScrolledTo(FIRST_SECTION));
         expect(waiting(s, "LoadRoomState")).toBe(0);
         s.subscription(socket(0), opened());
