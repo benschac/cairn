@@ -31,9 +31,10 @@ license: for two years it withholds one use, competing with Cairn.
   including inside a business on proprietary projects. Changing Cairn does not
   oblige you to publish anything.
 - **A competing use is not permitted.** You may not make Cairn available to
-  others in a commercial product or service that substitutes for Cairn, or for
-  another product or service the maintainer offers with it, such as the hosted
-  prdddd, or that offers the same or substantially similar functionality.
+  others in a commercial product or service that substitutes for Cairn, that
+  substitutes for another product or service the maintainer offered with it
+  when that version of Cairn was made available, such as a hosted prdddd, or
+  that offers the same or substantially similar functionality.
 - **Each version becomes Apache 2.0.** Two years after a version is made
   available, you may use it under the Apache License, version 2.0, with no
   restriction on competing use.

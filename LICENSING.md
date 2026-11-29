@@ -19,8 +19,9 @@ is not legal advice. Items marked **Legal review** need a lawyer.
 The Functional Source License lets anyone use, change and redistribute Cairn
 for any purpose except a Competing Use: making it available to others in a
 commercial product or service that substitutes for Cairn, substitutes for
-another product or service the maintainer offers with it, or offers the same
-or substantially similar functionality. It has no copyleft: nobody has to
+another product or service the maintainer offered with it on the date that
+version of Cairn was made available, or offers the same or substantially
+similar functionality. It has no copyleft: nobody has to
 publish their changes. Two years after a version is made available, that
 version is also licensed under Apache-2.0, and the restriction ends for it.
 A competing fork or hosted service built on Cairn's recent code is therefore
@@ -33,9 +34,11 @@ call Cairn source-available, not open source.
 
 **License history.** Cairn had no license until 2026-11-25, when commit
 `ef92c4f` put it under `AGPL-3.0-only`. On 2026-11-29 the maintainer, who
-holds all of the copyright (see
+holds the copyright in all of Cairn's own code (see
 [Historical contributions](#historical-contributions)), changed it to
-`FSL-1.1-ALv2`. The versions published in between were offered under the AGPL,
+`FSL-1.1-ALv2`. Material written by others, listed under
+[Vendored and copied material](#vendored-and-copied-material), was never
+Cairn's to license and keeps its own terms. The versions published in between were offered under the AGPL,
 and that offer cannot be withdrawn from copies already made: anyone may keep
 using those versions under it. Every later version is under the FSL only.
 
@@ -47,13 +50,18 @@ right to names, so "prdddd" and the domains stay the maintainer's.
 
 **Cairn and what it produces.** The license covers Cairn's code. PRDs, specs,
 manifests, branches and code that users write or generate with Cairn are
-theirs, and the [README](README.md#license) says so. Two things would blur
-that line, and neither happens today as far as this audit found:
+theirs, and the [README](README.md#license) says so. Two things blur that
+line. The first happens today in one small case; the second does not:
 
 - If Cairn copies its own files into a user's repository (templates, hooks,
   generated scaffolding), those copies are Cairn code under the FSL, and its
-  terms travel with them. Before shipping such a feature, license those
-  templates permissively (see [Open legal questions](#open-legal-questions)).
+  terms travel with them. `cairn init` does this with one file: it writes
+  `packages/cli/src/templates/prd.md`, a 13-line starter PRD, to the user's
+  `.cairn/prd.md`. No exception has been applied to it, so that text is under
+  the FSL until the user replaces it with their own. Whether to license the
+  template permissively is the maintainer's to decide (see
+  [Open legal questions](#open-legal-questions)); do so before adding more
+  templates.
 - If a user links Cairn's packages into their own program, that program
   contains Cairn code, and the FSL's limit on competing use applies to it.
   Cairn's packages are `private` and not
@@ -118,14 +126,17 @@ does not collect them yet (see [Follow-up work](#follow-up-work)).
 
 ## Vendored and copied material
 
-| Path                                                                             | What it is                                                               | License                            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
-| `.agent_sources/ratstack/source/`                                                | rat-stack skill and principles, read by agents                           | MIT, Copyright (c) 2026 Joel Hooks |
-| `.agent_sources/ratstack/source/skills/rat-stack-mode/`                          | Same, with a second notice                                               | MIT, Copyright (c) 2026 Lauren Tan |
-| `.agent_sources/ratstack/guide.txt`, `docs.txt`                                  | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                | Not stated; see open questions     |
-| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md` | Indexes and checklists written for Cairn, pointing at installed packages | Cairn's own; FSL                   |
+| Path                                                                             | What it is                                                                                 | License                                                            |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `.agent_sources/ratstack/source/`                                                | rat-stack skill and principles, read by agents                                             | MIT, Copyright (c) 2026 Joel Hooks                                 |
+| `.agent_sources/ratstack/source/skills/rat-stack-mode/`                          | Same, with a second notice                                                                 | MIT, Copyright (c) 2026 Lauren Tan                                 |
+| `.agent_sources/ratstack/guide.txt`, `docs.txt`                                  | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                                  | Not stated; see open questions                                     |
+| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md` | Indexes and checklists written for Cairn, pointing at installed packages                   | Cairn's own; FSL                                                   |
+| `.agents/skills/stately/scripts/engine/`                                         | A statechart checking engine adapted from pstack, inside the stately agent skill           | MIT, Copyright (c) 2026 Lauren Tan                                 |
+| `.agents/skills/*`                                                               | Agent skills that agents read while working on Cairn, most installed from other publishers | Not Cairn's code; per skill, mostly not stated; see open questions |
 
-The two rat-stack LICENSE files stay where they are, and
+The two rat-stack LICENSE files and the engine's `LICENSE.md` and `NOTICE.md`
+stay where they are, and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) gives the notice for Effect UI
 (`@effect/ui`, `@effect/ui-kit`; MIT, Copyright (c) 2023 Effectful Technologies Inc),
 which the viewer bundles. No other source file in the repository carries a copyright
@@ -336,8 +347,9 @@ No pricing, payment or license-enforcement code is added.
 3. Is "Benjamin Schachter, an individual, and successors and assigns" the
    right recipient, or should a company be formed first?
 4. Does the patent license need adjusting for an individual recipient?
-5. Should any template Cairn writes into a user's repository be licensed
-   permissively, so it is free of the FSL's terms?
+5. Should the starter PRD that `cairn init` writes, and any later template
+   Cairn writes into a user's repository, be licensed permissively, so it is
+   free of the FSL's terms?
 6. Are the AI-assisted contribution terms (section 8) enough, given unsettled
    law on the copyrightability of AI output?
 7. Under what terms are ratstack.sh's `llms.txt` and `llms-full.txt`
@@ -349,7 +361,10 @@ No pricing, payment or license-enforcement code is added.
 9. Should "prdddd" be cleared and registered as a trademark before launch,
    and should the README state a name policy (the FSL's Trademarks clause
    already grants no right to the names)?
-10. Is the FSL's "Competing Use" clear enough for Cairn, which is a local CLI,
+10. Which skills under `.agents/skills/` were written for Cairn and which
+    were installed from other publishers, and under what terms may the
+    installed ones be kept in a public repository?
+11. Is the FSL's "Competing Use" clear enough for Cairn, which is a local CLI,
     a viewer and a hosted service? And since the FSL applies to "each version"
     from "the date we make the Software available", does the two-year clock
     run from each push to the public repository or from each tagged release?
