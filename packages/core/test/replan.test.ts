@@ -17,11 +17,15 @@ import {
   bodyHashOf,
   cosmeticOf,
   derivedOf,
+  itemsOf,
   lint,
   outOfDateOf,
+  replanDetailsOf,
   replanOf,
   sectionsOf,
+  staleFindings,
   withImplements,
+  withItemMappings,
 } from "../src/index.ts";
 import type { Finding, Replan } from "../src/index.ts";
 
@@ -408,8 +412,18 @@ it.prop(
     const prd = prdOf(shape, true);
     const spec = specOf(shape, true);
     const manifest = manifestOf(shape);
-    const found = replanOf(prd, spec, indexOf(shape), manifest);
+    const prdSections = sectionsOf(prd);
+    const { replan: found, staleness } = replanDetailsOf(
+      prdSections,
+      sectionsOf(spec),
+      itemsOf(prd, prdSections),
+      indexOf(shape),
+      manifest,
+    );
     const findings = lint(prd, spec, manifest, { humanPaths: [] }, Option.some(indexOf(shape)));
+    expect(staleFindings(staleness)).toEqual(
+      Array.filter(findings, ({ rule }) => rule === "stale-section" || rule === "stale-task"),
+    );
     const of = (rule: Finding["rule"]) =>
       Array.filter(findings, (finding) => finding.rule === rule);
     const lineOf = (id: string) =>
@@ -887,3 +901,42 @@ it.prop(
     expect(Array.length(unmapped)).toBe(Array.length(expected));
   },
 );
+
+it("maps items in arrival order to the first own Implements line of the first matching heading", () => {
+  const first = SpecSectionId.make("spec.first");
+  const second = SpecSectionId.make("spec.second");
+  const one = PrdSectionId.make("prd.one");
+  const two = PrdSectionId.make("prd.two");
+  const three = PrdSectionId.make("prd.three");
+  const spec = [
+    "## First {#spec.first}",
+    "- Implements: `prd.one`  ",
+    "- Implements: `prd.three`",
+    "### Inherits {#spec.child}",
+    "## Duplicate {#spec.first}",
+    "- Implements:",
+    "## Second {#spec.second}",
+    "- Implements:",
+    "",
+  ];
+  const mappings = [
+    { section: first, item: one },
+    { section: second, item: two },
+    { section: first, item: three },
+    { section: first, item: two },
+    { section: first, item: three },
+    { section: SpecSectionId.make("spec.child"), item: one },
+    { section: SpecSectionId.make("spec.missing"), item: one },
+  ];
+  expect(String.split("\n")(withItemMappings(Array.join(spec, "\n"), mappings))).toEqual([
+    "## First {#spec.first}",
+    "- Implements: `prd.one`, `prd.three`, `prd.two`",
+    "- Implements: `prd.three`",
+    "### Inherits {#spec.child}",
+    "## Duplicate {#spec.first}",
+    "- Implements:",
+    "## Second {#spec.second}",
+    "- Implements: `prd.two`",
+    "",
+  ]);
+});

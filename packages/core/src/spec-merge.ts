@@ -1,51 +1,58 @@
 import type { PrdSectionId, SpecSectionId } from "@cairn/contract";
-import { Array, Option, String } from "effect";
+import { Array, HashMap, Option, Record, String } from "effect";
 
 import { keyEntriesOf, keyLineIndexesOf, sectionsOf } from "./sections.ts";
 
 /** The line of a key list that holds a section's own `Implements`. */
 const IMPLEMENTS = /^- Implements:/u;
 
-/** An `Implements` line with `item` added after the IDs it names. */
-const appended = (line: string, item: PrdSectionId) => {
+interface ItemMapping {
+  readonly item: PrdSectionId;
+  readonly section: SpecSectionId;
+}
+
+const appendItem = (line: string, { item }: ItemMapping): string => {
+  if (Array.some(keyEntriesOf([line]), ([, values]) => Array.contains(values, item))) {
+    return line;
+  }
   const kept = String.trimEnd(line);
   return `${kept}${String.endsWith(":")(kept) ? "" : ","} \`${item}\``;
 };
 
 /**
- * `spec` with `item` added to the `Implements` line of spec section `section`
- * (`spec.planning.again.mapping-items`). Every other line stays as it was. The spec is unchanged
- * when the section is not there, has no `Implements` line of its own, or already names the item
- * there. Pure.
+ * Adds the mapped items to each section's first own `Implements` line, in the order
+ * the mappings arrived. These edits never move a line, so the headings parsed from
+ * `spec` are valid for the whole batch.
  */
-export const withImplements = (
+export const withItemMappings = (
   spec: string,
-  section: SpecSectionId,
-  item: PrdSectionId,
+  mappings: ReadonlyArray<ItemMapping>,
+  sections = sectionsOf(spec),
 ): string => {
-  const lines = String.split(spec, "\n");
-  const target: string = section;
-  return Option.getOrElse(
-    Array.findFirst(sectionsOf(spec), (found) => found.id === target).pipe(
-      Option.flatMap((found) => {
-        const body = String.split(found.body, "\n");
-        return Array.findFirst(keyLineIndexesOf(body), (at) =>
-          Option.exists(Array.get(body, at), (line) => IMPLEMENTS.test(line)),
-        ).pipe(
-          Option.filter((at) =>
-            Array.every(
-              keyEntriesOf(Option.toArray(Array.get(body, at))),
-              ([, values]) => !Array.contains(values, item),
-            ),
-          ),
-          // The body starts on the line after the heading, which is line `found.line` (1-based).
-          Option.flatMap((at) =>
-            Array.modify(lines, found.line + at, (line) => appended(line, item)),
-          ),
-        );
-      }),
-      Option.map(Array.join("\n")),
+  const groups = Array.groupBy(mappings, ({ section }): string => section);
+  const updates = HashMap.fromIterable(
+    Array.getSomes(
+      Array.map(Record.toEntries(groups), ([id, group]) =>
+        Option.gen(function* () {
+          const section = yield* Array.findFirst(sections, (found) => found.id === id);
+          const body = String.split(section.body, "\n");
+          const at = yield* Array.findFirst(keyLineIndexesOf(body), (index) =>
+            Option.exists(Array.get(body, index), (line) => IMPLEMENTS.test(line)),
+          );
+          const line = yield* Array.get(body, at);
+          return [section.line + at, Array.reduce(group, line, appendItem)] as const;
+        }),
+      ),
     ),
-    () => spec,
+  );
+  return Array.join(
+    Array.map(String.split(spec, "\n"), (line, at) =>
+      Option.getOrElse(HashMap.get(updates, at), () => line),
+    ),
+    "\n",
   );
 };
+
+/** Adds one item to the named section's own `Implements` line, if it has one. */
+export const withImplements = (spec: string, section: SpecSectionId, item: PrdSectionId): string =>
+  withItemMappings(spec, [{ item, section }]);

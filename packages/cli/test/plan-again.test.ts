@@ -1,4 +1,11 @@
-import { JudgmentsJson, Manifest, SpecIndexJson, SpecSectionId, TaskDraft } from "@cairn/contract";
+import {
+  JudgmentsJson,
+  Manifest,
+  Sha,
+  SpecIndexJson,
+  SpecSectionId,
+  TaskDraft,
+} from "@cairn/contract";
 import type { IndexedSection, PrdSectionId, SpecIndex } from "@cairn/contract";
 import { bodyHashOf, lint, readHashOf, sectionsOf } from "@cairn/core";
 import { NodeServices } from "@effect/platform-node";
@@ -745,6 +752,38 @@ const COSMETIC_LINE =
   "stale  spec.capture (likely cosmetic: prd.capture, 0.06), run cairn plan --accept spec.capture";
 
 const REWRITE_ASKED = [{ prdSections: ["prd.capture"], rewrite: ["spec.capture"] }];
+
+it.effect("a matching recent body stops the history search even after an unreadable revision", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { root, run, write } = yield* setup({ "prd.md": TYPO });
+      yield* run({ options: { spec: true } });
+      yield* write("prd.md", PRD);
+      const reads = yield* Ref.make(0);
+      const revisions = Array.makeBy(12, (i) => Sha.make(String.padStart(40, "0")(i.toString(16))));
+      const history = Layer.effect(
+        Git,
+        Git.use((git) =>
+          Effect.succeed(
+            Struct.assign(git, {
+              revisionsOf: () => Effect.succeed(revisions),
+              fileAt: (path: string, revision: string) =>
+                Ref.update(reads, (count) => count + 1).pipe(
+                  Effect.andThen(
+                    revision === revisions[1] ? Effect.succeed(TYPO) : git.fileAt(path, revision),
+                  ),
+                ),
+            }),
+          ),
+        ),
+      ).pipe(Layer.provide(Git.memory()));
+      const { lines } = yield* run(Struct.assign(cosmeticRun(root, 0.06), { git: history }));
+      expect(lines).toContain(COSMETIC_LINE);
+      const fetched = yield* Ref.get(reads);
+      expect(fetched).toBeLessThan(Array.length(revisions));
+    }),
+  ),
+);
 
 it.effect("a typo fix the judge reads as no change leaves its section unwritten and marked", () =>
   inRepository(

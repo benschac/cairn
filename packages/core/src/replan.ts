@@ -389,6 +389,33 @@ export const Replan = Schema.Struct({
 });
 export type Replan = typeof Replan.Type;
 
+/** Compute the incremental plan and the evidence for its warnings from the same parsed documents. */
+export const replanDetailsOf = (
+  prdSections: ReadonlyArray<Section>,
+  specSections: ReadonlyArray<Section>,
+  prdItems: ReadonlyArray<Item>,
+  index: SpecIndex,
+  manifest: Option.Option<Manifest>,
+): { readonly replan: Replan; readonly staleness: Staleness } => {
+  const tasks = Option.match(manifest, {
+    onNone: (): ReadonlyArray<ManifestTask> => [],
+    onSome: (plan) => plan.tasks,
+  });
+  const staleness = stalenessOf(prdSections, specSections, index, tasks);
+  const replan: Replan = {
+    rewritable: staleness.rewritable,
+    staleSections: Array.map(staleness.sections, ({ id }) => id),
+    staleTasks: Array.map(staleness.tasks, ({ task }) => task.id),
+    uncovered: Array.filter(
+      Array.map(uncoveredOf(prdSections, specSections), ({ id }) => id),
+      Schema.is(PrdSectionId),
+    ),
+    unmappedItems: unmappedItemsOf(prdSections, specSections, prdItems, index),
+    untasked: untaskedOf(specSections, tasks),
+  };
+  return { replan, staleness };
+};
+
 /**
  * What a second `cairn plan` adds to a plan (see `spec.planning.again`). `prd` and `spec` are the
  * markdown of `prd.md` and `spec.md`, `index` is `spec.json`, and there is no manifest when the
@@ -401,24 +428,9 @@ export const replanOf = (
   index: SpecIndex,
   manifest: Option.Option<Manifest>,
 ): Replan => {
-  const prdSections = sectionsOf(prd);
-  const specSections = sectionsOf(spec);
-  const tasks = Option.match(manifest, {
-    onNone: (): ReadonlyArray<ManifestTask> => [],
-    onSome: (plan) => plan.tasks,
-  });
-  const staleness = stalenessOf(prdSections, specSections, index, tasks);
-  return {
-    rewritable: staleness.rewritable,
-    staleSections: Array.map(staleness.sections, ({ id }) => id),
-    staleTasks: Array.map(staleness.tasks, ({ task }) => task.id),
-    uncovered: Array.filter(
-      Array.map(uncoveredOf(prdSections, specSections), ({ id }) => id),
-      Schema.is(PrdSectionId),
-    ),
-    unmappedItems: unmappedItemsOf(prdSections, specSections, itemsOf(prd, prdSections), index),
-    untasked: untaskedOf(specSections, tasks),
-  };
+  const sections = sectionsOf(prd);
+  return replanDetailsOf(sections, sectionsOf(spec), itemsOf(prd, sections), index, manifest)
+    .replan;
 };
 
 /**

@@ -24,7 +24,6 @@ import {
   Number,
   Option,
   Record,
-  Ref,
   Result,
   Schema,
   String,
@@ -68,9 +67,8 @@ export interface Refined {
 const CONCURRENT_SPLITS = 4;
 
 /**
- * `Judge.judge` always judges a stack too. The stack checkpoint runs in `cairn plan` after
- * `stackOf`, so `refine` gives it this placeholder and drops what comes back. Each run keeps the
- * stack judgments from its first call as `previous`, so the stack is asked once per run.
+ * `JudgingInputs` carries a stack even during refinement. Its question waits until
+ * `stackOf` has ordered the real tasks.
  */
 const PLACEHOLDER_STACK: StackJudgingInput = {
   feature: StackJudgingInput.fields.feature.make("refine"),
@@ -462,7 +460,6 @@ export const refineWith = Effect.fn("refineWith")(function* (
 ) {
   const judge = yield* Judge;
   const planner = yield* Planner;
-  const stack = yield* Ref.make<ReadonlyArray<Judgment>>([]);
   const { maxRounds, minProbability } = config.judge;
   const prdById = byId(sectionsOf(input.prd));
 
@@ -488,12 +485,8 @@ export const refineWith = Effect.fn("refineWith")(function* (
         stack: PLACEHOLDER_STACK,
         tasks: Array.zipWith(ids, drafts, (id, draft) => ({ id, input: draft.input })),
       },
-      { judgments: yield* Ref.get(stack), model: config.judge.model, version: 1 },
-      { asks: (question) => question !== "ordered" },
-    );
-    yield* Ref.set(
-      stack,
-      Array.filter(result.judgments, (judgment) => judgment.target.kind === "stack"),
+      { judgments: [], model: config.judge.model, version: 1 },
+      { asks: (question) => question !== "ordered" && question !== "oneFeature" },
     );
     const inRound = (judgment: Judgment, target: JudgmentTarget) =>
       Struct.evolve(judgment, { round: () => round, target: () => target });

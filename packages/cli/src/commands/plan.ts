@@ -29,22 +29,21 @@ import {
   historyOf,
   hotspotsOf,
   inputsOf,
-  itemsOf,
   lint,
   orderingOf,
   orderingsOf,
-  outOfDateOf,
   partOf,
   prdSectionsBuiltBy,
   refusalOf,
-  replanOf,
+  replanDetailsOf,
   scopeOf,
   sectionIdsOf,
   sectionsOf,
   stackOf,
+  staleFindings,
   uncoveredItemsOf,
   uncoveredOf,
-  withImplements,
+  withItemMappings,
   withStackDiagram,
   yesNoOf,
 } from "@cairn/core";
@@ -57,6 +56,7 @@ import type {
   Part,
   Replan,
   StackOrderError,
+  StaleSection,
   UnmappedItem,
 } from "@cairn/core";
 import {
@@ -106,6 +106,7 @@ import { Judge, JudgeError, fileInputsOf, inputHashesOf } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { effortFor, livePlannerModels } from "../models.ts";
+import { planDocuments, type PlanDocuments } from "../plan-documents.ts";
 import { Planner, PlannerError } from "../planner.ts";
 import { breakdownLines, breakdownOf } from "../print-run.ts";
 import { changeLines, flagsOf, reportLines, targetName } from "../print-judgments.ts";
@@ -324,8 +325,8 @@ const nothingPlanned: Planned = { errors: 0, flags: 0, part: [], sections: 0, ta
  * The feature's name for the manifest: the ID of the first heading of the PRD, without `prd.`,
  * which is already kebab-case.
  */
-const featureOf = (prd: string): Slug =>
-  Array.findFirst(sectionsOf(prd), (section) => Predicate.isNotUndefined(section.id)).pipe(
+const featureOf = (sections: ReadonlyArray<Section>): Slug =>
+  Array.findFirst(sections, (section) => Predicate.isNotUndefined(section.id)).pipe(
     Option.flatMapNullishOr((section) => section.id),
     Option.map(String.replace(/^prd\./u, "")),
     Option.map(String.replaceAll(".", "-")),
@@ -395,6 +396,7 @@ const withNewline = (text: string) => (String.endsWith("\n")(text) ? text : `${t
 
 /** What a step reads: the options, the PRD with its IDs, and the config. */
 interface Inputs {
+  readonly documents: PlanDocuments;
   readonly config: CairnConfig;
   /** What judging has said in this run, in the order it said it. `judgments.json` keeps them. */
   readonly judged: Ref.Ref<ReadonlyArray<Judgment>>;
@@ -428,7 +430,11 @@ const withIds = (prd: string) => {
  * part run assigns item IDs as well, so an item whose `{#}` is filled in this run can be named. An
  * ID that names nothing, and `--respec` with IDs, are refused here, before anything is written.
  */
-const identified = Effect.fn("plan.identified")(function* (options: PlanOptions, prdText: string) {
+const identified = Effect.fn("plan.identified")(function* (
+  options: PlanOptions,
+  prdText: string,
+  documents: PlanDocuments,
+) {
   const given = Option.getOrElse(
     Option.fromUndefinedOr(options.part),
     (): ReadonlyArray<string> => [],
@@ -443,8 +449,8 @@ const identified = Effect.fn("plan.identified")(function* (options: PlanOptions,
     () => new PartRefused({ lines: [RESPEC_TAKES_NO_IDS] }),
   );
   const { added, markdown } = withIds(prdText);
-  const sections = sectionsOf(markdown);
-  const part = yield* Effect.fromResult(partOf(sections, itemsOf(markdown, sections), given)).pipe(
+  const { sections, items } = documents.prd(markdown);
+  const part = yield* Effect.fromResult(partOf(sections, items, given)).pipe(
     Effect.mapError(({ unknown }) => new PartRefused({ lines: Array.map(unknown, refusalOf) })),
   );
   return { added, markdown, part: Option.some(part) };
@@ -498,10 +504,10 @@ const isPrdSectionId = Schema.is(PrdSectionId);
  * candidate builds them (`spec.planning.again.mapping-items`), so a part run reads the items here,
  * or a part named by an item would plan nothing and lint would still refuse it.
  */
-const uncoveredWithItems = (prd: string, spec: string): ReadonlyArray<PrdSectionId> => {
-  const prdSections = sectionsOf(prd);
-  const items = itemsOf(prd, prdSections);
-  const specSections = sectionsOf(spec);
+const uncoveredWithItems = (
+  { sections: prdSections, items }: ReturnType<PlanDocuments["prd"]>,
+  specSections: ReadonlyArray<Section>,
+): ReadonlyArray<PrdSectionId> => {
   return Array.filter(
     Array.map(
       Array.appendAll(
@@ -514,28 +520,29 @@ const uncoveredWithItems = (prd: string, spec: string): ReadonlyArray<PrdSection
   );
 };
 
-/** `whole`, the plan's `replanOf`, narrowed to the part when the run has one. */
-const narrowed = (
-  part: Option.Option<Part>,
-  whole: Replan,
-  prd: string,
-  spec: string,
-  index: SpecIndex,
-): Replan =>
-  Option.match(part, {
-    onNone: () => whole,
-    onSome: (found) =>
-      scopeOf({ ...whole, uncovered: uncoveredWithItems(prd, spec) }, found, index),
-  });
-
-/** What the run acts on: the whole plan's `replanOf`, narrowed to the part when the run has one. */
+/** The whole replan and the work inside the requested part, derived from the same file contents. */
 const replanFor = (
-  part: Option.Option<Part>,
-  prd: string,
+  { part, prd, documents }: Pick<Inputs, "part" | "prd" | "documents">,
   spec: string,
   index: SpecIndex,
   manifest: Option.Option<Manifest>,
-): Replan => narrowed(part, replanOf(prd, spec, index, manifest), prd, spec, index);
+) => {
+  const parsed = documents.prd(prd);
+  const headings = documents.spec(spec);
+  const { replan, staleness } = replanDetailsOf(
+    parsed.sections,
+    headings,
+    parsed.items,
+    index,
+    manifest,
+  );
+  const scoped = Option.match(part, {
+    onNone: () => replan,
+    onSome: (found) =>
+      scopeOf({ ...replan, uncovered: uncoveredWithItems(parsed, headings) }, found, index),
+  });
+  return { replan, scoped, staleness };
+};
 
 /**
  * Says which sections a part run left alone that the whole plan would have written again: they
@@ -543,7 +550,7 @@ const replanFor = (
  * not report a section Cairn could rewrite, so the run does.
  */
 const reportMoved = Effect.fn("plan.reportMoved")(function* (
-  spec: string,
+  spec: ReadonlyArray<Section>,
   whole: Replan,
   scoped: Replan,
 ) {
@@ -551,7 +558,7 @@ const reportMoved = Effect.fn("plan.reportMoved")(function* (
     Array.filter(scoped.staleSections, (id) => !Array.contains(whole.staleSections, id)),
   );
   const found = Array.filter(
-    sectionsOf(spec),
+    spec,
     ({ id }) => Predicate.isNotUndefined(id) && HashSet.has(moved, id),
   );
   yield* Effect.forEach(
@@ -628,7 +635,8 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
   spec: string,
   manifest: Manifest,
   added: ReadonlyArray<ManifestTask>,
-  hotspots: ReadonlyArray<Hotspot>,
+  hotspots: () => ReadonlyArray<Hotspot>,
+  addedInputs: Effect.Effect<JudgingInputs>,
 ) {
   const none: ReadonlyArray<Judgment> = [];
   const maybeJudge = yield* judging(told);
@@ -636,10 +644,9 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
     onNone: () => Effect.succeed(none),
     onSome: (judge) =>
       Effect.gen(function* () {
-        const files = yield* fileInputsOf(hotspots, manifest.tasks, spec);
-        const all = inputsOf(prd, spec, manifest);
+        const files = yield* fileInputsOf(hotspots(), manifest.tasks, spec);
+        const all = yield* addedInputs;
         const whole = all.stack;
-        const fresh = HashSet.fromIterable(Array.map(added, Struct.get("id")));
         const built = HashSet.fromIterable<string>(prdSectionsBuiltBy(prd, spec, added));
         // A part run asks whether the stack builds the part's PRD sections, not the ones left for later.
         const stack = Option.match(part, {
@@ -659,7 +666,7 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
               prdSections: Array.filter(all.prdSections, ({ id }) => HashSet.has(built, id)),
               sections: [],
               stack,
-              tasks: Array.filter(all.tasks, ({ id }) => HashSet.has(fresh, id)),
+              tasks: all.tasks,
             },
             { judgments: [], model: config.judge.model, version: 1 },
             { asks: (question) => Array.contains(FOURTH_CHECKPOINT, question) },
@@ -681,15 +688,21 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
  */
 const restamped = Effect.fn("plan.restamped")(function* (
   { config }: Inputs,
-  prd: string,
-  spec: string,
-  manifest: Manifest,
-  added: ReadonlyArray<ManifestTask>,
+  addedInputs: Effect.Effect<JudgingInputs>,
   judgments: ReadonlyArray<Judgment>,
 ) {
-  const fresh = HashSet.fromIterable(Array.map(added, Struct.get("id")));
-  const all = inputsOf(prd, spec, manifest);
-  const tasks = Array.filter(all.tasks, ({ id }) => HashSet.has(fresh, id));
+  const judged = HashSet.fromIterable(
+    Array.filterMap(judgments, ({ question, target }) =>
+      target.kind === "task" && question !== "ordered"
+        ? Result.succeed(target.id)
+        : Result.failVoid,
+    ),
+  );
+  if (HashSet.isEmpty(judged)) {
+    return judgments;
+  }
+  const all = yield* addedInputs;
+  const tasks = Array.filter(all.tasks, ({ id }) => HashSet.has(judged, id));
   const byTask = (inputs: JudgingInputs) =>
     Effect.map(inputHashesOf(inputs, config), (hashes) =>
       HashMap.fromIterable(
@@ -852,22 +865,6 @@ const partIndex = Effect.fn("plan.partIndex")(function* (
 const indexFor = (part: Option.Option<Part>, prd: string, manifest: Option.Option<Manifest>) =>
   Option.isSome(part) ? partIndex(prd, manifest) : currentIndex(prd, manifest);
 
-/** The sections that `stale-section` and `stale-task` report, printed as `cairn lint` prints them. */
-const reportStale = Effect.fn("plan.reportStale")(function* (
-  { config, prd }: Inputs,
-  spec: string,
-  manifest: Option.Option<Manifest>,
-  index: SpecIndex,
-) {
-  const stale = Array.filter(
-    lint(prd, spec, manifest, config, Option.some(index)),
-    (finding) => finding.rule === "stale-section" || finding.rule === "stale-task",
-  );
-  yield* Effect.forEach(stale, (finding) => Console.log(formatFinding(finding)), {
-    discard: true,
-  });
-});
-
 /** How many revisions of `prd.md` are searched for the body a spec section was written from. */
 const PRD_REVISIONS = 50;
 
@@ -895,22 +892,26 @@ const oldBodiesOf = Effect.fn("plan.oldBodiesOf")(function* (wanted: ReadonlyArr
     return none;
   }
   const reader = git.value;
-  return yield* reader.revisionsOf(PRD_PATH, PRD_REVISIONS).pipe(
-    Effect.flatMap((revisions) =>
-      // Newest first, as `revisionsOf` lists them. A revision that cannot be read matches nothing.
-      Effect.forEach(
-        revisions,
-        (revision) =>
-          reader.fileAt(PRD_PATH, revision).pipe(
-            Effect.map(sectionsOf),
-            Effect.catchTag("GitError", () => Effect.succeed<ReadonlyArray<Section>>([])),
-          ),
-        { concurrency: 4 },
-      ),
-    ),
-    Effect.map((revisions) =>
-      Array.map(wanted, ({ hash, id }) =>
-        Array.findFirst(revisions, (sections) =>
+  const revisions = yield* reader
+    .revisionsOf(PRD_PATH, PRD_REVISIONS)
+    .pipe(Effect.catchTag("GitError", () => Effect.succeed([])));
+  let found = none;
+  // loop: stop reading older batches once the newest matching body for each request is known.
+  for (const batch of Array.chunksOf(revisions, 4)) {
+    const documents = yield* Effect.forEach(
+      batch,
+      (revision) =>
+        reader.fileAt(PRD_PATH, revision).pipe(
+          Effect.asSome,
+          Effect.catchTag("GitError", () => Effect.succeedNone),
+        ),
+      { concurrency: "unbounded" },
+    );
+    // loop: parse the batch newest first and stop before parsing unneeded revisions.
+    for (const document of Array.getSomes(documents)) {
+      const sections = sectionsOf(document);
+      found = Array.zipWith(wanted, found, ({ hash, id }, previous) =>
+        Option.orElse(previous, () =>
           Option.map(
             Array.findFirst(
               sections,
@@ -919,10 +920,13 @@ const oldBodiesOf = Effect.fn("plan.oldBodiesOf")(function* (wanted: ReadonlyArr
             ({ body }) => body,
           ),
         ),
-      ),
-    ),
-    Effect.catchTag("GitError", () => Effect.succeed(none)),
-  );
+      );
+      if (Array.every(found, Option.isSome)) {
+        return found;
+      }
+    }
+  }
+  return found;
 });
 
 /** A PRD section whose change the judge read as cosmetic, with the probability it gave `materialChange`. */
@@ -950,8 +954,7 @@ const cosmeticLine = (id: SpecSectionId, cosmetic: ReadonlyArray<Cosmetic>) =>
  */
 const withoutCosmetic = Effect.fn("plan.withoutCosmetic")(function* (
   inputs: Inputs,
-  spec: string,
-  index: SpecIndex,
+  outOfDate: ReadonlyArray<StaleSection>,
   replan: Replan,
 ) {
   if (Array.isReadonlyArrayEmpty(replan.rewritable)) {
@@ -962,7 +965,6 @@ const withoutCosmetic = Effect.fn("plan.withoutCosmetic")(function* (
     return replan;
   }
   const judge = maybeJudge.value;
-  const outOfDate = outOfDateOf(inputs.prd, spec, index);
   const rewriting = Array.filter(outOfDate, ({ id }) => Array.contains(replan.rewritable, id));
   // Each changed PRD section once for each body it was written from: two sections that implement
   // it can record different hashes.
@@ -978,7 +980,7 @@ const withoutCosmetic = Effect.fn("plan.withoutCosmetic")(function* (
     (a: Recorded, b: Recorded) => a.id === b.id && a.hash === b.hash,
   );
   const olds = yield* oldBodiesOf(wanted);
-  const now = sectionsOf(inputs.prd);
+  const now = inputs.documents.prd(inputs.prd).sections;
   // A PRD section that was deleted, or whose old body was not found, is not asked about.
   const asked = Array.getSomes(
     Array.zipWith(wanted, olds, (recorded, old) =>
@@ -1131,7 +1133,7 @@ const reportedOnly = (items: ReadonlyArray<Item>, found: UnmappedItem) =>
  * Maps the PRD items given IDs after their section was planned (`spec.planning.again.mapping-items`).
  * For each of `unmapped` and each of its candidates the judge is asked `itemQuestions`:
  *
- * - `yes` for some candidates adds the item to each one's `Implements` (`withImplements`), writes
+ * - `yes` for some candidates adds the item to each one's `Implements` (`withItemMappings`), writes
  *   `spec.md`, records each such section's body hash again in `spec.json` and prints a line.
  * - `no` for every candidate, or no candidate at all, plans the item: it is in `planned`.
  * - Anything else, no judge or a failed judge leaves the item as it is, and lint reports it.
@@ -1146,15 +1148,15 @@ const mapItems = Effect.fn("plan.mapItems")(function* (
   index: SpecIndex,
   unmapped: ReadonlyArray<UnmappedItem>,
 ) {
-  const prdSections = sectionsOf(inputs.prd);
-  const items = itemsOf(inputs.prd, prdSections);
+  if (Array.isReadonlyArrayEmpty(unmapped)) return NOTHING_MAPPED;
+  const { sections: prdSections, items } = inputs.documents.prd(inputs.prd);
   const alone = Array.map(
     Array.filter(unmapped, (found) => !hasCandidates(found)),
     ({ item }) => item,
   );
   const human = Array.filter(unmapped, (found) => reportedOnly(items, found));
   yield* Effect.forEach(human, (found) => Console.log(humanItemLine(found)), { discard: true });
-  const specSections = sectionsOf(spec);
+  const specSections = inputs.documents.spec(spec);
   // One question for each candidate of each item that may be mapped.
   const asked = Array.flatMap(
     Array.filter(unmapped, (found) => hasCandidates(found) && !reportedOnly(items, found)),
@@ -1227,9 +1229,7 @@ const mapItems = Effect.fn("plan.mapItems")(function* (
   if (Array.isReadonlyArrayEmpty(mappings)) {
     return unchanged(planned);
   }
-  const next = Array.reduce(mappings, spec, (text, { item, section }) =>
-    withImplements(text, section, item),
-  );
+  const next = withItemMappings(spec, mappings, specSections);
   const mappedSections = Array.dedupe(Array.map(mappings, ({ section }) => section));
   const nextIndex = yield* specIndexOf({
     changed: mappedSections,
@@ -1269,7 +1269,7 @@ const mapStep = Effect.fn("plan.mapStep")(function* (
     manifest,
     spec,
     index,
-    replanFor(part, prd, spec, index, manifest).unmappedItems,
+    replanFor(inputs, spec, index, manifest).scoped.unmappedItems,
   );
 });
 
@@ -1322,14 +1322,18 @@ const specStep = Effect.fn("plan.specStep")(function* (
   // and index read here have the mappings made (`spec.planning.again.mapping-items`).
   const spec = Option.getOrElse(existing, () => specStartOf(prd));
   const index = started ? NO_INDEX : yield* indexFor(part, prd, manifest);
-  yield* reportStale(inputs, spec, manifest, index);
-  const whole = replanOf(prd, spec, index, manifest);
-  const scoped = narrowed(part, whole, prd, spec, index);
-  yield* reportMoved(spec, whole, scoped);
+  const { replan: whole, scoped, staleness } = replanFor(inputs, spec, index, manifest);
+  yield* Effect.forEach(
+    staleFindings(staleness),
+    (finding) => Console.log(formatFinding(finding)),
+    {
+      discard: true,
+    },
+  );
+  yield* reportMoved(inputs.documents.spec(spec), whole, scoped);
   const replan = yield* withoutCosmetic(
     inputs,
-    spec,
-    index,
+    staleness.outOfDate,
     // A part run's `uncovered` already holds the part's items that are still unmapped, which it
     // plans as `spec.planning.planning-a-part` says; a mapped item has left it.
     Struct.evolve(scoped, {
@@ -1458,7 +1462,7 @@ const draftable = Effect.fn("plan.draftable")(function* (
   const index = yield* indexFor(part, prd, manifest);
   return Option.map(
     Option.liftPredicate(
-      replanFor(part, prd, spec, index, manifest).untasked,
+      replanFor(inputs, spec, index, manifest).scoped.untasked,
       Array.isReadonlyArrayNonEmpty,
     ),
     (ids): ReadonlyArray<SpecSectionId> => ids,
@@ -1561,12 +1565,10 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     written: [],
   });
   const drafts = checked.drafts;
-  const prdSections = sectionsOf(prd);
-  const specSectionsOf = sectionsOf(spec);
-  const sections = Array.appendAll(prdSections, specSectionsOf);
-  const items = itemsOf(prd, prdSections);
+  const { sections: prdSections, items } = inputs.documents.prd(prd);
+  const sections = Array.appendAll(prdSections, inputs.documents.spec(spec));
   const feature = Option.match(kept, {
-    onNone: () => featureOf(prd),
+    onNone: () => featureOf(prdSections),
     onSome: (plan) => plan.feature,
   });
   const baseBranch = Option.match(kept, {
@@ -1614,13 +1616,21 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   // A judgment of a draft that became a task is named by the task's ID; one of a draft a split
   // replaced stays named by its title.
   const ids = HashMap.fromIterable(Array.map(fresh, (task) => [task.title, task.id] as const));
+  const addedInputs = yield* Effect.cached(
+    Effect.sync(() =>
+      Struct.evolve(inputsOf(prd, first.drawn, first.drafted), {
+        tasks: (tasks) => Array.drop(tasks, Array.length(existing)),
+      }),
+    ),
+  );
   const stack = yield* stackJudged(
     inputs,
     prd,
     first.drawn,
     first.drafted,
     Array.drop(first.drafted.tasks, Array.length(existing)),
-    hotspotsOf(existing, fresh, config.conflicts),
+    () => hotspotsOf(existing, fresh, config.conflicts),
+    addedInputs,
   ).pipe(RunLog.step("judge"));
   const retargeted = Array.appendAll(
     Array.map(checked.judgments, (judgment) =>
@@ -1634,14 +1644,9 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     ),
     stack,
   );
-  const judgments = yield* restamped(
-    inputs,
-    prd,
-    first.drawn,
-    first.drafted,
-    Array.drop(first.drafted.tasks, Array.length(existing)),
-    retargeted,
-  ).pipe(Effect.catchTag("JudgeError", failedAs(retargeted)));
+  const judgments = yield* restamped(inputs, addedInputs, retargeted).pipe(
+    Effect.catchTag("JudgeError", failedAs(retargeted)),
+  );
   yield* record(inputs, judgments);
   const old = HashSet.fromIterable(Array.map(existing, (task) => task.id));
   const shown = (state: Reviewed) =>
@@ -1774,7 +1779,10 @@ const refuseRestart = (options: PlanOptions, manifest: Option.Option<Manifest>) 
  * is up to date, a run that stops at an existing spec and a refused `--respec` need none. A run
  * that may ask is counted as one that does. Refuses `--respec` as `plan` would.
  */
-export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (options: PlanOptions) {
+export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (
+  options: PlanOptions,
+  documents = planDocuments(),
+) {
   if (Predicate.isNotUndefined(options.accept)) {
     return false;
   }
@@ -1784,7 +1792,7 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (options: P
   if (
     Array.isReadonlyArrayNonEmpty(Option.getOrElse(Option.fromUndefinedOr(options.part), () => []))
   ) {
-    yield* Effect.flatMap(loadPrd, (text) => identified(options, text));
+    yield* Effect.flatMap(loadPrd, (text) => identified(options, text, documents));
   }
   const spec = yield* optionally(loadSpec);
   const generating = options.respec || Option.isNone(spec);
@@ -1796,11 +1804,11 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (options: P
   // `spec.json` does not have yet. The PRD is read with the IDs `plan` is about to give it.
   const index = yield* loadSpecIndex;
   const prdText = yield* loadPrd;
-  const { markdown: prd, part } = yield* identified(options, prdText);
+  const { markdown: prd, part } = yield* identified(options, prdText, documents);
   return Option.match(Option.all({ index, spec }), {
     onNone: () => true,
     onSome: ({ index: written, spec: text }) => {
-      const replan = replanFor(part, prd, text, written, manifest);
+      const { scoped: replan } = replanFor({ documents, part, prd }, text, written, manifest);
       const drawn = Option.match(manifest, {
         onNone: () => text,
         onSome: (plan) => withStackDiagram(text, plan),
@@ -1808,18 +1816,20 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (options: P
       const indexed = HashSet.fromIterable<string>(
         Array.map(written.sections, (entry) => entry.id),
       );
-      const items = itemsOf(prd, sectionsOf(prd));
       return (
         Array.isReadonlyArrayNonEmpty(replan.uncovered) ||
         Array.isReadonlyArrayNonEmpty(replan.rewritable) ||
         // An item given an ID after its section was planned may be mapped, which indexes the
         // section again, or planned. A human item a section may build is only reported.
-        Array.some(replan.unmappedItems, (found) => !reportedOnly(items, found)) ||
+        Array.some(
+          replan.unmappedItems,
+          (found) => !reportedOnly(documents.prd(prd).items, found),
+        ) ||
         Array.some(specIdsOf(drawn), (id) => !HashSet.has(indexed, id)) ||
         // An answer about a draft edits the PRD, which can make a section need writing again.
-        (draftCountOf(prd, Option.map(part, idsOfPart)) > 0 &&
-          !options.yes &&
-          options.dryRun !== true) ||
+        (!options.yes &&
+          options.dryRun !== true &&
+          draftCountOf(prd, Option.map(part, idsOfPart), documents.prd) > 0) ||
         (!options.spec && Array.isReadonlyArrayNonEmpty(replan.untasked))
       );
     },
@@ -1881,6 +1891,7 @@ const savePrd = (text: string) => writeCairn("prd.md", text);
  * covers. Returns the PRD as it is after the answers.
  */
 const statementsStep = Effect.fn("plan.statementsStep")(function* (
+  documents: PlanDocuments,
   config: CairnConfig,
   options: PlanOptions,
   prd: string,
@@ -1900,12 +1911,15 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
             Option.some<ReadonlyArray<string>>(
               // The items mapping sends to planning are targets like the uncovered sections.
               Array.dedupe(
-                Array.appendAll(replanFor(part, prd, text, index, manifest).uncovered, planned),
+                Array.appendAll(
+                  replanFor({ documents, part, prd }, text, index, manifest).scoped.uncovered,
+                  planned,
+                ),
               ),
             ),
           ),
   });
-  const targets = yield* partsToDraft(prd, targetsOf(prd, only), config.judge);
+  const targets = yield* partsToDraft(prd, targetsOf(prd, only, documents.prd), config.judge);
   const drafted = yield* draftStatements(prd, targets, savePrd);
   const owners = Option.map(part, idsOfPart);
   const judged = yield* judgeDrafts(drafted, options, savePrd, owners, config.judge).pipe(
@@ -1952,7 +1966,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
  * nothing builds, and a report of what went stale; no task in the manifest changes. The judging
  * checkpoints (`spec.judging.checkpoints`) run inside the spec and tasks steps.
  */
-const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
+const steps = Effect.fn("plan.steps")(function* (options: PlanOptions, documents: PlanDocuments) {
   if (Predicate.isNotUndefined(options.accept)) {
     yield* accept(options.accept);
     return nothingPlanned;
@@ -1964,7 +1978,7 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
   const told = yield* Ref.make(false);
   // The IDs of a part run are checked here, before anything is written, even the IDs the PRD lacks.
   const prdText = yield* loadPrd;
-  const assigned = yield* identified(options, prdText);
+  const assigned = yield* identified(options, prdText, documents);
   const { part } = assigned;
   if (Array.isReadonlyArrayNonEmpty(assigned.added)) {
     yield* writeCairn("prd.md", assigned.markdown);
@@ -1973,10 +1987,11 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
   const judged = yield* Ref.make<ReadonlyArray<Judgment>>([]);
   // Mapping runs before the statements: an item it sends to planning has its statements drafted.
   const items = yield* mapStep(
-    { config, judged, options, part, prd: assigned.markdown, told },
+    { config, documents, judged, options, part, prd: assigned.markdown, told },
     manifest,
   ).pipe(RunLog.step("map"));
   const prd = yield* statementsStep(
+    documents,
     config,
     options,
     assigned.markdown,
@@ -1984,8 +1999,12 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
     part,
     items.planned,
   ).pipe(RunLog.step("statements"));
-  const planned = yield* planSteps({ config, judged, options, part, prd, told }, manifest, items);
-  const drafts = draftCountOf(prd, Option.map(part, idsOfPart));
+  const planned = yield* planSteps(
+    { config, documents, judged, options, part, prd, told },
+    manifest,
+    items,
+  );
+  const drafts = draftCountOf(prd, Option.map(part, idsOfPart), documents.prd);
   if (drafts > 0) {
     yield* Console.log(draftWarning(drafts, Option.isSome(part)));
   }
@@ -1996,8 +2015,8 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions) {
 });
 
 /** A dry run: both steps over an in-memory copy of `.cairn/`, then one line of totals. */
-const dryRun = Effect.fn("plan.dryRun")(function* (options: PlanOptions) {
-  const [elapsed, planned] = yield* Effect.timed(steps(options));
+const dryRun = Effect.fn("plan.dryRun")(function* (options: PlanOptions, documents: PlanDocuments) {
+  const [elapsed, planned] = yield* Effect.timed(steps(options, documents));
   if (Predicate.isNotUndefined(options.accept)) {
     return;
   }
@@ -2116,11 +2135,14 @@ export const recorded = <A, E, R>(
     );
   });
 
-export const plan = Effect.fn("plan")(function* (options: PlanOptions) {
+export const plan = Effect.fn("plan")(function* (
+  options: PlanOptions,
+  documents = planDocuments(),
+) {
   if (options.dryRun === true) {
-    yield* dryRun(options).pipe(Effect.provide(inMemory));
+    yield* dryRun(options, documents).pipe(Effect.provide(inMemory));
   } else {
-    yield* steps(options);
+    yield* steps(options, documents);
   }
 });
 
@@ -2215,8 +2237,9 @@ export const planCommand = Command.make(
     return Effect.gen(function* () {
       const config = yield* configOf(options.planner);
       // The model is built only for a run that calls it, so an up-to-date plan needs no CLI or key.
+      const documents = planDocuments();
       const planner = Layer.unwrap(
-        needsPlanner(options).pipe(
+        needsPlanner(options, documents).pipe(
           Effect.map((needed) =>
             needed
               ? Planner.layerWith(config).pipe(Layer.provide(livePlannerModels(config)))
@@ -2246,7 +2269,7 @@ export const planCommand = Command.make(
       yield* recorded(
         options,
         config,
-        plan(options).pipe(
+        plan(options, documents).pipe(
           Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
         ),
       ).pipe(Effect.provide(runLog));

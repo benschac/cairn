@@ -114,6 +114,7 @@ const markersInHtml = (html: string, start: number): readonly number[] =>
  * not a tag.
  */
 export const markerLinesOf = (markdown: string): readonly number[] => {
+  if (!String.includes("<!--")(markdown) || !String.includes("human")(markdown)) return [];
   const walk = (node: Nodes): readonly number[] =>
     Array.appendAll(
       node.type === "html"
@@ -129,6 +130,19 @@ export const markerLinesOf = (markdown: string): readonly number[] => {
 
 const decodeSectionId = Schema.decodeUnknownOption(SectionId);
 
+/** Heading positions and validated IDs, without parsing section bodies or human markers. */
+export const sectionHeadingsOf = (lines: readonly string[]) =>
+  Array.getSomes(
+    Array.map(headingsOf(lines), (found, index) =>
+      Option.map(found, ({ id, level, text }) => ({
+        id: Option.getOrUndefined(Option.flatMap(id, decodeSectionId)),
+        level,
+        line: index + 1,
+        title: text,
+      })),
+    ),
+  );
+
 /**
  * Every heading of `markdown` outside a fence, in document order. A heading is what
  * `assignSectionIds` sees as one. `keys` and `human` come down the heading tree: a level-1
@@ -137,47 +151,40 @@ const decodeSectionId = Schema.decodeUnknownOption(SectionId);
 export const sectionsOf = (markdown: string): readonly Section[] => {
   const lines = linesOf(markdown);
   const markers = markerLinesOf(markdown);
-  const starts = Array.getSomes(
-    Array.map(headingsOf(lines), (found, index) =>
-      Option.map(found, (heading) => ({ heading, index })),
-    ),
-  );
+  const starts = sectionHeadingsOf(lines);
   const ends = Array.append(
-    Array.map(Array.drop(starts, 1), ({ index }) => index),
+    Array.map(Array.drop(starts, 1), ({ line }) => line - 1),
     lines.length,
   );
 
-  return Array.mapAccum(
-    Array.zip(starts, ends),
-    Array.empty<Open>(),
-    (stack, [{ heading, index }, end]) => {
-      const above = Array.filter(stack, ({ level }) => level < heading.level);
-      const parent = Array.last(above);
-      const bodyLines = Array.take(Array.drop(lines, index + 1), end - index - 1);
-      const own = ownKeysOf(keyEntriesOf(bodyLines));
-      const keys = mergeKeys(
-        Option.match(parent, { onNone: () => NO_KEYS, onSome: (open) => open.keys }),
-        own,
-      );
-      const human =
-        Array.some(markers, (line) => line > index + 1 && line <= end) ||
-        Option.exists(parent, (open) => open.human);
-      const id = Option.flatMap(heading.id, decodeSectionId);
-      const section: Section = {
-        body: Array.join(bodyLines, "\n"),
-        human,
-        id: Option.getOrUndefined(id),
-        keys,
-        level: heading.level,
-        line: index + 1,
-        parent: pipe(
-          Array.findLast(above, (open) => Option.isSome(open.id)),
-          Option.flatMap((open) => open.id),
-          Option.getOrUndefined,
-        ),
-        title: heading.text,
-      };
-      return [Array.append(above, { human, id, keys, level: heading.level }), section];
-    },
-  )[1];
+  return Array.mapAccum(Array.zip(starts, ends), Array.empty<Open>(), (stack, [heading, end]) => {
+    const index = heading.line - 1;
+    const above = Array.filter(stack, ({ level }) => level < heading.level);
+    const parent = Array.last(above);
+    const bodyLines = Array.take(Array.drop(lines, index + 1), end - index - 1);
+    const own = ownKeysOf(keyEntriesOf(bodyLines));
+    const keys = mergeKeys(
+      Option.match(parent, { onNone: () => NO_KEYS, onSome: (open) => open.keys }),
+      own,
+    );
+    const human =
+      Array.some(markers, (line) => line > index + 1 && line <= end) ||
+      Option.exists(parent, (open) => open.human);
+    const id = Option.fromUndefinedOr(heading.id);
+    const section: Section = {
+      body: Array.join(bodyLines, "\n"),
+      human,
+      id: heading.id,
+      keys,
+      level: heading.level,
+      line: index + 1,
+      parent: pipe(
+        Array.findLast(above, (open) => Option.isSome(open.id)),
+        Option.flatMap((open) => open.id),
+        Option.getOrUndefined,
+      ),
+      title: heading.title,
+    };
+    return [Array.append(above, { human, id, keys, level: heading.level }), section];
+  })[1];
 };

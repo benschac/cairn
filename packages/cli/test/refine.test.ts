@@ -774,10 +774,7 @@ it.effect.prop(
       expect(Array.sort(judged, Order.String)).toEqual(
         Array.sort(Array.dedupe(written), Order.String),
       );
-      // One request per section, and the placeholder stack once when anything is judged.
-      expect(Array.length(decided)).toBe(
-        Array.isReadonlyArrayNonEmpty(written) ? Array.length(Array.dedupe(written)) + 1 : 0,
-      );
+      expect(Array.length(decided)).toBe(Array.length(Array.dedupe(written)));
     }).pipe(Effect.provide(testing({}))),
   { arbitrary: { runs: 30 } },
 );

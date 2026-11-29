@@ -1,15 +1,6 @@
 import { PrdSectionId } from "@cairn/contract";
 import type { Config, Section, StatementId } from "@cairn/contract";
-import {
-  draftQuestions,
-  itemsOf,
-  partQuestions,
-  sectionsOf,
-  settle,
-  statementsOf,
-  withDrafts,
-  yesNoOf,
-} from "@cairn/core";
+import { draftQuestions, partQuestions, settle, withDrafts, yesNoOf } from "@cairn/core";
 import type { DraftAnswer, DraftInput, Drafted, PartInput } from "@cairn/core";
 import {
   Array,
@@ -31,6 +22,7 @@ import type { Decision } from "effect/ai";
 import { TerminalCapabilities } from "effect/cli";
 
 import { Judge } from "./judge.ts";
+import { readPrd as readOf } from "./plan-documents.ts";
 import { Planner } from "./planner.ts";
 import { RunLog } from "./run-log.ts";
 
@@ -56,17 +48,10 @@ const ownedBy = (owners: Owners) => (owner: string) =>
 
 const decodePrdSectionId = Schema.decodeUnknownOption(PrdSectionId);
 
-/** The statements of `prd`, with the sections and items they were read from. */
-const readOf = (prd: string) => {
-  const sections = sectionsOf(prd);
-  const items = itemsOf(prd, sections);
-  return { items, sections, statements: statementsOf(prd, sections, items) };
-};
-
 /** The number of drafts `prd` still has: statements that begin `Draft:`, and with `owners`, those they own. */
-export const draftCountOf = (prd: string, owners: Owners = Option.none()): number =>
+export const draftCountOf = (prd: string, owners: Owners = Option.none(), read = readOf): number =>
   Array.length(
-    Array.filter(readOf(prd).statements, ({ draft, owner }) => draft && ownedBy(owners)(owner)),
+    Array.filter(read(prd).statements, ({ draft, owner }) => draft && ownedBy(owners)(owner)),
   );
 
 /**
@@ -77,8 +62,9 @@ export const draftCountOf = (prd: string, owners: Owners = Option.none()): numbe
 export const targetsOf = (
   prd: string,
   only: Option.Option<ReadonlyArray<string>>,
+  read = readOf,
 ): ReadonlyArray<PrdSectionId> => {
-  const { items, sections, statements } = readOf(prd);
+  const { items, sections, statements } = read(prd);
   const described = HashSet.fromIterable<string>(Array.map(statements, ({ owner }) => owner));
   const named = ({ id }: { readonly id: string | undefined }) =>
     Option.match(only, {
@@ -460,6 +446,9 @@ export const judgeDrafts = Effect.fn("askStatements.judgeDrafts")(function* <E, 
     return unjudged;
   }
   const noting = yield* asks(options);
+  if (!noting && Array.isReadonlyArrayEmpty(drafted.added)) {
+    return unjudged;
+  }
   const pending = Array.filter(
     pendingOf(drafted.markdown, owners),
     ({ id }) => noting || Array.contains(drafted.added, id),
@@ -585,8 +574,11 @@ export const askStatements = Effect.fn("askStatements")(function* <E, R>(
   owners: Owners = Option.none(),
   notes: Notes = {},
 ) {
+  if (!(yield* asks(options))) {
+    return prd;
+  }
   const pending = pendingOf(prd, owners);
-  if (!Array.isReadonlyArrayNonEmpty(pending) || !(yield* asks(options))) {
+  if (!Array.isReadonlyArrayNonEmpty(pending)) {
     return prd;
   }
   const terminal = yield* Terminal.Terminal;

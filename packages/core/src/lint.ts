@@ -29,6 +29,7 @@ import type { GateConfig } from "./gates.ts";
 import { itemsOf } from "./items.ts";
 import type { Item } from "./items.ts";
 import { stalenessOf, uncoveredItemsOf, uncoveredOf } from "./replan.ts";
+import type { Staleness } from "./replan.ts";
 import { linesOf } from "./section-ids.ts";
 import { keyEntriesOf, sectionsOf } from "./sections.ts";
 import { statementsOf, taskStatementsOf } from "./statements.ts";
@@ -358,18 +359,12 @@ const unmappedItems = (prd: Document, spec: Document): ReadonlyArray<Finding> =>
   );
 
 /** Spec sections and tasks that went out of date (see `spec.planning.again`). */
-const staleFindings = (
-  prd: Document,
-  spec: Document,
-  index: SpecIndex,
-  tasks: ReadonlyArray<ManifestTask>,
-): ReadonlyArray<Finding> => {
-  const staleness = stalenessOf(prd.sections, spec.sections, index, tasks);
-  return Array.appendAll(
+export const staleFindings = (staleness: Staleness): ReadonlyArray<Finding> =>
+  Array.appendAll(
     Array.map(staleness.sections, ({ changed, id, section }) =>
       findingOf(
         "stale-section",
-        spec.file,
+        "spec.md",
         Option.some(section.line),
         `${id} implements ${Array.join(changed, ", ")}, which changed after ${id} was written. Update the section if it needs it, then run cairn plan --accept ${id}.`,
       ),
@@ -388,7 +383,6 @@ const staleFindings = (
       ),
     ),
   );
-};
 
 /** Every node reachable from `start` along `edges`; `start` is in it only when a cycle leads back. */
 const reachableFrom = <A>(edges: (node: A) => ReadonlyArray<A>, start: A): HashSet.HashSet<A> => {
@@ -871,7 +865,7 @@ export const lint = (
     }),
     Option.match(index, {
       onNone: () => [],
-      onSome: (written) => staleFindings(prdDocument, specDocument, written, tasks),
+      onSome: (written) => staleFindings(stalenessOf(prdSections, specSections, written, tasks)),
     }),
   ]);
   return Array.sort(findings, byPlace);

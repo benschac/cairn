@@ -1,5 +1,5 @@
-import type { Section, SpecSectionId } from "@cairn/contract";
-import { sectionsOf } from "@cairn/core";
+import type { SpecSectionId } from "@cairn/contract";
+import { sectionHeadingsOf } from "@cairn/core";
 import { Array, HashSet, Number, Option, Result, String, pipe } from "effect";
 
 /** The `Under` key a new section carries in the reply of `Planner.sections`: the section it goes under. */
@@ -32,7 +32,7 @@ const withoutIdOnFirst = (lines: ReadonlyArray<string>): ReadonlyArray<string> =
   });
 
 /** The line (0-based) where the text of section `at` ends: at the next heading of any level, or at the end. */
-const endOf = (sections: ReadonlyArray<Section>, at: number, length: number) =>
+const endOf = (sections: ReturnType<typeof sectionHeadingsOf>, at: number, length: number) =>
   Option.getOrElse(
     Option.map(Array.get(sections, at + 1), (next) => next.line - 1),
     () => length,
@@ -44,7 +44,7 @@ interface Chunk {
   readonly level: number;
   readonly lines: ReadonlyArray<string>;
   /** The headings in `lines`, whose `line` counts from the chunk's first line. */
-  readonly sections: ReadonlyArray<Section>;
+  readonly sections: ReturnType<typeof sectionHeadingsOf>;
   readonly under: Option.Option<string>;
 }
 
@@ -66,7 +66,7 @@ const keyListOf = (lines: ReadonlyArray<string>, heading: number, end: number) =
  */
 const chunksOf = (fragment: string, existing: HashSet.HashSet<string>): ReadonlyArray<Chunk> => {
   const lines = String.split(fragment, "\n");
-  const sections = sectionsOf(fragment);
+  const sections = sectionHeadingsOf(lines);
   const heads = Array.map(sections, (section, at) => {
     const underAt = Array.findFirst(
       keyListOf(lines, section.line - 1, endOf(sections, at, Array.length(lines))),
@@ -113,7 +113,7 @@ const chunksOf = (fragment: string, existing: HashSet.HashSet<string>): Readonly
       id: Option.fromUndefinedOr(head.section.id),
       level: head.section.level,
       lines: withoutTrailingBlanks(text),
-      sections: sectionsOf(Array.join(text, "\n")),
+      sections: sectionHeadingsOf(text),
       under: head.under,
     };
   });
@@ -129,7 +129,7 @@ const spliced = (
 
 /** The section with `id` in a document of `lines`, with the position of its heading among all headings. */
 const found = (lines: ReadonlyArray<string>, id: string) => {
-  const sections = sectionsOf(Array.join(lines, "\n"));
+  const sections = sectionHeadingsOf(lines);
   return Array.findFirstIndex(sections, (section) => section.id === id).pipe(
     Option.flatMap((at) =>
       Option.map(Array.get(sections, at), (section) => ({ at, sections, section })),
@@ -216,7 +216,7 @@ const childrenOf = (chunk: Chunk): Option.Option<Chunk> =>
       id: Option.fromUndefinedOr(first.id),
       level: first.level,
       lines,
-      sections: sectionsOf(Array.join(lines, "\n")),
+      sections: sectionHeadingsOf(lines),
       under: chunk.id,
     };
   });
@@ -256,22 +256,22 @@ export const mergeSections = (
   fragment: string,
   rewritable: ReadonlyArray<SpecSectionId>,
 ): Merged => {
+  const specLines = String.split(spec, "\n");
   const existing = HashSet.fromIterable<string>(
-    Array.getSomes(Array.map(sectionsOf(spec), (section) => Option.fromUndefinedOr(section.id))),
+    Array.getSomes(
+      Array.map(sectionHeadingsOf(specLines), (section) => Option.fromUndefinedOr(section.id)),
+    ),
   );
   const again = Array.filter(rewritable, (id) => HashSet.has(existing, id));
   const chunks = chunksOf(fragment, existing);
   const rewrites = (chunk: Chunk) => Option.exists(chunk.id, (id) => Array.contains(again, id));
-  const lines = Array.reduce(
-    chunks,
-    withoutTrailingBlanks(String.split(spec, "\n")),
-    (current, chunk) =>
-      rewrites(chunk)
-        ? Option.match(childrenOf(chunk), {
-            onNone: () => rewritten(current, chunk),
-            onSome: (children) => placed(rewritten(current, chunk), children, existing),
-          })
-        : placed(current, chunk, existing),
+  const lines = Array.reduce(chunks, withoutTrailingBlanks(specLines), (current, chunk) =>
+    rewrites(chunk)
+      ? Option.match(childrenOf(chunk), {
+          onNone: () => rewritten(current, chunk),
+          onSome: (children) => placed(rewritten(current, chunk), children, existing),
+        })
+      : placed(current, chunk, existing),
   );
   return {
     markdown: Array.join(withoutTrailingBlanks(lines), "\n"),

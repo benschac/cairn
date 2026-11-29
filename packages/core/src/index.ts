@@ -85,13 +85,14 @@ export {
   type GateItem,
   type GateTask,
 } from "./gates.ts";
-export { Finding, LintFile, LintRule, Severity, lint } from "./lint.ts";
+export { Finding, LintFile, LintRule, Severity, lint, staleFindings } from "./lint.ts";
 export {
   Replan,
   bodyHashOf,
   cosmeticOf,
   outOfDateOf,
   readHashOf,
+  replanDetailsOf,
   replanOf,
   scopeOf,
   uncoveredItemsOf,
@@ -100,7 +101,7 @@ export {
   unmappedItemsOf,
   type StaleSection,
 } from "./replan.ts";
-export { withImplements } from "./spec-merge.ts";
+export { withImplements, withItemMappings } from "./spec-merge.ts";
 export {
   partOf,
   refusalOf,
@@ -131,7 +132,7 @@ export {
 export { rollupOf, type RolledSection, type RollupItem, type RollupTask } from "./rollup.ts";
 export { itemsOf, type Item } from "./items.ts";
 export { assignItemIds, assignSectionIds, sectionIdsOf } from "./section-ids.ts";
-export { keyEntriesOf, sectionsOf } from "./sections.ts";
+export { keyEntriesOf, sectionHeadingsOf, sectionsOf } from "./sections.ts";
 export {
   DraftAnswer,
   assignStatementIds,
