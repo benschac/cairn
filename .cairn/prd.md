@@ -135,6 +135,11 @@ The hosted stack is declared once, in Alchemy, and `alchemy dev` runs that decla
 
 The two other things prddd has on Cloudflare need nothing new. The demo site is the viewer's demo build, which Vite serves. The planner's AI Gateway has no local form, so planning from a laptop keeps calling the real gateway or the configured direct provider (see Cloudflare AI Gateway).
 
+Done when:
+
+- Draft: On a contributor's machine with no Cloudflare account, no deploy and no secret, running one command brings up the hosted product, and its screens open in the browser at a local address. {#prd.local-dev#v1}
+- Draft: After a resource such as a second bucket is added to the hosted stack's one declaration, the next local run and the next deploy both have it, with no separate local configuration edited. {#prd.local-dev#v2}
+
 ### Running the hosted stack {#prd.local-dev.stack}
 
 - `pnpm dev:hosted` starts the hosted Worker, a room for each PRD, the directory database with its migrations applied, the bucket for large bodies, and the hosted viewer. It prints the address to open.

@@ -1557,6 +1557,7 @@ flowchart BT
     t195["t195 · 195-add-the-prdroom-durable-object-with-its-sqlite-and-r2-bodies · GATE<br/>Add the PrdRoom Durable Object with its SQLite and R2 bodies<br/>wt-56"]
     t197["t197 · 197-sign-people-in-and-give-each-a-personal-workspace<br/>Sign people in and give each a personal workspace<br/>wt-58"]
     t209["t209 · 209-strip-a-trace-to-its-public-form<br/>Strip a trace to its public form<br/>wt-60"]
+    t269["t269 · 269-start-alchemy-dev-on-the-hosted-declaration-through-a-local-runner<br/>Start alchemy dev on the hosted declaration through a local runner<br/>wt-77"]
   end
   subgraph s117["Stack 117 · hosted-launch"]
     direction BT
@@ -1564,6 +1565,8 @@ flowchart BT
     t199["t199 · 199-reserve-and-report-plan-entitlements<br/>Reserve and report plan entitlements<br/>wt-58"]
     t200["t200 · 200-bill-workspaces-through-stripe-checkout-and-webhooks · GATE<br/>Bill workspaces through Stripe checkout and webhooks<br/>wt-58"]
     t230["t230 · 230-decode-the-deployment-s-self-host-settings<br/>Decode the deployment's self-host settings<br/>wt-58"]
+    t267["t267 · 267-give-every-hosted-deployment-setting-a-local-default<br/>Give every hosted deployment setting a local default<br/>wt-76"]
+    t268["t268 · 268-run-managed-billing-on-fixture-plans-with-no-payment-provider<br/>Run managed billing on fixture plans with no payment provider<br/>wt-76"]
   end
   subgraph s118["Stack 118 · hosted-launch"]
     direction BT
@@ -1621,6 +1624,7 @@ flowchart BT
     t226["t226 · 226-show-a-plan-s-source-revision-and-stale-approvals-in-the-viewer<br/>Show a plan's source revision and stale approvals in the viewer<br/>wt-68"]
     t225["t225 · 225-show-links-between-prds-and-backlinks-in-the-reader<br/>Show links between PRDs and backlinks in the reader<br/>wt-26"]
     t229["t229 · 229-add-the-billing-settings-screen<br/>Add the billing settings screen<br/>wt-69"]
+    t274["t274 · 274-land-a-new-member-on-their-one-team-workspace<br/>Land a new member on their one team workspace<br/>wt-80"]
   end
   subgraph s129["Stack 129 · hosted-launch"]
     direction BT
@@ -1702,6 +1706,27 @@ flowchart BT
     t264["t264 · 264-write-each-runs-calls-to-cairn-runs<br/>Write each run's calls to .cairn/runs<br/>wt-75"]
     t265["t265 · 265-record-waits-and-print-a-runs-breakdown<br/>Record waits and judge calls, and print a run's breakdown<br/>wt-75"]
     t266["t266 · 266-export-a-runs-spans-over-opentelemetry<br/>Export a run's spans over OpenTelemetry<br/>wt-75"]
+  end
+  subgraph s143["Stack 143 · hosted-launch"]
+    direction BT
+    t270["t270 · 270-work-out-each-worktree-s-data-directory-and-ports<br/>Work out each worktree's data directory and ports<br/>wt-78"]
+  end
+  subgraph s144["Stack 144 · hosted-launch"]
+    direction BT
+    t271["t271 · 271-add-pnpm-dev-hosted-to-start-the-worker-and-the-viewer-and-print-the-address<br/>Add pnpm dev:hosted to start the Worker and the viewer and print the address<br/>wt-78"]
+    t272["t272 · 272-print-mail-in-the-terminal-and-sign-in-through-the-printed-link<br/>Print mail in the terminal and sign in through the printed link<br/>wt-78"]
+    t273["t273 · 273-turn-on-github-and-google-sign-in-from-a-local-env-file<br/>Turn on GitHub and Google sign-in from a local env file<br/>wt-79"]
+  end
+  subgraph s145["Stack 145 · hosted-launch"]
+    direction BT
+    t275["t275 · 275-seed-a-workspace-with-three-people-two-prds-and-comment-threads<br/>Seed a workspace with three people, two PRDs and comment threads<br/>wt-78"]
+    t276["t276 · 276-check-the-local-stack-in-ci-with-two-worktrees-side-by-side · GATE<br/>Check the local stack in CI with two worktrees side by side<br/>wt-78"]
+    t277["t277 · 277-run-the-schedule-locally-and-test-kept-data-reset-and-live-reload<br/>Run the schedule locally and test kept data, reset and live reload<br/>wt-81"]
+    t279["t279 · 279-say-how-to-run-the-hosted-stack-in-the-run-dev-skill-and-agents-md<br/>Say how to run the hosted stack in the run-dev skill and AGENTS.md<br/>wt-82"]
+  end
+  subgraph s146["Stack 146 · hosted-launch"]
+    direction BT
+    t278["t278 · 278-accept-a-local-address-in-cairn-connect-and-report-into-a-seeded-prd<br/>Accept a local address in prd connect and report into a seeded PRD<br/>wt-59"]
   end
   main --> t1
   main --> t2
@@ -2174,10 +2199,31 @@ flowchart BT
   t263 --> t264
   t264 --> t265
   t265 --> t266
+  t230 --> t267
+  t267 --> t268
+  t194 --> t269
+  main --> t270
+  t217 -.-> t271
+  t267 -.-> t271
+  t269 -.-> t271
+  t270 -.-> t271
+  t271 --> t272
+  t272 --> t273
+  t271 -.-> t273
+  t218 --> t274
+  t205 -.-> t275
+  t207 -.-> t275
+  t214 -.-> t275
+  t272 -.-> t275
+  t275 --> t276
+  t275 --> t277
+  t228 -.-> t278
+  t275 -.-> t278
+  t275 --> t279
   class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266 sonnet
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
-  class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259 gate
+  class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95
   classDef sonnet fill:#2563eb,color:#ffffff,stroke:#1e3a8a
   classDef haiku fill:#facc15,color:#111111,stroke:#a16207
@@ -7162,6 +7208,283 @@ Proves prd.launch.acceptance#v2.
 `isolation.test.ts` is a property test. For every route in the router's list, a user of another workspace asking for a generated document or thread gets a response identical to the one for an unknown ID. Their socket upgrade is refused.
 
 prd.launch.acceptance#v3 is proved in three ways: the restore test in `spec.hosted-launch.self-hosting`, the restore drill, and an operator who has never deployed prddd following the self-host guide in their own Cloudflare account. That operator run is recorded in `checklist.md` before release.
+
+### Local development {#spec.hosted-launch.local-development}
+
+- Implements: `prd.local-dev`
+- Depends on: `spec.hosted-launch.worker-and-storage`, `spec.hosted-launch.self-hosting`
+
+`pnpm dev:hosted` runs the hosted product on a contributor's machine. It runs `apps/hosted/alchemy.run.ts`, the declaration a deploy runs, under `alchemy dev`. That gives the Worker and its rooms in workerd, with a local D1 database, a local bucket and the mail binding behind the same binding names. It needs no Cloudflare account, no deploy, no secret and no env file.
+
+The work comes in four parts:
+
+1. The declaration stays the only one, and every setting a deployment takes gets a local default.
+2. The command starts the stack, keeps its data and prints the address.
+3. Sign-in works by a printed link, and a first start seeds people and PRDs.
+4. Each worktree gets its own stack, the agent docs say how to use it, and one CI check keeps it working.
+
+Two things prddd has on Cloudflare need nothing here:
+
+- The demo site is the viewer's `demo` build, which Vite already serves (see `spec.hosted-launch.data-sources`).
+- The planner's AI Gateway has no local form. Planning from a laptop keeps calling the real gateway or the configured direct provider (see `spec.judging.cloudflare-ai-gateway`).
+
+prddd runs no Cloudflare Container, so nothing starts Docker and the command never looks for it. When a Container is added to the declaration, `alchemy dev` starts it, and Docker is needed from then.
+
+The local stack is a place to look, not a second test suite. The hosted tests stay in the Workers test pool, and `apps/hosted/vitest.config.ts` is left as it is: it configures tests, not a local run.
+
+Where the statements are proved:
+
+- `prd.local-dev#v1` is proved in `spec.hosted-launch.local-development.pnpm-dev-hosted`.
+- `prd.local-dev#v2` is proved in `spec.hosted-launch.local-development.one-declaration`.
+
+#### One declaration {#spec.hosted-launch.local-development.one-declaration}
+
+- Implements: `prd.local-dev`, `prd.local-dev.stack`
+- Files: `apps/hosted/alchemy.run.ts`, `apps/hosted/src/config.ts`, `apps/hosted/src/local-settings.ts`, `apps/hosted/src/billing/fixture.ts`, `apps/hosted/src/billing/stripe.ts`, `apps/hosted/src/http/billing.ts`, `scripts/dev-hosted/runner.ts`, `scripts/dev-hosted/declaration.test.ts`, `scripts/dev-hosted/fixtures/second-bucket/alchemy.run.ts`, `scripts/dev-hosted/fixtures/second-bucket/worker.ts`, `apps/hosted/test/local-settings.test.ts`
+- Depends on: `spec.hosted-launch.worker-and-storage`, `spec.hosted-launch.self-hosting`, `spec.hosted-launch.entitlements`, `spec.hosted-launch.billing`
+
+Read [Alchemy's local development page](https://alchemy.run/cloudflare/local-development) and the installed Alchemy's declarations before writing any of this. The flags, the persistence option and the way a program learns it runs locally are taken from them, not from memory.
+
+The declaration. `apps/hosted/alchemy.run.ts` is the one file that names a resource: the Worker, the `PrdRoom` namespace, the D1 database, the R2 bucket, the mail binding and the cron trigger.
+
+- `alchemy dev` and `alchemy deploy` both run it.
+- No Wrangler file exists anywhere in the repo.
+- No other file repeats a binding for local use.
+
+The runner. `localRunner({ declaration, dataDir, ports, env })` in `runner.ts` is a scoped Effect.
+
+- It starts `alchemy dev` on the declaration as a child process, through `ChildProcess` with an argument list.
+- It makes the local runtime persist under `dataDir`, with the option Alchemy documents.
+- It gives the Worker `ports.worker`.
+- It returns the Worker's address and a stream of the child's output lines.
+- It takes nothing about any one resource, so a resource added to the declaration needs no change to it.
+- The child's environment is `env` alone, plus `PATH` and `HOME`. Every variable whose name starts with `CLOUDFLARE_` or `CF_` is left out, so a machine that has a Cloudflare credential does not use it.
+
+Settings. `config.ts` gains three settings, each with a default that leaves a deployment as it is:
+
+| Setting          | Values                                                                               | Default                  |
+| ---------------- | ------------------------------------------------------------------------------------ | ------------------------ |
+| `CAIRN_ORIGIN`   | The origin that links, cookies and redirects use                                     | `https://<CAIRN_DOMAIN>` |
+| `CAIRN_MAIL`     | `send` or `print` (see `spec.hosted-launch.local-development.sign-in-and-seed-data`) | `send`                   |
+| `CAIRN_PAYMENTS` | `stripe` or `fixture`                                                                | `stripe`                 |
+
+`localSettings(origin)` in `local-settings.ts` is pure. It returns every setting and secret the declaration reads, as one record:
+
+- `CAIRN_DOMAIN` is `localhost` and `CAIRN_ORIGIN` is `origin`.
+- `CAIRN_STAGE` is `local`.
+- `CAIRN_AUTH` is `email`.
+- `CAIRN_BILLING` is `managed` and `CAIRN_PAYMENTS` is `fixture`.
+- `CAIRN_MAIL` is `print`.
+- `PLANS` is the fixture of `spec.hosted-launch.entitlements`: its free limits, and one paid plan named `team` with the price ID `price_local_team`.
+- `CAIRN_SOCIAL_IMAGE` and `CAIRN_SUPPORT` are local placeholders.
+- `OPERATOR_TOKEN` and the auth secret are fixed strings that begin `local-only-`. They are in the repo on purpose and protect nothing.
+
+The command passes this record as the child's environment, so no env file is read to start the stack.
+
+A guard keeps the local values off a real site. `config.ts` fails to decode, naming the setting, when `CAIRN_MAIL` is `print`, `CAIRN_PAYMENTS` is `fixture`, or a secret begins `local-only-`, unless the host of `CAIRN_ORIGIN` is `localhost` or `127.0.0.1`. The guard is my choice.
+
+Billing with no payment provider. With `CAIRN_PAYMENTS: "fixture"`, `billing/fixture.ts` provides the service `billing/stripe.ts` provides, and calls nothing outside the machine:
+
+- `checkout` sets the workspace's `subscriptions` row to the plan and seats asked for, with status `active`, and returns the billing settings address.
+- `portal` returns the billing settings address.
+- `POST /api/billing/webhook` is `404`.
+
+Applying the plan at once is my choice. It is the simplest way to look at paid limits and the billing screen locally.
+
+Tests:
+
+- The local runner is started on the fixture declaration in `fixtures/second-bucket/`, which declares one Worker and two buckets. The Worker answers with the keys of its `env`, and both buckets' bindings are among them. The runner's arguments named no bucket. A structural check in the same file finds no `wrangler.toml`, `wrangler.json` or `wrangler.jsonc` in the repo. It finds that the `dev:hosted` command and `apps/hosted`'s deploy script run the same `alchemy.run.ts`. It finds that no file under `scripts/dev-hosted/`, outside `fixtures/`, holds a binding name that `apps/hosted/src/env.ts` declares. (proves prd.local-dev#v2)
+- `localSettings("http://localhost:4460")` decodes through `config.ts` with no other variable set.
+- Each of `CAIRN_MAIL: "print"`, `CAIRN_PAYMENTS: "fixture"` and a `local-only-` secret fails to decode with `CAIRN_ORIGIN` set to `https://example.com`, naming the setting.
+- In the Workers test pool with the fixture payments layer, `checkout` for `team` with five seats gives entitlements of `team` with a members limit of 5, and the webhook route is `404`.
+- The runner's child environment holds no `CLOUDFLARE_API_TOKEN` when the parent's does.
+
+The statements of `prd.local-dev.stack` are proved in `spec.hosted-launch.local-development.pnpm-dev-hosted`.
+
+#### `pnpm dev:hosted` {#spec.hosted-launch.local-development.pnpm-dev-hosted}
+
+- Implements: `prd.local-dev`, `prd.local-dev.stack`
+- Files: `package.json`, `scripts/dev-hosted/dev-hosted.ts`, `scripts/dev-hosted/plan.ts`, `scripts/dev-hosted/harness.ts`, `scripts/dev-hosted/plan.test.ts`, `scripts/dev-hosted/local-stack.test.ts`, `scripts/dev-hosted/vitest.config.ts`, `apps/viewer/vite.config.ts`, `apps/hosted/src/worker.ts`, `.gitignore`
+- Depends on: `spec.hosted-launch.local-development.one-declaration`, `spec.hosted-launch.data-sources`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.room`, `spec.refactors.atomic-writes`
+
+The root `package.json` gains `dev:hosted`, which runs `scripts/dev-hosted/dev-hosted.ts`, an Effect script like the others in `scripts/`. `pnpm dev:hosted --reset` passes `--reset` to it. `pnpm dev` is unchanged.
+
+What the command does, in order:
+
+1. Find the checkout's root with `git rev-parse --show-toplevel`. This is the worktree's own root, not the main checkout's.
+2. Work out the data directory and the ports with `localPlanOf` (see `spec.hosted-launch.local-development.worktrees-and-agents`). The data directory is `<root>/.cairn-dev/hosted/`, and `.gitignore` lists `.cairn-dev/`.
+3. With `--reset`, remove the data directory.
+4. Start `localRunner` on `apps/hosted/alchemy.run.ts` with `localSettings(origin)`, where `origin` is `http://localhost:<ports.web>`.
+5. Start the viewer: Vite's dev server on `apps/viewer` in `hosted` mode, on `ports.web`, with `CAIRN_DEV_WORKER` set to the Worker's address.
+6. Wait until `GET /api/me` through the viewer's address answers `401`, for at most 60 seconds. On a timeout, print the child's last 40 lines and exit 1.
+7. Seed when the data is new (see `spec.hosted-launch.local-development.sign-in-and-seed-data`).
+8. Print the address and the seeded people.
+9. Pass the children's output through until Ctrl-C.
+
+Everything is acquired in one Scope, so Ctrl-C, SIGTERM and a failure each stop both children.
+
+What it prints at step 8:
+
+```text
+prddd hosted, running locally
+  open     http://localhost:4460
+  worker   http://localhost:4461
+  data     .cairn-dev/hosted   (pnpm dev:hosted --reset starts from nothing)
+  sign in as
+    owner   owner@cairn.test
+    member  member@cairn.test
+    guest   guest@cairn.test
+  Enter an address on the sign-in screen. Its link is printed here.
+```
+
+The viewer:
+
+- `apps/viewer/vite.config.ts`, in `hosted` mode with `CAIRN_DEV_WORKER` set, proxies `/api`, `/sitemap.xml` and `/robots.txt` to the Worker. WebSocket upgrades are proxied too. Without the variable it adds no proxy.
+- The address to open is Vite's, so a change to the viewer shows in the open page through Vite's hot reload.
+- Server-rendered public pages and their share metadata come from the Worker, so they are read at the `worker` address.
+- If the installed Alchemy already runs Vite in front of the Worker under `alchemy dev`, on one address, use that. The proxy is then not written, and one address is printed. I chose the proxy as the fallback because it needs nothing from Alchemy.
+
+The Worker:
+
+- `alchemy dev` rebuilds and reloads the Worker when its source changes. The command adds no watcher of its own.
+- Data stays on disk between runs: D1, each room's SQLite and the bucket persist under the data directory.
+- The scheduled handler runs every minute, as deployed. If Alchemy's local runner does not fire cron triggers by itself, the command requests the local runtime's scheduled endpoint once a minute. Read the installed runtime's docs for that endpoint.
+- The scheduled handler in `worker.ts` logs one line, `scheduled: <n> pending revocations`, each time it runs.
+
+One run per worktree. The command writes `running.json` in the data directory with its process ID and address, using `replaceFile`, and removes it on exit. A second start in the same worktree, while that process is alive, prints the running address and exits 1. This keeps two processes off one database.
+
+The harness. `harness.ts` exports what the tests and the seed share:
+
+- `startedStack({ dataDir, ports, reset })` is scoped. It runs the command's own steps and returns the address, the worker address and the output lines so far.
+- `linkFor(stack, email)` waits for the next mail line to that address and returns its link (see `spec.hosted-launch.local-development.sign-in-and-seed-data`).
+- `signedIn(stack, email)` requests a magic link, follows it and returns an HTTP client that carries the session cookie.
+
+`local-stack.test.ts` runs in Node under `scripts/dev-hosted/vitest.config.ts`, started by `pnpm test:local-stack`. It is not part of `pnpm check`, because it starts real processes. It drives HTTP, as the launch acceptance tests do. A person or an agent looks at the screens in a browser.
+
+Tests, in `local-stack.test.ts`. Each starts the stack on a temporary data directory, with an environment that holds no Cloudflare variable and a `HOME` that is an empty temporary directory:
+
+- The command prints an `open` line with a `localhost` address. `GET /` there returns the viewer's page, and the sign-in screen's data loads from `/api`: `GET /api/me` is `401` in the hosted error shape. No env file exists in the checkout. (proves prd.local-dev#v1, prd.local-dev.stack#v1)
+- The owner creates a PRD named "Kept". After the command is stopped and started again on the same data directory, the workspace's list still holds "Kept". After a start with `--reset`, the list holds the two seeded PRDs and no "Kept". (proves prd.local-dev.stack#v2)
+- While the command runs, the test rewrites one string in the handler of `/robots.txt` in `apps/hosted/src/http/public.ts`. It polls the route for up to 15 seconds and finds the new text, with the command's process ID unchanged. A finalizer puts the file back. (proves prd.local-dev.stack#v3)
+- Within 90 seconds of the start, the output holds a `scheduled:` line.
+- A second start on the same data directory exits 1 and prints the first one's address.
+- After Ctrl-C, both ports are free and `running.json` is gone.
+
+#### Sign-in and seed data {#spec.hosted-launch.local-development.sign-in-and-seed-data}
+
+- Implements: `prd.local-dev.accounts`
+- Files: `apps/hosted/src/mailer.ts`, `apps/hosted/src/auth.ts`, `scripts/dev-hosted/env-file.ts`, `scripts/dev-hosted/seed.ts`, `scripts/dev-hosted/dev-hosted.ts`, `scripts/dev-hosted/harness.ts`, `scripts/dev-hosted/seed.test.ts`, `scripts/dev-hosted/local-stack.test.ts`, `apps/viewer/src/hosted/update.ts`, `apps/viewer/test/hosted/sign-in.scene.test.ts`, `packages/cli/src/hosted-client.ts`, `packages/cli/test/connect.test.ts`, `.gitignore`
+- Depends on: `spec.hosted-launch.local-development.pnpm-dev-hosted`, `spec.hosted-launch.accounts-and-workspaces`, `spec.hosted-launch.members-and-invitations`, `spec.hosted-launch.visibility`, `spec.hosted-launch.discussion`, `spec.hosted-launch.revisions`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.cairn-connect`
+
+Printed mail. With `CAIRN_MAIL: "print"`, `mailer.ts` provides a `Mailer` that sends nothing and never calls the mail binding. For each message it logs one line:
+
+```text
+mail to member@cairn.test · Sign in to prddd · http://localhost:4460/api/auth/magic-link/verify?token=…
+```
+
+The line has the recipient, the subject and the first link in the body. Sign-in links and invitations both print this way. The link works once and expires after five minutes, as on a deployed site.
+
+On an `http://localhost` origin the session cookie cannot be `Secure`. Read Better Auth's cookie options, and set them from `CAIRN_ORIGIN`'s scheme in `auth.ts`.
+
+This diagram shows how the seed and the CI check sign in with no mail service:
+
+```mermaid
+sequenceDiagram
+  participant S as Seed or check
+  participant W as Local Worker
+  participant O as Command output
+  S->>W: request a magic link for an address
+  W->>O: mail line with the link
+  O-->>S: link read from the output
+  S->>W: open the link
+  W-->>S: session cookie
+```
+
+GitHub and Google. `env-file.ts` reads `apps/hosted/.env.local`, when it exists. `.gitignore` lists the file.
+
+- It takes four names and ignores every other line: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+- A provider is added to `CAIRN_AUTH` only when both of its values are set.
+- The command then prints the callback address to register with that provider, since the port belongs to the worktree.
+- With no file, `CAIRN_AUTH` is `email`, and the sign-in screen draws what the operator turned on, which is email alone.
+
+The seed. `seed.ts` runs when the data directory has no `seeded.json`. That is the case on a first start and after `--reset`. A data directory with data and no `seeded.json` is a seed that was interrupted, so it is wiped first.
+
+The seed calls the hosted API over HTTP as the three people would, through the client typed from the hosted contract's `HttpApi`. It has no route of its own and writes no row directly. An API change that breaks the product therefore breaks the seed. It makes:
+
+| What        | Seeded                                                                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Owner       | `owner@cairn.test`, who signs up and creates the team workspace "Acme"                                                                            |
+| Member      | `member@cairn.test`, invited by email as a member, who accepts through the printed invitation                                                     |
+| Public PRD  | "Roadmap": imported, saved twice more for three revisions, then made public with `acknowledged: true`                                             |
+| Private PRD | "Launch plan": created, saved twice more for three revisions, left private                                                                        |
+| Guest       | `guest@cairn.test`, invited as a commenter on "Roadmap", who accepts through the printed invitation                                               |
+| Threads     | On "Roadmap", a thread by the member on a passage, with a reply by the guest. On "Launch plan", a thread by the owner, with a reply by the member |
+
+The guest is invited to the public PRD. With one public and one private PRD, that is the only choice under which the other PRD is closed to the guest. A team workspace is used because a personal one cannot have members.
+
+When the seed has finished, it writes `seeded.json` with `replaceFile`. The file holds the three addresses, the workspace's ID and the two document IDs. Every start prints the people from it. A seed that fails prints the failed step and the API's error, and the command exits 1.
+
+Landing after sign-in. `spec.hosted-launch.workspace-screens` sends a signed-in person at `/` to their last workspace, or to their personal one. A seeded member in a fresh browser has no last workspace, and their personal workspace is empty. I chose one more rule in `apps/viewer/src/hosted/update.ts`: with no last workspace, a person whose personal workspace has no PRD and who belongs to exactly one team workspace lands on that team workspace. The rule holds on a deployed site too. Without it the member's link could not open on the seeded workspace.
+
+`prd connect`. The command takes the local address of a seeded PRD as it takes any other.
+
+- `hosted-client.ts` accepts an `http://localhost` or `http://127.0.0.1` origin, and refuses plain `http` to any other host.
+- Credentials are stored per origin, port included, so two worktrees' stacks do not share a session.
+- Device authorization runs against the local Worker. The person approves the code in the local site.
+
+Tests, in `local-stack.test.ts` unless another file is named:
+
+- A magic link is requested for `member@cairn.test`, as the sign-in screen requests one. A mail line with a link appears in the command's output. Following the link gives a session whose `/api/me` holds "Acme", and Acme's document list holds "Roadmap" and "Launch plan". In a Scene test, a member with an empty personal workspace and one team workspace lands on the team workspace's list. (proves prd.local-dev.accounts#v1)
+- With no `apps/hosted/.env.local`, the ways in that the sign-in screen loads hold `email` alone. In `sign-in.scene.test.ts`, the screen drawn from that answer has the email field and no GitHub or Google button. (proves prd.local-dev.accounts#v2)
+- Signed in as `guest@cairn.test`, "Roadmap" is under `sharedWithMe` and opens, and its threads hold the seeded thread with the guest's reply. "Launch plan" is not in `sharedWithMe`. Its `GET`, its `state` and its `live` upgrade each give the `404` an unknown ID gives. (proves prd.local-dev.accounts#v3)
+- Each seeded PRD lists three revisions.
+- Signed out, "Roadmap" is in `/api/public/documents` and "Launch plan" is not.
+- A printed link is refused on its second use.
+- In `seed.test.ts`: `env-file.ts` turns GitHub on only with both of its values, ignores a `CLOUDFLARE_API_TOKEN` line, and returns nothing for a missing file.
+- In `seed.test.ts`: a data directory with no `seeded.json` is wiped before seeding.
+- In a temporary repo with a `.cairn/` and three event lines, `prd connect <the local address of "Launch plan">` signs in. The test approves the device code with the owner's session. `prd connect agent ci` and `prd connect sync` then run, and the room of "Launch plan" holds the three events with an `agent:` actor.
+- In `connect.test.ts`: an `http://example.com` address is refused, naming the scheme.
+
+#### Worktrees and agents {#spec.hosted-launch.local-development.worktrees-and-agents}
+
+- Implements: `prd.local-dev.worktrees`
+- Files: `scripts/dev-hosted/plan.ts`, `scripts/dev-hosted/plan.test.ts`, `scripts/dev-hosted/local-stack.test.ts`, `package.json`, `.github/workflows/ci.yml`, `.claude/skills/run-dev/SKILL.md`, `AGENTS.md`
+- Depends on: `spec.hosted-launch.local-development.pnpm-dev-hosted`, `spec.hosted-launch.local-development.sign-in-and-seed-data`
+
+Each git worktree is its own checkout directory, so each gets its own stack from two rules in `plan.ts`.
+
+`localPlanOf(root, isFree)` returns `{ dataDir, ports: { web, worker } }`:
+
+- `dataDir` is `<root>/.cairn-dev/hosted/`. It is inside the worktree, so two worktrees never share a database, a room or a bucket.
+- Ports come in blocks of ten. The first block starts at `4400 + 10 × (n mod 400)`, where `n` is the first two bytes of the SHA-256 of the root's absolute path. `web` is the block's first port and `worker` its second. The rest are left for the local runtime's own needs.
+- When `isFree` says a port of the block is taken, the next block is tried, wrapping at 8400. With no free block after 400 tries the command exits 1 and says so.
+
+A worktree therefore keeps its address from run to run while nothing else takes it. Two worktrees whose paths hash to one block still get different addresses, because the second finds the first's ports taken. The range and the block size are my choice.
+
+Agent docs:
+
+- `.claude/skills/run-dev/SKILL.md` is the `run-dev` skill. If the repo keeps the skill elsewhere, edit it where it is.
+- The skill and `AGENTS.md` each gain a short part on the hosted stack:
+  - Start it with `pnpm dev:hosted`, and read the `open` line for the address.
+  - Sign in as a seeded person by entering their address and opening the link the terminal prints.
+  - Start again with `pnpm dev:hosted --reset` to wipe the data.
+  - Each worktree has its own stack and its own address.
+  - The stack is for looking. Tests go in the Workers test pool as before.
+- `AGENTS.md` also gains the rule: an agent that changes a hosted screen or route opens it in the running local stack before it opens a pull request, and says in the pull request what it looked at.
+
+The CI check:
+
+- The root `package.json` gains `test:local-stack`, which runs `scripts/dev-hosted/vitest.config.ts`.
+- `.github/workflows/ci.yml` gains a job, `local-stack`, that installs and runs it.
+- The job sets no secret and no Cloudflare variable.
+- A failed start, a failed sign-in or a failed read fails the test, and so the job.
+- The edit to the workflow is on a gated path, so a person approves the task.
+
+Tests:
+
+- In `local-stack.test.ts`: two stacks run at the same time on the plans `localPlanOf` gives two different roots, each with its own temporary data directory. Their `open` lines differ. A PRD the owner creates in the first is in the first's list and not in the second's. (proves prd.local-dev.worktrees#v1)
+- In `local-stack.test.ts`: one test starts the stack, signs in as the member through the printed link and reads "Roadmap" with its three revisions. The `local-stack` job runs it. Breaking any of the three steps, tried once by the task and named in its pull request, fails the job. (proves prd.local-dev.worktrees#v2)
+- Properties in `plan.test.ts`: `dataDir` is always under `root`. Two different roots give different data directories. Every port lies in 4400 to 8399. `web` and `worker` differ. A plan made while another plan's ports are taken shares no port with it. The same root and the same free ports give the same plan.
 
 ## Refactors {#spec.refactors}
 
