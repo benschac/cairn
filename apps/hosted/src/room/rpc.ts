@@ -1,7 +1,7 @@
 import { Event } from "@prddd/contract";
 import { EventId, RoomSnapshot } from "@prddd/contract/hosted";
 import { Effect, ErrorReporter, Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcSerialization } from "effect/rpc";
 
 // The Worker's calls into a document's room (spec.hosted-launch.room, "Errors"): an `RpcGroup` the
@@ -16,13 +16,20 @@ export const Epoch = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
  * A write decided under an `access_epoch` below the room's `min_epoch`: access changed after the
  * Worker decided. The Worker decides the request again, once, on fresh facts.
  */
-export class StaleAuthorization extends Schema.Error<
-  StaleAuthorization,
-  { readonly brand: unique symbol }
->("StaleAuthorization")({
-  code: Schema.tag("stale-authorization"),
-  message: Schema.String,
-}) {
+export class StaleAuthorization
+  extends Schema.Error<StaleAuthorization, { readonly brand: unique symbol }>("StaleAuthorization")(
+    {
+      code: Schema.tag("stale-authorization"),
+      message: Schema.String,
+    },
+  )
+  implements HttpServerRespondable.Respondable
+{
+  /** How the room refuses a socket request: the Worker reads it and decides again. */
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(StaleAuthorization)(this, { status: 409 });
+  }
+
   override readonly [ErrorReporter.ignore] = true;
 }
 

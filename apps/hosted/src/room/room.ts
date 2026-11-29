@@ -2,7 +2,7 @@ import { RoomSnapshot } from "@prddd/contract/hosted";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-do";
 import { Context, Effect, Layer, ManagedRuntime, Option, Schema, String } from "effect";
 import type { Scope } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import type { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
@@ -11,8 +11,8 @@ import { Blobs } from "../blobs.ts";
 import { RoomEvents } from "./events.ts";
 import { migration as roomState } from "./migrations/0001_room_state.ts";
 import { migration as roomWrites } from "./migrations/0002_room_writes.ts";
-import { RoomRpcs } from "./rpc.ts";
-import { SOCKET_HEADER, SocketAttachmentJson, Sockets } from "./sockets.ts";
+import { RoomRpcs, StaleAuthorization } from "./rpc.ts";
+import { SOCKET_HEADER, SocketRequestJson, Sockets } from "./sockets.ts";
 import { RoomState } from "./store.ts";
 import { RoomWrites } from "./writes.ts";
 
@@ -105,12 +105,12 @@ const services = (ctx: DurableObjectState, env: RoomEnv) =>
 
 /**
  * What the room's `fetch` answers: a socket for a request from the Worker that carries one's
- * attachment, and an RPC for any other.
+ * attachment, unless the epoch it was decided under is stale, and an RPC for any other.
  */
 const fetched = (request: Request) =>
   Effect.gen(function* () {
-    const attachment = Option.fromNullOr(request.headers.get(SOCKET_HEADER));
-    return yield* Option.match(attachment, {
+    const socketRequest = Option.fromNullOr(request.headers.get(SOCKET_HEADER));
+    return yield* Option.match(socketRequest, {
       onNone: () =>
         RoomRpcHttp.use((http) =>
           http.pipe(
@@ -122,11 +122,22 @@ const fetched = (request: Request) =>
           ),
         ),
       onSome: (json) =>
-        Effect.flatMap(
-          // Only the Worker builds this header, so an attachment that does not decode is a defect.
-          Schema.decodeEffect(SocketAttachmentJson)(json).pipe(Effect.orDie),
-          (decoded) => Sockets.use((sockets) => sockets.accept(decoded)),
-        ),
+        Effect.gen(function* () {
+          // Only the Worker builds this header, so a request that does not decode is a defect.
+          const { attachment, epoch } = yield* Schema.decodeEffect(SocketRequestJson)(json).pipe(
+            Effect.orDie,
+          );
+          const sockets = yield* Sockets;
+          const writes = yield* RoomWrites;
+          return yield* writes.guarded(epoch, sockets.accept(attachment)).pipe(
+            Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
+            Effect.catchIf(Schema.is(StaleAuthorization), (stale) =>
+              Effect.map(HttpServerRespondable.toResponse(stale), (response) =>
+                HttpServerResponse.toWeb(response),
+              ),
+            ),
+          );
+        }),
     });
   });
 

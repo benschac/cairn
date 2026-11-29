@@ -1,6 +1,7 @@
 import {
   Access,
   AgentId,
+  DocumentId,
   HostedApi,
   InvalidInput,
   UserId,
@@ -9,7 +10,7 @@ import {
 } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
-import { Context, Effect, Match, Option, Schema, String } from "effect";
+import { Context, DateTime, Effect, Match, Option, Schema, String } from "effect";
 import { Headers, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlSchema } from "effect/sql";
@@ -17,7 +18,8 @@ import { SqlSchema } from "effect/sql";
 import { HostedEnv } from "../env.ts";
 import { authorizeRead, loadFacts } from "../facts.ts";
 import { Principals } from "../principal.ts";
-import { SOCKET_HEADER, SocketAttachmentJson } from "../room/sockets.ts";
+import { StaleAuthorization } from "../room/rpc.ts";
+import { SOCKET_HEADER, SocketRequestJson, socketNameOf } from "../room/sockets.ts";
 
 // `GET /api/documents/:id/live` (spec.hosted-launch.room, "Live updates"): the Worker decides
 // `document.read` on fresh facts, then asks the document's room for a socket that carries who opened
@@ -30,7 +32,10 @@ const isAccess = Schema.is(Access);
 
 const NameRow = Schema.Struct({ name: Schema.String });
 
-/** The name shown for `principal`: a person's, "<agent> for <person>", or none for anonymous. */
+/**
+ * The name shown for `principal`: a person's, "<agent> for <person>", or none for anonymous, cut
+ * to what a socket keeps.
+ */
 const authorOf = Effect.fn("authorOf")(function* (principal: Principal) {
   const sql = yield* D1Client.D1Client;
   const agentName = SqlSchema.findOne({
@@ -54,7 +59,64 @@ const authorOf = Effect.fn("authorOf")(function* (principal: Principal) {
     // The principal was just resolved from these rows, so a missing one is a defect.
     Effect.orDie,
   );
-  return { name, principal } satisfies Author;
+  return { name: socketNameOf(name), principal } satisfies Author;
+});
+
+const isStale = Schema.is(StaleAuthorization);
+
+/** The room's answer when it refuses a socket request: the refusal, which is never a socket. */
+const decodeRefusal = Schema.decodeUnknownEffect(Schema.fromJsonString(StaleAuthorization));
+
+/**
+ * Decides `document.read` for `principal` on facts loaded now and asks the room for a socket. The
+ * room answers with the socket, or with `StaleAuthorization` when the document's epoch it was
+ * decided under is below the room's `min_epoch`.
+ */
+const opened = Effect.fn("opened")(function* (
+  document: DocumentId,
+  principal: Principal,
+  expiresAt: Option.Option<DateTime.Utc>,
+) {
+  const { accessEpoch, facts } = yield* loadFacts(principal, {
+    document,
+    thread: null,
+    workspace: null,
+  });
+  yield* authorizeRead(facts, { _tag: "document.read" });
+  // `document.read` is allowed, so the document exists and the access is at least `read`.
+  const access = yield* Effect.fromOption(
+    Option.liftPredicate(decide(facts, { _tag: "document.read" }).access, isAccess),
+  ).pipe(Effect.orDie);
+  const epoch = yield* Effect.fromOption(accessEpoch).pipe(Effect.orDie);
+  const author = yield* authorOf(principal);
+  const request = yield* Schema.encodeEffect(SocketRequestJson)({
+    attachment: {
+      access,
+      author,
+      expiresAt: Option.getOrNull(expiresAt),
+      // History needs access without the public floor, which is what private messages need too.
+      publicOnly: !decide(facts, { _tag: "document.history" }).allowed,
+      section: null,
+    },
+    epoch,
+  }).pipe(Effect.orDie);
+  const { ROOMS } = yield* HostedEnv;
+  const response = yield* Effect.promise(() =>
+    ROOMS.getByName(document).fetch(ROOM_SOCKET_URL, {
+      headers: { [SOCKET_HEADER]: request, upgrade: "websocket" },
+    }),
+  );
+  return yield* Option.match(Option.fromNullOr(response.webSocket), {
+    onNone: () =>
+      Effect.flatMap(
+        Effect.flatMap(
+          Effect.promise(() => response.text()),
+          (text) => decodeRefusal(text).pipe(Effect.orDie),
+        ),
+        Effect.fail,
+      ),
+    onSome: () => Effect.succeed(response),
+  });
 });
 
 const notAnUpgrade = new InvalidInput({
@@ -75,29 +137,10 @@ export const RoomSocketLive = HttpApiBuilder.group(HostedApi, "roomSocket", (han
         }
         const principals = yield* Principals;
         const { expiresAt, principal } = yield* principals.session;
-        const { facts } = yield* loadFacts(principal, {
-          document: params.id,
-          thread: null,
-          workspace: null,
-        });
-        yield* authorizeRead(facts, { _tag: "document.read" });
-        // `document.read` is allowed, so the access is at least `read`.
-        const access = yield* Effect.fromOption(
-          Option.liftPredicate(decide(facts, { _tag: "document.read" }).access, isAccess),
-        ).pipe(Effect.orDie);
-        const author = yield* authorOf(principal);
-        const attachment = yield* Schema.encodeEffect(SocketAttachmentJson)({
-          access,
-          author,
-          expiresAt: Option.getOrNull(expiresAt),
-          section: null,
-        }).pipe(Effect.orDie);
-        const { ROOMS } = yield* HostedEnv;
-        const room = ROOMS.getByName(params.id);
-        const response = yield* Effect.promise(() =>
-          room.fetch(ROOM_SOCKET_URL, {
-            headers: { [SOCKET_HEADER]: attachment, upgrade: "websocket" },
-          }),
+        // Decided again, once, on fresh facts when the room has moved past the epoch it was decided under.
+        const response = yield* opened(params.id, principal, expiresAt).pipe(
+          Effect.retry({ times: 1, while: isStale }),
+          Effect.catchIf(isStale, Effect.die),
         );
         return HttpServerResponse.raw(response);
       }).pipe(Effect.provideContext(services)),
