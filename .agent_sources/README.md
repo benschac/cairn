@@ -16,7 +16,32 @@ a plain repository search skips it.
 | [effect-ui/](effect-ui/) | An index of Effect UI's guide, worked examples and source, at the commit the viewer pins. Tracked; the clone it points into is not. |
 | [patterns/](patterns/)                               | Patterns from talks and posts, each with its credit, the code, and where it applies in Cairn. Tracked. |
 | [ratstack/](ratstack/)                               | The rat-stack corpus and its topic index. Tracked.                                                                                                                                                                                                                                                                                                                                                     |
-| `github.com/`                                        | Full upstream clones (Effect-TS/effect, statelyai/xstate, joelhooks/rat-stack, Effect-TS/ui, alchemy, effect-solutions, Effect-TS/janitor) for source-level lookups. Janitor is the Effect team's GitHub App on Cloudflare and has no license: read it for patterns and copy none of its code; clone it with `git clone https://github.com/Effect-TS/janitor .agent_sources/github.com/Effect-TS/janitor`. Ignored by git; search them by explicit path, for example `rg -n 'makeBy' .agent_sources/github.com/Effect-TS/effect/packages/effect/src/Array.ts`. They may be ahead of or behind the installed versions, so check `node_modules` before relying on one. |
+| `github.com/`                                        | Full upstream clones (Effect-TS/effect, statelyai/xstate, joelhooks/rat-stack, Effect-TS/ui, alchemy, effect-solutions, Effect-TS/janitor, MapleTechLabs/hazel) for source-level lookups. Janitor is the Effect team's GitHub App on Cloudflare and has no license: read it for patterns and copy none of its code; clone it with `git clone https://github.com/Effect-TS/janitor .agent_sources/github.com/Effect-TS/janitor`. Ignored by git; search them by explicit path, for example `rg -n 'makeBy' .agent_sources/github.com/Effect-TS/effect/packages/effect/src/Array.ts`. They may be ahead of or behind the installed versions, so check `node_modules` before relying on one. |
+
+`github.com/MapleTechLabs/hazel` is Hazel, a chat app on the hosted stack Cairn is
+building: a shared D1 directory, one SQLite Durable Object per entity, Effect and
+Alchemy. It is licensed FSL-1.1-ALv2, which Cairn's AGPL cannot take in: read it for
+patterns and copy none of its code. The exception is
+`scripts/oxlint-plugins/anti-slop`, which is MIT. Start with these:
+
+| Need                                         | Read in the Hazel clone                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| The room's change log, frames and catch-up   | `infra/durable-object-sync-plan.md` section 3, then `packages/sync-do/src/changes.ts`, `runtime.ts` |
+| A write that must also reach D1              | `packages/sync-do/src/outbox.ts`: an outbox row in the write's transaction, alarm retries, inbox  |
+| Socket sign-in, expiry and per-reader rows   | "Auth" and "Visibility per object" in the sync plan                                              |
+| Testing a Durable Object under Node          | `packages/sync-do/src/testing.ts` and `packages/sync-do/test/workerd/`                           |
+| Preview and customer-account deploy stages   | `infra/README.md`, `packages/infra/src/cloudflare/stage.ts`                                      |
+| Lint rules for tests that cannot fail        | `scripts/oxlint-plugins/test-slop.mjs`                                                           |
+
+Its screenshots, iOS app and vendored library docs come to 800 MB, so clone it
+without them:
+
+```sh
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/MapleTechLabs/hazel .agent_sources/github.com/MapleTechLabs/hazel
+cd .agent_sources/github.com/MapleTechLabs/hazel
+git sparse-checkout set --no-cone '/*' '!/docs/' '!/apps/ios/' '!/.context/'
+git checkout main
+```
 
 ## Effect
 
