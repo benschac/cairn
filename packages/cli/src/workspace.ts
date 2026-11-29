@@ -137,14 +137,11 @@ const required = <A>(
   name: string,
   decode: (file: string, text: string) => Effect.Effect<A, MalformedFile>,
 ): Loaded<A> =>
-  readText(name).pipe(
-    Effect.flatMap(({ file, text }) =>
-      Effect.fromOption(text).pipe(
-        Effect.mapError(() => new MissingFile({ file })),
-        Effect.flatMap((content) => decode(file, content)),
-      ),
-    ),
-  );
+  Effect.gen(function* () {
+    const { file, text } = yield* readText(name);
+    const content = yield* Effect.fromOption(text, () => new MissingFile({ file }));
+    return yield* decode(file, content);
+  });
 
 /** An optional file: absent is none. */
 const optional = <A>(
