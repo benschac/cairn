@@ -226,10 +226,12 @@ const freshPlan = (
   calls: Partial<Pick<Context.Service.Shape<typeof Planner>, "index" | "tasks">>,
   yes: boolean,
   terminal = scriptedTerminal([]),
+  judge: Layer.Layer<Judge> | typeof Layer.empty = Layer.empty,
 ) =>
   plan({ respec: false, spec: false, yes }).pipe(
     Effect.provide(
       Layer.mergeAll(
+        judge,
         MainCheckout.fixed(root),
         Git.memory(),
         Layer.succeed(
@@ -380,6 +382,34 @@ it.effect(
         expect(errors).not.toContain(INDEX_NOT_SAVED);
       }),
     ),
+);
+
+it.effect("a fresh plan saves its section judgments before the index", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { read, root } = yield* setup({ "prd.md": PRD });
+      const found = yield* Ref.make<ReadonlyArray<Option.Option<string>>>([]);
+      yield* freshPlan(
+        root,
+        {
+          // An interrupted run says the index was lost whenever this checkpoint does not finish,
+          // which is true only while the index is its last write.
+          index: () =>
+            read("judgments.json").pipe(
+              Effect.flatMap((judgments) => Ref.update(found, Array.append(judgments))),
+              Effect.as(INDEXED),
+            ),
+          tasks: () => Effect.succeed(DRAFTS),
+        },
+        true,
+        scriptedTerminal([]),
+        scriptedJudge(),
+      );
+      const judgments = yield* Ref.get(found);
+      expect(Array.isReadonlyArrayNonEmpty(judgments)).toBe(true);
+      expect(Array.every(judgments, Option.isSome)).toBe(true);
+    }),
+  ),
 );
 
 it.effect.each([

@@ -1319,16 +1319,22 @@ const specStep = Effect.fn("plan.specStep")(function* (
     // A respec replaces the manifest too, so the tasks of the one on disk are not the new spec's.
     const ids = specIdsOf(spec);
     const fresh = !options.spec && !options.respec && Option.isNone(manifest);
-    const checkpoint = writeIndex(
-      prd,
-      options.respec ? Option.none() : manifest,
-      {
-        changed: [],
-        previous: Option.none(),
-        written: ids,
-      },
-      fresh ? Option.some(spec) : Option.none(),
-    ).pipe(Effect.andThen(writeJudgments(inputs)));
+    // The index is written last, so a checkpoint that did not finish is one whose `spec.json` was
+    // not saved, which is what an interrupted run reports (`INDEX_NOT_SAVED`).
+    const checkpoint = writeJudgments(inputs).pipe(
+      Effect.andThen(
+        writeIndex(
+          prd,
+          options.respec ? Option.none() : manifest,
+          {
+            changed: [],
+            previous: Option.none(),
+            written: ids,
+          },
+          fresh ? Option.some(spec) : Option.none(),
+        ),
+      ),
+    );
     const sections = Array.length(shown);
     if (fresh) {
       return { sections, wrote: true, fresh: { checkpoint, spec } };
@@ -2001,9 +2007,10 @@ const durable = <E, R>(checkpoint: Effect.Effect<void, E, R>) =>
             ? Fiber.await(running).pipe(
                 Effect.timeoutOption(INDEX_GRACE),
                 Effect.flatMap((ended) =>
+                  // The line is printed first: cancelling a CLI planner waits for its process.
                   Option.exists(ended, Exit.isSuccess)
                     ? Effect.void
-                    : Fiber.interrupt(running).pipe(Effect.andThen(Console.error(INDEX_NOT_SAVED))),
+                    : Console.error(INDEX_NOT_SAVED).pipe(Effect.andThen(Fiber.interrupt(running))),
                 ),
               )
             : Effect.void,
