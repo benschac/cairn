@@ -648,7 +648,8 @@ it.effect("a revision that skips a number in the open history asks for the list 
       connected(s, 3);
       // Revisions 4 and 5 were saved while the socket was away: only 5 is current.
       s.subscription(socket(0), revisionSent(6, "e", 5));
-      s.expect(byRole("link", { name: "Revision 5" })).toExist();
+      // It is not listed with the numbers before it missing: the list is asked for first.
+      s.expect(byRole("link", { name: "Revision 5" })).toBeAbsent();
       s.resolve(
         ReloadRevisions.make({ document: DOC.id, isSpecListed: false }),
         historyMessage(
@@ -662,6 +663,49 @@ it.effect("a revision that skips a number in the open history asks for the list 
       );
       s.expect(byRole("link", { name: "Revision 4" })).toExist();
       s.expect(data("revisions", "prd")).toHaveText(/^Revision 5 /u);
+    }),
+  ),
+);
+
+it.effect("a list that did not reload is asked for again by the next revision", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* browsing();
+      connected(s, 3);
+      s.subscription(socket(0), revisionSent(6, "e", 5));
+      s.resolve(
+        ReloadRevisions.make({ document: DOC.id, isSpecListed: false }),
+        historyMessage(
+          HistoryMessage.SettledReload({ document: DOC.id, result: Result.fail("503") }),
+        ),
+      );
+      // The gap from revision 3 is still there, so a later revision asks again.
+      s.subscription(socket(0), revisionSent(7, "f", 6));
+      expect(waiting(s, "ReloadRevisions")).toBe(1);
+      s.resolve(
+        ReloadRevisions.make({ document: DOC.id, isSpecListed: false }),
+        historyMessage(
+          HistoryMessage.SettledReload({
+            document: DOC.id,
+            result: Result.succeed(
+              Array.map(Array.range(1, 6), (number) => listed(letterOf(number), number)),
+            ),
+          }),
+        ),
+      );
+      s.expect(byRole("link", { name: "Revision 4" })).toExist();
+    }),
+  ),
+);
+
+it.effect("a spec saved for the first time can be chosen in an editor that was already open", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* editing();
+      connected(s, 3);
+      s.expect(byRole("group", { name: "Text to edit" })).toBeAbsent();
+      s.subscription(socket(0), revisionSent(4, "s", 1, "grace", "spec"));
+      s.expect(byRole("group", { name: "Text to edit" })).toExist();
     }),
   ),
 );
@@ -690,6 +734,20 @@ it.effect(
         editor
           .expect(byRole("alert"))
           .toHaveText("You can no longer edit this PRD. Your draft is still here.");
+        // Typing keeps the warning, and neither Save nor a stale save's overwrite is offered.
+        const typed = "# Roadmap\n\nMore of the draft.\n";
+        editor.type(TEXT, typed);
+        editor.resolve(WaitToStoreDraft, editorMessage(EditorMessage.ElapsedStoreDelay()));
+        editor.resolve(
+          StoreDraft.make({ key: `${DOC.id}:prd:${BASE}`, text: typed }),
+          editorMessage(EditorMessage.CompletedKeepDraft()),
+        );
+        editor
+          .expect(byRole("alert"))
+          .toHaveText("You can no longer edit this PRD. Your draft is still here.");
+        editor.expect(byRole("button", { name: "Save" })).toBeDisabled();
+        editor.pipe(sent(editorMessage(EditorMessage.ClickedSave())));
+        expect(waiting(editor, "SaveRevision")).toBe(0);
 
         const history = yield* browsing();
         connected(history, 3);

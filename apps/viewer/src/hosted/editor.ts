@@ -343,7 +343,10 @@ export const editorUpdated = (
       inOpen((current) => set(UiStruct.evolve(current, { isPreview: (shown) => !shown }))),
     ClickedSave: () =>
       inOpen((current) =>
-        !current.isSaving && isUnsaved(current) && Option.isNone(current.maybeStale)
+        !current.isSaving &&
+        atLeast(current.view.access, "edit") &&
+        isUnsaved(current) &&
+        Option.isNone(current.maybeStale)
           ? set(
               UiStruct.evolve(current, {
                 isSaving: () => true,
@@ -367,7 +370,7 @@ export const editorUpdated = (
         Option.match(current.maybeStale, {
           onNone: () => ignored,
           onSome: ({ current: theirs }) =>
-            current.isSaving
+            current.isSaving || !atLeast(current.view.access, "edit")
               ? ignored
               : set(
                   UiStruct.evolve(current, {

@@ -313,6 +313,15 @@ const revisionApplied = (hosted: HostedModel, document: string, revision: Revisi
         onSome: ({ number }) => number,
       }) +
         1;
+  // The first spec revision of a document that had none, and each newer one, is the spec the views point at.
+  const withSpec =
+    isNewest && revision.kind === "spec"
+      ? viewChanged(hosted, document, (view) =>
+          UiStruct.evolve(view, {
+            current: (current) => UiStruct.evolve(current, { spec: () => revision.id }),
+          }),
+        )
+      : hosted;
   return {
     commands: Array.appendAll(
       isReaderBehind ? [RefreshDocument.make({ document })] : [],
@@ -326,7 +335,7 @@ const revisionApplied = (hosted: HostedModel, document: string, revision: Revisi
           ]
         : [],
     ),
-    hosted: UiStruct.evolve(hosted, {
+    hosted: UiStruct.evolve(withSpec, {
       history: (open) =>
         History.guards.Open(open) &&
         isBrowsing(hosted, document) &&
@@ -337,7 +346,10 @@ const revisionApplied = (hosted: HostedModel, document: string, revision: Revisi
                 open.isRestoring || Array.some(open.revisions, ({ id }) => id === revision.id)
                   ? asked
                   : Option.none(),
-              revisions: (revisions) => mergedRevisions(revisions, [revision]),
+              // A revision that skips a number is not listed until the missing ones are: the next
+              // announcement, or reconnect, finds the gap still there and asks again.
+              revisions: (revisions) =>
+                isListBehind ? revisions : mergedRevisions(revisions, [revision]),
             })
           : open,
       live: () => UiStruct.evolve(live, { latest: () => latest }),
@@ -393,12 +405,10 @@ const accessLost = (hosted: HostedModel, document: string): Step => ({
   }),
 });
 
-/** What the editor says once the person can read the PRD but no longer edit it: the draft stays. */
-const NO_EDIT_TEXT = "You can no longer edit this PRD. Your draft is still here.";
-
 /**
  * The person's access to the document changed to `access`, which is not none: the views hold it,
- * and a screen with a write open (a draft, a question about a restore) does not offer the write on.
+ * and a screen with a write open does not offer the write on: the editor's Save and Save over it are
+ * off by its view's access, and a question about a restore is dropped.
  */
 const accessChanged = (hosted: HostedModel, document: string, access: Access): Step => {
   const isReadOnly = !atLeast(access, "edit");
@@ -407,10 +417,6 @@ const accessChanged = (hosted: HostedModel, document: string, access: Access): S
     hosted: UiStruct.evolve(
       viewChanged(hosted, document, (view) => UiStruct.evolve(view, { access: () => access })),
       {
-        editor: (editor) =>
-          isReadOnly && Editor.guards.Open(editor) && isEditing(hosted, document)
-            ? UiStruct.evolve(editor, { maybeError: () => Option.some(NO_EDIT_TEXT) })
-            : editor,
         history: (history) =>
           isReadOnly && History.guards.Open(history) && isBrowsing(hosted, document)
             ? UiStruct.evolve(history, {

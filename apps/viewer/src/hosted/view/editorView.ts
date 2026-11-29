@@ -1,4 +1,4 @@
-import type { RevisionKind } from "@cairn/contract/hosted";
+import { atLeast, type RevisionKind } from "@cairn/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Predicate } from "effect";
 
@@ -53,10 +53,13 @@ const staleView = (h: Html.H<Message>, open: Open, stale: Stale) =>
       h.button
         .class("btn")
         .attr("type", "button")
-        .disabled(open.isSaving)
+        .disabled(open.isSaving || !atLeast(open.view.access, "edit"))
         .on("click", editorMessage(EditorMessage.ClickedSaveOver()))
         .children("Save over it"),
     );
+
+/** What the editor says once the person can read the PRD but no longer edit it: the draft stays. */
+const NO_EDIT_TEXT = "You can no longer edit this PRD. Your draft is still here.";
 
 /** The question asked before a screen is left with a draft nobody saved. */
 const leavingView = (h: Html.H<Message>) =>
@@ -143,7 +146,7 @@ const openView = (h: Html.H<Message>, open: Open) =>
           ? h.button
               .class("btn")
               .attr("type", "button")
-              .disabled(!isUnsaved(open) || open.isSaving)
+              .disabled(!isUnsaved(open) || open.isSaving || !atLeast(open.view.access, "edit"))
               .on("click", editorMessage(EditorMessage.ClickedSave()))
               .children("Save")
           : null,
@@ -153,6 +156,10 @@ const openView = (h: Html.H<Message>, open: Open) =>
           .children("Back to the PRD"),
       ),
     Option.isSome(open.maybeLeaving) ? leavingView(h) : null,
+    // Read from the access the room last said, so typing cannot clear it while the write is off.
+    atLeast(open.view.access, "edit")
+      ? null
+      : h.p.attr("role", "alert").attr("data-no-edit", "").children(NO_EDIT_TEXT),
     Option.getOrUndefined(Option.map(open.maybeStale, (stale) => staleView(h, open, stale))),
     Option.getOrUndefined(
       Option.map(open.maybeError, (error) =>
