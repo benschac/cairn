@@ -7,6 +7,7 @@ import { BillingMessage } from "./billing.ts";
 import { DocumentsMessage } from "./directory.ts";
 import { DocLinksMessage } from "./docLinks.ts";
 import { EditorMessage } from "./editorModel.ts";
+import { HistoryMessage } from "./historyModel.ts";
 import { Identity, Provider } from "./model.ts";
 import { PlanSourceMessage } from "./plan.ts";
 import { SettingsMessage } from "./settings.ts";
@@ -31,6 +32,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   Billing: { message: BillingMessage },
   /** What happens in the markdown editor (`editorModel.ts`). */
   Editor: { message: EditorMessage },
+  /** What happens in a PRD's revision history (`historyModel.ts`). */
+  History: { message: HistoryMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */

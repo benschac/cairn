@@ -10,6 +10,7 @@ import {
   PlanRecord,
   Revision,
   RevisionBody,
+  RevisionId,
   RevisionKind,
   SaveInput,
   StaleRevision,
@@ -664,6 +665,38 @@ export const saveRevision = Effect.fn("saveRevision")(function* (
   ).pipe(Effect.mapError(refused));
   const request = yield* HttpClientRequest.post(`/api/documents/${document}/revisions`).pipe(
     HttpClientRequest.schemaBodyJson(SaveInput)(save),
+    Effect.mapError(refused),
+  );
+  const response = yield* HttpClient.execute(request).pipe(Effect.mapError(refused));
+  return yield* isRefusal(response)
+    ? Effect.flatMap(saveFailureOf(response), Effect.fail)
+    : response.json.pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(RevisionBody)),
+        Effect.mapError(refused),
+      );
+});
+
+const RestoreBody = Schema.Struct({
+  base: RevisionId,
+  clientId: Schema.NonEmptyString,
+  revision: RevisionId,
+});
+
+/**
+ * `POST /api/documents/:id/restore`: saves the text of `revision` as the next revision of its kind,
+ * on top of `base`, the one the person saw as current. The spec's `restore` takes `revision`, `base`
+ * and `clientId`, so the body names those. It fails as `saveRevision` does: `SaveFailure.Stale`
+ * with the current revision when `base` is no longer current, else `SaveFailure.Refused`.
+ */
+export const restoreRevision = Effect.fn("restoreRevision")(function* (
+  document: string,
+  input: { readonly base: string; readonly revision: string },
+) {
+  const body = yield* Schema.decodeUnknownEffect(RestoreBody)(
+    Struct.assign(input, { clientId: randomId("cl") }),
+  ).pipe(Effect.mapError(refused));
+  const request = yield* HttpClientRequest.post(`/api/documents/${document}/restore`).pipe(
+    HttpClientRequest.schemaBodyJson(RestoreBody)(body),
     Effect.mapError(refused),
   );
   const response = yield* HttpClient.execute(request).pipe(Effect.mapError(refused));

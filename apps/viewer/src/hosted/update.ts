@@ -20,6 +20,7 @@ import {
 import { billingEntered, billingUpdated } from "./billingUpdate.ts";
 import { documentsUpdated, entered } from "./documents.ts";
 import { askedBeforeLeaving, editorEntered, editorUpdated } from "./editor.ts";
+import { historyEntered, historyUpdated } from "./history.ts";
 import { HostedMessage } from "./message.ts";
 import {
   Account,
@@ -199,6 +200,8 @@ const opened = (
   const billed = billingEntered(hosted.billing, account, route, isShown);
   // The markdown editor is loaded, or closed, by the route in the same way.
   const editing = editorEntered(hosted.editor, account, route, isShown);
+  // So is a PRD's revision history.
+  const browsing = historyEntered(hosted.history, account, route, isShown);
   return {
     commands: Array.flatten([
       Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
@@ -207,6 +210,7 @@ const opened = (
       settling.commands,
       billed.commands,
       editing.commands,
+      browsing.commands,
     ]),
     model: withHosted(
       model,
@@ -215,6 +219,7 @@ const opened = (
         billing: () => billed.billing,
         documents: () => loading.documents,
         editor: () => editing.editor,
+        history: () => browsing.history,
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
         settings: () => settling.settings,
@@ -346,6 +351,10 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
     Editor: ({ message }) =>
       editorUpdated(model, hosted, message, (next, nextHosted, route, isAddressMoved) =>
         opened(next, nextHosted, Option.some(route), isAddressMoved ? "none" : "push"),
+      ),
+    History: ({ message }) =>
+      historyUpdated(model, hosted, message, (next, nextHosted, route) =>
+        opened(next, nextHosted, Option.some(route), "push"),
       ),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>

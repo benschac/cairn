@@ -13,6 +13,7 @@ import { documentScreenView } from "./documentView.ts";
 import { invitationScreenView, inviteSignInNoteView } from "./invitationView.ts";
 import { membersScreenView } from "./membersView.ts";
 import { editorScreenView } from "./editorView.ts";
+import { historyScreenView, revisionScreenView } from "./historyView.ts";
 import { signInView } from "./signInView.ts";
 import { topbarView } from "./topbarView.ts";
 
@@ -77,18 +78,12 @@ const routeView = (
     Billing: ({ params }) => billingScreenView(h, me, params.workspace, hosted.billing),
     Edit: () => editorScreenView(h, hosted),
     Explore: () => exploreView(h),
-    History: () => placeholderView(h, "history", "History", "The history is not built yet."),
+    History: () => historyScreenView(h, hosted),
     Home: () => placeholderView(h, "home", "Workspaces", "You have no workspace to open yet."),
     Invite: () => invitationScreenView(h, hosted.settings.invitation),
     Members: ({ params }) => membersScreenView(h, me, params.workspace, hosted.settings.members),
     Reader: () => documentScreenView(h, model, hosted),
-    Revision: ({ params }) =>
-      placeholderView(
-        h,
-        "revision",
-        `Revision ${params.revision}`,
-        "The revision is not built yet.",
-      ),
+    Revision: () => revisionScreenView(h, model, hosted),
     Shared: () => sharedView(h, me),
     Workspace: ({ params }) => workspaceView(h, me, params.workspace, hosted),
   });

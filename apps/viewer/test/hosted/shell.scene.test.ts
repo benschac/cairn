@@ -11,6 +11,8 @@ import { Refused, fetchIdentity } from "../../src/hosted/api.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
 import { LoadEditor, editorMessage } from "../../src/hosted/editor.ts";
+import { LoadHistory, historyMessage } from "../../src/hosted/history.ts";
+import { HistoryMessage } from "../../src/hosted/historyModel.ts";
 import { EditorMessage } from "../../src/hosted/editorModel.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Account, Identity, KNOWN_WAYS, Provider, Way, WAYS } from "../../src/hosted/model.ts";
@@ -217,6 +219,20 @@ it.effect.each(SCREENS)(
               EditorMessage.SettledLoad({
                 document: "doc_cccccccccccc",
                 kind: "prd",
+                result: Result.fail("There is no such PRD."),
+              }),
+            ),
+          );
+        }
+        if (screen === "history" || screen === "revision") {
+          const maybeRevision =
+            screen === "revision" ? Option.some("rev_dddddddddddd") : Option.none<string>();
+          s.resolve(
+            LoadHistory.make({ document: "doc_cccccccccccc", maybeRevision }),
+            historyMessage(
+              HistoryMessage.SettledLoad({
+                document: "doc_cccccccccccc",
+                maybeRevision,
                 result: Result.fail("There is no such PRD."),
               }),
             ),
