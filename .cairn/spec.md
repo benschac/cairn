@@ -2200,8 +2200,8 @@ Step 1, the spec:
 1. Assign missing IDs in `prd.md`.
 2. If `spec.md` is missing, or `--respec` is passed, generate it with `Planner.spec`. If it exists, find what planning again adds (see `spec.planning.again`). If there is nothing to write, go to step 2.
 3. If `TYPESAFE_API_KEY` is set or `judge.gatewayTokenEnv` is set, run the sections checkpoint on what was written (see `spec.judging.checkpoints`). Otherwise print `Judging skipped: set TYPESAFE_API_KEY, or judge.gatewayTokenEnv for Cloudflare AI Gateway.` once.
-4. Assign IDs, write `spec.md` and `spec.json`, and print each section written with its line and the PRD sections it implements.
-5. With `--spec`, stop. Otherwise ask `Draft tasks from this spec? [y/N]`. No stops with the spec on disk and prints `Edit .cairn/spec.md, then run cairn plan again.`
+4. Assign IDs, write `spec.md`, print each section written with its line and the PRD sections it implements, and build `spec.json`.
+5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. On a fresh whole-PRD plan, indexing can continue during review and, once approved, during task drafting. Finish saving the index and any section judgments before reviewing the tasks or exiting after a decline or an orderly interruption at the prompt. No prints `Edit .cairn/spec.md, then run cairn plan again.`
 
 Step 2, the tasks:
 

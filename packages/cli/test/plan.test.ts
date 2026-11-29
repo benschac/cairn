@@ -1,4 +1,4 @@
-import { JudgmentsJson, Manifest, TaskDraft } from "@cairn/contract";
+import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@cairn/contract";
 import type { Judgment } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -9,6 +9,7 @@ import {
   Deferred,
   Effect,
   Equal,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -284,6 +285,52 @@ it.effect(
         expect(manifest).toEqual(Option.none());
       }),
     ),
+);
+
+it.effect("interrupting the first prompt preserves the generated sections' provenance", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { read, root, text } = yield* setup({ "prd.md": PRD });
+      const prompted = yield* Deferred.make<void>();
+      const closed = yield* Deferred.make<void>();
+      const terminal = scriptedTerminal([], (question) =>
+        Effect.gen(function* () {
+          expect(question).toBe(`${DRAFT_QUESTION} `);
+          yield* Deferred.succeed(prompted, undefined);
+          return yield* Effect.never;
+        }).pipe(Effect.ensuring(Deferred.succeed(closed, undefined))),
+      );
+      const run = yield* Effect.forkChild(
+        freshPlan(
+          root,
+          {
+            index: () =>
+              Deferred.await(closed).pipe(
+                Effect.as({
+                  artifacts: [],
+                  decisions: [],
+                  requirements: [],
+                  summary: "",
+                  tests: [],
+                }),
+              ),
+          },
+          false,
+          terminal,
+        ),
+      );
+      yield* Deferred.await(prompted);
+      yield* Fiber.interrupt(run);
+      const contents = yield* text("spec.json");
+      const index = yield* Schema.decodeEffect(SpecIndexJson)(contents);
+      expect(Array.map(index.sections, ({ id }) => id)).toContain("spec.capture");
+      expect(Array.every(index.sections, ({ writtenFrom }) => writtenFrom.body !== null)).toBe(
+        true,
+      );
+      const manifest = yield* read("manifest.json");
+      expect(manifest).toEqual(Option.none());
+    }),
+  ),
 );
 
 it.effect(
@@ -620,6 +667,25 @@ it.effect("the model is needed only by a run that calls the planner", () =>
         true,
       ]);
       expect(refused).toEqual(Result.fail(new RespecRefused({ tasks: ["t1"] })));
+    }),
+  ),
+);
+
+it.effect("redrawing a diagram after a heading rename needs a planner to refresh its prose", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { needs, run, text, write } = yield* setup({ "prd.md": PRD });
+      yield* run({ options: { yes: true } });
+      const generated = yield* text("spec.md");
+      const renamed = String.replace("## Capture", "## Renamed capture")(generated);
+      yield* write("spec.md", renamed);
+      const unchangedDiagram = yield* needs();
+      expect(unchangedDiagram).toBe(false);
+      const drifted = String.replace("```mermaid", "```mermaid\n  %% outdated diagram")(renamed);
+      expect(drifted).not.toBe(renamed);
+      yield* write("spec.md", drifted);
+      const redraw = yield* needs();
+      expect(redraw).toBe(true);
     }),
   ),
 );

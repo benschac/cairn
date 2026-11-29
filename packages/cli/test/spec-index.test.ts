@@ -165,18 +165,23 @@ it.effect.prop(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a section that left spec.md leaves the index, and a new one is indexed", () =>
-  Effect.gen(function* () {
-    const manifest = yield* manifestOf();
-    const { index: first } = yield* indexing(inputOf(manifest, specOf([1, 2, 2])));
-    const spec = "# One {#spec.s0}\n\n## Three {#spec.s3}\n\nNew.\n";
-    const { calls, index } = yield* indexing(
-      inputOf(manifest, spec, { previous: Option.some(first) }),
-    );
-    expect(calls).toEqual(["spec.s3"]);
-    expect(Array.map(index.sections, (section) => section.id)).toEqual(["spec.s0", "spec.s3"]);
-    expect(index.sections[0]?.children).toEqual(["spec.s3"]);
-  }).pipe(Effect.provide(NodeServices.layer)),
+it.effect(
+  "a partial refresh reindexes a renamed heading, indexes a new section and drops removed ones",
+  () =>
+    Effect.gen(function* () {
+      const manifest = yield* manifestOf();
+      const { index: first } = yield* indexing(inputOf(manifest, specOf([1, 2, 2])));
+      const spec = "# Renamed {#spec.s0}\n\nText 0.\n\n## Three {#spec.s3}\n\nNew.\n";
+      const { calls, index } = yield* indexing(
+        inputOf(manifest, spec, { previous: Option.some(first) }),
+        2,
+      );
+      expect(Array.sort(calls, Order.String)).toEqual(["spec.s0", "spec.s3"]);
+      expect(index.sections[0]?.summary).toBe("round 2: spec.s0");
+      expect(index.sections[0]?.indexedFrom).toBe(first.sections[0]?.indexedFrom);
+      expect(Array.map(index.sections, (section) => section.id)).toEqual(["spec.s0", "spec.s3"]);
+      expect(index.sections[0]?.children).toEqual(["spec.s3"]);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect(

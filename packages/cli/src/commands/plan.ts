@@ -67,6 +67,7 @@ import {
   Duration,
   Effect,
   Exit,
+  Fiber,
   FileSystem,
   HashMap,
   HashSet,
@@ -1320,12 +1321,12 @@ const specStep = Effect.fn("plan.specStep")(function* (
       },
       fresh ? spec : undefined,
     ).pipe(Effect.andThen(writeJudgments(inputs)));
-    const result = { sections: Array.length(shown), wrote: true };
+    const sections = Array.length(shown);
     if (fresh) {
-      return { ...result, fresh: { checkpoint, spec } };
+      return { sections, wrote: true, fresh: { checkpoint, spec } };
     }
     yield* checkpoint;
-    return result;
+    return { sections, wrote: true };
   }
   // Planning again (`spec.planning.again`): the spec exists, so it is added to, never written from
   // nothing. A part run with no spec starts one with a heading, because writing the whole spec would
@@ -1863,8 +1864,8 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (
         onNone: () => text,
         onSome: (plan) => withStackDiagram(text, plan),
       });
-      const indexed = HashSet.fromIterable<string>(
-        Array.map(written.sections, (entry) => entry.id),
+      const indexedTitles = Record.fromEntries(
+        Array.map(written.sections, ({ id, title }) => [id, title] as const),
       );
       return (
         Array.isReadonlyArrayNonEmpty(replan.uncovered) ||
@@ -1875,7 +1876,16 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (
           replan.unmappedItems,
           (found) => !reportedOnly(documents.prd(prd).items, found),
         ) ||
-        Array.some(specIdsOf(drawn), (id) => !HashSet.has(indexed, id)) ||
+        // A diagram redraw refreshes indexed prose for any renamed section.
+        Array.some(
+          documents.spec(drawn),
+          ({ id, title }: Section) =>
+            isSpecSectionId(id) &&
+            !Option.exists(
+              Record.get(indexedTitles, id),
+              (last) => drawn === text || last === title,
+            ),
+        ) ||
         // An answer about a draft edits the PRD, which can make a section need writing again.
         (!options.yes &&
           options.dryRun !== true &&
@@ -1991,12 +2001,22 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   let proposal: Option.Option<TaskProposal>;
   if ("fresh" in step) {
     const { checkpoint, spec } = step.fresh;
-    const output = yield* reviewOutput(options.yes || options.dryRun === true);
+    const automatic = options.yes || options.dryRun === true;
+    const output = yield* reviewOutput(automatic);
+    // An interactive interrupt cancels the prompt or draft immediately. Finish recording
+    // which sections Cairn generated before exiting, so the next run can replan them.
+    // Only the wait is uninterruptible: a failing index call can still cancel its siblings.
+    const durableCheckpoint = automatic
+      ? checkpoint
+      : Effect.forkChild(checkpoint).pipe(Effect.flatMap(Fiber.join), Effect.uninterruptible);
     const request = proposeTasks(inputs, kept, true, specIdsOf, output.resume);
     // A failed draft still leaves the spec checkpoint available for the next run.
     // A failed checkpoint interrupts the pending prompt or model request.
     const [, result] = yield* Effect.all(
-      [Effect.provideService(checkpoint, Console.Console, output.console), Effect.result(request)],
+      [
+        Effect.provideService(durableCheckpoint, Console.Console, output.console),
+        Effect.result(request),
+      ],
       { concurrency: 2 },
     ).pipe(Effect.ensuring(output.resume));
     proposal = yield* Effect.fromResult(result);

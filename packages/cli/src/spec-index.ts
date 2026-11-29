@@ -49,10 +49,10 @@ export interface SpecIndexInput {
   /** `spec.json` as it is on disk, if it is. A section it has keeps its entry. */
   readonly previous: Option.Option<SpecIndex>;
   /**
-   * Sections with an entry in `previous` that was not read from the title and body it has now, so
-   * `Planner.index` reads them again: `editedOf` finds them. A section with no entry is always
+   * Sections with an entry in `previous` that was not read from the body the section has now, so
+   * `Planner.index` reads them again: `editedOf` finds them. A new or renamed section is always
    * indexed. Each section that is read records the hash of its body in `indexedFrom`, so it is not
-   * read again until the title or body changes.
+   * read again until its body or title changes.
    */
   readonly changed: ReadonlyArray<SpecSectionId>;
   /**
@@ -77,8 +77,8 @@ export interface SpecIndexInput {
 const readOf = withoutStackDiagram;
 
 /**
- * The sections whose indexed title or body differs from `spec.md`. The body hash excludes
- * the stack diagram. An entry made
+ * The sections whose entry was read from a body that `spec.md` no longer has: the hash of the body
+ * differs from `indexedFrom`. The stack diagram is not part of what is compared. An entry made
  * before `indexedFrom` was recorded has none. One for a section Cairn wrote is compared with
  * `writtenFrom.body`, the body as Cairn wrote it. One for a section a person wrote has a null
  * `writtenFrom.body` and so nothing to compare: nothing shows that its prose is still what the
@@ -86,14 +86,13 @@ const readOf = withoutStackDiagram;
  * the `changed` sections of `SpecIndexInput`.
  */
 export const editedOf = (spec: string, previous: SpecIndex): ReadonlyArray<SpecSectionId> => {
-  const sections = Record.fromEntries(
-    Array.map(identifiedOf(sectionsOf(spec)), ({ id, section }) => [id, section] as const),
+  const bodies = Record.fromEntries(
+    Array.map(identifiedOf(sectionsOf(spec)), ({ id, section }) => [id, section.body] as const),
   );
   return Array.filterMap(previous.sections, (entry) =>
     Option.exists(
-      Record.get(sections, entry.id),
-      ({ title, body }) =>
-        title !== entry.title ||
+      Record.get(bodies, entry.id),
+      (body) =>
         !Option.contains(
           Option.orElse(Option.fromUndefinedOr(entry.indexedFrom), () =>
             Option.fromNullOr(entry.writtenFrom.body),
@@ -153,7 +152,7 @@ const reasonOf = (
 
 /**
  * `spec.json` for `spec.md` and `manifest.json`. Code fills the derived fields from the files.
- * `Planner.index` fills the prose fields of each section that is new or named in `changed`; any
+ * `Planner.index` fills the prose fields of each section that is new, renamed or named in `changed`; any
  * other section keeps the prose of its entry in `previous`. A test proves only statements the PRD
  * has. Each task lists the statements it carries and the tests that prove them. A section that left
  * `spec.md` leaves the index.
@@ -194,7 +193,10 @@ export const specIndexOf = Effect.fn("specIndexOf")(function* (
     ),
     ([derived, section]) =>
       Option.match(
-        Option.filter(Record.get(previous, derived.id), () => !HashSet.has(changed, derived.id)),
+        Option.filter(
+          Record.get(previous, derived.id),
+          (entry) => entry.title === section.title && !HashSet.has(changed, derived.id),
+        ),
         {
           onNone: () =>
             planner
