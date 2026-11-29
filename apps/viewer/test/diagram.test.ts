@@ -35,6 +35,24 @@ it.effect("the spec's own diagram draws as an SVG", () =>
   }),
 );
 
+it.effect("a diagram longer than Pele's own 50,000 characters draws", () =>
+  Effect.gen(function* () {
+    const long = Array.join(
+      Array.prepend(
+        Array.makeBy(
+          1500,
+          (index) => `  n${index}["A task title of ordinary length"] --> n${index + 1}`,
+        ),
+        "flowchart TD",
+      ),
+      "\n",
+    );
+    assert(String.length(long)).toBeGreaterThan(50_000);
+    const svg = yield* drawDiagram(long, 456);
+    assert(svg).toMatch(/^<svg /u);
+  }),
+);
+
 it.effect("a diagram that does not parse fails with a one-line reason", () =>
   Effect.gen(function* () {
     const reason = yield* Effect.flip(drawDiagram(broken, 456));

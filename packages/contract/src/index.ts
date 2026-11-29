@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { PrdSectionId } from "./ids.ts";
 
 export * from "./config.ts";
+export * from "./diagram.ts";
 
 export * from "./ids.ts";
 export * from "./link.ts";

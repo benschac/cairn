@@ -1,3 +1,4 @@
+import { DIAGRAM_SOURCE_LIMIT } from "@prddd/contract";
 import { Array, Effect, Hash, Number, Option, Predicate, Schema, Stream, String } from "effect";
 import { Mount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
@@ -18,6 +19,8 @@ const drawn = (source: string, width: number): Promise<string> =>
     // One prefix per diagram keeps the ids inside two diagrams on a page apart.
     idPrefix: `diagram-${Hash.string(source) >>> 0}`,
     images: false,
+    // The limit lint checks a block against, so a diagram lint accepted is drawn.
+    limit: DIAGRAM_SOURCE_LIMIT,
     links: false,
     ...Option.match(Option.liftPredicate(width, Number.isGreaterThan(0)), {
       onNone: () => ({}),
