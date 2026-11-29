@@ -2,11 +2,15 @@ import {
   Document,
   DocumentView,
   Entitlements,
+  GateApproval,
   Me,
   MyWorkspace,
   NewWorkspace,
+  PlanRecord,
+  Revision,
   randomId,
   WaysIn,
+  type RevisionKind,
 } from "@cairn/contract/hosted";
 import { HtmlFiles } from "@effect/ui/html";
 import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
@@ -295,3 +299,33 @@ export const importMarkdown = Effect.fn("importMarkdown")(function* (
   });
   return yield* createDocument(workspace, { markdown });
 });
+
+// PLAN SOURCE
+
+const PlanReply = Schema.Struct({ record: PlanRecord });
+
+const ApprovalsReply = Schema.Struct({ approvals: Schema.Array(GateApproval) });
+
+/**
+ * `GET /api/documents/:id/plan`: the latest plan record, which says which PRD revision the plan was
+ * made from (`spec.hosted-launch.plan-source`). The reply also holds the latest snapshot, which
+ * this screen does not read, so it is not decoded.
+ */
+export const fetchPlanRecord = (id: string) =>
+  answeredAs(PlanReply)(HttpClientRequest.get(`/api/documents/${id}/plan`)).pipe(
+    Effect.map(({ record }) => record),
+  );
+
+/** `GET /api/documents/:id/state`: the latest approvals the room holds, the one part of its state this screen reads. */
+export const fetchApprovals = (id: string) =>
+  answeredAs(ApprovalsReply)(HttpClientRequest.get(`/api/documents/${id}/state`)).pipe(
+    Effect.map(({ approvals }) => approvals),
+  );
+
+/** `GET /api/documents/:id/revisions?kind=...`: the revisions of one kind, newest first. */
+export const fetchRevisions = (id: string, kind: RevisionKind) =>
+  answeredAs(Schema.Array(Revision))(
+    HttpClientRequest.get(`/api/documents/${id}/revisions`).pipe(
+      HttpClientRequest.setUrlParam("kind", kind),
+    ),
+  );

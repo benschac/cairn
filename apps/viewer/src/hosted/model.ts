@@ -3,6 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { DocumentsModel } from "./directory.ts";
+import { PlanSource } from "./plan.ts";
 import { HostedRoute } from "./route.ts";
 
 /** A way in that goes through a provider's own page. */
@@ -85,5 +86,7 @@ export const HostedModel = Schema.Struct({
   /** The workspace the person opened last, which `/` goes back to: what the browser kept, then each one they open. */
   maybeLast: Schema.Option(Schema.String),
   maybeRoute: Schema.Option(HostedRoute),
+  /** The plan's source revision and approvals for the PRD the reader shows (`planSource.ts`). */
+  planSource: PlanSource,
 });
 export type HostedModel = typeof HostedModel.Type;

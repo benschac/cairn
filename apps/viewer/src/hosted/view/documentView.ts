@@ -11,6 +11,7 @@ import type { HostedModel } from "../model.ts";
 import { pathOfRoute } from "../route.ts";
 import { exportPathOf } from "./documentListView.ts";
 import { connectCardView } from "./emptyView.ts";
+import { planNoticeView } from "./planSourceView.ts";
 
 /** The page's origin, which the connect command names; none where the page has no address. */
 const originOf = (): string =>
@@ -51,6 +52,8 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
           h.p.attr("role", "status").attr("data-loading", "").children("Loading the PRD..."),
         Shown: ({ trace, view }) => [
           documentBarView(h, view),
+          // The slot is always drawn, so a notice that arrives does not move the reader.
+          h.div.attr("data-plan-slot", "").children(planNoticeView(h, hosted, view)),
           readerView(
             h,
             trace,

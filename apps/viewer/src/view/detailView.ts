@@ -26,6 +26,7 @@ import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { patchView } from "./diffView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
+import { NO_APPROVALS, type ApprovalsOf } from "../hosted/view/planSourceView.ts";
 import type { Widths } from "../panes.ts";
 
 /** The content's side padding: more than half the resize handle, which overlaps it. */
@@ -389,6 +390,7 @@ const taskView = (
   task: TraceTask,
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
+  approvals: ApprovalsOf,
 ): View.Children<Message, never> => {
   const ran = ranOf(task);
   const others = Array.filter(task.dependsOn, (id) => id !== task.parent);
@@ -420,6 +422,7 @@ const taskView = (
       ),
     ],
     doneWhenView(h, trace, task),
+    approvals(task.id),
     [
       task.gate.required && gateView(h, task),
       commitsView(h, task),
@@ -499,6 +502,7 @@ const bodyOf = (
   node: Node,
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
+  approvals: ApprovalsOf,
 ): View.Children<Message, never> =>
   Node.match(node, {
     section: ({ id }) => sectionView(h, trace, id),
@@ -507,7 +511,7 @@ const bodyOf = (
         Array.findFirst(trace.tasks, (task) => task.id === id),
         {
           onNone: () => [headingView(h, id)],
-          onSome: (task) => taskView(h, trace, task, patches, diffStyle),
+          onSome: (task) => taskView(h, trace, task, patches, diffStyle, approvals),
         },
       ),
   });
@@ -550,6 +554,7 @@ export const detailView = (
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
   copy: DetailCopy,
+  approvals: ApprovalsOf = NO_APPROVALS,
 ) => {
   const node = Array.lastNonEmpty(trail);
   return h.aside
@@ -599,7 +604,12 @@ export const detailView = (
         )
         .children(
           trailView(h, trace, trail, copy),
-          withHeadingCopy(h, bodyOf(h, trace, node, patches, diffStyle), node, copy.maybeCopied),
+          withHeadingCopy(
+            h,
+            bodyOf(h, trace, node, patches, diffStyle, approvals),
+            node,
+            copy.maybeCopied,
+          ),
         ),
     );
 };

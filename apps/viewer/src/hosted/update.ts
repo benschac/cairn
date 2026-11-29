@@ -29,6 +29,7 @@ import {
   type HostedModel,
   type Way,
 } from "./model.ts";
+import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
 import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
 
 // COMMANDS
@@ -314,6 +315,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
       documentsUpdated(model, hosted, message, (next, nextHosted, route) =>
         opened(next, nextHosted, Option.some(route), "push"),
       ),
+    PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating
@@ -507,6 +509,9 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
  * settles) is ignored rather than drawn on a screen that has no reader.
  */
 export const hostedUpdate = (model: Model, hosted: HostedModel, message: Message): Return =>
+  planSourceFollowed(hostedStep(model, hosted, message));
+
+const hostedStep = (model: Model, hosted: HostedModel, message: Message): Return =>
   Match.value(message).pipe(
     Match.tag("Hosted", ({ message: fact }) => factUpdated(model, hosted, fact)),
     Match.tag("ChangedUrl", ({ url }) => addressChanged(model, hosted, routeOfUrl(url))),

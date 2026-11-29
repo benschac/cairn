@@ -3,6 +3,7 @@ import { Array, Match, Option, Result } from "effect";
 import { Clipboard } from "./clipboard.ts";
 import { NO_DOCUMENTS } from "./hosted/directory.ts";
 import { Account, type HostedModel } from "./hosted/model.ts";
+import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
 import { HostedRoute, callbackErrorOf, routeOfUrl } from "./hosted/route.ts";
 import { LoadMe } from "./hosted/update.ts";
 import { noticeOf } from "./links.ts";
@@ -24,6 +25,7 @@ const hostedAt = (url?: Url): HostedModel => ({
     onNone: () => Option.some(HostedRoute.Home()),
     onSome: routeOfUrl,
   }),
+  planSource: NO_PLAN_SOURCE,
 });
 
 /**

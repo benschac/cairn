@@ -13,6 +13,7 @@ import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
 import { Resize } from "../panes.ts";
+import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
 import { dividerView, DIVIDER_WIDTH, STACKS_HANDLE_WIDTH } from "./dividerView.ts";
@@ -285,10 +286,22 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
       Array.match(model.detail, {
         onEmpty: () => null,
         onNonEmpty: (trail) =>
-          detailView(h, trace, trail, model.widths, model.patches, model.diffStyle, {
-            maybeCopied: copiedLink,
-            trailPaths: Array.map(trail, (_, index) => pathOfLink(trailLinkOf(model, index))),
-          }),
+          detailView(
+            h,
+            trace,
+            trail,
+            model.widths,
+            model.patches,
+            model.diffStyle,
+            {
+              maybeCopied: copiedLink,
+              trailPaths: Array.map(trail, (_, index) => pathOfLink(trailLinkOf(model, index))),
+            },
+            Option.match(model.maybeHosted, {
+              onNone: () => NO_APPROVALS,
+              onSome: (hosted) => approvalsViewOf(h, hosted),
+            }),
+          ),
       }),
     );
 };
