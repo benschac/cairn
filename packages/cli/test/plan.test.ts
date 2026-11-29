@@ -6,6 +6,7 @@ import {
   Array,
   ConfigProvider,
   Context,
+  Deferred,
   Effect,
   Equal,
   FileSystem,
@@ -42,7 +43,7 @@ import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";
 import { breakdownOf } from "../src/print-run.ts";
 import { RunLog } from "../src/run-log.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { Planner } from "../src/planner.ts";
+import { Planner, PlannerError } from "../src/planner.ts";
 import { targetName } from "../src/print-judgments.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { defaults, scriptedJudge } from "./scripted-judge.ts";
@@ -179,7 +180,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
       spec = false,
     }: { readonly respec?: boolean; readonly spec?: boolean } = {}) =>
       needsPlanner({ respec, spec, yes: false }).pipe(Effect.provide(MainCheckout.fixed(root)));
-    return { needs, read, run, snapshot, text, write };
+    return { needs, read, root, run, snapshot, text, write };
   });
 
 const inRepository = <A, E>(
@@ -196,6 +197,8 @@ it.effect("answering no after the spec leaves spec.md written and no manifest", 
       const spec = yield* text("spec.md");
       const prd = yield* text("prd.md");
       const manifest = yield* read("manifest.json");
+      const index = yield* text("spec.json");
+      expect(index).toContain("spec.capture");
       expect(Result.isSuccess(result)).toBe(true);
       expect(shown).toEqual([`${DRAFT_QUESTION} `]);
       expect(calls.tasks).toEqual([]);
@@ -213,6 +216,205 @@ it.effect("answering no after the spec leaves spec.md written and no manifest", 
       ]);
     }),
   ),
+);
+
+const freshPlan = (
+  root: string,
+  calls: Partial<Pick<Context.Service.Shape<typeof Planner>, "index" | "tasks">>,
+  yes: boolean,
+  terminal = scriptedTerminal([]),
+) =>
+  plan({ respec: false, spec: false, yes }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        MainCheckout.fixed(root),
+        Git.memory(),
+        Layer.succeed(
+          Planner,
+          stubPlanner(Struct.assign(calls, { spec: () => Effect.succeed(SPEC) })),
+        ),
+        terminal,
+      ),
+    ),
+  );
+
+it.effect(
+  "the approved task draft overlaps indexing and the manifest review waits for the index",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { read, root, text } = yield* setup({ "prd.md": PRD });
+        const indexing = yield* Deferred.make<void>();
+        const drafting = yield* Deferred.make<void>();
+        const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
+        const calls = {
+          index: () =>
+            Deferred.succeed(indexing, undefined).pipe(
+              Effect.andThen(Deferred.await(drafting)),
+              Effect.as({ artifacts: [], decisions: [], requirements: [], summary: "", tests: [] }),
+            ),
+          tasks: () =>
+            Effect.gen(function* () {
+              yield* Deferred.await(indexing);
+              const shown = yield* Ref.get(prompts);
+              expect(shown).toEqual([`${DRAFT_QUESTION} `]);
+              const index = yield* read("spec.json");
+              expect(index).toEqual(Option.none());
+              yield* Deferred.succeed(drafting, undefined);
+              return DRAFTS;
+            }),
+        };
+        const terminal = scriptedTerminal(["y", "n"], (question) =>
+          Effect.gen(function* () {
+            yield* Ref.update(prompts, Array.append(question));
+            if (question === `${DRAFT_QUESTION} `) {
+              yield* Deferred.await(indexing);
+              const started = yield* Deferred.isDone(drafting);
+              expect(started).toBe(false);
+            } else if (question === `${WRITE_QUESTION} `) {
+              const index = yield* text("spec.json");
+              expect(index).toContain("spec.capture");
+            }
+          }),
+        );
+        yield* freshPlan(root, calls, false, terminal);
+        const shown = yield* Ref.get(prompts);
+        expect(shown).toEqual([`${DRAFT_QUESTION} `, `${WRITE_QUESTION} `]);
+        const manifest = yield* read("manifest.json");
+        expect(manifest).toEqual(Option.none());
+      }),
+    ),
+);
+
+it.effect(
+  "a failed task draft leaves the fresh spec and its index available for the next run",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { root, read, text } = yield* setup({ "prd.md": PRD });
+        const failure = new PlannerError({ call: "tasks", reason: "unavailable" });
+        const drafting = yield* Deferred.make<void>();
+        const calls = {
+          tasks: () =>
+            Deferred.succeed(drafting, undefined).pipe(Effect.andThen(Effect.fail(failure))),
+          index: () =>
+            Deferred.await(drafting).pipe(
+              Effect.as({ artifacts: [], decisions: [], requirements: [], summary: "", tests: [] }),
+            ),
+        };
+        const result = yield* Effect.result(freshPlan(root, calls, true));
+        expect(result).toEqual(Result.fail(failure));
+        const spec = yield* text("spec.md");
+        expect(spec).toContain("spec.capture");
+        const index = yield* text("spec.json");
+        expect(index).toContain("spec.capture");
+        const manifest = yield* read("manifest.json");
+        expect(manifest).toEqual(Option.none());
+      }),
+    ),
+);
+
+it.effect("a failed index interrupts the in-flight draft without writing a manifest", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { root, read } = yield* setup({ "prd.md": PRD });
+      const failure = new PlannerError({ call: "index", reason: "unavailable" });
+      const drafting = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<void>();
+      const result = yield* Effect.result(
+        freshPlan(
+          root,
+          {
+            tasks: () =>
+              Deferred.succeed(drafting, undefined).pipe(
+                Effect.andThen(Effect.never),
+                Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+              ),
+            index: () => Deferred.await(drafting).pipe(Effect.andThen(Effect.fail(failure))),
+          },
+          true,
+        ),
+      );
+      const interrupted = yield* Deferred.isDone(stopped);
+      const manifest = yield* read("manifest.json");
+      expect(result).toEqual(Result.fail(failure));
+      expect(interrupted).toBe(true);
+      expect(manifest).toEqual(Option.none());
+    }),
+  ),
+);
+
+it.effect("an edit at the first review reaches both the task proposal and the index", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { root, text, write } = yield* setup({ "prd.md": PRD });
+      const edit = "## New requirement {#spec.review-edit}\n\nInclude the reviewer’s words.\n";
+      const terminal = scriptedTerminal(["y", "n"], (question) =>
+        question === `${DRAFT_QUESTION} `
+          ? text("spec.md").pipe(
+              Effect.map(String.replace("## Capture", "## Renamed capture")),
+              Effect.flatMap((spec) => write("spec.md", `${spec}\n${edit}`)),
+              Effect.orDie,
+            )
+          : Effect.void,
+      );
+      yield* freshPlan(
+        root,
+        {
+          tasks: (_prd, spec, sections) =>
+            Effect.sync(() => {
+              expect(spec).toContain(edit);
+              expect(sections).toContain("spec.review-edit");
+              return DRAFTS;
+            }),
+          index: ({ body, title }) =>
+            Effect.succeed({
+              artifacts: [],
+              decisions: [],
+              requirements: [],
+              summary: `Indexed ${title}: ${body}`,
+              tests: [],
+            }),
+        },
+        false,
+        terminal,
+      );
+      const index = yield* text("spec.json");
+      expect(index).toContain("Indexed Renamed capture:");
+      expect(index).toContain("spec.review-edit");
+      expect(index).toContain("Include the reviewer’s words.");
+    }),
+  ),
+);
+
+it.effect(
+  "an edit during the task request is preserved and prevents publishing its stale proposal",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { root, read, text, write } = yield* setup({ "prd.md": PRD });
+        const edit = "Edited while the model was drafting.";
+        const result = yield* Effect.result(
+          freshPlan(
+            root,
+            {
+              tasks: (_prd, spec) =>
+                write("spec.md", `${spec}\n${edit}\n`).pipe(Effect.orDie, Effect.as(DRAFTS)),
+            },
+            true,
+          ),
+        );
+        const failure = Result.getFailure(result);
+        expect(Option.getOrUndefined(failure)).toMatchObject({
+          _tag: "PlannerError",
+          call: "tasks",
+        });
+        const spec = yield* text("spec.md");
+        const manifest = yield* read("manifest.json");
+        expect(spec).toContain(edit);
+        expect(manifest).toEqual(Option.none());
+      }),
+    ),
 );
 
 it.effect("a second run does not call Planner.spec and plans from the edited file", () =>

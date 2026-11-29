@@ -113,6 +113,7 @@ import { changeLines, flagsOf, reportLines, targetName } from "../print-judgment
 import { stackLines, totalsLine } from "../print-stack.ts";
 import { refineWith } from "../refine.ts";
 import type { RefineInput, Refined } from "../refine.ts";
+import { reviewOutput } from "../review-output.ts";
 import { editedOf, specIndexOf, specIndexText } from "../spec-index.ts";
 import { mergeSections } from "../spec-merge.ts";
 import {
@@ -814,8 +815,9 @@ const writeIndex = Effect.fn("plan.writeIndex")(function* (
   prd: string,
   manifest: Option.Option<Manifest>,
   { changed, previous, rehashed, written }: IndexChange,
+  snapshot?: string,
 ) {
-  const spec = yield* loadSpec;
+  const spec = snapshot === undefined ? yield* loadSpec : snapshot;
   const index = yield* specIndexOf({
     changed,
     rehashed,
@@ -1306,13 +1308,24 @@ const specStep = Effect.fn("plan.specStep")(function* (
     );
     yield* record(inputs, checked.judgments);
     // A respec replaces the manifest too, so the tasks of the one on disk are not the new spec's.
-    yield* writeIndex(prd, options.respec ? Option.none() : manifest, {
-      changed: [],
-      previous: Option.none(),
-      written: specIdsOf(spec),
-    });
-    yield* writeJudgments(inputs);
-    return { sections: Array.length(shown), wrote: true };
+    const ids = specIdsOf(spec);
+    const fresh = !options.spec && !options.respec && Option.isNone(manifest);
+    const checkpoint = writeIndex(
+      prd,
+      options.respec ? Option.none() : manifest,
+      {
+        changed: [],
+        previous: Option.none(),
+        written: ids,
+      },
+      fresh ? spec : undefined,
+    ).pipe(Effect.andThen(writeJudgments(inputs)));
+    const result = { sections: Array.length(shown), wrote: true };
+    if (fresh) {
+      return { ...result, fresh: { checkpoint, spec } };
+    }
+    yield* checkpoint;
+    return result;
   }
   // Planning again (`spec.planning.again`): the spec exists, so it is added to, never written from
   // nothing. A part run with no spec starts one with a heading, because writing the whole spec would
@@ -1532,29 +1545,66 @@ const conflictLines = (
   });
 };
 
+interface TaskProposal {
+  readonly spec: string;
+  readonly proposed: ReadonlyArray<TaskDraft>;
+  /** When the draft was requested, where the run's `tasks` step begins. */
+  readonly startedAt: DateTime.Utc;
+}
+
 /**
- * Step 2: drafts the tasks of `specSections` from the spec on disk, orders them after the tasks the
- * manifest has, lints them, and writes `manifest.json` when the person agrees. A dry run prints the
- * same and neither asks nor refuses nor writes. Returns what it planned.
+ * Records the run's one `tasks` step, from the draft request to now. On a fresh plan the index
+ * checkpoint finishes between the draft and its review, so `RunLog.step` cannot wrap both.
  */
+const recordTasksStep = (startedAt: DateTime.Utc) =>
+  Effect.flatMap(DateTime.now, (ended) =>
+    RunLog.record({
+      kind: "step",
+      seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
+      startedAt,
+      step: "tasks",
+    }),
+  );
+
+/** Read the reviewed file after approval so edits made at the prompt reach the planner. */
+const proposeTasks = Effect.fn("plan.proposeTasks")(function* (
+  inputs: Inputs,
+  kept: Option.Option<Manifest>,
+  ask: boolean,
+  sectionIds: (spec: string) => ReadonlyArray<SpecSectionId>,
+  onAnswer: Effect.Effect<void> = Effect.void,
+) {
+  if (
+    ask &&
+    !(yield* confirm(DRAFT_QUESTION, inputs.options.yes || inputs.options.dryRun === true).pipe(
+      Effect.ensuring(onAnswer),
+    ))
+  ) {
+    return Option.none<TaskProposal>();
+  }
+  const spec = yield* loadSpec;
+  const planner = yield* Planner;
+  const startedAt = yield* DateTime.now;
+  const proposed = yield* planner
+    .tasks(
+      inputs.prd,
+      spec,
+      sectionIds(spec),
+      tasksOf(kept),
+      Option.getOrUndefined(Option.map(inputs.part, ({ ids }) => ids)),
+    )
+    .pipe(Effect.onError(() => recordTasksStep(startedAt)));
+  return Option.some({ spec, proposed, startedAt });
+});
+
+/** Judge, order and review the proposed tasks once the spec checkpoint is on disk. */
 const tasksStep = Effect.fn("plan.tasksStep")(function* (
   inputs: Inputs,
-  manifest: Option.Option<Manifest>,
-  specSections: ReadonlyArray<SpecSectionId>,
+  kept: Option.Option<Manifest>,
+  { spec, proposed }: TaskProposal,
 ) {
   const { config, judged, options, part, prd } = inputs;
-  const planner = yield* Planner;
-  const spec = yield* loadSpec;
-  // `--respec` plans from nothing; otherwise the tasks in the manifest stay as they are.
-  const kept = options.respec ? Option.none<Manifest>() : manifest;
   const existing = tasksOf(kept);
-  const proposed = yield* planner.tasks(
-    prd,
-    spec,
-    specSections,
-    existing,
-    Option.getOrUndefined(Option.map(part, ({ ids }) => ids)),
-  );
   // The task size and routing checkpoints shape the drafts before the stack orders them. The spec
   // on disk has its IDs, which step 1 gave it, so each draft's sections are found.
   const checked = yield* refined(inputs, {
@@ -1935,23 +1985,70 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   items: ItemsMapped,
 ) {
   const { options } = inputs;
-  const { sections, wrote: specWritten } = yield* specStep(inputs, manifest, items).pipe(
-    RunLog.step("spec"),
-  );
-  const toDraft = options.spec ? Option.none() : yield* draftable(inputs, manifest);
-  if (Option.isNone(toDraft)) {
-    // A manifest on disk keeps its diagram true, so a spec that drifted from it is drawn again.
-    if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
-      yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+  const step = yield* specStep(inputs, manifest, items).pipe(RunLog.step("spec"));
+  const { sections, wrote: specWritten } = step;
+  const kept = options.respec ? Option.none<Manifest>() : manifest;
+  let proposal: Option.Option<TaskProposal>;
+  if ("fresh" in step) {
+    const { checkpoint, spec } = step.fresh;
+    const output = yield* reviewOutput(options.yes || options.dryRun === true);
+    const request = proposeTasks(inputs, kept, true, specIdsOf, output.resume);
+    // A failed draft still leaves the spec checkpoint available for the next run.
+    // A failed checkpoint interrupts the pending prompt or model request.
+    const [, result] = yield* Effect.all(
+      [Effect.provideService(checkpoint, Console.Console, output.console), Effect.result(request)],
+      { concurrency: 2 },
+    ).pipe(Effect.ensuring(output.resume));
+    proposal = yield* Effect.fromResult(result);
+    if (Option.isSome(proposal)) {
+      const approved = proposal.value.spec;
+      const verifyApproved = Effect.filterOrFail(
+        loadSpec,
+        (current) => current === approved,
+        () =>
+          new PlannerError({
+            call: "tasks",
+            reason:
+              "The spec changed while tasks were being drafted. Run cairn plan again to use the edited spec.",
+          }),
+      );
+      yield* verifyApproved;
+      if (approved !== spec) {
+        // The user edited the generated spec before approving it. Update the index
+        // the stack judge reads, keeping the generated revision's provenance.
+        const previous = yield* loadSpecIndex;
+        yield* writeIndex(
+          inputs.prd,
+          kept,
+          {
+            previous,
+            written: [],
+            changed: Option.match(previous, {
+              onNone: () => [],
+              onSome: (index) => editedOf(approved, index),
+            }),
+          },
+          approved,
+        );
+        yield* verifyApproved;
+      }
     }
-    const everything = yield* Ref.get(inputs.judged);
-    return { ...nothingPlanned, flags: flagsOf(everything), sections };
+  } else {
+    const toDraft = options.spec ? Option.none() : yield* draftable(inputs, manifest);
+    if (Option.isNone(toDraft)) {
+      if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
+        yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+      }
+      const everything = yield* Ref.get(inputs.judged);
+      return { ...nothingPlanned, flags: flagsOf(everything), sections };
+    }
+    proposal = yield* proposeTasks(inputs, kept, specWritten, () => toDraft.value);
   }
-  const proceed = specWritten
-    ? yield* confirm(DRAFT_QUESTION, options.yes || options.dryRun === true)
-    : true;
-  if (proceed) {
-    const planned = yield* tasksStep(inputs, manifest, toDraft.value).pipe(RunLog.step("tasks"));
+  if (Option.isSome(proposal)) {
+    const { startedAt } = proposal.value;
+    const planned = yield* tasksStep(inputs, kept, proposal.value).pipe(
+      Effect.onExit(() => recordTasksStep(startedAt)),
+    );
     return { ...planned, sections };
   }
   yield* Console.log(EDIT_SPEC);

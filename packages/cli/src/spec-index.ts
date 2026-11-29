@@ -49,10 +49,10 @@ export interface SpecIndexInput {
   /** `spec.json` as it is on disk, if it is. A section it has keeps its entry. */
   readonly previous: Option.Option<SpecIndex>;
   /**
-   * Sections with an entry in `previous` that was not read from the body the section has now, so
+   * Sections with an entry in `previous` that was not read from the title and body it has now, so
    * `Planner.index` reads them again: `editedOf` finds them. A section with no entry is always
    * indexed. Each section that is read records the hash of its body in `indexedFrom`, so it is not
-   * read again until the body changes.
+   * read again until the title or body changes.
    */
   readonly changed: ReadonlyArray<SpecSectionId>;
   /**
@@ -77,8 +77,8 @@ export interface SpecIndexInput {
 const readOf = withoutStackDiagram;
 
 /**
- * The sections whose entry was read from a body that `spec.md` no longer has: the hash of the body
- * differs from `indexedFrom`. The stack diagram is not part of what is compared. An entry made
+ * The sections whose indexed title or body differs from `spec.md`. The body hash excludes
+ * the stack diagram. An entry made
  * before `indexedFrom` was recorded has none. One for a section Cairn wrote is compared with
  * `writtenFrom.body`, the body as Cairn wrote it. One for a section a person wrote has a null
  * `writtenFrom.body` and so nothing to compare: nothing shows that its prose is still what the
@@ -86,13 +86,14 @@ const readOf = withoutStackDiagram;
  * the `changed` sections of `SpecIndexInput`.
  */
 export const editedOf = (spec: string, previous: SpecIndex): ReadonlyArray<SpecSectionId> => {
-  const bodies = Record.fromEntries(
-    Array.map(identifiedOf(sectionsOf(spec)), ({ id, section }) => [id, section.body] as const),
+  const sections = Record.fromEntries(
+    Array.map(identifiedOf(sectionsOf(spec)), ({ id, section }) => [id, section] as const),
   );
   return Array.filterMap(previous.sections, (entry) =>
     Option.exists(
-      Record.get(bodies, entry.id),
-      (body) =>
+      Record.get(sections, entry.id),
+      ({ title, body }) =>
+        title !== entry.title ||
         !Option.contains(
           Option.orElse(Option.fromUndefinedOr(entry.indexedFrom), () =>
             Option.fromNullOr(entry.writtenFrom.body),
