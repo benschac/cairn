@@ -1874,8 +1874,8 @@
         "required": false,
         "reasons": []
       },
-      "status": "landed",
-      "commits": ["94631e327b60c4b0986dd2e2debc069b9d34d2a7"],
+      "status": "pending",
+      "commits": [],
       "sessions": []
     },
     {
