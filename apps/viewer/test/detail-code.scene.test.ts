@@ -19,11 +19,14 @@ import {
   focusedHeading,
   inside,
   loaded,
+  oneCommitRow,
+  oneCommitTask,
   pushedUrl,
   readerMounted,
   resolved,
   styled,
   viewerScene,
+  wholePathOf,
 } from "./fixtures.ts";
 
 const reading = UiStruct.evolve(loaded, { screen: () => Screen.Reader() });
@@ -31,10 +34,8 @@ const taskId = (id: string) => Schema.decodeSync(TaskId)(id);
 const clickedTask = (id: string) => Message.ClickedTask({ id: taskId(id) });
 
 /** A done task with one commit that has a parent, so its whole diff has a route. */
-const task6 = Option.getOrThrow(Array.findFirst(demoTrace.tasks, (each) => each.id === "t6"));
-const commit = Option.getOrThrow(Array.head(task6.commits));
-const parent = Option.getOrThrow(Array.head(commit.parents));
-const wholePath = `/api/diffs/${parent}/${commit.sha}`;
+const subject = oneCommitTask;
+const wholePath = wholePathOf(subject);
 
 /** A task with no commits, once pending and once done. */
 const bare = Option.getOrThrow(
@@ -51,8 +52,8 @@ const withBare = (status: "pending" | "done") =>
       }),
   });
 
-const row = data("task-row", "spec.contract.manifest:t6");
-const statusLine = data("status-line", "prd.manifest-schema");
+const row = data("task-row", `${oneCommitRow.spec}:${subject.id}`);
+const statusLine = data("status-line", oneCommitRow.prd);
 
 const fetchedWhole = resolved(
   FetchPatch,
@@ -100,25 +101,25 @@ it.effect(
 );
 
 it("a route is requested once across two openings, and not at all when the model has it", () => {
-  const first = requested(reading, clickedTask("t6"));
+  const first = requested(reading, clickedTask(subject.id));
   assert(first.paths).toEqual([wholePath]);
   const loadedBack = update(
     first.model,
     Message.ReceivedPatch({ path: wholePath, result: Result.succeed(rangePatch) }),
   ).model;
-  assert(requested(loadedBack, clickedTask("t6")).paths).toEqual([]);
+  assert(requested(loadedBack, clickedTask(subject.id)).paths).toEqual([]);
   // The code view and the panel share what is loaded: a patch the code view loaded is not fetched.
   const viaCode = update(
     UiStruct.evolve(reading, {
       patches: () => ({ [wholePath]: PatchData.Loaded({ text: rangePatch }) }),
     }),
-    clickedTask("t6"),
+    clickedTask(subject.id),
   );
   assert(Array.some(viaCode.commands ?? [], (command) => command.name === "FetchPatch")).toBe(
     false,
   );
   // While it is still loading, a second opening asks for nothing either.
-  assert(requested(first.model, clickedTask("t6")).paths).toEqual([]);
+  assert(requested(first.model, clickedTask(subject.id)).paths).toEqual([]);
 });
 
 it.effect(
@@ -126,7 +127,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const failed = update(
-        requested(reading, clickedTask("t6")).model,
+        requested(reading, clickedTask(subject.id)).model,
         Message.ReceivedPatch({
           path: wholePath,
           result: Result.fail("The server is not running."),
@@ -146,7 +147,7 @@ it.effect(
         )
         .expect(inside(data("detail-code"), byRole("alert")))
         .toHaveText(containing("Still down."));
-      assert(requested(failed, clickedTask("t6")).paths).toEqual([wholePath]);
+      assert(requested(failed, clickedTask(subject.id)).paths).toEqual([wholePath]);
     }),
 );
 
