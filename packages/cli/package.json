@@ -25,10 +25,12 @@
     "@effect/sql-sqlite-node": "4.1.6",
     "@xstate/effect": "catalog:",
     "effect": "catalog:",
+    "oxc-parser": "0.160.0",
     "xstate": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@oxc-project/types": "0.160.0",
     "@xstate/test": "catalog:",
     "fast-check": "catalog:",
     "vitest": "catalog:"

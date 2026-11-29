@@ -448,7 +448,6 @@ it.effect(
             {
               "large.ts": large,
               "large.bin": large,
-              "large.tsx": large,
               "manifest.json": sharingManifest(defaults.conflicts.hotspot, file),
               "prd.md": PRD,
               "spec.md": SPEC,
@@ -466,11 +465,8 @@ it.effect(
         );
       const notSource = yield* judgedFiles(".cairn/large.bin");
       const tooLarge = yield* judgedFiles(".cairn/large.ts");
-      // JSX is not read for declarations, so a large TSX file is judged like any other file.
-      const jsx = yield* judgedFiles(".cairn/large.tsx");
       expect(notSource).toEqual([{ kind: "file", path: ".cairn/large.bin" }]);
       expect(tooLarge).toEqual([]);
-      expect(jsx).toEqual([{ kind: "file", path: ".cairn/large.tsx" }]);
     }),
 );
 

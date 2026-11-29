@@ -379,7 +379,8 @@ export interface SeparableTask {
 
 /**
  * The `separable` input of a hotspot. A section names a declaration when its body uses the name as
- * a word. `declarations` is `declarationsOf` of the file, empty for one not written yet.
+ * a word. `declarations` are the file's top-level declarations, which the CLI parses, empty for
+ * one not written yet.
  */
 export const separableInputOf = (
   path: string,
