@@ -2776,7 +2776,7 @@
     },
     {
       "id": "prd.code-view",
-      "status": "landed"
+      "status": "in_progress"
     },
     {
       "id": "prd.terminal",
@@ -8987,7 +8987,7 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": ["t37", "t147", "t175"]
+      "waitedOnBy": ["t37", "t78", "t147", "t175"]
     },
     {
       "branch": "cairn-mvp/03-redactor-service",
@@ -13549,7 +13549,7 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": []
+      "waitedOnBy": ["t78"]
     },
     {
       "branch": "cairn-mvp/75-code-screen",
@@ -13761,24 +13761,11 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": []
+      "waitedOnBy": ["t78"]
     },
     {
       "branch": "cairn-mvp/78-session-route",
-      "commits": [
-        {
-          "files": [
-            "packages/cli/src/api.ts",
-            "packages/cli/src/serve.ts",
-            "packages/cli/test/api.test.ts"
-          ],
-          "parents": ["59e423d93686627132921135225f7a292a226eae"],
-          "sections": ["spec.server"],
-          "session": null,
-          "sha": "94631e327b60c4b0986dd2e2debc069b9d34d2a7",
-          "subject": "Serve sessions at /api/sessions/:id"
-        }
-      ],
+      "commits": [],
       "dependsOn": ["t2", "t74", "t77"],
       "files": ["packages/cli/src/api.ts", "packages/cli/test/api.test.ts"],
       "humanGate": {
@@ -13793,32 +13780,17 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.server"],
-      "status": "landed",
+      "status": "pending",
       "title": "Serve sessions from cairn.db",
       "worktree": "wt-23",
-      "events": [
-        {
-          "actor": "orchestrator",
-          "status": "running",
-          "taskId": "t78",
-          "ts": "2026-11-25T19:21:35.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "done",
-          "taskId": "t78",
-          "ts": "2026-11-25T19:21:35.000Z",
-          "v": 1
-        }
-      ],
+      "events": [],
       "gate": {
         "reasons": [],
         "required": false
       },
       "statements": [],
       "waiting": false,
-      "canStart": false,
+      "canStart": true,
       "waitsOn": [],
       "waitedOnBy": []
     },

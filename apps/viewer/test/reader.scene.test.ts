@@ -106,7 +106,7 @@ it.effect("the status line of a section reads its status, spec sections and done
     const s = yield* viewerScene(reading);
     s.pipe(readerMounted)
       .expect(statusLine("prd.viewer"))
-      .toHaveText("in progress · 14 spec · 40/41 tasks")
+      .toHaveText("in progress · 14 spec · 39/41 tasks")
       .expect(statusLine("prd.viewer.reader"))
       .toHaveText("in progress · 2 spec · 2/3 tasks")
       .expect(statusLine("prd.viewer"))
