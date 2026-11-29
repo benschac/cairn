@@ -29,9 +29,12 @@ const expectDocumentHeadings = ({ source, elements }: ReturnType<typeof renderDo
   expect(Array.length(expected)).toBeGreaterThan(5);
   expect(Array.map(headings, (heading) => attr(heading, "data-section"))).toEqual(expected);
   expect(Array.map(headings, (heading) => attr(heading, "id"))).toEqual(expected);
-  expect(Array.findFirst(Array.map(headings, textOf), String.includes("{#"))).toEqual(
-    Option.none(),
-  );
+  // A heading may say `{#` in its prose. Only the trailing section ID must be gone from its text.
+  expect(
+    Array.findFirst(Array.map(headings, textOf), (text) =>
+      Option.isSome(String.match(/\{#[^}\s]+\}[ \t]*$/u)(text)),
+    ),
+  ).toEqual(Option.none());
 };
 
 it("renders the repository PRD with its heading IDs and safe markup", () => {

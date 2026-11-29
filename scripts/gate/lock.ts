@@ -5,7 +5,7 @@
 // A check killed before it could give the lock back leaves a holder whose process is gone; the next check
 // clears it.
 
-import { Clock, Effect, FileSystem, Option, Predicate, Schema } from "effect";
+import { Clock, Data, Effect, FileSystem, Option, Predicate, Ref, Schedule, Schema } from "effect";
 
 /** The lock file in git's common directory, beside the record of checked commits. */
 export const LOCK_FILE = "cairn-check.lock";
@@ -103,44 +103,52 @@ const clearStale = Effect.fnUntraced(function* (file: string, seen: string, mine
   }).pipe(Effect.ensuring(release(guard, mine)));
 });
 
-type LockAttempt =
-  | { readonly kind: "acquired" }
-  | { readonly kind: "retry" }
-  | { readonly kind: "held"; readonly text: string; readonly holder: Holder };
+/** What one look at the lock found. */
+type LockAttempt = Data.TaggedEnum<{
+  Acquired: {};
+  Retry: {};
+  Held: { readonly text: string; readonly holder: Holder };
+}>;
+const LockAttempt = Data.taggedEnum<LockAttempt>();
 
 const attemptLock = Effect.fnUntraced(function* (file: string, mine: string) {
-  if (yield* tryTake(file, mine)) return { kind: "acquired" } as const;
+  if (yield* tryTake(file, mine)) return LockAttempt.Acquired();
   const seen = yield* readLock(file);
-  if (Option.isNone(seen)) return { kind: "retry" } as const;
+  // Given back between the two reads: look again.
+  if (Option.isNone(seen)) return LockAttempt.Retry();
 
   const holder = decodeHolder(seen.value);
   if (Option.isSome(holder) && (yield* isRunning(holder.value.pid))) {
-    return { kind: "held", text: seen.value, holder: holder.value } as const;
+    return LockAttempt.Held({ holder: holder.value, text: seen.value });
   }
   if (yield* clearStale(file, seen.value, mine)) {
     yield* Effect.logWarning(
       `Cleared the check lock left by ${Option.match(holder, { onNone: () => "a file that names no check", onSome: (found) => `pid ${found.pid}, which is no longer running` })}.`,
     );
   }
-  return { kind: "retry" } as const;
+  return LockAttempt.Retry();
 });
 
 /** Acquisition retries until it owns the lock. A live holder is announced once per change. */
 const take = Effect.fnUntraced(function* (file: string, mine: string) {
-  let previous = Option.none<string>();
-  // loop: stop on acquisition and retain the last announced holder between polls.
-  while (true) {
-    const attempt: LockAttempt = yield* attemptLock(file, mine);
-    if (attempt.kind === "acquired") {
-      if (Option.isSome(previous))
-        yield* Effect.logInfo("The other check finished; this one starts now.");
-      return;
-    }
-    if (attempt.kind === "held" && !Option.contains(previous, attempt.text)) {
-      yield* Effect.logInfo(waitingMessage(attempt.holder));
-      previous = Option.some(attempt.text);
-    }
-    yield* Effect.sleep(POLL);
+  const announced = yield* Ref.make(Option.none<string>());
+  const attempt = Effect.flatMap(attemptLock(file, mine), (found: LockAttempt) =>
+    LockAttempt.$match(found, {
+      Acquired: () => Effect.succeed(true),
+      Held: ({ holder, text }) =>
+        Ref.getAndSet(announced, Option.some(text)).pipe(
+          Effect.flatMap((previous) =>
+            Option.contains(previous, text) ? Effect.void : Effect.logInfo(waitingMessage(holder)),
+          ),
+          Effect.as(false),
+        ),
+      Retry: () => Effect.succeed(false),
+    }),
+  );
+  yield* Effect.repeat(attempt, { schedule: Schedule.spaced(POLL), until: (taken) => taken });
+  const waited = yield* Ref.get(announced);
+  if (Option.isSome(waited)) {
+    yield* Effect.logInfo("The other check finished; this one starts now.");
   }
 });
 

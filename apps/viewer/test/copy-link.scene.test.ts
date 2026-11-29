@@ -108,6 +108,26 @@ it.effect("a refused copy leaves the button as it was", () =>
   }),
 );
 
+it.effect(
+  "a copy the reader clicked away from stays dismissed when the clipboard answers late",
+  () =>
+    Effect.gen(function* () {
+      const heading = copyButton(
+        inside(data("prd-sec", "prd.viewer"), withClass("prd-sh")),
+        "/section/prd.viewer",
+      );
+      const s = yield* viewerScene(linked([{ id: "prd.viewer", kind: "section" }]));
+      s.pipe(readerMounted)
+        .click(heading)
+        // The click on the status line lands before the clipboard has answered.
+        .keepPending(CopyLink)
+        .click(data("status-line", "prd.viewer"))
+        .pipe(pushedUrl, copied("/section/prd.viewer"))
+        .expect(heading)
+        .toHaveText("Copy link");
+    }),
+);
+
 it.effect("only the pinned section's status line row has a Copy link", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(linked([{ id: "prd.viewer", kind: "section" }]));

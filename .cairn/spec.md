@@ -2205,7 +2205,7 @@ Step 1, the spec:
 
 Step 2, the tasks:
 
-6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names.
+6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names. On a fresh whole-PRD plan, a `spec.md` edited before it was approved is indexed again before step 7, and its sections keep the record of which were generated. If `spec.md` changes while the tasks are being drafted, stop with `The spec changed while tasks were being drafted. Run cairn plan again to use the edited spec.` and write no manifest.
 7. Run the task size and routing checkpoints on the drafts when the key is set.
 8. Compute gates, order the stack with the existing tasks, ask the stack questions, and lint the result in memory.
 9. Print what judging changed, then the stack as `cairn status` would with new tasks marked `new`, lint findings and `flag` or `unsure` judgments, and ask `Write manifest.json? [y/N]`.

@@ -64,7 +64,7 @@ export type StoredSession = typeof StoredSession.Type;
 const SessionInsert = Model.extract(Sessions, "insert");
 const SessionRow = Model.extract(Sessions, "select");
 
-/** The `notes` row `addNote` inserts, the row `resolveNote` writes back and the row the reads select. */
+/** The `notes` row `addNote` inserts and the row the reads select. `resolveNote` updates two columns in place. */
 const NoteInsert = Model.extract(Notes, "insert");
 const NoteRow = Model.extract(Notes, "select");
 

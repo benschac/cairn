@@ -672,6 +672,7 @@ it("an item's step scrolls the PRD pane to the item", () => {
 
 it("an unrelated patch updates the cache without replaying a waiting link", () => {
   const waiting = openLink(loaded, linkTo(FILE)).model;
+  expect(LinkNavigation.guards.AwaitingStep(waiting.navigation)).toBe(true);
   const received = update(
     waiting,
     Message.ReceivedPatch({ path: "/unrelated", result: Result.succeed("") }),
@@ -679,4 +680,12 @@ it("an unrelated patch updates the cache without replaying a waiting link", () =
   expect(received.model.detail).toBe(waiting.detail);
   expect(received.model.screen).toBe(waiting.screen);
   expect(argsOf(received, "ScrollLinkTargets")).toEqual([]);
+  // The link still waits for its own patch, and that patch opens it.
+  expect(received.model.navigation).toEqual(waiting.navigation);
+  const arrived = update(
+    received.model,
+    Message.ReceivedPatch({ path: diffPath, result: Result.succeed(commitPatch) }),
+  );
+  expect(arrived.model.navigation).toEqual(LinkNavigation.Idle());
+  expect(linkOf(arrived.model)).toEqual(linkTo(FILE));
 });

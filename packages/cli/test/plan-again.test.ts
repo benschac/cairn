@@ -770,7 +770,9 @@ it.effect("a matching recent body stops the history search even after an unreada
               fileAt: (path: string, revision: string) =>
                 Ref.update(reads, (count) => count + 1).pipe(
                   Effect.andThen(
-                    revision === revisions[1] ? Effect.succeed(TYPO) : git.fileAt(path, revision),
+                    Option.contains(Array.get(revisions, 1), revision)
+                      ? Effect.succeed(TYPO)
+                      : git.fileAt(path, revision),
                   ),
                 ),
             }),

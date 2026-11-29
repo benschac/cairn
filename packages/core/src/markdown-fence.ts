@@ -1,9 +1,16 @@
-import { Option, String } from "effect";
+import { Option, Schema, String } from "effect";
 
-export type FenceState =
-  | { readonly kind: "outside" }
-  | { readonly kind: "code"; readonly delimiter: string }
-  | { readonly kind: "mermaid"; readonly delimiter: string; readonly start: number };
+/** Where a scan is: outside every fence, or inside the one `delimiter` opened. */
+export const FenceState = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("outside") }),
+  Schema.Struct({ delimiter: Schema.String, kind: Schema.Literal("code") }),
+  Schema.Struct({
+    delimiter: Schema.String,
+    kind: Schema.Literal("mermaid"),
+    start: Schema.Number,
+  }),
+]).pipe(Schema.toTaggedUnion("kind"));
+export type FenceState = typeof FenceState.Type;
 
 export const outsideFence: FenceState = { kind: "outside" };
 
@@ -19,7 +26,7 @@ export const stepFence = (
   Option.match(String.match(fenceLine)(line), {
     onNone: () => state,
     onSome: ([, delimiter = "", language = "", rest = ""]) => {
-      if (state.kind !== "outside") {
+      if (!FenceState.guards.outside(state)) {
         const repairing = mode === "repairDiagram";
         const matches =
           String.startsWith(state.delimiter)(delimiter) &&

@@ -817,9 +817,12 @@ const writeIndex = Effect.fn("plan.writeIndex")(function* (
   prd: string,
   manifest: Option.Option<Manifest>,
   { changed, previous, rehashed, written }: IndexChange,
-  snapshot?: string,
+  snapshot: Option.Option<string> = Option.none(),
 ) {
-  const spec = snapshot === undefined ? yield* loadSpec : snapshot;
+  const spec = yield* Option.match(snapshot, {
+    onNone: () => loadSpec,
+    onSome: (text) => Effect.succeed(text),
+  });
   const index = yield* specIndexOf({
     changed,
     rehashed,
@@ -1320,7 +1323,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
         previous: Option.none(),
         written: ids,
       },
-      fresh ? spec : undefined,
+      fresh ? Option.some(spec) : Option.none(),
     ).pipe(Effect.andThen(writeJudgments(inputs)));
     const sections = Array.length(shown);
     if (fresh) {
@@ -2037,7 +2040,7 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
               onSome: (index) => editedOf(approved, index),
             }),
           },
-          approved,
+          Option.some(approved),
         );
         yield* verifyApproved;
       }

@@ -130,7 +130,7 @@ attribute is written:
 
 ```ts
 .attr("aria-controls", hasResults ? SEARCH_LISTBOX_ID : undefined)
-.attr("aria-activedescendant", Option.getOrUndefined(Option.map(search.maybeActive, optionIdOf)))
+.attr("aria-activedescendant", Option.getOrUndefined(Option.map(activeNodeOf(search), optionIdOf)))
 ```
 
 Native buttons keep `.attr("type", "button")`. Disclosures and switches are the plain buttons in
