@@ -24,9 +24,13 @@ export type GuestAccess = typeof GuestAccess.Type;
 export const Reason = Schema.Literals(["owner", "admin", "member-access", "invited"]);
 export type Reason = typeof Reason.Type;
 
-/** One person the dialog lists: a member or a guest, with the level they have and why. */
+/**
+ * One person the dialog lists: a member or a guest, with the level they have and why. A member the
+ * members' access gives nothing, and who has no grant, is listed with `none`, so a manager can give
+ * them a level without widening the access of everyone.
+ */
 export const Person = Schema.Struct({
-  access: Access,
+  access: Schema.Union([Access, Schema.Literal("none")]),
   email: Schema.String,
   kind: Schema.Literals(["member", "guest"]),
   name: Schema.String,
@@ -37,12 +41,15 @@ export const Person = Schema.Struct({
 /**
  * What `GET /api/documents/:id/access` returns. The spec says what it answers (who can read, comment,
  * edit or manage, and why) and gives no shape, so this is the smallest one the dialog needs: the
- * people with a standing of their own on the PRD, and the guest invitations still to answer. What
- * every member has, and whether the PRD is public, are on the `DocumentView` the reader holds.
+ * people with a standing of their own on the PRD, the guest invitations still to answer, and what
+ * every member has and whether the PRD is public as the server holds them now, which the reader's
+ * earlier copy of the PRD may no longer say.
  */
 export const AccessReply = Schema.Struct({
   invitations: Schema.Array(Invitation),
+  memberAccess: MemberAccess,
   people: Schema.Array(Person),
+  visibility: Visibility,
 });
 
 /** What the dialog lists once it has arrived. */
@@ -184,6 +191,8 @@ export const SharingMessage = UiSchema.TaggedEnum({
   ClickedConfirmPrivate: {},
   /** "Make public" in the second step. */
   ClickedConfirmPublic: {},
+  /** Focus moved to the dialog, or back to "Share"; nothing else follows. */
+  CompletedFocus: {},
   /** "Dismiss" on a refusal. */
   ClickedDismissRefusal: {},
   /** "Make private…", the first step. */

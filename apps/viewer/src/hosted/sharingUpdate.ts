@@ -16,6 +16,7 @@ import {
   setGrant,
   setMemberAccess,
 } from "./api.ts";
+import { focusElement } from "../dom.ts";
 import { Opened, type DocumentsModel } from "./directory.ts";
 import { LoadDocument } from "./documents.ts";
 import { HostedMessage } from "./message.ts";
@@ -165,6 +166,26 @@ export const MakePrivate = Command.make(
     ),
 );
 
+/** Where focus goes: into the dialog when it opens, back to "Share" when it shuts. */
+export const FocusTarget = Schema.Literals(["dialog", "share"]);
+
+/** What each target is in the page. */
+export const FOCUS_SELECTORS: Record<typeof FocusTarget.Type, string> = {
+  dialog: "[data-sharing]",
+  share: "[data-share-button]",
+};
+
+/** Moves focus to the dialog or to the "Share" button, scrolling it into view. */
+export const FocusSharing = Command.make(
+  "FocusSharing",
+  { args: { target: FocusTarget } },
+  ({ target }) =>
+    focusElement(FOCUS_SELECTORS[target]).pipe(
+      Effect.ignore,
+      Effect.as(sharingMessage(SharingMessage.CompletedFocus())),
+    ),
+);
+
 // THE MODEL
 
 /** The PRD the reader shows, as the dialog's subject: what "Share" was clicked on. */
@@ -209,8 +230,15 @@ const documentsWith = (documents: DocumentsModel, subject: Subject): DocumentsMo
 const personOf = (roster: Roster, userId: string) =>
   Array.findFirst(roster.people, (person) => person.userId === userId);
 
+/** The PRD as the roster says the server holds it: what every member has, and whether it is public. */
+const currentSubject = (subject: Subject, roster: Roster): Subject =>
+  UiStruct.evolve(subject, {
+    memberAccess: () => roster.memberAccess,
+    visibility: () => roster.visibility,
+  });
+
 /** The dialog once who has access has arrived. */
-const openedWith = (subject: Subject, roster: Roster): Dialog =>
+const openedWith = (subject: Subject, roster: Roster): Open =>
   Dialog.Open({
     guestAccess: "read",
     guestEmail: "",
@@ -306,6 +334,7 @@ export const sharingUpdated = (
                 SetMemberAccess.make({ document: open.subject.id, memberAccess, request }),
               ),
       }),
+    CompletedFocus: () => ignored,
     ChangedPersonAccess: ({ access, userId }) =>
       Option.match(maybeFree, {
         onNone: () => ignored,
@@ -338,7 +367,7 @@ export const sharingUpdated = (
     ClickedClose: () =>
       Dialog.guards.Closed(dialog) || (Dialog.guards.Open(dialog) && isBusy(dialog.step))
         ? ignored
-        : dialogSet(Dialog.Closed()),
+        : dialogSet(Dialog.Closed(), [FocusSharing.make({ target: "share" })]),
     ClickedConfirmPrivate: () =>
       Option.match(maybeOpen, {
         onNone: () => ignored,
@@ -413,7 +442,10 @@ export const sharingUpdated = (
             return canManage(subject)
               ? dialogSet(
                   Dialog.Loading({ request: next, subject }),
-                  [LoadAccess.make({ document: view.id, request: next })],
+                  [
+                    LoadAccess.make({ document: view.id, request: next }),
+                    FocusSharing.make({ target: "dialog" }),
+                  ],
                   next,
                 )
               : dialogSet(
@@ -424,6 +456,7 @@ export const sharingUpdated = (
                     step: Step.Idle(),
                     subject,
                   }),
+                  [FocusSharing.make({ target: "dialog" })],
                 );
           },
         },
@@ -461,13 +494,13 @@ export const sharingUpdated = (
         Failed: () => ignored,
         Loading: (loading) =>
           loading.subject.id === document && loading.request === request
-            ? dialogSet(
-                Result.match(result, {
-                  onFailure: (refused) =>
-                    Dialog.Failed({ error: refused.message, subject: loading.subject }),
-                  onSuccess: (roster) => openedWith(loading.subject, roster),
-                }),
-              )
+            ? Result.match(result, {
+                onFailure: (refused) =>
+                  dialogSet(Dialog.Failed({ error: refused.message, subject: loading.subject })),
+                // The roster says what the server holds now, which the reader's copy may not.
+                onSuccess: (roster) =>
+                  subjectSet(openedWith(currentSubject(loading.subject, roster), roster)),
+              })
             : ignored,
         Open: (open) =>
           open.subject.id === document &&
@@ -490,10 +523,11 @@ export const sharingUpdated = (
                       )
                     : refusedWith(open, refused),
                 onSuccess: (roster) =>
-                  dialogSet(
+                  subjectSet(
                     UiStruct.evolve(open, {
                       maybeRoster: () => Option.some(roster),
                       step: () => Step.Idle(),
+                      subject: (subject) => currentSubject(subject, roster),
                     }),
                   ),
               })

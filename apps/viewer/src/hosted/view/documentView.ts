@@ -40,6 +40,7 @@ const documentBarView = (h: Html.H<Message>, view: DocumentView) => {
       h.button
         .class("btn")
         .attr("type", "button")
+        .attr("data-share-button", "")
         .on("click", sharingMessage(SharingMessage.ClickedShare()))
         .children("Share"),
     );

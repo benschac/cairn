@@ -20,6 +20,7 @@ import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { Dialog, SharingMessage, Step, type Roster } from "../../src/hosted/sharing.ts";
 import {
+  FocusSharing,
   InviteGuest,
   LoadAccess,
   MakePrivate,
@@ -63,6 +64,10 @@ const PRIVATE_DOC = documentOf("doc_cccccccccccc", "Roadmap", ACME.id);
 const PATH = `/w/${ACME.id}/d/doc_cccccccccccc-roadmap`;
 const PUBLIC_DOC = Schema.decodeUnknownSync(Document)(
   Struct.assign(Schema.encodeSync(Document)(PRIVATE_DOC), { visibility: "public" }),
+);
+
+const NO_MEMBER_ACCESS_DOC = Schema.decodeUnknownSync(Document)(
+  Struct.assign(Schema.encodeSync(Document)(PRIVATE_DOC), { memberAccess: "none" }),
 );
 
 const escaped = (text: string): string => String.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")(text);
@@ -115,8 +120,14 @@ const invitationOf = (id: string, email: string, access: "comment" | "read") =>
 
 const rosterOf = (people: Roster["people"], invitations: Roster["invitations"] = []): Roster => ({
   invitations,
+  memberAccess: PRIVATE_DOC.memberAccess,
   people,
+  visibility: "private",
 });
+
+/** The roster as the server has it for `document`: what the members have and its visibility are the document's. */
+const rosterFor = (document: Document, roster: Roster): Roster =>
+  Struct.assign(roster, { memberAccess: document.memberAccess, visibility: document.visibility });
 
 const ROSTER = rosterOf(
   [ADA, OWEN, MIA, NORA, GUS],
@@ -146,6 +157,10 @@ const accessLoaded = (
   request = 1,
 ) => sharingMessage(SharingMessage.SettledLoadAccess({ document, request, result }));
 
+/** Focus moved to the dialog or back to "Share". */
+const focused = (target: "dialog" | "share") => (s: ViewerSteps) =>
+  s.resolve(FocusSharing.make({ target }), sharingMessage(SharingMessage.CompletedFocus()));
+
 /** Ada, in Acme with this role, reads the Roadmap PRD with this access to it. */
 const atReader = (document: Document, access: string, workspace = ACME_ADMIN) =>
   Effect.gen(function* () {
@@ -167,11 +182,15 @@ const atDialog = (document: Document, roster: Roster = ROSTER) =>
   Effect.gen(function* () {
     const s = yield* atReader(document, "manage");
     s.click(byRole("button", { name: "Share" }));
-    s.expectExact(LoadAccess.make({ document: document.id, request: 1 }));
+    s.expectExact(
+      LoadAccess.make({ document: document.id, request: 1 }),
+      FocusSharing.make({ target: "dialog" }),
+    );
     s.resolve(
       LoadAccess.make({ document: document.id, request: 1 }),
-      accessLoaded(document.id, Result.succeed(roster)),
+      accessLoaded(document.id, Result.succeed(rosterFor(document, roster))),
     );
+    s.pipe(focused("dialog"));
     return s;
   });
 
@@ -195,7 +214,11 @@ it.effect(
         const s = yield* atReader(PRIVATE_DOC, "manage");
         s.expect(dialog).toBeAbsent();
         s.click(byRole("button", { name: "Share" }));
-        s.expectExact(LoadAccess.make({ request: 1, document: PRIVATE_DOC.id }));
+        s.expectExact(
+          LoadAccess.make({ request: 1, document: PRIVATE_DOC.id }),
+          FocusSharing.make({ target: "dialog" }),
+        );
+        s.pipe(focused("dialog"));
         s.expect(byRole("status")).toHaveText("Loading who has access...");
         s.resolve(
           LoadAccess.make({ request: 1, document: PRIVATE_DOC.id }),
@@ -235,7 +258,7 @@ it.effect(
         ).toHaveCount(2);
         expect(
           memberLineOf(Struct.assign(subjectOf(PRIVATE_DOC), { memberAccess: "none" as const })),
-        ).toBe("Members of Acme have no access unless they are listed below.");
+        ).toBe("Being in Acme gives no access to this PRD by itself.");
       }),
     ),
 );
@@ -246,8 +269,15 @@ it.effect("the dialog closes with Close and with Escape, and Share opens it agai
       const s = yield* atDialog(PRIVATE_DOC);
       s.click(byRole("button", { name: "Close" }));
       s.expect(dialog).toBeAbsent();
+      // Focus goes back to the button that opened it.
+      s.expectExact(FocusSharing.make({ target: "share" }));
+      s.pipe(focused("share"));
       s.click(byRole("button", { name: "Share" }));
-      s.expectExact(LoadAccess.make({ request: 2, document: PRIVATE_DOC.id }));
+      s.expectExact(
+        LoadAccess.make({ request: 2, document: PRIVATE_DOC.id }),
+        FocusSharing.make({ target: "dialog" }),
+      );
+      s.pipe(focused("dialog"));
       s.resolve(
         LoadAccess.make({ request: 2, document: PRIVATE_DOC.id }),
         accessLoaded(PRIVATE_DOC.id, Result.succeed(ROSTER), 2),
@@ -255,6 +285,8 @@ it.effect("the dialog closes with Close and with Escape, and Share opens it agai
       s.expect(dialog).toExist();
       s.fireDocument("keydown", { key: "Escape" });
       s.expect(dialog).toBeAbsent();
+      s.expectExact(FocusSharing.make({ target: "share" }));
+      s.pipe(focused("share"));
     }),
   ),
 );
@@ -264,6 +296,7 @@ it.effect("a list that does not load says why, and the dialog can be closed", ()
     Effect.gen(function* () {
       const s = yield* atReader(PRIVATE_DOC, "manage");
       s.click(byRole("button", { name: "Share" }));
+      s.pipe(focused("dialog"));
       s.resolve(
         LoadAccess.make({ request: 1, document: PRIVATE_DOC.id }),
         accessLoaded(PRIVATE_DOC.id, Result.fail(refusal("Something went wrong.", 500))),
@@ -271,6 +304,7 @@ it.effect("a list that does not load says why, and the dialog can be closed", ()
       s.expect(byRole("alert")).toHaveText("Something went wrong.");
       s.click(byRole("button", { name: "Close" }));
       s.expect(dialog).toBeAbsent();
+      s.pipe(focused("share"));
     }),
   ),
 );
@@ -282,7 +316,8 @@ it.effect(
       Effect.gen(function* () {
         const s = yield* atReader(PRIVATE_DOC, "edit", ACME_MEMBER);
         s.click(byRole("button", { name: "Share" }));
-        s.expectNone();
+        s.expectExact(FocusSharing.make({ target: "dialog" }));
+        s.pipe(focused("dialog"));
         s.expect(dialog).toExist();
         s.expect(data("member-line")).toHaveText("Everyone in Acme can edit.");
         s.expect(data("your-access")).toHaveText("You can edit this PRD.");
@@ -578,14 +613,145 @@ it.effect("the members' menu sets what everyone in the workspace has and the lin
       );
       // The reader holds what the dialog changed, so Share starts from it.
       s.click(byRole("button", { name: "Close" }));
+      s.pipe(focused("share"));
       s.click(byRole("button", { name: "Share" }));
+      s.pipe(focused("dialog"));
       s.resolve(
         LoadAccess.make({ request: 4, document: PRIVATE_DOC.id }),
-        accessLoaded(PRIVATE_DOC.id, Result.succeed(ROSTER), 4),
+        accessLoaded(
+          PRIVATE_DOC.id,
+          Result.succeed(Struct.assign(ROSTER, { memberAccess: "read" as const })),
+          4,
+        ),
       );
       s.expect(data("member-line")).toHaveText("Everyone in Acme can read.");
     }),
   ),
+);
+
+it.effect(
+  "the dialog shows what the server holds when it opens, not the reader's earlier copy of the PRD",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        // The reader loaded a private PRD with edit for members; since then another manager made it public.
+        const s = yield* atReader(PRIVATE_DOC, "manage");
+        s.click(byRole("button", { name: "Share" }));
+        s.pipe(focused("dialog"));
+        s.resolve(
+          LoadAccess.make({ request: 1, document: PRIVATE_DOC.id }),
+          accessLoaded(
+            PRIVATE_DOC.id,
+            Result.succeed(
+              Struct.assign(ROSTER, {
+                memberAccess: "read" as const,
+                visibility: "public" as const,
+              }),
+            ),
+          ),
+        );
+        s.expect(data("visibility", "public")).toHaveText(PUBLIC_LINE);
+        s.expect(byRole("button", { name: "Make private…" })).toExist();
+        s.expect(byRole("button", { name: "Make public…" })).toBeAbsent();
+        s.expect(data("member-line")).toHaveText("Everyone in Acme can read.");
+      }),
+    ),
+);
+
+it.effect(
+  "a member the members' access gives nothing is listed with no access, and a manager can give them a level",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const pat = personOf("u_pat", "Pat", "member", "read", "member-access");
+        const s = yield* atDialog(
+          NO_MEMBER_ACCESS_DOC,
+          rosterOf([ADA, OWEN, Struct.assign(pat, { access: "none" as const })]),
+        );
+        s.expect(data("member-line")).toHaveText(
+          "Being in Acme gives no access to this PRD by itself.",
+        );
+        s.expect(data("person", "u_pat")).toHaveText(/Pat.*member.*Member access/u);
+        s.expect(byRole("combobox", { name: "Access of Pat" })).toHaveValue("none");
+        s.expect(
+          inside(
+            byRole("combobox", { name: "Access of Pat" }),
+            byRole("option", { name: "No access" }),
+          ),
+        ).toExist();
+        s.change(byRole("combobox", { name: "Access of Pat" }), "comment");
+        s.expectExact(
+          SetGrant.make({
+            access: "comment",
+            document: NO_MEMBER_ACCESS_DOC.id,
+            request: 2,
+            userId: "u_pat",
+          }),
+        );
+        s.resolve(
+          SetGrant.make({
+            access: "comment",
+            document: NO_MEMBER_ACCESS_DOC.id,
+            request: 2,
+            userId: "u_pat",
+          }),
+          sharingMessage(
+            SharingMessage.SettledChangeGrant({
+              document: NO_MEMBER_ACCESS_DOC.id,
+              request: 2,
+              result: Result.void,
+            }),
+          ),
+        );
+        s.expectExact(LoadAccess.make({ document: NO_MEMBER_ACCESS_DOC.id, request: 3 }));
+        s.resolve(
+          LoadAccess.make({ document: NO_MEMBER_ACCESS_DOC.id, request: 3 }),
+          accessLoaded(
+            NO_MEMBER_ACCESS_DOC.id,
+            Result.succeed(
+              rosterFor(
+                NO_MEMBER_ACCESS_DOC,
+                rosterOf([ADA, OWEN, Struct.assign(pat, { access: "comment" as const })]),
+              ),
+            ),
+            3,
+          ),
+        );
+        s.expect(byRole("combobox", { name: "Access of Pat" })).toHaveValue("comment");
+      }),
+    ),
+);
+
+it.effect(
+  "the first step of making public names each thing that becomes public, and of making private each effect, in the words of the spec",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const publicStep = yield* atDialog(PRIVATE_DOC);
+        publicStep.click(byRole("button", { name: "Make public…" }));
+        const exposed = data("confirm", "public");
+        Array.forEach(
+          [
+            /current text of the PRD/u,
+            /comments, resolved ones included, and their authors' names/u,
+            /spec, the tasks and their statuses/u,
+            /earlier revisions, code, agent transcripts and repository access, and the people who have access/u,
+          ],
+          (words) => publicStep.expect(exposed).toHaveText(words),
+        );
+        const privateStep = yield* atDialog(PUBLIC_DOC);
+        privateStep.click(byRole("button", { name: "Make private…" }));
+        const effects = data("confirm", "private");
+        Array.forEach(
+          [
+            /Signed-out visitors lose access at the next load/u,
+            /leaves Cairn's discovery and search at once/u,
+            /search engines' caches, cannot be recalled at once/u,
+          ],
+          (words) => privateStep.expect(effects).toHaveText(words),
+        );
+      }),
+    ),
 );
 
 // WHAT THE UPDATE DECIDES
@@ -604,7 +770,7 @@ const dialogModel = (document: Document, access: string, roster: Roster = ROSTER
   ).model;
   const opened = update(shown, sharingMessage(SharingMessage.ClickedShare())).model;
   return access === "manage"
-    ? update(opened, accessLoaded(document.id, Result.succeed(roster))).model
+    ? update(opened, accessLoaded(document.id, Result.succeed(rosterFor(document, roster)))).model
     : opened;
 };
 
@@ -898,7 +1064,7 @@ it.effect(
       const reader = hostedOf(reloaded.model).documents.opened;
       assert(Opened.guards.Shown(reader) ? reader.view.access : "none").toBe("edit");
       const reopened = update(reloaded.model, sharingMessage(SharingMessage.ClickedShare()));
-      assert(commandsOf(reopened)).toEqual([]);
+      assert(commandsOf(reopened)).toEqual(named(FocusSharing.make({ target: "dialog" })));
       const readOnly = sharingOf(reopened.model).dialog;
       assert(Dialog.guards.Open(readOnly) && Option.isNone(readOnly.maybeRoster)).toBe(true);
       // Any other refusal keeps the dialog and says why.
@@ -1002,7 +1168,12 @@ const GUEST_INVITATION = {
   workspaceId: ACME.id,
 };
 
-const ACCESS_REPLY = { invitations: [GUEST_INVITATION], people: [GUS] };
+const ACCESS_REPLY = {
+  invitations: [GUEST_INVITATION],
+  memberAccess: "edit",
+  people: [GUS],
+  visibility: "private",
+};
 
 it.effect("the access list is read from the PRD's access route and decoded", () =>
   unstubbed(

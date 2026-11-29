@@ -83,7 +83,7 @@ const placeOf = (subject: Subject): string =>
 /** `Everyone in Acme can edit.`, which says what the members' access is. */
 export const memberLineOf = (subject: Subject): string =>
   subject.memberAccess === "none"
-    ? `Members of ${placeOf(subject)} have no access unless they are listed below.`
+    ? `Being in ${placeOf(subject)} gives no access to this PRD by itself.`
     : `Everyone in ${placeOf(subject)} can ${VERBS[subject.memberAccess]}.`;
 
 const optionsView = <A extends string>(
@@ -145,7 +145,15 @@ const personView = (
                 ),
               ),
             )
-            .children(optionsView(h, levelsFor(person, memberAccess), (level) => LEVELS[level]))
+            .children(
+              optionsView<Access | "none">(
+                h,
+                person.access === "none"
+                  ? Array.prepend(levelsFor(person, memberAccess), "none")
+                  : levelsFor(person, memberAccess),
+                (level) => LEVELS[level],
+              ),
+            )
         : h.span.attr("data-level", "").children(LEVELS[person.access]),
       person.reason === "invited"
         ? h.button
@@ -348,6 +356,7 @@ const frameView = (
     .attr("role", "dialog")
     .attr("aria-label", `Share ${subject.title}`)
     .attr("data-sharing", "")
+    .attr("tabindex", "-1")
     .children(
       h.h3.children(`Share ${subject.title}`),
       body,
