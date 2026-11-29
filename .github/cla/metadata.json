@@ -23,7 +23,7 @@
     "type": "string"
   },
   "agreement": {
-    "title": "I have read and accept the Cairn Contributor License Agreement, version 0.1.0-draft.",
+    "title": "I have read and accept the Cairn Contributor License Agreement, version 0.2.0-draft.",
     "type": "boolean",
     "required": true
   }

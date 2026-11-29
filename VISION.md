@@ -12,7 +12,7 @@ that wrote them. A PRD is useful before it has code or a generated plan.
 Product managers, engineers and their collaborators, starting with engineers
 running agent-heavy, stacked-diff workflows. RinkSide is the dogfood project.
 The product launches as prdddd: hosted signup is the primary experience, with
-open source and self-hosting available for people who want to operate it.
+the source public and self-hosting available for people who want to operate it.
 
 ## What has to work first
 
@@ -106,7 +106,7 @@ conversion, so a machine takes the contract's Effect Schemas directly.
 
 ## Repo and builds
 
-A public open source monorepo, run with Turborepo:
+A public, source-available monorepo, run with Turborepo:
 
 - `contract`
 - `core`

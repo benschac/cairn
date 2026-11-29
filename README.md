@@ -21,27 +21,37 @@ Using Cairn does not require a CLA.
 
 Copyright (c) 2026 Benjamin Schachter.
 
-Cairn is licensed under the GNU Affero General Public License, version 3 only
-(SPDX: `AGPL-3.0-only`). The full text is in [LICENSE](LICENSE).
+Cairn is licensed under the Functional Source License, version 1.1, with
+Apache 2.0 as its future license (SPDX: `FSL-1.1-ALv2`). The full text is in
+[LICENSE](LICENSE). The source is public, but the FSL is not an open source
+license: for two years it withholds one use, competing with Cairn.
 
 - **Commercial and internal use are permitted.** Individuals and companies may
-  run Cairn for any purpose, including inside a business on proprietary
-  projects, under the terms of the license. Running an unmodified Cairn does
-  not oblige you to publish anything.
-- **Sharing a modified Cairn shares its source.** If you distribute Cairn or a
-  modified version, or let other people use a modified version over a network,
-  the AGPL requires you to offer them the corresponding source under the same
-  license (sections 4 to 6 and 13).
+  run, change and redistribute Cairn for any purpose except a competing use,
+  including inside a business on proprietary projects. Changing Cairn does not
+  oblige you to publish anything.
+- **A competing use is not permitted.** You may not make Cairn available to
+  others in a commercial product or service that substitutes for Cairn, or for
+  another product or service the maintainer offers with it, such as the hosted
+  prdddd, or that offers the same or substantially similar functionality.
+- **Each version becomes Apache 2.0.** Two years after a version is made
+  available, you may use it under the Apache License, version 2.0, with no
+  restriction on competing use.
+- **Redistributing Cairn keeps its terms.** A copy or a modified version you
+  pass on comes with the license, or a link to it, and Cairn's copyright
+  notices.
 - **What you build with Cairn is yours.** Cairn's license covers Cairn's own
   code. The PRDs, specs, manifests, branches and code you write or generate
-  with Cairn are not put under the AGPL because Cairn helped make them, and
-  using Cairn to develop proprietary software does not, by itself, impose AGPL
-  requirements on that software. The AGPL reaches your work only where it
-  contains or is a modified version of Cairn's code.
-- **Other licensing.** If the AGPL does not fit your use, for example to ship a
-  modified Cairn inside a proprietary product or hosted service, an
-  alternative commercial license may be available. Contact the maintainer,
-  [benschac on GitHub](https://github.com/benschac).
+  with Cairn are not put under the FSL because Cairn helped make them. The FSL
+  reaches your work only where it contains or is a modified version of Cairn's
+  code.
+- **Other licensing.** If the FSL does not fit your use, for example a
+  competing product or hosted service, a commercial license may be available.
+  Contact the maintainer, [benschac on GitHub](https://github.com/benschac).
+- **Earlier versions.** The versions published from 2026-11-25 until this
+  license took effect on 2026-11-29 were offered under `AGPL-3.0-only`. Copies
+  of those versions stay available under it; later versions are under the FSL
+  only.
 
 Third-party code in this repository keeps its own license; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
