@@ -1728,6 +1728,12 @@ flowchart BT
     direction BT
     t278["t278 · 278-accept-a-local-address-in-cairn-connect-and-report-into-a-seeded-prd<br/>Accept a local address in prd connect and report into a seeded PRD<br/>wt-59"]
   end
+  subgraph s147["Stack 147 · planning"]
+    direction BT
+    t280["t280 · 280-decide-in-core-whether-a-hotspot-file-can-be-split<br/>Decide in core whether a hotspot file can be split<br/>wt-83"]
+    t281["t281 · 281-read-what-each-top-level-declaration-of-a-hotspot-file-uses<br/>Read what each top-level declaration of a hotspot file uses<br/>wt-83"]
+    t282["t282 · 282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable<br/>Report hotspots in the plan from code and stop asking separable<br/>wt-83"]
+  end
   main --> t1
   main --> t2
   t1 --> t3
@@ -2220,8 +2226,11 @@ flowchart BT
   t228 -.-> t278
   t275 -.-> t278
   t275 --> t279
-  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279 sonnet
+  main --> t280
+  t280 --> t281
+  t281 --> t282
+  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281 opus
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
   class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95

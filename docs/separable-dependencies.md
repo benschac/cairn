@@ -202,6 +202,7 @@ Also changed:
 - `prd.conflicts.planning` said "Judging flags a plan where many parallel tasks share one file". It now says "The plan flags a file that many parallel tasks share", and the section's `writtenFrom` records the PRD section's new hash, as `prd plan --accept` would. Both review rounds found the conflict.
 - `prd.conflicts.planning` gained a draft done-when statement, `prd.conflicts.planning#v1`: with no judge configured, `prd plan` on three tasks that each name a different, independent declaration of an existing file prints `split the file`. A test in the section proves it, and another checks that a configured judge is sent no `separable` request. The section's entry in `spec.json` (summary, requirements, artifacts, tests and decisions) was rewritten by hand from the new body, because recording the body's hash stops `prd plan` re-indexing it. A review of the whole stack found all three.
 - `Tests:` also gained three that a review of the whole stack asked for: a pair of source fixtures where adding one call turns "split the file" into "reorder the work", so a `shapeOf` that reads no dependencies fails; an older `separable` flag in `judgments.json` that no longer fails `prd judge --strict`; and a link that does not resolve, reported as unreadable.
+- Three tasks build this, as a stack of their own that starts from `main`: t280 writes `separableOf` in core, t281 writes `shapeOf` in the CLI, and t282 prints the `hotspots` block and stops both commands asking `separable`.
 
 ## What to measure before committing
 
