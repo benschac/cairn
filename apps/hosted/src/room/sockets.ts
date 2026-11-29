@@ -1,29 +1,83 @@
-import { ClientFrameJson, PrdSectionId } from "@prddd/contract";
-import { Access, Author, RoomMessage, atLeast } from "@prddd/contract/hosted";
-import { Array, Context, DateTime, Effect, Layer, Option, Predicate, Schema, Struct } from "effect";
+import { PrdSectionId } from "@prddd/contract";
+import { Access, Principal, RoomMessage, atLeast } from "@prddd/contract/hosted";
+import {
+  Array,
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+  String,
+  Struct,
+} from "effect";
+
+import { Epoch } from "./rpc.ts";
 
 // The room's live sockets (spec.hosted-launch.room, "Live updates"), accepted with the hibernation
 // API so a room with open sockets and nothing to do is evicted and woken again by the next message.
 
+/** The longest name a socket keeps, in UTF-16 code units. */
+const MAX_NAME_LENGTH = 120;
+
+/** The longest section ID a socket keeps; a longer reading is ignored. */
+const MAX_SECTION_LENGTH = 256;
+
+/**
+ * A section a socket may say it reads. Its bound and the name's keep an attachment well under the
+ * 2,048 bytes a hibernatable socket may hold.
+ */
+const Section = PrdSectionId.check(Schema.isMaxLength(MAX_SECTION_LENGTH));
+
 /**
  * What the room keeps of each socket, in the socket's attachment so it survives hibernation: who
- * opened it, their access, when their session ends and the section they are reading.
+ * opened it, their access, whether they read only what the public may, when their session ends and
+ * the section they are reading.
  */
 export const SocketAttachment = Schema.Struct({
   access: Access,
-  author: Author,
+  author: Schema.Struct({
+    name: Schema.String.check(Schema.isMaxLength(MAX_NAME_LENGTH)),
+    principal: Principal,
+  }),
   /** When the session ends; `null` for an agent or an anonymous reader, who have none. */
   expiresAt: Schema.NullOr(Schema.DateTimeUtcFromString),
-  section: Schema.NullOr(PrdSectionId),
+  /**
+   * Whether the reader's access comes from the public floor alone, as an anonymous reader's does
+   * and as a signed-in person's does on a public PRD they are no member of and hold no grant on.
+   */
+  publicOnly: Schema.Boolean,
+  section: Schema.NullOr(Section),
 });
 export type SocketAttachment = typeof SocketAttachment.Type;
 
-/** The attachment as the text a socket keeps, and as the Worker sends it in `SOCKET_HEADER`. */
+/** The attachment as the text a socket keeps. */
 export const SocketAttachmentJson = Schema.fromJsonString(SocketAttachment);
 
+/** `name` cut to what an attachment keeps, at a code point, so no surrogate is split. */
+export const socketNameOf = (name: string): string => {
+  const points = Array.fromIterable(name);
+  // Where each code point ends, in code units.
+  const ends = Array.drop(
+    Array.scan(points, 0, (total, point) => total + String.length(point)),
+    1,
+  );
+  const fitting = Array.length(Array.takeWhile(ends, (end) => end <= MAX_NAME_LENGTH));
+  return Array.join(Array.take(points, fitting), "");
+};
+
 /**
- * The header of the Worker's request to the room that asks for a socket, holding its attachment as
- * JSON. Only the Worker reaches a room's `fetch`, and it builds that request itself.
+ * The Worker's request for a socket: the attachment, and the document's `access_epoch` it decided
+ * under, which the room refuses like a write's when it is below `min_epoch`.
+ */
+export const SocketRequestJson = Schema.fromJsonString(
+  Schema.Struct({ attachment: SocketAttachment, epoch: Epoch }),
+);
+
+/**
+ * The header of the Worker's request to the room that asks for a socket, holding a
+ * `SocketRequestJson`. Only the Worker reaches a room's `fetch`, and it builds that request itself.
  */
 export const SOCKET_HEADER = "x-prddd-socket";
 
@@ -36,23 +90,23 @@ const INTERNAL_ERROR = 1011;
 const encodeAttachment = Schema.encodeEffect(SocketAttachmentJson);
 const decodeAttachment = Schema.decodeUnknownOption(SocketAttachmentJson);
 const encodeMessage = Schema.encodeEffect(Schema.fromJsonString(RoomMessage));
-const decodeFrame = Schema.decodeUnknownOption(ClientFrameJson);
+/** A client's frame: the section its window reads. One past the bound is not decoded. */
+const decodeFrame = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ reading: Section })),
+);
 
-/** The kinds an anonymous reader never gets: an event's `actor` and `detail` and an approver are not public. */
+/** The kinds a public-only reader never gets: an event's `actor` and `detail` and an approver are not public. */
 const PRIVATE_KINDS: ReadonlyArray<RoomMessage["type"]> = ["approval", "event", "reading"];
 
-const isAnonymous = (attachment: SocketAttachment) =>
-  attachment.author.principal.kind === "anonymous";
-
-/** Whether a socket sends and receives presence: at least `comment` access, so never anonymous. */
+/** Whether a socket sends and receives presence: at least `comment` access, never public-only. */
 const isPresent = (attachment: SocketAttachment) =>
-  atLeast(attachment.access, "comment") && !isAnonymous(attachment);
+  atLeast(attachment.access, "comment") && !attachment.publicOnly;
 
 /** Whether `message` goes to the socket that `attachment` describes. */
 const isVisibleTo = (attachment: SocketAttachment, message: RoomMessage) =>
   message.type === "reading"
     ? isPresent(attachment)
-    : !isAnonymous(attachment) || !Array.contains(PRIVATE_KINDS, message.type);
+    : !attachment.publicOnly || !Array.contains(PRIVATE_KINDS, message.type);
 
 const hasEnded = (attachment: SocketAttachment, now: DateTime.Utc) =>
   Option.exists(Option.fromNullOr(attachment.expiresAt), (end) =>

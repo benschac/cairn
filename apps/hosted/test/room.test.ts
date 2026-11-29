@@ -1,5 +1,6 @@
 import { Event, PrdSectionId } from "@prddd/contract";
 import {
+  AgentId,
   DocumentId,
   EventId,
   Me,
@@ -9,7 +10,7 @@ import {
   RoomSnapshot,
   newId,
   randomId,
-  type UserId,
+  UserId,
   type WorkspaceId,
 } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
@@ -44,7 +45,7 @@ import { Routes } from "../src/http/routes.ts";
 import { Mailer, type Mail } from "../src/mailer.ts";
 import type { PrdRoom, RoomServices } from "../src/room/room.ts";
 import { StaleAuthorization, withRoom, type RoomEvent } from "../src/room/rpc.ts";
-import { SocketAttachmentJson, Sockets } from "../src/room/sockets.ts";
+import { SocketAttachmentJson, Sockets, socketNameOf } from "../src/room/sockets.ts";
 import { RoomState } from "../src/room/store.ts";
 import { Counter, MIN_EPOCH, RoomWrites } from "../src/room/writes.ts";
 
@@ -314,7 +315,12 @@ it.effect("a hibernated room wakes with its sockets' attachments and its min_epo
     const owner = yield* signIn(address("owner"));
     const document = yield* addDocument(owner.workspaceId, owner.userId);
     const event = yield* eventOf(1);
+    // As after two revocations: the document's epoch moved first, then the room's floor.
     const floor = yield* Schema.encodeEffect(Counter)(2);
+    yield* Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql`update documents set access_epoch = 2 where id = ${document}`,
+    ).pipe(Effect.provide(bindings));
     yield* inRoom(
       document,
       RoomState.use((state) => state.set(MIN_EPOCH, floor)),
@@ -353,13 +359,16 @@ it.effect("a hibernated room wakes with its sockets' attachments and its min_epo
   }),
 );
 
-it.effect("an anonymous reader of a public PRD gets neither events nor presence", () =>
+/** A public PRD's reader with only the public floor's access, signed in or not, beside its owner. */
+const publicReading = (signedIn: boolean) =>
   Effect.gen(function* () {
     yield* migrate;
     const owner = yield* signIn(address("owner"));
     const document = yield* addDocument(owner.workspaceId, owner.userId, "public");
     const member = yield* connect(document, owner.cookie);
-    const anonymous = yield* connect(document);
+    const stranger = yield* signIn(address("stranger"));
+    const cookie = signedIn ? stranger.cookie : "";
+    const outside = yield* connect(document, cookie);
     yield* sendReading(member, section);
     yield* nextOf(member, "reading");
     const event = yield* eventOf(1);
@@ -370,10 +379,87 @@ it.effect("an anonymous reader of a public PRD gets neither events nor presence"
       document,
       Sockets.use((sockets) => sockets.broadcast(visibility)),
     );
-    // Messages reach a socket in order, so the anonymous reader's first is the one after the event.
-    const first = yield* next(anonymous);
+    // Messages reach a socket in order, so the outside reader's first is the one after the event.
+    const first = yield* next(outside);
     expect([delivered.seq, first]).toEqual([1, visibility]);
+  });
+
+it.effect(
+  "a reader with only the public floor's access gets neither events nor presence, signed in or not",
+  () => Effect.forEach([false, true], publicReading, { discard: true }),
+);
+
+it.effect("a socket decided under an epoch the room has moved past is not opened", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    const floor = yield* Schema.encodeEffect(Counter)(1);
+    yield* inRoom(
+      document,
+      RoomState.use((state) => state.set(MIN_EPOCH, floor)),
+    );
+    const refused = yield* send(`/api/documents/${document}/live`, {
+      cookie: owner.cookie,
+      upgrade: "websocket",
+    });
+    // Decided twice under the stale epoch: the refusal reaches the browser, which tries again later.
+    const { body, status } = yield* answerOf(Schema.Struct({ code: Schema.String }))(refused);
+    expect([status, body.code]).toEqual([409, "stale-authorization"]);
+    yield* Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) => sql`update documents set access_epoch = 1 where id = ${document}`,
+    ).pipe(Effect.provide(bindings));
+    yield* connect(document, owner.cookie);
   }),
+);
+
+it.effect("a long name is cut where a socket keeps it, and a long section is not kept", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    const kept = String.repeat(119)("é");
+    yield* Effect.flatMap(
+      SqlClient.SqlClient,
+      (sql) =>
+        sql`update "user" set name = ${`${kept}😀${String.repeat(900)("x")}`} where id = ${owner.userId}`,
+    ).pipe(Effect.provide(bindings));
+    const reader = yield* connect(document, owner.cookie);
+    const opened = yield* nextOf(reader, "reading");
+    yield* sendReading(reader, PrdSectionId.make(`prd.${String.repeat(300)("a")}`));
+    yield* sendReading(reader, section);
+    const read = yield* nextOf(reader, "reading");
+    expect([opened.participants, read.participants]).toEqual([
+      [{ name: kept, section: null }],
+      [{ name: kept, section }],
+    ]);
+  }),
+);
+
+it.effect.prop(
+  "a socket's attachment at its bounds fits the 2,048 bytes a hibernatable socket holds",
+  [Schema.String],
+  ([name]) =>
+    Effect.gen(function* () {
+      const cut = socketNameOf(String.repeat(200)(`😀${name}`));
+      const encoded = yield* Schema.encodeEffect(SocketAttachmentJson)({
+        access: "manage",
+        author: {
+          name: cut,
+          principal: {
+            agentId: AgentId.make("agt_aaaaaaaaaaaa"),
+            for: UserId.make(String.repeat(64)("u")),
+            kind: "agent",
+          },
+        },
+        expiresAt: DateTime.makeUnsafe(at),
+        publicOnly: false,
+        section: PrdSectionId.make(`prd.${String.repeat(252)("a")}`),
+      });
+      expect(new TextEncoder().encode(encoded).byteLength).toBeLessThanOrEqual(2048);
+      expect(String.startsWith(cut)(String.repeat(200)(`😀${name}`))).toBe(true);
+    }),
 );
 
 it.effect("a socket whose session has ended is closed with 4401 at the next broadcast", () =>
