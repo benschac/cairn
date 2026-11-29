@@ -40,7 +40,8 @@ holds the copyright in all of Cairn's own code (see
 [Vendored and copied material](#vendored-and-copied-material), was never
 Cairn's to license and keeps its own terms. The versions published in between were offered under the AGPL,
 and that offer cannot be withdrawn from copies already made: anyone may keep
-using those versions under it. Every later version is under the FSL only.
+using those versions under it. Later versions are not offered under the AGPL: they are under the FSL, with
+its Apache-2.0 grant after two years.
 
 **Names.** Cairn is the working name of the code in this repository. The
 product will be released as prdddd, at prdddd.com. prdtrace.com hosts the
@@ -126,14 +127,14 @@ does not collect them yet (see [Follow-up work](#follow-up-work)).
 
 ## Vendored and copied material
 
-| Path                                                                             | What it is                                                                                 | License                                                            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `.agent_sources/ratstack/source/`                                                | rat-stack skill and principles, read by agents                                             | MIT, Copyright (c) 2026 Joel Hooks                                 |
-| `.agent_sources/ratstack/source/skills/rat-stack-mode/`                          | Same, with a second notice                                                                 | MIT, Copyright (c) 2026 Lauren Tan                                 |
-| `.agent_sources/ratstack/guide.txt`, `docs.txt`                                  | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                                  | Not stated; see open questions                                     |
-| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md` | Indexes and checklists written for Cairn, pointing at installed packages                   | Cairn's own; FSL                                                   |
-| `.agents/skills/stately/scripts/engine/`                                         | A statechart checking engine adapted from pstack, inside the stately agent skill           | MIT, Copyright (c) 2026 Lauren Tan                                 |
-| `.agents/skills/*`                                                               | Agent skills that agents read while working on Cairn, most installed from other publishers | Not Cairn's code; per skill, mostly not stated; see open questions |
+| Path                                                                                    | What it is                                                                                                | License                                                            |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `.agent_sources/ratstack/source/`                                                       | rat-stack skill and principles, read by agents                                                            | MIT, Copyright (c) 2026 Joel Hooks                                 |
+| `.agent_sources/ratstack/source/skills/rat-stack-mode/`                                 | Same, with a second notice                                                                                | MIT, Copyright (c) 2026 Lauren Tan                                 |
+| `.agent_sources/ratstack/guide.txt`, `docs.txt`                                         | Snapshots of ratstack.sh's `llms.txt` and `llms-full.txt`                                                 | Not stated; see open questions                                     |
+| `.agent_sources/effect/*`, `.agent_sources/xstate*`, `.agent_sources/*/index.md`        | Indexes and checklists written for Cairn, pointing at installed packages                                  | Cairn's own; FSL                                                   |
+| `.agents/skills/stately/scripts/engine/`, `.agents/skills/stately/references/render.md` | A statechart checking engine and its rendering guide, adapted from pstack, inside the stately agent skill | MIT, Copyright (c) 2026 Lauren Tan                                 |
+| `.agents/skills/*`                                                                      | Agent skills that agents read while working on Cairn, most installed from other publishers                | Not Cairn's code; per skill, mostly not stated; see open questions |
 
 The two rat-stack LICENSE files and the engine's `LICENSE.md` and `NOTICE.md`
 stay where they are, and

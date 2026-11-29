@@ -59,8 +59,9 @@ Cairn's code, and is not covered by Cairn's license.
 were installed from other publishers; they are reference material, not part
 of Cairn's code, and are not covered by Cairn's license.
 
-- `.agents/skills/stately/scripts/engine/` is adapted from the pstack
-  statechart checking engine under the MIT License, Copyright (c) 2026 Lauren
+- `.agents/skills/stately/scripts/engine/` and the rendering guide
+  `.agents/skills/stately/references/render.md` are adapted from the pstack
+  statechart checking engine and its guide under the MIT License, Copyright (c) 2026 Lauren
   Tan. The full text is in
   [LICENSE.md](.agents/skills/stately/scripts/engine/LICENSE.md), and
   [NOTICE.md](.agents/skills/stately/scripts/engine/NOTICE.md) gives the
