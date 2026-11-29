@@ -7,7 +7,7 @@ import {
   type Author,
   type Principal,
 } from "@prddd/contract/hosted";
-import { decide } from "@prddd/core";
+import { decide } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
 import { Context, Effect, Match, Option, Schema, String } from "effect";
 import { Headers, HttpServerResponse } from "effect/http";
