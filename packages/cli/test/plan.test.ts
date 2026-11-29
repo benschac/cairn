@@ -24,11 +24,13 @@ import {
   String,
   Struct,
 } from "effect";
-import { TestConsole } from "effect/testing";
+import { TestClock, TestConsole } from "effect/testing";
 
 import {
   DRAFT_QUESTION,
   EDIT_SPEC,
+  INDEX_GRACE,
+  INDEX_NOT_SAVED,
   JUDGING_SKIPPED,
   ManifestRefused,
   needsPlanner,
@@ -327,6 +329,96 @@ it.effect("interrupting the first prompt preserves the generated sections' prove
       expect(Array.every(index.sections, ({ writtenFrom }) => writtenFrom.body !== null)).toBe(
         true,
       );
+      const manifest = yield* read("manifest.json");
+      expect(manifest).toEqual(Option.none());
+    }),
+  ),
+);
+
+const INDEXED = { artifacts: [], decisions: [], requirements: [], summary: "", tests: [] };
+
+it.effect(
+  "interrupting a --yes run during indexing and drafting preserves the generated sections' provenance",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { read, root, text } = yield* setup({ "prd.md": PRD });
+        const indexing = yield* Deferred.make<void>();
+        const drafting = yield* Deferred.make<void>();
+        const cancelled = yield* Deferred.make<void>();
+        const run = yield* Effect.forkChild(
+          freshPlan(
+            root,
+            {
+              // The index answers only once the draft is cancelled, so both are in flight at the interrupt.
+              index: () =>
+                Deferred.succeed(indexing, undefined).pipe(
+                  Effect.andThen(Deferred.await(cancelled)),
+                  Effect.as(INDEXED),
+                ),
+              tasks: () =>
+                Deferred.succeed(drafting, undefined).pipe(
+                  Effect.andThen(Effect.never),
+                  Effect.ensuring(Deferred.succeed(cancelled, undefined)),
+                ),
+            },
+            true,
+          ),
+        );
+        yield* Deferred.await(indexing);
+        yield* Deferred.await(drafting);
+        yield* Fiber.interrupt(run);
+        const contents = yield* text("spec.json");
+        const index = yield* Schema.decodeEffect(SpecIndexJson)(contents);
+        expect(Array.map(index.sections, ({ id }) => id)).toContain("spec.capture");
+        expect(Array.every(index.sections, ({ writtenFrom }) => writtenFrom.body !== null)).toBe(
+          true,
+        );
+        const manifest = yield* read("manifest.json");
+        expect(manifest).toEqual(Option.none());
+        const errors = yield* TestConsole.errorLines;
+        expect(errors).not.toContain(INDEX_NOT_SAVED);
+      }),
+    ),
+);
+
+it.effect.each([
+  { name: "at the prompt", yes: false },
+  { name: "with --yes", yes: true },
+])("an interrupted run $name stops waiting for an index that never answers", ({ yes }) =>
+  inRepository(
+    Effect.gen(function* () {
+      const { read, root } = yield* setup({ "prd.md": PRD });
+      const indexing = yield* Deferred.make<void>();
+      const waiting = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<void>();
+      const held = Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never));
+      const run = yield* Effect.forkChild(
+        freshPlan(
+          root,
+          {
+            index: () =>
+              Deferred.succeed(indexing, undefined).pipe(
+                Effect.andThen(Effect.never),
+                Effect.ensuring(Deferred.succeed(stopped, undefined)),
+              ),
+            tasks: () => held,
+          },
+          yes,
+          scriptedTerminal([], () => held),
+        ),
+      );
+      yield* Deferred.await(indexing);
+      yield* Deferred.await(waiting);
+      const interrupt = yield* Effect.forkChild(Fiber.interrupt(run));
+      yield* TestClock.adjust(INDEX_GRACE);
+      yield* Fiber.join(interrupt);
+      const cancelled = yield* Deferred.isDone(stopped);
+      expect(cancelled).toBe(true);
+      const errors = yield* TestConsole.errorLines;
+      expect(errors).toContain(INDEX_NOT_SAVED);
+      const index = yield* read("spec.json");
+      expect(index).toEqual(Option.none());
       const manifest = yield* read("manifest.json");
       expect(manifest).toEqual(Option.none());
     }),
