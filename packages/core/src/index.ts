@@ -32,7 +32,6 @@ export {
   PartInput,
   PrdSectionJudgingInput,
   FileJudgingInput,
-  declarationsOf,
   separableInputOf,
   SectionJudgingInput,
   SectionText,
@@ -55,6 +54,7 @@ export {
   type JudgingInputs,
   type SeparableTask,
 } from "./judging/questions.ts";
+export { declarationsOf } from "./judging/declarations.ts";
 export {
   routeOf,
   verdictOf,

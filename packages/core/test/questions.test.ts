@@ -862,6 +862,44 @@ describe("separableInputOf", () => {
     expect(declarationsOf(SOURCE)).toEqual(["historyOf", "pairKey", "Score", "walk"]);
   });
 
+  it("reads no declaration quoted in a comment or literal, and each name a binding pattern binds", () => {
+    const source = Array.join(
+      [
+        "const doc = `",
+        "export const quoted = 1",
+        "${`nested ${{ a: 1 }.a}`}",
+        "export const stillQuoted = 2",
+        "`;",
+        "/*",
+        "export const commented = 1",
+        "*/",
+        "const tick = /`/u;",
+        "export const ratio = total / count / 2;",
+        'const quote = "`";',
+        "export const { read, write: put, ...rest } = api;",
+        "export const [first, , second = pick(a, b)] = list;",
+        "export const enum Mode {",
+        "  A,",
+        "}",
+        "export async function* pages() {}",
+      ],
+      "\n",
+    );
+    expect(declarationsOf(source)).toEqual([
+      "doc",
+      "tick",
+      "ratio",
+      "quote",
+      "read",
+      "put",
+      "rest",
+      "first",
+      "second",
+      "Mode",
+      "pages",
+    ]);
+  });
+
   it("gives each section the declarations its body names as words", () => {
     expect(
       separableInputOf("src/conflicts.ts", declarationsOf(SOURCE), [

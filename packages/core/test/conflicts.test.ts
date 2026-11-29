@@ -730,6 +730,29 @@ it("a task that declares a directory counts toward each hotspot file inside it",
   ]);
 });
 
+it("stackOf walks a deep graph whose tasks each need both tasks of the layer below once each", () => {
+  // Thirty layers of two tasks; each task needs both tasks below it, so there are 2^30 paths down.
+  const layers = Array.flatMap(Array.range(0, 29), (layer) =>
+    Array.replicate(one(["src/model.ts"], layer === 0 ? [] : [2 * layer - 2, 2 * layer - 1]), 2),
+  );
+  const existing = Result.getOrThrow(stackOf(feature, draftsOf(layers, "Old"), gates));
+  const gated = decodeDraft({
+    category: "feature",
+    dependsOn: ["t59", "t60"],
+    files: ["db/migrations/001.sql"],
+    model: "sonnet",
+    prdSections: ["prd.goal"],
+    reasoning: "high",
+    specSections: ["spec.store"],
+    title: "Migrate",
+  });
+  const ordered = Result.getOrThrow(stackOf(feature, [gated], gates, existing));
+  expect(Struct.pick(byId(ordered, TaskId.make("t61")), ["dependsOn", "parent"])).toEqual({
+    dependsOn: ["t59", "t60"],
+    parent: null,
+  });
+});
+
 it("stackOf places a task after a long existing chain where each task needs every one before it", () => {
   // A plain chain, then each task given every one before it, as a hand-edited manifest might.
   const chain = Array.map(Array.range(0, 199), (at) =>
@@ -810,4 +833,46 @@ it("lint finds an ordering of a task after itself, and parents that form a cycle
       : candidate,
   );
   expect(Array.some(findingsOf(eachOther), ({ rule }) => rule === "bad-parent")).toBe(true);
+});
+
+it("lint finds an ordering that puts a task above a gate it does not need, or gives it no parent", () => {
+  // t1 is gated and t2 needs it; t3 needs neither, so t3 on t2 would wait on t1.
+  const gate = planned(
+    [],
+    [one(["db/migrations/001.sql"]), one(["src/model.ts"], [0]), one(["src/model.ts"])],
+  ).ordered;
+  const held = Array.map(gate, (candidate) =>
+    candidate.id === "t3"
+      ? Struct.evolve(candidate, {
+          orderedAfter: () => [{ reason: "shares src/model.ts", task: TaskId.make("t2") }],
+          parent: () => TaskId.make("t2"),
+        })
+      : candidate,
+  );
+  expect(findingsOf(held)).toEqual([
+    {
+      message: "t3 is ordered after t2, which puts it above t1, a gated task it does not need.",
+      rule: "bad-ordering",
+    },
+  ]);
+  // t1 and t2 are on stacks of their own, and t3 needs t1, so no parent holds both t1 and t2.
+  const apart = planned(
+    [],
+    [one(["src/view.ts"]), one(["src/update.ts"]), one(["src/model.ts"], [0])],
+  ).ordered;
+  const parentless = Array.map(apart, (candidate) =>
+    candidate.id === "t3"
+      ? Struct.evolve(candidate, {
+          orderedAfter: () => [{ reason: "shares src/model.ts", task: TaskId.make("t2") }],
+          parent: () => null,
+        })
+      : candidate,
+  );
+  expect(findingsOf(parentless)).toEqual([
+    {
+      message:
+        "t3 is ordered after t2, but no one line of parents holds t2 and what t3 depends on, so the ordering gives it no parent.",
+      rule: "bad-ordering",
+    },
+  ]);
 });

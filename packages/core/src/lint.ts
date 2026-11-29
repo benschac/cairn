@@ -618,10 +618,11 @@ const stackFindings = (
       parentCycle(task),
     );
 
+  const expectedOf = (task: ManifestTask) =>
+    placedOn(task, tasks, (other) => HashSet.has(lookup(needs, task.id), other));
+
   const parentMismatch = (task: ManifestTask): ReadonlyArray<Finding> => {
-    const expected = Option.getOrNull(
-      placedOn(task, tasks, (other) => HashSet.has(lookup(needs, task.id), other)),
-    );
+    const expected = Option.getOrNull(expectedOf(task));
     return expected === task.parent
       ? []
       : [
@@ -630,6 +631,37 @@ const stackFindings = (
             `${task.id} sits on ${placeOf(task.parent)}, but its dependencies put it on ${placeOf(expected)}.`,
           ),
         ];
+  };
+
+  // What a task's orderings do to its place: none can leave it without a parent, and none can
+  // put it above a gated task it does not need, which it would then wait on.
+  const misplacedBy = (task: ManifestTask): ReadonlyArray<string> => {
+    const named = Array.join(
+      Array.map(task.orderedAfter, ({ task: after }) => after),
+      ", ",
+    );
+    // An ordering of a gated task, or one that names no other task in the manifest, has its own finding.
+    return Array.isReadonlyArrayEmpty(task.orderedAfter) ||
+      task.humanGate.required ||
+      Array.some(
+        task.orderedAfter,
+        ({ task: after }) => after === task.id || !HashSet.has(known, after),
+      )
+      ? []
+      : Option.match(expectedOf(task), {
+          onNone: () => [
+            `${task.id} is ordered after ${named}, but no one line of parents holds ${named} and what ${task.id} depends on, so the ordering gives it no parent.`,
+          ],
+          onSome: (parent) =>
+            Array.filterMap(lineOf(parents, parent), (below) =>
+              Option.exists(Record.get(byId, below), ({ humanGate }) => humanGate.required) &&
+              !HashSet.has(lookup(needs, task.id), below)
+                ? Result.succeed(
+                    `${task.id} is ordered after ${named}, which puts it above ${below}, a gated task it does not need.`,
+                  )
+                : Result.failVoid,
+            ),
+        });
   };
 
   // A conflict ordering stacks a task without making it need anything, so it may name only a
@@ -655,7 +687,7 @@ const stackFindings = (
                 ", ",
               )}.`,
             ]
-          : [],
+          : misplacedBy(task),
       ),
       (message) => taskFinding("bad-ordering", message),
     );

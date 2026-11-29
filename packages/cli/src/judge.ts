@@ -20,6 +20,7 @@ import {
   Context,
   DateTime,
   Duration,
+  ByteSize,
   Effect,
   Exit,
   FileSystem,
@@ -524,10 +525,16 @@ export class Judge extends Context.Service<
     );
 }
 
+/** The files `declarationsOf` reads: JavaScript and TypeScript. */
+const SOURCE = /\.[cm]?[jt]sx?$/u;
+/** The largest hotspot file read for its declarations. */
+const LARGEST = ByteSize.mebibytes(1);
+
 /**
- * The source of a hotspot file in the main checkout: none for a file not written yet. A path that
- * leaves the checkout, through `..`, an absolute path or a symlink, or names anything but a
- * regular file, is not read and fails, so no hotspot input is built for it.
+ * The source of a hotspot file in the main checkout: none for a file not written yet, and for one
+ * that is not JavaScript or TypeScript, which is not opened. A path that leaves the checkout,
+ * through `..`, an absolute path or a symlink, or names anything but a regular file, and a source
+ * file larger than `LARGEST`, is not read and fails, so no hotspot input is built for it.
  */
 const sourceOf = Effect.fn("sourceOf")(function* (root: string, file: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -555,6 +562,12 @@ const sourceOf = Effect.fn("sourceOf")(function* (root: string, file: string) {
         const info = yield* fs.stat(real).pipe(Effect.mapError(() => `${file} could not be read`));
         if (info.type !== "File") {
           return yield* Effect.fail(`${file} is not a regular file`);
+        }
+        if (!SOURCE.test(real)) {
+          return Option.none<string>();
+        }
+        if (ByteSize.isGreaterThan(info.size, LARGEST)) {
+          return yield* Effect.fail(`${file} is larger than ${ByteSize.format(LARGEST)}`);
         }
         return yield* fs.readFileString(real).pipe(
           Effect.asSome,
