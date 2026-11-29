@@ -8,7 +8,8 @@
     { "$ref": "#/$defs/ConflictEncoded" },
     { "$ref": "#/$defs/StaleRevisionEncoded" },
     { "$ref": "#/$defs/StaleCommentEncoded" },
-    { "$ref": "#/$defs/LimitReachedEncoded" }
+    { "$ref": "#/$defs/LimitReachedEncoded" },
+    { "$ref": "#/$defs/StaleAuthorizationEncoded" }
   ],
   "$defs": {
     "NotFoundEncoded": {
@@ -213,6 +214,15 @@
         "used": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 }
       },
       "required": ["code", "message", "allowed", "dimension", "plan", "upgradeUrl", "used"],
+      "additionalProperties": true
+    },
+    "StaleAuthorizationEncoded": {
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "enum": ["stale-authorization"] },
+        "message": { "type": "string" }
+      },
+      "required": ["code", "message"],
       "additionalProperties": true
     }
   }

@@ -1,4 +1,4 @@
-import { PrdSectionId } from "@prddd/contract";
+import { ClientFrameJson, PrdSectionId } from "@prddd/contract";
 import { Access, Principal, RoomMessage, atLeast } from "@prddd/contract/hosted";
 import {
   Array,
@@ -13,6 +13,8 @@ import {
   Struct,
 } from "effect";
 
+import { Base64Url } from "effect/encoding";
+
 import { Epoch } from "./rpc.ts";
 
 // The room's live sockets (spec.hosted-launch.room, "Live updates"), accepted with the hibernation
@@ -25,8 +27,8 @@ const MAX_NAME_LENGTH = 120;
 const MAX_SECTION_LENGTH = 256;
 
 /**
- * A section a socket may say it reads. Its bound and the name's keep an attachment well under the
- * 2,048 bytes a hibernatable socket may hold.
+ * A section a socket may say it reads. Its bound and the name's keep an attachment far under the
+ * 16,384 bytes a hibernatable socket may hold, whatever a person calls themselves.
  */
 const Section = PrdSectionId.check(Schema.isMaxLength(MAX_SECTION_LENGTH));
 
@@ -55,9 +57,13 @@ export type SocketAttachment = typeof SocketAttachment.Type;
 /** The attachment as the text a socket keeps. */
 export const SocketAttachmentJson = Schema.fromJsonString(SocketAttachment);
 
-/** `name` cut to what an attachment keeps, at a code point, so no surrogate is split. */
+/**
+ * `name` as a socket keeps it: cut to `MAX_NAME_LENGTH` code units at a code point, so no
+ * surrogate is split. Only the units that can be kept are scanned: a pair cut by the first slice
+ * ends past the limit and is left out with the rest.
+ */
 export const socketNameOf = (name: string): string => {
-  const points = Array.fromIterable(name);
+  const points = Array.fromIterable(String.slice(0, MAX_NAME_LENGTH + 1)(name));
   // Where each code point ends, in code units.
   const ends = Array.drop(
     Array.scan(points, 0, (total, point) => total + String.length(point)),
@@ -71,13 +77,25 @@ export const socketNameOf = (name: string): string => {
  * The Worker's request for a socket: the attachment, and the document's `access_epoch` it decided
  * under, which the room refuses like a write's when it is below `min_epoch`.
  */
-export const SocketRequestJson = Schema.fromJsonString(
+const SocketRequestJson = Schema.fromJsonString(
   Schema.Struct({ attachment: SocketAttachment, epoch: Epoch }),
 );
+export type SocketRequest = typeof SocketRequestJson.Type;
+
+/** `SOCKET_HEADER`'s value: the request's JSON in base64url, since a header holds only ASCII. */
+export const socketHeaderOf = (request: SocketRequest) =>
+  Effect.map(Schema.encodeEffect(SocketRequestJson)(request), (json) => Base64Url.encode(json));
+
+/** The request a `SOCKET_HEADER` value holds. */
+export const socketRequestOf = (header: string) =>
+  Effect.flatMap(
+    Effect.fromResult(Base64Url.decodeString(header)),
+    Schema.decodeEffect(SocketRequestJson),
+  );
 
 /**
  * The header of the Worker's request to the room that asks for a socket, holding a
- * `SocketRequestJson`. Only the Worker reaches a room's `fetch`, and it builds that request itself.
+ * `socketHeaderOf`. Only the Worker reaches a room's `fetch`, and it builds that request itself.
  */
 export const SOCKET_HEADER = "x-prddd-socket";
 
@@ -90,10 +108,12 @@ const INTERNAL_ERROR = 1011;
 const encodeAttachment = Schema.encodeEffect(SocketAttachmentJson);
 const decodeAttachment = Schema.decodeUnknownOption(SocketAttachmentJson);
 const encodeMessage = Schema.encodeEffect(Schema.fromJsonString(RoomMessage));
-/** A client's frame: the section its window reads. One past the bound is not decoded. */
-const decodeFrame = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ reading: Section })),
-);
+/** A client's frame: the section its window reads, none past the bound a socket keeps. */
+const readingOf = (frame: unknown) =>
+  Option.filter(
+    Option.map(Schema.decodeUnknownOption(ClientFrameJson)(frame), ({ reading }) => reading),
+    Schema.is(Section),
+  );
 
 /** The kinds a public-only reader never gets: an event's `actor` and `detail` and an approver are not public. */
 const PRIVATE_KINDS: ReadonlyArray<RoomMessage["type"]> = ["approval", "event", "reading"];
@@ -217,7 +237,7 @@ export class Sockets extends Context.Service<
         received: Effect.fn("Sockets.received")(function* (socket, frame) {
           const reading = Option.flatMap(
             Option.liftPredicate(frame, Predicate.isString),
-            decodeFrame,
+            readingOf,
           );
           const attachment = Option.filter(
             decodeAttachment(socket.deserializeAttachment()),
@@ -225,7 +245,7 @@ export class Sockets extends Context.Service<
           );
           yield* Option.match(Option.all({ attachment, reading }), {
             onNone: () => Effect.void,
-            onSome: ({ attachment: kept, reading: { reading: section } }) =>
+            onSome: ({ attachment: kept, reading: section }) =>
               Effect.gen(function* () {
                 const encoded = yield* encodeAttachment(Struct.assign(kept, { section })).pipe(
                   Effect.orDie,

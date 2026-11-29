@@ -1,4 +1,4 @@
-import { RoomSnapshot } from "@prddd/contract/hosted";
+import { RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-do";
 import { Context, Effect, Layer, ManagedRuntime, Option, Schema, String } from "effect";
 import type { Scope } from "effect";
@@ -11,8 +11,8 @@ import { Blobs } from "../blobs.ts";
 import { RoomEvents } from "./events.ts";
 import { migration as roomState } from "./migrations/0001_room_state.ts";
 import { migration as roomWrites } from "./migrations/0002_room_writes.ts";
-import { RoomRpcs, StaleAuthorization } from "./rpc.ts";
-import { SOCKET_HEADER, SocketRequestJson, Sockets } from "./sockets.ts";
+import { RoomRpcs } from "./rpc.ts";
+import { SOCKET_HEADER, Sockets, socketRequestOf } from "./sockets.ts";
 import { RoomState } from "./store.ts";
 import { RoomWrites } from "./writes.ts";
 
@@ -124,9 +124,7 @@ const fetched = (request: Request) =>
       onSome: (json) =>
         Effect.gen(function* () {
           // Only the Worker builds this header, so a request that does not decode is a defect.
-          const { attachment, epoch } = yield* Schema.decodeEffect(SocketRequestJson)(json).pipe(
-            Effect.orDie,
-          );
+          const { attachment, epoch } = yield* socketRequestOf(json).pipe(Effect.orDie);
           const sockets = yield* Sockets;
           const writes = yield* RoomWrites;
           return yield* writes.guarded(epoch, sockets.accept(attachment)).pipe(
