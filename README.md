@@ -51,8 +51,8 @@ license: for two years it withholds one use, competing with Cairn.
   Contact the maintainer, [benschac on GitHub](https://github.com/benschac).
 - **Earlier versions.** The versions published from 2026-11-25 until this
   license took effect on 2026-11-29 were offered under `AGPL-3.0-only`. Copies
-  of those versions stay available under it; later versions are under the FSL
-  only.
+  of those versions stay available under it; later versions are not offered under
+  the AGPL.
 
 Third-party code in this repository keeps its own license; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
