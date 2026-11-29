@@ -130,6 +130,33 @@ it("a block nested in fences of the same length reports its second bare fence as
   expect(lintAs("spec.md", `${SPEC}${tilde}`)).toEqual([]);
 });
 
+it("a line that starts with a code span of three backticks or more opens no fence", () => {
+  const spans = ["```abc``` is a code span.", "```` ```md ```` blocks nest in a longer fence."];
+  expect(
+    Array.map(spans, (span) => {
+      const spec = `${SPEC}\n${span}\n\n## After\n`;
+      return [lintAs("spec.md", spec), assignSectionIds(spec, "spec").added];
+    }),
+  ).toEqual(Array.map(spans, () => [[], ["spec.after"]]));
+});
+
+const Marker = Schema.Literals(["-", "*", "+", "1.", "12)", "- 1."]);
+const Delimiter = Schema.Literals(["```", "~~~", "````"]);
+
+it.prop(
+  "a fence on the line of a list item's marker closes at its closer, and without one is an error at the marker's line",
+  { delimiter: Delimiter, language: Schema.Literals(["", "js"]), marker: Marker },
+  ({ delimiter, language, marker }) => {
+    const indent = String.repeat(String.length(marker) + 1)(" ");
+    const opened = `${SPEC}\n${marker} ${delimiter}${language}\n${indent}const a = 1;\n`;
+    const line = Array.length(String.split(SPEC, "\n")) + 1;
+    expect(lintAs("spec.md", `${opened}${indent}${delimiter}\n\n## After\n`)).toEqual([]);
+    expect(Array.map(lintAs("spec.md", `${opened}\n## After\n`), placeOf)).toEqual([
+      ["spec.md", Option.some(line), "error"],
+    ]);
+  },
+);
+
 it("this repository's plan has no unclosed-fence finding, and an opener at the end of either file is one", () => {
   const prd = repo(".cairn/prd.md");
   const spec = repo(".cairn/spec.md");
