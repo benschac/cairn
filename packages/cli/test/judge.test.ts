@@ -9,7 +9,6 @@ import {
 } from "@prddd/contract";
 import type { JudgmentTarget } from "@prddd/contract";
 import {
-  FileJudgingInput,
   PrdSectionJudgingInput,
   SectionJudgingInput,
   StackJudgingInput,
@@ -159,11 +158,8 @@ const seenOf = Calls.use((calls) => calls.seen);
 const seenCount = Effect.map(seenOf, Array.length);
 const mostOf = Calls.use((calls) => calls.most);
 
-/** Generated inputs, with each section and task ID and each file path once, as `prd plan` gives them. */
+/** Generated inputs, with each section and task ID once, as `prd plan` gives them. */
 const Inputs = Schema.Struct({
-  files: Schema.Array(Schema.Struct({ input: FileJudgingInput, path: Schema.String })).check(
-    Schema.isMaxLength(2),
-  ),
   prdSections: Schema.Array(
     Schema.Struct({ id: PrdSectionId, input: PrdSectionJudgingInput }),
   ).check(Schema.isMaxLength(3)),
@@ -178,7 +174,6 @@ const Inputs = Schema.Struct({
 
 const unique = (inputs: typeof Inputs.Type): JudgingInputs =>
   Struct.evolve(inputs, {
-    files: (files) => Array.dedupeWith(files, (a, b) => a.path === b.path),
     prdSections: (prdSections) => Array.dedupeWith(prdSections, (a, b) => a.id === b.id),
     sections: (sections) => Array.dedupeWith(sections, (a, b) => a.id === b.id),
     tasks: (tasks) => Array.dedupeWith(tasks, (a, b) => a.id === b.id),
@@ -220,7 +215,6 @@ const prdSection = (id: string, body: string) => ({
 });
 
 const fixed: JudgingInputs = {
-  files: [],
   prdSections: [],
   sections: [section("spec.a", "First"), section("spec.b", "Second")],
   stack,
@@ -254,7 +248,6 @@ it.effect.prop(
           ]),
           Array.map(inputs.prdSections, () => ["built"]),
           [["oneFeature"]],
-          Array.map(inputs.files, () => ["separable"]),
         ]),
       );
       expect(Schema.is(Judgments)(result)).toBe(true);
@@ -269,8 +262,7 @@ it.effect.prop(
         4 * Array.length(inputs.sections) +
           7 * Array.length(inputs.tasks) +
           Array.length(inputs.prdSections) +
-          1 +
-          Array.length(inputs.files),
+          1,
       );
       expect(
         Array.map(result.judgments, (judgment) => Struct.pick(judgment, ["message", "verdict"])),
@@ -661,8 +653,7 @@ it.effect.prop(
         Array.length(inputs.sections) +
           Array.length(inputs.tasks) +
           Array.length(inputs.prdSections) +
-          1 +
-          Array.length(inputs.files),
+          1,
       );
     }),
   { arbitrary: { runs: 20 } },
@@ -690,7 +681,6 @@ it.effect("no more than four requests are in flight at once", () =>
   Effect.gen(function* () {
     const judge = yield* Judge;
     const inputs: JudgingInputs = {
-      files: [],
       prdSections: [],
       sections: Array.map(Array.range(1, 10), (n) => section(`spec.s${n}`, `Body ${n}`)),
       stack,
@@ -721,7 +711,7 @@ const rateLimited = (retryAfter?: Duration.Duration) =>
 const after = (seconds: number) =>
   Effect.andThen(TestClock.adjust(Duration.seconds(seconds)), seenCount);
 
-const stackOnly: JudgingInputs = { files: [], prdSections: [], sections: [], stack, tasks: [] };
+const stackOnly: JudgingInputs = { prdSections: [], sections: [], stack, tasks: [] };
 
 it.effect("a rate limit is retried three times, each after the delay the provider gives", () =>
   Effect.gen(function* () {
@@ -769,7 +759,7 @@ it.effect("any other AiError fails at once with a JudgeError that names the targ
     const judge = yield* Judge;
     const error = yield* Effect.flip(
       judge.judge(
-        { files: [], prdSections: [], sections: [section("spec.a", "First")], stack, tasks: [] },
+        { prdSections: [], sections: [section("spec.a", "First")], stack, tasks: [] },
         none,
       ),
     );

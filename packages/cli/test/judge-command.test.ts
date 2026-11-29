@@ -411,77 +411,48 @@ const sharingManifest = (count: number, file = "src/store.ts") =>
     version: 1,
   });
 
-it.effect("judges a file enough open tasks share, and keeps its judgment on the next run", () =>
+it.effect("strict judging drops legacy hotspot flags and fresh judging sends no file request", () =>
   Effect.gen(function* () {
     const calls = yield* Ref.make(0);
     const files = {
       "manifest.json": sharingManifest(defaults.conflicts.hotspot),
       "prd.md": PRD,
       "spec.md": SPEC,
+      "judgments.json": encodeJson({
+        version: 1,
+        model: defaults.judge.model,
+        judgments: [
+          {
+            question: "separable",
+            target: { kind: "file", path: "src/store.ts" },
+            answer: { probability: 1 },
+            at: "2026-01-01T00:00:00.000Z",
+            inputHash: String.repeat(64)("0"),
+            verdict: "flag",
+            message: "split the file",
+            action: "none",
+            round: 1,
+          },
+        ],
+      }),
     };
     const { after } = yield* inCheckout(
       files,
       Effect.gen(function* () {
-        yield* judgePlan(both);
-        const first = yield* Ref.get(calls);
-        yield* judgePlan(both);
-        const again = yield* Ref.get(calls);
-        expect(again).toBe(first);
-      }).pipe(Effect.provide(judging(calls, 0.9))),
+        const reused = yield* judgePlan({ fresh: false, strict: true });
+        expect(Array.some(reused.judgments, ({ target }) => target.kind === "file")).toBe(false);
+        yield* Ref.set(calls, 0);
+        yield* judgePlan({ fresh: true, strict: true });
+        // Two spec sections, one implemented PRD section, each task, and the stack.
+        const sent = yield* Ref.get(calls);
+        expect(sent).toBe(4 + defaults.conflicts.hotspot);
+      }).pipe(Effect.provide(judging(calls, 1))),
     );
-    const written = decodeJudgments(textOf(after, "judgments.json"));
-    expect(Array.filter(written.judgments, ({ target }) => target.kind === "file")).toMatchObject([
-      { question: "separable", target: { kind: "file", path: "src/store.ts" } },
-    ]);
-  }),
-);
-
-it.effect(
-  "judges a large shared file that is not source, but not a source file too large to read",
-  () =>
-    Effect.gen(function* () {
-      const calls = yield* Ref.make(0);
-      const large = String.repeat(1024 * 1024 + 1)("x");
-      const judgedFiles = (file: string) =>
-        Effect.map(
-          inCheckout(
-            {
-              "large.ts": large,
-              "large.bin": large,
-              "manifest.json": sharingManifest(defaults.conflicts.hotspot, file),
-              "prd.md": PRD,
-              "spec.md": SPEC,
-            },
-            judgePlan(both).pipe(Effect.provide(judging(calls, 0.9))),
-          ),
-          ({ after }) =>
-            Array.map(
-              Array.filter(
-                decodeJudgments(textOf(after, "judgments.json")).judgments,
-                ({ target }) => target.kind === "file",
-              ),
-              ({ target }) => target,
-            ),
-        );
-      const notSource = yield* judgedFiles(".cairn/large.bin");
-      const tooLarge = yield* judgedFiles(".cairn/large.ts");
-      expect(notSource).toEqual([{ kind: "file", path: ".cairn/large.bin" }]);
-      expect(tooLarge).toEqual([]);
-    }),
-);
-
-it.effect("does not read or judge a shared file outside the checkout", () =>
-  Effect.gen(function* () {
-    const calls = yield* Ref.make(0);
-    const { after } = yield* inCheckout(
-      {
-        "manifest.json": sharingManifest(defaults.conflicts.hotspot, "../outside.ts"),
-        "prd.md": PRD,
-        "spec.md": SPEC,
-      },
-      judgePlan(both).pipe(Effect.provide(judging(calls, 0.9))),
-    );
-    const written = decodeJudgments(textOf(after, "judgments.json"));
-    expect(Array.filter(written.judgments, ({ target }) => target.kind === "file")).toEqual([]);
+    expect(
+      Array.some(
+        decodeJudgments(textOf(after, "judgments.json")).judgments,
+        ({ target }) => target.kind === "file",
+      ),
+    ).toBe(false);
   }),
 );

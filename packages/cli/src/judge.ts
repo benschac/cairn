@@ -1,19 +1,15 @@
 import { createHash } from "node:crypto";
 
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
-import type { Config, Judgment, Judgments, ManifestTask, SpecIndex } from "@prddd/contract";
+import type { Config, Judgment, Judgments } from "@prddd/contract";
 import {
   TaskJudgingInput,
-  fileQuestions,
-  separableInputOf,
   prdSectionQuestions,
   sectionQuestions,
   stackQuestions,
   taskQuestionsFor,
 } from "@prddd/core/judging/questions";
 import { verdictOf } from "@prddd/core/judging/verdicts";
-import { sectionsOf } from "@prddd/core/sections";
-import type { Hotspot } from "@prddd/core/conflicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
 import type { Answer } from "@prddd/core/judging/verdicts";
 import {
@@ -21,32 +17,24 @@ import {
   Context,
   DateTime,
   Duration,
-  ByteSize,
   Effect,
   Exit,
-  FileSystem,
   Function,
-  HashMap,
   Layer,
   Option,
   Order,
-  Path,
   Predicate,
   Record,
   Ref,
   Result,
   Schedule,
   Schema,
-  String,
   Tuple,
 } from "effect";
 import { AiError, Decision, DecisionModel } from "effect/ai";
 
-import { declarationsOf } from "./declarations.ts";
-import { MainCheckout } from "./main-checkout.ts";
 import { judgingAvailable, liveDecisionModel } from "./models.ts";
 import { RunLog } from "./run-log.ts";
-import { loadSpecIndex } from "./workspace.ts";
 
 /**
  * Judging failed. With a `target`, the decision model failed on that target's request; without
@@ -281,15 +269,6 @@ const requestsOf = (
           asks,
         ),
       ],
-      Array.map(inputs.files, ({ input, path }) =>
-        requestOf(
-          { kind: "file", path },
-          fileQuestions,
-          input,
-          encoded(fileQuestions.input, input),
-          asks,
-        ),
-      ),
     ]),
   );
 };
@@ -526,116 +505,3 @@ export class Judge extends Context.Service<
       ),
     );
 }
-
-/** The files `declarationsOf` reads: JavaScript and TypeScript, JSX included. */
-const SOURCE = /\.[cm]?[jt]sx?$/u;
-/** The largest hotspot file read for its declarations. */
-const LARGEST = ByteSize.mebibytes(1);
-
-/**
- * The source of a hotspot file in the main checkout: none for a file not written yet, and for one
- * that is not JavaScript or TypeScript, which is not opened. A path that leaves the checkout,
- * through `..`, an absolute path or a symlink, or names anything but a regular file, and a source
- * file larger than `LARGEST`, is not read and fails, so no hotspot input is built for it.
- */
-const sourceOf = Effect.fn("sourceOf")(function* (root: string, file: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const inside = (base: string, target: string) => {
-    const relative = path.relative(base, target);
-    return relative !== "" && !String.startsWith("..")(relative) && !path.isAbsolute(relative);
-  };
-  if (path.isAbsolute(file) || !inside(root, path.join(root, file))) {
-    return yield* Effect.fail(`${file} is outside the checkout`);
-  }
-  const found = yield* fs.realPath(path.join(root, file)).pipe(
-    Effect.asSome,
-    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-    Effect.mapError(() => `${file} could not be resolved`),
-  );
-  return yield* Option.match(found, {
-    onNone: () => Effect.succeedNone,
-    onSome: (real) =>
-      Effect.gen(function* () {
-        const realRoot = yield* fs.realPath(root).pipe(Effect.mapError(() => "no checkout"));
-        if (!inside(realRoot, real)) {
-          return yield* Effect.fail(`${file} leads outside the checkout`);
-        }
-        const info = yield* fs.stat(real).pipe(Effect.mapError(() => `${file} could not be read`));
-        if (info.type !== "File") {
-          return yield* Effect.fail(`${file} is not a regular file`);
-        }
-        if (!SOURCE.test(real)) {
-          return Option.none<string>();
-        }
-        if (ByteSize.isGreaterThan(info.size, LARGEST)) {
-          return yield* Effect.fail(`${file} is larger than ${ByteSize.format(LARGEST)}`);
-        }
-        return yield* fs.readFileString(real).pipe(
-          Effect.asSome,
-          Effect.mapError(() => `${file} could not be read`),
-        );
-      }),
-  });
-});
-
-/**
- * The `separable` input of each hotspot (`spec.planning.conflict-ordering`): its path, the
- * top-level declarations of the file in the main checkout, and for each of its tasks the title and,
- * for each spec section, the summary from `spec.json` and the declarations the section's body in
- * `spec` names. A file the plan creates is not there yet and has no declarations; a hotspot whose
- * file cannot be read safely is left out. `prd plan` and `prd judge` both build the file
- * inputs here, so a judgment one records is one the other finds current.
- */
-export const fileInputsOf = Effect.fn("fileInputsOf")(function* (
-  hotspots: ReadonlyArray<Hotspot>,
-  tasks: ReadonlyArray<Pick<ManifestTask, "id" | "specSections" | "title">>,
-  spec: string,
-) {
-  const root = yield* (yield* MainCheckout).root;
-  const index = yield* loadSpecIndex.pipe(Effect.orElseSucceed(() => Option.none<SpecIndex>()));
-  const summaries: HashMap.HashMap<string, string> = HashMap.fromIterable(
-    Array.flatMap(Option.toArray(index), ({ sections }) =>
-      Array.map(sections, ({ id, summary }) => [id, summary] as const),
-    ),
-  );
-  const bodies: HashMap.HashMap<string, string> = HashMap.fromIterable(
-    Array.getSomes(
-      Array.map(sectionsOf(spec), ({ body, id }) =>
-        Option.map(Option.fromUndefinedOr(id), (found) => [found, body] as const),
-      ),
-    ),
-  );
-  const byId = HashMap.fromIterable(Array.map(tasks, (task) => [task.id, task] as const));
-  const sectionOf = (id: string) => ({
-    body: Option.getOrElse(HashMap.get(bodies, id), () => ""),
-    summary: Option.getOrElse(HashMap.get(summaries, id), () => ""),
-  });
-  const inputs = yield* Effect.forEach(hotspots, (hotspot) =>
-    sourceOf(root, hotspot.path).pipe(
-      Effect.map((source): Option.Option<JudgingInputs["files"][number]> =>
-        Option.some({
-          input: separableInputOf(
-            hotspot.path,
-            Option.match(source, {
-              onNone: () => [],
-              onSome: (text) => declarationsOf(hotspot.path, text),
-            }),
-            Array.map(
-              Array.getSomes(Array.map(hotspot.tasks, (id) => HashMap.get(byId, id))),
-              ({ specSections, title }) => ({
-                sections: Array.map(specSections, sectionOf),
-                title,
-              }),
-            ),
-          ),
-          path: hotspot.path,
-        }),
-      ),
-      Effect.catch((reason) =>
-        Effect.logWarning(`Not judging ${hotspot.path}: ${reason}`).pipe(Effect.as(Option.none())),
-      ),
-    ),
-  );
-  return Array.getSomes(inputs);
-});
