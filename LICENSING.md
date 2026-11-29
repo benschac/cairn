@@ -276,17 +276,17 @@ Do these in order, after the CLA is approved.
    with two files: `prddd-cla.md` (the exact text of `CLA.md`) and
    `metadata` (the contents of `.github/cla/metadata.json`).
 3. **Install the app.** Install <https://github.com/apps/cla-assistant> on
-   `benschac/cairn` only (Only select repositories). Then at
-   <https://cla-assistant.io>, sign in, link `benschac/cairn` to the Gist,
+   `benschac/prddd` only (Only select repositories). Then at
+   <https://cla-assistant.io>, sign in, link `benschac/prddd` to the Gist,
    leave the allowlist empty, and leave "minimum changes" unset.
 4. **Test it** with the scenarios below, using a second GitHub account and a
    fork.
 5. **Turn on the ruleset.** Apply it, then switch it on:
 
    ```sh
-   gh api -X POST repos/benschac/cairn/rulesets --input .github/cla/ruleset-main.json
-   gh api repos/benschac/cairn/rulesets --jq '.[] | select(.name == "main: CLA signed") | .id'
-   gh api -X PUT repos/benschac/cairn/rulesets/<id> -f enforcement=active
+   gh api -X POST repos/benschac/prddd/rulesets --input .github/cla/ruleset-main.json
+   gh api repos/benschac/prddd/rulesets --jq '.[] | select(.name == "main: CLA signed") | .id'
+   gh api -X PUT repos/benschac/prddd/rulesets/<id> -f enforcement=active
    ```
 
 6. **Update the docs.** Remove the "not yet in effect" note from

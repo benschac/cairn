@@ -535,7 +535,7 @@ marked as one reviewer's.
 
 ## Pull requests
 
-All on `benschac/cairn`, stacked in this order. #217 (timing each planner call) merged earlier.
+All on `benschac/prddd`, stacked in this order. #217 (timing each planner call) merged earlier.
 
 | PR   | Change                                                     |
 | ---- | ---------------------------------------------------------- |

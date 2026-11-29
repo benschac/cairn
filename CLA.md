@@ -35,7 +35,7 @@ securities or otherwise directing its management.
 
 ## 2. Definitions
 
-- **"Project"** means prddd, at <https://github.com/benschac/cairn>,
+- **"Project"** means prddd, at <https://github.com/benschac/prddd>,
   including the product at <https://prddd.com> under this or any other name, and any software, documentation or service the Maintainer
   or the Maintainer's successors and assigns build from it.
 - **"Contribution"** means any original work of authorship, including any
