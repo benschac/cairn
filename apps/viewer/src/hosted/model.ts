@@ -6,6 +6,7 @@ import { DocumentsModel } from "./directory.ts";
 import { DocLinks } from "./docLinks.ts";
 import { PlanSource } from "./plan.ts";
 import { HostedRoute } from "./route.ts";
+import { SettingsModel } from "./settings.ts";
 
 /** A way in that goes through a provider's own page. */
 export const Provider = Schema.Literals(["github", "google"]);
@@ -91,5 +92,7 @@ export const HostedModel = Schema.Struct({
   maybeRoute: Schema.Option(HostedRoute),
   /** The plan's source revision and approvals for the PRD the reader shows (`planSource.ts`). */
   planSource: PlanSource,
+  /** The Members and Agents pages and the invitation page (`settings.ts`). */
+  settings: SettingsModel,
 });
 export type HostedModel = typeof HostedModel.Type;

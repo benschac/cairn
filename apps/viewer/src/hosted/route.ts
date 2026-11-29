@@ -14,10 +14,13 @@ const ofDocument = Struct.assign(inWorkspace, { document: Schema.String });
  * reader's steps are the rest of its path, which `linkRoute` reads once the reader is built.
  */
 export const HostedRoute = Route.union({
+  Agents: Route.make("/settings/w/:workspace/agents", { params: inWorkspace }),
   Edit: Route.make("/w/:workspace/d/:document/edit", { params: ofDocument }),
   Explore: Route.make("/explore"),
   History: Route.make("/w/:workspace/d/:document/history", { params: ofDocument }),
   Home: Route.make("/"),
+  Invite: Route.make("/invite/:token", { params: { token: Schema.String } }),
+  Members: Route.make("/settings/w/:workspace/members", { params: inWorkspace }),
   Reader: Route.make("/w/:workspace/d/:document/*", { params: ofDocument }),
   Revision: Route.make("/w/:workspace/d/:document/history/:revision", {
     params: Struct.assign(ofDocument, { revision: Schema.String }),
@@ -44,15 +47,25 @@ export const pathOfRoute = (route: HostedRoute): string => HostedRoute.printPath
 /** The workspace a route is in; none for the screens that belong to no one workspace. */
 export const workspaceOf = (route: HostedRoute): Option.Option<string> =>
   HostedRoute.match(route, {
+    Agents: ({ params }) => Option.some(params.workspace),
     Edit: ({ params }) => Option.some(params.workspace),
     Explore: () => Option.none(),
     History: ({ params }) => Option.some(params.workspace),
     Home: () => Option.none(),
+    Invite: () => Option.none(),
+    Members: ({ params }) => Option.some(params.workspace),
     Reader: ({ params }) => Option.some(params.workspace),
     Revision: ({ params }) => Option.some(params.workspace),
     Shared: () => Option.none(),
     Workspace: ({ params }) => Option.some(params.workspace),
   });
+
+/** The workspace's settings screens, which `spec.hosted-launch.workspace-settings` puts at `/settings/w/<ws>/<page>`. */
+export const membersRoute = (workspace: string): HostedRoute =>
+  HostedRoute.Members({ params: { workspace } });
+
+export const agentsRoute = (workspace: string): HostedRoute =>
+  HostedRoute.Agents({ params: { workspace } });
 
 /** The route of a workspace's PRD list. */
 export const workspaceRoute = (workspace: string): HostedRoute =>

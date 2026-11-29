@@ -7,7 +7,10 @@ import type { Model } from "../../model.ts";
 import { Account, type HostedModel } from "../model.ts";
 import { HostedRoute } from "../route.ts";
 import { documentListView } from "./documentListView.ts";
+import { agentsScreenView } from "./agentsView.ts";
 import { documentScreenView } from "./documentView.ts";
+import { invitationScreenView, inviteSignInNoteView } from "./invitationView.ts";
+import { membersScreenView } from "./membersView.ts";
 import { signInView } from "./signInView.ts";
 import { topbarView } from "./topbarView.ts";
 
@@ -68,10 +71,13 @@ const routeView = (
   route: HostedRoute,
 ) =>
   HostedRoute.match(route, {
+    Agents: ({ params }) => agentsScreenView(h, me, params.workspace, hosted.settings.agents),
     Edit: () => placeholderView(h, "edit", "Editor", "The editor is not built yet."),
     Explore: () => exploreView(h),
     History: () => placeholderView(h, "history", "History", "The history is not built yet."),
     Home: () => placeholderView(h, "home", "Workspaces", "You have no workspace to open yet."),
+    Invite: () => invitationScreenView(h, hosted.settings.invitation),
+    Members: ({ params }) => membersScreenView(h, me, params.workspace, hosted.settings.members),
     Reader: () => documentScreenView(h, model, hosted),
     Revision: ({ params }) =>
       placeholderView(
@@ -104,7 +110,9 @@ const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
     SignedOut: (account) =>
       Option.exists(hosted.maybeRoute, HostedRoute.guards.Explore)
         ? [exploreView(h), h.a.attr("href", "/").attr("data-sign-in-link", "").children("Sign in")]
-        : signInView(h, account),
+        : Option.exists(hosted.maybeRoute, HostedRoute.guards.Invite)
+          ? [inviteSignInNoteView(h), signInView(h, account)]
+          : signInView(h, account),
   });
 
 /**

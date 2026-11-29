@@ -6,6 +6,7 @@ import { Account, type HostedModel } from "./hosted/model.ts";
 import { NO_DOC_LINKS } from "./hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
 import { HostedRoute, callbackErrorOf, routeOfUrl } from "./hosted/route.ts";
+import { NO_SETTINGS } from "./hosted/settings.ts";
 import { LoadMe } from "./hosted/update.ts";
 import { noticeOf } from "./links.ts";
 import { currentSource } from "./load.ts";
@@ -28,6 +29,7 @@ const hostedAt = (url?: Url): HostedModel => ({
     onSome: routeOfUrl,
   }),
   planSource: NO_PLAN_SOURCE,
+  settings: NO_SETTINGS,
 });
 
 /**

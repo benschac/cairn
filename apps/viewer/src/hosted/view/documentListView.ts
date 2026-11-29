@@ -11,7 +11,8 @@ import {
   type Loaded,
 } from "../directory.ts";
 import { canRename, documentsMessage, limitText, readerRoute } from "../documents.ts";
-import { pathOfRoute } from "../route.ts";
+import { agentsRoute, membersRoute, pathOfRoute } from "../route.ts";
+import { managesMembers } from "../settings.ts";
 import { emptyWorkspaceView } from "./emptyView.ts";
 
 const FILTER_FIELD_ID = "document-filter";
@@ -21,7 +22,7 @@ const RENAME_FIELD_ID = "document-rename";
 export const exportPathOf = (id: string): string => `/api/documents/${id}/export?kind=prd`;
 
 /** Where a workspace's plan and billing are settled, which "Upgrade" goes to. */
-const billingPathOf = (workspace: string): string => `/settings/w/${workspace}/billing`;
+export const billingPathOf = (workspace: string): string => `/settings/w/${workspace}/billing`;
 
 const dismissView = (h: Html.H<Message>) =>
   h.button
@@ -202,6 +203,15 @@ export const documentListView = (
     .attr("data-screen", "workspace")
     .children(
       h.h2.children(workspace.name),
+      h.nav
+        .attr("aria-label", "Workspace settings")
+        .attr("data-workspace-settings", "")
+        .children(
+          managesMembers(workspace)
+            ? h.a.attr("href", pathOfRoute(membersRoute(workspace.id))).children("Members")
+            : null,
+          h.a.attr("href", pathOfRoute(agentsRoute(workspace.id))).children("Agents"),
+        ),
       noticeView(h, workspace, documents.action, maybeLoaded),
       Directory.match(documents.directory, {
         Failed: ({ error }) =>

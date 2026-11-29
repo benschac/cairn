@@ -32,6 +32,7 @@ import {
 import { docLinksFollowed, docLinksUpdated } from "./docLinksUpdate.ts";
 import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
 import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
+import { settingsEntered, settingsUpdated } from "./settingsUpdate.ts";
 
 // COMMANDS
 
@@ -183,13 +184,18 @@ const opened = (
   );
   // The list or the PRD the route names is asked for here (`documents.ts`).
   const loading = entered(hosted.documents, account, route, isShown);
+  // So are the settings screens and the invitation page (`settingsUpdate.ts`).
+  const settling = settingsEntered(hosted.settings, account, route, isShown);
   return {
     commands: Array.appendAll(
       Array.appendAll(
-        Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
-        Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+        Array.appendAll(
+          Option.match(route, { onNone: () => [], onSome: (r) => writeOf(how, pathOfRoute(r)) }),
+          Array.map(Option.toArray(remembered), (id) => RememberWorkspace.make({ id })),
+        ),
+        loading.commands,
       ),
-      loading.commands,
+      settling.commands,
     ),
     model: withHosted(
       model,
@@ -198,6 +204,7 @@ const opened = (
         documents: () => loading.documents,
         maybeLast: (last) => Option.orElse(remembered, () => last),
         maybeRoute: () => route,
+        settings: () => settling.settings,
       }),
     ),
   };
@@ -318,6 +325,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
       ),
     DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
+    Settings: ({ message }) => settingsUpdated(model, hosted, message),
     ChangedWorkspaceName: ({ name }) =>
       inSwitcher(model, hosted, (me, switcher) =>
         Switcher.guards.Naming(switcher) && !switcher.isCreating

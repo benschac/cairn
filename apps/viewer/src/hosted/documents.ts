@@ -279,10 +279,13 @@ export const entered = (
     onNone: () => unchanged,
     onSome: (route) =>
       HostedRoute.match(route, {
+        Agents: () => unchanged,
         Edit: () => unchanged,
         Explore: () => unchanged,
         History: () => unchanged,
         Home: () => unchanged,
+        Invite: () => unchanged,
+        Members: () => unchanged,
         Reader: ({ params }) =>
           Option.match(documentIdOf(params.document), {
             // An address with no PRD in it is not found, whatever was open before.

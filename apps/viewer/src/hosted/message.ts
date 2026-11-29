@@ -7,6 +7,7 @@ import { DocumentsMessage } from "./directory.ts";
 import { DocLinksMessage } from "./docLinks.ts";
 import { Identity, Provider } from "./model.ts";
 import { PlanSourceMessage } from "./plan.ts";
+import { SettingsMessage } from "./settings.ts";
 
 /**
  * What happens on the hosted build's screens, named as facts. The viewer's `Message` holds one as
@@ -19,6 +20,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   DocLinks: { message: DocLinksMessage },
   /** What happens to the plan's source revision and approvals (`planSource.ts`). */
   PlanSource: { message: PlanSourceMessage },
+  /** What happens on the Members and Agents pages and the invitation page (`settings.ts`). */
+  Settings: { message: SettingsMessage },
   /** The sign-in screen's email field changed. */
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */

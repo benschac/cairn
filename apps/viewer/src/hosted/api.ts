@@ -18,6 +18,21 @@ import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/h
 
 import { Backlink, ResolvedLink } from "./docLinks.ts";
 import { Identity, Provider, type Way } from "./model.ts";
+import {
+  AgentsReply,
+  CreatedAgent,
+  InvitationOffer,
+  InvitationReply,
+  InviteBody,
+  MemberReply,
+  MembersReply,
+  NewAgentBody,
+  RoleBody,
+  type AgentAction,
+  type InviteRole,
+  type Rejection,
+  type RoleName,
+} from "./settings.ts";
 
 // The hosted build's calls to its Worker: `GET /api/me`, `GET /api/sign-in-ways` and `POST /api/workspaces` of
 // the hosted contract, and the two sign-in routes of Better Auth, which the Worker mounts under `/api/auth/`
@@ -340,3 +355,136 @@ export const fetchDocLinks = (id: string) =>
 /** `GET /api/documents/:id/backlinks`: the PRDs the caller can read that link to this one. */
 export const fetchBacklinks = (id: string) =>
   answeredAs(Schema.Array(Backlink))(HttpClientRequest.get(`/api/documents/${id}/backlinks`));
+
+// WORKSPACE SETTINGS (spec.hosted-launch.workspace-settings)
+//
+// The routes of `spec.hosted-launch.members-and-invitations` and
+// `spec.hosted-launch.agent-credentials-and-gate-approvals`. A refusal keeps its status, so the
+// screen can tell a guest's `404` ("Not available") from the rest, and its message, which the
+// screen shows in the API's own words.
+
+const rejectedWith = (message: string, status: number): Rejection => ({ message, status });
+
+/** What a refusing reply says, with its status. */
+const rejectionOf = (response: HttpClientResponse.HttpClientResponse) =>
+  Effect.flatMap(reasonOf(response), (reason) =>
+    Effect.fail(rejectedWith(reason, response.status)),
+  );
+
+/** The reply of a settings request: its JSON body decoded as `schema`, or the refusal. */
+const answeredOrRejected =
+  <S extends Schema.Constraint & { readonly DecodingServices: never }>(schema: S) =>
+  (request: HttpClientRequest.HttpClientRequest) =>
+    HttpClient.execute(request).pipe(
+      Effect.mapError((error) => rejectedWith(messageOf(error), NO_RESPONSE)),
+      Effect.flatMap((response) =>
+        isRefusal(response)
+          ? rejectionOf(response)
+          : response.json.pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+              Effect.mapError((error) => rejectedWith(messageOf(error), response.status)),
+            ),
+      ),
+    );
+
+/** A settings request whose reply has nothing to read: done, or the refusal. */
+const doneOrRejected = (request: HttpClientRequest.HttpClientRequest) =>
+  HttpClient.execute(request).pipe(
+    Effect.mapError((error) => rejectedWith(messageOf(error), NO_RESPONSE)),
+    Effect.flatMap((response) => (isRefusal(response) ? rejectionOf(response) : Effect.void)),
+  );
+
+/** A request with `body` encoded as `schema`, as JSON; a body the contract refuses is not sent. */
+const withBody = <S extends Schema.Constraint & { readonly EncodingServices: never }>(
+  request: HttpClientRequest.HttpClientRequest,
+  schema: S,
+  body: S["Type"],
+) =>
+  HttpClientRequest.schemaBodyJson(schema)(body)(request).pipe(
+    Effect.mapError((error) => rejectedWith(messageOf(error), NO_RESPONSE)),
+  );
+
+const memberPath = (workspace: string, userId: string) =>
+  `/api/workspaces/${workspace}/members/${encodeURIComponent(userId)}`;
+
+/** `GET /api/workspaces/:id/members`: the members with their roles, and for managers the invitations. */
+export const fetchMembers = (workspace: string) =>
+  answeredOrRejected(MembersReply)(HttpClientRequest.get(`/api/workspaces/${workspace}/members`));
+
+/** `POST /api/workspaces/:id/invitations`: an invitation by email, with a role of member or admin. */
+export const inviteMember = Effect.fn("inviteMember")(function* (
+  workspace: string,
+  email: string,
+  role: InviteRole,
+) {
+  const request = yield* withBody(
+    HttpClientRequest.post(`/api/workspaces/${workspace}/invitations`),
+    InviteBody,
+    { email, role },
+  );
+  return yield* answeredOrRejected(InvitationReply)(request);
+});
+
+/** `DELETE /api/workspaces/:id/invitations/:inv`: revokes a pending invitation. */
+export const revokeInvitation = (workspace: string, invitation: string) =>
+  doneOrRejected(
+    HttpClientRequest.delete(`/api/workspaces/${workspace}/invitations/${invitation}`),
+  );
+
+/** `PATCH /api/workspaces/:id/members/:user`: changes a member's role. */
+export const changeMemberRole = Effect.fn("changeMemberRole")(function* (
+  workspace: string,
+  userId: string,
+  role: RoleName,
+) {
+  const request = yield* withBody(
+    HttpClientRequest.patch(memberPath(workspace, userId)),
+    RoleBody,
+    { role },
+  );
+  return yield* answeredOrRejected(MemberReply)(request);
+});
+
+/** `DELETE /api/workspaces/:id/members/:user`: removes a member and everything they were given. */
+export const removeMember = (workspace: string, userId: string) =>
+  doneOrRejected(HttpClientRequest.delete(memberPath(workspace, userId)));
+
+/** `GET /api/workspaces/:id/agents`: the caller's agents, or every agent for an admin or owner. */
+export const fetchAgents = (workspace: string) =>
+  answeredOrRejected(AgentsReply)(HttpClientRequest.get(`/api/workspaces/${workspace}/agents`));
+
+/** `POST /api/workspaces/:id/agents`: an agent named `name` that may do `actions` on `documents`; its token comes back once. */
+export const createAgent = Effect.fn("createAgent")(function* (
+  workspace: string,
+  draft: {
+    readonly actions: ReadonlyArray<AgentAction>;
+    readonly documents: ReadonlyArray<string>;
+    readonly name: string;
+  },
+) {
+  // The contract's scope names its PRDs by ID and holds at least one of each; a draft that does not is refused here.
+  const body = yield* Schema.decodeUnknownEffect(NewAgentBody)({
+    name: draft.name,
+    scope: { actions: draft.actions, documents: draft.documents },
+  }).pipe(Effect.mapError((error) => rejectedWith(messageOf(error), NO_RESPONSE)));
+  const request = yield* withBody(
+    HttpClientRequest.post(`/api/workspaces/${workspace}/agents`),
+    NewAgentBody,
+    body,
+  );
+  return yield* answeredOrRejected(CreatedAgent)(request);
+});
+
+/** `DELETE /api/workspaces/:id/agents/:agent`: revokes an agent's credential. */
+export const revokeAgent = (workspace: string, agent: string) =>
+  doneOrRejected(HttpClientRequest.delete(`/api/workspaces/${workspace}/agents/${agent}`));
+
+/** `GET /api/invitations/:token`: what an invitation grants, before it is accepted. */
+export const fetchInvitation = (token: string) =>
+  answeredOrRejected(InvitationOffer)(
+    HttpClientRequest.get(`/api/invitations/${encodeURIComponent(token)}`),
+  );
+
+/** `POST /api/invitations/:token/accept`: joins the person who is signed in, if the invitation is theirs. */
+export const acceptInvitation = (token: string) =>
+  doneOrRejected(HttpClientRequest.post(`/api/invitations/${encodeURIComponent(token)}/accept`));
