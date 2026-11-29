@@ -1,7 +1,19 @@
 import { Config, Reasoning, defaultConfig } from "@cairn/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Layer, Option, Path, Result, Schema, String } from "effect";
+import {
+  Array,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Result,
+  Schedule,
+  Schema,
+  String,
+} from "effect";
 import {
   AiError,
   AnthropicStructuredOutput,
@@ -180,6 +192,41 @@ it.effect(
       const textArgv = yield* argvOf(dir, "claude");
       expect(Option.isNone(after(textArgv, "--json-schema"))).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+/**
+ * A `claude` that ignores `SIGTERM` and says when it has started. It ends by itself, so a test
+ * that fails leaves nothing running.
+ */
+const DEAF = Array.join(
+  [
+    "#!/bin/sh",
+    'if [ "$1" = "--version" ]; then echo "9.9.9 (stub)"; exit 0; fi',
+    'dir="$(cd "$(dirname "$0")" && pwd)"',
+    "trap '' TERM",
+    'echo started > "$dir/claude.started"',
+    "exec sleep 10",
+    "",
+  ],
+  "\n",
+);
+
+it.live("a CLI that ignores SIGTERM is killed when its call is interrupted", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "cairn-stub-" });
+    yield* fs.writeFileString(path.join(dir, "claude"), DEAF, { mode: 0o755 });
+    const call = yield* Effect.forkChild(
+      pick("pick a colour").pipe(Effect.provide(modelIn(dir, "claude"))),
+    );
+    yield* fs
+      .exists(path.join(dir, "claude.started"))
+      .pipe(Effect.repeat({ schedule: Schedule.spaced("20 millis"), until: (started) => started }));
+    // The stub would run for ten seconds: only a kill ends the call sooner.
+    const stopped = yield* Fiber.interrupt(call).pipe(Effect.timeoutOption("6 seconds"));
+    expect(Option.isSome(stopped)).toBe(true);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect(

@@ -2,6 +2,7 @@ import type { Reasoning } from "@cairn/contract";
 import {
   Array,
   Context,
+  Duration,
   Effect,
   FileSystem,
   Layer,
@@ -120,6 +121,12 @@ export interface CliModelOptions {
   /** Variables for the CLI's environment on top of this process's own; a test sets `PATH`. */
   readonly environment?: Readonly<Record<string, string>> | undefined;
 }
+
+/**
+ * How long a cancelled call waits for its CLI to exit on `SIGTERM` before it sends `SIGKILL`.
+ * Without it a CLI that ignores the signal keeps an interrupted `cairn plan` alive.
+ */
+const KILL_GRACE = Duration.seconds(2);
 
 /** What a finished CLI run left behind. */
 interface Finished {
@@ -499,6 +506,7 @@ export const layer = (options: CliModelOptions) =>
                 cwd: directory,
                 env: environment,
                 extendEnv: true,
+                forceKillAfter: KILL_GRACE,
                 stdin: Stream.encodeText(Stream.make(promptText(providerOptions.prompt))),
               }),
             );
