@@ -9,6 +9,11 @@ import {
   liveSubscription,
   roomEvents,
 } from "../../src/hosted/live.ts";
+import { NO_BILLING } from "../../src/hosted/billing.ts";
+import { NO_DOC_LINKS } from "../../src/hosted/docLinks.ts";
+import { NO_PLAN_SOURCE } from "../../src/hosted/plan.ts";
+import { NO_SETTINGS } from "../../src/hosted/settings.ts";
+import { NO_SHARING } from "../../src/hosted/sharing.ts";
 import { Opened, NO_DOCUMENTS } from "../../src/hosted/directory.ts";
 import { Editor } from "../../src/hosted/editorModel.ts";
 import { History } from "../../src/hosted/historyModel.ts";
@@ -162,6 +167,8 @@ const OTHER = "doc_dddddddddddd";
 /** The screens of the hosted build, each on its way to a document, with a socket open to it. */
 const gettingDocuments = (document: string): HostedModel => ({
   account: Account.Checking(),
+  billing: NO_BILLING,
+  docLinks: NO_DOC_LINKS,
   documents: UiStruct.evolve(NO_DOCUMENTS, { opened: () => Opened.Loading({ document }) }),
   editor: Editor.Loading({ document, kind: "prd" }),
   history: History.Loading({ document, maybeRevision: Option.none() }),
@@ -177,6 +184,9 @@ const gettingDocuments = (document: string): HostedModel => ({
   maybeCallbackError: Option.none(),
   maybeLast: Option.none(),
   maybeRoute: Option.none(),
+  planSource: NO_PLAN_SOURCE,
+  settings: NO_SETTINGS,
+  sharing: NO_SHARING,
 });
 
 const accessNone = LiveMessage.ReceivedRoomMessage({
