@@ -244,7 +244,13 @@ const referencesOf = (root: Node, initial: Scope): ReadonlyArray<string> => {
       return Array.map(childrenAt(node, key), (child): Frame => ({
         node: child,
         scope: nested,
-        decoratorScope: functionScope(node) ? scope : frame.decoratorScope,
+        // Only parameter decorators are evaluated outside the function's parameter bindings.
+        decoratorScope:
+          key === "params" && functionScope(node)
+            ? scope
+            : node.type === "TSParameterProperty" && key === "parameter"
+              ? frame.decoratorScope
+              : nested,
         type:
           node.type === "TSTypeReference" ||
           node.type === "TSInterfaceHeritage" ||

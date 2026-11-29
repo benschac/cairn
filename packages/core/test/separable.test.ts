@@ -36,6 +36,15 @@ it("recognizes member calls and ignores literal suffixes and extensionless paths
   ).toBe("split the file: t1 response; t2 left; t3 name none");
 });
 
+it("recognizes indexed division and ignores bracketed route segments", () => {
+  expect(
+    separableOf(
+      [decl("rates"), decl("i"), decl("other")],
+      [task("t1", "`rates[i]/100`"), task("t2", "`other`"), task("t3", "`src/[i]/page.ts`")],
+    ),
+  ).toBe("split the file: t1 rates, i; t2 other; t3 name none");
+});
+
 it("follows transitive dependencies through cycles and names both owners", () => {
   expect(
     separableOf(
