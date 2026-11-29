@@ -38,7 +38,8 @@ const encodeEvent = Schema.encodeSync(EventJson);
 /**
  * `cairn approve <taskId>`: appends `{ status: "done", actor: "human:<git user.name>" }` to the main
  * checkout's `.cairn/events.jsonl`, creating it when missing, and returns the task's new derived
- * status. It refuses an unknown task, a task that is not `blocked_on_human` and a repository with
+ * status. The event is stamped now, or just after the task's latest event when that is later, so
+ * it always sorts last. It refuses an unknown task, a task that is not `blocked_on_human` and a repository with
  * no `user.name`, and writes nothing then.
  */
 export const approve = Effect.fn("approve")(function* (taskId: string) {
@@ -77,13 +78,13 @@ export const approve = Effect.fn("approve")(function* (taskId: string) {
   const existing = yield* fs
     .exists(file)
     .pipe(Effect.flatMap((present) => (present ? fs.readFileString(file) : Effect.succeed(""))));
-  const line = encodeEvent({
-    actor: `human:${name}`,
-    status: "done",
-    taskId: task.id,
-    ts: yield* DateTime.now,
-    v: 1,
-  });
+  // Events are folded by `ts`, so an approval stamped before the event it answers is read as a
+  // finish and ignored. Another writer's clock may be ahead: stamp after every event of the task.
+  const now = yield* DateTime.now;
+  const ts = Array.reduce(task.events, now, (latest, event) =>
+    DateTime.max(latest, DateTime.add(event.ts, { milliseconds: 1 })),
+  );
+  const line = encodeEvent({ actor: `human:${name}`, status: "done", taskId: task.id, ts, v: 1 });
   // A file that does not end in a newline would take the event onto its last line.
   const lead = String.isEmpty(existing) || String.endsWith("\n")(existing) ? "" : "\n";
   yield* fs.makeDirectory(path.dirname(file), { recursive: true });
