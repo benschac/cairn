@@ -2,8 +2,8 @@
 
 A domain error decides how it becomes an HTTP response, and a handler only fails. A status written in a
 `catchTag` beside each route is easy to forget, and a forgotten one turns an expected failure into a
-`500`. From Harry Solovay's talk [Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1210)
-at Effect Miami 3, chapter "Errors that render themselves", from 20:10.
+`500`. From Harry Solovay's talk [Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1208)
+at Effect Miami 3, chapter "Errors that render themselves", from 20:08.
 
 > Give each expected failure its own response, and let handlers simply fail.
 

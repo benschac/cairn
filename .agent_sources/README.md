@@ -140,7 +140,7 @@ in `.cairn/prd.md` where it applies.
 
 | File | Pattern | Credit |
 | --- | --- | --- |
-| [patterns/shared-config.md](patterns/shared-config.md) | The environment as a service, built from a shared base that each package extends, which the Alchemy deploy and the Worker both read | Harry Solovay, [Advanced Effect Design Patterns, Effect Miami 3](https://youtu.be/_tSGby_q890?t=1781) |
+| [patterns/shared-config.md](patterns/shared-config.md) | The environment as a service, built from a shared base that each package extends, which the Alchemy deploy and the Worker both read | Harry Solovay, [Advanced Effect Design Patterns, Effect Miami 3](https://youtu.be/_tSGby_q890?t=1772), from 29:32 |
 
 ## Ratstack
 

@@ -63,6 +63,13 @@
       "sourceType": "github",
       "skillPath": "skills/prototype/SKILL.md",
       "computedHash": "00fb13a91dbb746e2be91ae4dd67c4cc1f9907351f2d404a0cc6c849be1ebd95"
+    },
+    "stately": {
+      "source": "statelyai/skills",
+      "commit": "58f6294d37d034f4fae354906f6b6ec54dde62a0",
+      "sourceType": "github",
+      "skillPath": "skills/stately/SKILL.md",
+      "computedHash": "e555e06f9abcbe6904999e635417eaae0ace468fc87559baa4884b2c28b62662"
     }
   }
 }

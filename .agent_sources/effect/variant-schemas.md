@@ -4,8 +4,8 @@ When one record shows up in several places, and each place sees a different part
 differently, declare its fields once and extract a schema for each place. Each field says which variants
 have it, so the decision sits on the field instead of in a `pick`, an `omit` or a list of names kept in
 step with the schema somewhere else. From Harry Solovay's talk
-[Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890) at Effect Miami 3, chapter "Variant
-schemas".
+[Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1561) at Effect Miami 3, chapter
+"Variant schemas", from 26:01.
 
 > When one shape shows up in several places, declare its fields once and extract each variant.
 

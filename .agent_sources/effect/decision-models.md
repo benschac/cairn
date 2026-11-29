@@ -7,8 +7,9 @@ question. They combine in one `Decision.make`, and `DecisionModel.decide`
 do with the answers. Cairn's live decision model is TypeSafe's Jev, through
 `@effect/ai-typesafe`.
 
-Sources: the "Decision models overview" chapter of an Effect meetup talk
-(<https://youtu.be/_tSGby_q890?t=2270>), TypeSafe's docs
+Sources: the "Decision models overview" chapter of Harry Solovay's talk
+[Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=2270) at Effect Miami 3,
+from 37:50, TypeSafe's docs
 (<https://docs.typesafe.ai/llms.txt>; append `.md` to a page path), and the
 `typesafe-ai` skill. The code below type-checks against the installed
 `effect@4.1.6` and `@effect/ai-typesafe@4.1.6`. Every kind is `unstable` in

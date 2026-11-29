@@ -100,7 +100,13 @@ export default defineConfig({
     perf: "error",
     suspicious: "error",
   },
-  ignorePatterns: ["**/dist/**", "**/node_modules/**", ".claude/**", ".agent_sources/**"],
+  ignorePatterns: [
+    "**/dist/**",
+    "**/node_modules/**",
+    ".claude/**",
+    ".agent_sources/**",
+    ".agents/skills/**",
+  ],
   // lint/effect-core-plugin.mjs: the Effect core module rules (core/*), see AGENTS.md.
   jsPlugins: [
     fromCore.resolve("@xstate/effect/oxlint"),

@@ -7,8 +7,9 @@ effect on several models is `Effect.all` over copies with different layers,
 and picking the best answer is one more layer: a `DecisionModel` whose labels
 are the candidates' keys.
 
-Source: the "Comparing models" chapter of an Effect meetup talk
-(<https://youtu.be/_tSGby_q890?t=2066>). The code below is rewritten against the
+Source: the "Comparing models" chapter of Harry Solovay's talk
+[Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=2066) at Effect Miami 3,
+from 34:26. The code below is rewritten against the
 installed `effect@4.1.6` and `@effect/ai-*@4.1.6` and type-checks there; read
 the declarations before you copy a call (`node_modules/effect/dist/ai/`,
 `packages/cli/node_modules/@effect/ai-*/dist/`). For the four kinds of

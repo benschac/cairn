@@ -1,7 +1,7 @@
 # Shared configuration: the environment as a service
 
 Credit: Harry Solovay, "Advanced Effect Design Patterns", Effect Miami 3, chapter IX
-"Shared configuration", from [29:41](https://youtu.be/_tSGby_q890?t=1781). The PRD credits it in
+"Shared configuration", from [29:32](https://youtu.be/_tSGby_q890?t=1772). The PRD credits it in
 `prd.implementation-in-effect`.
 
 > Make the environment a service, built from a shared base that each package extends.

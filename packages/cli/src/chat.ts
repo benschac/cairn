@@ -10,7 +10,7 @@ import { Chat } from "effect/ai";
  * Because the conversation is a service, branching it is providing a different one, and
  * `Effect.provideServiceEffect` scopes the replacement to the one effect, so the code that uses the
  * chat never knows. From Harry Solovay's talk "Advanced Effect Design Patterns" at Effect Miami 3,
- * chapter IV, "Branching conversations": https://youtu.be/_tSGby_q890
+ * chapter IV, "Branching conversations", from 11:43: https://youtu.be/_tSGby_q890?t=703
  */
 export const branch = Effect.provideServiceEffect(
   Chat.Chat,
