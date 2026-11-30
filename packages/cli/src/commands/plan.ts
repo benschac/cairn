@@ -768,18 +768,18 @@ const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, jud
   const kept = Option.match(previous, {
     onNone: () => [],
     onSome: ({ judgments, model, catalogVersion, policy }) =>
-      model === config.judge.model
-        ? Array.filter(
-            judgments,
-            ({ question, target, recommendation }) =>
-              target.kind !== "file" &&
-              !HashSet.has(asked, `${targetName(target)} ${question}`) &&
+      Array.filter(
+        judgments,
+        ({ question, target, recommendation }) =>
+          target.kind !== "file" &&
+          !HashSet.has(asked, `${targetName(target)} ${question}`) &&
+          (recommendation?.source === "history" ||
+            (model === config.judge.model &&
               (recommendation === undefined ||
                 (catalogVersion === config.routing.catalog.version &&
                   policy === policyOf(config.routing.prefer) &&
-                  (!recommendation.applied || config.judge.automaticRouting))),
-          )
-        : [],
+                  (!recommendation.applied || config.judge.automaticRouting))))),
+      ),
   });
   const text = yield* Schema.encodeEffect(JudgmentsText)({
     judgments: Array.appendAll(kept, current),
