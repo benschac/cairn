@@ -39,6 +39,37 @@ it("attributes deltas to the current model and restarts after a resumed counter"
   });
 });
 
+const snapshot = (input: number, output: number, reasoning: number) =>
+  encode({
+    timestamp: `time-${input}`,
+    type: "event_msg",
+    payload: {
+      type: "token_count",
+      info: {
+        total_token_usage: {
+          input_tokens: input,
+          cached_input_tokens: 0,
+          output_tokens: output,
+          reasoning_output_tokens: reasoning,
+          total_tokens: input + output,
+        },
+      },
+    },
+  });
+
+it("resets when an individual counter drops even if the total grew", () => {
+  const calls = codexUsageOf(
+    Array.join([snapshot(900, 100, 4), snapshot(1200, 20, 8), snapshot(1220, 40, 15)], "\n"),
+  );
+  expect(
+    Array.map(calls, ({ input, output, reasoningTokens }) => [input, output, reasoningTokens]),
+  ).toEqual([
+    [900, 100, 4],
+    [1200, 20, 8],
+    [20, 20, 7],
+  ]);
+});
+
 it.prop(
   "counts exactly the final token total in each segment",
   [Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10000 })))],
