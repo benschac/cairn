@@ -35,6 +35,28 @@ it("preserves the names and descriptions of a pre-catalog config without making 
   expect(prefer).toEqual({ subscriptionsFirst: true, faster: false });
 });
 
+const eligibleLegacy = (routing: NonNullable<(typeof Config.Encoded)["routing"]>) => {
+  const config = Schema.decodeSync(Config)({
+    judge: { models: { small: "edits", "": "invalid" } },
+    routing,
+  });
+  const resolved = routingOf(config);
+  return Array.map(
+    eligibleOf(resolved.catalog, resolved.access, resolved.harnesses),
+    (model) => model.name,
+  );
+};
+
+it("keeps explicit runner restrictions when reading legacy model definitions", () => {
+  expect(eligibleLegacy({})).toEqual(["small"]);
+  expect(eligibleLegacy({ harnesses: ["pi"] })).toEqual([]);
+  expect(eligibleLegacy({ harnesses: [] })).toEqual([]);
+  expect(eligibleLegacy({ access: [] })).toEqual([]);
+  expect(
+    eligibleLegacy({ access: [{ provider: "legacy", route: "subscription", models: ["other"] }] }),
+  ).toEqual([]);
+});
+
 const rateOn = (effective: string, inputPerMTok: number): Price => ({
   effective,
   source: "test",
@@ -51,6 +73,28 @@ it.prop("looks up the most recent published price by UTC date", [CatalogModel], 
   expect(priceOf(model, DateTime.makeUnsafe("2026-03-31"))).toEqual(Option.some(older));
   expect(priceOf(model, DateTime.makeUnsafe("2026-04-01"))).toEqual(Option.some(newer));
 });
+
+it.prop(
+  "selects only rates for the requested service tier before comparing dates",
+  [CatalogModel],
+  ([model]) => {
+    const standard = rateOn("2026-03-01", 1);
+    const priority = { ...rateOn("2026-03-01", 3), tier: "priority" };
+    const later = { ...rateOn("2026-04-01", 4), tier: "priority" };
+    const at = DateTime.makeUnsafe("2026-05-01");
+    Array.forEach(
+      [
+        [priority, later, standard],
+        [standard, later, priority],
+      ],
+      (prices) => {
+        expect(priceOf({ ...model, prices }, at)).toEqual(Option.some(standard));
+        expect(priceOf({ ...model, prices }, at, "priority")).toEqual(Option.some(later));
+        expect(priceOf({ ...model, prices }, at, "unknown")).toEqual(Option.none());
+      },
+    );
+  },
+);
 
 it("rejects an impossible price date and a negative token rate", () => {
   const price = {

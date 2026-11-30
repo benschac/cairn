@@ -229,10 +229,8 @@ const Routing = Schema.Struct({
   catalog: Catalog.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({ version: "legacy", models: [] })),
   ),
-  access: Schema.Array(ModelAccess).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
-  harnesses: Schema.Array(Schema.NonEmptyString).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed([])),
-  ),
+  access: Schema.optionalKey(Schema.Array(ModelAccess)),
+  harnesses: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
   prefer: Schema.Struct({
     subscriptionsFirst: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
     ceilingUsd: Schema.optionalKey(rate),
