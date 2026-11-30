@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Schema, String } from "effect";
+import { Array, Effect, Schema, String } from "effect";
 import { redact } from "../src/redact.ts";
 
 const secrets = {
@@ -110,4 +110,101 @@ it.effect("ends a signed JWT at its signature when dotted words follow it", () =
     });
     expect(clean.log).toBe('"[REDACTED:jwt].example.com"');
   }),
+);
+
+const none = { env: [], credentials: [], deny: [] };
+const encodeText = Schema.encodeSync(Schema.fromJsonString(Schema.String));
+
+it.effect(
+  "leaves words that contain a credential prefix, and keys named with them, unchanged",
+  () =>
+    Effect.gen(function* () {
+      const prose = encodeText(
+        "ran task-t1, risk-free, disk-usage, ask-me, flask-ant-demo, laughs_more, ZAKIA1234567890ABCDEF, boxoxb-lid, foxapp-launcher",
+      );
+      const clean = yield* redact(prose, none);
+      expect(clean).toEqual({ log: prose, redactions: {} });
+      const key = '{"task-list":1,"risk-ant-x":2,"highs_x":3}';
+      const keyed = yield* redact(key, none);
+      expect(keyed).toEqual({ log: key, redactions: {} });
+    }),
+);
+
+const Word = Schema.NonEmptyArray(Schema.Literals(["a", "k", "s", "Z", "x", "0", "9"]));
+const Prefix = Schema.Literals(["sk-", "sk-ant-", "ghp_", "github_pat_", "AKIA", "xoxb-", "xapp-"]);
+it.prop(
+  "a credential prefix that starts inside a word is not a credential",
+  { word: Word, prefix: Prefix },
+  ({ word, prefix }) => {
+    const text = encodeText(Array.join(word, "") + prefix + "ABCDEFGHIJKLMNOP1234");
+    expect(Effect.runSync(redact(text, none))).toEqual({ log: text, redactions: {} });
+  },
+);
+
+it.effect("redacts the whole of a span that lies inside an earlier one", () =>
+  Effect.gen(function* () {
+    const clean = yield* redact('"abcdefghij-tail and more"', {
+      env: ["abcdefghij-tail"],
+      credentials: [],
+      deny: ["cdefgh"],
+    });
+    expect(clean).toEqual({ log: '"[REDACTED:env] and more"', redactions: { env: 1 } });
+  }),
+);
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+/** Go's encoder also writes the ampersand and angle brackets as escapes. */
+const encodeGo = (value: unknown) =>
+  String.replace(
+    />/gu,
+    "\\u003e",
+  )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(encodeJson(value))));
+const encoders = { json: encodeJson, go: encodeGo };
+type Encoder = keyof typeof encoders;
+const readOutput = Schema.decodeSync(
+  Schema.fromJsonString(Schema.Struct({ output: Schema.String })),
+);
+/** Wrap a value in one {"output": ...} document per encoder, innermost first, inside a JSON line. */
+const nest = (value: string, inner: ReadonlyArray<Encoder>) =>
+  encodeJson({
+    output: Array.reduce(inner, value, (text, name) => encoders[name]({ output: text })),
+  });
+/** Read the innermost output back through every document. */
+const unnest = (line: string, inner: ReadonlyArray<Encoder>) =>
+  Array.reduce(Array.prepend(inner, "json"), line, (text) => readOutput(text).output);
+const redactNested = (secret: string, inner: ReadonlyArray<Encoder>) =>
+  Effect.map(
+    redact(nest(secret, inner), { env: [secret], credentials: [], deny: [] }),
+    ({ log, redactions }) => ({ inner: unnest(log, inner), redactions }),
+  );
+
+it.effect("redacts an environment value that a nested document escaped once or twice", () =>
+  Effect.gen(function* () {
+    const cases: ReadonlyArray<readonly [string, ReadonlyArray<Encoder>]> = [
+      ['ab"cdefgh', ["json"]],
+      ["C:\\secret\\pass1", ["json"]],
+      ["p&ssw0rd!x", ["go"]],
+      ["line one\nline two", ["json"]],
+      ['q"<uote>&x', ["json", "go"]],
+      ['q"<uote>&x', ["go", "json"]],
+      ['q"<uote>&x', ["json", "json"]],
+    ];
+    const results = yield* Effect.forEach(cases, ([secret, inner]) => redactNested(secret, inner));
+    expect(results).toEqual(
+      Array.map(cases, () => ({ inner: "[REDACTED:env]", redactions: { env: 1 } })),
+    );
+  }),
+);
+
+it.effect.prop(
+  "a secret is redacted however its document was encoded inside the line",
+  {
+    secret: Schema.String.check(Schema.isMinLength(8)),
+    inner: Schema.Array(Schema.Literals(["json", "go"])).check(Schema.isMaxLength(2)),
+  },
+  ({ secret, inner }) =>
+    Effect.map(redactNested(secret, inner), (clean) => {
+      expect(String.includes(secret)(clean.inner)).toBe(false);
+      expect(String.startsWith("[REDACTED:")(clean.inner)).toBe(true);
+    }),
 );

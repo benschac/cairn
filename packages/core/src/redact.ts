@@ -2,6 +2,7 @@ import {
   Array,
   Effect,
   Iterable,
+  Number,
   Option,
   Order,
   Predicate,
@@ -37,18 +38,18 @@ export class RedactionError extends Schema.TaggedError<
 
 interface Span {
   readonly start: number;
-  end: number;
+  readonly end: number;
   readonly kind: string;
 }
 
 const patterns: ReadonlyArray<readonly [string, RegExp]> = [
   ["pem", /-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----[\s\S]*?(?:-----END \1-----|$)/gu],
   ["bearer", /\bBearer[ \t]+[A-Za-z0-9._~+/=-]+/giu],
-  ["anthropic", /sk-ant-[A-Za-z0-9_-]+/gu],
-  ["openai", /sk-(?!ant-)[A-Za-z0-9_-]+/gu],
-  ["github", /(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/gu],
-  ["aws", /(?:AKIA|ASIA)[A-Z0-9]{16}/gu],
-  ["slack", /(?:xox[abeprs]|xapp|xoxe(?:\.xox[abp])?)-[A-Za-z0-9_-]+/gu],
+  ["anthropic", /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]+/gu],
+  ["openai", /(?<![A-Za-z0-9])sk-(?!ant-)[A-Za-z0-9_-]+/gu],
+  ["github", /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/gu],
+  ["aws", /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/gu],
+  ["slack", /(?<![A-Za-z0-9])(?:xox[abeprs]|xapp|xoxe(?:\.xox[abp])?)-[A-Za-z0-9_-]+/gu],
 ];
 const decodeLine = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const textCodec = Schema.fromJsonString(Schema.String);
@@ -104,13 +105,41 @@ const jwtSpans = (value: string): ReadonlyArray<Span> => {
   );
 };
 
+/** A string's text after JSON escaping, without its quotes. */
+const escapeJson = (text: string) => String.slice(1, -1)(encodeString(text));
+/** Go's encoder, by default, also writes the ampersand and angle brackets as escapes. */
+const escapeGo = (text: string) =>
+  String.replace(
+    />/gu,
+    "\\u003e",
+  )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(escapeJson(text))));
+const escapes = [escapeJson, escapeGo];
+/**
+ * The forms a literal takes in a decoded string: as written, and escaped once or twice by a JSON
+ * encoder, as when a tool's JSON output is stored in a JSON string. A plain literal has one form.
+ */
+const formsOf = (secret: string) =>
+  Array.dedupe(
+    Array.flatten([
+      [secret],
+      Array.map(escapes, (escape) => escape(secret)),
+      Array.map(Array.cartesian(escapes, escapes), ([inner, outer]) => outer(inner(secret))),
+    ]),
+  );
+
+/** Each match of a form covers the form's whole length, escapes included. */
 const literalMatcher = (secret: string, kind: string) => {
-  const pattern = new RegExp(`(?=${Rx.escape(secret)})`, "gu");
+  const forms = Array.map(
+    formsOf(secret),
+    (form) => [form, new RegExp(`(?=${Rx.escape(form)})`, "gu")] as const,
+  );
   return (value: string) =>
-    Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (match) => {
-      const start = Option.getOrThrow(Option.fromUndefinedOr(match.index));
-      return { start, end: start + secret.length, kind };
-    });
+    Array.flatMap(forms, ([form, pattern]) =>
+      Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (match) => {
+        const start = Option.getOrThrow(Option.fromUndefinedOr(match.index));
+        return { start, end: start + String.length(form), kind };
+      }),
+    );
 };
 
 /** Return the whole redacted session or one location-only error. No input or secret is attached to errors. */
@@ -122,7 +151,7 @@ export const redact = (
   Effect.suspend(() => {
     const env = Array.dedupe(
       Array.appendAll(
-        Array.filter(secrets.env, (value) => value.length >= 8),
+        Array.filter(secrets.env, (value) => String.length(value) >= 8),
         Array.filter(secrets.credentials, String.isNonEmpty),
       ),
     );
@@ -172,28 +201,24 @@ export const redact = (
             );
             if (Array.isArrayEmpty(spans)) return raw;
             // Rewriting secret-bearing object keys could silently collapse distinct fields.
-            if (colon !== undefined) throw new Error("secret in key");
-            const merged: Array<Span> = [];
+            if (Predicate.isNotUndefined(colon)) throw new Error("secret in key");
             // Equal starts prefer credential patterns, then environment values, then the deny list.
-            // loop: coalesce overlapping matches before emitting markers, never rescan a replacement.
-            for (const span of spans) {
-              const previous = Option.getOrUndefined(Array.last(merged));
-              if (Predicate.isNotUndefined(previous) && span.start < previous.end)
-                previous.end = Math.max(previous.end, span.end);
-              else merged.push(span);
-            }
-            let pos = 0;
-            const parts = Array.map(merged, (span) => {
-              const prefix = String.slice(pos, span.start)(value);
-              pos = span.end;
-              redactions = Record.set(
-                redactions,
-                span.kind,
-                Option.getOrElse(Record.get(redactions, span.kind), () => 0) + 1,
-              );
-              return prefix + `[REDACTED:${span.kind}]`;
-            });
-            return encodeString(Array.join(parts, "") + String.slice(pos)(value));
+            // A span that starts inside the redaction before it extends that redaction and adds no
+            // marker; a replacement is never scanned again.
+            const [end, starts] = Array.mapAccum(
+              spans,
+              0,
+              (covered, span): readonly [number, Option.Option<readonly [string, string]>] =>
+                span.start < covered
+                  ? [Number.max(covered, span.end), Option.none()]
+                  : [span.end, Option.some([String.slice(covered, span.start)(value), span.kind])],
+            );
+            const markers = Array.getSomes(starts);
+            redactions = Array.reduce(markers, redactions, (counts, [, kind]) =>
+              Record.set(counts, kind, Option.getOrElse(Record.get(counts, kind), () => 0) + 1),
+            );
+            const parts = Array.map(markers, ([prefix, kind]) => `${prefix}[REDACTED:${kind}]`);
+            return encodeString(Array.join(parts, "") + String.slice(end)(value));
           });
         },
         catch: () => new RedactionError({ line: index + 1 }),
