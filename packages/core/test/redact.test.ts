@@ -46,3 +46,26 @@ it.effect("fails without returning any session or echoing a secret", () =>
     expect(key.message).toBe("Session redaction failed on line 1");
   }),
 );
+
+it.effect("rejects incomplete PEM blocks and sensitive scalars before returning any records", () =>
+  Effect.gen(function* () {
+    const fragments = yield* Effect.flip(
+      redact('"-----BEGIN RSA PRIVATE KEY-----"\n"key bytes"', secrets),
+    );
+    expect(fragments.line).toBe(1);
+    const pin = yield* Effect.flip(redact('{"pin":12345678}', { env: ["12345678"], deny: [] }));
+    expect(pin.line).toBe(1);
+  }),
+);
+it.effect(
+  "handles JWT header whitespace and attributes equal-start literal matches to the environment",
+  () =>
+    Effect.gen(function* () {
+      const input = '"IHsiYWxnIjoiSFMyNTYifQ.e30.sig duplicate"';
+      const clean = yield* redact(input, { env: ["duplicate"], deny: ["duplicate"] });
+      expect(clean).toEqual({
+        log: '"[REDACTED:jwt] [REDACTED:env]"',
+        redactions: { jwt: 1, env: 1 },
+      });
+    }),
+);
