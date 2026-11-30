@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DocumentId, NotFound } from "@prddd/contract/hosted";
-import { Array, Chunk, Effect, Option, Predicate, Record, Schema, Stream } from "effect";
+import { Array, Chunk, Effect, Exit, Option, Predicate, Record, Schema, Stream } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import pkg from "../package.json" with { type: "json" };
 import { presentSecret } from "./config.ts";
@@ -72,6 +72,11 @@ const Finish = Schema.Struct({
     Schema.isBetween({ minimum: 1, maximum: maxParts }),
   ),
 });
+const ContentLength = Schema.NumberFromString.check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(0),
+);
+const partTooLarge = new InvalidArchive({ message: "An archive part is over its limit." });
 const missingPart = new InvalidArchive({ message: "An uploaded archive part is missing." });
 /** The counts, or why the archive was refused. */
 const answer = <E>(restored: Effect.Effect<{ readonly d1: number; readonly room: number }, E>) =>
@@ -178,25 +183,62 @@ export const BackupRoute = HttpRouter.use((router) =>
         const { BLOBS, DB } = yield* authorized(env);
         const { run, part } = yield* HttpRouter.schemaPathParams(Upload);
         const request = yield* HttpServerRequest.HttpServerRequest;
-        const body = yield* request.arrayBuffer;
-        if (body.byteLength > partLimit)
-          return HttpServerResponse.text("An archive part may hold at most 64 MiB.", {
-            status: 413,
-          });
+        const tooLarge = HttpServerResponse.text("An archive part may hold at most 64 MiB.", {
+          status: 413,
+        });
+        const declared = yield* Option.match(Headers.get(request.headers, "content-length"), {
+          onNone: () => Effect.succeedNone,
+          onSome: (value) =>
+            Schema.decodeEffect(ContentLength)(value).pipe(Effect.map(Option.some)),
+        });
+        if (Option.exists(declared, (bytes) => bytes > partLimit)) return tooLarge;
+        // The body is counted as it is read and refused once it passes the limit or its own length,
+        // so no more than the limit is ever held.
+        const limit = Option.getOrElse(declared, () => partLimit);
+        let seen = 0;
+        const body = request.stream.pipe(
+          Stream.mapEffect((chunk) => {
+            seen += chunk.byteLength;
+            return seen > limit ? Effect.fail(partTooLarge) : Effect.succeed(chunk);
+          }),
+        );
         yield* Effect.tryPromise(() =>
           DB.prepare("insert or ignore into admin_restore_runs values(?,unixepoch())")
             .bind(run)
             .run(),
         );
-        yield* Effect.tryPromise(() => BLOBS.put(uploadKey(run, part), body));
+        const key = uploadKey(run, part);
+        const stored = yield* Effect.exit(
+          Option.match(declared, {
+            // R2 takes a stream of known length, so a declared part goes straight through.
+            onSome: (bytes) =>
+              Effect.suspend(() => {
+                const sized = new FixedLengthStream(bytes);
+                return Effect.tryPromise(() =>
+                  Promise.all([
+                    BLOBS.put(key, sized.readable),
+                    Stream.toReadableStream(body).pipeTo(sized.writable),
+                  ]),
+                ).pipe(Effect.asVoid);
+              }),
+            onNone: () =>
+              Stream.runCollect(body).pipe(
+                Effect.flatMap((chunks) =>
+                  Effect.tryPromise(() =>
+                    BLOBS.put(key, new Blob(Array.fromIterable(chunks))),
+                  ).pipe(Effect.asVoid),
+                ),
+              ),
+          }),
+        );
+        if (seen > limit) return tooLarge;
+        if (Exit.isFailure(stored))
+          return HttpServerResponse.text("Invalid archive part.", { status: 400 });
         return HttpServerResponse.empty({ status: 204 });
       }).pipe(
-        Effect.catchTags({
-          SchemaError: () =>
-            Effect.succeed(HttpServerResponse.text("Invalid archive part.", { status: 400 })),
-          HttpServerError: () =>
-            Effect.succeed(HttpServerResponse.text("Invalid archive part.", { status: 400 })),
-        }),
+        Effect.catchTag("SchemaError", () =>
+          Effect.succeed(HttpServerResponse.text("Invalid archive part.", { status: 400 })),
+        ),
       ),
     );
     yield* router.add(

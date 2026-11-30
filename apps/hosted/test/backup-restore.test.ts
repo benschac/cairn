@@ -782,3 +782,65 @@ it.effect("a backup fails when a revision body in R2 no longer matches its hash"
     expect(whole).toBe(false);
   }),
 );
+
+it.effect(
+  "an archive part over the limit gets 413 before it is read whole and stores nothing",
+  () =>
+    Effect.gen(function* () {
+      yield* reset;
+      const limit = 64 * 1024 * 1024;
+      const chunk = 1024 * 1024;
+      const target = make(env.DRILL_TARGET, true);
+      const run = "3c1d9b7e-5a4f-4e2d-8b6c-7f0e1d2c3b4a";
+      /** A body twice the limit that counts how many chunks the route pulled from it. */
+      const oversized = () => {
+        const counted = { pulls: 0 };
+        const body = new ReadableStream<Uint8Array>(
+          {
+            pull: (controller) => {
+              counted.pulls++;
+              if (counted.pulls * chunk > 2 * limit) controller.close();
+              else controller.enqueue(new Uint8Array(chunk));
+            },
+          },
+          { highWaterMark: 0 },
+        );
+        return { counted, body };
+      };
+      const put = (part: number, length: Option.Option<number>) =>
+        Effect.gen(function* () {
+          const { counted, body } = oversized();
+          const response = yield* Effect.promise(() =>
+            target.handler(
+              new Request(origin + "/api/admin/restore/" + run + "/" + part, {
+                method: "PUT",
+                body,
+                headers: Option.match(length, {
+                  onNone: () => ({ authorization: "Bearer " + token }),
+                  onSome: (bytes) => ({
+                    authorization: "Bearer " + token,
+                    "content-length": `${bytes}`,
+                  }),
+                }),
+              }),
+            ),
+          );
+          return { status: response.status, pulls: counted.pulls };
+        });
+      // A truthful length over the limit is refused before the body is read.
+      const declared = yield* put(0, Option.some(2 * limit));
+      expect(declared.status).toBe(413);
+      expect(declared.pulls).toBeLessThanOrEqual(1);
+      // Without a length, or with one smaller than the body, reading stops just past the limit.
+      const undeclared = yield* put(1, Option.none());
+      expect(undeclared.status).toBe(413);
+      expect(undeclared.pulls).toBeLessThanOrEqual(limit / chunk + 2);
+      const understated = yield* put(2, Option.some(1024));
+      expect(understated.status).toBe(413);
+      expect(understated.pulls).toBeLessThanOrEqual(2);
+      const stored = yield* Effect.promise(() =>
+        env.DRILL_BLOBS.list({ prefix: "admin-upload/" + run + "/" }),
+      );
+      expect(stored.objects).toEqual([]);
+    }),
+);
