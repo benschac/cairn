@@ -37,20 +37,28 @@ const zero = {
   total_tokens: 0,
 };
 
+interface State {
+  readonly previous: typeof Totals.Type;
+  readonly model: string | null;
+  readonly reasoning: string | null;
+}
+
 /** Read cumulative Codex usage in rollout order. Resumed counters start a new segment. */
 export const codexUsageOf = (log: string) => {
   const start = Struct.assign(zero, { cache_write_input_tokens: 0 });
-  let previous: typeof Totals.Type = start;
-  let model: string | null = null;
-  let reasoning: string | null = null;
-  return Array.getSomes(
-    Array.map(String.split(log, "\n"), (text) =>
-      Option.flatMap(readLine(text), (line) => {
+  const initial: State = { previous: start, model: null, reasoning: null };
+  const [, calls] = Array.mapAccum(String.split(log, "\n"), initial, (state, text) =>
+    Option.match(readLine(text), {
+      onNone: () => [state, Option.none()] as const,
+      onSome: (line) => {
         if (line.type === "turn_context") {
-          model = line.payload.model;
-          reasoning = Option.getOrNull(Option.fromNullishOr(line.payload.effort));
-          return Option.none();
+          const reasoning = Option.getOrNull(Option.fromNullishOr(line.payload.effort));
+          return [
+            Struct.assign(state, { model: line.payload.model, reasoning }),
+            Option.none(),
+          ] as const;
         }
+        const { previous, model, reasoning } = state;
         const totals = line.payload.info.total_token_usage;
         const writes = totals.cache_write_input_tokens;
         const lastWrites = previous.cache_write_input_tokens;
@@ -61,13 +69,12 @@ export const codexUsageOf = (log: string) => {
             writes < lastWrites);
         const base = restarted ? start : previous;
         if (totals.total_tokens === base.total_tokens) {
-          previous =
+          const kept =
             Predicate.isUndefined(writes) && Predicate.isNotUndefined(base.cache_write_input_tokens)
               ? Struct.assign(totals, { cache_write_input_tokens: base.cache_write_input_tokens })
               : totals;
-          return Option.none();
+          return [Struct.assign(state, { previous: kept }), Option.none()] as const;
         }
-        previous = totals;
         const call = {
           at: line.timestamp,
           cachedInput: totals.cached_input_tokens - base.cached_input_tokens,
@@ -80,12 +87,16 @@ export const codexUsageOf = (log: string) => {
         };
         // A missing baseline cannot attribute cumulative writes to this particular call.
         const baseline = base.cache_write_input_tokens;
-        return Option.some<typeof call & { readonly cacheWrite?: number }>(
-          Predicate.isNotUndefined(writes) && Predicate.isNotUndefined(baseline)
-            ? Struct.assign(call, { cacheWrite: writes - baseline })
-            : call,
-        );
-      }),
-    ),
+        return [
+          Struct.assign(state, { previous: totals }),
+          Option.some<typeof call & { readonly cacheWrite?: number }>(
+            Predicate.isNotUndefined(writes) && Predicate.isNotUndefined(baseline)
+              ? Struct.assign(call, { cacheWrite: writes - baseline })
+              : call,
+          ),
+        ] as const;
+      },
+    }),
   );
+  return Array.getSomes(calls);
 };
