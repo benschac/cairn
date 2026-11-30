@@ -119,11 +119,18 @@ export const revoke = Effect.fn("revoke")(function* (
           return yield* Effect.void;
         }),
       agent: ({ agent, workspace }) =>
-        sql.batch([
-          sql`update agents set revoked_at=coalesce(revoked_at,${at}) where id=${agent} and workspace_id=${workspace} and ${agentManager(workspace, agent)}`,
-          bumpWhere(affected),
-          enqueueWhere(affected),
-        ]),
+        Effect.gen(function* () {
+          const allowed = sql`id=${agent} and workspace_id=${workspace} and ${agentManager(workspace, agent)}`;
+          const [permitted] = yield* sql.batch([
+            sql`select 1 from agents where ${allowed}`,
+            sql`update agents set revoked_at=${at} where ${allowed} and revoked_at is null`,
+            bumpWhere(sql`${affected} and changes()=1`),
+            enqueueWhere(sql`${affected} and changes()>0`),
+          ]);
+          if (Array.isReadonlyArrayEmpty(permitted))
+            return yield* new Forbidden({ message: "Agent management access changed." });
+          return yield* Effect.void;
+        }),
     }),
   );
   yield* deliverRevocations(Option.some(operation));

@@ -432,7 +432,7 @@ export class AgentsApi extends HttpApiGroup.make("agents")
     HttpApiEndpoint.get("list", "/api/workspaces/:id/agents", {
       params: { id: WorkspaceId },
       success: Schema.Array(Agent),
-      error: [NotFound, Unauthenticated],
+      error: [Forbidden, NotFound, Unauthenticated],
     }),
   )
   .add(
