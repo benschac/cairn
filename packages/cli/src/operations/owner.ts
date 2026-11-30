@@ -1,31 +1,48 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { Effect, Option, Predicate, String } from "effect";
-
-const execute = promisify(execFile);
+import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from "@effect/platform-node";
+import { Effect, Layer, Option, Predicate, String } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 // Every Node worker in this process shares this high-resolution origin, even when its PID is reused.
 export const runtimeOrigin = performance.timeOrigin.toString();
 
+const nodeSpawner = NodeChildProcessSpawner.layer.pipe(
+  Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
+);
+/** The caller's spawner, so a test can substitute one, or Node's when the caller provides none. */
+const spawnerInUse = Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner).pipe(
+  Effect.flatMap(
+    Option.match({
+      onSome: Effect.succeed,
+      onNone: () =>
+        Effect.service(ChildProcessSpawner.ChildProcessSpawner).pipe(Effect.provide(nodeSpawner)),
+    }),
+  ),
+);
+
 const birthOf = (pid: number) =>
-  Effect.tryPromise(() =>
-    process.platform === "win32"
-      ? execute(
-          "powershell.exe",
-          [
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().Ticks`,
-          ],
-          { timeout: 3000 },
-        )
-      : execute("/bin/ps", ["-o", "lstart=", "-p", pid.toString()], {
-          env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
-          timeout: 3000,
-        }),
+  Effect.flatMap(spawnerInUse, (spawner) =>
+    spawner.string(
+      process.platform === "win32"
+        ? ChildProcess.make(
+            "powershell.exe",
+            [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().Ticks`,
+            ],
+            { stdin: "ignore", forceKillAfter: "250 millis" },
+          )
+        : ChildProcess.make("/bin/ps", ["-o", "lstart=", "-p", pid.toString()], {
+            env: { LC_ALL: "C", TZ: "UTC" },
+            extendEnv: true,
+            stdin: "ignore",
+            forceKillAfter: "250 millis",
+          }),
+    ),
   ).pipe(
-    Effect.map(({ stdout }) => String.trim(stdout)),
+    Effect.timeout("3 seconds"),
+    Effect.map(String.trim),
     Effect.map(Option.liftPredicate(String.isNonEmpty)),
     Effect.catch(() => Effect.succeedNone),
   );

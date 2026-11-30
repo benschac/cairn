@@ -372,3 +372,26 @@ it.effect("only a successful status acknowledges its warnings across overlapping
     expect(final).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "status refuses an open operation whose owner it cannot read instead of skipping it",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const directory = path.join(root, ".cairn");
+      yield* fs.makeDirectory(directory);
+      const report = runOperation(warnings, { task: null }).pipe(
+        Effect.result,
+        Effect.provide(MainCheckout.fixed(root)),
+      );
+      yield* report;
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO operations(id,name,started_at,owner_pid) VALUES ('garbled','ids','2026-11-29','not-a-pid')`;
+      }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
+      const result = yield* report;
+      expect(Result.getFailure(result)).toMatchObject({ value: { code: "internal" } });
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
