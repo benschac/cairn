@@ -2,14 +2,14 @@
 //
 //   pnpm land [--branch <top branch>]          print the plan and what blocks it
 //   pnpm land [--branch <top branch>] --push   retarget the pull requests to main, then push
-//   pnpm land ... --skip-ci                     land without waiting for CI: pending or missing checks do not block
+//   pnpm land ... --skip-ci                     land without CI: failed, pending or missing checks do not block
 //
 // The stack is the chain of open pull requests from <top branch> (default: the
 // current branch) down to main. It lands only when every pull request is
 // approved or carries the "reviewed" label and its applicable checks pass.
 // The full CI suite covers the tip. The entire chain must be a straight line from the current main.
-// --skip-ci drops the wait for CI, for the owner to use when the local gate at the top is enough;
-// a failed check still blocks.
+// --skip-ci waives every check, for the owner to use when they have decided CI should not hold the
+// stack; review, draft and mergeable state still block, and a tip no local check covers is a warning.
 //
 // GitHub marks a pull request merged when its head commits become reachable
 // from its base branch, so each one is retargeted to main before the push. The
@@ -244,7 +244,7 @@ const land = Effect.fn("land")(function* ({
   yield* Console.log(Array.join(report, "\n"));
   if (skipCi) {
     yield* Effect.logWarning(
-      "--skip-ci uses a recorded local check for the stack tip. Pending or missing CI checks are waived.",
+      "--skip-ci waives every CI check: failed, pending and missing checks do not block.",
     );
   }
   if (blocked > 0) {
@@ -256,7 +256,15 @@ const land = Effect.fn("land")(function* ({
     return yield* new StackBlocked({ blocked, total: stack.length });
   }
 
-  if (skipCi) yield* sh(process.execPath, ["scripts/gate/gate.ts", "verify-checked", tip]);
+  if (skipCi) {
+    yield* sh(process.execPath, ["scripts/gate/gate.ts", "verify-checked", tip]).pipe(
+      Effect.catchTag("CommandFailed", () =>
+        Effect.logWarning(
+          `No recorded local check covers ${short(tip)}. --skip-ci lands it anyway.`,
+        ),
+      ),
+    );
+  }
 
   const retarget = Array.filter(stack, (pull) => pull.baseRefName !== TRUNK);
   if (!push) {
@@ -319,7 +327,7 @@ const command = Command.make(
     ),
     skipCi: Flag.Boolean("skip-ci").pipe(
       Flag.withDescription(
-        "Use a recorded local check for the stack tip to waive pending or missing CI checks. Failed checks still block.",
+        "Waive every CI check: failed, pending and missing checks do not block. Warns when no recorded local check covers the stack tip.",
       ),
       Flag.withDefault(false),
     ),

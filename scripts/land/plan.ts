@@ -159,18 +159,27 @@ export const blockers = (
     pull.reviewDecision === "APPROVED" ||
     Array.some(pull.labels, (label) => label.name === REVIEWED_LABEL);
   const checks = checkSummary(pull, topBranch);
-  return Array.getSomes([
-    when(pull.isDraft, "is a draft"),
-    when(!reviewed, `is not approved and has no "${REVIEWED_LABEL}" label`),
-    // GitHub starts workflows only after it has computed the merge, so anything else can hide checks that have not started.
-    when(pull.mergeable !== "MERGEABLE", `mergeable state is ${pull.mergeable}`),
-    listed("failed checks", checks.failed),
-    !skipCi ? listed("pending checks", checks.pending) : Option.none(),
-    when(
-      !skipCi && pull.headRefName === topBranch && !checks.hasFullCheck,
-      `CI has not run "${REQUIRED_CHECK}" on this tip. To check the selected branch now, run gh workflow run ci.yml --ref <top-branch>.`,
+  return Array.getSomes(
+    Array.appendAll(
+      [
+        when(pull.isDraft, "is a draft"),
+        when(!reviewed, `is not approved and has no "${REVIEWED_LABEL}" label`),
+        // GitHub starts workflows only after it has computed the merge, so anything else can hide checks that have not started.
+        when(pull.mergeable !== "MERGEABLE", `mergeable state is ${pull.mergeable}`),
+      ],
+      // --skip-ci waives every check: failed, pending and missing.
+      skipCi
+        ? []
+        : [
+            listed("failed checks", checks.failed),
+            listed("pending checks", checks.pending),
+            when(
+              pull.headRefName === topBranch && !checks.hasFullCheck,
+              `CI has not run "${REQUIRED_CHECK}" on this tip. To check the selected branch now, run gh workflow run ci.yml --ref <top-branch>.`,
+            ),
+          ],
     ),
-  ]);
+  );
 };
 
 // The commit each pull request sits on and its own head, bottom first: the trunk, then the head of the one below.

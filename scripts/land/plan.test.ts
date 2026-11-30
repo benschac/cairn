@@ -163,7 +163,7 @@ await test("the required check must succeed even when optional jobs skip", () =>
   });
 });
 
-await test("--skip-ci lets pending and missing checks through, and still blocks a failed one", () => {
+await test("--skip-ci lets failed, pending and missing checks through", () => {
   assert.deepEqual(skipping({ statusCheckRollup: null }), []);
   assert.deepEqual(skipping({ statusCheckRollup: [] }), []);
   assert.deepEqual(
@@ -180,22 +180,12 @@ await test("--skip-ci lets pending and missing checks through, and still blocks 
     }),
     [],
   );
-  assert.match(
-    Array.join(
-      skipping({
-        statusCheckRollup: [
-          {
-            __typename: "CheckRun",
-            workflowName: "CI",
-            name: "check",
-            status: "COMPLETED",
-            conclusion: "FAILURE",
-          },
-        ],
-      }),
-      "; ",
-    ),
-    /failed checks: check/,
+  assert.deepEqual(skipping({ statusCheckRollup: [completed(REQUIRED_CHECK, "FAILURE")] }), []);
+  assert.deepEqual(
+    skipping({
+      statusCheckRollup: [{ __typename: "StatusContext", context: "deploy", state: "ERROR" }],
+    }),
+    [],
   );
   // Waiving CI waives nothing else.
   assert.match(Array.join(skipping({ labels: [], statusCheckRollup: null }), "; "), /not approved/);
@@ -283,10 +273,11 @@ await test("an intermediate PR still requires review, mergeability and its other
     "failed checks: license/cla",
     "pending checks: other",
   ]);
-  assert.deepEqual(
-    blockers(intermediate, { topBranch: "c", skipCi: true }),
-    Array.filter(reasons, (message) => message !== "pending checks: other"),
-  );
+  assert.deepEqual(blockers(intermediate, { topBranch: "c", skipCi: true }), [
+    "is a draft",
+    'is not approved and has no "reviewed" label',
+    "mergeable state is CONFLICTING",
+  ]);
 });
 
 await test("checkSummary counts skipped and neutral runs and successful statuses as passed", () => {
