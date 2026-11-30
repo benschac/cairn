@@ -1,3 +1,4 @@
+import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { Document, Invitation, MembersReply, MyWorkspace } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
@@ -28,6 +29,12 @@ it.effect(
   "a confirmed invitee joins only the intended workspace once; removal revokes their access",
   () =>
     Effect.gen(function* () {
+      yield* Effect.promise(() =>
+        applyD1Migrations(
+          env.DB,
+          Array.filter(env.MIGRATIONS, (m) => !String.startsWith("0011_")(m.name)),
+        ),
+      );
       yield* migrate;
       const owner = yield* signIn(address("members-owner"));
       const email = address("members-colleague");
@@ -80,12 +87,20 @@ it.effect(
       );
       expect(guest.ok).toBe(true);
       const guestToken = yield* token;
+      const epoch = Effect.promise(() =>
+        env.DB.prepare("select access_epoch from documents where id=?")
+          .bind(doc.body.id)
+          .first<number>("access_epoch"),
+      );
+      const beforeGrant = yield* epoch;
       const guestAccepted = yield* post(
         "/api/invitations/" + guestToken + "/accept",
         {},
         member.cookie,
       );
       expect(guestAccepted.ok).toBe(true);
+      const afterGrant = yield* epoch;
+      expect(afterGrant).toBe(Number(beforeGrant) + 1);
       const granted = yield* send(docpath, { cookie: member.cookie });
       expect(granted.ok).toBe(true);
       const hidden = yield* send(base + "/members", { cookie: member.cookie });
