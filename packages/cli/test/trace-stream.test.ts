@@ -1,3 +1,6 @@
+import { copyFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
+import { vi } from "vitest";
 import { NoteRecord } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -6,6 +9,11 @@ import { Git } from "../src/git.ts";
 import { TraceStore } from "../src/trace-store.ts";
 import { traceStream } from "../src/trace-stream.ts";
 import { watchNotes } from "../src/notes-snapshot.ts";
+
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof import("node:fs/promises")>();
+  return { ...fs, copyFile: vi.fn<typeof fs.copyFile>(fs.copyFile) };
+});
 
 it.live(
   "recovers from invalid input and rebuilds after a directory entry is replaced",
@@ -107,8 +115,27 @@ it.live(
       yield* Effect.gen(function* () {
         const store = yield* TraceStore;
         yield* store.addNote(note);
+        const fsPromises = yield* Effect.promise(() =>
+          vi.importActual<typeof import("node:fs/promises")>("node:fs/promises"),
+        );
+        const writer = yield* Effect.acquireRelease(
+          Effect.sync(() => new DatabaseSync(database)),
+          (db) => Effect.sync(() => db.close()),
+        );
+        vi.mocked(copyFile).mockImplementationOnce(async (source, destination, flags) => {
+          // Commit after the reader measured the WAL, while it is copying the base.
+          writer.exec(
+            "BEGIN; INSERT INTO notes SELECT 'n_zzzzzx',kind,author,'concurrent A',status,anchor,task,session,at,resolved_at,label FROM notes LIMIT 1; INSERT INTO notes SELECT 'n_zzzzzy',kind,author,'concurrent B',status,anchor,task,session,at,resolved_at,label FROM notes LIMIT 1; COMMIT",
+          );
+          await fsPromises.copyFile(source, destination, flags);
+        });
         const first = yield* read;
-        expect(Array.map(first, (n) => n.body)).toEqual(["first"]);
+        expect([["first"], ["concurrent A", "concurrent B", "first"]]).toContainEqual(
+          Array.sort(
+            Array.map(first, (n) => n.body),
+            String.Order,
+          ),
+        );
         yield* store.addNote(Struct.assign(note, { body: "second" }));
         const updated = yield* read;
         expect(
@@ -116,14 +143,40 @@ it.live(
             Array.map(updated, (n) => n.body),
             String.Order,
           ),
-        ).toEqual(["first", "second"]);
-      }).pipe(Effect.provide(TraceStore.layerAt(database)));
+        ).toEqual(["concurrent A", "concurrent B", "first", "second"]);
+      }).pipe(Effect.scoped, Effect.provide(TraceStore.layerAt(database)));
       const before = yield* fs.readDirectory(root);
       expect(before).toEqual(["cairn.db"]);
       const current = yield* read;
-      expect(current).toHaveLength(2);
+      expect(current).toHaveLength(4);
+      // Simulate a checkout last used before the labels migration.
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => new DatabaseSync(database)),
+        (db) =>
+          Effect.sync(() =>
+            db.exec(
+              "ALTER TABLE notes DROP COLUMN label; DELETE FROM effect_sql_migrations WHERE migration_id=3",
+            ),
+          ),
+        (db) => Effect.sync(() => db.close()),
+      );
+      const legacy = yield* read;
+      expect(legacy).toHaveLength(4);
+      expect(Array.every(legacy, (entry) => entry.label === null)).toBe(true);
       const after = yield* fs.readDirectory(root);
       expect(after).toEqual(before);
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => new DatabaseSync(database, { readOnly: true })),
+        (db) =>
+          Effect.sync(() =>
+            expect(
+              db
+                .prepare("SELECT migration_id FROM effect_sql_migrations WHERE migration_id=3")
+                .all(),
+            ).toEqual([]),
+          ),
+        (db) => Effect.sync(() => db.close()),
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30000,
 );
