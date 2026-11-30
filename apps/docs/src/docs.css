@@ -1,0 +1,142 @@
+@import "@prddd/viewer/ui/tokens.css";
+@import "@prddd/viewer/ui/base.css";
+
+body {
+  background: var(--card);
+}
+header {
+  padding: 18px clamp(20px, 5vw, 72px);
+  border-bottom: 1px solid var(--hair);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+header a {
+  text-decoration: none;
+}
+.brand {
+  font: bold 25px var(--prose);
+  letter-spacing: -0.05em;
+}
+.brand span {
+  margin-left: 14px;
+  border-left: 1px solid var(--hair);
+  padding-left: 14px;
+  font: 14px var(--mono);
+  letter-spacing: 0;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  max-width: 1360px;
+  margin: auto;
+}
+aside {
+  padding: 28px 24px;
+  border-right: 1px solid var(--hair);
+  background: var(--bg);
+  height: calc(100dvh - 69px);
+  position: sticky;
+  top: 0;
+  overflow: auto;
+}
+aside label,
+nav h2 {
+  display: block;
+  font: 600 12px var(--mono);
+  color: var(--ink-soft);
+}
+aside input {
+  margin: 8px 0 6px;
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  width: 100%;
+  padding: 9px;
+  color: var(--ink);
+  background: var(--card);
+  font: 13px var(--mono);
+}
+nav h2 {
+  margin: 24px 0 7px;
+}
+aside ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+aside li a {
+  display: block;
+  padding: 5px 8px;
+  text-decoration: none;
+  border-radius: 4px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+aside a:hover,
+aside a[aria-current="page"] {
+  background: var(--tint);
+}
+aside a[aria-current="page"] {
+  font-weight: 650;
+  box-shadow: inset 2px 0 var(--ink);
+}
+main.prose {
+  min-width: 0;
+  padding: clamp(28px, 5vw, 72px);
+  width: 100%;
+  max-width: 960px;
+}
+main h1 {
+  font-size: clamp(32px, 4vw, 54px);
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin-top: 0;
+}
+main h2 {
+  margin-top: 1.6em;
+}
+main pre,
+main table {
+  max-width: 100%;
+  overflow: auto;
+  display: block;
+}
+main code {
+  overflow-wrap: anywhere;
+}
+main iframe {
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--hair);
+}
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+.skip:focus {
+  left: 10px;
+  top: 10px;
+  background: var(--card);
+  padding: 5px;
+}
+@media (max-width: 720px) {
+  .layout {
+    display: flex;
+    flex-direction: column;
+  }
+  aside {
+    position: static;
+    height: auto;
+    max-height: 35dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  main.prose {
+    padding: 28px 20px;
+  }
+}

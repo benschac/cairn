@@ -1,6 +1,7 @@
 node_modules/
 # The demo's commit patches, written by scripts/demo-patches before the viewer builds.
 apps/viewer/public/api/
+apps/viewer/public/docs/
 dist/
 dist-demo/
 dist-hosted/

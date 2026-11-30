@@ -4,6 +4,11 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
+  "exports": {
+    "./markdown": "./src/markdown.ts",
+    "./search": "./src/search.ts",
+    "./ui/*.css": "./src/ui/*.css"
+  },
   "scripts": {
     "build": "vite build --mode serve",
     "build:demo": "pnpm run demo-patches && vite build --mode demo --outDir dist-demo",

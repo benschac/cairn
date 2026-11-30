@@ -12,6 +12,14 @@ export default Alchemy.Stack(
     // The viewer is a client-only Vite app: a deep link falls back to index.html and boots it.
     const demo = yield* Cloudflare.Website.Vite("Demo", {
       rootDir: "../viewer",
+      // Include the generated docs in the deployment hash so a docs-only edit republishes the site.
+      memo: {
+        workspaces: [
+          { cwd: "public/docs", exclude: [], lockfile: false },
+          { cwd: "../../packages/core" },
+          { cwd: "../../packages/contract" },
+        ],
+      },
       domain: {
         name: "prdtrace.com",
         aliases: ["prddd.com", "www.prddd.com"],

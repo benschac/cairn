@@ -1,0 +1,39 @@
+import { assert, it } from "@effect/vitest";
+import { Array, Effect } from "effect";
+import { brokenPageLinks, matcherOf, searchPagesOf } from "../src/content.ts";
+import { renderPage } from "../src/page.ts";
+
+const guide = {
+  slug: "getting-started",
+  title: "Getting started",
+  markdown:
+    "# Getting started\n\nRun `prd plan` to generate the stack. [Command reference](/docs/reference/cli/plan/)",
+};
+const plan = {
+  slug: "reference/cli/plan",
+  title: "prd plan",
+  markdown: "# prd plan\n\nPlan the stack.",
+};
+
+it.effect("prerenders readable guide content and accessible current navigation", () =>
+  Effect.gen(function* () {
+    const html = yield* renderPage(guide, [guide, plan]);
+    assert.include(html, "Run <code");
+    assert.include(html, "to generate the stack.");
+    assert.include(html, 'aria-current="page"');
+    assert.include(html, 'href="/docs/reference/cli/plan/"');
+  }),
+);
+it("ranks the command and finds its guide through the viewer matcher", () => {
+  const matches = matcherOf(searchPagesOf([guide, plan]))("prd plan");
+  assert.deepStrictEqual(
+    Array.map(matches, (item) => item.slug),
+    [plan.slug, guide.slug],
+  );
+});
+it("reports the source and destination of a missing route", () => {
+  assert.deepStrictEqual(brokenPageLinks([guide, plan]), []);
+  assert.deepStrictEqual(brokenPageLinks([guide]), [
+    "getting-started: missing page /docs/reference/cli/plan/",
+  ]);
+});
