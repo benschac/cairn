@@ -1,5 +1,4 @@
 import { JudgeFlagged } from "../operations/tool-error.ts";
-import { withDocumentedDefault } from "../flag-default.ts";
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
 import { routingOf } from "@prddd/core/catalog";
@@ -272,10 +271,12 @@ export const judgeCommand = Command.make(
   "judge",
   {
     fresh: Flag.Boolean("fresh").pipe(
-      withDocumentedDefault(false, "Ignore previous judgments and ask again"),
+      Flag.withDescription("Ignore previous judgments and ask again"),
+      Flag.withDefault(false),
     ),
     strict: Flag.Boolean("strict").pipe(
-      withDocumentedDefault(false, "Exit 1 when any judgment is a flag"),
+      Flag.withDescription("Exit 1 when any judgment is a flag"),
+      Flag.withDefault(false),
     ),
   },
   (options) =>

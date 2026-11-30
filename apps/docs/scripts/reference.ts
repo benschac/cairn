@@ -1,9 +1,8 @@
-import { Array, Effect, Option, Predicate, Record, Ref, Schema, String } from "effect";
-import { CliOutput, Command, type HelpDoc } from "effect/cli";
+import { Array, Effect, Option, Predicate, Record, Match, Schema, String } from "effect";
+import { Command, CommandSpec } from "effect/cli";
 import { defaultConfig } from "../../../packages/contract/src/config.ts";
 import { schemaDocuments } from "../../../packages/contract/scripts/generate-schema.ts";
 import { prd } from "../../../packages/cli/src/commands/index.ts";
-import { MainCheckout } from "../../../packages/cli/src/main-checkout.ts";
 
 export interface ReferencePage {
   readonly slug: string;
@@ -11,91 +10,93 @@ export interface ReferencePage {
   readonly markdown: string;
 }
 
-const flagRows = (entries: ReadonlyArray<HelpDoc.FlagDoc>) =>
-  Array.map(
-    entries,
-    (flag) =>
-      `| \`--${flag.name}\` ${Array.join(flag.aliases, ", ")} | ${cell(flag.type)} | ${flag.required ? "yes" : "no"} | ${cell(Option.getOrElse(flag.description, () => "—"))} |`,
-  );
 const section = (heading: string, lines: ReadonlyArray<string>) =>
   Array.isReadonlyArrayEmpty(lines) ? [] : Array.appendAll(["", "## " + heading, ""], lines);
-const flagTable = (entries: ReadonlyArray<HelpDoc.FlagDoc>) =>
-  Array.isReadonlyArrayEmpty(entries)
+const fallbackText = (fallbacks: ReadonlyArray<CommandSpec.Fallback>): string =>
+  Array.isReadonlyArrayEmpty(fallbacks)
+    ? "—"
+    : Array.join(
+        Array.map(fallbacks, (fallback) =>
+          Match.value(fallback).pipe(
+            Match.tagsExhaustive({
+              Default: ({ value }) => json(value),
+              DefaultEffect: () => "computed at runtime",
+              Config: () => "configuration",
+              Prompt: () => "interactive prompt",
+            }),
+          ),
+        ),
+        ", ",
+      );
+const repeats = (bounds: CommandSpec.VariadicBounds | undefined) =>
+  bounds === undefined ? "" : ` (repeat ${bounds.min ?? 0}–${bounds.max ?? "∞"})`;
+const flagsTable = (flags: ReadonlyArray<CommandSpec.Flag>) =>
+  Array.isReadonlyArrayEmpty(flags)
     ? []
     : Array.appendAll(
-        ["| Flag | Type | Required | Description |", "| --- | --- | --- | --- |"],
-        flagRows(entries),
+        ["| Flag | Type | Required | Default | Description |", "| --- | --- | --- | --- | --- |"],
+        Array.map(
+          flags,
+          (flag) =>
+            `| \`--${flag.name}\` ${Array.join(flag.aliases, ", ")} | ${cell(flag.typeName + repeats(flag.variadic))} | ${flag.required ? "yes" : "no"} | ${cell(fallbackText(flag.fallbacks))} | ${cell(flag.description ?? "—")} |`,
+        ),
       );
-const helpMarkdown = (help: HelpDoc.HelpDoc): string => {
-  const flags = Array.appendAll(
-    help.flags,
-    Option.getOrElse(Option.fromUndefinedOr(help.inheritedFlags), () => []),
-  );
-  const args = Array.map(
-    Option.getOrElse(Option.fromUndefinedOr(help.args), () => []),
-    (arg) =>
-      `- \`${arg.name}\` (${arg.type}, ${arg.required ? "required" : "optional"}${arg.variadic ? ", repeatable" : ""}). ${Option.getOrElse(arg.description, () => "")}`,
-  );
-  const children = Array.flatMap(
-    Option.getOrElse(Option.fromUndefinedOr(help.subcommands), () => []),
-    (g) => Array.map(g.commands, (c) => `- \`${c.name}\` ${c.description ?? ""}`),
-  );
-  return Array.join(
-    Array.flatten([
-      [help.description, "", "## Usage", "", "```sh", help.usage, "```"],
-      section("Arguments", args),
-      section("Flags", flagTable(flags)),
-      section("Subcommands", children),
-      section(
-        "Global flags",
-        flagTable(Option.getOrElse(Option.fromUndefinedOr(help.globalFlags), () => [])),
-      ),
-    ]),
-    "\n",
-  );
-};
 const pathsOf = (
   command: Command.Command.Any,
   parent: ReadonlyArray<string>,
 ): ReadonlyArray<ReadonlyArray<string>> => {
   const path = Array.append(parent, command.name);
   return Array.prepend(
-    Array.flatMap(command.subcommands, (group) =>
-      Array.flatMap(group.commands, (child) => pathsOf(child, path)),
-    ),
+    Array.flatMap(command.subcommands, (g) => Array.flatMap(g.commands, (c) => pathsOf(c, path))),
     path,
   );
 };
 
-/** Ask the real CLI for its structured help. The help flag exits before a handler can run. */
-export const commandPages = <Name extends string, Input, E, R, ContextInput>(
-  root: Command.Command<Name, Input, ContextInput, E, R>,
-) =>
-  Effect.forEach(Array.drop(pathsOf(root, []), 1), (path) =>
-    Effect.gen(function* () {
-      const result = yield* Ref.make("");
-      yield* Command.runWith(root, { version: "docs" })(
-        Array.append(Array.drop(path, 1), "--help"),
-      ).pipe(
-        Effect.provide(
-          CliOutput.layerPresenter({
-            present: (event) =>
-              Predicate.isTagged(event, "Help")
-                ? Ref.set(result, helpMarkdown(event.helpDoc))
-                : Effect.void,
-          }),
-        ),
-      );
-      const help = yield* Ref.get(result);
+/** CommandSpec projects parser metadata without executing handlers, fallbacks or prompts. */
+export const commandPages = (root: Command.Command.Any) =>
+  Effect.sync(() =>
+    Array.map(Array.drop(pathsOf(root, []), 1), (path) => {
+      const spec = Option.getOrThrow(CommandSpec.resolve(root, path));
       const title = Array.join(path, " ");
-      return {
-        slug: "reference/cli/" + Array.join(Array.drop(path, 1), "/"),
-        title,
-        markdown: `# ${title}\n\n${help}\n`,
-      };
+      const flags = Array.filter(spec.flags, (flag) => !flag.hidden);
+      const local = Array.filter(flags, (flag) => !Predicate.isTagged(flag.scope, "Global"));
+      const args = Array.map(spec.arguments, (arg) => {
+        const name = arg.variadic === undefined ? arg.name : arg.name + "...";
+        return arg.required ? "<" + name + ">" : "[<" + name + ">]";
+      });
+      const usage = Array.join(
+        Array.appendAll(
+          Array.appendAll([title], Array.isArrayNonEmpty(local) ? ["[flags]"] : []),
+          args,
+        ),
+        " ",
+      );
+      const markdown = Array.join(
+        Array.flatten([
+          ["# " + title, "", spec.description ?? "", "", "## Usage", "", "```sh", usage, "```"],
+          section(
+            "Arguments",
+            Array.map(
+              spec.arguments,
+              (arg) =>
+                `- \`${arg.name}\` (${arg.typeName}${repeats(arg.variadic)}). ${arg.description ?? ""}`,
+            ),
+          ),
+          section("Flags", flagsTable(local)),
+          section(
+            "Subcommands",
+            Array.map(spec.subcommands, (sub) => `- \`${sub.name}\` ${sub.description ?? ""}`),
+          ),
+          section(
+            "Global flags",
+            flagsTable(Array.filter(flags, (flag) => Predicate.isTagged(flag.scope, "Global"))),
+          ),
+        ]),
+        "\n",
+      );
+      return { title, slug: "reference/cli/" + Array.join(Array.drop(path, 1), "/"), markdown };
     }),
   );
-
 const isRecord = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 const record = (value: unknown): Readonly<Record<string, unknown>> =>
   isRecord(value) ? value : {};
@@ -113,6 +114,7 @@ const typeOf = (node: Fields): string => {
     );
   if (Predicate.isString(node.$ref)) return String.replace("#/$defs/", "")(node.$ref);
   if (node.type === "array") return `array of ${typeOf(record(node.items))}`;
+  if (isRecord(node.additionalProperties)) return `map of ${typeOf(node.additionalProperties)}`;
   if (Predicate.isString(node.type)) return node.type;
   const choices = Array.dedupe(Array.map(alternatives(node), (child) => typeOf(record(child))));
   return Array.isArrayNonEmpty(choices) ? Array.join(choices, " or ") : "any";
@@ -157,7 +159,7 @@ export const filePage = (slug: string, filename: string, schema: Fields, default
     });
   };
   visit(schema, "", defaults, []);
-  const title = `.cairn/${filename}`;
+  const title = slug === "trace" ? "Trace response" : `.cairn/${filename}`;
   const page: ReferencePage = {
     slug: `reference/files/${slug}`,
     title,
@@ -165,7 +167,9 @@ export const filePage = (slug: string, filename: string, schema: Fields, default
       Array.appendAll(
         [
           `# ${title}`,
-          "",
+          slug === "trace"
+            ? "The viewer receives this response from `/api/trace`. Run `prd status --json` to print it locally."
+            : "",
           "| Field | Type | Required | Default | Description |",
           "| --- | --- | --- | --- | --- |",
         ],
@@ -188,7 +192,7 @@ const files = [
 
 export const referencePages = () =>
   Effect.gen(function* () {
-    const cli = yield* commandPages(prd).pipe(Effect.provide(MainCheckout.fixed(".")));
+    const cli = yield* commandPages(prd);
     const pages = yield* Effect.forEach(files, ([slug, filename, source]) =>
       Effect.gen(function* () {
         const { page, warnings } = filePage(

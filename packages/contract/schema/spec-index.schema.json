@@ -151,7 +151,8 @@
                   "items": {
                     "type": "string",
                     "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
-                  }
+                  },
+                  "default": []
                 },
                 "text": { "type": "string", "minLength": 1 }
               },
@@ -239,7 +240,8 @@
         },
         "required": ["id", "statements"],
         "additionalProperties": true
-      }
+      },
+      "default": []
     },
     "version": { "type": "number", "enum": [1] }
   },

@@ -53,14 +53,18 @@ export const StatusEvent = Schema.Struct({
   cost: Schema.optionalKey(Cost),
   route: Schema.optionalKey(Route),
   failure: Schema.optionalKey(FailureReason),
-  actor: Actor.pipe(Schema.withDecodingDefaultKey(Effect.succeed("orchestrator" as const))),
+  actor: Actor.annotate({ default: "orchestrator" as const }).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("orchestrator" as const)),
+  ),
   detail: Schema.optionalKey(Schema.String),
   model: Schema.optionalKey(Schema.NonEmptyString),
   reasoning: Schema.optionalKey(Reasoning),
   status: TaskStatus,
   taskId: TaskId,
   ts: Schema.DateTimeUtcFromString,
-  v: Schema.Literal(1).pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
+  v: Schema.Literal(1)
+    .annotate({ default: 1 as const })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
 }).check(subscriptionCost);
 export type StatusEvent = typeof StatusEvent.Type;
 

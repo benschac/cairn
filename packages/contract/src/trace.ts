@@ -22,7 +22,9 @@ export const TraceSection = Schema.Struct({
   line: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   parent: Schema.NullOr(SectionId),
   /** One sentence from spec.json; null in the PRD, for a section the index does not hold, and when the trace has none. */
-  summary: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  summary: Schema.NullOr(Schema.String)
+    .annotate({ default: null })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   title: Schema.String,
 });
 export type TraceSection = typeof TraceSection.Type;
@@ -58,12 +60,16 @@ export type TraceStatement = typeof TraceStatement.Type;
 
 export const TraceDocument = Schema.Struct({
   /** Document order; empty in a trace written before items existed. */
-  items: Schema.Array(TraceItem).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+  items: Schema.Array(TraceItem)
+    .annotate({ default: [] })
+    .pipe(Schema.withDecodingDefaultKey(emptyArray)),
   markdown: Schema.String,
   path: Schema.String,
   sections: Schema.Array(TraceSection),
   /** Document order; always empty for the spec. */
-  statements: Schema.Array(TraceStatement).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+  statements: Schema.Array(TraceStatement)
+    .annotate({ default: [] })
+    .pipe(Schema.withDecodingDefaultKey(emptyArray)),
 });
 export type TraceDocument = typeof TraceDocument.Type;
 
@@ -87,17 +93,25 @@ export const TraceTask = ManifestTask.pipe(
     events: Schema.Array(StatusEvent),
     gate: HumanGate,
     /** The statements the task is to prove; empty in a trace written before statements existed. */
-    statements: Schema.Array(StatementId).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+    statements: Schema.Array(StatementId)
+      .annotate({ default: [] })
+      .pipe(Schema.withDecodingDefaultKey(emptyArray)),
     waiting: Schema.Boolean,
     /**
      * A pending task whose every needed task is `done` or `landed`, as the relation index says
      * (see `spec.status.answers-from-the-index`); false in a trace written before it was carried.
      */
-    canStart: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+    canStart: Schema.Boolean.annotate({ default: false }).pipe(
+      Schema.withDecodingDefaultKey(Effect.succeed(false)),
+    ),
     /** The unfinished tasks it needs directly, in id order. */
-    waitsOn: Schema.Array(TaskId).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+    waitsOn: Schema.Array(TaskId)
+      .annotate({ default: [] })
+      .pipe(Schema.withDecodingDefaultKey(emptyArray)),
     /** The unfinished tasks that need it directly, in id order. */
-    waitedOnBy: Schema.Array(TaskId).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+    waitedOnBy: Schema.Array(TaskId)
+      .annotate({ default: [] })
+      .pipe(Schema.withDecodingDefaultKey(emptyArray)),
   }),
 );
 export type TraceTask = typeof TraceTask.Type;
@@ -131,7 +145,9 @@ export const Trace = Schema.Struct({
   feature: Slug,
   judgments: Schema.Array(TraceJudgment),
   /** The notes in `cairn.db`, oldest first; empty in a trace written before notes existed. */
-  notes: Schema.Array(Note).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+  notes: Schema.Array(Note)
+    .annotate({ default: [] })
+    .pipe(Schema.withDecodingDefaultKey(emptyArray)),
   prd: TraceDocument,
   sections: Schema.Array(Schema.Struct({ id: SectionId, status: SectionStatus })),
   spec: TraceDocument,
