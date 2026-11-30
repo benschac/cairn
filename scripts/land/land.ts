@@ -6,8 +6,8 @@
 //
 // The stack is the chain of open pull requests from <top branch> (default: the
 // current branch) down to main. It lands only when every pull request is
-// approved or carries the "reviewed" label, has passing checks including CI's
-// "check" job on its own head, and the chain is a straight line from the current main.
+// approved or carries the "reviewed" label and its applicable checks pass.
+// The full CI suite covers the tip. The entire chain must be a straight line from the current main.
 // --skip-ci drops the wait for CI, for the owner to use when the local gate at the top is enough;
 // a failed check still blocks.
 //
@@ -219,11 +219,11 @@ const land = Effect.fn("land")(function* ({
       : Option.none<string>();
     return {
       pull,
-      checks: checkSummary(pull),
+      checks: checkSummary(pull, top),
       reasons: Array.flatten([
         Array.fromOption(brokenReason),
         Array.fromOption(mergeBlocker(merged)),
-        blockers(pull, { skipCi }),
+        blockers(pull, { topBranch: top, skipCi }),
       ]),
     };
   });

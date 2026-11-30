@@ -92,8 +92,12 @@ the commit hooks.
   "Commit trailers" below.
 
 Submit the committed stack with `gt submit --stack`. GitHub Actions runs
-`pnpm check` on every pull request. By default, `pnpm land` requires the
-`check` job to pass on each PR.
+`pnpm check` on the head of each stack tip, including standalone PRs. An open
+same-repository PR targeting a branch makes that branch an intermediate PR.
+CI checks fork PRs independently. If closing or retargeting a child exposes a
+new tip, run `gh workflow run ci.yml --ref <top-branch>` to check it.
+By default, `pnpm land` requires a passing `check` on the tip and reviews on
+every PR. A push to `main` runs the full suite before deployment.
 
 ## Commit trailers
 
@@ -128,9 +132,8 @@ again. Do not weaken a check, a lint rule or `lefthook.yml` to get it
 through; ask the owner first.
 
 The guard stops an agent running in Claude Code. From a plain terminal, git
-still honours `--no-verify`. CI in `.github/workflows/ci.yml` runs
-`pnpm check` on every pull request, and `pnpm land` requires it, to catch
-that.
+still honours `--no-verify`. The GitHub Actions check on the stack tip
+covers the combined changes before landing.
 
 ## Where things go
 

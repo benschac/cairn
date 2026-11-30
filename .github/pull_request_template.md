@@ -4,7 +4,7 @@
 
 ## Checks
 
-<!-- List the focused checks you ran locally. GitHub Actions runs pnpm check on this PR. -->
+<!-- List the focused checks you ran locally. GitHub Actions runs pnpm check at the stack tip. -->
 
 ## Provenance
 

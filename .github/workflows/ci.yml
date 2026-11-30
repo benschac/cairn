@@ -4,15 +4,43 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  stack-tip:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      is_tip: ${{ steps.children.outputs.is_tip }}
+    steps:
+      # Graphite opens PRs bottom-up. Give the next PR time to appear on a fresh submit.
+      - if: github.event.action == 'opened'
+        run: sleep 12
+      - id: children
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          is_tip=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f base="$HEAD_REF" -F per_page=100 --paginate |
+            jq --slurp 'all(.[][]; .head.repo.id != .base.repo.id)')
+          echo "is_tip=$is_tip" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: stack-tip
+    # Main pushes, manual runs and fork PRs do not use the same-repo stack lookup.
+    if: ${{ !cancelled() && (needs.stack-tip.result == 'skipped' || (needs.stack-tip.result == 'success' && needs.stack-tip.outputs.is_tip == 'true')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         id: node
         with:
@@ -31,7 +59,7 @@ jobs:
   # Every push to main that passes the checks deploys the viewer to prdtrace.com.
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.check.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-prod
