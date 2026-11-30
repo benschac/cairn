@@ -628,3 +628,30 @@ it.effect("--fresh replaces a judgments.json that does not decode; without it th
     expect(textOf(reused.after, "judgments.json")).toBe(files["judgments.json"]);
   }),
 );
+
+it.effect("refuses a judgments.json that is a symbolic link, with or without --fresh", () =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const outsideText = encodeJson({ judgments: [], model: defaults.judge.model, version: 1 });
+    const results = yield* inCheckout(
+      { "manifest.json": manifestOf(FIRST_MODEL), "prd.md": PRD, "spec.md": SPEC },
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* (yield* MainCheckout).root;
+        const elsewhere = yield* fs.makeTempDirectoryScoped();
+        const outside = path.join(elsewhere, "judgments.json");
+        yield* fs.writeFileString(outside, outsideText);
+        yield* fs.symlink(outside, path.join(root, ".cairn", "judgments.json"));
+        const normal = yield* Effect.exit(judgePlan(both));
+        const fresh = yield* Effect.exit(judgePlan({ fresh: true, strict: false }));
+        return { normal, fresh, after: yield* fs.readFileString(outside) };
+      }).pipe(Effect.provide(judging(calls, 1))),
+    );
+    expect(Exit.isFailure(results.result.normal)).toBe(true);
+    expect(Exit.isFailure(results.result.fresh)).toBe(true);
+    expect(results.result.after).toBe(outsideText);
+    const asked = yield* Ref.get(calls);
+    expect(asked).toBe(0);
+  }),
+);
