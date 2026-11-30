@@ -266,3 +266,19 @@ it("prices an attempt's aggregate usage at base rates, since long-context rates 
     { cost: 0.00018, costSource: "priced" },
   ]);
 });
+
+it("reaches a cost limit that the attempts' costs add up to exactly", () => {
+  const config = Schema.decodeUnknownSync(Config)({
+    attempts: { maxAttempts: 10, maxCostUsd: 0.9 },
+  });
+  // 0.7 + 0.1 + 0.1 is 0.8999999999999999 in floating point.
+  const result = attemptsFor(
+    Array.flatMap([0.7, 0.1, 0.1], (cost, i) => [
+      status(i * 2, "running"),
+      status(i * 2 + 1, "failed", { cost }),
+    ]),
+    catalog,
+    config.attempts,
+  );
+  expect([result.terminal, taskCostOf(result).cost]).toEqual([true, 0.9]);
+});
