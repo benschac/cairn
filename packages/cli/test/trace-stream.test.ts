@@ -1,28 +1,32 @@
 import { copyFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
-import { NoteRecord } from "@prddd/contract";
+import { NoteRecord, type Trace } from "@prddd/contract";
 import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
+  Clock,
   Effect,
   FileSystem,
   Layer,
   Option,
   Path,
+  Ref,
   Result,
+  Schedule,
   Stream,
   String,
   Struct,
 } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 import { migration as init } from "../src/migrations/0001_init.ts";
 import { migration as notes } from "../src/migrations/0002_notes.ts";
 import { Git } from "../src/git.ts";
 import { sqliteClient, TraceStore } from "../src/trace-store.ts";
-import { traceStream } from "../src/trace-stream.ts";
+import { type TraceLoadError, traceStream } from "../src/trace-stream.ts";
 import { watchNotes } from "../src/notes-snapshot.ts";
 
 vi.mock("node:fs/promises", async (original) => {
@@ -194,4 +198,137 @@ it.live("reads a version-two notes database without migrating the source checkou
     const files = yield* fs.readDirectory(root);
     expect(files).toEqual(["cairn.db"]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const oneTask =
+  '{"version":1,"feature":"product","baseBranch":"main","tasks":[{"branch":"plan/01-one","commits":[],"dependsOn":[],"files":[],"humanGate":{"required":false,"reasons":[]},"id":"t1","model":"sonnet","parent":null,"prdSections":["prd.product"],"reasoning":"high","sessions":[],"specSections":["spec.spec"],"status":"pending","title":"One","worktree":null}]}';
+const runningLine = '{"ts":"2026-11-29T12:00:00.000Z","taskId":"t1","status":"running"}\n';
+
+/** A temporary repository whose `.cairn/` builds a trace with one task. */
+const repository = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped();
+  const dir = path.join(root, ".cairn");
+  yield* fs.makeDirectory(dir);
+  const file = (name: string) => path.join(dir, name);
+  yield* fs.writeFileString(file("prd.md"), "# PRD {#prd.product}");
+  yield* fs.writeFileString(file("spec.md"), "# Spec {#spec.spec}");
+  yield* fs.writeFileString(file("manifest.json"), oneTask);
+  return { root, file };
+});
+
+/** Runs `traceStream(root)` for the rest of the test's scope; `emitted` reads what it has emitted so far. */
+const follow = Effect.fn(function* (root: string) {
+  const emitted = yield* Ref.make<ReadonlyArray<Result.Result<Trace, TraceLoadError>>>([]);
+  yield* traceStream(root).pipe(
+    Stream.runForEach((result) => Ref.update(emitted, Array.append(result))),
+    Effect.provide(Git.memory()),
+    Effect.forkScoped,
+  );
+  const until = (count: number) =>
+    Ref.get(emitted).pipe(
+      Effect.repeat({
+        until: (results) => Array.length(results) >= count,
+        schedule: Schedule.spaced("20 millis"),
+      }),
+      Effect.timeout("10 seconds"),
+    );
+  return { emitted: Ref.get(emitted), until };
+});
+
+it.live(
+  "appending 3,000 lines within 100 ms gives at most two builds",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { root, file } = yield* repository;
+      const { emitted, until } = yield* follow(root);
+      yield* until(1);
+      // A burst of appends, each a few milliseconds after the last, as an agent writes events.
+      yield* Effect.forEach(
+        Array.range(1, 30),
+        () =>
+          fs
+            .writeFileString(file("events.jsonl"), String.repeat(100)(runningLine), { flag: "a" })
+            .pipe(Effect.andThen(Effect.sleep("3 millis"))),
+        { discard: true },
+      );
+      yield* until(2);
+      yield* Effect.sleep("500 millis");
+      const results = yield* emitted;
+      const builds = Array.drop(results, 1);
+      expect(Array.length(builds)).toBeLessThanOrEqual(2);
+      const last = Option.getOrThrow(Array.last(builds));
+      expect(
+        Result.isSuccess(last) && Option.getOrThrow(Array.head(last.success.tasks)).status,
+      ).toBe("running");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
+);
+
+it.live(
+  "a touch that changes no content emits nothing",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { root, file } = yield* repository;
+      yield* fs.writeFileString(file("events.jsonl"), runningLine);
+      const { emitted, until } = yield* follow(root);
+      yield* until(1);
+      yield* Effect.sleep("300 millis");
+      const now = yield* Clock.currentTimeMillis;
+      yield* fs.utimes(file("events.jsonl"), now, now);
+      yield* fs.writeFileString(file("manifest.json"), oneTask);
+      // Long enough for the watchers' rebuild and one two-second poll.
+      yield* Effect.sleep("2500 millis");
+      const results = yield* emitted;
+      expect(Array.length(results)).toBe(1);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
+);
+
+it.live(
+  "watches the git common directory when .git is a file",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const { root } = yield* repository;
+      const elsewhere = yield* fs.makeTempDirectoryScoped();
+      const gitDir = path.join(elsewhere, "repo.git");
+      const gitInit = yield* spawner.spawn(
+        ChildProcess.make("git", ["init", "--quiet", `--separate-git-dir=${gitDir}`], {
+          cwd: root,
+        }),
+      );
+      const initCode = yield* gitInit.exitCode;
+      expect(initCode).toBe(0);
+      const watched = yield* Ref.make<ReadonlyArray<string>>([]);
+      const observed = Struct.assign(fs, {
+        watch: (target: string) =>
+          Stream.unwrap(Effect.as(Ref.update(watched, Array.append(target)), fs.watch(target))),
+      });
+      const { until } = yield* follow(root).pipe(
+        Effect.provideService(FileSystem.FileSystem, observed),
+      );
+      yield* until(1);
+      const targets = yield* Ref.get(watched).pipe(
+        Effect.repeat({
+          until: (paths) => Array.length(paths) >= 4,
+          schedule: Schedule.spaced("20 millis"),
+        }),
+        Effect.timeout("10 seconds"),
+      );
+      const common = yield* fs.realPath(gitDir);
+      expect(targets).toEqual(
+        expect.arrayContaining([
+          path.join(common, "refs"),
+          path.join(common, "packed-refs"),
+          path.join(common, "HEAD"),
+        ]),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
 );
