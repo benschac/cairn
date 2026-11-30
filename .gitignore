@@ -7,6 +7,8 @@ dist-demo/
 dist-hosted/
 .turbo/
 .alchemy/
+# The hosted stack's local data, one directory per worktree (pnpm dev:hosted).
+.cairn-dev/
 .env
 .env.*
 !.env.example

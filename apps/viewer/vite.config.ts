@@ -1,4 +1,4 @@
-import { Option, Record } from "effect";
+import { Match, Option, Record, String } from "effect";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -35,12 +35,29 @@ export default defineConfig(({ mode }) => {
         `The viewer needs a data source: build it with --mode demo, serve or hosted (got "${mode}")`,
       ),
   );
-  // Only the local source has a `prd serve` behind it to proxy to.
-  const proxy = {
-    "/api": { target: `http://localhost:${port}` },
-    "/presence": { target: `ws://localhost:${port}`, ws: true },
-  };
-  const proxied = source.kind === "local" ? proxy : {};
+  // The local source has a `prd serve` behind it. The hosted source has a Worker behind it only under
+  // `pnpm dev:hosted`, which names its address in `PRDDD_DEV_WORKER`: the API, the sitemap and
+  // robots.txt are the Worker's, and its WebSocket upgrades go along. A hosted build with no such
+  // variable adds no proxy, and neither does any other mode.
+  const worker = Option.filter(Record.get(env, "PRDDD_DEV_WORKER"), String.isNonEmpty);
+  const proxied = Match.value(source.kind).pipe(
+    Match.when("local", () => ({
+      "/api": { target: `http://localhost:${port}` },
+      "/presence": { target: `ws://localhost:${port}`, ws: true },
+    })),
+    Match.when("hosted", () =>
+      Option.match(worker, {
+        onNone: () => ({}),
+        onSome: (target) => ({
+          "/api": { target, ws: true },
+          "/sitemap.xml": { target },
+          "/robots.txt": { target },
+        }),
+      }),
+    ),
+    Match.when("demo", () => ({})),
+    Match.exhaustive,
+  );
   return {
     define: { __PRDDD_SOURCE__: `"${source.kind}"` },
     // The demo's patches and prototypes are static files only the demo serves.
