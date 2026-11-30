@@ -26,6 +26,7 @@ import {
   resumeCheckpoint,
   simulatePlan,
   EDIT_SPEC,
+  SPEC_CHANGED,
   planDraftWarnings,
   withLivePlanning,
   type PlanOptions,
@@ -36,7 +37,14 @@ import { isAbandoned } from "./owner.ts";
 import { checkedEntry } from "./paths.ts";
 import { OperationContext } from "./run.ts";
 import { WriteLog } from "../write-log.ts";
-import { DecisionPayload, decisionFiles, PlanFile, type PendingPlan } from "./plan-state.ts";
+import {
+  DecisionPayload,
+  decisionFiles,
+  PlanFile,
+  TerminalTaskReview,
+  WrittenFiles,
+  type PendingPlan,
+} from "./plan-state.ts";
 
 const hash = (value: string | Uint8Array) =>
   Sha256Hex.make(createHash("sha256").update(value).digest("hex"));
@@ -132,7 +140,9 @@ const issue = Effect.fn("planDecision.issue")(function* (
     if (Array.isReadonlyArrayNonEmpty(changed))
       return yield* fail(
         "stale-decision",
-        "The plan changed while tasks were being drafted.",
+        Array.contains(changed, "spec.md")
+          ? SPEC_CHANGED
+          : "The plan changed while tasks were being drafted.",
         staleHint,
         Array.map(changed, (file) => `.cairn/${file}`),
       );
@@ -179,7 +189,12 @@ const routeOutput = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   });
 const runStep = Effect.fn("planDecision.step")(function* (
   input: PlanInput,
-  resume?: { state: PendingPlan; answer: ContinueInput; files: Readonly<Record<string, string>> },
+  resume?: {
+    state: PendingPlan;
+    answer: ContinueInput;
+    files: Readonly<Record<string, string>>;
+    edited: boolean;
+  },
 ) {
   const options = optionsFor(input);
   const context = yield* OperationContext;
@@ -195,8 +210,12 @@ const runStep = Effect.fn("planDecision.step")(function* (
     return report;
   }
   const action =
-    resume === undefined ? plan(options) : resumeCheckpoint(options, resume.state, resume.answer);
+    resume === undefined
+      ? plan(options)
+      : resumeCheckpoint(options, resume.state, resume.answer, resume.edited);
+  const wroteFiles = yield* Ref.make<Readonly<Record<string, string>>>({});
   return yield* routeOutput(action).pipe(
+    Effect.provideService(WrittenFiles, wroteFiles),
     Effect.andThen(
       Effect.gen(function* () {
         const wrote = yield* written;
@@ -206,13 +225,38 @@ const runStep = Effect.fn("planDecision.step")(function* (
       }),
     ),
     Effect.catchTag("PlanningCheckpoint", (request) =>
-      issue(
-        input,
-        request.state,
-        resume?.state.review.checkpoint === "spec" ? resume.files : undefined,
+      Effect.flatMap(Ref.get(wroteFiles), (wrote) =>
+        issue(
+          input,
+          request.state,
+          // What this step wrote itself, the index of an edited spec among it, is no change.
+          resume?.state.review.checkpoint === "spec"
+            ? Struct.assign(resume.files, wrote)
+            : undefined,
+        ),
       ),
     ),
   );
+});
+/**
+ * The decision files that changed since `stored` was issued. At the terminal's spec review a person
+ * may edit `spec.md` before answering: the tasks are drafted from the edited file
+ * (step 6 of `spec.planning.cairn-plan`), so that edit alone is not a change. A JSON or MCP caller
+ * has no prompt that waits, and such an edit makes its decision stale.
+ */
+const changesSince = Effect.fn("planDecision.changes")(function* (
+  checkpoint: string,
+  stored: typeof envelope.Type,
+) {
+  const current = yield* snapshot(stored.payload);
+  const changed = Array.filter(decisionFiles, (file) => stored.files[file] !== current.files[file]);
+  const terminal = yield* Effect.serviceOption(TerminalTaskReview);
+  const edited =
+    Option.isSome(terminal) &&
+    checkpoint === "spec" &&
+    Array.isReadonlyArrayNonEmpty(changed) &&
+    Array.every(changed, (file) => file === "spec.md");
+  return { current, changed: edited ? [] : changed, edited };
 });
 const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInput) {
   const context = yield* OperationContext;
@@ -302,8 +346,7 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
         )
       : used();
   }
-  const current = yield* snapshot(stored.payload);
-  const changed = Array.filter(decisionFiles, (file) => stored.files[file] !== current.files[file]);
+  const { current, changed, edited } = yield* changesSince(state.review.checkpoint, stored);
   // A stopped process may already have published some approved task files. Continue only the same
   // answer and only when each changed file has exactly the bytes in its immutable write set.
   const recovering =
@@ -318,7 +361,10 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
         (write) => write.file === file && hash(write.text) === current.files[file],
       ),
     );
-  if ((current.revision !== row.revision || Array.isReadonlyArrayNonEmpty(changed)) && !recovering)
+  if (
+    ((current.revision !== row.revision && !edited) || Array.isReadonlyArrayNonEmpty(changed)) &&
+    !recovering
+  )
     return yield* fail(
       "stale-decision",
       row.claim !== null && state.review.checkpoint === "statements"
@@ -334,7 +380,7 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
           wrote: [],
           message: state.review.checkpoint === "spec" ? EDIT_SPEC : "The manifest was not written.",
         }
-      : yield* runStep(input, { state, answer, files: current.files });
+      : yield* runStep(input, { state, answer, files: current.files, edited });
   yield* sql`update plan_decisions set used_at=${DateTime.formatIso(now)} where id=${answer.decision} and claim=${context.id}`;
   return result;
 });
@@ -389,11 +435,7 @@ export const livePlanContinueOperation = {
           "Use the next decision, or call plan again.",
         );
       if (row.checkpoint !== "tasks") {
-        const current = yield* snapshot(stored.payload);
-        const changed = Array.filter(
-          decisionFiles,
-          (file) => current.files[file] !== stored.files[file],
-        );
+        const { changed } = yield* changesSince(row.checkpoint, stored);
         if (Array.isReadonlyArrayNonEmpty(changed))
           return yield* fail(
             "stale-decision",
