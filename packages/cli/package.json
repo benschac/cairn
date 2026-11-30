@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@oxc-project/types": "0.160.0",
     "@xstate/test": "catalog:",
     "fast-check": "catalog:",

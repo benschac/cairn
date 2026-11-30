@@ -194,11 +194,11 @@ it.effect("an item with no heading above it is reported, left as written, and fa
   ).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a missing file fails with MissingFile", () =>
+it.effect("a missing PRD fails with MissingFile", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const { fs, path, root, run } = yield* setup(bare, bare);
-      yield* fs.remove(path.join(root, ".cairn", "spec.md"));
+      yield* fs.remove(path.join(root, ".cairn", "prd.md"));
       const error = yield* Effect.flip(run(false));
       expect(Schema.is(MissingFile)(error)).toBe(true);
     }),
