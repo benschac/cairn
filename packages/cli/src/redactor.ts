@@ -29,9 +29,16 @@ export class RedactionSourceError extends Schema.TaggedError<RedactionSourceErro
 }
 
 /**
+ * A line of a direnv `.envrc` that calls one of direnv's own stdlib directives with plain words:
+ * no quoting, expansion, redirection or command list, so it cannot set a value from a literal.
+ */
+const directive =
+  /^[ \t]*(?:use|layout|dotenv|dotenv_if_exists|source_env|source_env_if_exists|source_up|PATH_add|path_add|watch_file|watch_dir|strict_env|unstrict_env|direnv_version)(?:[ \t]+[^\s;&|<>()$`'"\\#=]+)*[ \t]*(?:#.*)?$/u;
+
+/**
  * Read every assignment, including overwritten values. Reject syntax we cannot safely interpret.
- * A direnv `.envrc` (`shell`) also holds commands such as `use flake`: a line of it with no `=`
- * assigns nothing and is skipped, and any other line still has to parse.
+ * A direnv `.envrc` (`shell`) also calls direnv's directives, such as `use flake`: those lines
+ * are skipped, and any other line still has to parse as an assignment, a comment or a blank.
  */
 const assignments = (text: string, shell: boolean) =>
   Effect.gen(function* () {
@@ -45,7 +52,7 @@ const assignments = (text: string, shell: boolean) =>
       const matched = line.exec(source);
       if (matched === null || String.isEmpty(matched[0])) {
         const command = Array.headNonEmpty(String.split("\n")(String.slice(position)(source)));
-        if (!shell || String.includes("=")(command)) return yield* new RedactionSourceError();
+        if (!shell || !directive.test(command)) return yield* new RedactionSourceError();
         line.lastIndex = position + String.length(command) + 1;
         continue;
       }
