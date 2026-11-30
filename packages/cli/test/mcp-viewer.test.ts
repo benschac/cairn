@@ -122,8 +122,8 @@ it.live(
       expect(draining).toBe(false);
       expect(pending.pollUnsafe()).toBeUndefined();
       yield* Fiber.interrupt(pending);
-      socket.destroy();
-      const restarted = yield* start();
+      // The request is still open: the cancelled stop must not hold the viewer until it ends.
+      const restarted = yield* start().pipe(Effect.timeout("5 seconds"));
       expect(restarted.alreadyRunning).toBe(false);
       const live = yield* HttpClient.get(new URL("/api/trace", restarted.url));
       expect(live.status).toBe(200);
