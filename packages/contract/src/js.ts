@@ -4,10 +4,10 @@ import { basename, dirname, join } from "node:path";
 
 import { String } from "effect";
 
-import { CairnContractError, encodeEventLine } from "./js-values.ts";
+import { PrdddContractError, encodeEventLine } from "./js-values.ts";
 
 export {
-  CairnContractError,
+  PrdddContractError,
   formatStatements,
   formatTrailers,
   migrateManifest,
@@ -23,7 +23,7 @@ const NEWLINE = 10;
  * Appends one event to `events.jsonl` as a single `O_APPEND` write of one line, so concurrent
  * writers never interleave. The event is validated first, as the encoded object a JavaScript
  * caller has to hand (`ts` a string; `v` and `actor` may be left out and are written in);
- * an invalid one throws a `CairnContractError` and writes nothing. A file whose last line has no
+ * an invalid one throws a `PrdddContractError` and writes nothing. A file whose last line has no
  * newline gets one first, in the same write (readers skip the blank line two such writers can leave).
  * A short write throws instead of leaving a torn line behind.
  */
@@ -38,7 +38,7 @@ export const appendEvent = (path: string, event: unknown): void => {
     const bytes = Buffer.from(unterminated ? `\n${line}` : line, "utf8");
     const written = writeSync(fd, bytes);
     if (written !== bytes.length) {
-      throw new CairnContractError({
+      throw new PrdddContractError({
         message: `wrote ${written} of ${bytes.length} bytes to ${path}`,
         path: "",
       });
@@ -61,7 +61,7 @@ export const cairnDir = (cwd: string): string => {
     }),
   );
   if (basename(commonDir) !== ".git") {
-    throw new CairnContractError({
+    throw new PrdddContractError({
       message: `${commonDir} is not a .git directory`,
       path: "cwd",
     });

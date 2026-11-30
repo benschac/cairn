@@ -6,4 +6,4 @@
  * only that branch imports, is not in the bundle.
  */
 // oxlint-disable-next-line no-underscore-dangle -- the name the spec gives the build constant, as Vite documents for `define`
-declare const __CAIRN_SOURCE__: "demo" | "local" | "hosted";
+declare const __PRDDD_SOURCE__: "demo" | "local" | "hosted";

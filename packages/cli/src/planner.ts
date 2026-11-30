@@ -502,9 +502,9 @@ const failed =
   (error: AiError.AiError | PlannerError | PromptError | Schema.SchemaError) =>
     Schema.is(PlannerError)(error) ? error : new PlannerError({ call, reason: error.message });
 
-/** What `claude` reported beside its answer, which the CLI model keeps in the finish part's `cairn` metadata. */
-const CairnMetadata = Schema.Struct({
-  cairn: Schema.Struct({
+/** What `claude` reported beside its answer, which the CLI model keeps in the finish part's `prddd` metadata. */
+const PrdddMetadata = Schema.Struct({
+  prddd: Schema.Struct({
     apiMs: Schema.optional(Schema.Finite),
     costUsd: Schema.optional(Schema.Finite),
     durationMs: Schema.optional(Schema.Finite),
@@ -528,7 +528,7 @@ interface CallDetail {
   readonly target?: string;
 }
 
-/** A call entry's numbers as `cairn.*` span attributes: none of them is prompt or reply text. */
+/** A call entry's numbers as `prddd.*` span attributes: none of them is prompt or reply text. */
 const spanAttributesOf = (entry: CallEntry) =>
   Record.mapKeys(
     Record.filter(
@@ -557,7 +557,7 @@ const spanAttributesOf = (entry: CallEntry) =>
       },
       Predicate.isNotUndefined,
     ),
-    (key) => `cairn.${key}`,
+    (key) => `prddd.${key}`,
   );
 
 const secondsFromMs = (ms: number | undefined) =>
@@ -624,7 +624,7 @@ const timedFor =
       const reported = answered
         ? Option.flatMap(
             Array.findFirst(reply.success.content, (part) => part.type === "finish"),
-            (part) => Schema.decodeUnknownOption(CairnMetadata)(part.metadata),
+            (part) => Schema.decodeUnknownOption(PrdddMetadata)(part.metadata),
           )
         : Option.none();
       const text = answered ? reply.success.text : refusedText(reply.failure);
@@ -634,10 +634,10 @@ const timedFor =
       const fromUsage = <B>(pick: (u: Response.Usage) => B | undefined) =>
         Option.getOrUndefined(Option.flatMap(usage, (u) => Option.fromUndefinedOr(pick(u))));
       const fromReported = <B>(
-        pick: (cairn: (typeof CairnMetadata.Type)["cairn"]) => B | undefined,
+        pick: (prddd: (typeof PrdddMetadata.Type)["prddd"]) => B | undefined,
       ) =>
         Option.getOrUndefined(
-          Option.flatMap(reported, (r) => Option.fromUndefinedOr(pick(r.cairn))),
+          Option.flatMap(reported, (r) => Option.fromUndefinedOr(pick(r.prddd))),
         );
       const entry: CallEntry = {
         apiSeconds: secondsFromMs(fromReported((c) => c.apiMs)),
@@ -689,7 +689,7 @@ const timedFor =
         ),
       );
       return yield* Effect.fromResult(reply);
-    }).pipe(Effect.withSpan("Planner.call", { attributes: { "cairn.call": call } }));
+    }).pipe(Effect.withSpan("Planner.call", { attributes: { "prddd.call": call } }));
 
 /**
  * The turn of a structured reply that did not decode, which `Chat.generateObject` leaves out of

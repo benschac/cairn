@@ -86,7 +86,7 @@ const FACTS: LinkFacts = {
 const opened = () =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
     s.resolve(
@@ -219,7 +219,7 @@ it.effect.prop(
 it.effect("no links are asked for while no PRD is shown", () =>
   inHostedBuild(
     Effect.sync(() => {
-      const { model } = init(Option.getOrThrow(urlFromString(`https://cairn.test${PATH}`)));
+      const { model } = init(Option.getOrThrow(urlFromString(`https://prddd.test${PATH}`)));
       const followed = docLinksFollowed({ model });
       expect(followed.commands).toBeUndefined();
       expect(

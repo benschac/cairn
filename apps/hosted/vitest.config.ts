@@ -29,13 +29,13 @@ export default defineConfig(async () => ({
         },
         bindings: {
           MIGRATIONS: await readD1Migrations("./src/d1/migrations"),
-          CAIRN_STAGE: "test",
-          CAIRN_SOCIAL_IMAGE: "https://hosted.test/social.png",
-          CAIRN_SUPPORT: "local@example.test",
+          PRDDD_STAGE: "test",
+          PRDDD_SOCIAL_IMAGE: "https://hosted.test/social.png",
+          PRDDD_SUPPORT: "local@example.test",
           OPERATOR_TOKEN: "operator-test-only-and-long-enough-to-decode",
-          CAIRN_DOMAIN: "hosted.test",
-          CAIRN_AUTH: "email",
-          CAIRN_BILLING: "managed",
+          PRDDD_DOMAIN: "hosted.test",
+          PRDDD_AUTH: "email",
+          PRDDD_BILLING: "managed",
           // The spec's fixture plans: nothing in code depends on these numbers.
           PLANS:
             '{"free":{"members":3,"prds":3,"privatePrds":3,"publicPrds":null,"guestsPerPrd":5},"paid":[{"name":"team","priceId":"price_team","limits":{"prds":null,"privatePrds":null,"publicPrds":null,"guestsPerPrd":20}}],"graceDays":7}',

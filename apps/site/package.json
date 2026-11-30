@@ -5,8 +5,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "deploy": "pnpm run prepare-demo && CAIRN_SOURCE=demo alchemy deploy --stage prod --yes",
-    "plan": "pnpm run prepare-demo && CAIRN_SOURCE=demo alchemy plan --stage prod",
+    "deploy": "pnpm run prepare-demo && PRDDD_SOURCE=demo alchemy deploy --stage prod --yes",
+    "plan": "pnpm run prepare-demo && PRDDD_SOURCE=demo alchemy plan --stage prod",
     "typecheck": "effect-tsgo tsc --noEmit",
     "prepare-demo": "pnpm --filter @prddd/viewer run demo-patches && pnpm --filter @prddd/docs run build && node stage-docs.ts"
   },

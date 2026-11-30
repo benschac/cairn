@@ -68,7 +68,7 @@ medium run would be about 275 seconds. The medium row was run at #237, before #2
   and splits each draft judged too large. A split sends the whole spec, about 205K tokens, to split
   a draft whose own sections are 1K to 4K characters. None of it has been timed, and no
   `judgments.json` has ever been committed. To plan in a clone with judging on, keep the `judge`
-  block and export `CAIRN_AI_GATEWAY_TOKEN`.
+  block and export `PRDDD_AI_GATEWAY_TOKEN`.
 - **The one-time read.** With #248, every section whose index entry has no `indexedFrom` hash is
   read once: 136 of 180 sections at the stack's base and 142 of 188 on `main` now. At eight calls at
   once that is 4 to 6 minutes, so the first real plan is about 9 to 11 minutes. A dry run writes

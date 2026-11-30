@@ -16,7 +16,7 @@ Array.forEach(
   Record.keys(Record.filter(process.env, (_, key) => String.startsWith("GIT_")(key))),
   (key) => Reflect.deleteProperty(process.env, key),
 );
-const repo = mkdtempSync(join(tmpdir(), "cairn-demo-patches-"));
+const repo = mkdtempSync(join(tmpdir(), "prddd-demo-patches-"));
 const git = (...args: string[]) => {
   const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
   assert.equal(result.status, 0, `git ${Array.join(args, " ")}: ${result.stderr}`);
@@ -39,7 +39,7 @@ const run = (output: string, wanted: Parameters<typeof writePatches>[2]) =>
   Effect.runPromise(writePatches(repo, output, wanted).pipe(Effect.provide(NodeServices.layer)));
 
 await test("it writes one file per commit and one per range, at the routes' paths", async () => {
-  const output = mkdtempSync(join(tmpdir(), "cairn-demo-patches-out-"));
+  const output = mkdtempSync(join(tmpdir(), "prddd-demo-patches-out-"));
   const { skipped, written } = await run(output, {
     commits: [first, second],
     ranges: [{ base: first, head: second }],
@@ -59,7 +59,7 @@ await test("it writes one file per commit and one per range, at the routes' path
 });
 
 await test("a commit git does not have is skipped and named, and the rest are written", async () => {
-  const output = mkdtempSync(join(tmpdir(), "cairn-demo-patches-out-"));
+  const output = mkdtempSync(join(tmpdir(), "prddd-demo-patches-out-"));
   const { skipped, written } = await run(output, {
     commits: [unknown, second],
     ranges: [{ base: unknown, head: second }],

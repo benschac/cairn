@@ -5,8 +5,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "deploy": "pnpm run prepare-site && alchemy deploy --stage \"${CAIRN_STAGE:-prod}\" --yes",
-    "plan": "pnpm run prepare-site && alchemy plan --stage \"${CAIRN_STAGE:-prod}\"",
+    "deploy": "pnpm run prepare-site && alchemy deploy --stage \"${PRDDD_STAGE:-prod}\" --yes",
+    "plan": "pnpm run prepare-site && alchemy plan --stage \"${PRDDD_STAGE:-prod}\"",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit",
     "prepare-site": "pnpm --filter @prddd/viewer run build:hosted && pnpm --filter @prddd/docs run build:hosted && node ../site/stage-docs.ts --hosted"

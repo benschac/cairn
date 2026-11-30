@@ -22,7 +22,7 @@ import {
   SpecSectionId,
 } from "@prddd/contract";
 import type {
-  Config as CairnConfig,
+  Config as PrdddConfig,
   Judgment,
   JudgmentQuestion,
   ManifestTask,
@@ -243,8 +243,8 @@ const JudgmentsText = Schema.fromJsonString(Judgments, { space: 2 });
 /** The planner fields `--source`, `--provider` and `--model` replace for one run. */
 export interface PlannerChoice {
   readonly model: string | undefined;
-  readonly provider: CairnConfig["planner"]["provider"] | undefined;
-  readonly source: CairnConfig["planner"]["source"] | undefined;
+  readonly provider: PrdddConfig["planner"]["provider"] | undefined;
+  readonly source: PrdddConfig["planner"]["source"] | undefined;
 }
 
 /** What `prd plan` was asked: `--spec`, `--yes`, `--respec`, `--accept`, `--dry-run` and the planner flags. */
@@ -478,7 +478,7 @@ const withNewline = (text: string) => (String.endsWith("\n")(text) ? text : `${t
 /** What a step reads: the options, the PRD with its IDs, and the config. */
 interface Inputs {
   readonly documents: PlanDocuments;
-  readonly config: CairnConfig;
+  readonly config: PrdddConfig;
   /** What judging has said in this run, in the order it said it. `judgments.json` keeps them. */
   readonly judged: Ref.Ref<ReadonlyArray<Judgment>>;
   readonly options: PlanOptions;
@@ -1649,7 +1649,7 @@ const printed = (lines: ReadonlyArray<string>) =>
  * (`spec.planning.conflict-scores`). A repository git cannot read, such as one with no commit on
  * the base branch yet, has no history: every file then counts as one that rarely changes.
  */
-const historyFor = Effect.fn("plan.history")(function* (baseBranch: string, config: CairnConfig) {
+const historyFor = Effect.fn("plan.history")(function* (baseBranch: string, config: PrdddConfig) {
   const git = yield* Git;
   return yield* git.history(baseBranch, config.conflicts.history).pipe(
     Effect.map(historyOf),
@@ -2262,7 +2262,7 @@ const savePrd = (text: string) => writeCairn("prd.md", text);
  */
 const statementsStep = Effect.fn("plan.statementsStep")(function* (
   documents: PlanDocuments,
-  config: CairnConfig,
+  config: PrdddConfig,
   options: PlanOptions,
   prd: string,
   manifest: Option.Option<Manifest>,
@@ -2657,7 +2657,7 @@ const endOf = (exit: Exit.Exit<unknown, unknown>) =>
  */
 export const recorded = <A, E, R>(
   options: PlanOptions,
-  config: CairnConfig,
+  config: PrdddConfig,
   effect: Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {

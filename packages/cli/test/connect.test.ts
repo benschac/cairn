@@ -31,14 +31,14 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const route = "/w/w_123456789012/d/doc_abcdefgh1234-my-prd";
-      const doc = yield* documentAddress("https://cairn.example" + route);
+      const doc = yield* documentAddress("https://prddd.example" + route);
       expect(doc).toEqual({
-        origin: "https://cairn.example",
+        origin: "https://prddd.example",
         workspaceId: "w_123456789012",
         documentId: "doc_abcdefgh1234",
       });
       const bad = yield* Effect.result(
-        documentAddress("https://person:password@cairn.example" + route),
+        documentAddress("https://person:password@prddd.example" + route),
       );
       expect(Result.isFailure(bad)).toBe(true);
       expect(safeRemote("https://name:password@example.com/team/repo.git?token=test")).toBe(
@@ -88,8 +88,8 @@ it.live(
           ConfigProvider.layer(
             ConfigProvider.fromEnvRecord({
               HOME: home,
-              CAIRN_AGENT_TOKEN: "override",
-              CAIRN_AGENT_ORIGIN: "https://example.com",
+              PRDDD_AGENT_TOKEN: "override",
+              PRDDD_AGENT_ORIGIN: "https://example.com",
             }),
           ),
         ),
@@ -97,7 +97,7 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-const origin = "https://cairn.example";
+const origin = "https://prddd.example";
 const documentId = "doc_abcdefgh1234";
 const address = origin + "/w/w_123456789012/d/" + documentId;
 const hosted = "# Launch plan\n";
@@ -285,7 +285,7 @@ it.effect("agents of the same name for two PRDs on one origin keep their own tok
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("CAIRN_AGENT_TOKEN is refused without CAIRN_AGENT_ORIGIN naming the origin", () =>
+it.effect("PRDDD_AGENT_TOKEN is refused without PRDDD_AGENT_ORIGIN naming the origin", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const home = yield* fs.makeTempDirectoryScoped();
@@ -295,12 +295,12 @@ it.effect("CAIRN_AGENT_TOKEN is refused without CAIRN_AGENT_ORIGIN naming the or
     }).pipe(env({ HOME: home }));
     const unbound = yield* Effect.result(
       agentCredential(origin, documentId, "agent").pipe(
-        env({ HOME: home, CAIRN_AGENT_TOKEN: "from-b" }),
+        env({ HOME: home, PRDDD_AGENT_TOKEN: "from-b" }),
       ),
     );
     expect(Result.isFailure(unbound)).toBe(true);
     const bound = yield* agentCredential(origin, documentId, "agent").pipe(
-      env({ HOME: home, CAIRN_AGENT_TOKEN: "from-a", CAIRN_AGENT_ORIGIN: origin }),
+      env({ HOME: home, PRDDD_AGENT_TOKEN: "from-a", PRDDD_AGENT_ORIGIN: origin }),
     );
     expect(Option.map(bound, Redacted.value)).toEqual(Option.some("from-a"));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

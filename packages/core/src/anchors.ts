@@ -196,7 +196,7 @@ const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<string> =>
     isKeyRowsAfterHeading(nodes, index) ? [] : blocksOf(node),
   );
 
-/** First level-one heading that shows any text, with Cairn's optional section marker removed. */
+/** First level-one heading that shows any text, with prddd's optional section marker removed. */
 export const firstDocumentTitle = (markdown: string) =>
   Array.findFirst(fromMarkdown(markdown).children, (node) =>
     node.type === "heading" && node.depth === 1

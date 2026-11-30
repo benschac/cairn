@@ -45,7 +45,7 @@ const textOf = (directory: string) =>
  */
 const bundleOf = (mode: string) =>
   Effect.acquireUseRelease(
-    Effect.sync(() => mkdtempSync(join(tmpdir(), "cairn-bundle-"))),
+    Effect.sync(() => mkdtempSync(join(tmpdir(), "prddd-bundle-"))),
     (outDir) =>
       Effect.tryPromise(() =>
         build({
@@ -81,7 +81,7 @@ it.effect(
   "a source in the environment does not override the mode that names one",
   () =>
     Effect.gen(function* () {
-      vi.stubEnv("CAIRN_SOURCE", "demo");
+      vi.stubEnv("PRDDD_SOURCE", "demo");
       const hosted = yield* bundleOf("hosted");
       assert(Array.filter(demoLines, (line) => String.includes(line)(hosted))).toEqual([]);
     }),
@@ -91,7 +91,7 @@ it.effect(
 it.effect("a build with a mode that names no source fails", () =>
   Effect.gen(function* () {
     // A source in the environment is what names one for the default mode, so this one has none.
-    vi.stubEnv("CAIRN_SOURCE", "");
+    vi.stubEnv("PRDDD_SOURCE", "");
     const failure = yield* Effect.flip(bundleOf("production"));
     assert(String.includes("needs a data source")(globalThis.String(failure.cause))).toBe(true);
   }),

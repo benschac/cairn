@@ -16,7 +16,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
       const build = (support: string) =>
         buildDocs(root).pipe(
           Effect.provide(
-            ConfigProvider.layer(ConfigProvider.fromEnvRecord({ CAIRN_SUPPORT: support })),
+            ConfigProvider.layer(ConfigProvider.fromEnvRecord({ PRDDD_SUPPORT: support })),
           ),
         );
       yield* build("https://help.example.org/request(team)");
@@ -28,7 +28,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
       const query = yield* fs.readFileString(path.join(root, "dist/support/index.html"));
       expect(query).toContain('href="https://help.example.org/?a=1&amp;copy;=2"');
       const unsafe = yield* Effect.flip(build("javascript:alert(1)"));
-      expect(unsafe).toBe("CAIRN_SUPPORT must be an email address or HTTPS URL.");
+      expect(unsafe).toBe("PRDDD_SUPPORT must be an email address or HTTPS URL.");
     }),
   );
   t.effect(
@@ -45,7 +45,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
         yield* fs.copyFile(source, path.join(root, "pages/14-support.md"));
         yield* fs.writeFileString(
           path.join(directory, "hosted/.env"),
-          "CAIRN_SUPPORT=help@example.org\n",
+          "PRDDD_SUPPORT=help@example.org\n",
         );
         const check = (values: Record<string, string>, href: string) =>
           Effect.gen(function* () {
@@ -57,7 +57,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
           });
         yield* fs.writeFileString(
           path.join(root, "pages/00-viewer.md"),
-          "# Viewer\n\n```cairn-viewer\n/section/prd.viewer\n```\n",
+          "# Viewer\n\n```prddd-viewer\n/section/prd.viewer\n```\n",
         );
         const embedded = (values: Record<string, string>) =>
           buildHostedDocs(root).pipe(
@@ -69,7 +69,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
         const own = yield* embedded({ VITE_DEMO_ORIGIN: "https://demo.example.org" });
         expect(own).toContain('src="https://demo.example.org/section/prd.viewer"');
         yield* check({}, "mailto:help@example.org");
-        yield* check({ CAIRN_SUPPORT: "https://example.org/team" }, "https://example.org/team");
+        yield* check({ PRDDD_SUPPORT: "https://example.org/team" }, "https://example.org/team");
       }),
   );
 });

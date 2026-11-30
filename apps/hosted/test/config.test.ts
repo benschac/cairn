@@ -4,12 +4,12 @@ import { supportHref } from "@prddd/contract/hosted";
 import { decodeDeployment, resourceNameFor, type DeploymentInput } from "../src/config.ts";
 
 const local = {
-  CAIRN_STAGE: "local",
-  CAIRN_DOMAIN: "localhost",
-  CAIRN_BILLING: "off",
-  CAIRN_AUTH: "email",
-  CAIRN_SOCIAL_IMAGE: "https://docs.example.test/social.png",
-  CAIRN_SUPPORT: "ops@example.test",
+  PRDDD_STAGE: "local",
+  PRDDD_DOMAIN: "localhost",
+  PRDDD_BILLING: "off",
+  PRDDD_AUTH: "email",
+  PRDDD_SOCIAL_IMAGE: "https://docs.example.test/social.png",
+  PRDDD_SUPPORT: "ops@example.test",
   OPERATOR_TOKEN: "local-only-operator-token-for-config-tests",
   STRIPE_SECRET_KEY: "",
   STRIPE_WEBHOOK_SECRET: "",
@@ -41,29 +41,29 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const cases: ReadonlyArray<Partial<DeploymentInput>> = [
-        { CAIRN_DOMAIN: "example.test/path" },
-        { CAIRN_STAGE: "prod/other" },
-        { CAIRN_SUPPORT: "javascript:alert(1)" },
+        { PRDDD_DOMAIN: "example.test/path" },
+        { PRDDD_STAGE: "prod/other" },
+        { PRDDD_SUPPORT: "javascript:alert(1)" },
         {
-          CAIRN_SUPPORT:
+          PRDDD_SUPPORT:
             "https://operator:local-only-operator-token-for-config-tests@example.test/",
         },
-        { CAIRN_SOCIAL_IMAGE: "http://example.test/img" },
-        { CAIRN_AUTH: "google" },
-        { CAIRN_AUTH: "password" },
-        { CAIRN_AUTH: "" },
-        { CAIRN_AUTH: " , " },
-        { CAIRN_BILLING: "managed" },
+        { PRDDD_SOCIAL_IMAGE: "http://example.test/img" },
+        { PRDDD_AUTH: "google" },
+        { PRDDD_AUTH: "password" },
+        { PRDDD_AUTH: "" },
+        { PRDDD_AUTH: " , " },
+        { PRDDD_BILLING: "managed" },
         { OPERATOR_TOKEN: "" },
         { OPERATOR_TOKEN: "   " },
         { OPERATOR_TOKEN: "changeme" },
         { OPERATOR_TOKEN: "a-guessable-token-of-31-letters" },
         {
-          CAIRN_BILLING: "managed",
+          PRDDD_BILLING: "managed",
           STRIPE_SECRET_KEY: " ",
           STRIPE_WEBHOOK_SECRET: "whsec_fixture",
         },
-        { CAIRN_AUTH: "github", GITHUB_CLIENT_ID: "fixture", GITHUB_CLIENT_SECRET: "\t" },
+        { PRDDD_AUTH: "github", GITHUB_CLIENT_ID: "fixture", GITHUB_CLIENT_SECRET: "\t" },
         { OPERATOR_TOKEN: undefined },
       ];
       yield* Effect.forEach(cases, (override) =>
@@ -92,9 +92,9 @@ it.effect("enabled providers require only the secrets they use", () =>
   Effect.gen(function* () {
     const settings = yield* decodeDeployment(
       Struct.assign(local, {
-        CAIRN_DOMAIN: "cairn.example.test",
-        CAIRN_AUTH: "github, email",
-        CAIRN_BILLING: "managed",
+        PRDDD_DOMAIN: "prddd.example.test",
+        PRDDD_AUTH: "github, email",
+        PRDDD_BILLING: "managed",
         GITHUB_CLIENT_ID: "fixture",
         GITHUB_CLIENT_SECRET: "secret",
         STRIPE_SECRET_KEY: "sk_test_fixture",
@@ -107,7 +107,7 @@ it.effect("enabled providers require only the secrets they use", () =>
   }),
 );
 
-it("preserves Alchemy's existing name when an operator adds or removes CAIRN_STAGE", () => {
+it("preserves Alchemy's existing name when an operator adds or removes PRDDD_STAGE", () => {
   const prod = Option.some("prod");
   expect(resourceNameFor(prod, "database", Option.none())).toBe("prod-cairn-database");
   expect(resourceNameFor(prod, "database", Option.some(undefined))).toBeUndefined();

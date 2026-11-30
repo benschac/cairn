@@ -1,4 +1,4 @@
-import { defaultConfig, type Config as CairnConfig } from "@prddd/contract";
+import { defaultConfig, type Config as PrdddConfig } from "@prddd/contract";
 import {
   Array,
   Config,
@@ -113,7 +113,7 @@ const configCheck = Effect.fn("doctor.config")(function* (root: string) {
     };
   if ((yield* fs.stat(directory)).type !== "Directory")
     return {
-      config: Option.none<CairnConfig>(),
+      config: Option.none<PrdddConfig>(),
       result: check(
         "config",
         false,
@@ -141,7 +141,7 @@ const hasSecret = (variable: string) =>
     Effect.orElseSucceed(() => false),
   );
 
-const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: CairnConfig) {
+const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddConfig) {
   if (planner.source === "cli") {
     const installed = yield* version(planner.cli, new CliNotFound({ cli: planner.cli }).message);
     return Result.match(installed, {
@@ -183,7 +183,7 @@ export const doctor = Effect.fn("doctor")(function* (directory = ".", envFailed:
   const configuration = yield* configCheck(root).pipe(
     Effect.catch((error) =>
       Effect.succeed({
-        config: Option.none<CairnConfig>(),
+        config: Option.none<PrdddConfig>(),
         result: check("config", false, `${error.message} Fix .cairn/config.json.`),
       }),
     ),

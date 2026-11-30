@@ -101,12 +101,12 @@ it.effect(
   () =>
     Effect.gen(function* () {
       vi.stubGlobal("WebSocket", FakeSocket);
-      vi.stubGlobal("location", new URL("https://cairn.test/"));
+      vi.stubGlobal("location", new URL("https://prddd.test/"));
       const fiber = yield* Effect.forkChild(Stream.runCollect(roomEvents("doc_cccccccccccc", 2)));
       yield* Effect.yieldNow;
       yield* Effect.yieldNow;
       const [socket] = FakeSocket.made;
-      expect(socket?.url).toBe("wss://cairn.test/api/documents/doc_cccccccccccc/live");
+      expect(socket?.url).toBe("wss://prddd.test/api/documents/doc_cccccccccccc/live");
       const send = (data: unknown) => socket?.dispatchEvent(new MessageEvent("message", { data }));
       socket?.dispatchEvent(new Event("open"));
       send(encodeJson({ access: "read", type: "access" }));

@@ -2,7 +2,7 @@
 
 Open the sample below and select a requirement. Follow its spec sections to the tasks in the stack. Open a task to inspect its branch, commits and available diff. The embedded reader uses the demo repository’s plan.
 
-```cairn-viewer
+```prddd-viewer
 /section/prd.viewer
 ```
 

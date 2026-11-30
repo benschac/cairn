@@ -174,7 +174,7 @@ const signIn = Effect.fn("signIn")(function* (email: string) {
  */
 const deviceToken = Effect.fn("deviceToken")(function* (cookie: string) {
   const issued = yield* Effect.flatMap(
-    post("/api/auth/device/code", { client_id: "cairn-cli" }),
+    post("/api/auth/device/code", { client_id: "prddd-cli" }),
     bodyOf(Schema.Struct({ device_code: Schema.NonEmptyString, user_code: Schema.NonEmptyString })),
   );
   const claimed = yield* send(
@@ -185,7 +185,7 @@ const deviceToken = Effect.fn("deviceToken")(function* (cookie: string) {
   expect([claimed.status, approved.status]).toEqual([200, 200]);
   const granted = yield* Effect.flatMap(
     post("/api/auth/device/token", {
-      client_id: "cairn-cli",
+      client_id: "prddd-cli",
       device_code: issued.device_code,
       grant_type: "urn:ietf:params:oauth:grant-type:device_code",
     }),

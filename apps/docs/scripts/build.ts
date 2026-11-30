@@ -25,12 +25,12 @@ import { agentToolsTable, referencePages } from "./reference.ts";
 export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const configured = yield* Config.option(Config.String("CAIRN_SUPPORT"));
+  const configured = yield* Config.option(Config.String("PRDDD_SUPPORT"));
   const operator = yield* Option.match(configured, {
     onNone: () => Effect.succeed("Self-hosted deployments use the same issue tracker by default."),
     onSome: (value) =>
       Option.match(supportHref(value), {
-        onNone: () => Effect.fail("CAIRN_SUPPORT must be an email address or HTTPS URL."),
+        onNone: () => Effect.fail("PRDDD_SUPPORT must be an email address or HTTPS URL."),
         onSome: (href) =>
           Effect.succeed(
             "Contact [support for this deployment](<" +

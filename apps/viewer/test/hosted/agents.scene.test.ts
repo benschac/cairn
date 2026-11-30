@@ -70,7 +70,7 @@ const fleetOf = (agents: Fleet["agents"]): Fleet => ({
 const atAgents = (workspace: typeof ACME_ADMIN, fleet: Fleet) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${AGENTS_PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${AGENTS_PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL, workspace])));
     s.pipe(remembered(ACME.id));
@@ -339,7 +339,7 @@ it.effect("a guest's 404 is Not available, and another failure says why", () =>
   inHostedBuild(
     Effect.gen(function* () {
       const guest = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString(`https://cairn.test${AGENTS_PATH}`),
+        maybeUrl: urlFromString(`https://prddd.test${AGENTS_PATH}`),
       });
       guest.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME_MEMBER])));
       guest.pipe(remembered(ACME.id));
@@ -352,7 +352,7 @@ it.effect("a guest's 404 is Not available, and another failure says why", () =>
       guest.expect(byRole("button", { name: "New agent" })).toBeAbsent();
 
       const broken = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString(`https://cairn.test${AGENTS_PATH}`),
+        maybeUrl: urlFromString(`https://prddd.test${AGENTS_PATH}`),
       });
       broken.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME_ADMIN])));
       broken.pipe(remembered(ACME.id));
@@ -372,7 +372,7 @@ const commandsOf = (returned: { readonly commands?: ReadonlyArray<unknown> | und
 
 /** The Agents page of Acme, as an admin, with the builder agent listed. */
 const listedModel = (workspace: typeof ACME_ADMIN = ACME_ADMIN) => {
-  const start = init(Option.getOrThrow(urlFromString(`https://cairn.test${AGENTS_PATH}`))).model;
+  const start = init(Option.getOrThrow(urlFromString(`https://prddd.test${AGENTS_PATH}`))).model;
   const signed = update(start, signedIn(meOf([PERSONAL, workspace]))).model;
   return update(signed, agentsLoaded(ACME.id, Result.succeed(fleetOf([builder])))).model;
 };

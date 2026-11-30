@@ -51,7 +51,7 @@ it.effect.prop("only prd serve is polled", [Source], ([source]) =>
 it("a test runs as prd serve serves the viewer, and a stubbed source changes it", () => {
   assert(currentSource()).toEqual({ kind: "local" });
   assert(isDemoBuild()).toBe(false);
-  vi.stubGlobal("__CAIRN_SOURCE__", "demo");
+  vi.stubGlobal("__PRDDD_SOURCE__", "demo");
   assert(currentSource()).toEqual({ kind: "demo" });
   assert(isDemoBuild()).toBe(true);
   vi.unstubAllGlobals();
@@ -59,10 +59,10 @@ it("a test runs as prd serve serves the viewer, and a stubbed source changes it"
 
 it.effect("the demo loads its bundled trace once and the local source loads nothing once", () =>
   Effect.gen(function* () {
-    vi.stubGlobal("__CAIRN_SOURCE__", "demo");
+    vi.stubGlobal("__PRDDD_SOURCE__", "demo");
     const demo = yield* loadTraceOnce();
     assert(demo).toEqual(demoTrace);
-    vi.stubGlobal("__CAIRN_SOURCE__", "local");
+    vi.stubGlobal("__PRDDD_SOURCE__", "local");
     const local = yield* Effect.result(loadTraceOnce());
     assert(Result.isFailure(local)).toBe(true);
   }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
@@ -70,7 +70,7 @@ it.effect("the demo loads its bundled trace once and the local source loads noth
 
 it.effect("a local load against a stub server shows that server's feature name", () =>
   Effect.gen(function* () {
-    vi.stubGlobal("location", new URL("https://cairn.test/"));
+    vi.stubGlobal("location", new URL("https://prddd.test/"));
     const body = encodeJson({ ...demoTrace, feature: "stub-server-feature" });
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(body, { status: 200 })));
     const loaded = yield* pollTrace(TRACE_POLL_INTERVAL).pipe(

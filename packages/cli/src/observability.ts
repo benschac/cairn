@@ -21,7 +21,7 @@ export const CLI_VERSION = "0.0.0";
 /**
  * Exporting a run's spans over OpenTelemetry (`spec.planning.telemetry.otlp`). The spans are the
  * ones Effect already makes: each `Effect.fn`, the `LanguageModel` calls of `effect/ai`, and one
- * `Planner.call` span for each model call, which carries that call's numbers as `cairn.*`
+ * `Planner.call` span for each model call, which carries that call's numbers as `prddd.*`
  * attributes. No attribute and no event holds prompt or reply text.
  */
 
@@ -53,7 +53,7 @@ const tracesUrl = (endpoint: string) => {
 /** The options of the OTLP tracer for `endpoint`: traces go to `<endpoint>/v1/traces`. */
 export const tracerOptions = (endpoint: string, headers: string) => ({
   headers: headersOf(headers),
-  resource: { serviceName: "cairn", serviceVersion: CLI_VERSION },
+  resource: { serviceName: "prddd", serviceVersion: CLI_VERSION },
   // The exit of a command waits for the last spans for this long, and no longer: an endpoint that is
   // not answering must not keep `prd` from ending.
   shutdownTimeout: Duration.seconds(2),

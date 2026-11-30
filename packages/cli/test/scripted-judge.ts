@@ -1,4 +1,4 @@
-import { Config as CairnConfig } from "@prddd/contract";
+import { Config as PrdddConfig } from "@prddd/contract";
 import {
   Array,
   Effect,
@@ -119,7 +119,7 @@ const titleOf = (state: unknown) =>
       : "";
 
 /** The config every field of which is its default. */
-export const defaults = Schema.decodeSync(CairnConfig)({});
+export const defaults = Schema.decodeSync(PrdddConfig)({});
 
 /** The real `Judge` over a decision model that answers from `script`, so verdicts are the real ones. */
 export const scriptedJudge = (script: Script = {}) =>

@@ -1,5 +1,5 @@
 import {
-  Config as CairnConfig,
+  Config as PrdddConfig,
   JudgmentTarget,
   Judgments,
   Manifest,
@@ -67,7 +67,7 @@ const manifestOf = (model: string) =>
     version: 1,
   });
 
-const defaults = Schema.decodeSync(CairnConfig)({});
+const defaults = Schema.decodeSync(PrdddConfig)({});
 const MODELS = Record.keys(defaults.judge.models);
 const FIRST_MODEL = Option.getOrElse(Array.head(MODELS), () => "sonnet");
 
@@ -466,7 +466,7 @@ it.effect("strict judging drops legacy hotspot flags and fresh judging sends no 
 );
 
 const configFor = (id: string, automaticRouting: boolean) =>
-  Schema.decodeSync(CairnConfig)({
+  Schema.decodeSync(PrdddConfig)({
     judge: { automaticRouting },
     routing: {
       harnesses: ["codex"],
@@ -504,7 +504,7 @@ it.effect("reuses answers but refreshes routing policy and concrete model identi
   Effect.gen(function* () {
     const calls = yield* Ref.make(0);
     const files = { "manifest.json": manifestOf("ready"), "prd.md": PRD, "spec.md": SPEC };
-    const run = (config: CairnConfig, saved: Record<string, string>, fresh: boolean) =>
+    const run = (config: PrdddConfig, saved: Record<string, string>, fresh: boolean) =>
       inCheckout(
         { ...files, ...saved, "config.json": encodeJson(config) },
         judgePlan({ fresh, strict: false }).pipe(Effect.provide(judging(calls, 1, config))),
@@ -541,7 +541,7 @@ it.effect("reuses answers but refreshes routing policy and concrete model identi
 
 it.effect("legacy model disagreements remain advisory under strict judging", () =>
   Effect.gen(function* () {
-    const config = Schema.decodeSync(CairnConfig)({ judge: { automaticRouting: false } });
+    const config = Schema.decodeSync(PrdddConfig)({ judge: { automaticRouting: false } });
     const calls = yield* Ref.make(0);
     const { result } = yield* inCheckout(
       {

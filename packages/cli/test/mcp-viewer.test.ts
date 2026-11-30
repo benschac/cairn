@@ -19,7 +19,7 @@ const viewerClient = Effect.gen(function* () {
     "# Store {#spec.store}\n\n- Implements: `prd.store`",
     true,
   );
-  const client = yield* clientFor(repo.root, { CAIRN_PRESENCE_PORT: "0" });
+  const client = yield* clientFor(repo.root, { PRDDD_PRESENCE_PORT: "0" });
   const call = (name: string) => Effect.promise(() => client.callTool({ name, arguments: {} }));
   const start = Effect.fn("startTestViewer")(function* () {
     const { structuredContent, isError } = yield* call("serve_start");
@@ -38,7 +38,7 @@ it.live(
       expect(first.alreadyRunning).toBe(false);
       const again = yield* start();
       expect(again).toEqual({ url: first.url, alreadyRunning: true });
-      const second = yield* clientFor(repo.root, { CAIRN_PRESENCE_PORT: new URL(first.url).port });
+      const second = yield* clientFor(repo.root, { PRDDD_PRESENCE_PORT: new URL(first.url).port });
       const busy = yield* Effect.promise(() =>
         second.callTool({ name: "serve_start", arguments: {} }),
       );
@@ -56,7 +56,7 @@ it.live(
       const closed = yield* probe(first.url);
       expect(Result.isFailure(closed)).toBe(true);
       yield* Effect.promise(() => client.close());
-      const raw = yield* rawMcp(repo.root, { CAIRN_PRESENCE_PORT: "0" });
+      const raw = yield* rawMcp(repo.root, { PRDDD_PRESENCE_PORT: "0" });
       const responseToStart = yield* raw.call(2, "tools/call", {
         name: "serve_start",
         arguments: {},

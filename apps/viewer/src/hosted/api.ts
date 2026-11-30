@@ -71,7 +71,7 @@ export const NOT_FOUND = 404;
 const NO_RESPONSE = 0;
 
 /** Where the viewer keeps the workspace a person last opened, for the redirect from `/`. */
-export const LAST_WORKSPACE_KEY = "cairn.lastWorkspace";
+export const LAST_WORKSPACE_KEY = "prddd.lastWorkspace";
 
 const isRefusal = (response: HttpClientResponse.HttpClientResponse): boolean =>
   Number.isGreaterThanOrEqualTo(response.status, FIRST_ERROR_STATUS);
@@ -107,7 +107,7 @@ const messageOf = (error: { readonly message: string }): string => error.message
 
 /**
  * The ways the sign-in screen offers: `GET /api/sign-in-ways`, which the Worker answers from
- * `CAIRN_AUTH` to a person who has not signed in, in the order the screen lists them. A way the
+ * `PRDDD_AUTH` to a person who has not signed in, in the order the screen lists them. A way the
  * server then refuses (`404`) is still taken off the screen (see `update.ts`). When the ways cannot
  * be loaded (no answer, an error status or a body that is not `WaysIn`) this fails with the
  * sentence the viewer shows, and the screen offers no way: it never shows one that may be off.

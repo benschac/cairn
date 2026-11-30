@@ -90,7 +90,7 @@ export const renderPage = Effect.fn("renderPage")(function* (
                         h.pre.children(source),
                       ),
                     ),
-                fenceViews: { "cairn-viewer": fence(h) },
+                fenceViews: { "prddd-viewer": fence(h) },
               }),
             ),
         ),

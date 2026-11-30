@@ -50,7 +50,7 @@ const post = Effect.fn("device.post")(function* (origin: string, path: string, b
 });
 /** OAuth device grant under the hosted Better Auth device authorization plugin. */
 export const signInDevice = Effect.fn("connect.signInDevice")(function* (origin: string) {
-  const client_id = "cairn-cli";
+  const client_id = "prddd-cli";
   const response = yield* post(origin, "code", { client_id });
   const device = yield* Schema.decodeUnknownEffect(Device)(response).pipe(
     Effect.mapError(() => refuse("Device sign-in is unavailable at this origin.")),

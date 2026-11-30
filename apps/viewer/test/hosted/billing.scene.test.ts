@@ -89,7 +89,7 @@ const followed = (path: string) =>
 const atBilling = (workspace: typeof ACME_OWNER, result: Result.Result<Entitlements, Rejection>) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${BILLING_PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${BILLING_PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL, workspace])));
     s.pipe(remembered(ACME.id));

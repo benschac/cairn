@@ -16,7 +16,7 @@ import {
   formatTrailers as coreFormat,
 } from "../src/index.ts";
 import {
-  CairnContractError,
+  PrdddContractError,
   cairnDir,
   formatStatements,
   formatTrailers,
@@ -26,14 +26,14 @@ import {
   parseManifest,
 } from "@prddd/contract/js";
 
-const isContractError = Schema.is(CairnContractError);
-const thrown = (run: () => unknown): CairnContractError => {
+const isContractError = Schema.is(PrdddContractError);
+const thrown = (run: () => unknown): PrdddContractError => {
   try {
     run();
   } catch (error) {
     if (isContractError(error)) return error;
   }
-  throw new Error("expected a CairnContractError");
+  throw new Error("expected a PrdddContractError");
 };
 
 it.prop("parseManifest decodes what the manifest schema encodes", [Manifest], ([manifest]) => {
@@ -86,7 +86,7 @@ const git = (cwd: string, ...args: ReadonlyArray<string>) =>
   execFileSync("git", Array.fromIterable(args), { cwd, stdio: "ignore" });
 
 it("cairnDir from a linked worktree finds the main checkout's .cairn", () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "cairn-dir-")));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "prddd-dir-")));
   const main = join(root, "main");
   const linked = join(root, "linked");
   mkdirSync(main);
@@ -102,7 +102,7 @@ it("cairnDir from a linked worktree finds the main checkout's .cairn", () => {
 });
 
 it("cairnDir outside a repository throws", () => {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), "cairn-nogit-")));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "prddd-nogit-")));
   expect(() => cairnDir(dir)).toThrow(/git|not a git/iu);
 });
 

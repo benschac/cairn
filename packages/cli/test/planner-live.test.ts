@@ -1,4 +1,4 @@
-import { Config as CairnConfig, defaultConfig } from "@prddd/contract";
+import { Config as PrdddConfig, defaultConfig } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -96,7 +96,7 @@ const configOf = (planner: {
   readonly model?: string;
   readonly small?: string;
 }) =>
-  Schema.decodeSync(CairnConfig)({
+  Schema.decodeSync(PrdddConfig)({
     planner: Struct.assign(planner, { provider: "anthropic" as const, source: "api" as const }),
   });
 
@@ -109,7 +109,7 @@ const only =
     is(error) ? Effect.succeed(error) : Effect.die(error);
 
 /** The live planner of `config`: its model layer over a stub client, and the prompt files on disk. */
-const livePlanner = (config: CairnConfig, env: Layer.Layer<never>, answer: Answer) =>
+const livePlanner = (config: PrdddConfig, env: Layer.Layer<never>, answer: Answer) =>
   Planner.layerWith(config).pipe(
     Layer.provide(languageModel(config).pipe(Layer.provide(env))),
     Layer.provide(NodeServices.layer),
@@ -259,7 +259,7 @@ it.effect(
     }),
 );
 
-const KEY_VARIABLE = Schema.Literals(["CAIRN_PLANNER_KEY", "MY_PLANNER_TOKEN"]);
+const KEY_VARIABLE = Schema.Literals(["PRDDD_PLANNER_KEY", "MY_PLANNER_TOKEN"]);
 
 it.effect.prop(
   "planner.keyEnv names the variable the key is read from, and no other is tried",
@@ -334,7 +334,7 @@ it.effect.prop(
   "a configured agent CLI is looked for when its layer is built, and no key is read",
   [Schema.Literals(["claude", "codex"])],
   ([cli]) => {
-    const config = Schema.decodeSync(CairnConfig)({ planner: { cli } });
+    const config = Schema.decodeSync(PrdddConfig)({ planner: { cli } });
     return Effect.gen(function* () {
       const none = yield* absent;
       const keys = yield* recording;
@@ -379,7 +379,7 @@ const refuses: Answer = (request) =>
   Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({}, { status: 500 })));
 
 const providerConfig = (provider: (typeof Providers)[number]["provider"], keyEnv?: string) =>
-  Schema.decodeSync(CairnConfig)({
+  Schema.decodeSync(PrdddConfig)({
     planner: {
       baseUrl: "https://gateway.test/v1",
       model: "test-model",
@@ -390,7 +390,7 @@ const providerConfig = (provider: (typeof Providers)[number]["provider"], keyEnv
   });
 
 /** The one request a provider's planner sent, after its call has failed on the refusal. */
-const requestOf = (config: CairnConfig, env: Layer.Layer<never>) =>
+const requestOf = (config: PrdddConfig, env: Layer.Layer<never>) =>
   Effect.gen(function* () {
     yield* Effect.ignore(spec("a prd"));
     const wired = yield* Wire;
@@ -437,14 +437,14 @@ Array.forEach(Providers, ({ provider, variable }) => {
 /** Every api provider, the Anthropic one included. */
 const ApiProvider = Schema.Literals(["anthropic", "openai", "openrouter", "openai-compatible"]);
 
-const GATEWAY_VARIABLE = "CAIRN_AI_GATEWAY_TOKEN";
+const GATEWAY_VARIABLE = "PRDDD_AI_GATEWAY_TOKEN";
 const GATEWAY_HEADER = "cf-aig-authorization";
 
 /** A token as a gateway issues it: a header value with nothing a stub would have to escape. */
 const GatewayToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._-]{8,40}$/u));
 
 const gatewayConfig = (provider: typeof ApiProvider.Type, gatewayTokenEnv?: string) =>
-  Schema.decodeSync(CairnConfig)({
+  Schema.decodeSync(PrdddConfig)({
     planner: {
       baseUrl: "https://gateway.test/v1",
       model: "test-model",
@@ -455,7 +455,7 @@ const gatewayConfig = (provider: typeof ApiProvider.Type, gatewayTokenEnv?: stri
   });
 
 /** Every request a provider's planner sent, after its call has failed on the refusal. */
-const requestsOf = (config: CairnConfig, env: Layer.Layer<never>) =>
+const requestsOf = (config: PrdddConfig, env: Layer.Layer<never>) =>
   Effect.gen(function* () {
     yield* Effect.ignore(spec("a prd"));
     const wired = yield* Wire;
@@ -552,7 +552,7 @@ it.prop(
   "planner.small serves index and the two splits when it is set, and planner.model serves every call otherwise",
   [PlannerCall, ModelNames],
   ([call, planner]) => {
-    const config = Schema.decodeSync(CairnConfig)({ planner });
+    const config = Schema.decodeSync(PrdddConfig)({ planner });
     const isSmall = Array.contains(["index", "splitSection", "splitTask"], call);
     const expected = isSmall
       ? Option.orElse(Option.fromUndefinedOr(planner.small), () =>
@@ -635,7 +635,7 @@ it.effect(
 
 it.effect("the tasks prompt shows the model table of the config it was made for", () =>
   Effect.gen(function* () {
-    const config = yield* Schema.decodeEffect(CairnConfig)({
+    const config = yield* Schema.decodeEffect(PrdddConfig)({
       judge: { models: { tiny: "Changes that need no thought" } },
     });
     const prompts = yield* loadPrompts(config.judge.models, config.categories);

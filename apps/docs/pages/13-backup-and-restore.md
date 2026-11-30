@@ -1,6 +1,6 @@
 # Back up and restore a deployment
 
-A backup contains the deployment's workspace and document data, including private PRDs. Choose a location with access limited to the operators who need it. Arrange a maintenance window with your team. Pause connected agents and imports, and ask editors to stop editing until the backup finishes. The export reads D1 and each document room in sequence, so edits made during the export can leave them out of sync. Make the source deployment's operator secret available to the CLI as `CAIRN_OPERATOR_TOKEN`.
+A backup contains the deployment's workspace and document data, including private PRDs. Choose a location with access limited to the operators who need it. Arrange a maintenance window with your team. Pause connected agents and imports, and ask editors to stop editing until the backup finishes. The export reads D1 and each document room in sequence, so edits made during the export can leave them out of sync. Make the source deployment's operator secret available to the CLI as `PRDDD_OPERATOR_TOKEN`.
 
 ```sh
 prd admin backup --origin https://prd.example.org --out workspace.ndjson
@@ -10,7 +10,7 @@ The NDJSON file holds D1 records and room data, including revision bodies, threa
 
 ## Restore into an empty deployment
 
-Deploy the same application version used for the backup into a destination with no workspaces: a restore refuses an archive that another version wrote and names the version it needs. Restore expects matching D1 and room table columns. To upgrade, restore first, then deploy the newer revision. Signing in creates a personal workspace, so perform the restore before the first sign-in. Set `CAIRN_OPERATOR_TOKEN` to the **destination's** secret and double-check the origin.
+Deploy the same application version used for the backup into a destination with no workspaces: a restore refuses an archive that another version wrote and names the version it needs. Restore expects matching D1 and room table columns. To upgrade, restore first, then deploy the newer revision. Signing in creates a personal workspace, so perform the restore before the first sign-in. Set `PRDDD_OPERATOR_TOKEN` to the **destination's** secret and double-check the origin.
 
 ```sh
 prd admin restore --origin https://restore.example.org --in workspace.ndjson

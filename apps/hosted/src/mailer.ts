@@ -19,7 +19,7 @@ export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand:
 
 /**
  * Sends the service's email: sign-in links now, invitations later. The live layer sends through
- * Cloudflare Email Service, the `MAIL` binding, from the `mail.` subdomain of `CAIRN_DOMAIN`. If that
+ * Cloudflare Email Service, the `MAIL` binding, from the `mail.` subdomain of `PRDDD_DOMAIN`. If that
  * service cannot deliver to an address, a transactional email provider takes its place behind this
  * same service.
  */
@@ -31,7 +31,7 @@ export class Mailer extends Context.Service<
     Mailer,
     Effect.gen(function* () {
       const env = yield* HostedEnv;
-      const from = { email: `sign-in@mail.${env.CAIRN_DOMAIN}`, name: "prddd" };
+      const from = { email: `sign-in@mail.${env.PRDDD_DOMAIN}`, name: "prddd" };
       return Mailer.of({
         send: (mail) =>
           Effect.tryPromise({

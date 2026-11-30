@@ -69,7 +69,7 @@ const followed = (path: string) =>
 const atMembers = (workspace: typeof ACME_ADMIN, roster: ReturnType<typeof rosterOf>) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${MEMBERS_PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${MEMBERS_PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL, workspace])));
     s.pipe(remembered(ACME.id));
@@ -402,7 +402,7 @@ it.effect("the personal workspace has no invitation form: it has one member", ()
   inHostedBuild(
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString(`https://cairn.test/settings/w/${PERSONAL.id}/members`),
+        maybeUrl: urlFromString(`https://prddd.test/settings/w/${PERSONAL.id}/members`),
       });
       s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
       s.pipe(remembered(PERSONAL.id));
@@ -422,7 +422,7 @@ it.effect(
     inHostedBuild(
       Effect.gen(function* () {
         const guest = yield* HtmlScene.make(Viewer, {
-          maybeUrl: urlFromString(`https://cairn.test${MEMBERS_PATH}`),
+          maybeUrl: urlFromString(`https://prddd.test${MEMBERS_PATH}`),
         });
         guest.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME_MEMBER])));
         guest.pipe(remembered(ACME.id));
@@ -441,7 +441,7 @@ it.effect("a workspace the person is not in is Not available too, and nothing is
   inHostedBuild(
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString("https://cairn.test/settings/w/w_zzzzzzzzzzzz/members"),
+        maybeUrl: urlFromString("https://prddd.test/settings/w/w_zzzzzzzzzzzz/members"),
       });
       s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
       s.expect(byRole("heading", { name: "Not available" })).toExist();
@@ -454,7 +454,7 @@ it.effect("another failure is shown with the API's words", () =>
   inHostedBuild(
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString(`https://cairn.test${MEMBERS_PATH}`),
+        maybeUrl: urlFromString(`https://prddd.test${MEMBERS_PATH}`),
       });
       s.resolve(LoadMe, signedIn(meOf([PERSONAL, ACME_ADMIN])));
       s.pipe(remembered(ACME.id));
@@ -473,7 +473,7 @@ const INVITE_PATH = "/invite/tok_abc123";
 
 const atInvitation = Effect.gen(function* () {
   const s = yield* HtmlScene.make(Viewer, {
-    maybeUrl: urlFromString(`https://cairn.test${INVITE_PATH}`),
+    maybeUrl: urlFromString(`https://prddd.test${INVITE_PATH}`),
   });
   s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
   return s;
@@ -488,7 +488,7 @@ it.effect(
     inHostedBuild(
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(Viewer, {
-          maybeUrl: urlFromString(`https://cairn.test${INVITE_PATH}`),
+          maybeUrl: urlFromString(`https://prddd.test${INVITE_PATH}`),
         });
         s.resolve(LoadMe, signedOut(["email"]));
         s.expect(data("invite-sign-in")).toHaveText(/Sign in to see this invitation/u);
@@ -610,7 +610,7 @@ const commandsOf = (returned: { readonly commands?: ReadonlyArray<unknown> | und
 
 /** The Members page of Acme, as an admin, with Mia and Owen listed. */
 const listedModel = (workspace: typeof ACME_ADMIN = ACME_ADMIN) => {
-  const start = init(Option.getOrThrow(urlFromString(`https://cairn.test${MEMBERS_PATH}`))).model;
+  const start = init(Option.getOrThrow(urlFromString(`https://prddd.test${MEMBERS_PATH}`))).model;
   const signed = update(start, signedIn(meOf([PERSONAL, workspace]))).model;
   return update(signed, membersLoaded(ACME.id, Result.succeed(rosterOf([ADA, OWEN, MIA])))).model;
 };
@@ -751,7 +751,7 @@ it.effect("a role chosen for one workspace's invitations does not carry over to 
     Effect.sync(() => {
       const other = Struct.assign(ACME_ADMIN, { id: "w_cccccccccccc", name: "Other" });
       const start = init(
-        Option.getOrThrow(urlFromString(`https://cairn.test${MEMBERS_PATH}`)),
+        Option.getOrThrow(urlFromString(`https://prddd.test${MEMBERS_PATH}`)),
       ).model;
       const signed = update(start, signedIn(meOf([PERSONAL, ACME_ADMIN, other]))).model;
       const listed = update(
@@ -778,7 +778,7 @@ it.effect("an invitation accepted after the person went elsewhere does not pull 
   inHostedBuild(
     Effect.sync(() => {
       const start = init(
-        Option.getOrThrow(urlFromString(`https://cairn.test${INVITE_PATH}`)),
+        Option.getOrThrow(urlFromString(`https://prddd.test${INVITE_PATH}`)),
       ).model;
       const signed = update(start, signedIn(meOf([PERSONAL]))).model;
       const offeredModel = update(signed, offered(Result.succeed(WORKSPACE_OFFER))).model;

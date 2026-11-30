@@ -15,7 +15,7 @@ export type Source = typeof Source.Type;
  * The sources by the name a build gives them: `--mode demo`, `--mode hosted` and `--mode serve`, the
  * build `prd serve` serves. Vite refuses `local` as a mode, because `.env.local` is a file, so
  * the local source's mode is `serve`; `local` still names it where no mode is involved, as in
- * `CAIRN_SOURCE`.
+ * `PRDDD_SOURCE`.
  */
 const SOURCES: Record<string, Source> = {
   demo: { kind: "demo" },
@@ -24,7 +24,7 @@ const SOURCES: Record<string, Source> = {
   serve: { kind: "local" },
 };
 
-/** The source a mode (or `CAIRN_SOURCE`) names, or none for a name that names no source. */
+/** The source a mode (or `PRDDD_SOURCE`) names, or none for a name that names no source. */
 export const sourceOfMode = (mode: string): Option.Option<Source> => Record.get(SOURCES, mode);
 
 /**

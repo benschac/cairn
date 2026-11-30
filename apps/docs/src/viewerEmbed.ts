@@ -17,7 +17,7 @@ export const pageFences = (page: Page, language: string) =>
 
 /** Resolve embeds before rendering: an Effect UI view boundary recovers from exceptions. */
 export const viewerEmbeds = Effect.fn("viewerEmbeds")(function* (page: Page, origin: string) {
-  const sources = pageFences(page, "cairn-viewer");
+  const sources = pageFences(page, "prddd-viewer");
   let base = "";
   if (String.isNonEmpty(origin)) {
     const url = URL.parse(origin);

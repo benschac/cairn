@@ -49,7 +49,7 @@ const textOf = (body: unknown): string =>
 /** A server that answers each request with `reply`, and the requests it got. */
 const serving = (reply: () => Response) => {
   const requests: Array<Sent> = [];
-  vi.stubGlobal("location", new URL("https://cairn.test/"));
+  vi.stubGlobal("location", new URL("https://prddd.test/"));
   vi.stubGlobal("fetch", (url: URL | string, options: RequestInit = {}) => {
     requests.push({
       body: Predicate.isNullish(options.body) ? "" : textOf(options.body),
@@ -112,7 +112,7 @@ it.effect.prop(
         assert(Array.length(requests)).toBe(1);
         const request = Option.getOrThrow(Array.head(requests));
         assert(request.method).toBe("POST");
-        assert(request.url).toBe(`https://cairn.test/api/documents/${DOCUMENT}/revisions`);
+        assert(request.url).toBe(`https://prddd.test/api/documents/${DOCUMENT}/revisions`);
         const body = Schema.decodeUnknownSync(
           Schema.Struct({
             base: Schema.String,
@@ -253,7 +253,7 @@ it.effect("a revision is read from its own address", () =>
         {
           body: "",
           method: "GET",
-          url: `https://cairn.test/api/documents/${DOCUMENT}/revisions/rev_ssssssssssss`,
+          url: `https://prddd.test/api/documents/${DOCUMENT}/revisions/rev_ssssssssssss`,
         },
       ]);
     }),

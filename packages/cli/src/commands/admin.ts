@@ -24,7 +24,7 @@ const send = Effect.fn("admin.send")(function* (
   partBytes: number,
 ) {
   const base = yield* Schema.decodeEffect(HostedOrigin)(origin);
-  const token = yield* Config.Redacted("CAIRN_OPERATOR_TOKEN");
+  const token = yield* Config.Redacted("PRDDD_OPERATOR_TOKEN");
   const url = new URL(`/api/admin/${action}`, base);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

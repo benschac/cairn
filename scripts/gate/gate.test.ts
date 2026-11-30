@@ -38,8 +38,8 @@ await test("appendRecord moves a commit to the end and keeps only the latest", (
 // stack: bottom passes, middle fails, top passes. With CHECK_LOG set, the check writes a line to that file when it
 // starts and when it ends; with CHECK_HOLD set, it waits for that file to exist before it ends. Both live outside
 // the repository, so the tree stays clean.
-const repo = mkdtempSync(join(tmpdir(), "cairn-gate-"));
-const outside = mkdtempSync(join(tmpdir(), "cairn-gate-files-"));
+const repo = mkdtempSync(join(tmpdir(), "prddd-gate-"));
+const outside = mkdtempSync(join(tmpdir(), "prddd-gate-files-"));
 // Git sets GIT_DIR and friends inside a hook; the throwaway repository must not see them.
 const env = Record.filter(process.env, (_, key) => !String.startsWith("GIT_")(key));
 const run = (command: string, args: string[]) =>

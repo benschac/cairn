@@ -14,13 +14,13 @@ import type { PrdRoom } from "./src/room/room.ts";
 
 import { viewerAssets } from "./src/viewer-assets.ts";
 
-const configuredStage = Config.option(Config.schema(StageName, "CAIRN_STAGE"));
+const configuredStage = Config.option(Config.schema(StageName, "PRDDD_STAGE"));
 const stage = Effect.gen(function* () {
   const active = yield* Alchemy.Stage;
   const explicit = yield* configuredStage;
   if (Option.isSome(explicit) && explicit.value !== active)
     return yield* Config.fail(
-      new ConfigProvider.SourceError({ message: "CAIRN_STAGE must match the Alchemy --stage." }),
+      new ConfigProvider.SourceError({ message: "PRDDD_STAGE must match the Alchemy --stage." }),
     );
   return active;
 });
@@ -66,12 +66,12 @@ const optionalSecret = (name: string) =>
 
 const plansBinding = Config.String("PLANS").pipe(Config.withDefault(""));
 const publicBindings = {
-  CAIRN_STAGE: stage,
-  CAIRN_DOMAIN: Config.schema(Domain, "CAIRN_DOMAIN"),
-  CAIRN_AUTH: Config.String("CAIRN_AUTH").pipe(Config.withDefault("github,google,email")),
-  CAIRN_BILLING: Config.String("CAIRN_BILLING").pipe(Config.withDefault("managed")),
-  CAIRN_SOCIAL_IMAGE: Config.String("CAIRN_SOCIAL_IMAGE"),
-  CAIRN_SUPPORT: Config.String("CAIRN_SUPPORT").pipe(
+  PRDDD_STAGE: stage,
+  PRDDD_DOMAIN: Config.schema(Domain, "PRDDD_DOMAIN"),
+  PRDDD_AUTH: Config.String("PRDDD_AUTH").pipe(Config.withDefault("github,google,email")),
+  PRDDD_BILLING: Config.String("PRDDD_BILLING").pipe(Config.withDefault("managed")),
+  PRDDD_SOCIAL_IMAGE: Config.String("PRDDD_SOCIAL_IMAGE"),
+  PRDDD_SUPPORT: Config.String("PRDDD_SUPPORT").pipe(
     Config.withDefault("https://github.com/benschac/prddd/issues"),
   ),
 };
@@ -89,7 +89,7 @@ const secrets = {
 /** One Worker for every workspace. `src/worker.ts` exports its `fetch` and `scheduled` handlers. */
 export const Hosted = Cloudflare.Worker("Hosted", {
   name: resourceName("Hosted", "hosted"),
-  domain: publicBindings.CAIRN_DOMAIN,
+  domain: publicBindings.PRDDD_DOMAIN,
   main: "./src/worker.ts",
   compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
   // Retries the room calls of a revocation that failed (see spec.hosted-launch.room).
@@ -146,7 +146,7 @@ export default Alchemy.Stack(
           new Config.ConfigError(new ConfigProvider.SourceError({ message: error.message })),
       ),
     );
-    if (values.CAIRN_BILLING === "managed") {
+    if (values.PRDDD_BILLING === "managed") {
       const raw = yield* plansBinding;
       yield* decodePlans(raw).pipe(
         Effect.mapError(

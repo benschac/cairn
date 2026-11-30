@@ -25,7 +25,7 @@ const textOf = (body: unknown): string =>
 /** A server that answers each request with `reply`, and the requests it got. */
 const serving = (reply: () => Response) => {
   const requests: Array<Sent> = [];
-  vi.stubGlobal("location", new URL("https://cairn.test/"));
+  vi.stubGlobal("location", new URL("https://prddd.test/"));
   vi.stubGlobal("fetch", (url: URL | string, options: RequestInit = {}) => {
     requests.push({
       body: Predicate.isNullish(options.body) ? "" : textOf(options.body),
@@ -84,7 +84,7 @@ it.effect.prop(
           Schema.decodeUnknownSync(Revision)(encodedRevision("rev_aaaaaaaaaaaa", 1)),
         );
         expect(Array.map(requests, ({ method, url }) => [method, url])).toEqual([
-          ["GET", `https://cairn.test/api/documents/${DOCUMENT}/revisions?kind=${which}`],
+          ["GET", `https://prddd.test/api/documents/${DOCUMENT}/revisions?kind=${which}`],
         ]);
       }),
     ),
@@ -106,7 +106,7 @@ it.effect.prop(
         expect(returned).toEqual(made);
         expect(Array.length(requests)).toBe(1);
         expect(requests[0]?.method).toBe("POST");
-        expect(requests[0]?.url).toBe(`https://cairn.test/api/documents/${DOCUMENT}/restore`);
+        expect(requests[0]?.url).toBe(`https://prddd.test/api/documents/${DOCUMENT}/restore`);
         const body = Schema.decodeUnknownSync(
           Schema.Struct({ base: Schema.String, clientId: Schema.String, revision: Schema.String }),
         )(decodeJson(requests[0]?.body ?? ""));

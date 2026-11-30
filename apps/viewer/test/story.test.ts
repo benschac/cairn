@@ -26,7 +26,7 @@ const started = Story.make(Viewer, viewerProps);
 
 /** Starts a story in the demo build, the only one whose init loads the bundled trace. */
 const startedInDemoBuild = Effect.acquireUseRelease(
-  Effect.sync(() => vi.stubGlobal("__CAIRN_SOURCE__", "demo")),
+  Effect.sync(() => vi.stubGlobal("__PRDDD_SOURCE__", "demo")),
   () => started,
   () => Effect.sync(() => vi.unstubAllGlobals()),
 );

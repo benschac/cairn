@@ -2,7 +2,7 @@ import {
   Attempt,
   Sha256Hex,
   TaskId,
-  Config as CairnConfig,
+  Config as PrdddConfig,
   PrdSectionId,
   SpecSectionId,
   TaskDraft,
@@ -204,10 +204,10 @@ const scripted = (script: Script) =>
     }),
   );
 
-const configOf = Schema.decodeSync(CairnConfig);
+const configOf = Schema.decodeSync(PrdddConfig);
 const defaults = configOf({});
 
-const testing = (script: Script, config: CairnConfig = defaults) =>
+const testing = (script: Script, config: PrdddConfig = defaults) =>
   Judge.layerWith(config).pipe(Layer.provideMerge(scripted(script)));
 
 const taskSplitsOf = Calls.use((calls) => calls.taskSplits);
@@ -902,7 +902,7 @@ it.effect("drafts split in the same round depend on each other's replacements", 
 );
 
 it.effect("routes a draft using the only executable catalog model and records its evidence", () => {
-  const config = Schema.decodeSync(CairnConfig)({
+  const config = Schema.decodeSync(PrdddConfig)({
     routing: {
       catalog: {
         version: "v1",

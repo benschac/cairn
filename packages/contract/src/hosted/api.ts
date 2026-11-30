@@ -97,7 +97,7 @@ export const NewWorkspace = Schema.Struct({
 export type NewWorkspace = typeof NewWorkspace.Type;
 
 /**
- * A way in. Each one an operator turns on in `CAIRN_AUTH` needs its own secrets. The order here is
+ * A way in. Each one an operator turns on in `PRDDD_AUTH` needs its own secrets. The order here is
  * the order the sign-in screen lists them in, and the order `GET /api/sign-in-ways` answers in.
  */
 export const Way = Schema.Literals(["github", "google", "email"]);

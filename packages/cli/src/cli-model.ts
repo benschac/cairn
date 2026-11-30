@@ -259,7 +259,7 @@ const emptyFinish = {
 
 /**
  * The finish part for a claude reply: its token counts as `Response.Usage`, and its timings, cost,
- * speed and model under the metadata key `cairn`. A field claude did not print, printed as `null`
+ * speed and model under the metadata key `prddd`. A field claude did not print, printed as `null`
  * or printed as something else stays out, and a total with a part missing is unknown, not a subtotal.
  */
 const finishOf = (result: ClaudeResult) => {
@@ -269,7 +269,7 @@ const finishOf = (result: ClaudeResult) => {
   const cacheRead = count("cache_read_input_tokens");
   const cacheWrite = count("cache_creation_input_tokens");
   const models = Option.map(readAs(Fields, result.modelUsage), Record.keys);
-  const cairn = Record.filter(
+  const prddd = Record.filter(
     {
       apiMs: Option.getOrUndefined(readAs(Schema.Finite, result.duration_api_ms)),
       costUsd: Option.getOrUndefined(readAs(Schema.Finite, result.total_cost_usd)),
@@ -292,7 +292,7 @@ const finishOf = (result: ClaudeResult) => {
   return {
     reason: "stop",
     type: "finish",
-    metadata: Record.isEmptyRecord(cairn) ? undefined : { cairn },
+    metadata: Record.isEmptyRecord(prddd) ? undefined : { prddd },
     usage: {
       inputTokens: {
         cacheRead: Option.getOrUndefined(cacheRead),
@@ -491,7 +491,7 @@ export const layer = (options: CliModelOptions) =>
         Effect.scoped(
           Effect.gen(function* () {
             // Its own empty directory, so a CLI that looks around finds nothing of the repository.
-            const directory = yield* fs.makeTempDirectoryScoped({ prefix: "cairn-planner-" });
+            const directory = yield* fs.makeTempDirectoryScoped({ prefix: "prddd-planner-" });
             const schema = yield* jsonSchemaOf(providerOptions.responseFormat);
             const effort = yield* Effort;
             const args = yield* argumentsFor(directory, schema, effort);

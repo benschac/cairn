@@ -1,5 +1,5 @@
 import {
-  Config as CairnConfig,
+  Config as PrdddConfig,
   LinkFromPath,
   Manifest,
   NoteId,
@@ -439,8 +439,8 @@ it.effect("a database from before labels migrates, and its notes have null label
 it.effect("a judge that cannot be built warns and stores the note without a label", () =>
   inCheckout(
     Effect.gen(function* () {
-      const config = Schema.decodeSync(CairnConfig)({
-        judge: { baseUrl: "https://gateway.example", gatewayTokenEnv: "CAIRN_UNSET_TOKEN" },
+      const config = Schema.decodeSync(PrdddConfig)({
+        judge: { baseUrl: "https://gateway.example", gatewayTokenEnv: "PRDDD_UNSET_TOKEN" },
       });
       const note = yield* noteAdd({ ...options, tokens: DIFF_LINE }).pipe(
         Effect.provide(
@@ -452,7 +452,7 @@ it.effect("a judge that cannot be built warns and stores the note without a labe
       expect(note.label).toBeNull();
       const warnings = yield* TestConsole.errorLines;
       expect(warnings).toHaveLength(1);
-      expect(String(warnings[0])).toContain("CAIRN_UNSET_TOKEN");
+      expect(String(warnings[0])).toContain("PRDDD_UNSET_TOKEN");
     }),
   ),
 );

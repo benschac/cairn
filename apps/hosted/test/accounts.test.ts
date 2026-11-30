@@ -110,14 +110,14 @@ const web = HttpRouter.toWebHandler(
 
 const migrate = Effect.promise(() => applyD1Migrations(env.DB, env.MIGRATIONS));
 
-/** The account settings decoded from the test bindings with `CAIRN_AUTH` and GitHub's secrets replaced. */
+/** The account settings decoded from the test bindings with `PRDDD_AUTH` and GitHub's secrets replaced. */
 const settingsFor = (ways: string, githubId: string, githubSecret: string) =>
   Effect.service(AccountSettings).pipe(
     Effect.provide(AccountSettings.layer),
     Effect.provideService(
       HostedEnv,
       Struct.assign(env, {
-        CAIRN_AUTH: ways,
+        PRDDD_AUTH: ways,
         GITHUB_CLIENT_ID: githubId,
         GITHUB_CLIENT_SECRET: githubSecret,
       }),
@@ -125,11 +125,11 @@ const settingsFor = (ways: string, githubId: string, githubSecret: string) =>
     Effect.result,
   );
 
-/** The Worker's routes for a deployment whose `CAIRN_AUTH` is `auth`, its settings decoded from its bindings. */
+/** The Worker's routes for a deployment whose `PRDDD_AUTH` is `auth`, its settings decoded from its bindings. */
 const deployedWith = (auth: string) => {
   const bindings = HostedEnv.layer(
     Struct.assign(env, {
-      CAIRN_AUTH: auth,
+      PRDDD_AUTH: auth,
       GITHUB_CLIENT_ID: "id",
       GITHUB_CLIENT_SECRET: "secret",
       GOOGLE_CLIENT_ID: "id",
@@ -542,7 +542,7 @@ layer(services)("accounts and workspaces", (it) => {
       const email = address("cli");
       const cookie = yield* signIn(email);
       const issued = yield* Effect.flatMap(
-        post("/api/auth/device/code", { client_id: "cairn-cli" }),
+        post("/api/auth/device/code", { client_id: "prddd-cli" }),
         answer(
           Schema.Struct({ device_code: Schema.NonEmptyString, user_code: Schema.NonEmptyString }),
         ),
@@ -560,7 +560,7 @@ layer(services)("accounts and workspaces", (it) => {
       expect([issued.status, claimed.status, approved.status]).toEqual([200, 200, 200]);
       const token = yield* Effect.flatMap(
         post("/api/auth/device/token", {
-          client_id: "cairn-cli",
+          client_id: "prddd-cli",
           device_code: issued.body.device_code,
           grant_type: "urn:ietf:params:oauth:grant-type:device_code",
         }),
@@ -623,7 +623,7 @@ layer(services)("accounts and workspaces", (it) => {
     }),
   );
 
-  it.effect("a way in is on only when CAIRN_AUTH names it, and needs its secrets", () =>
+  it.effect("a way in is on only when PRDDD_AUTH names it, and needs its secrets", () =>
     Effect.gen(function* () {
       const emailOnly = yield* settingsFor("email", "", "");
       const both = yield* settingsFor("github, email", "id", "secret");
@@ -699,7 +699,7 @@ layer(services)("accounts and workspaces", (it) => {
   );
 
   it.effect(
-    "GET /api/sign-in-ways answers a signed-out request with the ways CAIRN_AUTH turns on, in a fixed order",
+    "GET /api/sign-in-ways answers a signed-out request with the ways PRDDD_AUTH turns on, in a fixed order",
     () =>
       Effect.gen(function* () {
         yield* migrate;

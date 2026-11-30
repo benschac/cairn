@@ -8,7 +8,7 @@ const headers = {
   "content-security-policy":
     "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
 };
-const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize Cairn CLI</title><main><h1>Authorize Cairn CLI</h1><p>Enter the code shown by <code>prd connect</code> to sign in on that computer. Type it yourself; authorizing gives that computer full access to your account.</p><form><label>Device code <input name="code" autocomplete="off" required></label><button name="decision" value="approve">Authorize this computer</button><button name="decision" value="deny">Deny</button></form><p role="status"></p><a href="/" target="_blank" rel="noopener">Sign in to Cairn</a></main><script defer src="/device/consent.js"></script></html>`;
+const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize prddd CLI</title><main><h1>Authorize prddd CLI</h1><p>Enter the code shown by <code>prd connect</code> to sign in on that computer. Type it yourself; authorizing gives that computer full access to your account.</p><form><label>Device code <input name="code" autocomplete="off" required></label><button name="decision" value="approve">Authorize this computer</button><button name="decision" value="deny">Deny</button></form><p role="status"></p><a href="/" target="_blank" rel="noopener">Sign in to prddd</a></main><script defer src="/device/consent.js"></script></html>`;
 const script = `const form=document.querySelector("form");
 const status=document.querySelector('[role="status"]');
 form.addEventListener("submit",async event=>{
@@ -22,8 +22,8 @@ form.addEventListener("submit",async event=>{
     const verified=await fetch("/api/auth/device?user_code="+encodeURIComponent(userCode),{credentials:"same-origin",redirect:"error"});
     const response=!verified.ok?verified:await fetch("/api/auth/device/"+decision,{method:"POST",credentials:"same-origin",redirect:"error",headers:{"content-type":"application/json"},body:JSON.stringify({userCode})});
     if(response.ok){status.textContent=decision==="approve"?"This computer is authorized. Return to the terminal.":"Authorization denied.";return;}
-    status.textContent=response.status===401?"Sign in to Cairn, then submit your device code again.":"Check the code in the terminal and try again.";
-  }catch{status.textContent="Cairn could not be reached. Try again.";}
+    status.textContent=response.status===401?"Sign in to prddd, then submit your device code again.":"Check the code in the terminal and try again.";
+  }catch{status.textContent="prddd could not be reached. Try again.";}
   for(const button of form.querySelectorAll("button")) button.disabled=false;
 });`;
 /** The verification URI advertised by Better Auth. Only an explicit form action redeems a code. */
