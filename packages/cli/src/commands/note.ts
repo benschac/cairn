@@ -25,7 +25,7 @@ import {
 import { Argument, Command, Flag } from "effect/cli";
 
 import { argumentsFor, gitOfCheckout } from "../operations/link.ts";
-import { liveNoteAddOperation, liveNoteResolveOperation } from "../operations/note.ts";
+import { liveNoteAddOperation, liveNoteResolveOperation, noteFailure } from "../operations/note.ts";
 import { runOperation, errorOf } from "../operations/run.ts";
 import { reportOperationError } from "../operations/cli.ts";
 import { Judge } from "../judge.ts";
@@ -79,6 +79,9 @@ const readStdin = Effect.flatMap(Stdio.Stdio, ({ stdin }) =>
 /** The id of the last task among the steps. */
 const lastTaskOf = (steps: ReadonlyArray<Step>) =>
   Option.map(Array.findLast(steps, Schema.is(TaskStep)), ({ id }) => id);
+
+/** Why a note with no link arguments is refused. */
+const NO_ANCHOR = "a note needs link arguments to anchor it";
 
 /** The labels that ask for a change: they are kept only when the note is actionable. */
 const ACTIONABLE_LABELS = ["blocker", "bug", "breaks_spec"];
@@ -173,7 +176,7 @@ export const addAt = Effect.fn("note.addAt")(function* (
 ) {
   const store = yield* TraceStore;
   if (Array.isReadonlyArrayEmpty(steps)) {
-    return yield* new LinkArgError({ reason: "a note needs link arguments to anchor it" });
+    return yield* new LinkArgError({ reason: NO_ANCHOR });
   }
   const anchor = yield* Schema.encodeEffect(LinkFromPath)(steps);
   const session = yield* Option.match(options.session, {
@@ -278,6 +281,11 @@ const addCommand = Command.make(
     Effect.gen(function* () {
       const tokens = yield* tokensAfterAdd;
       const anchor = yield* argumentsFor(withoutOwnFlags(tokens)).pipe(
+        // A note without an anchor is refused before standard input is read, so a terminal does
+        // not wait for an end of input that only leads to the refusal.
+        Effect.filterOrFail(Array.isReadonlyArrayNonEmpty, () =>
+          noteFailure(new LinkArgError({ reason: NO_ANCHOR })),
+        ),
         Effect.mapError((error) => errorOf(error, [])),
         reportOperationError,
       );
