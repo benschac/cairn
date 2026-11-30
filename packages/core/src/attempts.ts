@@ -59,6 +59,12 @@ export const costOf = (
   return { cost: micros / 1_000_000, costSource: "priced" };
 };
 
+export const activityCostOf = (activity: Attempt | UsageEvent, catalog: Catalog) =>
+  activity.kind === "usage"
+    ? costOf(activity.cost, activity.route, activity.usage, activity.model, activity.ts, catalog)
+        .cost
+    : activity.cost;
+
 /** Count cost-bearing activities without turning an unknown charge into a known zero. */
 export const taskCostOf = (
   task: {
@@ -68,12 +74,8 @@ export const taskCostOf = (
   catalog: Catalog = defaultConfig.routing.catalog,
 ) =>
   Array.reduce(
-    Array.appendAll(
-      Array.map(task.attempts, (x) => x.cost),
-      Array.map(
-        task.usageEvents,
-        (x) => costOf(x.cost, x.route, x.usage, x.model, x.ts, catalog).cost,
-      ),
+    Array.map(Array.appendAll(task.attempts, task.usageEvents), (activity) =>
+      activityCostOf(activity, catalog),
     ),
     { cost: 0, unknown: 0 },
     (total, cost) =>

@@ -1,6 +1,6 @@
 import { LabelledNote, StatsReport, TaskId, type Judgment } from "@prddd/contract";
 import { metricsOf, type MetricTask } from "@prddd/core/metrics";
-import { attemptsFor, taskCostOf } from "@prddd/core/attempts";
+import { activityCostOf, attemptsFor, taskCostOf } from "@prddd/core/attempts";
 import type { Config } from "@prddd/contract";
 import {
   Array,
@@ -78,7 +78,7 @@ export const statsOf = (
       },
       leftOutReasons: Array.dedupe(
         Array.filterMap(activities, (a) =>
-          a.cost === null || a.cost === undefined
+          activityCostOf(a, config.routing.catalog) === null
             ? Result.succeed(a.route === "subscription" ? "subscription" : "unpriced")
             : Result.failVoid,
         ),
@@ -94,8 +94,21 @@ export const statsOf = (
     if (t === undefined || !Array.isReadonlyArrayNonEmpty(t.attempts)) return Result.failVoid;
     const first = Array.headNonEmpty(t.attempts),
       last = Array.lastNonEmpty(t.attempts);
-    const estimated = Array.findFirst(
-      j.history?.candidates ?? [],
+    const history = j.history;
+    const chosen =
+      history === undefined
+        ? Option.none()
+        : history.selectedHarness === undefined
+          ? Array.get(history.candidates, history.explored ? 1 : 0)
+          : Array.findFirst(
+              history.candidates,
+              (c) =>
+                c.model === r.modelId &&
+                c.reasoning === r.reasoning &&
+                c.harness === history.selectedHarness,
+            );
+    const estimated = Option.filter(
+      chosen,
       (c) => c.model === r.modelId && c.reasoning === r.reasoning,
     );
     const total = taskCostOf(t, config.routing.catalog);
