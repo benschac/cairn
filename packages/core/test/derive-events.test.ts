@@ -420,3 +420,24 @@ it("keeps a terminal task failed and warns when a later start exceeds its limit"
     Array.map(result.warnings, (w) => w.kind),
   ]).toEqual(["failed", true, 1, ["past-limit"]]);
 });
+
+it("derives a task whose ID names an Object.prototype property like any other", () => {
+  const prototypeNamed = Schema.decodeUnknownSync(Manifest)({
+    baseBranch: "main",
+    feature: "cairn-mvp",
+    tasks: [task("constructor", "01", null, false)],
+    version: 1,
+  });
+  const derived = derive(prototypeNamed, [], noPaths, [], []);
+  expect(
+    Array.map(derived.tasks, ({ id, status, attempts, usageEvents, terminal }) => ({
+      id,
+      status,
+      attempts,
+      usageEvents,
+      terminal,
+    })),
+  ).toEqual([
+    { id: "constructor", status: "pending", attempts: [], usageEvents: [], terminal: false },
+  ]);
+});
