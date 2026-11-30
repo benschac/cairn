@@ -79,18 +79,21 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
       root: Option.none<string>(),
       result: check("git", false, installed.failure),
     };
-  const root = yield* checkout.root.pipe(Effect.timeout("5 seconds"), Effect.option);
+  const lookup = yield* checkout.root.pipe(Effect.timeout("5 seconds"), Effect.result);
+  if (Result.isFailure(lookup))
+    return {
+      root: Option.none<string>(),
+      result: check(
+        "git",
+        false,
+        Predicate.isTagged("TimeoutError")(lookup.failure)
+          ? "git rev-parse timed out after 5 seconds. Run git rev-parse --git-common-dir and check why it hangs."
+          : "Not in a git repository. Run git init, or run prd doctor inside your repo.",
+      ),
+    };
   return {
-    root,
-    result: Option.match(root, {
-      onNone: () =>
-        check(
-          "git",
-          false,
-          "Not in a git repository. Run git init, or run prd doctor inside your repo.",
-        ),
-      onSome: (dir) => check("git", true, `${installed.success}, in ${dir}`),
-    }),
+    root: Option.some(lookup.success),
+    result: check("git", true, `${installed.success}, in ${lookup.success}`),
   };
 });
 

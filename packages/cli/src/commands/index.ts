@@ -1,0 +1,36 @@
+import { Layer } from "effect";
+import { Command } from "effect/cli";
+import { approveCommand } from "./approve.ts";
+import { doctorCommand } from "./doctor.ts";
+import { idsCommand } from "./ids.ts";
+import { initCommand } from "./init.ts";
+import { linkCommand } from "./link.ts";
+import { judgeCommand } from "./judge.ts";
+import { lintCommand } from "./lint.ts";
+import { noteCommand } from "./note.ts";
+import { planCommand } from "./plan.ts";
+import { statusCommand } from "./status.ts";
+import { serveCommand } from "../serve.ts";
+import { environmentLayer } from "../environment.ts";
+import { otlpLayer } from "../observability.ts";
+
+const runtime = otlpLayer.pipe(Layer.provideMerge(environmentLayer));
+
+export const commands = [
+  Command.provide(initCommand, runtime),
+  doctorCommand,
+  Command.provide(idsCommand, runtime),
+  Command.provide(judgeCommand, runtime),
+  Command.provide(linkCommand, runtime),
+  Command.provide(lintCommand, runtime),
+  Command.provide(noteCommand, runtime),
+  Command.provide(planCommand, runtime),
+  Command.provide(statusCommand, runtime),
+  Command.provide(serveCommand, runtime),
+  Command.provide(approveCommand, runtime),
+] as const;
+
+export const prd = Command.make("prd").pipe(
+  Command.withDescription("Turn a markdown PRD into a spec and a stack of branches"),
+  Command.withSubcommands(commands),
+);
