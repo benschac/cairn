@@ -9,10 +9,12 @@ import {
   Layer,
   Option,
   Path,
+  Record,
   Schema,
   String,
 } from "effect";
 import { MainCheckout } from "./main-checkout.ts";
+import { DEFAULT_KEY_VARIABLES, TYPESAFE_API_KEY } from "./models.ts";
 import { loadConfig } from "./workspace.ts";
 
 /** An unreadable or malformed secret source must never be included in a diagnostic. */
@@ -87,7 +89,7 @@ export class Redactor extends Context.Service<
         );
         const credentials = Array.dedupe(
           Array.appendAll(
-            ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "TYPESAFE_API_KEY"],
+            Array.append(Record.values(DEFAULT_KEY_VARIABLES), TYPESAFE_API_KEY),
             Array.getSomes(
               Array.map(
                 [
