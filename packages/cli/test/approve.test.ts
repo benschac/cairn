@@ -3,6 +3,7 @@ import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
+  Console,
   DateTime,
   Effect,
   FileSystem,
@@ -12,7 +13,10 @@ import {
   Record,
   Schema,
   String,
+  Struct,
 } from "effect";
+
+import { vi } from "vitest";
 
 import { approve, ApprovalRefused } from "../src/commands/approve.ts";
 import { Git } from "../src/git.ts";
@@ -216,5 +220,29 @@ it.live("refuses when git user.name is unset, writing nothing", () =>
       const after = yield* eventsFile(root);
       expect(after).toBe(before);
     }),
+  ),
+);
+
+it.live("prints the reviewer checklist before reporting approval", () =>
+  inCheckout(
+    {
+      "events.jsonl": EVENTS,
+      "prd.md":
+        PRD +
+        "\nDone when:\n\n- Rows persist. {#prd.store#v1}\n- The display reads well. <!-- human --> {#prd.store#v2}\n",
+    },
+    ada,
+    () =>
+      Effect.gen(function* () {
+        const printed = vi.fn<(...args: ReadonlyArray<unknown>) => void>();
+        const base = yield* Console.Console;
+        yield* approve("t1").pipe(
+          Effect.provideService(Console.Console, Struct.assign(base, { log: printed })),
+        );
+        expect(printed.mock.calls).toEqual([
+          ["Done when:\n- [ ] A person judges this: The display reads well.\n- [ ] Rows persist."],
+          ["t1 done"],
+        ]);
+      }),
   ),
 );

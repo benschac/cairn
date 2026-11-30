@@ -1,3 +1,4 @@
+import { formatStatements } from "@prddd/contract/js";
 import { TaskId, Trace } from "@prddd/contract";
 import type { Manifest, TraceTask } from "@prddd/contract";
 import { statusTreeOf } from "@prddd/core/status-tree";
@@ -178,20 +179,45 @@ export const statusLines = (trace: Trace): ReadonlyArray<string> => {
   );
 };
 
+export class StatusTaskError extends Schema.TaggedError<
+  StatusTaskError,
+  { readonly brand: unique symbol }
+>()("StatusTaskError", {
+  message: Schema.String,
+}) {}
+
 /**
  * `prd status`: each stack as a tree, one line per task with its status, branch, model and gate,
  * then the warnings; or with `json` the Trace. Both bring the manifest's snapshot up to date.
  */
-export const status = Effect.fn("status")(function* (options: { readonly json: boolean }) {
+export const status = Effect.fn("status")(function* (options: {
+  readonly json: boolean;
+  readonly task?: string | undefined;
+}) {
   // The JSON is the Trace the server serves, notes and all. The tree shows no notes, so only the
   // JSON opens cairn.db, and a database that cannot be read does not stop the tree.
   const input = yield* options.json
     ? loadServedTraceInput.pipe(Effect.provide(TraceStore.layer))
     : loadTraceInput;
   const trace = traceOf(input);
+  const selected = Array.findFirst(trace.tasks, (task) => task.id === options.task);
+  if (options.task !== undefined && Option.isNone(selected)) {
+    return yield* new StatusTaskError({ message: `${options.task} is not a task in the manifest` });
+  }
+  if (options.json && Option.isSome(selected)) {
+    return yield* new StatusTaskError({
+      message: "Choose --task for the task report or --json for the full trace.",
+    });
+  }
   yield* refreshSnapshot(input.manifest, trace.tasks);
   if (options.json) {
     yield* Console.log(encodeTrace(trace));
+  } else if (Option.isSome(selected)) {
+    const task = selected.value;
+    const row = Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate });
+    yield* Console.log(lineOfTask(row, 0, { branch: true, note: () => readinessOf(task) }));
+    const block = formatStatements(task, trace, { order: "document" });
+    if (String.isNonEmpty(block)) yield* Console.log(block);
   } else {
     yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
   }
@@ -201,14 +227,18 @@ export const status = Effect.fn("status")(function* (options: { readonly json: b
 export const statusCommand = Command.make(
   "status",
   {
+    task: Flag.String("task").pipe(
+      Flag.withDescription("Show one task and its done-when statements"),
+      Flag.optional,
+    ),
     json: Flag.Boolean("json").pipe(
       Flag.withDescription("Print the Trace the server serves as JSON"),
       Flag.withDefault(false),
     ),
   },
-  ({ json }) =>
+  ({ json, task }) =>
     // Git is read in the main checkout, and only a command that reads it needs a repository.
-    status({ json }).pipe(
+    status({ json, task: Option.getOrUndefined(task) }).pipe(
       Effect.asVoid,
       Effect.provide(
         Layer.unwrap(

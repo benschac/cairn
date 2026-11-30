@@ -8,6 +8,7 @@ import { CairnContractError, encodeEventLine } from "./js-values.ts";
 
 export {
   CairnContractError,
+  formatStatements,
   formatTrailers,
   migrateManifest,
   parseConfig,

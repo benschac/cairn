@@ -1,3 +1,4 @@
+import { formatStatements } from "@prddd/contract/js";
 import { EventJson } from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { traceOf } from "@prddd/core/trace";
@@ -87,6 +88,8 @@ export const approve = Effect.fn("approve")(function* (taskId: string) {
   const line = encodeEvent({ actor: `human:${name}`, status: "done", taskId: task.id, ts, v: 1 });
   // A file that does not end in a newline would take the event onto its last line.
   const lead = String.isEmpty(existing) || String.endsWith("\n")(existing) ? "" : "\n";
+  const checklist = formatStatements(task, before, { order: "review" });
+  if (String.isNonEmpty(checklist)) yield* Console.log(checklist);
   yield* fs.makeDirectory(path.dirname(file), { recursive: true });
   yield* fs.writeFileString(file, `${lead}${line}\n`, { flag: "a" });
   const after = yield* Effect.map(loadTraceInput, traceOf);

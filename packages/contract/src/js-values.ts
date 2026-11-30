@@ -1,5 +1,6 @@
-import { Array, Option, Result, Schema, SchemaIssue, String, pipe } from "effect";
+import { Array, Option, Order, Result, Schema, SchemaIssue, String, pipe } from "effect";
 
+import type { Trace, TraceStatement, TraceTask } from "./trace.ts";
 import { Config } from "./config.ts";
 import { Event, EventJson } from "./events.ts";
 import { Manifest } from "./manifest.ts";
@@ -62,4 +63,37 @@ const checkVersion = parser(VersionOnly);
 export const migrateManifest = (input: unknown): unknown => {
   checkVersion(input);
   return input;
+};
+
+/** Render a task's acceptance criteria from the PRD in its trace. */
+export const formatStatements = (
+  task: Pick<TraceTask, "statements">,
+  trace: Pick<Trace, "prd">,
+  { order }: { readonly order: "document" | "review" },
+): string => {
+  const statements = Array.filter(trace.prd.statements, (statement) =>
+    Array.contains(task.statements, statement.id),
+  );
+  const ordered =
+    order === "review"
+      ? Array.sort(
+          statements,
+          Order.mapInput(Order.Boolean, (statement: TraceStatement) => !statement.human),
+        )
+      : statements;
+  if (Array.isReadonlyArrayEmpty(ordered)) return "";
+  return Array.join(
+    Array.prepend(
+      Array.map(ordered, (statement) => {
+        const draft = statement.draft ? "DRAFT, nobody has agreed to this: " : "";
+        const humanLabel = statement.human ? "A person judges this: " : "";
+        const proof = Array.isReadonlyArrayEmpty(statement.provedBy)
+          ? ""
+          : ` (proved by ${Array.join(statement.provedBy, ", ")})`;
+        return `- ${order === "review" ? "[ ] " : ""}${draft}${humanLabel}${statement.text}${proof}`;
+      }),
+      "Done when:",
+    ),
+    "\n",
+  );
 };

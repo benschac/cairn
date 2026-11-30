@@ -2,13 +2,25 @@ import { Manifest, Sha, SpecSectionId, TaskId } from "@prddd/contract";
 import { traceOf } from "@prddd/core/trace";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Layer, Path, Record, Schema, String } from "effect";
+import {
+  Array,
+  Console,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Record,
+  Schema,
+  String,
+  Struct,
+} from "effect";
 
 import { refreshSnapshot, snapshotText, status, statusLines } from "../src/commands/status.ts";
 import { Git, GitHistory } from "../src/git.ts";
 import { inputsHashOf, loadTrace, loadTraceInput } from "../src/load-trace.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { TraceStore } from "../src/trace-store.ts";
+import { vi } from "vitest";
 import { SqlError } from "effect/sql/SqlError";
 
 const PRD = "# Product {#prd.product}\n\n## Store {#prd.store}\n";
@@ -337,3 +349,27 @@ it("keeps key order and prints arrays that fit on one line, wrapping the ones th
     ),
   );
 });
+
+it.effect("prints just the chosen task and its done-when statements", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.writeFileString(
+        path.join(root, ".cairn", "prd.md"),
+        PRD + "\nDone when:\n\n- The store persists. {#prd.store#v1}\n",
+      );
+      const printed = vi.fn<(...args: ReadonlyArray<unknown>) => void>();
+      const base = yield* Console.Console;
+      yield* status({ json: false, task: "t2" }).pipe(
+        Effect.provideService(Console.Console, Struct.assign(base, { log: printed })),
+      );
+      expect(printed.mock.calls).toEqual([
+        [expect.stringContaining("t2  pending  Title of t2")],
+        ["Done when:\n- The store persists."],
+      ]);
+      const error = yield* Effect.flip(status({ json: false, task: "missing" }));
+      expect(error.message).toContain("missing is not a task");
+    }),
+  ),
+);
