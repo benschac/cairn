@@ -1,7 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { archive } from "@prddd/contract/hosted/archive";
-import { ConfigProvider, Effect, Exit, FileSystem, Layer, Path, Stream } from "effect";
+import { Array, ConfigProvider, Effect, Exit, FileSystem, Layer, Path, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { transfer } from "../src/commands/admin.ts";
 
@@ -17,22 +17,35 @@ it.effect(
         "test",
         Stream.make({ type: "d1", table: "workspaces", row: { id: "ws" } } as const),
       ).pipe(Stream.decodeText(), Stream.mkString);
+      const partBytes = 64;
       let requests = 0;
+      let parts: ReadonlyArray<string> = [];
       const fetch: typeof globalThis.fetch = async (input, init) => {
         requests++;
         expect(init?.redirect).toBe("error");
         const request = new Request(input, init);
+        const url = new URL(request.url);
         expect(request.headers.get("authorization")).toBe("Bearer operator-test");
+        // A restore uploads the file in bounded parts, then asks for them to be restored together.
+        if (request.method === "PUT") {
+          expect(url.pathname).toMatch(
+            new RegExp("^/api/admin/restore/[0-9a-f-]{36}/" + parts.length + "$"),
+          );
+          parts = Array.append(parts, await request.text());
+          return new Response(null, { status: 204 });
+        }
         if (request.method === "POST") {
-          expect(new URL(request.url).pathname).toBe("/api/admin/restore");
-          expect(await request.text()).toBe(fixture);
+          expect(url.pathname).toMatch(/^\/api\/admin\/restore\/[0-9a-f-]{36}$/);
+          expect(url.searchParams.get("parts")).toBe(String(parts.length));
           return new Response('{"d1":1,"room":0}');
         }
         expect(new URL(request.url).pathname).toBe("/api/admin/backup");
         return requests === 1 ? new Response(fixture) : new Response("", { status: 503 });
       };
       const run = (base: string, action: "backup" | "restore") =>
-        transfer(base, action, file).pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+        transfer(base, action, file, partBytes).pipe(
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
       yield* run("https://operator.test", "backup");
       yield* run("https://operator.test", "restore");
       const failed = yield* Effect.exit(run("https://operator.test", "backup"));
@@ -41,7 +54,10 @@ it.effect(
       expect(Exit.isFailure(insecure)).toBe(true);
       const contents = yield* fs.readFileString(file);
       expect(contents).toBe(fixture);
-      expect(requests).toBe(3);
+      expect(parts.length).toBe(Math.ceil(fixture.length / partBytes));
+      expect(parts.length).toBeGreaterThan(1);
+      expect(Array.join(parts, "")).toBe(fixture);
+      expect(requests).toBe(parts.length + 3);
     }).pipe(
       Effect.scoped,
       Effect.provide(

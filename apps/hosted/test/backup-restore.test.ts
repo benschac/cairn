@@ -536,3 +536,38 @@ it.effect(
       expect(restored).toBe(200);
     }),
 );
+
+it.effect("an archive uploaded in parts restores as one", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    const { doc } = yield* seedSource;
+    const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
+    const target = make(env.DRILL_TARGET, true);
+    const run = "7b0f3f3e-8f0a-4a52-9a43-1d2f3c4b5a69";
+    const bytes = new TextEncoder().encode(archive);
+    const middle = Math.floor(bytes.length / 2) + 1;
+    const send = (method: string, path: string, body: Uint8Array | null) =>
+      Effect.promise(() =>
+        target.handler(
+          new Request(origin + "/api/admin/restore/" + path, {
+            method,
+            body,
+            headers: { authorization: "Bearer " + token },
+          }),
+        ),
+      ).pipe(Effect.map((response) => response.status));
+    const uploads = yield* Effect.all([
+      send("PUT", run + "/0", bytes.slice(0, middle)),
+      send("PUT", run + "/1", bytes.slice(middle)),
+    ]);
+    expect(uploads).toEqual([204, 204]);
+    const missing = yield* send("POST", "0d6b2f43-3c55-4f0e-8e7f-0d1c2b3a4f5e?parts=1", null);
+    expect(missing).toBe(400);
+    const restored = yield* send("POST", run + "?parts=2", null);
+    expect(restored).toBe(200);
+    const comments = yield* roomRows(doc, "select body from comments");
+    expect(comments).toEqual([{ body: "First." }]);
+    const left = yield* Effect.promise(() => env.DRILL_BLOBS.list({ prefix: "admin-upload/" }));
+    expect(left.objects).toEqual([]);
+  }),
+);
