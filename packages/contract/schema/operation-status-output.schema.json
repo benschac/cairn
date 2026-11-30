@@ -12,6 +12,52 @@
           "items": {
             "type": "object",
             "properties": {
+              "history": {
+                "type": "object",
+                "properties": {
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "model": { "type": "string" },
+                        "reasoning": {
+                          "type": "string",
+                          "enum": ["low", "medium", "high", "xhigh", "max"]
+                        },
+                        "harness": { "type": "string" },
+                        "tasks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "costPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                        "firstPass": { "type": "number" },
+                        "leftOut": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "model",
+                        "reasoning",
+                        "harness",
+                        "tasks",
+                        "costPerVerified",
+                        "firstPass",
+                        "leftOut"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "constraints": { "type": "array", "items": { "type": "string" } },
+                  "selectedHarness": { "type": "string" },
+                  "explored": { "type": "boolean" }
+                },
+                "required": ["candidates", "constraints", "explored"],
+                "additionalProperties": true
+              },
               "explanation": { "type": "string" },
               "recommendation": {
                 "type": "object",
@@ -111,7 +157,8 @@
                   "oneFeature",
                   "separable",
                   "risk",
-                  "complexity"
+                  "complexity",
+                  "history"
                 ]
               },
               "round": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
