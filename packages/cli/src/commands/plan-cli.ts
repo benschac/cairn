@@ -215,7 +215,8 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
       yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
     if (result.kind === "stopped") {
       // A declined task review prints nothing: the question it answered says what was not written.
-      if (!declinedTasks) yield* Console.log(result.message);
+      const declined = declinedTasks || (yield* Ref.get(taskAnswer)) === "no";
+      if (!declined) yield* Console.log(result.message);
       // The warning is advice; a PRD the run could not read has already failed it.
       const warnings = yield* planDraftWarnings(options).pipe(Effect.orElseSucceed(() => []));
       yield* Effect.forEach(warnings, (warning) => Console.log(warning), { discard: true });

@@ -42,6 +42,7 @@ import {
   decisionFiles,
   PlanFile,
   AskedSpecReview,
+  TerminalTaskReview,
   WrittenFiles,
   type PendingPlan,
 } from "./plan-state.ts";
@@ -78,6 +79,7 @@ const fail = (code: string, message: string, hint: string, files: ReadonlyArray<
       : message,
     hint,
   });
+const MANIFEST_NOT_WRITTEN = "The manifest was not written.";
 const staleHint = "Call plan again; it continues from the files as they are.";
 const asFailure = (error: unknown) =>
   Schema.is(
@@ -226,6 +228,10 @@ const runStep = Effect.fn("planDecision.step")(function* (
     Effect.andThen(
       Effect.gen(function* () {
         const wrote = yield* written;
+        const review = yield* Effect.serviceOption(TerminalTaskReview);
+        const answered = Option.isSome(review) ? yield* Ref.get(review.value) : null;
+        if (answered === "no")
+          return { kind: "stopped" as const, wrote, message: MANIFEST_NOT_WRITTEN };
         return input.stopAfter === "spec"
           ? { kind: "stopped" as const, wrote, message: EDIT_SPEC }
           : { kind: "done" as const, wrote, warnings: yield* planDraftWarnings(options) };
@@ -398,7 +404,7 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
       ? {
           kind: "stopped" as const,
           wrote: [],
-          message: state.review.checkpoint === "spec" ? EDIT_SPEC : "The manifest was not written.",
+          message: state.review.checkpoint === "spec" ? EDIT_SPEC : MANIFEST_NOT_WRITTEN,
         }
       : yield* runStep(input, { state, answer, files: current.files, edited });
   // A successor decision marked this one used when it was stored.
