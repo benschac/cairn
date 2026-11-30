@@ -130,22 +130,20 @@ const snapshot = Effect.fn("planDecision.snapshot")(function* (payload: string) 
 const issue = Effect.fn("planDecision.issue")(function* (
   input: PlanInput,
   state: PendingPlan,
-  expected?: Readonly<Record<string, string>>,
+  expected: Readonly<Record<string, string>>,
 ) {
   const payload = yield* Schema.encodeEffect(encodedPayload)({ input, state });
   const { revision, files } = yield* snapshot(payload);
-  if (expected !== undefined) {
-    const changed = Array.filter(decisionFiles, (file) => expected[file] !== files[file]);
-    if (Array.isReadonlyArrayNonEmpty(changed))
-      return yield* fail(
-        "stale-decision",
-        Array.contains(changed, "spec.md")
-          ? SPEC_CHANGED
-          : "The plan changed while tasks were being drafted.",
-        staleHint,
-        Array.map(changed, (file) => `.cairn/${file}`),
-      );
-  }
+  const changed = Array.filter(decisionFiles, (file) => expected[file] !== files[file]);
+  if (Array.isReadonlyArrayNonEmpty(changed))
+    return yield* fail(
+      "stale-decision",
+      state.review.checkpoint === "tasks" && Array.contains(changed, "spec.md")
+        ? SPEC_CHANGED
+        : "The plan changed while the planner was working.",
+      staleHint,
+      Array.map(changed, (file) => `.cairn/${file}`),
+    );
   const text = yield* Schema.encodeEffect(envelope)({ payload, files });
   const id = DecisionId.make(`d_${String.replaceAll("-", "")(randomUUID())}`);
   const { checkpoint } = state.review;
@@ -212,6 +210,9 @@ const runStep = Effect.fn("planDecision.step")(function* (
     resume === undefined
       ? plan(options)
       : resumeCheckpoint(options, resume.state, resume.answer, resume.edited);
+  // The files as the step found them, which a decision it returns must still match but for its own
+  // writes: an edit made while the model worked is not what the model read.
+  const baseline = resume === undefined ? (yield* snapshot("")).files : resume.files;
   const wroteFiles = yield* Ref.make<Readonly<Record<string, string>>>({});
   return yield* routeOutput(action).pipe(
     Effect.provideService(WrittenFiles, wroteFiles),
@@ -225,14 +226,7 @@ const runStep = Effect.fn("planDecision.step")(function* (
     ),
     Effect.catchTag("PlanningCheckpoint", (request) =>
       Effect.flatMap(Ref.get(wroteFiles), (wrote) =>
-        issue(
-          input,
-          request.state,
-          // What this step wrote itself, the index of an edited spec among it, is no change.
-          resume?.state.review.checkpoint === "spec"
-            ? Struct.assign(resume.files, wrote)
-            : undefined,
-        ),
+        issue(input, request.state, Struct.assign(baseline, wrote)),
       ),
     ),
   );
