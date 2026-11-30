@@ -5,7 +5,7 @@ import { restoredBlobKey } from "../src/room/backup.ts";
 import { type DocumentId, newId, randomId } from "@prddd/contract/hosted";
 import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Array, Effect, Layer, Predicate, Schema, String, Struct } from "effect";
+import { Array, Effect, Exit, Layer, Predicate, Schema, String, Struct } from "effect";
 import { HttpRouter } from "effect/http";
 import { BackupRoute } from "../src/backup.ts";
 import { HostedEnv } from "../src/env.ts";
@@ -615,5 +615,43 @@ it.effect("a restore sweeps what a run killed a day earlier left behind", () =>
       ]),
     );
     expect(Array.flatMap(objects, (listed) => listed.objects)).toEqual([]);
+  }),
+);
+
+it.effect("a restore refuses a destination where someone has already signed in", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    yield* seedSource;
+    yield* Effect.promise(() =>
+      env.DRILL_TARGET.prepare(
+        "insert into user(id,name,email,emailVerified,createdAt,updatedAt) values(?,?,?,?,?,?)",
+      )
+        .bind("early", "Reader", "reader@example.test", 1, at, at)
+        .run(),
+    );
+    const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
+    const refused = yield* statusOf(make(env.DRILL_TARGET, true), archive);
+    expect(refused).toBe(409);
+    // While a restore holds its claim, nobody can sign up.
+    const db = env.DRILL_TARGET;
+    yield* clear(db);
+    yield* Effect.promise(() =>
+      db
+        .prepare(
+          "insert into admin_restore_claim(singleton,digest,owner,expires,fresh) values(1,'digest','run',unixepoch()+600,1)",
+        )
+        .run(),
+    );
+    const signUp = yield* Effect.exit(
+      Effect.tryPromise(() =>
+        db
+          .prepare(
+            "insert into user(id,name,email,emailVerified,createdAt,updatedAt) values(?,?,?,?,?,?)",
+          )
+          .bind("during", "Reader", "during@example.test", 1, at, at)
+          .run(),
+      ),
+    );
+    expect(Exit.isFailure(signUp)).toBe(true);
   }),
 );
