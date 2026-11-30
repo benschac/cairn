@@ -21,7 +21,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
         );
       yield* build("https://help.example.org/request(team)");
       const page = yield* fs.readFileString(path.join(root, "dist/support/index.html"));
-      expect(page).toContain('href="https://help.example.org/request%28team%29"');
+      expect(page).toContain('href="https://help.example.org/request(team)"');
       expect(page).toContain('href="https://github.com/benschac/prddd/issues"');
       expect(page).not.toContain("<!-- operator-support -->");
       const unsafe = yield* Effect.flip(build("javascript:alert(1)"));

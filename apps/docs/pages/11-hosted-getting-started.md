@@ -8,7 +8,7 @@ Create a document and give it a title, or import a Markdown file. Open the PRD f
 
 ## Bring in a collaborator
 
-Invite a workspace member to collaborate across the workspace. For someone who only needs this PRD, invite them from the document's sharing controls and choose whether they can read or comment. Send them the document address. A private PRD still requires the recipient to sign in with the invited account.
+Invite a workspace member to collaborate across the workspace. For someone who only needs this PRD, invite them from the document's sharing controls and choose whether they can read or comment. Ask the recipient to open the emailed invitation, sign in with the invited account and accept it. Once they accept, they can use the document address to return to the private PRD.
 
 ## Connect implementation
 
