@@ -1,7 +1,15 @@
-import { Console, Effect } from "effect";
+import { Console, Effect, Runtime, Schema } from "effect";
 import { Command } from "effect/cli";
 import { environmentLayer } from "../environment.ts";
 import { doctor, exitCodeOf, formatChecks } from "../doctor.ts";
+
+/** A check failed. The lines already say what to fix, so the runtime only exits with status 1. */
+export class DoctorFailed extends Schema.TaggedError<
+  DoctorFailed,
+  { readonly brand: unique symbol }
+>()("DoctorFailed", {}) {
+  override readonly [Runtime.errorReported] = false;
+}
 
 export const doctorCommand = Command.make(
   "doctor",
@@ -12,6 +20,6 @@ export const doctorCommand = Command.make(
       Effect.catch(() => doctor(".", true)),
     );
     yield* Console.log(formatChecks(results));
-    process.exitCode = exitCodeOf(results);
+    return yield* exitCodeOf(results) === 0 ? Effect.void : Effect.fail(new DoctorFailed());
   }),
 ).pipe(Command.withDescription("Check git, project configuration and planner availability"));

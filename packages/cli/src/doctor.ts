@@ -71,6 +71,9 @@ const version = Effect.fn("doctor.version")(function* (command: string, missing:
   );
 });
 
+/** How git words a directory outside any repository. */
+const NOT_A_REPOSITORY = /not a git repository/iu;
+
 const gitCheck = Effect.fn("doctor.git")(function* () {
   const checkout = yield* MainCheckout;
   const installed = yield* version("git", "git was not found on PATH. Install git.");
@@ -88,7 +91,9 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
         false,
         Predicate.isTagged("TimeoutError")(lookup.failure)
           ? "git rev-parse timed out after 5 seconds. Run git rev-parse --git-common-dir and check why it hangs."
-          : "Not in a git repository. Run git init, or run prd doctor inside your repo.",
+          : Option.isSome(String.match(NOT_A_REPOSITORY)(lookup.failure.reason))
+            ? "Not in a git repository. Run git init, or run prd doctor inside your repo."
+            : `git rev-parse failed: ${lookup.failure.reason}. Run git rev-parse --git-common-dir and fix the reported error.`,
       ),
     };
   return {

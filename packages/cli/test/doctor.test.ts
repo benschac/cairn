@@ -1,6 +1,16 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Stream, Struct } from "effect";
+import {
+  Array,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Stream,
+  String,
+  Struct,
+} from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
 
@@ -32,7 +42,20 @@ const fixture = Effect.fn(function* () {
       );
       return { out: formatChecks(results), code: exitCodeOf(results) };
     });
-  return { run, fs, directory, file };
+  const snapshot = Effect.gen(function* () {
+    const listed = yield* fs.readDirectory(cwd, { recursive: true });
+    const names = Array.sort(listed, String.Order);
+    return yield* Effect.forEach(names, (name) =>
+      Effect.gen(function* () {
+        const target = path.join(cwd, name);
+        const info = yield* fs.stat(target);
+        if (info.type !== "File") return [name, info.type];
+        const bytes = yield* fs.readFile(target);
+        return [name, bytes];
+      }),
+    );
+  });
+  return { run, fs, directory, file, snapshot };
 });
 
 it.effect(
@@ -40,19 +63,18 @@ it.effect(
   () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const { run, fs, directory, file } = yield* fixture();
+        const { run, fs, directory, file, snapshot } = yield* fixture();
         yield* fs.makeDirectory(directory);
         const config = '{"planner":{"source":"cli","cli":"claude"}}';
         yield* fs.writeFileString(file, config);
+        const before = yield* snapshot;
         const report = yield* run();
         expect(report.code).toBe(0);
         expect(report.out).toMatch(
           /^ok +git +git version .*\nok +config +.*cli claude.*\nok +planner +claude 2.1.3 is on PATH$/,
         );
-        const after = yield* fs.readFileString(file);
-        expect(after).toBe(config);
-        const files = yield* fs.readDirectory(directory);
-        expect(files).toEqual(["config.json"]);
+        const after = yield* snapshot;
+        expect(after).toEqual(before);
         const missingGit = yield* run({ PATH: stub });
         expect(missingGit.code).toBe(1);
         expect(missingGit.out).toMatch(/fail +git +git was not found.*\nok +config.*\nok +planner/);
@@ -172,8 +194,58 @@ it.live(
       const stdout = yield* Stream.mkString(Stream.decodeText(child.stdout));
       const code = yield* child.exitCode;
       expect(code).toBe(1);
-      expect(stdout).toMatch(/^fail +git +git rev-parse timed out.*\nok +config .*\nok +planner /);
+      // Three lines and nothing after them: the failure sets the exit status without being logged.
+      expect(stdout).toMatch(
+        /^fail +git +git rev-parse timed out.*\nok +config .*\nok +planner .*\n$/,
+      );
       expect(stdout).not.toContain("git init");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   25_000,
+);
+
+it.effect(
+  "names git's own error when rev-parse fails inside a repository, and says so outside one",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { run, fs, directory } = yield* fixture();
+        const path = yield* Path.Path;
+        yield* fs.makeDirectory(directory);
+        const bin = yield* fs.makeTempDirectoryScoped();
+        yield* fs.writeFileString(
+          path.join(bin, "git"),
+          Array.join(
+            [
+              "#!/bin/sh",
+              'if [ "$1" = "--version" ]; then echo "git version fixture"; exit 0; fi',
+              "echo \"fatal: detected dubious ownership in repository at '/srv/repo'\" >&2",
+              "exit 128",
+            ],
+            "\n",
+          ),
+        );
+        yield* fs.chmod(path.join(bin, "git"), 0o755);
+        const dubious = yield* run({ PATH: `${bin}:${stub}:/usr/bin:/bin` });
+        expect(dubious.code).toBe(1);
+        expect(dubious.out).toMatch(
+          /^fail +git +git rev-parse failed: fatal: detected dubious ownership in repository at '\/srv\/repo'\. Run git rev-parse --git-common-dir and fix the reported error\.\n/,
+        );
+        expect(dubious.out).not.toContain("git init");
+
+        const outside = yield* fs.makeTempDirectoryScoped();
+        vi.stubEnv("PATH", `${stub}:/usr/bin:/bin`);
+        const results = yield* doctor(outside).pipe(
+          Effect.provide(
+            Layer.merge(
+              MainCheckout.layer(outside),
+              ConfigProvider.layer(ConfigProvider.fromUnknown({})),
+            ),
+          ),
+        );
+        expect(formatChecks(results)).toMatch(
+          /^fail +git +Not in a git repository\. Run git init, or run prd doctor inside your repo\.\n/,
+        );
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  20000,
 );
