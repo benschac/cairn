@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { ConnectionJson, safeRemote, type Connection } from "@prddd/contract";
-import { AgentScope, NotFound, type RevisionBody } from "@prddd/contract/hosted";
+import { AgentScope, NotFound, Unauthenticated, type RevisionBody } from "@prddd/contract/hosted";
 import {
   Array,
   Console,
@@ -32,13 +32,26 @@ const remoteAt = Effect.fn("connect.remoteAt")(function* (root: string) {
   );
   return code === 0 ? safeRemote(String.trim(remote)) : null;
 }, Effect.scoped);
-const personAt = Effect.fn("connect.person")(function* (origin: string) {
-  const credentials = yield* credentialsFor(origin);
-  if (credentials.session !== null) return credentials.session;
-  const token = yield* signInDevice(origin);
-  yield* saveCredential(origin, token);
-  return token;
-});
+type PersonApi = Effect.Success<ReturnType<typeof apiFor>>;
+/**
+ * The person's API and the answer to its first call. With no stored session, or one the origin
+ * refuses (expired or revoked), it signs in with the device code, stores the token and asks once more.
+ */
+const asPerson = <A, E, R>(origin: string, first: (api: PersonApi) => Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const ask = Effect.fnUntraced(function* (token: Redacted.Redacted) {
+      const api = yield* apiFor(origin, token);
+      const value = yield* first(api);
+      return { api, value };
+    });
+    const signIn = signInDevice(origin).pipe(
+      Effect.tap((token) => saveCredential(origin, token)),
+      Effect.flatMap(ask),
+    );
+    const { session } = yield* credentialsFor(origin);
+    if (session === null) return yield* signIn;
+    return yield* ask(session).pipe(Effect.catchIf(Schema.is(Unauthenticated), () => signIn));
+  });
 
 /** A local document that exists must be the hosted revision's bytes, or a later sync would save it over the hosted one. */
 const sameAsHosted = Effect.fn("connect.sameAsHosted")(function* (
@@ -76,10 +89,10 @@ export const connect = Effect.fn("connect")(function* (address: string) {
     )
   )
     return yield* new ConnectError({ message: "This repository is connected to a different PRD." });
-  const token = yield* personAt(origin);
-  const api = yield* apiFor(origin, token);
   const params = { id: documentId };
-  const doc = yield* api.documents.read({ params });
+  const { api, value: doc } = yield* asPerson(origin, (client) =>
+    client.documents.read({ params }),
+  );
   if (doc.workspaceId !== workspaceId)
     return yield* new NotFound({ message: "This PRD is not available to you." });
   const remoteUrl = yield* remoteAt(root);
@@ -125,12 +138,12 @@ export const connectAgent = Effect.fn("connect.agent")(function* (name: string, 
   const requested = yield* Schema.decodeUnknownEffect(AgentScope.fields.actions)(
     Array.dedupe(String.split(actions, ",")),
   );
-  const person = yield* personAt(origin);
-  const api = yield* apiFor(origin, person);
-  const result = yield* api.agents.create({
-    params: { id: workspaceId },
-    payload: { name, scope: { actions: requested, documents: [documentId] } },
-  });
+  const { value: result } = yield* asPerson(origin, (client) =>
+    client.agents.create({
+      params: { id: workspaceId },
+      payload: { name, scope: { actions: requested, documents: [documentId] } },
+    }),
+  );
   yield* saveCredential(origin, Redacted.make(result.token), name, documentId);
   return yield* Console.log(`Stored agent ${name} for ${documentId}.`);
 });

@@ -177,3 +177,19 @@ it.effect(
       expect(recorded).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.live("connect signs in again with the device code when the stored session is refused", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const root = yield* fs.makeTempDirectoryScoped();
+    const calls: Array<string> = [];
+    const repo = inRepo(home, root, hostedApi("fresh", calls));
+    yield* saveCredential(origin, Redacted.make("expired")).pipe(Effect.provide(repo));
+    const connected = yield* connect(address).pipe(hostedTransport, Effect.provide(repo));
+    expect(connected.documentId).toBe(documentId);
+    expect(calls).toContain("POST /api/auth/device/token");
+    const saved = yield* credentialsFor(origin).pipe(Effect.provide(repo));
+    expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("fresh");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
