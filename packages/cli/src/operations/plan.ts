@@ -373,6 +373,9 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
   // A stopped process may already have published some approved task files. Continue only the same
   // answer and only when each changed file has exactly the bytes in its immutable write set, and
   // the stopped claim published it: another approval with the same writes is not this one's.
+  // A claim killed between a rename and its journal commit left the rename outstanding; settle it
+  // first, so a file it did publish counts as its own.
+  if (row.claim !== null) yield* context.reconcile(row.claim);
   const published =
     row.claim === null
       ? []
