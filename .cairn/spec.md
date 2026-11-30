@@ -4294,7 +4294,7 @@ Calls:
 Progress and cancellation:
 
 - When a request carries a `progressToken`, each `OperationContext.progress` becomes a `notifications/progress` message. In the CLI, progress is a line on stderr.
-- `notifications/cancelled` interrupts the operation's fiber. The fiber's scope ends the planner's child processes. The call returns `cancelled`, with `changed` from the `WriteLog`, and the operation log records it.
+- `notifications/cancelled` interrupts the operation's fiber. The fiber's scope ends the planner's child processes. The MCP transport suppresses the cancelled response. The operation log records the interruption and the files tracked by the `WriteLog`. The next `status` call reports them.
 - When stdin closes, or on SIGTERM or SIGINT, the server closes its root scope. That interrupts every running operation, which the operation log records for the next `status`. It also stops anything the server started (see `spec.cli.agent-access.more-tools`) and exits 0.
 - The registry stores each tool's handler when the server starts, and the transport calls it later, outside the fiber that stored it. A handler runs with the services captured at startup, `Scope` left out, and each call is scoped before they are provided, so a call that ends or is cancelled releases what it acquired, the planner's child processes included (see `spec.refactors.carrying-context`).
 
@@ -4313,7 +4313,7 @@ Tests, in `mcp.test.ts`:
 
 - `tools/list` holds no `approve`, and no sequence of calls in the run above appends to `events.jsonl`. Proves prd.agent-access#v3.
 - Every line the server writes to stdout during the run decodes as a JSON-RPC message, while operations log at debug level. Proves prd.agent-access#v4.
-- A `plan` call against a stub `claude` that sleeps gets cancelled. The result is `cancelled`, and no process with the stub's marker argument is left running. A second run closes stdin mid-call: the server exits, no stub process remains, and the next `status` reports the interrupted operation with its files. Proves prd.agent-access#v4.
+- A `plan` call against a stub `claude` that sleeps gets cancelled. The client observes cancellation, and no process with the stub's marker argument is left running. Its next `status` call reports the interrupted operation and the files it changed. A second run closes stdin mid-call: the server exits, no stub process remains, and the next `status` reports the interrupted operation with its files. Proves prd.agent-access#v4.
 
 #### More tools {#spec.cli.agent-access.more-tools}
 
@@ -4356,7 +4356,7 @@ Tests:
   - Never answer for them.
   - Never pass `--yes` unless the person says to.
   - A gate is approved by a person running `prd approve`, never by the agent.
-- Recovery for each error code an operation returns, such as `not-initialized` (init), `stale-decision` (plan again) and `cancelled` (read `changed`), and for lint findings.
+- Recovery for each error code an operation returns, such as `not-initialized` (init), `stale-decision` (plan again) and an interrupted MCP request (call `status` and inspect the files in its warning), and for lint findings.
 - The limits: one repository per server, stdio only, and no remote access yet.
 
 `apps/docs/pages/10-agents.md` says the same in the docs and adds setup:

@@ -1,26 +1,21 @@
+import { delimiter } from "node:path";
 import { expect, it } from "@effect/vitest";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { Array, Effect, FileSystem, Path, Result, Schema } from "effect";
+
+import {
+  Array,
+  Config,
+  Effect,
+  Exit,
+  Fiber,
+  FileSystem,
+  Path,
+  Result,
+  Schedule,
+  Schema,
+} from "effect";
+import { clientFor } from "./fixtures/mcp-client.ts";
 import { tools } from "../src/mcp/tools.ts";
 import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
-
-const clientFor = (root: string) =>
-  Effect.acquireRelease(
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const executable = yield* path.fromFileUrl(new URL("../src/main.ts", import.meta.url));
-      const transport = new StdioClientTransport({
-        command: process.execPath,
-        args: [executable, "mcp", "--repo", root],
-        stderr: "inherit",
-      });
-      const client = new Client({ name: "prd-test", version: "1" });
-      yield* Effect.promise(() => client.connect(transport));
-      return client;
-    }),
-    (client) => Effect.promise(() => client.close()),
-  );
 
 it.effect(
   "the SDK discovers bound operations and assigns PRD IDs before the first plan",
@@ -132,6 +127,175 @@ it.effect(
       expect(unknown).toMatchObject({ code: "unknown-task" });
       expect(refused.structuredContent).toMatchObject({ code: "unknown-task" });
       yield* compare;
+    }).pipe(withPlatform),
+  30_000,
+);
+
+const planInput = {
+  part: [],
+  provider: null,
+  source: "cli",
+  model: null,
+  respec: false,
+  stopAfter: null,
+  dryRun: false,
+};
+const reviewedPrd =
+  "# Capture {#prd.capture}\n\nKeep a note.\n\nDone when:\n\n- Draft: Reloading keeps the note. {#prd.capture#v1}\n";
+
+it.effect(
+  "the SDK relays all three planning reviews and writes only the accepted stack",
+  () =>
+    Effect.gen(function* () {
+      const repo = yield* sandbox;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bin = yield* path.fromFileUrl(new URL("./fixtures/stub-claude", import.meta.url));
+      const searchPath = yield* Config.String("PATH");
+      const client = yield* clientFor(repo.root, {
+        PATH: `${bin}${delimiter}${searchPath}`,
+      });
+      const call = (name: string, args: Record<string, unknown>) =>
+        Effect.promise(() => client.callTool({ name, arguments: args }));
+      yield* call("init", {});
+      yield* fs.writeFileString(path.join(repo.root, ".cairn", "prd.md"), reviewedPrd);
+      const decision = Effect.fn("mcpTest.decision")(function* (
+        name: string,
+        args: Record<string, unknown>,
+        checkpoint: string,
+      ) {
+        const response = yield* call(name, args);
+        if (response.isError === true) {
+          const error = yield* Schema.decodeUnknownEffect(
+            Schema.Struct({ message: Schema.String, hint: Schema.String }),
+          )(response.structuredContent);
+          return yield* Effect.die(error.message + " " + error.hint);
+        }
+        const result = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({
+            kind: Schema.Literal("needs-decision"),
+            checkpoint: Schema.String,
+            decision: Schema.String,
+          }),
+        )(response.structuredContent);
+        expect(result.checkpoint).toBe(checkpoint);
+        return result.decision;
+      });
+      const statements = yield* decision("plan", planInput, "statements");
+      const spec = yield* decision(
+        "plan_continue",
+        { decision: statements, answer: null, answers: { "prd.capture#v1": "accept" } },
+        "spec",
+      );
+      const tasks = yield* decision(
+        "plan_continue",
+        { decision: spec, answer: "yes", answers: {} },
+        "tasks",
+      );
+      const manifest = path.join(repo.root, ".cairn", "manifest.json");
+      const exists = yield* fs.exists(manifest);
+      expect(exists).toBe(false);
+      const accepted = yield* call("plan_continue", {
+        decision: tasks,
+        answer: "yes",
+        answers: {},
+      });
+      expect(accepted.structuredContent).toMatchObject({ kind: "done" });
+      const saved = yield* fs.readFileString(manifest);
+      expect(saved).toContain("Keep a note");
+      const lint = yield* call("lint", {});
+      expect(lint.structuredContent).toMatchObject({ errors: 0 });
+      const status = yield* call("status", { task: null });
+      expect(status.structuredContent).toMatchObject({
+        trace: { tasks: [{ title: "Keep a note" }] },
+      });
+      const events = yield* fs.readFileString(path.join(repo.root, ".cairn", "events.jsonl"));
+      expect(events).toBe("");
+    }).pipe(withPlatform),
+  30_000,
+);
+
+const plannerPid = Schema.FiniteFromString;
+const inside = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+    throw error;
+  }
+};
+
+it.live(
+  "cancellation and stdin closure release the planner process and report interrupted work",
+  () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const fs = yield* FileSystem.FileSystem;
+      const bin = yield* path.fromFileUrl(new URL("./fixtures/stub-claude", import.meta.url));
+      yield* Effect.forEach(["cancel", "eof"] as const, (end) =>
+        Effect.gen(function* () {
+          const repo = yield* sandbox;
+          const marker = path.join(repo.root, "planner.pid");
+          const searchPath = yield* Config.String("PATH");
+          const client = yield* clientFor(repo.root, {
+            PATH: `${bin}${delimiter}${searchPath}`,
+            PRD_TEST_PLANNER_PID: marker,
+          });
+          yield* Effect.promise(() => client.callTool({ name: "init", arguments: {} }));
+          yield* fs.writeFileString(
+            path.join(repo.root, ".cairn/prd.md"),
+            "# Capture {#prd.capture}\n\nKeep a note.\n",
+          );
+          const progress: string[] = [];
+          const pending = yield* Effect.forkScoped(
+            Effect.tryPromise((signal) =>
+              client.callTool({ name: "plan", arguments: planInput }, undefined, {
+                signal,
+                onprogress: (event) => {
+                  if (event.message !== undefined) progress.push(event.message);
+                },
+              }),
+            ).pipe(Effect.result),
+          );
+          const wait = Schedule.spaced("40 millis");
+          const started = yield* fs
+            .exists(marker)
+            .pipe(Effect.repeat({ until: Boolean, schedule: wait, times: 150 }));
+          expect(started).toBe(true);
+          expect(progress).toContain("Starting plan");
+          const text = yield* fs.readFileString(marker);
+          const pid = yield* Schema.decodeEffect(plannerPid)(text);
+          if (end === "cancel") yield* Fiber.interrupt(pending);
+          else yield* Effect.promise(() => client.close());
+          const result = yield* Fiber.await(pending);
+          expect(Exit.isFailure(result) || Result.isFailure(result.value)).toBe(true);
+          const stillRunning = yield* Effect.sync(() => inside(pid)).pipe(
+            Effect.repeat({ until: (alive) => !alive, schedule: wait, times: 150 }),
+          );
+          expect(stillRunning).toBe(false);
+          const next = end === "cancel" ? client : yield* clientFor(repo.root);
+          const status = yield* Effect.promise(() =>
+            next.callTool({ name: "status", arguments: { task: null } }),
+          );
+          // A first plan may be interrupted before a manifest exists. The status error still carries the interruption.
+          expect(status.content).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                text: expect.stringContaining("plan was interrupted. Changed files: none."),
+              }),
+            ]),
+          );
+          const again = yield* Effect.promise(() =>
+            next.callTool({ name: "status", arguments: { task: null } }),
+          );
+          expect(again.content).not.toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ text: expect.stringContaining("was interrupted") }),
+            ]),
+          );
+        }),
+      );
     }).pipe(withPlatform),
   30_000,
 );

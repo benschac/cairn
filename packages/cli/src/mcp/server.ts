@@ -32,9 +32,11 @@ const registrations = Layer.effectDiscard(
                     message,
                   }).pipe(Effect.orDie);
                 });
-              const invocation = Effect.scoped(call(payload, progress)).pipe(
-                Effect.provideContext(services),
+              const operation: Effect.Effect<McpSchema.CallToolResult, never, Services> = call(
+                payload,
+                progress,
               );
+              const invocation = Effect.scoped(operation).pipe(Effect.provideContext(services));
               return yield* Array.contains(effects, "local-write")
                 ? writers.withPermit(invocation)
                 : invocation;

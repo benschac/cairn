@@ -108,7 +108,11 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
           Effect.asVoid,
           Effect.catchTag("SqlError", Effect.die),
         ),
-    finish: (outcome: "ok" | "failed" | "interrupted", changed: ReadonlyArray<string>) =>
+    finish: (
+      outcome: "ok" | "failed" | "interrupted",
+      changed: ReadonlyArray<string>,
+      reportedWarnings = false,
+    ) =>
       sql
         .withTransaction(
           Effect.gen(function* () {
@@ -116,7 +120,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
             yield* sql`UPDATE operations SET changed=${paths},ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),outcome=${outcome} WHERE id=${id}`;
             yield* sql`DELETE FROM operation_stages WHERE operation_id=${id}`;
             yield* sql`DELETE FROM operation_replacements WHERE operation_id=${id}`;
-            yield* sql`UPDATE operations SET reported=${outcome === "ok" ? 1 : 0},reporter=NULL WHERE reporter=${id}`;
+            yield* sql`UPDATE operations SET reported=${outcome === "ok" || reportedWarnings ? 1 : 0},reporter=NULL WHERE reporter=${id}`;
           }),
         )
         .pipe(Effect.orDie),
