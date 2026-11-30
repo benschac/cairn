@@ -1,4 +1,4 @@
-import { Array, Option, Schema, String } from "effect";
+import { Array, Option, Schema, String, Struct } from "effect";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Totals = Schema.Struct({
@@ -50,7 +50,8 @@ export const codexUsageOf = (log: string) => {
           return Option.none();
         }
         const totals = line.payload.info.total_token_usage;
-        const base = totals.total_tokens < previous.total_tokens ? zero : previous;
+        const restarted = Array.some(Struct.keys(zero), (key) => totals[key] < previous[key]);
+        const base = restarted ? zero : previous;
         previous = totals;
         if (totals.total_tokens === base.total_tokens) {
           return Option.none();
