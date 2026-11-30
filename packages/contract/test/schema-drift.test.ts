@@ -15,6 +15,12 @@ it.layer(NodeServices.layer)("the committed JSON Schemas", (t) => {
   t.effect("cover the manifest, an event, the configuration and the hosted shapes", () =>
     Effect.sync(() => {
       expect(Record.keys(schemaDocuments)).toEqual([
+        "operation-plan-input.schema.json",
+        "operation-plan-output.schema.json",
+        "operation-plan-continue-input.schema.json",
+        "operation-plan-continue-output.schema.json",
+        "operation-plan-accept-input.schema.json",
+        "operation-plan-accept-output.schema.json",
         "operation-init-input.schema.json",
         "operation-init-output.schema.json",
         "operation-ids-input.schema.json",

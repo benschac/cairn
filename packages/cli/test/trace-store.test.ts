@@ -100,6 +100,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 3, name: "note_labels" },
       { migration_id: 4, name: "operations" },
       { migration_id: 5, name: "usage_reports" },
+      { migration_id: 6, name: "plan_decisions" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -279,4 +280,34 @@ it.effect("the notes row holds its times as ISO strings and an unresolved note's
     ]);
     expect(id).toMatch(/^n_[a-z0-9]{12}$/u);
   }).pipe(Effect.provide(TraceStore.layerSql.pipe(Layer.provideMerge(sqliteClient(":memory:"))))),
+);
+
+it.effect(
+  "a database from the published operations preview keeps its journal when usage reports join the stack",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const connection = sqliteClient(directory + "/cairn.db");
+      const upgrade = Layer.build(migrate.pipe(Layer.provide(connection))).pipe(Effect.scoped);
+      yield* upgrade;
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`drop table usage_reports`;
+        yield* sql`drop table plan_decisions`;
+        yield* sql`delete from effect_sql_migrations where migration_id>=5`;
+        yield* sql`update effect_sql_migrations set name='operations' where migration_id=4`;
+        yield* sql`insert into operations (id,name,started_at,owner_pid) values('preview','plan','2026-01-01',1)`;
+      }).pipe(Effect.provide(connection));
+      yield* upgrade;
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const saved = yield* sql`select id from operations`;
+        const usage = yield* sql`select session_id from usage_reports`;
+        expect(saved).toEqual([{ id: "preview" }]);
+        expect(usage).toEqual([]);
+        const decisions = yield* sql`select id from plan_decisions`;
+        expect(decisions).toEqual([]);
+      }).pipe(Effect.provide(connection));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
