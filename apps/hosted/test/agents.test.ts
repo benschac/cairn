@@ -1,15 +1,16 @@
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import type { PrdRoom } from "../src/room/room.ts";
-import { Agent, Document } from "@prddd/contract/hosted";
+import { Agent, Document, MyWorkspace } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Array, Effect, Ref, Schema, String } from "effect";
 import {
   address,
   answerOf,
   at,
   migrate,
   origin,
+  outbox,
   post,
   send,
   signIn,
@@ -149,4 +150,55 @@ it.effect(
       const unknown = yield* sendEvents(doc.id, agent.token, "orchestrator");
       expect(unknown.status).toBe(401);
     }),
+);
+
+it.effect("an agent whose person is removed from the workspace no longer authenticates", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("agent-team-owner"));
+    const email = address("agent-team-member");
+    const member = yield* signIn(email);
+    const team = yield* post("/api/workspaces", { name: "Agent team" }, owner.cookie).pipe(
+      Effect.flatMap(answerOf(MyWorkspace)),
+      Effect.map((r) => r.body),
+    );
+    const base = "/api/workspaces/" + team.id;
+    const doc = yield* post(
+      base + "/documents",
+      { title: "Team", clientId: "team" },
+      owner.cookie,
+    ).pipe(
+      Effect.flatMap(answerOf(Document)),
+      Effect.map((r) => r.body),
+    );
+    const invited = yield* post(base + "/invitations", { email, role: "member" }, owner.cookie);
+    expect(invited.ok).toBe(true);
+    const sent = yield* Ref.get(outbox);
+    const mail = yield* Effect.fromOption(Array.last(sent));
+    const link = yield* Effect.fromOption(String.match(/\/invite\/([a-zA-Z0-9_-]+)/u)(mail.text));
+    const secret = yield* Effect.fromOption(Array.get(link, 1));
+    const joined = yield* post("/api/invitations/" + secret + "/accept", {}, member.cookie);
+    expect(joined.ok).toBe(true);
+    const agent = yield* post(
+      base + "/agents",
+      { name: "Builder", scope: { actions: ["read", "progress"], documents: [doc.id] } },
+      member.cookie,
+    ).pipe(
+      Effect.flatMap(answerOf(created)),
+      Effect.map((r) => r.body),
+    );
+    const before = yield* sendEvents(doc.id, agent.token, "orchestrator");
+    expect(before.status).toBe(200);
+    const removed = yield* Effect.promise(() =>
+      web.handler(
+        new Request(origin + base + "/members/" + member.userId, {
+          method: "DELETE",
+          headers: { origin, cookie: owner.cookie },
+        }),
+      ),
+    );
+    expect(removed.ok).toBe(true);
+    const after = yield* sendEvents(doc.id, agent.token, "orchestrator");
+    expect(after.status).toBe(401);
+  }),
 );
