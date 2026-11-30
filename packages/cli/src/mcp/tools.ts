@@ -89,16 +89,21 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
       });
       const structuredContent = yield* Schema.encodeEffect(output)(value).pipe(Effect.orDie);
       // A client that reads structured content gets one short summary, and a skipped judge's
-      // notice in it; a 2025-03-26 client, which cannot, gets the whole result as JSON.
-      const text =
-        !legacy && summary !== undefined
-          ? Array.join(Array.append(skipped ? [JUDGING_SKIPPED] : [], summary(value)), "\n")
-          : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
-              structuredContent,
-            ).pipe(Effect.orDie);
+      // notice in it. A 2025-03-26 client, which cannot, gets the whole result as JSON, which
+      // stays parseable, and a skipped judge's notice as a second block, so it can tell a
+      // skipped review from a clean one.
+      const summarized = !legacy && summary !== undefined;
+      const text = summarized
+        ? Array.join(Array.append(skipped ? [JUDGING_SKIPPED] : [], summary(value)), "\n")
+        : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(structuredContent).pipe(
+            Effect.orDie,
+          );
       return new McpSchema.CallToolResult({
         structuredContent,
-        content: [McpSchema.TextContent.make({ text })],
+        content: Array.map(
+          Array.appendAll([text], skipped && !summarized ? [JUDGING_SKIPPED] : []),
+          (block) => McpSchema.TextContent.make({ text: block }),
+        ),
       });
     }).pipe(
       Effect.catch((error) =>
