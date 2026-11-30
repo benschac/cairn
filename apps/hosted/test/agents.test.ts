@@ -84,6 +84,8 @@ it.effect(
       expect(agent.token).toMatch(/^cagt_[a-z0-9]{12}_[A-Za-z0-9_-]{43}$/u);
       const list = yield* send(base + "/agents", { cookie: owner.cookie });
       const listed = yield* Effect.promise(() => list.text());
+      expect(list.status).toBe(200);
+      expect(listed).toContain(agent.agent.id);
       expect(listed).not.toContain(agent.token);
       const forged = yield* sendEvents(doc.id, agent.token, "human:someone");
       expect(forged.status).toBe(403);
@@ -126,7 +128,7 @@ it.effect(
       const viewer = yield* make(["read"]);
       const denied = yield* sendEvents(doc.id, viewer.token, "orchestrator");
       expect(denied.status).toBe(403);
-      const revoked = yield* Effect.promise(() =>
+      const revoke = Effect.promise(() =>
         web.handler(
           new Request(origin + base + "/agents/" + agent.agent.id, {
             method: "DELETE",
@@ -134,7 +136,16 @@ it.effect(
           }),
         ),
       );
-      expect(revoked.ok).toBe(true);
+      expect((yield* revoke).ok).toBe(true);
+      const epoch = Effect.promise(() =>
+        env.DB.prepare("select access_epoch from documents where id=?")
+          .bind(doc.id)
+          .first<number>("access_epoch"),
+      );
+      const afterRevoke = yield* epoch;
+      expect((yield* revoke).ok).toBe(true);
+      const afterReplay = yield* epoch;
+      expect(afterReplay).toBe(afterRevoke);
       const unknown = yield* sendEvents(doc.id, agent.token, "orchestrator");
       expect(unknown.status).toBe(401);
     }),
