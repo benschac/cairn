@@ -42,10 +42,9 @@ export const costOf = (
   ).pipe(Option.flatMap((entry) => priceOf(entry, at)));
   if (Option.isNone(rate)) return unknown;
   const price = rate.value;
-  const rates =
-    price.longContext !== undefined && usage.input > price.longContext.above
-      ? price.longContext
-      : price;
+  // Long-context rates apply per call (spec.sessions.api-equivalent-cost). This usage is the sum of
+  // every call, which cannot show whether any one call went over `longContext.above`, so it is
+  // priced at the base rates.
   const cached = usage.cachedInput ?? 0;
   if (
     cached > usage.input ||
@@ -53,9 +52,9 @@ export const costOf = (
   )
     return unknown;
   const micros = Math.round(
-    (usage.input - cached) * rates.inputPerMTok +
-      cached * rates.cachedInputPerMTok +
-      usage.output * rates.outputPerMTok +
+    (usage.input - cached) * price.inputPerMTok +
+      cached * price.cachedInputPerMTok +
+      usage.output * price.outputPerMTok +
       (usage.cacheWrite ?? 0) * (price.cacheWritePerMTok ?? 0),
   );
   return { cost: micros / 1_000_000, costSource: "priced" };

@@ -227,3 +227,42 @@ it("records the concrete model ID the running event names, and none when it name
     { model: "worker", modelId: null },
   ]);
 });
+
+it("prices an attempt's aggregate usage at base rates, since long-context rates apply per call", () => {
+  const longContext = Schema.decodeUnknownSync(Catalog)({
+    version: "fixture",
+    models: [
+      {
+        name: "worker",
+        id: "worker-v1",
+        description: "worker",
+        provider: "test",
+        harnesses: [],
+        reasoning: ["high"],
+        routes: ["api"],
+        prices: [
+          {
+            effective: "2025-01-01",
+            source: "fixture",
+            inputPerMTok: 1,
+            cachedInputPerMTok: 0.5,
+            outputPerMTok: 3,
+            longContext: { above: 60, inputPerMTok: 10, cachedInputPerMTok: 5, outputPerMTok: 30 },
+          },
+        ],
+      },
+    ],
+  });
+  // 100 input tokens over the attempt: more than `above`, though no single call need have been.
+  const { attempts } = attemptsFor(
+    [
+      status(0, "running", { model: "worker", reasoning: "high", route: "api" }),
+      status(1, "done", { usage }),
+    ],
+    longContext,
+    defaultConfig.attempts,
+  );
+  expect(Array.map(attempts, ({ cost, costSource }) => ({ cost, costSource }))).toEqual([
+    { cost: 0.00018, costSource: "priced" },
+  ]);
+});
