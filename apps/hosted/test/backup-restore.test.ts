@@ -5,7 +5,7 @@ import { restoredBlobKey } from "../src/room/backup.ts";
 import { type DocumentId, newId, randomId } from "@prddd/contract/hosted";
 import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Array, Effect, Layer, Schema, String, Struct } from "effect";
+import { Array, Effect, Layer, Predicate, Schema, String, Struct } from "effect";
 import { HttpRouter } from "effect/http";
 import { BackupRoute } from "../src/backup.ts";
 import { HostedEnv } from "../src/env.ts";
@@ -451,4 +451,88 @@ it.effect("a room with more rows than a staging batch restores in a few staged o
     const copied = yield* roomRows(doc, "select count(*) as n from events");
     expect(copied).toEqual([{ n: events }]);
   }),
+);
+
+/** A property of a binding, with its methods kept bound to the binding. */
+const bound = (target: object, key: string | symbol) => {
+  const value: unknown = Reflect.get(target, key);
+  return Predicate.isFunction(value) ? value.bind(target) : value;
+};
+/** Runs `hook` before each query of `db` reads its rows. */
+const beforeRead = (db: D1Database, hook: (query: string) => Promise<unknown>) => {
+  return new Proxy(db, {
+    get: (target, key) =>
+      key === "prepare"
+        ? (query: string) =>
+            new Proxy(target.prepare(query), {
+              get: (statement, method) =>
+                method === "bind"
+                  ? (...values: ReadonlyArray<unknown>) =>
+                      new Proxy(statement.bind(...values), {
+                        get: (ready, read) =>
+                          read === "all"
+                            ? () => hook(query).then(() => ready.all())
+                            : bound(ready, read),
+                      })
+                  : bound(statement, method),
+            })
+        : bound(target, key),
+  });
+};
+it.effect(
+  "a backup taken during writes holds every surviving row and no room without its document",
+  () =>
+    Effect.gen(function* () {
+      yield* reset;
+      const { workspace } = yield* seedSource;
+      const db = env.DRILL_SOURCE;
+      yield* Effect.promise(() =>
+        db
+          .prepare(
+            "with recursive n(i) as (select 0 union all select i+1 from n where i<59) insert into user(id,name,email,emailVerified,createdAt,updatedAt) select printf('u%02d',i),'Person',printf('u%02d@example.test',i),1,?,? from n",
+          )
+          .bind(at, at)
+          .run(),
+      );
+      // A document whose room already holds rows is created while the export runs.
+      const late = yield* newId.document;
+      const lateRevision = yield* newId.revision;
+      yield* Effect.promise(() =>
+        runInDurableObject(env.ROOMS.getByName(late), (_room, ctx) => {
+          ctx.storage.sql.exec("insert into threads values('late','{}','open',null,null,?)", at);
+        }),
+      );
+      let userPages = 0;
+      let created = false;
+      const busy = beforeRead(db, (query) => {
+        if (String.includes('from "user"')(query) && ++userPages === 2)
+          return db.prepare("delete from user where id='u00'").run();
+        if (String.includes('from "usage"')(query) && !created) {
+          created = true;
+          return db
+            .prepare("insert into documents values(?,?,?,?,?,?,?,?,?,?,?)")
+            .bind(late, workspace, "Late", "private", "edit", lateRevision, null, 0, "user", at, at)
+            .run();
+        }
+        return Promise.resolve();
+      });
+      const archive = yield* backupOf(make(busy, false));
+      expect(created).toBe(true);
+      const archived = Array.filter(
+        rows(archive),
+        String.startsWith('{"type":"d1","table":"user"'),
+      );
+      const surviving = yield* Effect.promise(() =>
+        db.prepare("select id from user order by id").all<{ id: string }>(),
+      );
+      expect(
+        Array.filter(
+          surviving.results,
+          ({ id }) => !Array.some(archived, String.includes('"id":"' + id + '"')),
+        ),
+      ).toEqual([]);
+      expect(archive).not.toContain(late);
+      const restored = yield* statusOf(make(env.DRILL_TARGET, true), archive);
+      expect(restored).toBe(200);
+    }),
 );
