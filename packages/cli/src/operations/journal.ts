@@ -34,6 +34,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
 
   // While holding the database write lock, inspect the target inode before another rename can replace it.
   const recover = Effect.fnUntraced(function* (entries: ReadonlyArray<Replacement>) {
+    let recovered = false;
     yield* Effect.forEach(
       entries,
       (entry) =>
@@ -52,12 +53,14 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
                 Option.exists(stat.ino, (ino) => ino.toString() === entry.inode),
             )
           ) {
+            recovered = true;
             yield* record(entry.operationId, entry.path);
             yield* sql`DELETE FROM operation_replacements WHERE operation_id=${entry.operationId} AND path=${entry.path} AND device=${entry.device} AND inode=${entry.inode}`;
           }
         }),
       { discard: true },
     );
+    return recovered;
   });
 
   return {
@@ -75,13 +78,20 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
           Effect.gen(function* () {
             const entries =
               yield* sql<Replacement>`SELECT * FROM operation_replacements WHERE path=${file} AND NOT (operation_id=${id} AND device=${device} AND inode=${inode})`;
-            yield* recover(entries);
+            // Commit evidence of older renames before replacing their inode. The next
+            // transaction rechecks under the write lock in case another writer published.
+            if (yield* recover(entries)) return false;
             yield* rename;
             yield* record(id, file);
             yield* sql`DELETE FROM operation_replacements WHERE operation_id=${id} AND path=${file} AND device=${device} AND inode=${inode}`;
+            return true;
           }),
         )
-        .pipe(Effect.catchTag("SqlError", Effect.die)),
+        .pipe(
+          Effect.repeat({ until: (published) => published }),
+          Effect.asVoid,
+          Effect.catchTag("SqlError", Effect.die),
+        ),
     finish: (outcome: "ok" | "failed" | "interrupted") =>
       sql
         .withTransaction(

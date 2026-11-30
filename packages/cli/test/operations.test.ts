@@ -5,6 +5,7 @@ import {
   Array,
   Deferred,
   Effect,
+  Exit,
   Fiber,
   FileSystem,
   Option,
@@ -16,6 +17,7 @@ import {
 
 import { SqlClient } from "effect/sql";
 import { sqliteClient } from "../src/trace-store.ts";
+import { makeJournal } from "../src/operations/journal.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { runOperation, OperationContext } from "../src/operations/run.ts";
 import { writeFileAtomic } from "../src/write-log.ts";
@@ -126,15 +128,35 @@ it.effect("recovers the published inode after a process dies between rename and 
       yield* sql`INSERT INTO operations(id,name,started_at,owner_pid) VALUES ('killed','ids','2026-11-29',2147483647)`;
       yield* sql`INSERT INTO operation_replacements VALUES ('killed','.cairn/prd.md',${stat.dev.toString()},${inode}), ('killed','.cairn/spec.md',${stat.dev.toString()},${inode})`;
     }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
-    const replacement = {
-      ...operations.ids,
-      run: () => write(".cairn/prd.md", "later writer").pipe(Effect.as({ added: [], missing: 0 })),
-    };
-    yield* runOperation(replacement, { check: false }).pipe(
-      Effect.provide(MainCheckout.fixed(root)),
-    );
+    // Crash the second publisher after its rename. SQLite rolls back its transaction,
+    // while the filesystem still holds the second inode.
+    yield* Effect.gen(function* () {
+      const journal = yield* makeJournal("second", "second-write", "2026-11-30", root);
+      const draft = path.join(directory, "second-draft");
+      yield* fs.writeFileString(draft, "second publication");
+      const next = yield* fs.stat(draft);
+      const nextInode = Option.getOrThrow(next.ino).toString();
+      const device = next.dev.toString();
+      yield* journal.staged(".cairn/prd.md", device, nextInode);
+      const died = yield* Effect.exit(
+        journal.publish(
+          ".cairn/prd.md",
+          device,
+          nextInode,
+          fs.rename(draft, file).pipe(Effect.andThen(Effect.die("interruption after rename"))),
+        ),
+      );
+      expect(Exit.isFailure(died)).toBe(true);
+      const bytes = yield* fs.readFileString(file);
+      expect(bytes).toBe("second publication");
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`UPDATE operations SET owner_pid=2147483647 WHERE id='second'`;
+    }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
     const recovered = yield* report;
-    expect(recovered).toEqual(["ids was interrupted. Changed files: .cairn/prd.md."]);
+    expect(recovered).toEqual([
+      "ids was interrupted. Changed files: .cairn/prd.md.",
+      "second-write was interrupted. Changed files: .cairn/prd.md.",
+    ]);
     const second = yield* report;
     expect(second).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
