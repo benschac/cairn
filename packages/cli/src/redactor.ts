@@ -10,6 +10,7 @@ import {
   Option,
   Path,
   Record,
+  Redacted,
   Schema,
   String,
 } from "effect";
@@ -113,10 +114,11 @@ export class Redactor extends Context.Service<
           ),
         );
         const fromEnvironment = yield* Effect.forEach(credentials, (name) =>
-          Config.option(Config.String(name)),
+          Config.option(Config.Redacted(name)),
         );
         return {
-          env: Array.appendAll(Array.flatten(values), Array.getSomes(fromEnvironment)),
+          env: Array.flatten(values),
+          credentials: Array.map(Array.getSomes(fromEnvironment), Redacted.value),
           deny: config.redact.deny,
         };
       }).pipe(
