@@ -5,6 +5,11 @@ import { McpSchema } from "effect/ai";
 import { idsOperation } from "../operations/ids.ts";
 import { initOperation } from "../operations/init.ts";
 import { lintOperation } from "../operations/lint.ts";
+import {
+  livePlanOperation,
+  livePlanContinueOperation,
+  livePlanAcceptOperation,
+} from "../operations/plan.ts";
 import { statusOperation } from "../operations/status.ts";
 import { runOperation } from "../operations/run.ts";
 
@@ -72,5 +77,8 @@ export const tools = [
   tool(initOperation),
   tool(idsOperation),
   tool(lintOperation),
+  tool(livePlanOperation),
+  tool(livePlanContinueOperation),
+  tool(livePlanAcceptOperation),
   tool(statusOperation),
 ];

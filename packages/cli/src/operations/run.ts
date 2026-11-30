@@ -218,6 +218,10 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
                   ? "interrupted"
                   : "failed",
               files,
+              Exit.isFailure(result) &&
+                Option.exists(Cause.findErrorOption(result.cause), (error) =>
+                  Predicate.isTagged(error, "StatusWithInterruptedWarnings"),
+                ),
             );
           }
           if (Exit.isSuccess(result)) return result.value;

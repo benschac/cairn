@@ -22,19 +22,31 @@ export const statusOperationFor = (includeNotes: boolean) => {
   const run = Effect.fn("statusOperation")(function* ({
     task,
   }: typeof operations.status.input.Type) {
-    const input = yield* includeNotes
-      ? loadServedTraceInput.pipe(
-          Effect.provide(TraceStore.layer),
-          Effect.catchTag("SqlError", Effect.die),
-          Effect.catchTag("MigrationError", Effect.die),
-        )
-      : loadTraceInput;
+    const messages = yield* (yield* OperationContext).interruptedWarnings;
+    const input = yield* (
+      includeNotes
+        ? loadServedTraceInput.pipe(
+            Effect.provide(TraceStore.layer),
+            Effect.catchTag("SqlError", Effect.die),
+            Effect.catchTag("MigrationError", Effect.die),
+          )
+        : loadTraceInput
+    ).pipe(
+      Effect.mapError((error) =>
+        Array.isReadonlyArrayEmpty(messages)
+          ? error
+          : {
+              _tag: "StatusWithInterruptedWarnings" as const,
+              message: Array.join(Array.prepend(messages, error.message), "\n"),
+              operationError: () => error.operationError(),
+            },
+      ),
+    );
     const trace = traceOf(input);
     const selected =
       task === null ? trace.tasks : Array.filter(trace.tasks, (item) => item.id === task);
     if (task !== null && Array.isReadonlyArrayEmpty(selected))
       return yield* new UnknownTask({ task });
-    const messages = yield* (yield* OperationContext).interruptedWarnings;
     const warnings = Array.appendAll(
       trace.warnings,
       Array.map(messages, (message) => ({

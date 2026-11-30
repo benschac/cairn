@@ -165,6 +165,12 @@ const runStep = Effect.fn("planDecision.step")(function* (
   resume?: { state: PendingPlan; answer: ContinueInput; files: Readonly<Record<string, string>> },
 ) {
   const options = optionsFor(input);
+  const context = yield* OperationContext;
+  yield* context.progress(
+    resume === undefined
+      ? "Starting plan"
+      : `Continuing after ${resume.state.review.checkpoint} review`,
+  );
   if (input.dryRun) {
     const report = yield* routeOutput(simulatePlan(options));
     if (report === undefined)
