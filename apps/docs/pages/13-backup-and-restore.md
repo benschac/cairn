@@ -6,7 +6,7 @@ A backup contains the deployment's workspace and document data, including privat
 prd admin backup --origin https://prd.example.org --out workspace.ndjson
 ```
 
-The NDJSON file holds D1 records and room data, including revision bodies, threads, comments, activity and approvals. Users sign in again after a restore. Sessions, one-time codes and pending invitations are excluded. OAuth account records omit access, refresh and ID tokens. Re-send pending invitations after recovery. Its trailer records the counts and a SHA-256 digest over the preceding lines. Keep the file intact.
+The NDJSON file holds D1 records and room data, including revision bodies, threads, comments, activity and approvals. Users sign in again after a restore. Sessions, one-time codes and pending invitations are excluded. OAuth account records omit access, refresh and ID tokens. Re-send pending invitations after recovery. Its trailer records the counts and a SHA-256 digest over the preceding lines. The digest finds a damaged file, not a deliberate edit: anyone who can change the file can recompute it, and a restore imports what the file says, accounts included. Keep backups where only operators can write.
 
 ## Restore into an empty deployment
 
