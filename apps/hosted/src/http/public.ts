@@ -34,7 +34,14 @@ const revalidated = Effect.fn("revalidated")(function* (body: string, contentTyp
   );
   const etag = '"' + Hex.encode(new Uint8Array(digest)) + '"';
   const headers = { "cache-control": "no-cache", etag };
-  return Option.contains(Headers.get(request.headers, "if-none-match"), etag)
+  // Weak comparison, as a GET's If-None-Match uses: `*`, or any listed tag with or without `W/`.
+  const current = Option.exists(Headers.get(request.headers, "if-none-match"), (validators) =>
+    Array.some(String.split(validators, ","), (validator) => {
+      const trimmed = String.trim(validator);
+      return trimmed === "*" || String.replace(/^W\//u, "")(trimmed) === etag;
+    }),
+  );
+  return current
     ? HttpServerResponse.empty({ status: 304, headers })
     : HttpServerResponse.text(body, { contentType, headers });
 });
