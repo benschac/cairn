@@ -19,7 +19,7 @@ import {
   RoomSnapshot,
   StaleAuthorization,
 } from "@prddd/contract/hosted";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schema, Struct } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcSerialization } from "effect/rpc";
 
@@ -109,7 +109,9 @@ export const RoomRpcs = RpcGroup.make(
   Rpc.make("repairIndexes", { success: Schema.Void }),
   Rpc.make("save", {
     payload: SaveInput.pipe(
-      Schema.fieldsAssign({ ...writer, initialize: Schema.optionalKey(Schema.Boolean) }),
+      Schema.fieldsAssign(
+        Struct.assign(writer, { initialize: Schema.optionalKey(Schema.Boolean) }),
+      ),
     ),
     success: RevisionBody,
     error: refusal,
