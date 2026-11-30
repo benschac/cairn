@@ -27,8 +27,12 @@ export class RedactionSourceError extends Schema.TaggedError<RedactionSourceErro
   }
 }
 
-/** Read every assignment, including overwritten values. Reject syntax we cannot safely interpret. */
-const assignments = (text: string) =>
+/**
+ * Read every assignment, including overwritten values. Reject syntax we cannot safely interpret.
+ * A direnv `.envrc` (`shell`) also holds commands such as `use flake`: a line of it with no `=`
+ * assigns nothing and is skipped, and any other line still has to parse.
+ */
+const assignments = (text: string, shell: boolean) =>
   Effect.gen(function* () {
     const source = String.replace(/\r\n?/g, "\n")(text);
     const line =
@@ -36,8 +40,14 @@ const assignments = (text: string) =>
     const values: Array<string> = [];
     // loop: a sticky match must consume each source character, including quoted multiline values.
     while (line.lastIndex < String.length(source)) {
+      const position = line.lastIndex;
       const matched = line.exec(source);
-      if (matched === null || String.isEmpty(matched[0])) return yield* new RedactionSourceError();
+      if (matched === null || String.isEmpty(matched[0])) {
+        const command = Array.headNonEmpty(String.split("\n")(String.slice(position)(source)));
+        if (!shell || String.includes("=")(command)) return yield* new RedactionSourceError();
+        line.lastIndex = position + String.length(command) + 1;
+        continue;
+      }
       const name = Option.fromNullishOr(matched.groups?.name);
       if (Option.isSome(name)) {
         const setting = Config.option(Config.String(name.value));
@@ -84,7 +94,7 @@ export class Redactor extends Context.Service<
               const text = yield* Effect.try(() =>
                 new TextDecoder("utf-8", { fatal: true }).decode(bytes),
               );
-              return yield* assignments(text);
+              return yield* assignments(text, name === ".envrc");
             }),
         );
         const credentials = Array.dedupe(
