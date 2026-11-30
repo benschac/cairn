@@ -1,3 +1,5 @@
+import { makeApprovals } from "./approvals.ts";
+import { migration as roomApprovals } from "./migrations/0005_room_approvals.ts";
 import { makePlans } from "./plan.ts";
 import { migration as roomPlans } from "./migrations/0004_room_plans.ts";
 import { type RevisionBody, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
@@ -74,6 +76,7 @@ const migrations = SqliteMigrator.layer({
     "0002_room_writes": roomWrites,
     "0003_room_revisions": roomRevisions,
     "0004_room_plans": roomPlans,
+    "0005_room_approvals": roomApprovals,
   }),
 });
 
@@ -196,11 +199,13 @@ const handlers = RoomRpcs.toLayer(
     const revisions = yield* makeRevisions;
     const mirror = yield* RevisionMirror;
     const plans = yield* makePlans;
+    const gates = yield* makeApprovals;
     const sockets = yield* Sockets;
     const d1 = yield* D1Client.D1Client;
     return RoomRpcs.of({
       refreshPublicIndex: () => mirror.repair,
       uploadPlan: plans.upload,
+      approveGate: gates.approve,
       readPlan: () => plans.read,
       repairIndexes: () => mirror.repair,
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
@@ -263,13 +268,14 @@ const handlers = RoomRpcs.toLayer(
       // The reconnect snapshot carries each current revision, never its historical bodies.
       state: () =>
         Effect.all({
+          approvals: gates.list,
           seq: writes.seq,
           traceHash: plans.hash,
           heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
         }).pipe(
           sql.withTransaction,
-          Effect.map(({ seq, heads, traceHash }): RoomSnapshot => ({
-            approvals: [],
+          Effect.map(({ seq, heads, traceHash, approvals }): RoomSnapshot => ({
+            approvals,
             revisions: Array.getSomes(heads),
             seq,
             threads: [],

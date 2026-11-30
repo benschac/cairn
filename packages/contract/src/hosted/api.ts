@@ -1,6 +1,8 @@
 import { ProgressEvent } from "./room.ts";
 import { PlanUpload } from "./plan-upload.ts";
-import { PlanRecord, PlanViewRecord } from "./plan.ts";
+import { TaskId } from "../ids.ts";
+import { Conflict } from "./errors.ts";
+import { GateApproval, PlanRecord, PlanViewRecord } from "./plan.ts";
 import { Agent, AgentScope } from "./access.ts";
 import { AgentId, EventId } from "./ids.ts";
 import {
@@ -446,6 +448,14 @@ export class PlansApi extends HttpApiGroup.make("plans")
       error: [NotFound, Unauthenticated],
     }),
   ) {}
+export class ApprovalsApi extends HttpApiGroup.make("approvals").add(
+  HttpApiEndpoint.post("approve", "/api/documents/:id/tasks/:task/approve", {
+    params: { id: DocumentId, task: TaskId },
+    payload: Schema.Struct({ clientId: Schema.NonEmptyString }),
+    success: GateApproval,
+    error: [Conflict, Forbidden, NotFound, Unauthenticated, StaleAuthorization],
+  }),
+) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -455,6 +465,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(RevisionsApi)
   .add(AgentsApi)
   .add(PlansApi)
+  .add(ApprovalsApi)
   .add(MembersApi)
   .add(DocumentsApi)
   .add(VisibilityApi)
