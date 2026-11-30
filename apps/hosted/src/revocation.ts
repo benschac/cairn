@@ -1,5 +1,11 @@
 import { D1Client } from "@effect/sql-d1";
-import { DocumentId, Forbidden, randomId } from "@prddd/contract/hosted";
+import {
+  DocumentId,
+  Forbidden,
+  StaleAuthorization,
+  type WorkspaceId,
+  randomId,
+} from "@prddd/contract/hosted";
 import { Array, DateTime, Effect, Match, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 import { HostedEnv } from "./env.ts";
@@ -17,6 +23,7 @@ const Pending = Schema.Struct({
 /** Each document has its own epoch and acknowledgement. Failed deliveries remain durable for cron. */
 export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
   operation: Option.Option<string>,
+  scope?: { document?: DocumentId; workspace?: WorkspaceId },
 ) {
   const sql = yield* D1Client.D1Client;
   const { ROOMS } = yield* HostedEnv;
@@ -26,8 +33,8 @@ export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
     Result: Pending,
     execute: (key) => sql`
     select id,json_extract(document_ids,'$[0]') as document,principals as target,epoch
-    from pending_revocations where ${key} is null or instr(id,${key} || ':') = 1
-    order by attempts,created_at,id limit case when ${key} is null then 16 else -1 end`,
+    from pending_revocations where (${key} is null or instr(id,${key} || ':') = 1) and (${scope?.document ?? null} is null or json_extract(document_ids,'$[0]')=${scope?.document ?? null}) and (${scope?.workspace ?? null} is null or exists(select 1 from documents d where d.id=json_extract(document_ids,'$[0]') and d.workspace_id=${scope?.workspace ?? null}))
+    order by attempts,created_at,id limit case when ${key} is null and ${scope === undefined ? 1 : 0}=1 then 16 else -1 end`,
   });
   const rows = yield* read(Option.getOrNull(operation));
   yield* Effect.forEach(
@@ -85,9 +92,10 @@ export const revoke = Effect.fn("revoke")(function* (
           (role!='owner' or exists(select 1 from member where organizationId=${organization} and role='owner' and userId!=${user})))`;
           // D1 serializes the batch. Keep the membership until its dependent rows are updated so
           // every statement observes the same last-owner decision. Reserve pending invitations' seats.
-          const [, , , , , , refused] = yield* sql.batch([
+          const [, , , , , , , refused] = yield* sql.batch([
             bumpWhere(sql`${affected} and ${removable}`),
             enqueueWhere(sql`${affected} and ${removable}`),
+            sql`update document_invitations set status='revoked' where workspace_id=${workspace} and status='pending' and lower(email)=(select lower(email) from user where id=${user}) and ${removable}`,
             sql`delete from document_grants where user_id=${user} and document_id in (select id from documents where workspace_id=${workspace}) and ${removable}`,
             sql`update agents set revoked_at=coalesce(revoked_at,${at}) where workspace_id=${workspace} and for_user=${user} and ${removable}`,
             sql`delete from member where ${member} and ${removable}`,
@@ -99,11 +107,17 @@ export const revoke = Effect.fn("revoke")(function* (
             : Effect.void;
         }),
       grant: ({ document, user }) =>
-        sql.batch([
-          sql`delete from document_grants where document_id=${document} and user_id=${user} and exists(select 1 from documents where ${affected})`,
-          bumpWhere(affected),
-          enqueueWhere(sql`id=${document} and changes()=1`),
-        ]),
+        Effect.gen(function* () {
+          const [permitted] = yield* sql.batch([
+            sql`select 1 from documents where ${affected}`,
+            sql`delete from document_grants where document_id=${document} and user_id=${user} and exists(select 1 from documents where ${affected})`,
+            bumpWhere(sql`id=${document} and changes()=1`),
+            enqueueWhere(sql`id=${document} and changes()=1`),
+          ]);
+          if (Array.isReadonlyArrayEmpty(permitted))
+            return yield* new StaleAuthorization({ message: "Access changed. Retry the removal." });
+          return yield* Effect.void;
+        }),
       agent: ({ agent, workspace }) =>
         sql.batch([
           sql`update agents set revoked_at=coalesce(revoked_at,${at}) where id=${agent} and workspace_id=${workspace} and ${agentManager(workspace, agent)}`,

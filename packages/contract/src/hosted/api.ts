@@ -325,7 +325,14 @@ export class DocumentLinksApi extends HttpApiGroup.make("documentLinks")
       error: [NotFound, Unauthenticated],
     }),
   ) {}
-const error = [Forbidden, InvalidInput, LimitReached, NotFound, Unauthenticated] as const;
+const error = [
+  Forbidden,
+  InvalidInput,
+  LimitReached,
+  NotFound,
+  Unauthenticated,
+  StaleAuthorization,
+] as const;
 const workspace = { id: WorkspaceId },
   document = { id: DocumentId };
 const member = { id: WorkspaceId, user: UserId },

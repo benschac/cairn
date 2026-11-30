@@ -1,3 +1,4 @@
+import { deliverRevocations } from "./revocation.ts";
 import {
   Forbidden,
   InvalidInput,
@@ -21,7 +22,7 @@ import { Mailer } from "./mailer.ts";
 import { currentPrincipal } from "./principal.ts";
 import { planOfWorkspace } from "./plans.ts";
 import { limitReached } from "./entitlements.ts";
-import { authorize, loadFacts } from "./facts.ts";
+import { authorizeRead, authorize, loadFacts } from "./facts.ts";
 
 export const missing = () => new NotFound({ message: "Not found." });
 export const invalid = (field: string, message: string) => new InvalidInput({ field, message });
@@ -38,14 +39,17 @@ export const membership = Effect.fn("membershipFacts")(function* (workspace: Wor
   const { facts } = yield* loadFacts(principal, { document: null, workspace, thread: null });
   return { principal, facts };
 });
-export const documentManager = Effect.fn("documentManager")(function* (id: DocumentId) {
+export const documentManager = Effect.fn("documentManager")(function* (
+  id: DocumentId,
+  read: boolean = false,
+) {
   const principal = yield* person;
   const { facts, accessEpoch } = yield* loadFacts(principal, {
     document: id,
     workspace: null,
     thread: null,
   });
-  yield* authorize(facts, { _tag: "document.manage" });
+  yield* (read ? authorizeRead : authorize)(facts, { _tag: "document.manage" });
   if (facts.document === null || Option.isNone(accessEpoch)) return yield* missing();
   return { principal, document: facts.document, epoch: accessEpoch.value };
 });
@@ -273,5 +277,11 @@ export const accept = Effect.fn("acceptInvitation")(function* (token: string) {
       ).bind(signer.userId, record.id, at, signer.userId),
     ]),
   );
-  return yield* rows[1]?.meta.changes !== 1 ? Effect.fail(missing()) : Effect.void;
+  if (rows[1]?.meta.changes !== 1) return yield* missing();
+  return yield* deliverRevocations(
+    Option.none(),
+    record.kind === "document"
+      ? { document: record.documentId }
+      : { workspace: record.workspaceId },
+  ).pipe(Effect.orDie);
 });

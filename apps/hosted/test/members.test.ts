@@ -118,6 +118,12 @@ it.effect("concurrent self-demotions preserve a workspace owner", () =>
       Effect.flatMap(answerOf(MyWorkspace)),
       Effect.map((r) => r.body),
     );
+    const seeded = yield* post(
+      "/api/workspaces/" + team.id + "/documents",
+      { title: "Role epoch", clientId: "first" },
+      one.cookie,
+    );
+    expect(seeded.status).toBe(201);
     const base = "/api/workspaces/" + team.id;
     const invited = yield* post(base + "/invitations", { email, role: "admin" }, one.cookie);
     expect(invited.ok).toBe(true);
