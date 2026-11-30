@@ -4,6 +4,7 @@ import { Effect, Layer, Logger } from "effect";
 import { Command } from "effect/cli";
 
 import { approveCommand } from "./commands/approve.ts";
+import { doctorCommand } from "./commands/doctor.ts";
 import { idsCommand } from "./commands/ids.ts";
 import { initCommand } from "./commands/init.ts";
 import { linkCommand } from "./commands/link.ts";
@@ -21,6 +22,7 @@ const prd = Command.make("prd").pipe(
   Command.withDescription("Turn a markdown PRD into a spec and a stack of branches"),
   Command.withSubcommands([
     initCommand,
+    doctorCommand,
     idsCommand,
     judgeCommand,
     linkCommand,
