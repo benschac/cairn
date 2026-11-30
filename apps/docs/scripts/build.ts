@@ -1,5 +1,16 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Array, Effect, FileSystem, Option, Path, Schema, String } from "effect";
+import { supportHref } from "@prddd/contract/hosted";
+import {
+  Array,
+  Config,
+  ConfigProvider,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schema,
+  String,
+} from "effect";
 import {
   brokenPageLinks,
   pageHref,
@@ -14,6 +25,23 @@ import { agentToolsTable, referencePages } from "./reference.ts";
 export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const configured = yield* Config.option(Config.String("CAIRN_SUPPORT"));
+  const operator = yield* Option.match(configured, {
+    onNone: () =>
+      Effect.succeed(
+        "The default self-hosted support destination is the [prddd issue tracker](https://github.com/benschac/prddd/issues).",
+      ),
+    onSome: (value) =>
+      Option.match(supportHref(value), {
+        onNone: () => Effect.fail("CAIRN_SUPPORT must be an email address or HTTPS URL."),
+        onSome: (href) =>
+          Effect.succeed(
+            "Contact [your deployment operator](" +
+              String.replaceAll(")", "%29")(String.replaceAll("(", "%28")(href)) +
+              ") for this self-hosted workspace.",
+          ),
+      }),
+  });
   const directory = path.join(root, "pages");
   const output = path.join(root, "dist");
   const names = yield* fs
@@ -25,9 +53,11 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
       Effect.gen(function* () {
         const source = yield* fs.readFileString(path.join(directory, file));
         const markdown =
-          file === "10-agents.md"
-            ? Array.join(String.split("<!-- agent-tools -->")(source), agentToolsTable())
-            : source;
+          file === "14-support.md"
+            ? Array.join(String.split("<!-- operator-support -->")(source), operator)
+            : file === "10-agents.md"
+              ? Array.join(String.split("<!-- agent-tools -->")(source), agentToolsTable())
+              : source;
         const title = /^#\s+(.+?)\s*$/mu.exec(markdown)?.[1];
         if (title === undefined) return yield* Effect.fail(`${file} needs a page title`);
         return {
@@ -77,6 +107,19 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
   );
   return yield* Effect.void;
 });
+/** The hosted build uses the same shell-first .env fallback as the Alchemy deployment. */
+export const buildHostedDocs = Effect.fn("buildHostedDocs")(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const filename = path.resolve(root, "../hosted/.env");
+  const build = buildDocs(root, "https://prdtrace.com");
+  if (!(yield* fs.exists(filename))) return yield* build;
+  const environment = yield* ConfigProvider.ConfigProvider;
+  const dotEnv = yield* ConfigProvider.fromDotEnv({ path: filename });
+  return yield* build.pipe(
+    Effect.provide(ConfigProvider.layer(ConfigProvider.orElse(environment, dotEnv))),
+  );
+});
 if (import.meta.main)
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -86,5 +129,7 @@ if (import.meta.main)
       const env = loadEnv("development", root, "VITE_");
       return yield* buildDocs(root, env.VITE_DEMO_ORIGIN);
     }
-    return yield* buildDocs(root);
+    return yield* Array.contains(process.argv, "--hosted")
+      ? buildHostedDocs(root)
+      : buildDocs(root);
   }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
