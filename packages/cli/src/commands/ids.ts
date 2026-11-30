@@ -1,3 +1,4 @@
+import { withDocumentedDefault } from "../flag-default.ts";
 import { Array, Console, Effect, Path, Runtime, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
@@ -79,10 +80,10 @@ export const idsCommand = Command.make(
   "ids",
   {
     check: Flag.Boolean("check").pipe(
-      Flag.withDescription(
+      withDocumentedDefault(
+        false,
         "Write nothing and exit 1 when a heading or statement lacks an ID or an item asks for one",
       ),
-      Flag.withDefault(false),
     ),
   },
   ({ check }) =>

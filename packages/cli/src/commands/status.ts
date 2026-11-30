@@ -1,3 +1,4 @@
+import { withDocumentedDefault } from "../flag-default.ts";
 import { formatStatements } from "@prddd/contract/js";
 import { TaskId, Trace } from "@prddd/contract";
 import type { Manifest, TraceTask } from "@prddd/contract";
@@ -245,8 +246,7 @@ export const statusCommand = Command.make(
       Flag.optional,
     ),
     json: Flag.Boolean("json").pipe(
-      Flag.withDescription("Print the Trace the server serves as JSON"),
-      Flag.withDefault(false),
+      withDocumentedDefault(false, "Print the Trace the server serves as JSON"),
     ),
   },
   ({ json, selected, task }) =>

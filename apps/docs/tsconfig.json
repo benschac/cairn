@@ -1,0 +1,4 @@
+{
+  "extends": "../viewer/tsconfig.json",
+  "include": ["scripts", "src", "test", "vite.config.ts"]
+}

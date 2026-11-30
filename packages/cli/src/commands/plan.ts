@@ -8,6 +8,7 @@ import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { settle } from "@prddd/core/statements";
 import { pendingOf } from "../ask-statements.ts";
 import type { ContinueInput } from "@prddd/contract";
+import { withDocumentedDefault } from "../flag-default.ts";
 import { createHash } from "node:crypto";
 
 import {
@@ -2806,16 +2807,16 @@ export const planCommand = Command.make(
       Argument.variadic(),
     ),
     respec: Flag.Boolean("respec").pipe(
-      Flag.withDescription(
+      withDocumentedDefault(
+        false,
         "Write the spec again and plan from nothing; refused once a task has left pending",
       ),
-      Flag.withDefault(false),
     ),
     dryRun: Flag.Boolean("dry-run").pipe(
-      Flag.withDescription(
+      withDocumentedDefault(
+        false,
         "Plan in memory: ask nothing, write nothing, and print the totals of the run",
       ),
-      Flag.withDefault(false),
     ),
     model: Flag.String("model").pipe(
       Flag.withDescription("Replace planner.model for this run"),
@@ -2832,13 +2833,9 @@ export const planCommand = Command.make(
       Flag.optional,
     ),
     spec: Flag.Boolean("spec").pipe(
-      Flag.withDescription("Stop after the spec, without asking"),
-      Flag.withDefault(false),
+      withDocumentedDefault(false, "Stop after the spec, without asking"),
     ),
-    yes: Flag.Boolean("yes").pipe(
-      Flag.withDescription("Answer yes to both questions"),
-      Flag.withDefault(false),
-    ),
+    yes: Flag.Boolean("yes").pipe(withDocumentedDefault(false, "Answer yes to both questions")),
   },
   ({
     accept: accepted,
