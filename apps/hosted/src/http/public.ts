@@ -28,7 +28,10 @@ const page = Effect.gen(function* () {
   );
   const ws = Schema.decodeUnknownOption(WorkspaceId)(params.ws);
   if (Option.isNone(id) || Option.isNone(ws)) return html(unavailable, 404);
-  const principal = yield* currentPrincipal;
+  // A revoked or unknown agent token reads nothing, as it does on the API.
+  const resolved = yield* Effect.option(currentPrincipal);
+  if (Option.isNone(resolved)) return html(unavailable, 401);
+  const principal = resolved.value;
   const requestFacts = loadFacts(principal, {
     document: id.value,
     workspace: ws.value,
