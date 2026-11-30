@@ -35,7 +35,7 @@ export interface DemoEvent {
   readonly actor: Actor;
   readonly model?: string;
   readonly reasoning?: string;
-  readonly status: "running" | "blocked_on_human" | "failed" | "done";
+  readonly status: "running" | "blocked_on_human" | "failed" | "done" | "landed";
   readonly taskId: string;
   readonly ts: string;
 }
@@ -44,10 +44,10 @@ export interface DemoEvent {
  * The events that reach the task's recorded status: `running`, then `blocked_on_human` and a human's
  * `done` when the task is gated, else the orchestrator's `done`. A running task has `running` alone, a
  * failed one `running` then `failed`, a blocked one `running` then `blocked_on_human`, and a pending one none. The `running` event names the model and reasoning only for a task with a recorded session, the one
- * sign that an agent ran it; any other task shows as planned. `landed` is not an event here: the task's commits are on the base, and the derivation lands it.
+ * sign that an agent ran it; any other task shows as planned. A landed task with commits gets no `landed` event: its commits are on the base, and the derivation lands it. One with no commits, because none carries its trailer, has nothing on the base to land it, so it gets the `landed` event.
  */
 export const eventsOf = (
-  task: Pick<ManifestTask, "id" | "model" | "reasoning" | "sessions" | "status">,
+  task: Pick<ManifestTask, "commits" | "id" | "model" | "reasoning" | "sessions" | "status">,
   gated: boolean,
   approver: Actor,
   ts: DateTime.Utc,
@@ -62,6 +62,13 @@ export const eventsOf = (
     taskId: task.id,
     ts: at,
   });
+  const finished = gated
+    ? [
+        event("orchestrator", "running"),
+        event("orchestrator", "blocked_on_human"),
+        event(approver, "done"),
+      ]
+    : [event("orchestrator", "running"), event("orchestrator", "done")];
   return Match.value(task.status).pipe(
     Match.when("pending", (): ReadonlyArray<DemoEvent> => []),
     Match.when("running", () => [event("orchestrator", "running")]),
@@ -70,15 +77,12 @@ export const eventsOf = (
       event("orchestrator", "running"),
       event("orchestrator", "blocked_on_human"),
     ]),
-    Match.orElse(() =>
-      gated
-        ? [
-            event("orchestrator", "running"),
-            event("orchestrator", "blocked_on_human"),
-            event(approver, "done"),
-          ]
-        : [event("orchestrator", "running"), event("orchestrator", "done")],
+    Match.when("landed", () =>
+      Array.isReadonlyArrayNonEmpty(task.commits)
+        ? finished
+        : Array.append(finished, event("orchestrator", "landed")),
     ),
+    Match.orElse(() => finished),
   );
 };
 

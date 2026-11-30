@@ -1,11 +1,12 @@
 import { type Command, UiStruct } from "@effect/ui";
-import { SectionId, TaskId } from "@prddd/contract";
+import { SectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema } from "effect";
 
 import { CLOSED, cutBackTo, extendedBy, nodeShownBy, openedOn, wentBack } from "../src/detail.ts";
 import { Message } from "../src/message.ts";
 import { Screen, WHOLE_TASK } from "../src/model.ts";
+import { demoTrace } from "../src/demo.ts";
 import { Node } from "../src/trace.ts";
 import { FocusDetailHeading, update } from "../src/update.ts";
 import { loaded } from "./fixtures.ts";
@@ -23,7 +24,10 @@ const commandsOf = (result: { readonly commands?: ReadonlyArray<Command.Data> })
       name,
     }),
   );
-const aTask = Schema.decodeSync(TaskId)("t1");
+/** A task with no commits, so opening it fetches no patch. */
+const aTask = Option.getOrThrow(
+  Array.findFirst(demoTrace.tasks, (task) => Array.isReadonlyArrayEmpty(task.commits)),
+).id;
 const aSection = Schema.decodeSync(SectionId)("spec.viewer.reader");
 
 it.prop(

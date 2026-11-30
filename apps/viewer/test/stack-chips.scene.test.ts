@@ -170,10 +170,15 @@ it.effect(
         Array.contains(task.prdSections, PrdSectionId.make(prd)),
       );
       assert(Array.length(lit)).toBeGreaterThan(0);
+      // A pending task with no commits: its chip is outside any folded trunk, and opening it
+      // fetches no patch.
       const other = Option.getOrThrow(
         Array.findFirst(
           demoTrace.tasks,
-          (task) => !Array.contains(task.prdSections, PrdSectionId.make(prd)),
+          (task) =>
+            !Array.contains(task.prdSections, PrdSectionId.make(prd)) &&
+            task.status === "pending" &&
+            Array.isReadonlyArrayEmpty(task.commits),
         ),
       );
       const first = Option.getOrThrow(Array.head(lit));

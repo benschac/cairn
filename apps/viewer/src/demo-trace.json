@@ -2806,11 +2806,11 @@
     },
     {
       "id": "prd.repo-layout",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.section-ids",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.section-ids.items",
@@ -2818,7 +2818,7 @@
     },
     {
       "id": "prd.manifest-schema",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.cli",
@@ -2834,23 +2834,23 @@
     },
     {
       "id": "prd.planning",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.planning.two-reviews",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.planning.again",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.planning.diagrams",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.planning.writers",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.planning.comparing",
@@ -2886,7 +2886,7 @@
     },
     {
       "id": "prd.human-gates",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.judging-the-plan",
@@ -2990,15 +2990,15 @@
     },
     {
       "id": "prd.viewer.spec-cards",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.viewer.stacks",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.viewer.models",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.viewer.panes",
@@ -3018,7 +3018,7 @@
     },
     {
       "id": "prd.viewer.fuzzy-search",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.viewer.command-menu",
@@ -3246,15 +3246,15 @@
     },
     {
       "id": "prd.cli.ids",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.cli.plan",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.cli.lint",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.cli.judge",
@@ -3262,7 +3262,7 @@
     },
     {
       "id": "prd.cli.status",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "prd.cli.stats",
@@ -3302,11 +3302,11 @@
     },
     {
       "id": "spec.package-layout",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.libraries",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract",
@@ -3318,11 +3318,11 @@
     },
     {
       "id": "spec.contract.manifest",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.events",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.trailers",
@@ -3330,7 +3330,7 @@
     },
     {
       "id": "spec.contract.trace",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.session",
@@ -3338,15 +3338,15 @@
     },
     {
       "id": "spec.contract.config",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.judgments",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.spec-index",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.contract.javascript-entry",
@@ -3374,15 +3374,15 @@
     },
     {
       "id": "spec.sections",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.sections.parsing",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.sections.cairn-ids",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.sections.list-items",
@@ -3394,39 +3394,39 @@
     },
     {
       "id": "spec.gates",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.gates.path-matching",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.gates.detection",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.models",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.planner-service",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.stack-order",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.cairn-plan",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.again",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.again.cosmetic-edits",
@@ -3438,7 +3438,7 @@
     },
     {
       "id": "spec.planning.stack-diagram",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.planning.dry-run",
@@ -3506,7 +3506,7 @@
     },
     {
       "id": "spec.lint",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.judging",
@@ -3514,11 +3514,11 @@
     },
     {
       "id": "spec.judging.questions",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.judging.verdicts",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.judging.judge-service",
@@ -3562,11 +3562,11 @@
     },
     {
       "id": "spec.status.task-machine",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.status.derivation",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.status.section-rollup",
@@ -3574,7 +3574,7 @@
     },
     {
       "id": "spec.status.cairn-status-and-cairn-approve",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.status.trailer-check",
@@ -3614,7 +3614,7 @@
     },
     {
       "id": "spec.sessions.trace-store",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.sessions.redaction",
@@ -3762,39 +3762,39 @@
     },
     {
       "id": "spec.viewer.markdown-rendering",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.design-system",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.reader",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.spec-cards",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.fuzzy-matching",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.search-interaction",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.prose-search",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.curves",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.stacks",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.stacks.boxes",
@@ -3814,15 +3814,15 @@
     },
     {
       "id": "spec.viewer.models",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.panes",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.presence",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.detail-panel",
@@ -3854,7 +3854,7 @@
     },
     {
       "id": "spec.viewer.demo-data",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.viewer.deep-links",
@@ -3934,11 +3934,11 @@
     },
     {
       "id": "spec.testing.model-based",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.testing.presence-model",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.testing.viewer-models",
@@ -3946,7 +3946,7 @@
     },
     {
       "id": "spec.testing.derivation-model",
-      "status": "done"
+      "status": "landed"
     },
     {
       "id": "spec.acceptance",
@@ -9325,7 +9325,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.sessions.trace-store"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the trace store and its first migration",
       "worktree": "wt-1",
       "attempts": [
@@ -9374,6 +9374,13 @@
         {
           "actor": "human:benjamin",
           "status": "done",
+          "taskId": "t2",
+          "ts": "2026-11-24T17:56:11.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t2",
           "ts": "2026-11-24T17:56:11.000Z",
           "v": 1
@@ -9532,7 +9539,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.status.task-machine", "spec.contract.manifest"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the failed status to the task machine",
       "worktree": "wt-3",
       "attempts": [
@@ -9574,6 +9581,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t5",
+          "ts": "2026-11-24T13:00:08.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t5",
           "ts": "2026-11-24T13:00:08.000Z",
           "v": 1
@@ -10052,7 +10066,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.contract.config"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the config schema with defaults",
       "worktree": "wt-8",
       "attempts": [
@@ -10097,6 +10111,13 @@
           "taskId": "t11",
           "ts": "2026-11-24T12:52:47.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t11",
+          "ts": "2026-11-24T12:52:47.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10131,7 +10152,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.status.task-machine", "spec.contract.manifest"],
-      "status": "done",
+      "status": "landed",
       "title": "Move the task machine to ManifestTask and an effective gate, and remove Task",
       "worktree": "wt-4",
       "attempts": [
@@ -10173,6 +10194,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t12",
+          "ts": "2026-11-24T13:00:18.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t12",
           "ts": "2026-11-24T13:00:18.000Z",
           "v": 1
@@ -10579,7 +10607,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.sections.parsing", "spec.format"],
-      "status": "done",
+      "status": "landed",
       "title": "Parse markdown into sections with keys and human tags",
       "worktree": "wt-10",
       "attempts": [
@@ -10624,6 +10652,13 @@
           "taskId": "t17",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t17",
+          "ts": "2026-11-24T13:00:19.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10653,7 +10688,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.gates.path-matching"],
-      "status": "done",
+      "status": "landed",
       "title": "Match gate patterns against declared paths",
       "worktree": "wt-11",
       "attempts": [
@@ -10698,6 +10733,13 @@
           "taskId": "t18",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t18",
+          "ts": "2026-11-24T13:00:19.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10727,7 +10769,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.gates.detection"],
-      "status": "done",
+      "status": "landed",
       "title": "Detect human gates from tags and paths",
       "worktree": "wt-11",
       "attempts": [
@@ -10772,6 +10814,13 @@
           "taskId": "t19",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t19",
+          "ts": "2026-11-24T13:00:19.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10806,7 +10855,7 @@
       "reasoning": "xhigh",
       "sessions": [],
       "specSections": ["spec.planning.stack-order"],
-      "status": "done",
+      "status": "landed",
       "title": "Order drafts into stacks by dependency",
       "worktree": "wt-11",
       "attempts": [
@@ -10851,6 +10900,13 @@
           "taskId": "t20",
           "ts": "2026-11-24T16:39:33.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t20",
+          "ts": "2026-11-24T16:39:33.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10884,7 +10940,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.status.cairn-status-and-cairn-approve"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the Git service with live and in-memory layers",
       "worktree": "wt-4",
       "attempts": [
@@ -10929,6 +10985,13 @@
           "taskId": "t21",
           "ts": "2026-11-24T17:47:02.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t21",
+          "ts": "2026-11-24T17:47:02.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -10964,7 +11027,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.cli", "spec.package-layout"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the prd binary and prd init",
       "worktree": "wt-12",
       "attempts": [
@@ -11009,6 +11072,13 @@
           "taskId": "t22",
           "ts": "2026-11-24T12:29:41.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t22",
+          "ts": "2026-11-24T12:29:41.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11038,7 +11108,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.contract", "spec.cli"],
-      "status": "done",
+      "status": "landed",
       "title": "Load the .cairn files through the contract schemas",
       "worktree": "wt-12",
       "attempts": [
@@ -11083,6 +11153,13 @@
           "taskId": "t23",
           "ts": "2026-11-24T12:31:28.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t23",
+          "ts": "2026-11-24T12:31:28.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11116,7 +11193,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.sections.cairn-ids"],
-      "status": "done",
+      "status": "landed",
       "title": "Add prd ids",
       "worktree": "wt-10",
       "attempts": [
@@ -11161,6 +11238,13 @@
           "taskId": "t24",
           "ts": "2026-11-24T17:37:48.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t24",
+          "ts": "2026-11-24T17:37:48.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11190,7 +11274,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.lint", "spec.format"],
-      "status": "done",
+      "status": "landed",
       "title": "Lint section IDs and PRD coverage",
       "worktree": "wt-11",
       "attempts": [
@@ -11235,6 +11319,13 @@
           "taskId": "t25",
           "ts": "2026-11-24T16:48:42.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t25",
+          "ts": "2026-11-24T16:48:42.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11264,7 +11355,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.lint"],
-      "status": "done",
+      "status": "landed",
       "title": "Lint parents, dependencies and gates",
       "worktree": "wt-11",
       "attempts": [
@@ -11309,6 +11400,13 @@
           "taskId": "t26",
           "ts": "2026-11-24T16:54:16.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t26",
+          "ts": "2026-11-24T16:54:16.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11342,7 +11440,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.lint"],
-      "status": "done",
+      "status": "landed",
       "title": "Add prd lint",
       "worktree": "wt-11",
       "attempts": [
@@ -11387,6 +11485,13 @@
           "taskId": "t27",
           "ts": "2026-11-24T16:57:15.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t27",
+          "ts": "2026-11-24T16:57:15.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11420,7 +11525,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.planner-service"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the Planner service with a fixture layer",
       "worktree": "wt-8",
       "attempts": [
@@ -11465,6 +11570,13 @@
           "taskId": "t28",
           "ts": "2026-11-24T12:54:28.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t28",
+          "ts": "2026-11-24T12:54:28.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11502,7 +11614,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.planner-service", "spec.libraries", "spec.models"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the planner's CLI source and its prompts",
       "worktree": "wt-8",
       "attempts": [
@@ -11547,6 +11659,13 @@
           "taskId": "t29",
           "ts": "2026-11-24T14:33:38.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t29",
+          "ts": "2026-11-24T14:33:38.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11581,7 +11700,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.cairn-plan"],
-      "status": "done",
+      "status": "landed",
       "title": "Add prd plan",
       "worktree": "wt-8",
       "attempts": [
@@ -11626,6 +11745,13 @@
           "taskId": "t30",
           "ts": "2026-11-24T18:41:57.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t30",
+          "ts": "2026-11-24T18:41:57.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11655,7 +11781,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.status.derivation"],
-      "status": "done",
+      "status": "landed",
       "title": "Derive task status from events",
       "worktree": "wt-6",
       "attempts": [
@@ -11700,6 +11826,13 @@
           "taskId": "t31",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t31",
+          "ts": "2026-11-24T13:00:20.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -11729,7 +11862,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.status.derivation"],
-      "status": "done",
+      "status": "landed",
       "title": "Derive effective gates and landing from commits",
       "worktree": "wt-6",
       "attempts": [
@@ -11771,6 +11904,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t32",
+          "ts": "2026-11-24T13:00:20.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t32",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
@@ -12710,7 +12850,7 @@
       "reasoning": "medium",
       "sessions": ["s_yyldg8lo"],
       "specSections": ["spec.viewer.model-and-messages"],
-      "status": "done",
+      "status": "landed",
       "title": "Add chainOf for linked sections and tasks",
       "worktree": "wt-7",
       "attempts": [
@@ -12754,6 +12894,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t43",
+          "ts": "2026-11-22T03:19:53.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t43",
           "ts": "2026-11-22T03:19:53.000Z",
           "v": 1
@@ -13995,7 +14142,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.contract.judgments", "spec.contract.config"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the judgments file schema and the judge config",
       "worktree": "wt-15",
       "attempts": [
@@ -14040,6 +14187,13 @@
           "taskId": "t55",
           "ts": "2026-11-24T18:11:37.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t55",
+          "ts": "2026-11-24T18:11:37.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -14073,7 +14227,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.contract.spec-index"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the spec index schema",
       "worktree": "wt-16",
       "attempts": [
@@ -14118,6 +14272,13 @@
           "taskId": "t56",
           "ts": "2026-11-24T02:03:52.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t56",
+          "ts": "2026-11-24T02:03:52.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -14151,7 +14312,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.models", "spec.libraries"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the Jev decision model layer",
       "worktree": "wt-17",
       "attempts": [
@@ -14196,6 +14357,13 @@
           "taskId": "t57",
           "ts": "2026-11-24T21:30:14.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t57",
+          "ts": "2026-11-24T21:30:14.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -14225,7 +14393,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.judging.questions"],
-      "status": "done",
+      "status": "landed",
       "title": "Define the judging questions and their inputs",
       "worktree": "wt-18",
       "attempts": [
@@ -14270,6 +14438,13 @@
           "taskId": "t58",
           "ts": "2026-11-24T18:45:09.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t58",
+          "ts": "2026-11-24T18:45:09.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -14299,7 +14474,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.judging.verdicts"],
-      "status": "done",
+      "status": "landed",
       "title": "Turn answers into verdicts and routes",
       "worktree": "wt-18",
       "attempts": [
@@ -14341,6 +14516,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t59",
+          "ts": "2026-11-24T18:46:29.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t59",
           "ts": "2026-11-24T18:46:29.000Z",
           "v": 1
@@ -14483,7 +14665,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.planner-service"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the split and index planner calls",
       "worktree": "wt-17",
       "attempts": [
@@ -14525,6 +14707,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t61",
+          "ts": "2026-11-25T15:36:47.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t61",
           "ts": "2026-11-25T15:36:47.000Z",
           "v": 1
@@ -14640,7 +14829,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.contract.spec-index"],
-      "status": "done",
+      "status": "landed",
       "title": "Write spec.json from the spec and manifest",
       "worktree": "wt-16",
       "attempts": [
@@ -14682,6 +14871,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t63",
+          "ts": "2026-11-25T15:56:48.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t63",
           "ts": "2026-11-25T15:56:48.000Z",
           "v": 1
@@ -15221,7 +15417,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.fuzzy-matching"],
-      "status": "done",
+      "status": "landed",
       "title": "Index and rank fuzzy matches for titles, IDs and branches",
       "worktree": "wt-20",
       "attempts": [
@@ -15263,6 +15459,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t71",
+          "ts": "2026-11-23T20:34:42.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t71",
           "ts": "2026-11-23T20:34:42.000Z",
           "v": 1
@@ -15309,7 +15512,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.search-interaction"],
-      "status": "done",
+      "status": "landed",
       "title": "Add search navigation and temporary chain highlighting",
       "worktree": "wt-20",
       "attempts": [
@@ -15354,6 +15557,13 @@
           "taskId": "t72",
           "ts": "2026-11-23T20:34:42.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t72",
+          "ts": "2026-11-23T20:34:42.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -15390,7 +15600,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.prose-search"],
-      "status": "done",
+      "status": "landed",
       "title": "Search markdown prose with snippets and inline match highlights",
       "worktree": "wt-20",
       "attempts": [
@@ -15432,6 +15642,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t73",
+          "ts": "2026-11-23T20:51:14.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t73",
           "ts": "2026-11-23T20:51:14.000Z",
           "v": 1
@@ -16218,7 +16435,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.contract.events", "spec.viewer.demo-data"],
-      "status": "done",
+      "status": "landed",
       "title": "Record the model and reasoning a task ran with on its running event",
       "worktree": "wt-27",
       "attempts": [
@@ -16263,6 +16480,13 @@
           "taskId": "t82",
           "ts": "2026-11-24T12:21:39.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t82",
+          "ts": "2026-11-24T12:21:39.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16297,7 +16521,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.contract.trace"],
-      "status": "done",
+      "status": "landed",
       "title": "Carry each spec section's summary in the Trace",
       "worktree": "wt-27",
       "attempts": [
@@ -16342,6 +16566,13 @@
           "taskId": "t83",
           "ts": "2026-11-24T12:23:30.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t83",
+          "ts": "2026-11-24T12:23:30.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16371,7 +16602,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.reader", "spec.viewer.spec-cards", "spec.viewer.models"],
-      "status": "done",
+      "status": "landed",
       "title": "Derive what the reader shows for a PRD section",
       "worktree": "wt-27",
       "attempts": [
@@ -16416,6 +16647,13 @@
           "taskId": "t84",
           "ts": "2026-11-24T12:25:28.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t84",
+          "ts": "2026-11-24T12:25:28.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16454,7 +16692,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.reader"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the reader screen with the PRD pane and its current section",
       "worktree": "wt-27",
       "attempts": [
@@ -16499,6 +16737,13 @@
           "taskId": "t85",
           "ts": "2026-11-24T12:27:29.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t85",
+          "ts": "2026-11-24T12:27:29.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16534,7 +16779,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.spec-cards"],
-      "status": "done",
+      "status": "landed",
       "title": "Show the current section's spec as cards with their tasks",
       "worktree": "wt-27",
       "attempts": [
@@ -16579,6 +16824,13 @@
           "taskId": "t86",
           "ts": "2026-11-24T12:29:28.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t86",
+          "ts": "2026-11-24T12:29:28.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16616,7 +16868,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.spec-cards", "spec.viewer.markdown-rendering"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the density control and render a card's full spec section",
       "worktree": "wt-27",
       "attempts": [
@@ -16661,6 +16913,13 @@
           "taskId": "t87",
           "ts": "2026-11-24T12:31:49.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t87",
+          "ts": "2026-11-24T12:31:49.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16695,7 +16954,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.stacks"],
-      "status": "done",
+      "status": "landed",
       "title": "Draw the stacks pane as chips over the base branch",
       "worktree": "wt-27",
       "attempts": [
@@ -16740,6 +16999,13 @@
           "taskId": "t88",
           "ts": "2026-11-24T12:48:01.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t88",
+          "ts": "2026-11-24T12:48:01.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16769,7 +17035,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.curves"],
-      "status": "done",
+      "status": "landed",
       "title": "Compute the reader's curves from measured boxes",
       "worktree": "wt-27",
       "attempts": [
@@ -16814,6 +17080,13 @@
           "taskId": "t89",
           "ts": "2026-11-24T13:40:59.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t89",
+          "ts": "2026-11-24T13:40:59.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16853,7 +17126,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.curves", "spec.viewer.model-and-messages"],
-      "status": "done",
+      "status": "landed",
       "title": "Measure the panes, draw the curves and light a chain on hover",
       "worktree": "wt-27",
       "attempts": [
@@ -16898,6 +17171,13 @@
           "taskId": "t90",
           "ts": "2026-11-24T13:42:29.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t90",
+          "ts": "2026-11-24T13:42:29.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -16936,7 +17216,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.models"],
-      "status": "done",
+      "status": "landed",
       "title": "Show the model and reasoning each task ran with or is planned for",
       "worktree": "wt-27",
       "attempts": [
@@ -16981,6 +17261,13 @@
           "taskId": "t91",
           "ts": "2026-11-24T13:44:29.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t91",
+          "ts": "2026-11-24T13:44:29.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17021,7 +17308,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.panes"],
-      "status": "done",
+      "status": "landed",
       "title": "Resize the panes by dragging their dividers",
       "worktree": "wt-27",
       "attempts": [
@@ -17066,6 +17353,13 @@
           "taskId": "t92",
           "ts": "2026-11-24T13:46:29.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t92",
+          "ts": "2026-11-24T13:46:29.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17105,7 +17399,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.detail-panel"],
-      "status": "done",
+      "status": "landed",
       "title": "Open a task's detail in a panel with a trail",
       "worktree": "wt-27",
       "attempts": [
@@ -17150,6 +17444,13 @@
           "taskId": "t93",
           "ts": "2026-11-24T13:48:30.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t93",
+          "ts": "2026-11-24T13:48:30.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17183,7 +17484,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.detail-code"],
-      "status": "done",
+      "status": "landed",
       "title": "Show a task's stacked diff in its detail",
       "worktree": "wt-27",
       "attempts": [
@@ -17228,6 +17529,13 @@
           "taskId": "t94",
           "ts": "2026-11-24T13:50:30.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t94",
+          "ts": "2026-11-24T13:50:30.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17266,7 +17574,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.search-interaction", "spec.viewer.prose-search"],
-      "status": "done",
+      "status": "landed",
       "title": "Bring search results into view in the reader",
       "worktree": "wt-27",
       "attempts": [
@@ -17311,6 +17619,13 @@
           "taskId": "t95",
           "ts": "2026-11-24T13:52:30.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t95",
+          "ts": "2026-11-24T13:52:30.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17350,7 +17665,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.presence"],
-      "status": "done",
+      "status": "landed",
       "title": "Show who is reading which PRD section",
       "worktree": "wt-27",
       "attempts": [
@@ -17392,6 +17707,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t96",
+          "ts": "2026-11-24T13:54:29.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t96",
           "ts": "2026-11-24T13:54:29.000Z",
           "v": 1
@@ -17650,7 +17972,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.design-system"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the design tokens and the base stylesheet",
       "worktree": "wt-28",
       "attempts": [
@@ -17695,6 +18017,13 @@
           "taskId": "t99",
           "ts": "2026-11-24T02:04:40.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t99",
+          "ts": "2026-11-24T02:04:40.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17731,7 +18060,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.viewer.design-system"],
-      "status": "done",
+      "status": "landed",
       "title": "Build the shared marks and controls on the tokens",
       "worktree": "wt-28",
       "attempts": [
@@ -17776,6 +18105,13 @@
           "taskId": "t100",
           "ts": "2026-11-24T02:17:23.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t100",
+          "ts": "2026-11-24T02:17:23.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17815,7 +18151,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.viewer.design-system"],
-      "status": "done",
+      "status": "landed",
       "title": "Move the code view, search and code blocks to the design system",
       "worktree": "wt-28",
       "attempts": [
@@ -17860,6 +18196,13 @@
           "taskId": "t101",
           "ts": "2026-11-24T02:17:23.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t101",
+          "ts": "2026-11-24T02:17:23.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17897,7 +18240,7 @@
       "reasoning": "low",
       "sessions": [],
       "specSections": ["spec.testing.model-based"],
-      "status": "done",
+      "status": "landed",
       "title": "Add @xstate/test and move xstate to 6.0.0-beta.5",
       "worktree": "wt-29",
       "attempts": [
@@ -17942,6 +18285,13 @@
           "taskId": "t102",
           "ts": "2026-11-24T02:17:52.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t102",
+          "ts": "2026-11-24T02:17:52.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -17974,7 +18324,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.testing.presence-model"],
-      "status": "done",
+      "status": "landed",
       "title": "Test the presence server against the room machine",
       "worktree": "wt-29",
       "attempts": [
@@ -18016,6 +18366,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t103",
+          "ts": "2026-11-24T02:25:06.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t103",
           "ts": "2026-11-24T02:25:06.000Z",
           "v": 1
@@ -18092,7 +18449,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.testing.derivation-model"],
-      "status": "done",
+      "status": "landed",
       "title": "Test derivation against a model of its inputs",
       "worktree": "wt-31",
       "attempts": [
@@ -18137,6 +18494,13 @@
           "taskId": "t105",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t105",
+          "ts": "2026-11-24T13:00:20.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18170,7 +18534,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.models", "spec.libraries"],
-      "status": "done",
+      "status": "landed",
       "title": "Add the API providers for the planner",
       "worktree": "wt-32",
       "attempts": [
@@ -18215,6 +18579,13 @@
           "taskId": "t106",
           "ts": "2026-11-24T18:42:41.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t106",
+          "ts": "2026-11-24T18:42:41.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18248,7 +18619,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.contract.spec-index"],
-      "status": "done",
+      "status": "landed",
       "title": "Record what each spec section was written from",
       "worktree": "wt-33",
       "attempts": [
@@ -18293,6 +18664,13 @@
           "taskId": "t107",
           "ts": "2026-11-24T18:10:34.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t107",
+          "ts": "2026-11-24T18:10:34.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18326,7 +18704,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.lint"],
-      "status": "done",
+      "status": "landed",
       "title": "Check that a Mermaid block draws",
       "worktree": "wt-34",
       "attempts": [
@@ -18371,6 +18749,13 @@
           "taskId": "t108",
           "ts": "2026-11-24T18:11:02.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t108",
+          "ts": "2026-11-24T18:11:02.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18406,7 +18791,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.stack-diagram"],
-      "status": "done",
+      "status": "landed",
       "title": "Draw the stack diagram from the manifest",
       "worktree": "wt-34",
       "attempts": [
@@ -18451,6 +18836,13 @@
           "taskId": "t109",
           "ts": "2026-11-24T21:35:59.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t109",
+          "ts": "2026-11-24T21:35:59.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18486,7 +18878,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.lint", "spec.planning.planner-service", "spec.planning.stack-diagram"],
-      "status": "done",
+      "status": "landed",
       "title": "Keep diagrams true in prd lint and prd plan",
       "worktree": "wt-34",
       "attempts": [
@@ -18531,6 +18923,13 @@
           "taskId": "t110",
           "ts": "2026-11-25T15:42:43.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t110",
+          "ts": "2026-11-25T15:42:43.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18560,7 +18959,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.stack-order"],
-      "status": "done",
+      "status": "landed",
       "title": "Order new drafts after the tasks a manifest already has",
       "worktree": "wt-35",
       "attempts": [
@@ -18605,6 +19004,13 @@
           "taskId": "t111",
           "ts": "2026-11-24T19:38:11.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t111",
+          "ts": "2026-11-24T19:38:11.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18638,7 +19044,7 @@
       "reasoning": "high",
       "sessions": [],
       "specSections": ["spec.planning.again", "spec.lint"],
-      "status": "done",
+      "status": "landed",
       "title": "Find what planning again has to add",
       "worktree": "wt-33",
       "attempts": [
@@ -18683,6 +19089,13 @@
           "taskId": "t112",
           "ts": "2026-11-24T19:39:25.000Z",
           "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
+          "taskId": "t112",
+          "ts": "2026-11-24T19:39:25.000Z",
+          "v": 1
         }
       ],
       "gate": {
@@ -18721,7 +19134,7 @@
         "spec.planning.cairn-plan",
         "spec.contract.spec-index"
       ],
-      "status": "done",
+      "status": "landed",
       "title": "Plan again after the PRD changes",
       "worktree": "wt-34",
       "attempts": [
@@ -18763,6 +19176,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t113",
+          "ts": "2026-11-25T16:31:21.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t113",
           "ts": "2026-11-25T16:31:21.000Z",
           "v": 1
@@ -18891,7 +19311,7 @@
       "reasoning": "medium",
       "sessions": [],
       "specSections": ["spec.models", "spec.contract.config"],
-      "status": "done",
+      "status": "landed",
       "title": "Send the AI Gateway token with planner requests",
       "worktree": "wt-32",
       "attempts": [
@@ -18933,6 +19353,13 @@
         {
           "actor": "orchestrator",
           "status": "done",
+          "taskId": "t115",
+          "ts": "2026-11-24T21:43:38.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "landed",
           "taskId": "t115",
           "ts": "2026-11-24T21:43:38.000Z",
           "v": 1
