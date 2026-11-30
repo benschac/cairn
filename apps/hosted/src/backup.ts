@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DocumentId, NotFound } from "@prddd/contract/hosted";
-import { Array, Effect, Option, Predicate, Record, Schema, Stream } from "effect";
+import { Array, Chunk, Effect, Option, Predicate, Record, Schema, Stream } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import pkg from "../package.json" with { type: "json" };
 import { presentSecret } from "./config.ts";
@@ -16,8 +16,10 @@ import {
 } from "./backup/tables.ts";
 
 const invalid = () => new InvalidArchive({ message: "A stored backup row could not be read." });
+const cursorColumn = "__backup_cursor";
+/** A table's rows in rowid order. Each page starts after the last rowid read, so a delete cannot shift a row out. */
 const entriesOf = (db: D1Database, table: string, reservations = false) =>
-  Stream.paginate(0, (offset) =>
+  Stream.paginate(0, (after) =>
     Effect.gen(function* () {
       const pageSize = 50;
       const projection =
@@ -30,20 +32,24 @@ const entriesOf = (db: D1Database, table: string, reservations = false) =>
         try: () =>
           db
             .prepare(
-              `select ${projection} from ${identifier(table)} order by rowid limit ? offset ?`,
+              `select rowid as ${cursorColumn},${projection} from ${identifier(table)} where rowid>? order by rowid limit ?`,
             )
-            .bind(pageSize, offset)
+            .bind(after, pageSize)
             .all(),
         catch: invalid,
       });
-      const rows = yield* Schema.decodeUnknownEffect(Schema.Array(Row))(result.results);
+      const page = yield* Schema.decodeUnknownEffect(Schema.Array(Row))(result.results);
+      const next = Option.flatMap(Array.last(page), (row) =>
+        Option.filter(Record.get(row, cursorColumn), Predicate.isNumber),
+      );
+      const rows = Array.map(page, (row) => Record.remove(row, cursorColumn));
       return [
         table === "account"
           ? Array.map(rows, (row) =>
               Array.reduce(accountSecrets, row, (acc, key) => Record.set(acc, key, null)),
             )
           : rows,
-        rows.length === pageSize ? Option.some(offset + pageSize) : Option.none(),
+        page.length === pageSize ? next : Option.none(),
       ] as const;
     }),
   );
@@ -73,6 +79,9 @@ export const BackupRoute = HttpRouter.use((router) =>
           Effect.orDie,
         );
         const names = included(deploymentTables, schema);
+        // Rooms are exported only for the documents the D1 pass wrote, so a document created
+        // during the export never leaves its room in the archive without its D1 row.
+        let documents = Chunk.empty<DocumentId>();
         const d1 = Stream.fromIterable(names).pipe(
           Stream.flatMap((table) =>
             entriesOf(
@@ -81,12 +90,20 @@ export const BackupRoute = HttpRouter.use((router) =>
               Array.some(schema, (row) => row.name === "workspace_invitations"),
             ).pipe(Stream.map((row): Entry => ({ type: "d1", table, row }))),
           ),
+          Stream.tap((entry) =>
+            entry.table === "documents"
+              ? Schema.decodeUnknownEffect(DocumentId)(entry.row.id).pipe(
+                  Effect.map((document) => {
+                    documents = Chunk.append(documents, document);
+                  }),
+                )
+              : Effect.void,
+          ),
         );
-        const rooms = entriesOf(DB, "documents").pipe(
-          Stream.flatMap((row) =>
+        const rooms = Stream.suspend(() => Stream.fromIterable(documents)).pipe(
+          Stream.flatMap((document) =>
             Stream.unwrap(
               Effect.gen(function* () {
-                const document = yield* Schema.decodeUnknownEffect(DocumentId)(row.id);
                 const body = yield* Effect.tryPromise({
                   try: () => ROOMS.getByName(document).backup(document),
                   catch: invalid,
