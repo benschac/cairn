@@ -535,3 +535,27 @@ it.effect("reuses answers but refreshes routing policy and concrete model identi
     });
   }),
 );
+
+it.effect("legacy model disagreements remain advisory under strict judging", () =>
+  Effect.gen(function* () {
+    const config = Schema.decodeSync(CairnConfig)({ judge: { automaticRouting: false } });
+    const calls = yield* Ref.make(0);
+    const { result } = yield* inCheckout(
+      {
+        "manifest.json": manifestOf("other"),
+        "prd.md": PRD,
+        "spec.md": SPEC,
+        "config.json": encodeJson(config),
+      },
+      judgePlan({ fresh: true, strict: true }).pipe(Effect.provide(judging(calls, 1, config))),
+    );
+    const routing = Option.getOrThrow(
+      Array.findFirst(result.judgments, (j) => j.question === "model"),
+    );
+    expect(routing).toMatchObject({
+      verdict: "unsure",
+      action: "none",
+      recommendation: { applied: false },
+    });
+  }),
+);

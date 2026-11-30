@@ -357,7 +357,7 @@ export const recommend = (
     Option.getOrElse(Record.get(probabilities, model.name), () => 0);
   const subscription = (model: CatalogModel) =>
     Array.some(
-      routing.access,
+      routing.access ?? [],
       (grant) =>
         grant.route === "subscription" &&
         Array.isReadonlyArrayNonEmpty(
@@ -369,11 +369,23 @@ export const recommend = (
         ),
     );
   const ordered = Array.sortWith(models, score, Order.flip(Order.Number));
+  // With no usage forecast only an included subscription or a zero-rate card has a known bound.
+  const withinBudget = (candidate: CatalogModel) =>
+    routing.prefer.ceilingUsd === undefined ||
+    subscription(candidate) ||
+    Option.exists(priceOf(candidate, at), (card) => {
+      const zero = (
+        rates: Pick<typeof card, "inputPerMTok" | "cachedInputPerMTok" | "outputPerMTok">,
+      ) => rates.inputPerMTok === 0 && rates.cachedInputPerMTok === 0 && rates.outputPerMTok === 0;
+      return (
+        zero(card) &&
+        card.cacheWritePerMTok === 0 &&
+        (card.longContext === undefined || zero(card.longContext))
+      );
+    });
   const suitable = Array.filter(
     ordered,
-    (model) =>
-      Array.contains(model.reasoning, reasoning) &&
-      (routing.prefer.ceilingUsd === undefined || subscription(model)),
+    (model) => Array.contains(model.reasoning, reasoning) && withinBudget(model),
   );
   const confident = Array.filter(suitable, (model) => only || score(model) >= judge.minProbability);
   const viable = Array.isReadonlyArrayNonEmpty(confident) ? confident : suitable;
@@ -395,13 +407,22 @@ export const recommend = (
     Array.findFirst(candidates, (item) => item.name !== model.name),
   );
   const price = priceOf(model, at);
+  const originallyRated = Array.findFirst(models, (candidate) => candidate.name === label);
+  const budgetFallback =
+    label !== model.name && Option.exists(originallyRated, (candidate) => !withinBudget(candidate));
   const uncertainties = Array.getSomes([
     Option.isNone(price) ? Option.some(`no price for ${model.name}`) : Option.none(),
     !judge.automaticRouting
       ? Option.some("automatic routing has not been validated")
       : Option.none(),
-    choice === undefined
-      ? Option.some("no eligible model supports the requested reasoning within the ceiling")
+    !withinBudget(model)
+      ? Option.some("cost cannot be bounded against the spending ceiling without a usage forecast")
+      : Option.none(),
+    routing.prefer.faster
+      ? Option.some("no timing evidence to evaluate faster completion")
+      : Option.none(),
+    !Array.contains(model.reasoning, reasoning)
+      ? Option.some("the model does not support the requested reasoning")
       : Option.none(),
     !confidence || !reasonConfident
       ? Option.some("routing confidence below threshold")
@@ -418,6 +439,9 @@ export const recommend = (
       evidence,
       Array.getSomes([
         Option.some(`model choice ${label}; candidate ${model.name} (${score(model)})`),
+        budgetFallback
+          ? Option.some(`cost for ${label} cannot be bounded against the spending ceiling`)
+          : Option.none(),
         Option.map(
           price,
           (p) => `price $${p.inputPerMTok}/$${p.outputPerMTok} per MTok (${p.effective})`,

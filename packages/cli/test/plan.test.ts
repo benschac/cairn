@@ -1245,3 +1245,93 @@ it.effect("sets one model and reasoning at the task review", () =>
     }),
   ),
 );
+
+it.effect(
+  "shows the routing evidence once and records the accepted override with the original answer",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const config = {
+          routing: {
+            catalog: {
+              version: "new",
+              models: Array.map(["sonnet", "opus"], (name) => ({
+                name,
+                id: name + "-new",
+                provider: "p",
+                description: name,
+                routes: ["subscription"],
+                harnesses: ["codex"],
+                reasoning: ["high"],
+                prices: [],
+              })),
+            },
+            access: [{ provider: "p", route: "subscription", models: "all" }],
+            harnesses: ["codex"],
+          },
+        };
+        const stale = {
+          version: 1,
+          model: defaults.judge.model,
+          catalogVersion: "old",
+          policy: "subscriptions first, no ceiling",
+          judgments: [
+            {
+              question: "model",
+              answer: { label: "opus", probabilities: { opus: 1 } },
+              at: "2026-11-29T12:00:00Z",
+              inputHash: String.repeat(64)("a"),
+              round: 1,
+              target: { kind: "task", id: "t99" },
+              verdict: "pass",
+              action: "routed",
+              message: "older choice",
+              recommendation: {
+                model: "opus",
+                modelId: "opus-old",
+                source: "judge",
+                applied: true,
+                reasoning: "high",
+                evidence: [],
+                uncertainties: [],
+                alternative: null,
+                policy: "subscriptions first, no ceiling",
+              },
+            },
+          ],
+        };
+        const json = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+        const initialConfig = yield* json(config);
+        const oldJudgments = yield* json(stale);
+        const { run, text } = yield* setup({
+          "judgments.json": oldJudgments,
+          "prd.md": PRD,
+          "config.json": initialConfig,
+        });
+        const { result, lines } = yield* run({
+          judge: scriptedJudge({
+            answer: (_, question) =>
+              question === "model" ? Option.some({ label: "opus", confidence: 1 }) : Option.none(),
+          }),
+          answers: ["y", "set t1 sonnet high", "y"],
+        });
+        expect(Result.isSuccess(result)).toBe(true);
+        const evidence = Array.filter(lines, String.startsWith("routing t1:"));
+        expect(evidence).toHaveLength(1);
+        expect(evidence[0]).toContain("candidate opus");
+        const saved = yield* judgmentsIn(text);
+        expect(
+          Array.some(saved.judgments, (j) => j.target.kind === "task" && j.target.id === "t99"),
+        ).toBe(false);
+        const judgment = Option.getOrThrow(
+          Array.findFirst(saved.judgments, (j) => j.question === "model"),
+        );
+        expect(judgment).toMatchObject({
+          action: "none",
+          answer: { label: "opus" },
+          recommendation: { model: "opus", applied: false },
+        });
+        expect(judgment.message).toContain("Reviewer selected sonnet high");
+      }),
+    ),
+);

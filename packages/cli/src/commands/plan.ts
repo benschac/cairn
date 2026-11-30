@@ -18,6 +18,7 @@ import type {
   Section,
   SpecIndex,
   TaskDraft,
+  TaskId,
 } from "@prddd/contract";
 import {
   conflictOrder,
@@ -763,12 +764,17 @@ const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, jud
   );
   const kept = Option.match(previous, {
     onNone: () => [],
-    onSome: ({ judgments, model }) =>
+    onSome: ({ judgments, model, catalogVersion, policy }) =>
       model === config.judge.model
         ? Array.filter(
             judgments,
-            ({ question, target }) =>
-              target.kind !== "file" && !HashSet.has(asked, `${targetName(target)} ${question}`),
+            ({ question, target, recommendation }) =>
+              target.kind !== "file" &&
+              !HashSet.has(asked, `${targetName(target)} ${question}`) &&
+              (recommendation === undefined ||
+                (catalogVersion === config.routing.catalog.version &&
+                  policy === policyOf(config.routing.prefer) &&
+                  (!recommendation.applied || config.judge.automaticRouting))),
           )
         : [],
   });
@@ -1754,17 +1760,27 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     first.drafted.tasks,
     first.drawn,
   );
+  const assignments = Array.dedupeWith(
+    Array.filter(judgments, (j) => j.recommendation !== undefined),
+    (a: Judgment, b: Judgment) => targetName(a.target) === targetName(b.target),
+  );
+  const otherJudgments = Array.filter(judgments, (j) => j.recommendation === undefined);
   yield* printed(
     Array.flatten([
       partLines(part),
-      changeLines(judgments),
+      changeLines(otherJudgments),
+      Array.map(
+        assignments,
+        (j) =>
+          `routing ${targetName(j.target)}: ${j.message}. Evidence: ${Array.join(j.recommendation?.evidence ?? [], "; ")}`,
+      ),
       conflictLines(conflicts, orderings.applied),
       Array.match(hotspots, {
         onEmpty: () => [],
         onNonEmpty: (lines) => Array.prepend(lines, "hotspots"),
       }),
       shown(first),
-      reportLines(judgments),
+      reportLines(otherJudgments),
     ]),
   );
   const everything = yield* Ref.get(judged);
@@ -1780,6 +1796,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
   let current = first;
+  let overrides = HashMap.empty<TaskId, Pick<ManifestTask, "model" | "reasoning">>();
   // loop: the reviewer can undo and inspect the new stack any number of times before deciding.
   while (review.value === "reviewing" || review.value === "undoing") {
     if (review.value === "reviewing") {
@@ -1814,6 +1831,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
         ) {
           yield* Console.log(`${name} supports ${Array.join(model.reasoning, ", ")} reasoning.`);
         } else {
+          overrides = HashMap.set(overrides, task.id, { model: name, reasoning });
           drafts = Array.map(drafts, (d) =>
             d.title === task.title ? Struct.assign(d, { model: name, reasoning }) : d,
           );
@@ -1862,6 +1880,36 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   }
   if (review.value === "accepted") {
     const { drafted, drawn } = current;
+    yield* Ref.update(
+      judged,
+      Array.map((j) => {
+        if (j.target.kind !== "task" || (j.question !== "model" && j.question !== "reasoning"))
+          return j;
+        const task = Option.getOrUndefined(HashMap.get(overrides, j.target.id));
+        if (task === undefined) return j;
+        if (j.recommendation === undefined) {
+          if (
+            j.action !== "routed" ||
+            !("label" in j.answer) ||
+            j.answer.label === task[j.question]
+          )
+            return j;
+          return {
+            ...j,
+            action: "none" as const,
+            message: `Reviewer selected ${task[j.question]}; judge recommended ${j.answer.label}.`,
+          };
+        }
+        if (task.model === j.recommendation.model && task.reasoning === j.recommendation.reasoning)
+          return j;
+        return {
+          ...j,
+          action: "none" as const,
+          recommendation: { ...j.recommendation, applied: false },
+          message: `Reviewer selected ${task.model} ${task.reasoning}; judge recommended ${j.recommendation.model} ${j.recommendation.reasoning}.`,
+        };
+      }),
+    );
     const encoded = yield* Schema.encodeEffect(ManifestJson)(drafted);
     yield* writeCairn("manifest.json", withNewline(encoded));
     yield* Console.log(`Wrote ${CAIRN_DIRECTORY}/manifest.json`);
