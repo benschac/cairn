@@ -9,9 +9,18 @@ export const RevokeTarget = Schema.Union([
 ]);
 export type RevokeTarget = typeof RevokeTarget.Type;
 
-export const affectedPrincipal = (target: RevokeTarget, principal: Principal) =>
-  target.kind === "agent"
+const VisibilityChange = Schema.Struct({
+  kind: Schema.Literal("visibility"),
+  document: DocumentId,
+  visibility: Schema.Literals(["private", "public"]),
+});
+export const RevocationNotice = Schema.Union([RevokeTarget, VisibilityChange]);
+export type RevocationNotice = typeof RevocationNotice.Type;
+
+export const affectedPrincipal = (target: RevocationNotice, principal: Principal) =>
+  target.kind === "visibility" ||
+  (target.kind === "agent"
     ? principal.kind === "agent" && principal.agentId === target.agent
     : principal.kind === "user"
       ? principal.userId === target.user
-      : principal.kind === "agent" && principal.for === target.user;
+      : principal.kind === "agent" && principal.for === target.user);

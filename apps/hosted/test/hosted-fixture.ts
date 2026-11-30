@@ -2,7 +2,7 @@ import { Me, newId, randomId, UserId, type WorkspaceId } from "@prddd/contract/h
 import { expect } from "@effect/vitest";
 import { applyD1Migrations, type D1Migration } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Array, Effect, Layer, Ref, Schema, String } from "effect";
+import { Array, Effect, Layer, Ref, Schema, String, Struct } from "effect";
 import { HttpRouter } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { AccountSettings } from "../src/auth.ts";
@@ -103,3 +103,37 @@ export const addDocument = Effect.fn("addDocument")(function* (
     values (${id}, ${workspaceId}, 'Launch', ${visibility}, 'edit', ${randomId("rev")}, ${createdBy}, ${at}, ${at})`;
   return id;
 }, Effect.provide(bindings));
+
+/**
+ * The Worker's routes, with `fetchRoom` in front of each room's `fetch`: a test can act between
+ * the Worker's decision and the room's answer.
+ */
+export const webWith = (
+  fetchRoom: (stub: Fetcher, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+) => {
+  const rooms = new Proxy(env.ROOMS, {
+    get: (target, key) =>
+      key === "getByName"
+        ? (name: string) =>
+            new Proxy(target.getByName(name), {
+              get: (stub, member) =>
+                member === "fetch"
+                  ? (input: RequestInfo | URL, init?: RequestInit) => fetchRoom(stub, input, init)
+                  : Reflect.get(stub, member),
+            })
+        : Reflect.get(target, key),
+  });
+  const routed = HostedEnv.layer(Struct.assign(env, { ROOMS: rooms }));
+  return HttpRouter.toWebHandler(
+    Routes.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          routed,
+          AccountSettings.layer.pipe(Layer.provide(routed)),
+          Mailer.test(outbox),
+        ),
+      ),
+      Layer.provide(ReportedFailures),
+    ),
+  );
+};

@@ -22,6 +22,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
 
+import { indexBody, publicText } from "../d1/search.ts";
 import { Blobs } from "../blobs.ts";
 import { RoomEvents } from "./events.ts";
 import { migration as roomState } from "./migrations/0001_room_state.ts";
@@ -124,12 +125,43 @@ const mirrorLayer = (db: D1Database, storage: DurableObjectStorage, bucket: R2Bu
         );
         yield* Effect.forEach(heads, (current) => {
           const column = current.kind === "prd" ? "current_prd" : "current_spec";
-          return Effect.promise(() =>
-            db
-              .prepare(`update documents set ${column}=?, updated_at=max(updated_at, ?) where id=?`)
-              .bind(current.id, DateTime.formatIso(current.at), current.documentId)
-              .run(),
-          );
+          return Effect.gen(function* () {
+            const update = db
+              .prepare(`update documents set ${column}=?,updated_at=max(updated_at,?) where id=?`)
+              .bind(current.id, DateTime.formatIso(current.at), current.documentId);
+            if (current.kind === "prd") {
+              // A visibility change can race this delivery. The private fast path updates only if it
+              // is still private; a newly public document gets its new revision and search row together.
+              const privateUpdate = yield* Effect.promise(() =>
+                db
+                  .prepare(
+                    "update documents set current_prd=?,updated_at=max(updated_at,?) where id=? and visibility='private'",
+                  )
+                  .bind(current.id, DateTime.formatIso(current.at), current.documentId)
+                  .run(),
+              );
+              if (privateUpdate.meta.changes === 1) return;
+              const exists = yield* Effect.promise(() =>
+                db
+                  .prepare("select id from documents where id=?")
+                  .bind(current.documentId)
+                  .first<string>("id"),
+              );
+              if (exists !== null) {
+                const body = yield* revisions.read(current.id).pipe(Effect.orDie);
+                yield* Effect.promise(() =>
+                  db.batch(
+                    Array.prepend(
+                      indexBody(db, current.documentId, current.id, publicText(body.markdown).body),
+                      update,
+                    ),
+                  ),
+                );
+                return;
+              }
+            }
+            yield* Effect.promise(() => update.run());
+          });
         });
         yield* Effect.promise(() => storage.deleteAlarm());
       });
@@ -167,25 +199,52 @@ const handlers = RoomRpcs.toLayer(
       readRevision: ({ id }) => revisions.read(id),
       listRevisions: ({ kind }) => revisions.list(kind),
       revoked: ({ document, epoch, target }) =>
-        writes
-          .advanceFloor(
-            epoch,
-            sockets.refresh(
-              (principal) => affectedPrincipal(target, principal),
-              (principal) =>
-                loadFacts(principal, { document, thread: null, workspace: null }).pipe(
-                  Effect.map(({ facts }) => {
-                    const read = decide(facts, { _tag: "document.read" });
-                    return {
-                      access: read.allowed ? read.access : ("none" as const),
-                      publicOnly: !decide(facts, { _tag: "document.history" }).allowed,
-                    };
-                  }),
-                  Effect.provideService(D1Client.D1Client, d1),
-                ),
-            ),
-          )
-          .pipe(Effect.orDie),
+        Effect.gen(function* () {
+          yield* writes
+            .advanceFloor(
+              epoch,
+              sockets.refresh(
+                (principal) => affectedPrincipal(target, principal),
+                (principal) =>
+                  loadFacts(principal, { document, thread: null, workspace: null }).pipe(
+                    Effect.map(({ facts }) => {
+                      const read = decide(facts, { _tag: "document.read" });
+                      return {
+                        access: read.allowed ? read.access : ("none" as const),
+                        publicOnly: !decide(facts, { _tag: "document.history" }).allowed,
+                      };
+                    }),
+                    Effect.provideService(D1Client.D1Client, d1),
+                  ),
+                target.kind === "visibility" && target.visibility === "private" ? 4410 : 4403,
+              ),
+            )
+            .pipe(Effect.orDie);
+          if (target.kind === "visibility") {
+            const { facts, accessEpoch } = yield* loadFacts(
+              { kind: "anonymous" },
+              { document, thread: null, workspace: null },
+            ).pipe(Effect.provideService(D1Client.D1Client, d1));
+            if (
+              facts.document?.visibility !== target.visibility ||
+              !Option.contains(accessEpoch, epoch)
+            )
+              return;
+            yield* writes
+              .acceptOnce(
+                { clientId: `visibility:${epoch}`, epoch, result: Schema.Boolean },
+                (next) =>
+                  Effect.map(next, (seq) => ({
+                    messages: [{ type: "visibility", visibility: target.visibility, seq }],
+                    result: true,
+                  })),
+              )
+              .pipe(
+                Effect.catchIf(Schema.is(StaleAuthorization), () => Effect.succeed(false)),
+                Effect.orDie,
+              );
+          }
+        }),
       appendEvents: ({ epoch, events: sent }) =>
         events.append(epoch, sent).pipe(
           Effect.map((stored) => ({ stored })),

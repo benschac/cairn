@@ -248,6 +248,16 @@ export class DocumentsApi extends HttpApiGroup.make("documents")
     }),
   ) {}
 
+export class VisibilityApi extends HttpApiGroup.make("visibility").add(
+  HttpApiEndpoint.patch("change", "/api/documents/:id/visibility", {
+    params: { id: DocumentId },
+    payload: Schema.Struct({
+      visibility: Document.fields.visibility,
+      acknowledged: Schema.optionalKey(Schema.Boolean),
+    }),
+    error: [NotFound, Forbidden, Unauthenticated, InvalidInput, LimitReached, StaleAuthorization],
+  }),
+) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -256,5 +266,6 @@ export const HostedApi = HttpApi.make("hosted")
   .add(RoomStateApi)
   .add(RevisionsApi)
   .add(DocumentsApi)
+  .add(VisibilityApi)
   .add(RoomSocketApi)
   .middleware(DecodeFailures);

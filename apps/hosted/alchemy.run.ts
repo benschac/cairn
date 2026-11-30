@@ -41,6 +41,7 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     ROOMS: Cloudflare.DurableObject<PrdRoom>("PrdRoom"),
     MAIL: Mail,
     // The site's domain: sign-in runs on it, and mail comes from a subdomain of it.
+    CAIRN_SOCIAL_IMAGE: Config.String("CAIRN_SOCIAL_IMAGE").pipe(Config.withDefault("")),
     CAIRN_DOMAIN: Config.String("CAIRN_DOMAIN"),
     // The ways in an operator turns on, a subset of `github,google,email`.
     CAIRN_AUTH: Config.String("CAIRN_AUTH").pipe(Config.withDefault("github,google,email")),

@@ -1,7 +1,7 @@
 import { decide } from "@prddd/core/policy";
-import { HostedApi } from "@prddd/contract/hosted";
+import { HostedApi, NotFound } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
-import { Context, Effect, Struct } from "effect";
+import { Context, Effect, Equal, Struct } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { HostedEnv } from "../env.ts";
@@ -22,15 +22,20 @@ export const RoomStateLive = HttpApiBuilder.group(HostedApi, "roomState", (handl
     return handlers.handle("state", ({ params }) =>
       Effect.gen(function* () {
         const principal = yield* currentPrincipal;
-        const { facts } = yield* loadFacts(principal, {
+        const check = loadFacts(principal, {
           document: params.id,
           thread: null,
           workspace: null,
         });
+        const { facts, accessEpoch } = yield* check;
         yield* authorizeRead(facts, { _tag: "document.read" });
         const { ROOMS } = yield* HostedEnv;
         const state = yield* withRoom(ROOMS.getByName(params.id), (room) => room.state());
-        return decide(facts, { _tag: "document.history" }).allowed
+        const confirmed = yield* check;
+        if (!Equal.equals(confirmed.accessEpoch, accessEpoch))
+          return yield* new NotFound({ message: "Not found." });
+        yield* authorizeRead(confirmed.facts, { _tag: "document.read" });
+        return decide(confirmed.facts, { _tag: "document.history" }).allowed
           ? state
           : Struct.assign(state, { revisions: [] });
       }).pipe(Effect.provideContext(services)),

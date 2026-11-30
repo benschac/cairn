@@ -8,7 +8,9 @@
     "./diagram": "./src/draw-diagram.ts",
     "./markdown": "./src/markdown.ts",
     "./search": "./src/search.ts",
-    "./ui/*.css": "./src/ui/*.css"
+    "./ui/*.css": "./src/ui/*.css",
+    "./markdown-renderer": "./src/markdown-renderer.ts",
+    "./public-article": "./src/public-article.ts"
   },
   "scripts": {
     "build": "vite build --mode serve",

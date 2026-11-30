@@ -26,6 +26,7 @@ export default defineConfig(async () => ({
         },
         bindings: {
           MIGRATIONS: await readD1Migrations("./src/d1/migrations"),
+          CAIRN_SOCIAL_IMAGE: "https://hosted.test/social.png",
           CAIRN_DOMAIN: "hosted.test",
           CAIRN_AUTH: "email",
           CAIRN_BILLING: "managed",

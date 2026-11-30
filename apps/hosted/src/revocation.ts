@@ -3,10 +3,10 @@ import { DocumentId, Forbidden, randomId } from "@prddd/contract/hosted";
 import { Array, DateTime, Effect, Match, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 import { HostedEnv } from "./env.ts";
-import { RevokeTarget } from "./revocation-target.ts";
+import { type RevokeTarget, RevocationNotice } from "./revocation-target.ts";
 import { Epoch, withRoom } from "./room/rpc.ts";
 
-const TargetJson = Schema.fromJsonString(RevokeTarget);
+const TargetJson = Schema.fromJsonString(RevocationNotice);
 const Pending = Schema.Struct({
   id: Schema.String,
   document: DocumentId,
@@ -15,7 +15,9 @@ const Pending = Schema.Struct({
 });
 
 /** Each document has its own epoch and acknowledgement. Failed deliveries remain durable for cron. */
-const deliver = Effect.fn("deliverRevocations")(function* (operation: Option.Option<string>) {
+export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
+  operation: Option.Option<string>,
+) {
   const sql = yield* D1Client.D1Client;
   const { ROOMS } = yield* HostedEnv;
   // Limit each cron tick while trying every affected room during the original request.
@@ -43,7 +45,7 @@ const deliver = Effect.fn("deliverRevocations")(function* (operation: Option.Opt
   );
 });
 
-export const retryRevocations = deliver(Option.none());
+export const retryRevocations = deliverRevocations(Option.none());
 
 /** The authorized control-plane handler calls this after deciding the mutation on fresh facts. */
 export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
@@ -103,5 +105,5 @@ export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
         ]),
     }),
   );
-  yield* deliver(Option.some(operation));
+  yield* deliverRevocations(Option.some(operation));
 });

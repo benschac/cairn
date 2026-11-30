@@ -12,5 +12,5 @@ export const viewerAssets: {
   readonly runWorkerFirst: string[];
 } = {
   notFoundHandling: "single-page-application",
-  runWorkerFirst: ["/api/*"],
+  runWorkerFirst: ["/api/*", "/w/*", "/explore", "/sitemap.xml", "/robots.txt"],
 };
