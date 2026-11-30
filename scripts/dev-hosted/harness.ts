@@ -22,13 +22,14 @@ import {
   Stream,
   String,
 } from "effect";
+import type { PlatformError } from "effect/PlatformError";
 import { HttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createServer, type ListenOptions } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { replaceFile } from "../../packages/cli/src/atomic-write.ts";
+import { createFile } from "../../packages/cli/src/atomic-write.ts";
 import type { IsFree, LocalPorts } from "./plan.ts";
 import { HOSTED_DECLARATION, localRunner } from "./runner.ts";
 
@@ -112,12 +113,14 @@ export class NotReady extends Schema.TaggedError<NotReady, { readonly brand: uni
 const canListen = (options: ListenOptions) =>
   Effect.callback<boolean>((resume) => {
     const server = createServer();
+    // Only an address this machine has no use for, such as `::1` with no IPv6, is not a taken port.
+    // A refusal to listen at all, for permission or any other reason, counts as taken.
     server.once("error", (error) =>
-      // An address this machine has no use for, such as `::1` with no IPv6, is not a taken port.
       resume(
         Effect.succeed(
-          !Predicate.hasProperty(error, "code") ||
-            !Array.contains(["EADDRINUSE", "EACCES"], error.code),
+          Predicate.hasProperty(error, "code") &&
+            Predicate.isString(error.code) &&
+            Array.contains(["EADDRNOTAVAIL", "EAFNOSUPPORT"], error.code),
         ),
       ),
     );
@@ -188,26 +191,55 @@ export const startedStack = Effect.fn("startedStack")(function* (options: Starte
   const address = `http://localhost:${ports.web}`;
   const runningFile = path.join(dataDir, RUNNING_FILE);
 
-  // One run per data directory: two processes must not share a database.
-  const first = yield* fs
-    .readFileString(runningFile)
-    .pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Running))),
-      Effect.option,
-    );
-  if (Option.isSome(first) && (yield* isAlive(first.value.pid)))
-    return yield* new AlreadyRunning(first.value);
-
-  if (options.reset) yield* fs.remove(dataDir, { recursive: true, force: true });
   yield* fs.makeDirectory(dataDir, { recursive: true });
-  // The claim is written before the children start, so a second start during the first's startup is
-  // refused too.
+  // One run per data directory: two processes must not share a database. The claim is created, not
+  // replaced, so of two starts at once one gets it and the other is refused, and it is made before
+  // anything else so a start during the first's startup is refused too.
   const claim = yield* Schema.encodeEffect(Schema.fromJsonString(Running))({
     pid: process.pid,
     address,
   });
-  yield* replaceFile(runningFile, claim);
+  const claimed: Effect.Effect<
+    void,
+    AlreadyRunning | PlatformError,
+    FileSystem.FileSystem | Path.Path
+  > = createFile(runningFile, claim).pipe(
+    Effect.catchTag("FileAlreadyExists", () =>
+      fs.readFileString(runningFile).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Running))),
+        Effect.option,
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.succeed(false),
+            onSome: (holder) =>
+              isAlive(holder.pid).pipe(
+                Effect.flatMap((alive) =>
+                  alive ? new AlreadyRunning(holder) : Effect.succeed(false),
+                ),
+              ),
+          }),
+        ),
+        // A claim nobody holds any more, or that cannot be read, is replaced. Two starts that find
+        // the same dead claim at once can both clear it; that needs a crash and a coincidence.
+        Effect.andThen(fs.remove(runningFile, { force: true })),
+        Effect.andThen(claimed),
+      ),
+    ),
+  );
+  yield* claimed;
   yield* Effect.addFinalizer(() => fs.remove(runningFile, { force: true }).pipe(Effect.ignore));
+  // A reset empties the directory but for the claim just made.
+  if (options.reset)
+    yield* fs.readDirectory(dataDir).pipe(
+      Effect.map(Array.filter((entry) => entry !== RUNNING_FILE)),
+      Effect.flatMap((entries) =>
+        Effect.forEach(
+          entries,
+          (entry) => fs.remove(path.join(dataDir, entry), { recursive: true, force: true }),
+          { discard: true },
+        ),
+      ),
+    );
 
   const output = yield* Ref.make(Array.empty<string>());
   const printing = yield* Ref.make(false);

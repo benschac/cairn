@@ -1,4 +1,4 @@
-import { Match, Option, Record, String } from "effect";
+import { Array, Match, Option, Record, String } from "effect";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
@@ -7,6 +7,16 @@ import { sourceOfMode } from "./src/source.ts";
 
 /** Vite's mode when a build names none, which is what the site's in-process Alchemy build runs in. */
 const DEFAULT_MODE = "production";
+
+/** What Vite's dev server refuses to serve when `server.fs.deny` is not set. */
+const VITE_DENIED = [
+  ".env",
+  ".env.*",
+  "*.{crt,pem,key,p12,pfx,cer,der}",
+  ".npmrc",
+  ".yarnrc.yml",
+  "**/.git/**",
+];
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, import.meta.dirname, ["PRDDD_", "VITEST"]);
@@ -66,6 +76,15 @@ export default defineConfig(({ mode }) => {
     server: {
       allowedHosts: [".trycloudflare.com"],
       proxy: proxied,
+      // `pnpm dev:hosted` keeps the Worker's databases and bucket in `.cairn-dev` inside the checkout,
+      // which Vite may serve. They are the Worker's to hand out, so Vite refuses them. Setting `deny`
+      // replaces Vite's own list, so its entries (the `server.fs.deny` default) are repeated.
+      fs: {
+        deny: Option.match(worker, {
+          onNone: () => VITE_DENIED,
+          onSome: () => Array.append(VITE_DENIED, "**/.cairn-dev/**"),
+        }),
+      },
     },
     test: sharedTest,
   };

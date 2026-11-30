@@ -6,7 +6,7 @@
 // Ctrl-C, SIGTERM and a failure each stop both. See spec.hosted-launch.local-development.pnpm-dev-hosted.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Console, Effect, Layer, Runtime, Schema, String } from "effect";
+import { Console, Effect, Layer, Path, Runtime, Schema, String } from "effect";
 import { Command, Flag } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -25,13 +25,21 @@ class NotInCheckout extends Schema.TaggedError<NotInCheckout, { readonly brand: 
   }
 }
 
-/** The root of the checkout this command runs in: a worktree's own root, not the main checkout's. */
+/**
+ * The root of the checkout this command runs in: a worktree's own root, not the main checkout's.
+ * `git` prints nothing and fails outside a checkout, and the spawner does not look at its exit
+ * status, so an empty or relative answer is the failure.
+ */
 const rootOfCheckout = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  return yield* spawner.string(ChildProcess.make("git", ["rev-parse", "--show-toplevel"])).pipe(
-    Effect.map(String.trim),
-    Effect.mapError(() => new NotInCheckout({ cwd: process.cwd() })),
-  );
+  const path = yield* Path.Path;
+  const printed = yield* spawner
+    .string(ChildProcess.make("git", ["rev-parse", "--show-toplevel"]))
+    .pipe(
+      Effect.map(String.trim),
+      Effect.orElseSucceed(() => ""),
+    );
+  return path.isAbsolute(printed) ? printed : yield* new NotInCheckout({ cwd: process.cwd() });
 });
 
 const command = Command.make(

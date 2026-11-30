@@ -17,7 +17,9 @@ import { Unauthenticated } from "@prddd/contract/hosted";
 import { NodeServices } from "@effect/platform-node";
 import {
   Array,
+  Cause,
   Effect,
+  Exit,
   FileSystem,
   Option,
   Path,
@@ -36,6 +38,9 @@ import { type LocalPlan, localPlanOf } from "./plan.ts";
 
 const REPO = join(import.meta.dirname, "../..");
 const ROBOTS_HANDLER = join(REPO, "apps/hosted/src/http/public.ts");
+/** The line of `/robots.txt` the reload test rewrites, and what it becomes. */
+const ROBOTS_LINE = "Allow: /explore";
+const MARKER = "Allow: /explore-edited-by-local-stack-test";
 
 /** A start takes up to a minute, and a test starts one stack or two. */
 const TEST_TIMEOUT = 4 * 60_000;
@@ -154,19 +159,20 @@ await test(
     const { before, after, text } = await onATemporaryStack((plan) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        // A copy of the handler's file is the way back, whatever happens to the test.
-        const original = yield* fs.readFileString(ROBOTS_HANDLER);
+        // The way back puts the one string back and leaves anything else in the file as it is.
         yield* Effect.addFinalizer(() =>
-          fs.writeFileString(ROBOTS_HANDLER, original).pipe(Effect.orDie),
+          fs.readFileString(ROBOTS_HANDLER).pipe(
+            Effect.flatMap((current) =>
+              fs.writeFileString(ROBOTS_HANDLER, String.replace(MARKER, ROBOTS_LINE)(current)),
+            ),
+            Effect.orDie,
+          ),
         );
+        const original = yield* fs.readFileString(ROBOTS_HANDLER);
         const stack = yield* started(plan, false);
         const running = yield* fs.readFileString(join(plan.dataDir, RUNNING_FILE));
 
-        const marker = "Allow: /explore-edited-by-local-stack-test";
-        yield* fs.writeFileString(
-          ROBOTS_HANDLER,
-          String.replace("Allow: /explore", marker)(original),
-        );
+        yield* fs.writeFileString(ROBOTS_HANDLER, String.replace(ROBOTS_LINE, MARKER)(original));
         // While the Worker reloads nothing, or something else, may answer: ask again.
         const robots = get(`${stack.address}/robots.txt`).pipe(
           Effect.flatMap((response) => response.text),
@@ -175,7 +181,7 @@ await test(
         const found = yield* robots.pipe(
           Effect.repeat({
             schedule: Schedule.spaced("250 millis"),
-            until: (body) => String.includes(marker)(body),
+            until: (body) => String.includes(MARKER)(body),
           }),
           Effect.timeout("15 seconds"),
         );
@@ -188,7 +194,7 @@ await test(
     );
     // The command's own process is the one that answered: its claim on the directory was not remade.
     assert.equal(after, before);
-    assert.match(text, /Allow: \/explore-edited-by-local-stack-test/);
+    assert.ok(String.includes(MARKER)(text));
   },
 );
 
@@ -212,6 +218,24 @@ await test(
     assert.equal(seen.refusal.address, seen.first.address);
     assert.match(seen.refusal.message, new RegExp(seen.first.address));
     assert.deepEqual(seen.claim, { pid: process.pid, address: seen.first.address });
+  },
+);
+
+await test(
+  "two starts at once on one data directory: one runs and the other is refused",
+  { timeout: TEST_TIMEOUT },
+  async () => {
+    const results = await onATemporaryStack((plan) =>
+      Effect.all([Effect.exit(started(plan, true)), Effect.exit(started(plan, true))], {
+        concurrency: "unbounded",
+      }),
+    );
+    const refused = Array.filter(results, Exit.isFailure);
+    assert.equal(Array.length(results) - Array.length(refused), 1, "exactly one start runs");
+    assert.deepEqual(
+      Array.map(refused, (exit) => Predicate.isTagged(Cause.squash(exit.cause), "AlreadyRunning")),
+      [true],
+    );
   },
 );
 
