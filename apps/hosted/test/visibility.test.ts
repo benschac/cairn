@@ -333,3 +333,19 @@ it.effect("a search of hundreds of words answers with documents that match its f
     expect(found).toContain(doc.id);
   }),
 );
+
+it.effect(
+  "a public page sent with a revoked agent token is the Not available page, not a 500",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const { url } = yield* publicDocument("revoked-token", "# Revoked\n\nHarrier.");
+      const response = yield* send(url, {
+        authorization: "Bearer cagt_abcdefghijkl_" + String.repeat(43)("A"),
+      });
+      expect(response.status).toBe(401);
+      const text = yield* bodyOf(response);
+      expect(text).toContain("noindex");
+      expect(text).not.toContain("Harrier");
+    }),
+);
