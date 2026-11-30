@@ -169,7 +169,7 @@ layer(HostedEnv.layer(env))("the D1 schema", (d1) => {
         values ('doc_aaaaaaaaaaaa', 'w_aaaaaaaaaaaa', 'Launch', 'private', 'edit', 'rev_aaaaaaaaaaaa', 'user-1', ${at}, ${at})`;
         const [document] = yield* sql<{
           readonly access_epoch: number;
-        }>`select access_epoch from documents`;
+        }>`select access_epoch from documents where id = 'doc_aaaaaaaaaaaa'`;
         expect(document).toEqual({ access_epoch: 0 });
         const second = yield* Effect.exit(
           sql`insert into workspaces values ('w_bbbbbbbbbbbb', 'org-1', 'team', 'Ada', ${at})`,
