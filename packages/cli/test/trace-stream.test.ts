@@ -4,7 +4,8 @@ import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Option, Path, Result, Stream, String, Struct } from "effect";
 import { Git } from "../src/git.ts";
 import { TraceStore } from "../src/trace-store.ts";
-import { traceStream, watchNotes } from "../src/trace-stream.ts";
+import { traceStream } from "../src/trace-stream.ts";
+import { watchNotes } from "../src/notes-snapshot.ts";
 
 it.live(
   "recovers from invalid input and rebuilds after a directory entry is replaced",
@@ -28,7 +29,13 @@ it.live(
         watch: (target: string) =>
           Stream.suspend(() => {
             watchers += 1;
+            // Once the event log is replaced, continuous change notifications must not starve the poll.
+            const activity = Stream.tick("10 millis").pipe(
+              Stream.filter(() => seen >= 3 && target === dir),
+              Stream.map((): FileSystem.WatchEvent => ({ _tag: "Update", path: "events.jsonl" })),
+            );
             return fs.watch(target).pipe(
+              Stream.merge(activity),
               Stream.ensuring(
                 Effect.sync(() => {
                   watchers -= 1;
@@ -80,7 +87,12 @@ it.live(
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped();
       const database = path.join(root, "cairn.db");
-      const read = yield* watchNotes(database);
+      const snapshot = yield* watchNotes(database);
+      // Every filesystem method in this layer is unimplemented. The adapter must read
+      // SQLite without asking the command's repository filesystem to stage scratch files.
+      const read = snapshot.pipe(
+        Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({})),
+      );
       const note = NoteRecord.make({
         anchor: "/task/t2",
         author: "agent:test",
