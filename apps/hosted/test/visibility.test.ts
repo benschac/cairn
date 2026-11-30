@@ -302,3 +302,34 @@ it.effect(
 );
 
 const search = (q: string) => send("/api/public/documents?q=" + q).pipe(Effect.flatMap(bodyOf));
+
+/** A new PRD of a fresh owner, made public. */
+const publicDocument = Effect.fn("publicDocument")(function* (name: string, markdown: string) {
+  const owner = yield* signIn(address(name));
+  const doc = (yield* post(
+    `/api/workspaces/${owner.workspaceId}/documents`,
+    { clientId: name, title: name, markdown },
+    owner.cookie,
+  ).pipe(Effect.flatMap(answerOf(Document)))).body;
+  const published = yield* change(doc.id, owner.cookie, {
+    visibility: "public",
+    acknowledged: true,
+  });
+  expect(published.status).toBe(204);
+  return { doc, owner, url: `/w/${owner.workspaceId}/d/${doc.id}` };
+});
+
+it.effect("a search of hundreds of words answers with documents that match its first sixteen", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const words = Array.makeBy(200, (n) => "kite" + n);
+    const { doc } = yield* publicDocument(
+      "many-words",
+      "# Many\n\n" + Array.join(Array.take(words, 16), " "),
+    );
+    const response = yield* send("/api/public/documents?q=" + Array.join(words, "%20"));
+    expect(response.status).toBe(200);
+    const found = yield* bodyOf(response);
+    expect(found).toContain(doc.id);
+  }),
+);
