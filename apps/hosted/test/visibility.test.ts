@@ -1,8 +1,10 @@
+import { backfillPublicSearch } from "../src/d1/search.ts";
 import { env } from "cloudflare:workers";
 import { Document, RevisionBody } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
 import { Deferred, Effect, Option, Schema } from "effect";
 import {
+  bindings,
   address,
   answerOf,
   migrate,
@@ -70,6 +72,16 @@ it.effect(
       expect(rendered).toContain('property="og:title" content="Roadmap"');
       expect(rendered).toContain('rel="canonical"');
       expect(rendered).toContain("/assets/app.js");
+      // Model a public document that existed before the FTS migration.
+      yield* Effect.promise(() =>
+        env.DB.batch([
+          env.DB.prepare("update public_search set body='' where document_id=?").bind(doc.body.id),
+          env.DB.prepare("insert into public_search_backfill(document_id) values(?)").bind(
+            doc.body.id,
+          ),
+        ]),
+      );
+      yield* backfillPublicSearch.pipe(Effect.provide(bindings));
       const found = yield* send("/api/public/documents?q=kestrel").pipe(Effect.flatMap(bodyOf));
       expect(found).toContain("Roadmap");
       yield* Effect.forEach(["secretcomment", "privateexample"], (token) =>

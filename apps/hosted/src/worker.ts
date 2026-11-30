@@ -7,6 +7,7 @@ import { AccountSettings } from "./auth.ts";
 import { HostedEnv } from "./env.ts";
 import { ReportedFailures } from "./http/reported-failures.ts";
 import { Routes } from "./http/routes.ts";
+import { backfillPublicSearch } from "./d1/search.ts";
 import { retryRevocations } from "./revocation.ts";
 import { Mailer } from "./mailer.ts";
 
@@ -32,6 +33,10 @@ export { PrdRoom } from "./room/room.ts";
 export default {
   fetch: (request) => web.handler(request),
   scheduled: (_controller, _env, context) => {
-    context.waitUntil(runtime.runPromise(Effect.scoped(retryRevocations)));
+    context.waitUntil(
+      runtime.runPromise(
+        Effect.scoped(Effect.all([retryRevocations, backfillPublicSearch], { discard: true })),
+      ),
+    );
   },
 } satisfies ExportedHandler<WorkerEnv>;
