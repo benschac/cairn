@@ -127,24 +127,33 @@ export const directory = Effect.gen(function* () {
       );
     const published = Array.isReadonlyArrayEmpty(held) ? yield* get(original.id) : Option.none();
     if (Array.isReadonlyArrayEmpty(held) && Option.isNone(published)) {
-      const { usage } = yield* entitlementsOf(workspace);
-      const reserved = yield* sql<{
-        n: number;
-      }>`select count(*) as n from document_creations where workspace_id=${workspace} and reserved_until>unixepoch() and document_id!=${original.id}`.pipe(
-        Effect.map(Array.head),
-        Effect.map(Option.map((r) => r.n)),
-        Effect.map(Option.getOrElse(() => 0)),
-        Effect.orDie,
-      );
-      // loop: report whichever quota was exhausted by concurrent reservations.
-      for (const dimension of ["prds", "privatePrds"] as const) {
-        const cap = limits[dimension];
-        if (cap !== null && usage[dimension] + reserved >= cap)
-          return yield* yield* limitReached(workspace, dimension, usage[dimension] + reserved, cap);
-      }
+      yield* refuseWhenLeased(workspace, original.id, limits);
       return yield* begin(workspace, user, clientId, title, hash);
     }
     return original.id;
+  });
+  /** `LimitReached` when usage and the other creations' live leases leave no slot for `document`. */
+  const refuseWhenLeased = Effect.fn("refuseWhenLeased")(function* (
+    workspace: WorkspaceId,
+    document: DocumentId,
+    limits: { readonly prds: number | null; readonly privatePrds: number | null },
+  ) {
+    const { usage } = yield* entitlementsOf(workspace);
+    const reserved = yield* sql<{
+      n: number;
+    }>`select count(*) as n from document_creations where workspace_id=${workspace} and reserved_until>unixepoch() and document_id!=${document}`.pipe(
+      Effect.map(Array.head),
+      Effect.map(Option.map((r) => r.n)),
+      Effect.map(Option.getOrElse(() => 0)),
+      Effect.orDie,
+    );
+    // loop: report whichever quota was exhausted by concurrent reservations.
+    for (const dimension of ["prds", "privatePrds"] as const) {
+      const cap = limits[dimension];
+      if (cap !== null && usage[dimension] + reserved >= cap)
+        return yield* yield* limitReached(workspace, dimension, usage[dimension] + reserved, cap);
+    }
+    return yield* Effect.void;
   });
   const publish = Effect.fn("publishDocument")(function* (
     workspace: WorkspaceId,
@@ -154,6 +163,8 @@ export const directory = Effect.gen(function* () {
   ): Effect.fn.Return<Document, LimitReached | NotFound, Runtime> {
     const { limits } = yield* planOfWorkspace(workspace);
     const at = DateTime.formatIso(revision.at);
+    // A creation whose lease ran out takes a slot only when no live lease of another holds it.
+    const othersLeased = sql`(select count(*) from document_creations where workspace_id=${workspace} and document_id!=${revision.documentId} and reserved_until>unixepoch())`;
     // Visibility in the directory and both usage counters change in one D1 transaction.
     // A failed room save or interrupted request holds no quota. The creation key names its room on retry.
     yield* sql
@@ -161,7 +172,10 @@ export const directory = Effect.gen(function* () {
         sql`insert into documents(id,workspace_id,title,visibility,member_access,current_prd,created_by,created_at,updated_at)
         select ${revision.documentId},${workspace},${title},'private','edit',${revision.id},${user},${at},${at}
         from usage where workspace_id=${workspace} and exists(select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=${workspace} and m.userId=${user}) and (${limits.prds} is null or prds<${limits.prds})
-          and (${limits.privatePrds} is null or private_prds<${limits.privatePrds}) on conflict(id) do nothing`,
+          and (${limits.privatePrds} is null or private_prds<${limits.privatePrds})
+          and (exists(select 1 from document_creations where document_id=${revision.documentId} and reserved_until>unixepoch())
+            or ((${limits.prds} is null or prds+${othersLeased}<${limits.prds})
+              and (${limits.privatePrds} is null or private_prds+${othersLeased}<${limits.privatePrds}))) on conflict(id) do nothing`,
         sql`update usage set prds=prds+1,private_prds=private_prds+1 where workspace_id=${workspace} and changes()=1`,
         sql`update document_creations set reserved_until=0 where document_id=${revision.documentId} and exists(select 1 from documents where id=${revision.documentId})`,
       ])
@@ -173,7 +187,7 @@ export const directory = Effect.gen(function* () {
         Effect.orDie,
       );
     if (Array.isReadonlyArrayEmpty(member)) return yield* new NotFound({ message: "Not found." });
-    yield* checkedLimit(workspace);
+    yield* refuseWhenLeased(workspace, revision.documentId, limits);
     return yield* publish(workspace, user, title, revision);
   });
   return { get, list, begin, publish };
