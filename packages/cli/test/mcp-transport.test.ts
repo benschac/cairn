@@ -1,10 +1,18 @@
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Path, Schema, Stream } from "effect";
-import { operations } from "@prddd/contract";
+import { Array, Effect, FileSystem, Option, Path, Schema, Stream } from "effect";
+import { defaultConfig, operations } from "@prddd/contract";
+import { JUDGING_SKIPPED } from "../src/commands/plan.ts";
+import { TYPESAFE_API_KEY } from "../src/models.ts";
 import { sandbox, withPlatform } from "./equivalence.ts";
 
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { rawMcp } from "./fixtures/raw-mcp.ts";
+
+/** The variables the judge reads its key from: TypeSafe's, and the default config's gateway token. */
+const JUDGE_KEYS = Array.prepend(
+  Option.toArray(Option.fromUndefinedOr(defaultConfig.judge.gatewayTokenEnv)),
+  TYPESAFE_API_KEY,
+);
 
 Array.forEach(["eof", "SIGTERM", "SIGINT"] as const, (end) => {
   it.live(
@@ -89,6 +97,38 @@ it.live(
       );
       expect(linted.content[0].text.errors).toBeGreaterThanOrEqual(0);
       expect(Array.map(reported.content[0].text.trace.tasks, ({ id }) => id)).toEqual(["t1"]);
+      child.stdin.end();
+      const observed = yield* Effect.promise(() => exited);
+      expect(observed).toEqual([0, null]);
+    }).pipe(Effect.scoped, withPlatform),
+  30_000,
+);
+
+it.live(
+  "a 2025-03-26 client gets the judge's JSON and, when judging was skipped, the notice",
+  () =>
+    Effect.gen(function* () {
+      const repo = yield* sandbox;
+      yield* repo.seed("# Store {#prd.store}\n", "# Store {#spec.store}\n", true);
+      // Judging is unavailable whatever the shell running the tests has set.
+      const { call, child, exited } = yield* rawMcp(repo.root, {}, [], JUDGE_KEYS);
+      const judged = yield* call(2, "tools/call", {
+        name: "judge",
+        arguments: { fresh: false, strict: false },
+      });
+      // The first block stays parseable; the second tells a skipped review from a clean one.
+      const result = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({
+          content: Schema.Tuple([
+            Schema.Struct({
+              type: Schema.Literal("text"),
+              text: Schema.fromJsonString(operations.judge.output),
+            }),
+            Schema.Struct({ type: Schema.Literal("text"), text: Schema.Literal(JUDGING_SKIPPED) }),
+          ]),
+        }),
+      )(judged);
+      expect(result.content[0].text).toEqual({ judgments: [], flags: 0 });
       child.stdin.end();
       const observed = yield* Effect.promise(() => exited);
       expect(observed).toEqual([0, null]);
