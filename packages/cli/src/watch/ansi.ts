@@ -1,6 +1,6 @@
-import { Array, Effect, Equal } from "effect";
+import { Array, Effect, Equal, Layer } from "effect";
 import type { Frame, Style } from "./frame.ts";
-import type { Screen } from "./screen.ts";
+import { Screen } from "./screen.ts";
 
 const foreground = { red: 31, green: 32, yellow: 33, blue: 34, magenta: 35, grey: 90 };
 export const restore = "\x1b[0m\x1b[?25h\x1b[?1049l";
@@ -22,10 +22,10 @@ const sgr = (style: Style, colour: boolean) => {
 
 export const ansiScreen = (output: { write(text: string): unknown }, colour: boolean) =>
   Effect.acquireRelease(
-    Effect.sync((): Screen => {
+    Effect.sync(() => {
       output.write("\x1b[?1049h\x1b[?25l");
       let previous: Frame | undefined;
-      return {
+      return Screen.of({
         draw: (frame) =>
           Effect.sync(() => {
             const redraw = previous?.columns !== frame.columns || previous?.rows !== frame.rows;
@@ -48,7 +48,11 @@ export const ansiScreen = (output: { write(text: string): unknown }, colour: boo
         leave: Effect.sync(() => {
           output.write(restore);
         }),
-      };
+      });
     }),
     (screen) => screen.leave,
   );
+
+/** The `Screen` on a terminal: entered when the layer is built, left when its scope closes. */
+export const AnsiScreen = (output: { write(text: string): unknown }, colour: boolean) =>
+  Layer.effect(Screen, ansiScreen(output, colour));
