@@ -3,6 +3,7 @@ import { DocumentId, NotFound } from "@prddd/contract/hosted";
 import { Array, Effect, Option, Predicate, Record, Schema, Stream } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import pkg from "../package.json" with { type: "json" };
+import { presentSecret } from "./config.ts";
 import { HostedEnv } from "./env.ts";
 import { restore } from "./backup/restore.ts";
 import { archive, Entry, InvalidArchive, Row } from "./backup/archive.ts";
@@ -51,12 +52,7 @@ const authorized = (env: typeof HostedEnv.Service) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const supplied = Headers.get(request.headers, "authorization");
-    if (
-      !Predicate.hasProperty(env, "OPERATOR_TOKEN") ||
-      !Predicate.isString(env.OPERATOR_TOKEN) ||
-      env.OPERATOR_TOKEN === "" ||
-      Option.isNone(supplied)
-    )
+    if (!presentSecret(env.OPERATOR_TOKEN) || Option.isNone(supplied))
       return yield* new NotFound({ message: "No such route." });
     if (!timingSafeEqual(hash(supplied.value), hash("Bearer " + env.OPERATOR_TOKEN)))
       return yield* new NotFound({ message: "No such route." });
