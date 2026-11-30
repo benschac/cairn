@@ -1,6 +1,5 @@
 import { homedir, platform } from "node:os";
 import {
-  Array,
   Clock,
   Config,
   Effect,
@@ -119,16 +118,9 @@ export const agentCredential = Effect.fn("credentials.agent")(function* (
     const credentials = yield* credentialsFor(origin);
     return Record.get(credentials.agents, agentKey(document, name));
   }
-  const explicit = yield* Config.option(Config.String("CAIRN_AGENT_ORIGIN"));
-  const file = yield* location;
-  const entries = yield* read(file);
-  const origins = Array.filter(Record.keys(entries), (key) =>
-    Record.has(entries[key]?.agents ?? {}, agentKey(document, name)),
-  );
-  const bound = Option.getOrElse(explicit, () =>
-    Array.length(origins) === 1 ? Array.getUnsafe(origins, 0) : "",
-  );
-  if (bound !== origin)
+  // The token itself does not say which origin issued it, so the environment must.
+  const bound = yield* Config.option(Config.String("CAIRN_AGENT_ORIGIN"));
+  if (!Option.exists(bound, (trusted) => trusted === origin))
     return yield* new InvalidCredentials({
       message: "Set CAIRN_AGENT_ORIGIN to the trusted origin for CAIRN_AGENT_TOKEN.",
     });
