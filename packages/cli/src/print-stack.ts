@@ -1,25 +1,6 @@
-import type { ManifestTask, TaskId } from "@prddd/contract";
-import { Array, Option, Order, Record, String } from "effect";
-
-/** A task and every task below it through parent links. It stops at a task it does not know or one it has seen. */
-const lineOf = (
-  parents: Record.ReadonlyRecord<string, TaskId | null>,
-  id: TaskId,
-): ReadonlyArray<TaskId> =>
-  Array.unfold({ next: Option.some(id), seen: Array.empty<TaskId>() }, ({ next, seen }) =>
-    Option.filter(next, (at) => !Array.contains(seen, at)).pipe(
-      Option.map(
-        (at) =>
-          [
-            at,
-            {
-              next: Option.flatMap(Record.get(parents, at), (parent) => Option.fromNullOr(parent)),
-              seen: Array.append(seen, at),
-            },
-          ] as const,
-      ),
-    ),
-  );
+import type { ManifestTask } from "@prddd/contract";
+import { stackRowsOf } from "@prddd/core/status-tree";
+import { Array, Option, String } from "effect";
 
 /**
  * What `stackLines` says about a task besides its place in a stack: whether to mark it `new`,
@@ -31,7 +12,7 @@ export interface StackOptions {
   readonly note?: (task: ManifestTask) => Option.Option<string>;
 }
 
-const lineOfTask = (
+export const lineOfTask = (
   task: ManifestTask,
   depth: number,
   { branch = false, isNew = () => false, note = () => Option.none() }: StackOptions,
@@ -60,33 +41,11 @@ export const stackLines = (
   tasks: ReadonlyArray<ManifestTask>,
   options: StackOptions = {},
 ): ReadonlyArray<string> => {
-  const parents = Record.fromIterableWith(tasks, (task) => [task.id, task.parent] as const);
-  const positions = Record.fromEntries(Array.map(tasks, (task, at) => [task.id, at] as const));
-  const placed = Array.map(tasks, (task) => {
-    const line = lineOf(parents, task.id);
-    return {
-      depth: Array.length(line) - 1,
-      // Where each task from the root down to this one sits in the manifest: sorting by it lists a
-      // task's children right after it, whatever order `stackOf` placed them in.
-      path: Array.map(Array.reverse(line), (id) =>
-        Option.getOrElse(Record.get(positions, id), () => -1),
-      ),
-      root: Option.getOrElse(Array.last(line), () => task.id),
-      task,
-    };
+  const rows = stackRowsOf(tasks);
+  return Array.flatMap(rows, ({ task, depth, stack }, index) => {
+    const line = lineOfTask(task, depth, options);
+    return index === 0 || rows[index - 1]?.stack !== stack ? [`Stack ${stack}`, line] : [line];
   });
-  const stackOf = (root: TaskId) =>
-    Array.sortWith(
-      Array.filter(placed, (candidate) => candidate.root === root),
-      (candidate: (typeof placed)[number]) => candidate.path,
-      Order.Array(Order.Number),
-    );
-  return Array.flatMap(Array.dedupe(Array.map(placed, ({ root }) => root)), (root, at) =>
-    Array.prepend(
-      Array.map(stackOf(root), ({ depth, task }) => lineOfTask(task, depth, options)),
-      `Stack ${at + 1}`,
-    ),
-  );
 };
 
 /** What a dry run reports: what the plan holds and the planner that wrote it. */

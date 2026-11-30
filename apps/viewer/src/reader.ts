@@ -1,7 +1,7 @@
+import { statusCountsOf } from "@prddd/core/status-tree";
 import {
   SectionId,
   PrdSectionId,
-  type Reasoning,
   SectionStatus,
   TaskId,
   Trace,
@@ -15,17 +15,14 @@ import { sectionLinkerOf, type SectionLinker, type SectionLinks } from "@prddd/c
 import { TaskIdOrder } from "@prddd/core/stacks";
 import {
   Array,
-  DateTime,
   HashSet,
   Match,
   MutableHashMap,
   MutableRef,
   Option,
-  Order,
   Record,
   Schema,
   String,
-  pipe,
 } from "effect";
 
 import type { Density } from "./model.ts";
@@ -316,13 +313,10 @@ export interface Counts {
   readonly done: number;
 }
 
-const isDone = (task: TraceTask): boolean => task.status === "done" || task.status === "landed";
-
-const countOf = (specs: number, tasks: ReadonlyArray<TraceTask>): Counts => ({
-  done: Array.length(Array.filter(tasks, isDone)),
-  specs,
-  tasks: Array.length(tasks),
-});
+const countOf = (specs: number, tasks: ReadonlyArray<TraceTask>): Counts => {
+  const counts = statusCountsOf(tasks);
+  return { done: counts.done + counts.landed, specs, tasks: Array.length(tasks) };
+};
 
 /** How many spec sections and tasks are in the PRD section's chain, and how many tasks are done or landed. */
 export const countsOf = (trace: Trace, prd: PrdSectionId): Counts => {
@@ -381,33 +375,4 @@ export const statusWordOf = (status: SectionStatus): string =>
     Match.orElse((other) => other),
   );
 
-export interface Ran {
-  readonly model: string;
-  readonly reasoning: Reasoning;
-  readonly ran: boolean;
-}
-
-/**
- * What the task ran on. When a `running` event carries both a model and a reasoning, the latest
- * such event's pair, with `ran: true`. Otherwise the manifest's pair, planned, with `ran: false`.
- */
-export const ranOf = (task: TraceTask): Ran =>
-  pipe(
-    Array.getSomes(
-      Array.map(task.events, (event) =>
-        event.status === "running" && event.model !== undefined && event.reasoning !== undefined
-          ? Option.some({ model: event.model, reasoning: event.reasoning, ts: event.ts })
-          : Option.none(),
-      ),
-    ),
-    Array.match({
-      onEmpty: (): Ran => ({ model: task.model, ran: false, reasoning: task.reasoning }),
-      onNonEmpty: (found): Ran => {
-        const latest = Array.max(
-          found,
-          Order.mapInput(DateTime.Order, (each: (typeof found)[number]) => each.ts),
-        );
-        return { model: latest.model, ran: true, reasoning: latest.reasoning };
-      },
-    }),
-  );
+export { ranOf, type Ran } from "@prddd/core/ran";
