@@ -13,6 +13,8 @@ import { EntitlementsLive } from "./entitlements.ts";
 import { RoomSocketLive } from "./live.ts";
 import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
+import { VisibilityLive } from "./visibility.ts";
+import { PublicRoutes } from "./public.ts";
 import { DocumentsLive } from "./documents.ts";
 import { RevisionsLive } from "./revisions.ts";
 import { RoomStateLive } from "./state.ts";
@@ -52,12 +54,14 @@ export const Routes = routesFor(
           RoomStateLive,
           RevisionsLive,
           DocumentsLive,
+          VisibilityLive,
           RoomSocketLive,
         ),
       ),
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,
+    PublicRoutes.pipe(Layer.provide(Principals.layer)),
     ViewerAssetsRoute,
   ),
 ).pipe(Layer.provide(Layer.merge(Auth.layer, PlanSettings.layer)));

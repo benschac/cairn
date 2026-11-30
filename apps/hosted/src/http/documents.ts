@@ -41,7 +41,7 @@ const factsFor = Effect.fn("directoryFacts")(function* (
 ) {
   const principal = yield* currentPrincipal;
   const { facts, accessEpoch } = yield* loadFacts(principal, { document, workspace, thread: null });
-  return { facts, principal, accessEpoch };
+  return { facts, principal, epoch: Option.getOrNull(accessEpoch) };
 });
 
 const create = Effect.fn("createDocument")(function* (
@@ -87,12 +87,12 @@ const loaded = Effect.fn("directoryDocument")(function* (
   id: DocumentId,
   action: "document.read" | "document.export" | "document.history" | "document.edit",
 ) {
-  const { facts, accessEpoch } = yield* factsFor(id, null);
+  const { facts, epoch } = yield* factsFor(id, null);
   if (action === "document.edit") yield* authorize(facts, { _tag: action });
   else yield* authorizeRead(facts, { _tag: action });
   const { get } = yield* directory;
   const record = yield* get(id).pipe(Effect.flatMap(Effect.fromOption), Effect.mapError(missing));
-  return { record, facts, accessEpoch };
+  return { record, facts, epoch };
 });
 
 export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handlers) =>
@@ -125,29 +125,34 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
       )
       .handle("read", ({ params }) =>
         Effect.gen(function* () {
-          const { record, facts } = yield* loaded(params.id, "document.read");
+          const { facts, epoch } = yield* loaded(params.id, "document.read");
           const decision = decide(facts, { _tag: "document.read" });
           if (!decision.allowed || decision.access === "none") return yield* missing();
           const { ROOMS } = yield* HostedEnv;
           const { body, state } = yield* withRoom(ROOMS.getByName(params.id), (client) =>
             currentBody(client, "prd"),
           );
-          return Struct.assign(record, {
+          // The room may have advanced while policy changed. Reauthorize the captured body.
+          const checked = yield* loaded(params.id, "document.read");
+          if (checked.epoch !== epoch) return yield* missing();
+          const access = decide(checked.facts, { _tag: "document.read" }).access;
+          if (access === "none") return yield* missing();
+          return Struct.assign(checked.record, {
             current: { prd: body.id, spec: Option.getOrNull(headOf(state, "spec")) },
             markdown: body.markdown,
             hasPlan: state.traceHash !== null,
-            access: decision.access,
+            access,
           });
         }).pipe(run),
       )
       .handle("rename", ({ params, payload }) =>
         Effect.gen(function* () {
-          const { accessEpoch } = yield* loaded(params.id, "document.edit");
+          const { epoch } = yield* loaded(params.id, "document.edit");
           const sql = yield* D1Client.D1Client;
           const at = yield* DateTime.now;
           const now = DateTime.formatIso(at);
           const changed =
-            yield* sql`update documents set title=${payload.title},updated_at=max(updated_at,${now}) where id=${params.id} and access_epoch=${Option.getOrNull(accessEpoch)} returning id`.pipe(
+            yield* sql`update documents set title=${payload.title},updated_at=max(updated_at,${now}) where id=${params.id} and access_epoch=${epoch} returning id`.pipe(
               Effect.orDie,
             );
           if (Array.isReadonlyArrayEmpty(changed)) return yield* missing();
@@ -160,7 +165,7 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
       )
       .handleRaw("export", ({ params, query }) =>
         Effect.gen(function* () {
-          const { record } = yield* loaded(
+          const { record, epoch } = yield* loaded(
             params.id,
             query.revision === undefined ? "document.export" : "document.history",
           );
@@ -175,6 +180,11 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
               ? currentBody(client, kind).pipe(Effect.map((result) => result.body))
               : client.readRevision({ id: revision }),
           );
+          const confirmed = yield* loaded(
+            params.id,
+            revision === undefined ? "document.export" : "document.history",
+          );
+          if (confirmed.epoch !== epoch) return yield* missing();
           if (query.kind !== undefined && body.kind !== kind) return yield* missing();
           return HttpServerResponse.text(body.markdown, {
             contentType: "text/markdown; charset=utf-8",

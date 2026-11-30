@@ -171,6 +171,7 @@ export class Sockets extends Context.Service<
       accessOf: (
         principal: Principal,
       ) => Effect.Effect<{ access: Access | "none"; publicOnly: boolean }, E, R>,
+      closeCode?: number,
     ) => Effect.Effect<void, E, R>;
     /** Tells the others that `socket` closed. */
     readonly closed: (socket: WebSocket) => Effect.Effect<void>;
@@ -247,7 +248,7 @@ export class Sockets extends Context.Service<
           if (isPresent(attachment)) yield* sendReading(Option.none());
           return new Response(null, { status: 101, webSocket: client });
         }),
-        refresh: (matches, accessOf) =>
+        refresh: (matches, accessOf, closeCode = 4403) =>
           Effect.gen(function* () {
             const now = yield* DateTime.now;
             const all = yield* open;
@@ -285,7 +286,7 @@ export class Sockets extends Context.Service<
                         if (access === "none") {
                           socket.serializeAttachment(null);
                           yield* send(socket, frame);
-                          yield* close(socket, 4403, "Access revoked.");
+                          yield* close(socket, closeCode, "Access revoked.");
                         } else {
                           const encoded = yield* encodeAttachment(
                             Struct.assign(attachment, { access, publicOnly }),

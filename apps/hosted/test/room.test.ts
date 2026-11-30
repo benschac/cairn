@@ -20,7 +20,6 @@ import {
   DateTime,
   Deferred,
   Effect,
-  Layer,
   MutableRef,
   Option,
   Order,
@@ -29,14 +28,9 @@ import {
   String,
   Struct,
 } from "effect";
-import { HttpRouter } from "effect/http";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { AccountSettings } from "../src/auth.ts";
 import { HostedEnv } from "../src/env.ts";
-import { ReportedFailures } from "../src/http/reported-failures.ts";
-import { Routes } from "../src/http/routes.ts";
-import { Mailer } from "../src/mailer.ts";
 import type { PrdRoom, RoomServices } from "../src/room/room.ts";
 import { withRoom, type RoomEvent } from "../src/room/rpc.ts";
 import { SocketAttachmentJson, Sockets } from "../src/room/sockets.ts";
@@ -46,7 +40,7 @@ import { Counter, MIN_EPOCH, RoomWrites } from "../src/room/writes.ts";
 
 import {
   origin,
-  outbox,
+  webWith,
   bindings,
   migrate,
   send,
@@ -56,39 +50,6 @@ import {
   at,
   addDocument,
 } from "./hosted-fixture.ts";
-/**
- * The Worker's routes, with `fetchRoom` in front of each room's `fetch`: a test can act between
- * the Worker's decision and the room's answer.
- */
-const webWith = (
-  fetchRoom: (stub: Fetcher, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
-) => {
-  const rooms = new Proxy(env.ROOMS, {
-    get: (target, key) =>
-      key === "getByName"
-        ? (name: string) =>
-            new Proxy(target.getByName(name), {
-              get: (stub, member) =>
-                member === "fetch"
-                  ? (input: RequestInfo | URL, init?: RequestInit) => fetchRoom(stub, input, init)
-                  : Reflect.get(stub, member),
-            })
-        : Reflect.get(target, key),
-  });
-  const routed = HostedEnv.layer(Struct.assign(env, { ROOMS: rooms }));
-  return HttpRouter.toWebHandler(
-    Routes.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          routed,
-          AccountSettings.layer.pipe(Layer.provide(routed)),
-          Mailer.test(outbox),
-        ),
-      ),
-      Layer.provide(ReportedFailures),
-    ),
-  );
-};
 
 /** Runs `effect` inside the room of `document`, with the room's services, as a call into it would. */
 const inRoom = <A, E>(document: DocumentId, effect: Effect.Effect<A, E, RoomServices>) =>

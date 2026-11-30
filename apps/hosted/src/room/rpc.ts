@@ -1,4 +1,4 @@
-import { RevokeTarget } from "../revocation-target.ts";
+import { RevocationNotice } from "../revocation-target.ts";
 import { Event } from "@prddd/contract";
 import {
   Author,
@@ -62,7 +62,7 @@ export const RoomRpcs = RpcGroup.make(
   Rpc.make("listRevisions", { payload: { kind: RevisionKind }, success: Schema.Array(Revision) }),
   Rpc.make("readRevision", { payload: { id: RevisionId }, success: RevisionBody, error: NotFound }),
   Rpc.make("revoked", {
-    payload: { document: DocumentId, epoch: Epoch, target: RevokeTarget },
+    payload: { document: DocumentId, epoch: Epoch, target: RevocationNotice },
     success: Schema.Void,
   }),
 );
