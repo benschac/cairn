@@ -28,8 +28,10 @@ import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { replaceFile } from "../atomic-write.ts";
 import { Judge } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
+import { checkedEntry } from "../operations/paths.ts";
 import {
   CAIRN_DIRECTORY,
+  UnreadableFile,
   loadConfig,
   loadManifest,
   loadPrd,
@@ -54,13 +56,21 @@ const judgmentsText = (judgments: Judgments) =>
     Effect.map((text) => (String.endsWith("\n")(text) ? text : `${text}\n`)),
   );
 
-/** The `judgments.json` on disk, or none when there is not one. */
+/**
+ * The `judgments.json` on disk, or none when there is not one. Anything but a regular file, such
+ * as a symbolic link out of the checkout or a FIFO, is `UnreadableFile` and is not opened.
+ */
 const loadJudgments = Effect.fn("judge.loadJudgments")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
-  const file = path.join(root, CAIRN_DIRECTORY, "judgments.json");
-  const present = yield* fs.exists(file);
+  const relative = path.join(CAIRN_DIRECTORY, "judgments.json");
+  const file = path.join(root, relative);
+  const present = yield* checkedEntry(root, relative, "File").pipe(
+    Effect.catchDefect(() =>
+      Effect.fail(new UnreadableFile({ file, reason: "expected a regular workspace file" })),
+    ),
+  );
   return present
     ? yield* fs
         .readFileString(file)
