@@ -234,12 +234,28 @@ layer(services)("entitlements", (it) => {
       const visitor = yield* signIn(address("billing-visitor"));
       const { workspaceId } = owner;
       const calls: string[] = [];
+      let rejectCheckout = true;
       const stripe = new Stripe("sk_test_fixture", {
         httpClient: Stripe.createFetchHttpClient(async (request, init) => {
           calls.push(globalThis.String(request));
           if (String.includes("/billing_portal/sessions")(globalThis.String(request)))
             return Response.json({ url: "https://billing.stripe.test/portal" });
+          if (String.endsWith("/expire")(globalThis.String(request)))
+            return Response.json({ id: "cs_test_billing", status: "expired" });
           if (init?.method === "POST") {
+            if (rejectCheckout) {
+              rejectCheckout = false;
+              return Response.json(
+                {
+                  error: {
+                    type: "invalid_request_error",
+                    code: "resource_missing",
+                    message: "The fixture price is inactive.",
+                  },
+                },
+                { status: 400 },
+              );
+            }
             const fields = new URLSearchParams(globalThis.String(init.body));
             expect(fields.get("mode")).toBe("subscription");
             expect(fields.get("subscription_data[metadata][workspace_id]")).toBe(workspaceId);
@@ -290,6 +306,8 @@ layer(services)("entitlements", (it) => {
       expect(noCustomer.status).toBe(400);
       const unavailableCalls = Array.length(calls);
       expect(unavailableCalls).toBe(0);
+      const rejected = yield* request("checkout", owner.cookie);
+      expect(rejected.status).toBe(400);
       const checkout = yield* request("checkout", owner.cookie);
       expect(checkout.status).toBe(200);
       const checkoutBody = yield* Effect.promise(() => checkout.json());
@@ -299,7 +317,13 @@ layer(services)("entitlements", (it) => {
       expect(Array.last(calls)).toEqual(
         Option.some("https://api.stripe.com/v1/checkout/sessions/cs_test_billing"),
       );
-      yield* sql`insert into subscriptions values(${workspaceId},'team','active','cus_test','sub_test',5,'2027-01-01',0,null,1,1,1,0)`;
+      const resized = yield* request("checkout", owner.cookie, 6);
+      expect(resized.status).toBe(400);
+      expect(Array.last(calls)).toEqual(
+        Option.some("https://api.stripe.com/v1/checkout/sessions/cs_test_billing/expire"),
+      );
+
+      yield* sql`insert into subscriptions(workspace_id,plan,status,customer,subscription,seats,period_end,cancel_at_period_end,grace_ends_at,stripe_created,stripe_updated,revision,grace_confirmed) values(${workspaceId},'team','active','cus_test','sub_test',5,'2027-01-01',0,null,1,1,1,0)`;
       const portal = yield* request("portal", owner.cookie);
       expect(portal.status).toBe(200);
       const portalBody = yield* Effect.promise(() => portal.json());

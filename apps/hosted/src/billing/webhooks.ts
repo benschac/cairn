@@ -1,5 +1,5 @@
 import { Stripe } from "stripe";
-import { Array, DateTime, Effect, Predicate, Schema } from "effect";
+import { Array, DateTime, Effect, Option, Predicate, Schema } from "effect";
 import { WorkspaceId } from "@prddd/contract/hosted";
 import { BillingStripe } from "./stripe.ts";
 import { PlanSettings } from "../plans.ts";
@@ -52,13 +52,15 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
     const ws: WorkspaceId = yield* workspaceFor(initial.metadata.workspace_id).pipe(Effect.orDie);
     const row = yield* Effect.promise(() =>
       read(
-        "select revision,stripe_updated,stripe_created,subscription,status from subscriptions where workspace_id=?",
+        "select revision,stripe_updated,stripe_created,subscription,status,plan,grace_invoice from subscriptions where workspace_id=?",
         ws,
       ).first<{
         revision: number;
         stripe_updated: number;
         stripe_created: number;
         status: string;
+        plan: string;
+        grace_invoice: string | null;
         subscription: string;
       }>(),
     );
@@ -68,10 +70,13 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
     const item = yield* Array.head(sub.items.data).pipe(Effect.fromOption, Effect.orDie);
     if (Array.length(sub.items.data) !== 1)
       return yield* Effect.die("Expected one subscription price.");
-    const plan = yield* Array.findFirst(paid, (p) => p.priceId === item.price.id).pipe(
-      Effect.fromOption,
-      Effect.orDie,
+    const configured = Option.getOrUndefined(
+      Array.findFirst(paid, (p) => p.priceId === item.price.id),
     );
+    // Retired Stripe prices still send cancellation and payment events for existing customers.
+    // An unrecognized price can never create a new paid workspace entitlement.
+    const plan = configured?.name ?? (row?.subscription === id ? "free" : undefined);
+    if (plan === undefined) return undefined;
     const now = yield* DateTime.now;
     const when = DateTime.formatIso(now);
     const mark = read(
@@ -80,10 +85,11 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
       event.type,
       when,
     );
+    const invoice = Predicate.isString(sub.latest_invoice)
+      ? sub.latest_invoice
+      : (sub.latest_invoice?.id ?? null);
     const failedCurrentInvoice =
-      event.type === "invoice.payment_failed" &&
-      event.data.object.id ===
-        (Predicate.isString(sub.latest_invoice) ? sub.latest_invoice : sub.latest_invoice?.id);
+      event.type === "invoice.payment_failed" && event.data.object.id === invoice;
     // Until Stripe delivers the matching failed invoice, grant a provisional window from
     // observation. The first actual failure replaces it even when events arrive out of order.
     const graceStart = failedCurrentInvoice ? DateTime.makeUnsafe(event.created * 1000) : now;
@@ -121,9 +127,11 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
         // The first failure can arrive after a later update. Shorten the current grace
         // window only if this exact revision still represents the same unpaid invoice.
         const earlier = read(
-          "update subscriptions set grace_ends_at=case when grace_confirmed=1 then min(grace_ends_at,?) else ? end,grace_confirmed=1,revision=revision+1 where workspace_id=? and revision=? and status='past_due'",
+          "update subscriptions set grace_ends_at=case when grace_invoice is ? and grace_confirmed=1 then min(grace_ends_at,?) else ? end,grace_invoice=?,grace_confirmed=1,revision=revision+1 where workspace_id=? and revision=? and status='past_due'",
+          invoice ?? "",
           grace,
           grace,
+          invoice ?? "",
           ws,
           row.revision,
         );
@@ -145,7 +153,7 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
     const revision = row?.revision ?? 0;
     const values = [
       ws,
-      plan.name,
+      plan,
       sub.status,
       Predicate.isString(sub.customer) ? sub.customer : sub.customer.id,
       id,
@@ -157,14 +165,15 @@ export const synchronize = Effect.fn("billing.synchronize")(function* (event: St
       event.created,
       revision + 1,
       Number(failedCurrentInvoice && sub.status === "past_due"),
+      sub.status === "past_due" ? invoice : null,
     ];
     const change =
-      DB.prepare(`insert into subscriptions(workspace_id,plan,status,customer,subscription,seats,period_end,cancel_at_period_end,grace_ends_at,stripe_created,stripe_updated,revision,grace_confirmed)
-      select ?,?,?,?,?,?,?,?,?,?,?,?,? where coalesce((select revision from subscriptions where workspace_id=?),0)=?
+      DB.prepare(`insert into subscriptions(workspace_id,plan,status,customer,subscription,seats,period_end,cancel_at_period_end,grace_ends_at,stripe_created,stripe_updated,revision,grace_confirmed,grace_invoice)
+      select ?,?,?,?,?,?,?,?,?,?,?,?,?,? where coalesce((select revision from subscriptions where workspace_id=?),0)=?
       on conflict(workspace_id) do update set plan=excluded.plan,status=excluded.status,customer=excluded.customer,subscription=excluded.subscription,seats=excluded.seats,period_end=excluded.period_end,cancel_at_period_end=excluded.cancel_at_period_end,
-      grace_ends_at=case when excluded.status='past_due' and subscriptions.subscription=excluded.subscription then case when excluded.grace_confirmed=1 and subscriptions.grace_confirmed=0 then excluded.grace_ends_at when excluded.grace_confirmed=1 then min(subscriptions.grace_ends_at,excluded.grace_ends_at) else coalesce(subscriptions.grace_ends_at,excluded.grace_ends_at) end else excluded.grace_ends_at end,
-      grace_confirmed=case when excluded.status='past_due' and subscriptions.subscription=excluded.subscription then max(subscriptions.grace_confirmed,excluded.grace_confirmed) else excluded.grace_confirmed end,
-      stripe_created=excluded.stripe_created,stripe_updated=excluded.stripe_updated,revision=excluded.revision`).bind(
+      grace_ends_at=case when excluded.status='past_due' and subscriptions.subscription=excluded.subscription and subscriptions.grace_invoice is excluded.grace_invoice then case when excluded.grace_confirmed=1 and subscriptions.grace_confirmed=0 then excluded.grace_ends_at when excluded.grace_confirmed=1 then min(subscriptions.grace_ends_at,excluded.grace_ends_at) else coalesce(subscriptions.grace_ends_at,excluded.grace_ends_at) end else excluded.grace_ends_at end,
+      grace_confirmed=case when excluded.status='past_due' and subscriptions.subscription=excluded.subscription and subscriptions.grace_invoice is excluded.grace_invoice then max(subscriptions.grace_confirmed,excluded.grace_confirmed) else excluded.grace_confirmed end,
+      grace_invoice=excluded.grace_invoice,stripe_created=excluded.stripe_created,stripe_updated=excluded.stripe_updated,revision=excluded.revision`).bind(
         ...values,
         ws,
         revision,

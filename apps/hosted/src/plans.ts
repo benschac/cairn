@@ -90,9 +90,18 @@ export class PlanSettings extends Context.Service<PlanSettings, PlanSettingsShap
   );
 }
 
-/** Compute effective limits from subscription state at read time, including grace expiry. */
-export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (workspace: WorkspaceId) {
-  const settings = yield* PlanSettings;
+export interface SubscriptionStanding {
+  plan: string;
+  status: string;
+  grace_ends_at: string | null;
+  cancel_at_period_end: number;
+  seats: number;
+}
+export const standingOf = (
+  settings: PlanSettingsShape,
+  sub: SubscriptionStanding | null,
+  now: DateTime.Utc,
+) => {
   const base = {
     billing: settings.billing,
     plan: planOf(settings.billing),
@@ -100,21 +109,8 @@ export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (workspace
     status: "free" as const,
   };
   if (settings.billing === "off") return { ...base, limits: unlimited };
-  const sql = yield* D1Client.D1Client;
-  const rows = yield* sql<{
-    plan: string;
-    status: string;
-    grace_ends_at: string | null;
-    cancel_at_period_end: number;
-    seats: number;
-  }>`select plan,status,grace_ends_at,cancel_at_period_end,seats from subscriptions where workspace_id=${workspace}`.pipe(
-    Effect.orDie,
-  );
-  const row = Array.head(rows);
-  if (Option.isNone(row)) return { ...base, limits: settings.plans.free };
-  const sub = row.value;
+  if (sub === null) return { ...base, limits: settings.plans.free };
   const paid = Array.findFirst(settings.plans.paid, (p) => p.name === sub.plan);
-  const now = yield* DateTime.now;
   const graceEndsAt = Option.getOrUndefined(
     Option.flatMap(Option.fromNullOr(sub.grace_ends_at), DateTime.make),
   );
@@ -133,4 +129,15 @@ export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (workspace
         ? ("canceling" as const)
         : ("active" as const),
   };
+};
+export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (workspace: WorkspaceId) {
+  const settings = yield* PlanSettings;
+  const now = yield* DateTime.now;
+  if (settings.billing === "off") return standingOf(settings, null, now);
+  const sql = yield* D1Client.D1Client;
+  const [sub] =
+    yield* sql<SubscriptionStanding>`select plan,status,grace_ends_at,cancel_at_period_end,seats from subscriptions where workspace_id=${workspace}`.pipe(
+      Effect.orDie,
+    );
+  return standingOf(settings, sub ?? null, now);
 });

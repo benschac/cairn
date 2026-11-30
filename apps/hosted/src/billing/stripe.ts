@@ -13,7 +13,10 @@ export class BillingStripe extends Context.Service<
       const env = yield* HostedEnv;
       return BillingStripe.of({
         client: () => {
-          if (String.isEmpty(env.STRIPE_SECRET_KEY))
+          if (
+            String.isEmpty(String.trim(env.STRIPE_SECRET_KEY)) ||
+            String.isEmpty(String.trim(env.STRIPE_WEBHOOK_SECRET))
+          )
             throw new Error("Stripe billing is not configured");
           return new Stripe(env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() });
         },

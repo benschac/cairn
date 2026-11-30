@@ -1,3 +1,4 @@
+import { Slug } from "@prddd/contract";
 import { Entitlements, type Dimension } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Number, Option, Schema, String } from "effect";
@@ -13,22 +14,9 @@ import { Rejection } from "./settings.ts";
 // WHAT THE ROUTES ANSWER
 
 /** The plan the page's "Upgrade" buys: the paid plan the spec's checkout makes a workspace. */
-export const PAID_PLAN = "team";
+export const PAID_PLAN = Slug.make("team");
 
-/**
- * What `POST /api/workspaces/:id/billing/checkout` takes: the plan and the seats, which are at
- * least the members the workspace has.
- */
-export const CheckoutBody = Schema.Struct({
-  plan: Schema.NonEmptyString,
-  seats: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-});
-
-/**
- * What the checkout and customer-portal routes return: where to send the person. The spec says they
- * return a URL and gives no shape, so this is the smallest one: an object with the `url`.
- */
-export const RedirectReply = Schema.Struct({ url: Schema.NonEmptyString });
+export { CheckoutBody, RedirectReply } from "@prddd/contract/hosted";
 
 /** What the page shows once the plan has arrived. */
 export const Standing = Schema.toType(Entitlements);

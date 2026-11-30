@@ -1,9 +1,9 @@
 import { CurrentUser, HostedApi } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
-import { Array, Effect } from "effect";
+import { Array, DateTime, Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { PlanSettings, planOfWorkspace } from "../plans.ts";
+import { PlanSettings, standingOf } from "../plans.ts";
 import { grantsOf, membershipsOf } from "../d1/queries.ts";
 
 /**
@@ -19,6 +19,7 @@ export const MeLive = HttpApiBuilder.group(HostedApi, "me", (handlers) =>
       Effect.gen(function* () {
         const user = yield* CurrentUser;
         const memberships = yield* membershipsOf(user.id);
+        const now = yield* DateTime.now;
         const grants = yield* grantsOf(user.id);
         return {
           sharedWithMe: Array.map(grants, (row) => ({
@@ -28,16 +29,29 @@ export const MeLive = HttpApiBuilder.group(HostedApi, "me", (handlers) =>
             workspaceName: row.workspace_name,
           })),
           user,
-          workspaces: yield* Effect.forEach(memberships, (row) =>
-            Effect.map(planOfWorkspace(row.id), ({ plan }) => ({
-              createdAt: row.created_at,
-              id: row.id,
-              kind: row.kind,
-              name: row.name,
-              plan,
-              role: row.role,
-            })),
-          ),
+          workspaces: Array.map(memberships, (row) => ({
+            createdAt: row.created_at,
+            id: row.id,
+            kind: row.kind,
+            name: row.name,
+            plan: standingOf(
+              settings,
+              row.plan === null ||
+                row.status === null ||
+                row.seats === null ||
+                row.cancel_at_period_end === null
+                ? null
+                : {
+                    plan: row.plan,
+                    status: row.status,
+                    grace_ends_at: row.grace_ends_at,
+                    seats: row.seats,
+                    cancel_at_period_end: row.cancel_at_period_end,
+                  },
+              now,
+            ).plan,
+            role: row.role,
+          })),
         };
       }).pipe(
         Effect.provideService(D1Client.D1Client, sql),
