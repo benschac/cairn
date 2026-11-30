@@ -110,20 +110,28 @@ export const addDocument = Effect.fn("addDocument")(function* (
  */
 export const webWith = (
   fetchRoom: (stub: Fetcher, input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
-) => {
-  const rooms = new Proxy(env.ROOMS, {
-    get: (target, key) =>
-      key === "getByName"
-        ? (name: string) =>
-            new Proxy(target.getByName(name), {
-              get: (stub, member) =>
-                member === "fetch"
-                  ? (input: RequestInfo | URL, init?: RequestInit) => fetchRoom(stub, input, init)
-                  : Reflect.get(stub, member),
-            })
-        : Reflect.get(target, key),
-  });
-  const routed = HostedEnv.layer(Struct.assign(env, { ROOMS: rooms }));
+) =>
+  webOver(
+    Struct.assign(env, {
+      ROOMS: new Proxy(env.ROOMS, {
+        get: (target, key) =>
+          key === "getByName"
+            ? (name: string) =>
+                new Proxy(target.getByName(name), {
+                  get: (stub, member) =>
+                    member === "fetch"
+                      ? (input: RequestInfo | URL, init?: RequestInit) =>
+                          fetchRoom(stub, input, init)
+                      : Reflect.get(stub, member),
+                })
+            : Reflect.get(target, key),
+      }),
+    }),
+  );
+
+/** The Worker's routes over `worker`, such as the test's bindings with one of them replaced. */
+export const webOver = (worker: typeof env) => {
+  const routed = HostedEnv.layer(worker);
   return HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(
