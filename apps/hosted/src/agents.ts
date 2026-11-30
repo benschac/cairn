@@ -20,6 +20,8 @@ const row = Agent.pipe(Schema.fieldsAssign({ scope: Schema.fromJsonString(AgentS
 const missing = () => new NotFound({ message: "No such workspace or agent." });
 const workspaceUser = Effect.fn("workspaceAgentUser")(function* (id: WorkspaceId) {
   const principal = yield* currentPrincipal;
+  if (principal.kind === "agent")
+    return yield* new Forbidden({ message: "Only a person can manage agents." });
   if (principal.kind !== "user")
     return yield* new Unauthenticated({ message: "Sign in to manage your agents." });
   const { facts } = yield* loadFacts(principal, { workspace: id, document: null, thread: null });
