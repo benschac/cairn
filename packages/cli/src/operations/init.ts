@@ -4,7 +4,7 @@ import type { PlatformError } from "effect/PlatformError";
 import { MainCheckout } from "../main-checkout.ts";
 import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { checkedEntry } from "./paths.ts";
-import { fileFailure } from "./io.ts";
+import { fileFailure, notRegularFile } from "./io.ts";
 
 export const CAIRN_DIRECTORY = ".cairn";
 export const IGNORED_LINE = ".cairn/cairn.db";
@@ -117,7 +117,10 @@ export const initialize = Effect.fn("initialize")(function* <R>(
 
 const run = Effect.fn("initOperation")(function* () {
   const log = yield* WriteLog;
-  yield* checkedEntry(log.root, ".gitignore", "File").pipe(Effect.mapError(fileFailure));
+  yield* checkedEntry(log.root, ".gitignore", "File").pipe(
+    Effect.mapError(fileFailure),
+    Effect.catchDefect(() => Effect.fail(notRegularFile(".gitignore"))),
+  );
   return yield* initialize(writeFileAtomic, log.bootstrap).pipe(
     Effect.catchTag("PlatformError", (error) => Effect.fail(fileFailure(error))),
   );
