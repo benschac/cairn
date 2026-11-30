@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Record } from "effect";
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Record, Schema } from "effect";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Redactor, RedactionSourceError } from "../src/redactor.ts";
 
@@ -14,7 +14,10 @@ const run = (files: Record<string, string>, log: string, env: Record<string, str
       const root = yield* fs.makeTempDirectoryScoped();
       yield* fs.makeDirectory(path.join(root, ".cairn"));
       yield* Effect.forEach(Record.toEntries(files), ([name, body]) =>
-        fs.writeFileString(path.join(root, name), body),
+        Effect.andThen(
+          fs.makeDirectory(path.dirname(path.join(root, name)), { recursive: true }),
+          fs.writeFileString(path.join(root, name), body),
+        ),
       );
       return yield* Redactor.use((service) => service.redact(log)).pipe(
         Effect.provide(Redactor.layer.pipe(Layer.provide(MainCheckout.fixed(root)))),
@@ -112,9 +115,9 @@ it.effect("skips only direnv's own directives in .envrc and refuses any other sh
       "layout node",
       "dotenv",
       "dotenv_if_exists .env.local",
-      "source_env ..",
+      "dotenv .env.shared",
+      "source_env",
       "source_env_if_exists .envrc.private",
-      "source_up",
       "PATH_add bin",
       "path_add PYTHONPATH lib",
       "watch_file flake.nix",
@@ -125,11 +128,44 @@ it.effect("skips only direnv's own directives in .envrc and refuses any other sh
       "export DIRENV_KEY=longsecretvalue",
     ];
     const result = yield* run(
-      { ".envrc": Array.join(directives, "\n") + "\n" },
-      '{"text":"longsecretvalue"}',
+      {
+        ".envrc": Array.join(directives, "\n") + "\n",
+        ".env.shared": "SHARED_KEY=sharedsecretvalue\n",
+      },
+      '{"text":"longsecretvalue sharedsecretvalue"}',
       {},
     );
-    expect(result.log).toBe('{"text":"[REDACTED:env]"}');
+    expect(result.log).toBe('{"text":"[REDACTED:env] [REDACTED:env]"}');
+    // A directive that loads a file prddd does not read leaves the file unreadable.
+    const loaders = [
+      "dotenv config/secrets.env",
+      "dotenv_if_exists config/secrets.env",
+      "dotenv .envdir",
+      "dotenv .env*",
+      "source_env ..",
+      "source_env config/.envrc",
+      "source_env_if_exists ../.envrc",
+      "source_up",
+      "source_up .envrc",
+      "source_up_if_exists",
+      "source_url https://example.com/env sha256-abc",
+    ];
+    const refused = yield* Effect.forEach(loaders, (loader) =>
+      Effect.flip(
+        run(
+          {
+            ".envrc": "use flake\n" + loader + "\n",
+            "config/secrets.env": "SERVICE_TOKEN=private-value\n",
+            ".envdir/.env": "SERVICE_TOKEN=private-value\n",
+          },
+          '{"text":"private-value"}',
+          {},
+        ),
+      ),
+    );
+    expect(Array.map(refused, Schema.is(RedactionSourceError))).toEqual(
+      Array.map(loaders, () => true),
+    );
     // A secret set from a literal by a line that is no directive leaves the file unreadable.
     const failure = yield* Effect.flip(
       run(
