@@ -26,6 +26,41 @@ class SessionInputError extends Schema.TaggedError<
   }
 }
 
+class SessionTooLargeError extends Schema.TaggedError<
+  SessionTooLargeError,
+  { readonly brand: unique symbol }
+>()("SessionTooLargeError", { limit: Schema.Int }) {
+  override get message() {
+    return `Session input on stdin is larger than ${this.limit} bytes.`;
+  }
+}
+
+class UsageReportInputError extends Schema.TaggedError<
+  UsageReportInputError,
+  { readonly brand: unique symbol }
+>()("UsageReportInputError", { file: Schema.String }) {
+  override get message() {
+    return `The usage report ${this.file} must be UTF-8 JSON.`;
+  }
+}
+
+/** The most stdin `prd session put` reads, so a runaway pipe fails instead of filling memory. */
+const maxSessionBytes = 256 * 1024 * 1024;
+
+/** Collect the chunks of `input` into one buffer, failing once they pass `limit` bytes. */
+export const boundedInput = <E, R>(input: Stream.Stream<Uint8Array, E, R>, limit: number) =>
+  Stream.runFoldEffect(
+    input,
+    () => ({ chunks: Array.empty<Uint8Array>(), size: 0 }),
+    (read, chunk) =>
+      read.size + chunk.length > limit
+        ? Effect.fail(new SessionTooLargeError({ limit }))
+        : Effect.succeed({
+            chunks: Array.append(read.chunks, chunk),
+            size: read.size + chunk.length,
+          }),
+  ).pipe(Effect.map(({ chunks }) => new Uint8Array(Buffer.concat(chunks))));
+
 const put = Command.make(
   "put",
   {
@@ -45,10 +80,9 @@ const put = Command.make(
   },
   Effect.fn("session.put")(function* ({ task, id, usage }) {
     const stdio = yield* Stdio.Stdio;
-    const chunks = yield* Stream.runCollect(stdio.stdin);
+    const input = yield* boundedInput(stdio.stdin, maxSessionBytes);
     const log = yield* Effect.try({
-      try: () =>
-        new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks)),
+      try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input),
       catch: () => new SessionInputError(),
     });
     if (String.startsWith("\uFEFF")(log)) return yield* new SessionInputError();
@@ -60,7 +94,7 @@ const put = Command.make(
           const bytes = yield* fs.readFile(file);
           const raw = yield* Effect.try({
             try: () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-            catch: () => new SessionInputError(),
+            catch: () => new UsageReportInputError({ file }),
           });
           const redacted = yield* Redactor.use((service) => service.redact(raw, "json")).pipe(
             Effect.provide(Redactor.layer),
