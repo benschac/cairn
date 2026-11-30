@@ -9324,7 +9324,25 @@
     },
     {
       "branch": "cairn-mvp/02-trace-store",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".agent_sources/effect/index.md",
+            ".gitignore",
+            "packages/cli/package.json",
+            "packages/cli/src/migrations/0001_init.ts",
+            "packages/cli/src/trace-store.ts",
+            "packages/cli/test/trace-store.test.ts",
+            "packages/cli/tsconfig.json",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["c5fa6aa69ca1b65bf639886b387b857b52c55cd0"],
+          "sections": ["spec.sessions.trace-store"],
+          "session": null,
+          "sha": "96838d94dcdfe7eb2afd6e2f870fe7cdc763cf70",
+          "subject": "Add the trace store and its first migration"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/cli/src/trace-store.ts",
@@ -9394,13 +9412,6 @@
         {
           "actor": "human:benjamin",
           "status": "done",
-          "taskId": "t2",
-          "ts": "2026-11-24T17:56:11.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t2",
           "ts": "2026-11-24T17:56:11.000Z",
           "v": 1
@@ -9540,7 +9551,20 @@
     },
     {
       "branch": "cairn-mvp/05-failed-status",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/contract/src/index.ts",
+            "packages/core/src/task-machine.ts",
+            "packages/core/test/task-machine.test.ts"
+          ],
+          "parents": ["0e204664e8cc5fa8a3944918f5bc47d9c491d966"],
+          "sections": ["spec.status.task-machine", "spec.contract.manifest"],
+          "session": null,
+          "sha": "995f0206a9da863ef9d3abd87a224442085527cc",
+          "subject": "Add the failed status to the task machine"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/contract/src/index.ts",
@@ -9601,13 +9625,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t5",
-          "ts": "2026-11-24T13:00:08.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t5",
           "ts": "2026-11-24T13:00:08.000Z",
           "v": 1
@@ -10067,7 +10084,20 @@
     },
     {
       "branch": "cairn-mvp/11-config-schema",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/contract/src/config.ts",
+            "packages/contract/src/index.ts",
+            "packages/contract/test/config.test.ts"
+          ],
+          "parents": ["868a04208b448fa335b896bb624b5232e5abe6dd"],
+          "sections": ["spec.contract.config"],
+          "session": null,
+          "sha": "4bfb812300490a395fe1528267566cdbaefe5404",
+          "subject": "Add the config schema with defaults"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/contract/src/config.ts",
@@ -10131,13 +10161,6 @@
           "taskId": "t11",
           "ts": "2026-11-24T12:52:47.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t11",
-          "ts": "2026-11-24T12:52:47.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -10152,7 +10175,22 @@
     },
     {
       "branch": "cairn-mvp/12-machine-manifest-task",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/contract/src/index.ts",
+            "packages/contract/test/task.test.ts",
+            "packages/core/src/index.ts",
+            "packages/core/src/task-machine.ts",
+            "packages/core/test/task-machine.test.ts"
+          ],
+          "parents": ["995f0206a9da863ef9d3abd87a224442085527cc"],
+          "sections": ["spec.status.task-machine", "spec.contract.manifest"],
+          "session": null,
+          "sha": "9097c4bed5eb459ebc1bc32ca9085068d35d27a9",
+          "subject": "Move the task machine to ManifestTask and an effective gate, and remove Task"
+        }
+      ],
       "dependsOn": ["t5", "t6"],
       "files": [
         "packages/core/src/task-machine.ts",
@@ -10214,13 +10252,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t12",
-          "ts": "2026-11-24T13:00:18.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t12",
           "ts": "2026-11-24T13:00:18.000Z",
           "v": 1
@@ -10606,7 +10637,25 @@
     },
     {
       "branch": "cairn-mvp/17-sections-of",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/contract/src/index.ts",
+            "packages/contract/src/section.ts",
+            "packages/core/package.json",
+            "packages/core/src/index.ts",
+            "packages/core/src/section-ids.ts",
+            "packages/core/src/sections.ts",
+            "packages/core/test/sections.test.ts",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["9097c4bed5eb459ebc1bc32ca9085068d35d27a9"],
+          "sections": ["spec.sections.parsing", "spec.format"],
+          "session": null,
+          "sha": "e8856c17e62a66731177178c05e29f97e90c3129",
+          "subject": "Parse markdown into sections with keys and human tags"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/contract/src/section.ts",
@@ -10672,13 +10721,6 @@
           "taskId": "t17",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t17",
-          "ts": "2026-11-24T13:00:19.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -10693,7 +10735,20 @@
     },
     {
       "branch": "cairn-mvp/18-gate-path-matching",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/gates.ts",
+            "packages/core/src/index.ts",
+            "packages/core/test/gates.test.ts"
+          ],
+          "parents": ["e8856c17e62a66731177178c05e29f97e90c3129"],
+          "sections": ["spec.gates.path-matching"],
+          "session": null,
+          "sha": "d1897b5baec5d49089d688350748a32390a6b430",
+          "subject": "Match gate patterns against declared paths"
+        }
+      ],
       "dependsOn": [],
       "files": ["packages/core/src/gates.ts", "packages/core/test/gates.test.ts"],
       "humanGate": {
@@ -10753,13 +10808,6 @@
           "taskId": "t18",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t18",
-          "ts": "2026-11-24T13:00:19.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -10774,7 +10822,20 @@
     },
     {
       "branch": "cairn-mvp/19-gate-detection",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/gates.ts",
+            "packages/core/src/index.ts",
+            "packages/core/test/gates.test.ts"
+          ],
+          "parents": ["d1897b5baec5d49089d688350748a32390a6b430"],
+          "sections": ["spec.gates.detection"],
+          "session": null,
+          "sha": "e73f38a2b9307a195f24e72bad281f6f1348ca4e",
+          "subject": "Detect human gates from tags and paths"
+        }
+      ],
       "dependsOn": ["t6", "t17", "t18"],
       "files": ["packages/core/src/gates.ts", "packages/core/test/gates.test.ts"],
       "humanGate": {
@@ -10834,13 +10895,6 @@
           "taskId": "t19",
           "ts": "2026-11-24T13:00:19.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t19",
-          "ts": "2026-11-24T13:00:19.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -10855,7 +10909,20 @@
     },
     {
       "branch": "cairn-mvp/20-stack-order",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/index.ts",
+            "packages/core/src/stack.ts",
+            "packages/core/test/stack.test.ts"
+          ],
+          "parents": ["0a9200ab58021e289b4fafb5411810d4efaaa15c"],
+          "sections": ["spec.planning.stack-order"],
+          "session": null,
+          "sha": "441625cdce7b355084dd739d45ffe370f83939e2",
+          "subject": "Order drafts into stacks by dependency"
+        }
+      ],
       "dependsOn": ["t19"],
       "files": [
         "packages/contract/src/task-draft.ts",
@@ -10920,13 +10987,6 @@
           "taskId": "t20",
           "ts": "2026-11-24T16:39:33.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t20",
-          "ts": "2026-11-24T16:39:33.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -10941,7 +11001,21 @@
     },
     {
       "branch": "cairn-mvp/21-git-service",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/git-live.ts",
+            "packages/cli/src/git.ts",
+            "packages/cli/test/git.test.ts",
+            "packages/core/test/derive.model.test.ts"
+          ],
+          "parents": ["f733e148448d6689950cc5c1373bf38a63679488"],
+          "sections": ["spec.status.cairn-status-and-cairn-approve"],
+          "session": null,
+          "sha": "ea404d2a87fa2066e9ba7e4188707eefffeff2c5",
+          "subject": "Add the Git service with live and in-memory layers"
+        }
+      ],
       "dependsOn": ["t8", "t9", "t12", "t19"],
       "files": [
         "packages/cli/src/git.ts",
@@ -11005,13 +11079,6 @@
           "taskId": "t21",
           "ts": "2026-11-24T17:47:02.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t21",
-          "ts": "2026-11-24T17:47:02.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11026,7 +11093,24 @@
     },
     {
       "branch": "cairn-mvp/22-cli-init",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/package.json",
+            "packages/cli/src/commands/init.ts",
+            "packages/cli/src/main-checkout.ts",
+            "packages/cli/src/main.ts",
+            "packages/cli/src/templates/prd.md",
+            "packages/cli/test/init.test.ts",
+            "packages/cli/tsconfig.json"
+          ],
+          "parents": ["e8d215b190d655c55ee4156e3d61bfb5194bc981"],
+          "sections": ["spec.cli", "spec.package-layout"],
+          "session": null,
+          "sha": "d1a9678c1cab56fc7a6b98c82a08108921b3a402",
+          "subject": "Add the cairn binary and cairn init"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/cli/src/main.ts",
@@ -11092,13 +11176,6 @@
           "taskId": "t22",
           "ts": "2026-11-24T12:29:41.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t22",
-          "ts": "2026-11-24T12:29:41.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11113,7 +11190,16 @@
     },
     {
       "branch": "cairn-mvp/23-workspace-loader",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["packages/cli/src/workspace.ts", "packages/cli/test/workspace.test.ts"],
+          "parents": ["d1a9678c1cab56fc7a6b98c82a08108921b3a402"],
+          "sections": ["spec.contract", "spec.cli"],
+          "session": null,
+          "sha": "607dbe5cfc66484b42a2ac8ff57eec473d643801",
+          "subject": "Load the .cairn files through the contract schemas"
+        }
+      ],
       "dependsOn": ["t22"],
       "files": ["packages/cli/src/workspace.ts", "packages/cli/test/workspace.test.ts"],
       "humanGate": {
@@ -11173,13 +11259,6 @@
           "taskId": "t23",
           "ts": "2026-11-24T12:31:28.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t23",
-          "ts": "2026-11-24T12:31:28.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11194,7 +11273,21 @@
     },
     {
       "branch": "cairn-mvp/24-cairn-ids",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/commands/ids.ts",
+            "packages/cli/src/main.ts",
+            "packages/cli/test/ids.test.ts",
+            "packages/cli/tsconfig.json"
+          ],
+          "parents": ["efcd661675e43b6b40ca30bee596ffe3dab8d7ea"],
+          "sections": ["spec.sections.cairn-ids"],
+          "session": null,
+          "sha": "33f4475b5be6ed0fd1e928290ecdf238a4678cfb",
+          "subject": "Add cairn ids"
+        }
+      ],
       "dependsOn": ["t17"],
       "files": [
         "packages/cli/src/commands/ids.ts",
@@ -11258,13 +11351,6 @@
           "taskId": "t24",
           "ts": "2026-11-24T17:37:48.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t24",
-          "ts": "2026-11-24T17:37:48.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11279,7 +11365,21 @@
     },
     {
       "branch": "cairn-mvp/25-lint-sections",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/index.ts",
+            "packages/core/src/lint.ts",
+            "packages/core/src/sections.ts",
+            "packages/core/test/lint-sections.test.ts"
+          ],
+          "parents": ["441625cdce7b355084dd739d45ffe370f83939e2"],
+          "sections": ["spec.lint", "spec.format"],
+          "session": null,
+          "sha": "d439dc85c580f7189044bd82e8b770d419bb8afd",
+          "subject": "Lint section IDs and PRD coverage"
+        }
+      ],
       "dependsOn": ["t20"],
       "files": ["packages/core/src/lint.ts", "packages/core/test/lint-sections.test.ts"],
       "humanGate": {
@@ -11339,13 +11439,6 @@
           "taskId": "t25",
           "ts": "2026-11-24T16:48:42.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t25",
-          "ts": "2026-11-24T16:48:42.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11360,7 +11453,20 @@
     },
     {
       "branch": "cairn-mvp/26-lint-stack",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/lint.ts",
+            "packages/core/test/lint-sections.test.ts",
+            "packages/core/test/lint-stack.test.ts"
+          ],
+          "parents": ["d439dc85c580f7189044bd82e8b770d419bb8afd"],
+          "sections": ["spec.lint"],
+          "session": null,
+          "sha": "f869d6c6be19d28cf884b14f3be844966eb8be92",
+          "subject": "Lint parents, dependencies and gates"
+        }
+      ],
       "dependsOn": ["t25"],
       "files": ["packages/core/src/lint.ts", "packages/core/test/lint-stack.test.ts"],
       "humanGate": {
@@ -11420,13 +11526,6 @@
           "taskId": "t26",
           "ts": "2026-11-24T16:54:16.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t26",
-          "ts": "2026-11-24T16:54:16.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11441,7 +11540,21 @@
     },
     {
       "branch": "cairn-mvp/27-cairn-lint",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/commands/lint.ts",
+            "packages/cli/src/main.ts",
+            "packages/cli/src/workspace.ts",
+            "packages/cli/test/lint.test.ts"
+          ],
+          "parents": ["f869d6c6be19d28cf884b14f3be844966eb8be92"],
+          "sections": ["spec.lint"],
+          "session": null,
+          "sha": "efcd661675e43b6b40ca30bee596ffe3dab8d7ea",
+          "subject": "Add cairn lint"
+        }
+      ],
       "dependsOn": ["t26"],
       "files": [
         "packages/cli/src/commands/lint.ts",
@@ -11505,13 +11618,6 @@
           "taskId": "t27",
           "ts": "2026-11-24T16:57:15.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t27",
-          "ts": "2026-11-24T16:57:15.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11526,7 +11632,24 @@
     },
     {
       "branch": "cairn-mvp/28-planner-service",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/planner.ts",
+            "packages/cli/test/fixtures/scripted-language-model.ts",
+            "packages/cli/test/planner.test.ts",
+            "packages/cli/tsconfig.json",
+            "packages/contract/src/index.ts",
+            "packages/contract/src/task-draft.ts",
+            "packages/contract/test/task-draft.test.ts"
+          ],
+          "parents": ["4bfb812300490a395fe1528267566cdbaefe5404"],
+          "sections": ["spec.planning.planner-service"],
+          "session": null,
+          "sha": "0e204664e8cc5fa8a3944918f5bc47d9c491d966",
+          "subject": "Add the Planner service with a fixture layer"
+        }
+      ],
       "dependsOn": ["t11"],
       "files": [
         "packages/cli/src/planner.ts",
@@ -11590,13 +11713,6 @@
           "taskId": "t28",
           "ts": "2026-11-24T12:54:28.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t28",
-          "ts": "2026-11-24T12:54:28.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11611,7 +11727,46 @@
     },
     {
       "branch": "cairn-mvp/29-planner-live",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".agent_sources/effect/index.md",
+            "packages/cli/package.json",
+            "packages/cli/prompts/retry.md",
+            "packages/cli/prompts/spec.md",
+            "packages/cli/prompts/tasks.md",
+            "packages/cli/src/cli-model.ts",
+            "packages/cli/src/models.ts",
+            "packages/cli/src/planner.ts",
+            "packages/cli/test/cli-model.test.ts",
+            "packages/cli/test/planner-live.test.ts",
+            "packages/cli/test/planner.test.ts",
+            "packages/cli/tsconfig.json",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["11b89803d7d3144d85ca98494bbc75ca0d89c58a"],
+          "sections": ["spec.planning.planner-service", "spec.libraries", "spec.models"],
+          "session": null,
+          "sha": "27d3785c82383b7d37a34ded0ea07c273399e62b",
+          "subject": "Add the planner's CLI source and its prompts"
+        },
+        {
+          "files": [
+            ".cairn/spec.json",
+            ".cairn/spec.md",
+            "apps/viewer/src/demo-trace.json",
+            "packages/cli/src/cli-model.ts",
+            "packages/cli/src/models.ts",
+            "packages/cli/test/cli-model.test.ts",
+            "packages/cli/test/planner-live.test.ts"
+          ],
+          "parents": ["4d5a3cb9e17046f2886359c4db9928ba3dfa4513"],
+          "sections": ["spec.planning.planner-service", "spec.libraries", "spec.models"],
+          "session": null,
+          "sha": "754752fb369312d48b55f501e9fc331c3ddeeac8",
+          "subject": "Add the planner's CLI source and its prompts"
+        }
+      ],
       "dependsOn": ["t28"],
       "files": [
         "packages/cli/src/models.ts",
@@ -11679,13 +11834,6 @@
           "taskId": "t29",
           "ts": "2026-11-24T14:33:38.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t29",
-          "ts": "2026-11-24T14:33:38.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11700,7 +11848,23 @@
     },
     {
       "branch": "cairn-mvp/30-cairn-plan",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/commands/plan.ts",
+            "packages/cli/src/main.ts",
+            "packages/cli/src/print-stack.ts",
+            "packages/cli/test/plan.test.ts",
+            "packages/cli/test/print-stack.test.ts",
+            "packages/cli/tsconfig.json"
+          ],
+          "parents": ["0146337071324c05d0319ec50eccde1bbe6d7b03"],
+          "sections": ["spec.planning.cairn-plan"],
+          "session": null,
+          "sha": "d18ac4de2cf87902cbd1575991f58ac0ff319d7c",
+          "subject": "Add cairn plan"
+        }
+      ],
       "dependsOn": ["t24", "t27", "t29"],
       "files": [
         "packages/cli/src/commands/plan.ts",
@@ -11765,13 +11929,6 @@
           "taskId": "t30",
           "ts": "2026-11-24T18:41:57.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t30",
-          "ts": "2026-11-24T18:41:57.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11786,7 +11943,20 @@
     },
     {
       "branch": "cairn-mvp/31-derive-events",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/derive.ts",
+            "packages/core/src/index.ts",
+            "packages/core/test/derive-events.test.ts"
+          ],
+          "parents": ["e73f38a2b9307a195f24e72bad281f6f1348ca4e"],
+          "sections": ["spec.status.derivation"],
+          "session": null,
+          "sha": "cec51907839b9e2dd770e6d85cb98665e2071d93",
+          "subject": "Derive task status from events"
+        }
+      ],
       "dependsOn": ["t8", "t9", "t12", "t19"],
       "files": ["packages/core/src/derive.ts", "packages/core/test/derive-events.test.ts"],
       "humanGate": {
@@ -11846,13 +12016,6 @@
           "taskId": "t31",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t31",
-          "ts": "2026-11-24T13:00:20.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -11867,7 +12030,21 @@
     },
     {
       "branch": "cairn-mvp/32-derive-commits",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/derive.ts",
+            "packages/core/src/index.ts",
+            "packages/core/test/derive-commits.test.ts",
+            "packages/core/test/derive-events.test.ts"
+          ],
+          "parents": ["cec51907839b9e2dd770e6d85cb98665e2071d93"],
+          "sections": ["spec.status.derivation"],
+          "session": null,
+          "sha": "c16c78df6b060dc358d4cf6822460179ce974262",
+          "subject": "Derive effective gates and landing from commits"
+        }
+      ],
       "dependsOn": ["t31"],
       "files": ["packages/core/src/derive.ts", "packages/core/test/derive-commits.test.ts"],
       "humanGate": {
@@ -11924,13 +12101,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t32",
-          "ts": "2026-11-24T13:00:20.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t32",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
@@ -12855,7 +13025,16 @@
     },
     {
       "branch": "cairn-mvp/43-chain-of",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["apps/viewer/src/trace.ts", "apps/viewer/test/trace.test.ts"],
+          "parents": ["24774c3743117f5149391f9a97a66e0525c69cb5"],
+          "sections": ["spec.viewer.model-and-messages"],
+          "session": "s_yyldg8lo",
+          "sha": "f57f451a094b86236a1ea200a00a9f3a6bd5c228",
+          "subject": "Add chainOf for linked sections and tasks (#10)"
+        }
+      ],
       "dependsOn": ["t13"],
       "files": ["apps/viewer/src/trace.ts", "apps/viewer/test/trace.test.ts"],
       "humanGate": {
@@ -12914,13 +13093,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t43",
-          "ts": "2026-11-22T03:19:53.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t43",
           "ts": "2026-11-22T03:19:53.000Z",
           "v": 1
@@ -14142,7 +14314,19 @@
     },
     {
       "branch": "cairn-mvp/55-judgment-schema",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/contract/src/judgments.ts",
+            "packages/contract/test/judgments.test.ts"
+          ],
+          "parents": ["893a497973874ade541ce0d7d09d0b39a8ce17d0"],
+          "sections": ["spec.contract.judgments", "spec.contract.config"],
+          "session": null,
+          "sha": "631042d37512b6d088d60eb5b3090cb477b6ca1a",
+          "subject": "Add the judgments file schema and the judge config"
+        }
+      ],
       "dependsOn": ["t11"],
       "files": [
         "packages/contract/src/judgments.ts",
@@ -14207,13 +14391,6 @@
           "taskId": "t55",
           "ts": "2026-11-24T18:11:37.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t55",
-          "ts": "2026-11-24T18:11:37.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -14228,7 +14405,22 @@
     },
     {
       "branch": "cairn-mvp/56-spec-index-schema",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".cairn/spec.json",
+            "packages/contract/src/ids.ts",
+            "packages/contract/src/index.ts",
+            "packages/contract/src/spec-index.ts",
+            "packages/contract/test/spec-index.test.ts"
+          ],
+          "parents": ["433ec100b62a877fa8234f7383c6271d31c4a229"],
+          "sections": ["spec.contract.spec-index"],
+          "session": null,
+          "sha": "5153cf874a265cdc571f680db629e04886856ed8",
+          "subject": "Add the spec index schema (t56)"
+        }
+      ],
       "dependsOn": ["t17", "t29"],
       "files": [
         "packages/contract/src/spec-index.ts",
@@ -14292,13 +14484,6 @@
           "taskId": "t56",
           "ts": "2026-11-24T02:03:52.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t56",
-          "ts": "2026-11-24T02:03:52.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -14313,7 +14498,23 @@
     },
     {
       "branch": "cairn-mvp/57-decision-model",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".agent_sources/effect/index.md",
+            "packages/cli/package.json",
+            "packages/cli/src/models.ts",
+            "packages/cli/test/models.test.ts",
+            "packages/cli/tsconfig.json",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["328d82f740c33f8eae6fe0371ff6554a60269b8c"],
+          "sections": ["spec.models", "spec.libraries"],
+          "session": null,
+          "sha": "d3c6a0e2e28e845cc4e5ec1e0891881e1cb33225",
+          "subject": "Add the Jev decision model layer"
+        }
+      ],
       "dependsOn": ["t29"],
       "files": [
         "packages/cli/src/models.ts",
@@ -14377,13 +14578,6 @@
           "taskId": "t57",
           "ts": "2026-11-24T21:30:14.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t57",
-          "ts": "2026-11-24T21:30:14.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -14398,7 +14592,21 @@
     },
     {
       "branch": "cairn-mvp/58-judging-questions",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/index.ts",
+            "packages/core/src/judging/questions.ts",
+            "packages/core/test/questions.test.ts",
+            "packages/core/tsconfig.json"
+          ],
+          "parents": ["2fb165cb2fa354e7de8ea08706025300be4cbc2b"],
+          "sections": ["spec.judging.questions"],
+          "session": null,
+          "sha": "92c6cb22494a0ba0cb5744efe7fdda8443a42138",
+          "subject": "Define the judging questions and their inputs"
+        }
+      ],
       "dependsOn": ["t6", "t17"],
       "files": ["packages/core/src/judging/questions.ts", "packages/core/test/questions.test.ts"],
       "humanGate": {
@@ -14458,13 +14666,6 @@
           "taskId": "t58",
           "ts": "2026-11-24T18:45:09.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t58",
-          "ts": "2026-11-24T18:45:09.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -14479,7 +14680,20 @@
     },
     {
       "branch": "cairn-mvp/59-verdicts",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/index.ts",
+            "packages/core/src/judging/verdicts.ts",
+            "packages/core/test/verdicts.test.ts"
+          ],
+          "parents": ["92c6cb22494a0ba0cb5744efe7fdda8443a42138"],
+          "sections": ["spec.judging.verdicts"],
+          "session": null,
+          "sha": "a3ca0d031f6a4cb4605e6bb94ec95e823fad9009",
+          "subject": "Turn answers into verdicts and routes"
+        }
+      ],
       "dependsOn": ["t55", "t58"],
       "files": ["packages/core/src/judging/verdicts.ts", "packages/core/test/verdicts.test.ts"],
       "humanGate": {
@@ -14536,13 +14750,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t59",
-          "ts": "2026-11-24T18:46:29.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t59",
           "ts": "2026-11-24T18:46:29.000Z",
           "v": 1
@@ -14666,7 +14873,24 @@
     },
     {
       "branch": "cairn-mvp/61-planner-split",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/prompts/index.md",
+            "packages/cli/prompts/split-section.md",
+            "packages/cli/prompts/split-task.md",
+            "packages/cli/src/commands/plan.ts",
+            "packages/cli/src/planner.ts",
+            "packages/cli/test/plan.test.ts",
+            "packages/cli/test/planner.test.ts"
+          ],
+          "parents": ["06d05191e232ae8b814be6f770f9fd099580739c"],
+          "sections": ["spec.planning.planner-service"],
+          "session": null,
+          "sha": "00a31527aa81a9a5936938a222f5470bbf450ff2",
+          "subject": "Add the split and index planner calls"
+        }
+      ],
       "dependsOn": ["t57"],
       "files": [
         "packages/cli/src/planner.ts",
@@ -14727,13 +14951,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t61",
-          "ts": "2026-11-25T15:36:47.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t61",
           "ts": "2026-11-25T15:36:47.000Z",
           "v": 1
@@ -14834,7 +15051,20 @@
     },
     {
       "branch": "cairn-mvp/63-spec-index-writer",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/spec-index.ts",
+            "packages/cli/test/spec-index.test.ts",
+            "packages/core/src/index.ts"
+          ],
+          "parents": ["0a101031bc1ba639563c355705239ef1741ab88b"],
+          "sections": ["spec.contract.spec-index"],
+          "session": null,
+          "sha": "3b4fbef448c618336013e42d7cd8fc61360df2b1",
+          "subject": "Add the spec index writer"
+        }
+      ],
       "dependsOn": ["t56", "t61"],
       "files": ["packages/cli/src/spec-index.ts", "packages/cli/test/spec-index.test.ts"],
       "humanGate": {
@@ -14891,13 +15121,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t63",
-          "ts": "2026-11-25T15:56:48.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t63",
           "ts": "2026-11-25T15:56:48.000Z",
           "v": 1
@@ -15422,7 +15645,16 @@
     },
     {
       "branch": "cairn-mvp/71-fuzzy-matching",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["apps/viewer/src/search.ts", "apps/viewer/test/search.test.ts"],
+          "parents": ["35040af22b99a96f1fda28e0840fdef789131bb9"],
+          "sections": ["spec.viewer.fuzzy-matching"],
+          "session": null,
+          "sha": "e01067f3819468ffd9a26f9977e4369a018ad434",
+          "subject": "Index and rank fuzzy matches for titles, IDs and branches"
+        }
+      ],
       "dependsOn": ["t52"],
       "files": ["apps/viewer/src/search.ts", "apps/viewer/test/search.test.ts"],
       "humanGate": {
@@ -15482,13 +15714,6 @@
           "taskId": "t71",
           "ts": "2026-11-23T20:34:42.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t71",
-          "ts": "2026-11-23T20:34:42.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -15503,7 +15728,38 @@
     },
     {
       "branch": "cairn-mvp/72-search-interaction",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/canvas.ts",
+            "apps/viewer/src/command.ts",
+            "apps/viewer/src/drawer.ts",
+            "apps/viewer/src/highlight.ts",
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/markdown.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/search.ts",
+            "apps/viewer/src/trace.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/canvasView.ts",
+            "apps/viewer/src/view/nodeView.ts",
+            "apps/viewer/src/view/searchView.ts",
+            "apps/viewer/src/view/stacksView.ts",
+            "apps/viewer/src/view/view.ts",
+            "apps/viewer/test/fixtures.ts",
+            "apps/viewer/test/lazy.test.ts",
+            "apps/viewer/test/markdown.test.ts",
+            "apps/viewer/test/search.scene.test.ts",
+            "apps/viewer/test/search.test.ts"
+          ],
+          "parents": ["e01067f3819468ffd9a26f9977e4369a018ad434"],
+          "sections": ["spec.viewer.search-interaction"],
+          "session": null,
+          "sha": "9d3a9503af177331f32f8010bfa6e526b9bac675",
+          "subject": "Add search navigation and temporary chain highlighting"
+        }
+      ],
       "dependsOn": ["t71"],
       "files": [
         "apps/viewer/src/model.ts",
@@ -15577,13 +15833,6 @@
           "taskId": "t72",
           "ts": "2026-11-23T20:34:42.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t72",
-          "ts": "2026-11-23T20:34:42.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -15598,7 +15847,28 @@
     },
     {
       "branch": "cairn-mvp/73-prose-search",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/layout.ts",
+            "apps/viewer/src/markdown.ts",
+            "apps/viewer/src/range.ts",
+            "apps/viewer/src/search.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/canvasView.ts",
+            "apps/viewer/src/view/nodeView.ts",
+            "apps/viewer/src/view/searchView.ts",
+            "apps/viewer/test/markdown.test.ts",
+            "apps/viewer/test/search.scene.test.ts",
+            "apps/viewer/test/search.test.ts"
+          ],
+          "parents": ["9d3a9503af177331f32f8010bfa6e526b9bac675"],
+          "sections": ["spec.viewer.prose-search"],
+          "session": null,
+          "sha": "04958681ef27332fb415f03e5f0e0efeafe764b8",
+          "subject": "Search markdown prose with snippets and inline match highlights"
+        }
+      ],
       "dependsOn": ["t72"],
       "files": [
         "apps/viewer/src/search.ts",
@@ -15662,13 +15932,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t73",
-          "ts": "2026-11-23T20:51:14.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t73",
           "ts": "2026-11-23T20:51:14.000Z",
           "v": 1
@@ -16436,7 +16699,20 @@
     },
     {
       "branch": "cairn-mvp/82-event-model",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/demo-trace.json",
+            "packages/contract/src/events.ts",
+            "packages/contract/test/events.test.ts"
+          ],
+          "parents": ["9117c9f06dfaca6666cc11b02d32f3f542f19d8d"],
+          "sections": ["spec.contract.events", "spec.viewer.demo-data"],
+          "session": null,
+          "sha": "2683b9371fadbad9de420da2735f87d771f220fb",
+          "subject": "Record the model and reasoning a task ran with on its running event (t82)"
+        }
+      ],
       "dependsOn": ["t8"],
       "files": [
         "packages/contract/src/events.ts",
@@ -16500,13 +16776,6 @@
           "taskId": "t82",
           "ts": "2026-11-24T12:21:39.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t82",
-          "ts": "2026-11-24T12:21:39.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16521,7 +16790,24 @@
     },
     {
       "branch": "cairn-mvp/83-trace-summary",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/demo-trace.json",
+            "apps/viewer/test/curves.test.ts",
+            "apps/viewer/test/demo.test.ts",
+            "apps/viewer/test/search.scene.test.ts",
+            "apps/viewer/test/trace.test.ts",
+            "packages/contract/src/trace.ts",
+            "packages/contract/test/trace.test.ts"
+          ],
+          "parents": ["2683b9371fadbad9de420da2735f87d771f220fb"],
+          "sections": ["spec.contract.trace"],
+          "session": null,
+          "sha": "c7d954d90c2af97cd31019bc87e7734efb82b7d6",
+          "subject": "Carry each spec section's summary in the Trace (t83)"
+        }
+      ],
       "dependsOn": ["t82"],
       "files": [
         "packages/contract/src/trace.ts",
@@ -16586,13 +16872,6 @@
           "taskId": "t83",
           "ts": "2026-11-24T12:23:30.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t83",
-          "ts": "2026-11-24T12:23:30.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16607,7 +16886,16 @@
     },
     {
       "branch": "cairn-mvp/84-reader-derive",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["apps/viewer/src/reader.ts", "apps/viewer/test/reader.test.ts"],
+          "parents": ["c7d954d90c2af97cd31019bc87e7734efb82b7d6"],
+          "sections": ["spec.viewer.reader", "spec.viewer.spec-cards", "spec.viewer.models"],
+          "session": null,
+          "sha": "d67161dbbe125ec28c2dc6b0f154ddec4f5bc913",
+          "subject": "Derive what the reader shows for a PRD section (t84)"
+        }
+      ],
       "dependsOn": ["t69", "t83", "t101"],
       "files": ["apps/viewer/src/reader.ts", "apps/viewer/test/reader.test.ts"],
       "humanGate": {
@@ -16667,13 +16955,6 @@
           "taskId": "t84",
           "ts": "2026-11-24T12:25:28.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t84",
-          "ts": "2026-11-24T12:25:28.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16688,7 +16969,28 @@
     },
     {
       "branch": "cairn-mvp/85-reader-screen",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/subscription/escape.ts",
+            "apps/viewer/src/subscription/subscription.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/prdPaneView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/view.ts",
+            "apps/viewer/test/reader.scene.test.ts"
+          ],
+          "parents": ["d67161dbbe125ec28c2dc6b0f154ddec4f5bc913"],
+          "sections": ["spec.viewer.reader"],
+          "session": null,
+          "sha": "01a85f4f3f3399bbb90f98631b87fb61dabfc851",
+          "subject": "Add the reader screen with the PRD pane and its current section (t85)"
+        }
+      ],
       "dependsOn": ["t84"],
       "files": [
         "apps/viewer/src/model.ts",
@@ -16757,13 +17059,6 @@
           "taskId": "t85",
           "ts": "2026-11-24T12:27:29.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t85",
-          "ts": "2026-11-24T12:27:29.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16778,7 +17073,28 @@
     },
     {
       "branch": "cairn-mvp/86-spec-cards",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/markdown.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/reader.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/specPaneView.ts",
+            "apps/viewer/test/markdown.test.ts",
+            "apps/viewer/test/reader.scene.test.ts",
+            "apps/viewer/test/spec-cards.scene.test.ts"
+          ],
+          "parents": ["01a85f4f3f3399bbb90f98631b87fb61dabfc851"],
+          "sections": ["spec.viewer.spec-cards"],
+          "session": null,
+          "sha": "e8d215b190d655c55ee4156e3d61bfb5194bc981",
+          "subject": "Show the current section's spec as cards with their tasks (t86)"
+        }
+      ],
       "dependsOn": ["t85"],
       "files": [
         "apps/viewer/src/view/specPaneView.ts",
@@ -16844,13 +17160,6 @@
           "taskId": "t86",
           "ts": "2026-11-24T12:29:28.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t86",
-          "ts": "2026-11-24T12:29:28.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16865,7 +17174,19 @@
     },
     {
       "branch": "cairn-mvp/87-card-density",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/test/markdown.test.ts",
+            "apps/viewer/test/spec-cards.scene.test.ts"
+          ],
+          "parents": ["607dbe5cfc66484b42a2ac8ff57eec473d643801"],
+          "sections": ["spec.viewer.spec-cards", "spec.viewer.markdown-rendering"],
+          "session": null,
+          "sha": "c645f4cb712b3799416aad0a2714430a04e713d9",
+          "subject": "Test the density control and a card's full section (t87)"
+        }
+      ],
       "dependsOn": ["t86"],
       "files": [
         "apps/viewer/src/markdown.ts",
@@ -16933,13 +17254,6 @@
           "taskId": "t87",
           "ts": "2026-11-24T12:31:49.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t87",
-          "ts": "2026-11-24T12:31:49.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -16954,7 +17268,25 @@
     },
     {
       "branch": "cairn-mvp/88-stack-chips",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/reader.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/stackChipsView.ts",
+            "apps/viewer/test/reader.scene.test.ts",
+            "apps/viewer/test/spec-cards.scene.test.ts",
+            "apps/viewer/test/stack-chips.scene.test.ts"
+          ],
+          "parents": ["5c2893cf502ad8dc6bf3506f4a65504d0f710b20"],
+          "sections": ["spec.viewer.stacks"],
+          "session": null,
+          "sha": "868a04208b448fa335b896bb624b5232e5abe6dd",
+          "subject": "Draw the stacks pane as chips over the base branch (t88)"
+        }
+      ],
       "dependsOn": ["t87"],
       "files": [
         "apps/viewer/src/view/stackChipsView.ts",
@@ -17019,13 +17351,6 @@
           "taskId": "t88",
           "ts": "2026-11-24T12:48:01.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t88",
-          "ts": "2026-11-24T12:48:01.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17040,7 +17365,16 @@
     },
     {
       "branch": "cairn-mvp/89-wires-of",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["apps/viewer/src/wires.ts", "apps/viewer/test/wires.test.ts"],
+          "parents": ["c5293ac0b938c6bd1761ba82d350c580d601e7ca"],
+          "sections": ["spec.viewer.curves"],
+          "session": null,
+          "sha": "68d545989738287d4d39f58f418c4109ac904e54",
+          "subject": "Compute the reader's curves from measured boxes (t89)"
+        }
+      ],
       "dependsOn": ["t88"],
       "files": ["apps/viewer/src/wires.ts", "apps/viewer/test/wires.test.ts"],
       "humanGate": {
@@ -17100,13 +17434,6 @@
           "taskId": "t89",
           "ts": "2026-11-24T13:40:59.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t89",
-          "ts": "2026-11-24T13:40:59.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17121,7 +17448,34 @@
     },
     {
       "branch": "cairn-mvp/90-wires-overlay",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/reader.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/prdPaneView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/specPaneView.ts",
+            "apps/viewer/src/view/stackChipsView.ts",
+            "apps/viewer/src/view/wiresView.ts",
+            "apps/viewer/src/wires.ts",
+            "apps/viewer/test/fixtures.ts",
+            "apps/viewer/test/reader.scene.test.ts",
+            "apps/viewer/test/spec-cards.scene.test.ts",
+            "apps/viewer/test/stack-chips.scene.test.ts",
+            "apps/viewer/test/wires.scene.test.ts"
+          ],
+          "parents": ["68d545989738287d4d39f58f418c4109ac904e54"],
+          "sections": ["spec.viewer.curves", "spec.viewer.model-and-messages"],
+          "session": null,
+          "sha": "38c57e534a0170fa0b5b57e23312ea10e34c4e8e",
+          "subject": "Measure the panes, draw the curves and light a chain on hover (t90)"
+        }
+      ],
       "dependsOn": ["t89"],
       "files": [
         "apps/viewer/src/wires.ts",
@@ -17191,13 +17545,6 @@
           "taskId": "t90",
           "ts": "2026-11-24T13:42:29.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t90",
-          "ts": "2026-11-24T13:42:29.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17212,7 +17559,35 @@
     },
     {
       "branch": "cairn-mvp/91-models-switch",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/modelView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/specPaneView.ts",
+            "apps/viewer/src/view/stackChipsView.ts",
+            "apps/viewer/test/models.scene.test.ts"
+          ],
+          "parents": ["38c57e534a0170fa0b5b57e23312ea10e34c4e8e"],
+          "sections": ["spec.viewer.models"],
+          "session": null,
+          "sha": "a4b2f6057fee56a1a0b8fba64add718d8651a67c",
+          "subject": "Show the model and reasoning each task ran with or is planned for (t91)"
+        },
+        {
+          "files": ["apps/viewer/src/view/readerView.ts", "apps/viewer/test/models.scene.test.ts"],
+          "parents": ["a4b2f6057fee56a1a0b8fba64add718d8651a67c"],
+          "sections": ["spec.viewer.models"],
+          "session": null,
+          "sha": "d6488fd16447b336740d1dc6e38094e002161668",
+          "subject": "Remeasure wires when the models switch toggles (t91 review)"
+        }
+      ],
       "dependsOn": ["t90"],
       "files": [
         "apps/viewer/src/view/modelView.ts",
@@ -17281,13 +17656,6 @@
           "taskId": "t91",
           "ts": "2026-11-24T13:44:29.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t91",
-          "ts": "2026-11-24T13:44:29.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17302,7 +17670,41 @@
     },
     {
       "branch": "cairn-mvp/92-pane-dividers",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/panes.ts",
+            "apps/viewer/src/subscription/resize.ts",
+            "apps/viewer/src/subscription/subscription.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/dividerView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/test/panes.scene.test.ts",
+            "apps/viewer/test/panes.test.ts"
+          ],
+          "parents": ["d6488fd16447b336740d1dc6e38094e002161668"],
+          "sections": ["spec.viewer.panes"],
+          "session": null,
+          "sha": "d263f8ecf3648fb8f6824b05ba1e5754cd331d02",
+          "subject": "Resize the panes by dragging their dividers (t92)"
+        },
+        {
+          "files": [
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/dividerView.ts",
+            "apps/viewer/test/panes.scene.test.ts"
+          ],
+          "parents": ["d263f8ecf3648fb8f6824b05ba1e5754cd331d02"],
+          "sections": ["spec.viewer.panes"],
+          "session": null,
+          "sha": "42a4c4202c9b06c0baa145b0a87909936635d96f",
+          "subject": "Start divider drags from the rendered pane width (t92 review)"
+        }
+      ],
       "dependsOn": ["t91"],
       "files": [
         "apps/viewer/src/panes.ts",
@@ -17373,13 +17775,6 @@
           "taskId": "t92",
           "ts": "2026-11-24T13:46:29.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t92",
-          "ts": "2026-11-24T13:46:29.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17394,7 +17789,43 @@
     },
     {
       "branch": "cairn-mvp/93-detail-trail",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/detail.ts",
+            "apps/viewer/src/drawer.ts",
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/detailView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/test/detail.scene.test.ts",
+            "apps/viewer/test/detail.test.ts",
+            "apps/viewer/test/fixtures.ts",
+            "apps/viewer/test/spec-cards.scene.test.ts",
+            "apps/viewer/test/stack-chips.scene.test.ts"
+          ],
+          "parents": ["42a4c4202c9b06c0baa145b0a87909936635d96f"],
+          "sections": ["spec.viewer.detail-panel"],
+          "session": null,
+          "sha": "b67546ac3867775850d0c0570aad4d0efab024e1",
+          "subject": "Open a task's detail in a panel with a trail (t93)"
+        },
+        {
+          "files": [
+            "apps/viewer/src/view/detailView.ts",
+            "apps/viewer/src/view/dividerView.ts",
+            "apps/viewer/test/detail.scene.test.ts",
+            "apps/viewer/test/panes.scene.test.ts"
+          ],
+          "parents": ["b67546ac3867775850d0c0570aad4d0efab024e1"],
+          "sections": ["spec.viewer.detail-panel"],
+          "session": null,
+          "sha": "bfa39464aeb2b470b8b6d2172fb618b35460e321",
+          "subject": "Keep the detail panel resize handle clear of its controls (t93 review)"
+        }
+      ],
       "dependsOn": ["t92"],
       "files": [
         "apps/viewer/src/detail.ts",
@@ -17464,13 +17895,6 @@
           "taskId": "t93",
           "ts": "2026-11-24T13:48:30.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t93",
-          "ts": "2026-11-24T13:48:30.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17485,7 +17909,22 @@
     },
     {
       "branch": "cairn-mvp/94-detail-code",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/detailView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/test/detail-code.scene.test.ts",
+            "apps/viewer/test/detail.scene.test.ts"
+          ],
+          "parents": ["bfa39464aeb2b470b8b6d2172fb618b35460e321"],
+          "sections": ["spec.viewer.detail-code"],
+          "session": null,
+          "sha": "f14bd286f0fbfa721e514ff2cde14bcb001fd461",
+          "subject": "Show a task's stacked diff in its detail (t94)"
+        }
+      ],
       "dependsOn": ["t93"],
       "files": [
         "apps/viewer/src/view/detailView.ts",
@@ -17549,13 +17988,6 @@
           "taskId": "t94",
           "ts": "2026-11-24T13:50:30.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t94",
-          "ts": "2026-11-24T13:50:30.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17570,7 +18002,30 @@
     },
     {
       "branch": "cairn-mvp/95-reader-search",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/message.ts",
+            "apps/viewer/src/reader.ts",
+            "apps/viewer/src/search.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/ui/marks.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/canvasView.ts",
+            "apps/viewer/src/view/nodeView.ts",
+            "apps/viewer/src/view/prdPaneView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/src/view/specPaneView.ts",
+            "apps/viewer/src/view/stackChipsView.ts",
+            "apps/viewer/test/search-reader.scene.test.ts"
+          ],
+          "parents": ["f14bd286f0fbfa721e514ff2cde14bcb001fd461"],
+          "sections": ["spec.viewer.search-interaction", "spec.viewer.prose-search"],
+          "session": null,
+          "sha": "c146dd16935e4bdbffa02ad5958f3d687955d6ff",
+          "subject": "Bring search results into view in the reader (t95)"
+        }
+      ],
       "dependsOn": ["t94"],
       "files": [
         "apps/viewer/src/search.ts",
@@ -17639,13 +18094,6 @@
           "taskId": "t95",
           "ts": "2026-11-24T13:52:30.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t95",
-          "ts": "2026-11-24T13:52:30.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -17660,7 +18108,47 @@
     },
     {
       "branch": "cairn-mvp/96-reading-presence",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/subscription/presence.ts",
+            "apps/viewer/src/view/prdPaneView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/test/failure.scene.test.ts",
+            "apps/viewer/test/presence.scene.test.ts",
+            "apps/viewer/test/presence.test.ts",
+            "apps/viewer/test/story.test.ts",
+            "packages/cli/src/presence.ts",
+            "packages/cli/test/fixtures/presence-left-on-close.ts",
+            "packages/cli/test/presence.model.test.ts",
+            "packages/cli/test/presence.test.ts",
+            "packages/contract/src/index.ts",
+            "packages/core/src/room-machine.ts",
+            "packages/core/test/room-machine.test.ts"
+          ],
+          "parents": ["c146dd16935e4bdbffa02ad5958f3d687955d6ff"],
+          "sections": ["spec.viewer.presence"],
+          "session": null,
+          "sha": "634607da41875f55a2f3de81b954ca4210548d1b",
+          "subject": "Show who is reading which PRD section (t96)"
+        },
+        {
+          "files": [
+            "apps/viewer/src/init.ts",
+            "apps/viewer/src/model.ts",
+            "apps/viewer/src/readers.ts",
+            "apps/viewer/src/update.ts",
+            "apps/viewer/src/view/prdPaneView.ts",
+            "apps/viewer/src/view/readerView.ts",
+            "apps/viewer/test/presence.scene.test.ts"
+          ],
+          "parents": ["634607da41875f55a2f3de81b954ca4210548d1b"],
+          "sections": ["spec.viewer.presence"],
+          "session": null,
+          "sha": "d9b1683c897e42138fb2e3fa9e5a985ad4dafa0e",
+          "subject": "Keep cursor-only presence out of the PRD body (t96 review)"
+        }
+      ],
       "dependsOn": ["t95"],
       "files": [
         "packages/contract/src/index.ts",
@@ -17727,13 +18215,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t96",
-          "ts": "2026-11-24T13:54:29.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t96",
           "ts": "2026-11-24T13:54:29.000Z",
           "v": 1
@@ -17970,7 +18451,23 @@
     },
     {
       "branch": "cairn-mvp/99-design-tokens",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/index.html",
+            "apps/viewer/src/entry.ts",
+            "apps/viewer/src/ui/base.css",
+            "apps/viewer/src/ui/tokens.css",
+            "apps/viewer/src/view/view.ts",
+            "apps/viewer/test/design.test.ts"
+          ],
+          "parents": ["9ae7d57eb7c44d0a4155e535c7dafb86e2b55782"],
+          "sections": ["spec.viewer.design-system"],
+          "session": null,
+          "sha": "c298697328f6c920e97d6ecd7c68c3e0085927ed",
+          "subject": "Add the design tokens and the base stylesheet (t99)"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "apps/viewer/src/ui/tokens.css",
@@ -18037,13 +18534,6 @@
           "taskId": "t99",
           "ts": "2026-11-24T02:04:40.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t99",
-          "ts": "2026-11-24T02:04:40.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18058,7 +18548,25 @@
     },
     {
       "branch": "cairn-mvp/100-ui-pieces",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/package.json",
+            "apps/viewer/src/entry.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/ui/controls.ts",
+            "apps/viewer/src/ui/marks.ts",
+            "apps/viewer/test/design.test.ts",
+            "apps/viewer/test/ui.scene.test.ts",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["c298697328f6c920e97d6ecd7c68c3e0085927ed"],
+          "sections": ["spec.viewer.design-system"],
+          "session": null,
+          "sha": "6e44044d7b9213c24a5a162c665ebd0d2db31f4b",
+          "subject": "Build the shared marks and controls on the tokens (t100)"
+        }
+      ],
       "dependsOn": ["t99"],
       "files": [
         "apps/viewer/src/ui/components.css",
@@ -18125,13 +18633,6 @@
           "taskId": "t100",
           "ts": "2026-11-24T02:17:23.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t100",
-          "ts": "2026-11-24T02:17:23.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18146,7 +18647,28 @@
     },
     {
       "branch": "cairn-mvp/101-restyle-code-view",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "apps/viewer/src/code.ts",
+            "apps/viewer/src/diagram.ts",
+            "apps/viewer/src/ui/components.css",
+            "apps/viewer/src/view/codeView.ts",
+            "apps/viewer/src/view/diffView.ts",
+            "apps/viewer/src/view/nodeView.ts",
+            "apps/viewer/src/view/searchView.ts",
+            "apps/viewer/src/view/treeView.ts",
+            "apps/viewer/src/view/view.ts",
+            "apps/viewer/test/design.test.ts",
+            "apps/viewer/test/viewer.scene.test.ts"
+          ],
+          "parents": ["6e44044d7b9213c24a5a162c665ebd0d2db31f4b"],
+          "sections": ["spec.viewer.design-system"],
+          "session": null,
+          "sha": "01aa35d66c92b5e456b4d6ea13fc1a147e103e83",
+          "subject": "Move the code view, search and code blocks to the design system (t101)"
+        }
+      ],
       "dependsOn": ["t100"],
       "files": [
         "apps/viewer/src/code.ts",
@@ -18216,13 +18738,6 @@
           "taskId": "t101",
           "ts": "2026-11-24T02:17:23.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t101",
-          "ts": "2026-11-24T02:17:23.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18237,7 +18752,24 @@
     },
     {
       "branch": "cairn-mvp/102-xstate-test",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".agent_sources/xstate/index.md",
+            "AGENTS.md",
+            "apps/viewer/package.json",
+            "packages/cli/package.json",
+            "packages/core/package.json",
+            "pnpm-lock.yaml",
+            "pnpm-workspace.yaml"
+          ],
+          "parents": ["8bdd64263346e838f75ad84bae3f57e31be1fe6a"],
+          "sections": ["spec.testing.model-based"],
+          "session": null,
+          "sha": "c8245aa4647f53cc06c1d327498384340d419c42",
+          "subject": "Add @xstate/test and move xstate to 6.0.0-beta.5"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "pnpm-workspace.yaml",
@@ -18305,13 +18837,6 @@
           "taskId": "t102",
           "ts": "2026-11-24T02:17:52.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t102",
-          "ts": "2026-11-24T02:17:52.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18326,7 +18851,19 @@
     },
     {
       "branch": "cairn-mvp/103-presence-model",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/test/fixtures/presence-left-on-close.ts",
+            "packages/cli/test/presence.model.test.ts"
+          ],
+          "parents": ["c8245aa4647f53cc06c1d327498384340d419c42"],
+          "sections": ["spec.testing.presence-model"],
+          "session": null,
+          "sha": "8483b01e429514f9296288b81c9c4441f505bfe5",
+          "subject": "Test the presence server against the room machine"
+        }
+      ],
       "dependsOn": ["t102"],
       "files": ["packages/cli/test/presence.model.test.ts"],
       "humanGate": {
@@ -18389,13 +18926,6 @@
           "taskId": "t103",
           "ts": "2026-11-24T02:25:06.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t103",
-          "ts": "2026-11-24T02:25:06.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18450,7 +18980,22 @@
     },
     {
       "branch": "cairn-mvp/105-derive-model",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".cairn/manifest.json",
+            ".cairn/spec.md",
+            "apps/viewer/src/demo-trace.json",
+            "packages/core/test/derive.model.test.ts",
+            "packages/core/test/fixtures/derive-gate.ts"
+          ],
+          "parents": ["c16c78df6b060dc358d4cf6822460179ce974262"],
+          "sections": ["spec.testing.derivation-model"],
+          "session": null,
+          "sha": "23cc809ba0f16a699ad1aa2a0a9b154a8e53e4b5",
+          "subject": "Test derivation against a model of its inputs"
+        }
+      ],
       "dependsOn": ["t32", "t102"],
       "files": ["packages/core/test/derive.model.test.ts"],
       "humanGate": {
@@ -18514,13 +19059,6 @@
           "taskId": "t105",
           "ts": "2026-11-24T13:00:20.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t105",
-          "ts": "2026-11-24T13:00:20.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18535,7 +19073,23 @@
     },
     {
       "branch": "cairn-mvp/106-planner-providers",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".agent_sources/effect/index.md",
+            "packages/cli/package.json",
+            "packages/cli/src/models.ts",
+            "packages/cli/test/planner-live.test.ts",
+            "packages/cli/tsconfig.json",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["d18ac4de2cf87902cbd1575991f58ac0ff319d7c"],
+          "sections": ["spec.models", "spec.libraries"],
+          "session": null,
+          "sha": "2fb165cb2fa354e7de8ea08706025300be4cbc2b",
+          "subject": "Add the API providers for the planner"
+        }
+      ],
       "dependsOn": ["t29"],
       "files": [
         "packages/cli/src/models.ts",
@@ -18599,13 +19153,6 @@
           "taskId": "t106",
           "ts": "2026-11-24T18:42:41.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t106",
-          "ts": "2026-11-24T18:42:41.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18620,7 +19167,21 @@
     },
     {
       "branch": "cairn-mvp/107-written-from",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".cairn/spec.json",
+            "packages/contract/src/spec-index.ts",
+            "packages/contract/test/spec-index.test.ts",
+            "scripts/tasks/report.test.ts"
+          ],
+          "parents": ["96838d94dcdfe7eb2afd6e2f870fe7cdc763cf70"],
+          "sections": ["spec.contract.spec-index"],
+          "session": null,
+          "sha": "c53b215266660bc4cd963ed647168fb27f334401",
+          "subject": "Record what each spec section was written from"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/contract/src/spec-index.ts",
@@ -18684,13 +19245,6 @@
           "taskId": "t107",
           "ts": "2026-11-24T18:10:34.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t107",
-          "ts": "2026-11-24T18:10:34.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18705,7 +19259,22 @@
     },
     {
       "branch": "cairn-mvp/108-diagram-draws",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/package.json",
+            "packages/core/src/diagrams.ts",
+            "packages/core/src/index.ts",
+            "packages/core/test/diagrams.test.ts",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["c53b215266660bc4cd963ed647168fb27f334401"],
+          "sections": ["spec.lint"],
+          "session": null,
+          "sha": "893a497973874ade541ce0d7d09d0b39a8ce17d0",
+          "subject": "Check that a Mermaid block draws"
+        }
+      ],
       "dependsOn": [],
       "files": [
         "packages/core/src/diagrams.ts",
@@ -18769,13 +19338,6 @@
           "taskId": "t108",
           "ts": "2026-11-24T18:11:02.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t108",
-          "ts": "2026-11-24T18:11:02.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18790,7 +19352,35 @@
     },
     {
       "branch": "cairn-mvp/109-stack-diagram",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            ".cairn/spec.md",
+            "apps/viewer/package.json",
+            "apps/viewer/src/demo-trace.json",
+            "apps/viewer/src/stacks.ts",
+            "apps/viewer/src/view/detailView.ts",
+            "apps/viewer/src/view/stackChipsView.ts",
+            "apps/viewer/src/view/stacksView.ts",
+            "apps/viewer/test/stack-chips.scene.test.ts",
+            "apps/viewer/test/stack-layout.test.ts",
+            "apps/viewer/test/stacks.scene.test.ts",
+            "apps/viewer/test/stacks.test.ts",
+            "apps/viewer/test/viewer.scene.test.ts",
+            "packages/core/package.json",
+            "packages/core/src/index.ts",
+            "packages/core/src/stack-diagram.ts",
+            "packages/core/src/stacks.ts",
+            "packages/core/test/stack-diagram.test.ts",
+            "pnpm-lock.yaml"
+          ],
+          "parents": ["d3c6a0e2e28e845cc4e5ec1e0891881e1cb33225"],
+          "sections": ["spec.planning.stack-diagram"],
+          "session": null,
+          "sha": "7ffb96dc4ae72e28ff159ccac665fb20f831bb44",
+          "subject": "Draw the stack diagram from the manifest"
+        }
+      ],
       "dependsOn": ["t88", "t108"],
       "files": [
         "packages/core/src/stack-diagram.ts",
@@ -18856,13 +19446,6 @@
           "taskId": "t109",
           "ts": "2026-11-24T21:35:59.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t109",
-          "ts": "2026-11-24T21:35:59.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18877,7 +19460,28 @@
     },
     {
       "branch": "cairn-mvp/110-diagram-checks",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/commands/plan.ts",
+            "packages/cli/src/planner.ts",
+            "packages/cli/test/lint.test.ts",
+            "packages/cli/test/plan-diagrams.test.ts",
+            "packages/cli/test/plan.test.ts",
+            "packages/core/src/diagrams.ts",
+            "packages/core/src/index.ts",
+            "packages/core/src/lint.ts",
+            "packages/core/test/lint-diagrams.test.ts",
+            "packages/core/test/lint-sections.test.ts",
+            "packages/core/test/lint-stack.test.ts"
+          ],
+          "parents": ["00a31527aa81a9a5936938a222f5470bbf450ff2"],
+          "sections": ["spec.lint", "spec.planning.planner-service", "spec.planning.stack-diagram"],
+          "session": null,
+          "sha": "eec56729f829ccef248cdc427abe80a17fd1db18",
+          "subject": "Keep diagrams true in cairn lint and cairn plan"
+        }
+      ],
       "dependsOn": ["t30", "t109"],
       "files": [
         "packages/core/src/lint.ts",
@@ -18943,13 +19547,6 @@
           "taskId": "t110",
           "ts": "2026-11-25T15:42:43.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t110",
-          "ts": "2026-11-25T15:42:43.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -18964,7 +19561,16 @@
     },
     {
       "branch": "cairn-mvp/111-stack-existing",
-      "commits": [],
+      "commits": [
+        {
+          "files": ["packages/core/src/stack.ts", "packages/core/test/stack.test.ts"],
+          "parents": ["a3ca0d031f6a4cb4605e6bb94ec95e823fad9009"],
+          "sections": ["spec.planning.stack-order"],
+          "session": null,
+          "sha": "b706e7927c0a6f2284d71939655a6670f8fc19ee",
+          "subject": "Order new drafts after the tasks a manifest already has"
+        }
+      ],
       "dependsOn": ["t20"],
       "files": ["packages/core/src/stack.ts", "packages/core/test/stack.test.ts"],
       "humanGate": {
@@ -19024,13 +19630,6 @@
           "taskId": "t111",
           "ts": "2026-11-24T19:38:11.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t111",
-          "ts": "2026-11-24T19:38:11.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -19045,7 +19644,21 @@
     },
     {
       "branch": "cairn-mvp/112-replan",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/core/src/index.ts",
+            "packages/core/src/lint.ts",
+            "packages/core/src/replan.ts",
+            "packages/core/test/replan.test.ts"
+          ],
+          "parents": ["b706e7927c0a6f2284d71939655a6670f8fc19ee"],
+          "sections": ["spec.planning.again", "spec.lint"],
+          "session": null,
+          "sha": "21fe78f21e6aeeb2de908233c6b7818bda90ce3a",
+          "subject": "Find what planning again has to add"
+        }
+      ],
       "dependsOn": ["t26", "t107"],
       "files": [
         "packages/core/src/replan.ts",
@@ -19109,13 +19722,6 @@
           "taskId": "t112",
           "ts": "2026-11-24T19:39:25.000Z",
           "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
-          "taskId": "t112",
-          "ts": "2026-11-24T19:39:25.000Z",
-          "v": 1
         }
       ],
       "gate": {
@@ -19130,7 +19736,37 @@
     },
     {
       "branch": "cairn-mvp/113-plan-again",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/prompts/sections.md",
+            "packages/cli/prompts/tasks.md",
+            "packages/cli/src/commands/plan.ts",
+            "packages/cli/src/planner.ts",
+            "packages/cli/src/spec-index.ts",
+            "packages/cli/src/spec-merge.ts",
+            "packages/cli/test/cli-model.test.ts",
+            "packages/cli/test/plan-again.test.ts",
+            "packages/cli/test/plan-diagrams.test.ts",
+            "packages/cli/test/plan.test.ts",
+            "packages/cli/test/planner-live.test.ts",
+            "packages/cli/test/planner.test.ts",
+            "packages/cli/test/spec-index.test.ts",
+            "packages/contract/src/task-draft.ts",
+            "packages/core/src/replan.ts",
+            "packages/core/test/replan.test.ts"
+          ],
+          "parents": ["ad143492d338ebcb6f5e74201e790d07bccdd2cc"],
+          "sections": [
+            "spec.planning.again",
+            "spec.planning.cairn-plan",
+            "spec.contract.spec-index"
+          ],
+          "session": null,
+          "sha": "14fa8aef9dd9708533806d02269eea08c9e22e00",
+          "subject": "Plan again after the PRD changes"
+        }
+      ],
       "dependsOn": ["t30", "t63", "t110", "t111", "t112"],
       "files": [
         "packages/cli/src/commands/plan.ts",
@@ -19196,13 +19832,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t113",
-          "ts": "2026-11-25T16:31:21.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t113",
           "ts": "2026-11-25T16:31:21.000Z",
           "v": 1
@@ -19311,7 +19940,21 @@
     },
     {
       "branch": "cairn-mvp/115-gateway-token",
-      "commits": [],
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/models.ts",
+            "packages/cli/test/planner-live.test.ts",
+            "packages/contract/src/config.ts",
+            "packages/contract/test/config.test.ts"
+          ],
+          "parents": ["7ffb96dc4ae72e28ff159ccac665fb20f831bb44"],
+          "sections": ["spec.models", "spec.contract.config"],
+          "session": null,
+          "sha": "196504f73b2fbc7e31730c2ff90c3a255ae712d6",
+          "subject": "Send the AI Gateway token with planner requests"
+        }
+      ],
       "dependsOn": ["t106"],
       "files": [
         "packages/contract/src/config.ts",
@@ -19373,13 +20016,6 @@
         {
           "actor": "orchestrator",
           "status": "done",
-          "taskId": "t115",
-          "ts": "2026-11-24T21:43:38.000Z",
-          "v": 1
-        },
-        {
-          "actor": "orchestrator",
-          "status": "landed",
           "taskId": "t115",
           "ts": "2026-11-24T21:43:38.000Z",
           "v": 1
