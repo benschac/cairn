@@ -25,7 +25,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/sql-sqlite-node | 4.1.6 | 2 | 11 | `packages/cli/node_modules/@effect/sql-sqlite-node/dist` |
 | @effect/ui | 0.0.0 | 48 | 858 | `apps/viewer/node_modules/@effect/ui/dist` |
 | @effect/ui-kit | 0.0.0 | 48 | 441 | `apps/viewer/node_modules/@effect/ui-kit/dist` |
-| @effect/vitest | 4.1.6 | 1 | 21 | `apps/hosted/node_modules/@effect/vitest/dist` |
+| @effect/vitest | 4.1.6 | 1 | 21 | `apps/docs/node_modules/@effect/vitest/dist` |
 
 ## effect@4.1.6
 
@@ -742,7 +742,7 @@ Declarations: `apps/viewer/node_modules/@effect/ui-kit/dist/<module>.d.ts`. Guid
 
 ## @effect/vitest@4.1.6
 
-Declarations: `apps/hosted/node_modules/@effect/vitest/dist/<module>.d.ts`. Guides: `apps/hosted/node_modules/@effect/vitest/AGENTS.md`, `apps/hosted/node_modules/@effect/vitest/ai-docs`, `apps/hosted/node_modules/@effect/vitest/README.md`.
+Declarations: `apps/docs/node_modules/@effect/vitest/dist/<module>.d.ts`. Guides: `apps/docs/node_modules/@effect/vitest/AGENTS.md`, `apps/docs/node_modules/@effect/vitest/ai-docs`, `apps/docs/node_modules/@effect/vitest/README.md`.
 
 | Module | Exports | Lines | Summary |
 | --- | ---: | ---: | --- |
