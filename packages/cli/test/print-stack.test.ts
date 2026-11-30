@@ -54,6 +54,18 @@ it("keeps a task's children together when the stack was ordered breadth first", 
   ]);
 });
 
+it("prints both entries when a draft plan repeats a task id", () => {
+  const parent = task(1, null, false);
+  const child = task(2, "t1", false);
+  const lines = stackLines([parent, child, { ...child, parent: null, title: "Repeated id" }]);
+  expect(lines).toEqual([
+    "Stack 1",
+    "  t1  pending  Title of t1  sonnet/high",
+    "    t2  pending  Title of t2  sonnet/high",
+    "    t2  pending  Repeated id  sonnet/high",
+  ]);
+});
+
 it.prop("prints every task once, in stacks numbered from 1", [Manifest], ([manifest]) => {
   const lines = stackLines(manifest.tasks);
   const headers = Array.filter(lines, isHeader);
