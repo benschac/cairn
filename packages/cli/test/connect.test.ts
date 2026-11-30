@@ -193,3 +193,23 @@ it.live("connect signs in again with the device code when the stored session is 
     expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("fresh");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.live("a lock file left by a process that died does not block saving a credential", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(home, ".config", "cairn");
+    const lock = path.join(directory, "credentials.json.lock");
+    yield* fs.makeDirectory(directory, { recursive: true });
+    yield* fs.writeFileString(lock, "");
+    yield* fs.utimes(lock, 0, 0);
+    const saved = yield* Effect.gen(function* () {
+      yield* saveCredential(origin, Redacted.make("person"));
+      return yield* credentialsFor(origin);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
+    expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("person");
+    const held = yield* fs.exists(lock);
+    expect(held).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

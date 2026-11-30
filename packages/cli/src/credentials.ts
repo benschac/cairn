@@ -1,6 +1,7 @@
 import { homedir, platform } from "node:os";
 import {
   Array,
+  Clock,
   Config,
   Effect,
   FileSystem,
@@ -58,6 +59,7 @@ export const credentialsFor = Effect.fn("credentials.forOrigin")(function* (orig
   const entries = yield* read(file);
   return Option.getOrElse(Record.get(entries, origin), () => empty);
 });
+const staleLockMillis = 2000;
 /** Serialize read-modify-replace across CLI processes and publish only a complete 0600 file. */
 export const saveCredential = Effect.fn("credentials.save")(function* (
   origin: string,
@@ -71,7 +73,17 @@ export const saveCredential = Effect.fn("credentials.save")(function* (
   const directory = path.dirname(file);
   yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
   const lock = file + ".lock";
+  // A holder keeps the lock for one small read and rename, so an older lock was left by a process that died.
+  const breakStale = Effect.gen(function* () {
+    const info = yield* fs.stat(lock);
+    const now = yield* Clock.currentTimeMillis;
+    if (Option.exists(info.mtime, (at) => now - at.getTime() > staleLockMillis))
+      yield* fs.remove(lock);
+  }).pipe(Effect.ignore);
   const acquire = fs.writeFileString(lock, "", { flag: "wx", mode: 0o600 }).pipe(
+    Effect.tapError((e) =>
+      Predicate.isTagged(e.reason, "AlreadyExists") ? breakStale : Effect.void,
+    ),
     Effect.retry({
       while: (e) => Predicate.isTagged(e.reason, "AlreadyExists"),
       times: 50,
