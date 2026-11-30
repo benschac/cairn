@@ -27,6 +27,8 @@ export const gitCommonDir = Effect.fn("gitCommonDir")(function* (directory: stri
       const handle = yield* spawner.spawn(
         ChildProcess.make("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
           cwd: directory,
+          env: { LC_ALL: "C" },
+          extendEnv: true,
           forceKillAfter: "250 millis",
         }),
       );

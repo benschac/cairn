@@ -219,6 +219,10 @@ it.effect(
               "#!/bin/sh",
               'if [ "$1" = "--version" ]; then echo "git version fixture"; exit 0; fi',
               "echo \"fatal: detected dubious ownership in repository at '/srv/repo'\" >&2",
+              'echo "" >&2',
+              'echo "To add an exception for this directory, call:" >&2',
+              'echo "" >&2',
+              'echo "\tgit config --global --add safe.directory /srv/repo" >&2',
               "exit 128",
             ],
             "\n",
@@ -228,9 +232,34 @@ it.effect(
         const dubious = yield* run({ PATH: `${bin}:${stub}:/usr/bin:/bin` });
         expect(dubious.code).toBe(1);
         expect(dubious.out).toMatch(
-          /^fail +git +git rev-parse failed: fatal: detected dubious ownership in repository at '\/srv\/repo'\. Run git rev-parse --git-common-dir and fix the reported error\.\n/,
+          /^fail +git +git rev-parse failed: fatal: detected dubious ownership in repository at '\/srv\/repo' To add an exception for this directory, call: git config --global --add safe\.directory \/srv\/repo\. Run git rev-parse --git-common-dir and fix the reported error\.\n/,
         );
         expect(dubious.out).not.toContain("git init");
+        expect(String.split("\n")(dubious.out)).toHaveLength(3);
+        expect(dubious.out).toContain("safe.directory /srv/repo");
+
+        const localBin = yield* fs.makeTempDirectoryScoped();
+        const localized = path.join(localBin, "git");
+        const seen = path.join(path.dirname(localized), "lc_all");
+        yield* fs.writeFileString(
+          localized,
+          Array.join(
+            [
+              "#!/bin/sh",
+              'if [ "$1" = "--version" ]; then echo "git version fixture"; exit 0; fi',
+              `echo "$LC_ALL" > '${seen}'`,
+              'if [ "$LC_ALL" = "C" ]; then echo "fatal: not a git repository (or any of the parent directories): .git" >&2',
+              'else echo "fatal: kein Git-Repository (oder eines der Elternverzeichnisse): .git" >&2; fi',
+              "exit 128",
+            ],
+            "\n",
+          ),
+        );
+        yield* fs.chmod(localized, 0o755);
+        const german = yield* run({ PATH: `${path.dirname(localized)}:${stub}:/usr/bin:/bin` });
+        const recorded = yield* fs.readFileString(seen);
+        expect(String.trim(recorded)).toBe("C");
+        expect(german.out).toMatch(/^fail +git +Not in a git repository\./);
 
         const outside = yield* fs.makeTempDirectoryScoped();
         vi.stubEnv("PATH", `${stub}:/usr/bin:/bin`);
