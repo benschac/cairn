@@ -1,5 +1,6 @@
+import { NodeServices } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
-import { Array, Effect } from "effect";
+import { Array, Effect, FileSystem, Path } from "effect";
 import { brokenPageLinks, matcherOf, searchPagesOf } from "../src/content.ts";
 import { renderPage } from "../src/page.ts";
 
@@ -82,3 +83,17 @@ it.effect("keeps the skip link on the landing route", () =>
     assert.include(canonical, 'href="/docs/getting-started/#content"');
   }),
 );
+
+it.layer(NodeServices.layer)("the trace database guide", (t) => {
+  t.effect("shows prd session put with its required --task flag", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = yield* path.fromFileUrl(
+        new URL("../pages/17-trace-database.md", import.meta.url),
+      );
+      const markdown = yield* fs.readFileString(file);
+      assert.include(markdown, "prd session put --task <id>");
+    }),
+  );
+});
