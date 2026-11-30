@@ -16,6 +16,7 @@ import {
 import { HttpServer } from "effect/http";
 import { MainCheckout } from "../main-checkout.ts";
 import { serverFor } from "../serve.ts";
+import { DEFAULT_BASE } from "../commands/link.ts";
 
 class StartFailed extends Schema.TaggedError<StartFailed>()("ViewerStartFailed", {
   occupied: Schema.Boolean,
@@ -44,6 +45,8 @@ export class LocalViewer extends Context.Service<
   {
     readonly start: Effect.Effect<{ url: string; alreadyRunning: boolean }, StartFailed>;
     readonly stop: Effect.Effect<{ stopped: boolean }>;
+    /** The running viewer's URL, without waiting for a start or stop under way. */
+    readonly url: Effect.Effect<Option.Option<string>>;
   }
 >()("@prddd/cli/LocalViewer") {
   static readonly layer = Layer.effect(
@@ -109,10 +112,25 @@ export class LocalViewer extends Context.Service<
           ),
         ),
       );
-      return LocalViewer.of({ start, stop });
+      const url = Effect.map(
+        SynchronizedRef.get(running),
+        Option.map(({ url: at }) => at),
+      );
+      return LocalViewer.of({ start, stop, url });
     }),
   );
 }
+/**
+ * The base of a link into the viewer: the viewer this process started, when one runs, so a link
+ * opens where it is served; otherwise `prd serve`'s default.
+ */
+export const viewerBase = Effect.serviceOption(LocalViewer).pipe(
+  Effect.flatMap(
+    Option.match({ onNone: () => Effect.succeedNone, onSome: (viewer) => viewer.url }),
+  ),
+  Effect.map(Option.getOrElse(() => DEFAULT_BASE)),
+);
+
 export const serveStartOperation = Struct.assign(operations["serve-start"], {
   run: () => Effect.flatMap(LocalViewer, (viewer) => viewer.start),
 });
