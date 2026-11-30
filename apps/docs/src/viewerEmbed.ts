@@ -45,10 +45,14 @@ export const viewerEmbeds = Effect.fn("viewerEmbeds")(function* (page: Page, ori
   const paths = HashMap.fromIterable(entries);
   return (h: Html.H<never>) => (source: string) => {
     const path = HashMap.getUnsafe(paths, source);
-    return h.iframe
-      .attr("src", `${base}${path}`)
-      .attr("height", "640")
-      .attr("loading", "lazy")
-      .attr("title", `Demo viewer at ${path}`);
+    const href = `${base}${path}`;
+    return h.div.children(
+      h.p.children(h.a.attr("href", href).children("Open this example in the full viewer")),
+      h.iframe
+        .attr("src", href)
+        .attr("height", "640")
+        .attr("loading", "lazy")
+        .attr("title", `Demo viewer at ${path}`),
+    );
   };
 });
