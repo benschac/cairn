@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { ConnectionJson, safeRemote, type Connection } from "@prddd/contract";
-import { AgentScope, NotFound } from "@prddd/contract/hosted";
+import { AgentScope, NotFound, type RevisionBody } from "@prddd/contract/hosted";
 import {
   Array,
   Console,
@@ -39,6 +40,31 @@ const personAt = Effect.fn("connect.person")(function* (origin: string) {
   return token;
 });
 
+/** A local document that exists must be the hosted revision's bytes, or a later sync would save it over the hosted one. */
+const sameAsHosted = Effect.fn("connect.sameAsHosted")(function* (
+  file: string,
+  revision: RevisionBody,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const label = revision.kind === "prd" ? "PRD" : "spec";
+  yield* fs.readFile(file).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+    Effect.filterOrFail(
+      (local) =>
+        !Option.exists(
+          local,
+          (bytes) => createHash("sha256").update(bytes).digest("hex") !== revision.hash,
+        ),
+      () =>
+        new ConnectError({
+          message: `.cairn/${path.basename(file)} differs from the hosted ${label}. Move it out of .cairn/ or replace it with the hosted text, then run prd connect again.`,
+        }),
+    ),
+  );
+});
+
 /** Publish a local mapping only after the hosted revision and workspace have been verified. */
 export const connect = Effect.fn("connect")(function* (address: string) {
   const { origin, workspaceId, documentId } = yield* documentAddress(address);
@@ -57,13 +83,18 @@ export const connect = Effect.fn("connect")(function* (address: string) {
   if (doc.workspaceId !== workspaceId)
     return yield* new NotFound({ message: "This PRD is not available to you." });
   const remoteUrl = yield* remoteAt(root);
-  yield* api.connections.record({ params, payload: { remoteUrl } });
-  if (Option.isSome(existing)) return existing.value;
+  const record = api.connections.record({ params, payload: { remoteUrl } });
+  if (Option.isSome(existing)) return yield* Effect.as(record, existing.value);
   const prd = yield* api.revisions.read({ params: { ...params, rev: doc.current.prd } });
   const spec =
     doc.current.spec === null
       ? null
       : yield* api.revisions.read({ params: { ...params, rev: doc.current.spec } });
+  const fs = yield* FileSystem.FileSystem,
+    path = yield* Path.Path;
+  yield* sameAsHosted(path.join(directory, "prd.md"), prd);
+  if (spec !== null) yield* sameAsHosted(path.join(directory, "spec.md"), spec);
+  yield* record;
   const manifest: Connection = {
     version: 1,
     origin,
@@ -73,8 +104,6 @@ export const connect = Effect.fn("connect")(function* (address: string) {
     spec: spec === null ? null : { revision: spec.id, hash: spec.hash },
     approvalsSeen: [],
   };
-  const fs = yield* FileSystem.FileSystem,
-    path = yield* Path.Path;
   yield* fs.makeDirectory(directory, { recursive: true });
   const seed = (name: string, markdown: string) =>
     createFile(path.join(directory, name), markdown).pipe(
