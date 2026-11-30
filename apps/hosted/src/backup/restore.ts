@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { DocumentId } from "@prddd/contract/hosted";
 import { Array, Effect, Predicate, Schema, Stream } from "effect";
 import type { HostedEnv } from "../env.ts";
-import { Entry, InvalidArchive, readArchive } from "./archive.ts";
+import { Entry, InvalidArchive, readArchive } from "@prddd/contract/hosted/archive";
 import {
   accountSecrets,
   deploymentTables,

@@ -6,7 +6,7 @@ import pkg from "../package.json" with { type: "json" };
 import { presentSecret } from "./config.ts";
 import { HostedEnv } from "./env.ts";
 import { restore } from "./backup/restore.ts";
-import { archive, Entry, InvalidArchive, Row } from "./backup/archive.ts";
+import { archive, Entry, InvalidArchive, Row } from "@prddd/contract/hosted/archive";
 import {
   accountSecrets,
   deploymentTables,

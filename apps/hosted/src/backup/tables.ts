@@ -50,7 +50,10 @@ export const accountSecrets = [
 ] as const;
 
 /** Both column names and their ordering come from the destination schema. */
-export const validateRow = (columns: ReadonlyArray<string>, row: import("./archive.ts").Row) =>
+export const validateRow = (
+  columns: ReadonlyArray<string>,
+  row: import("@prddd/contract/hosted/archive").Row,
+) =>
   Array.isReadonlyArrayNonEmpty(columns) &&
   columns.length === Record.keys(row).length &&
   Array.every(columns, (column) => Record.has(row, column));
