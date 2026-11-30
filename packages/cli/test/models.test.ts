@@ -1,4 +1,4 @@
-import { Config as CairnConfig } from "@prddd/contract";
+import { Config as PrdddConfig } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, ConfigProvider, Effect, Layer, Option, Predicate, Ref, Schema } from "effect";
 import { Decision, DecisionModel } from "effect/ai";
@@ -30,7 +30,7 @@ const wire = Wire.client((request) =>
 const environment = (env: Record<string, string>) =>
   ConfigProvider.layer(ConfigProvider.fromEnvRecord(env));
 
-const configOf = Schema.decodeSync(CairnConfig);
+const configOf = Schema.decodeSync(PrdddConfig);
 
 const definition = Decision.make({
   decisions: { urgent: Decision.probability({ instructions: "The message is time-sensitive" }) },
@@ -41,13 +41,13 @@ const SentBody = Schema.fromJsonString(Schema.Struct({ model: Schema.String }));
 
 const decide = DecisionModel.decide(definition, { input: { text: "now" } });
 
-const GATEWAY_VARIABLE = "CAIRN_AI_GATEWAY_TOKEN";
+const GATEWAY_VARIABLE = "PRDDD_AI_GATEWAY_TOKEN";
 const GATEWAY_URL = "https://gateway.test/typesafe";
 const GATEWAY_HEADER = "cf-aig-authorization";
 
 /** A decision made through `config`'s layer under `env`, and the one request it sent. */
 const decided = (
-  config: CairnConfig,
+  config: PrdddConfig,
   env: Record<string, string> = { [TYPESAFE_API_KEY]: FAKE_KEY },
 ) =>
   Effect.gen(function* () {

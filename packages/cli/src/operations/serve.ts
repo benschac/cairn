@@ -28,7 +28,7 @@ class StartFailed extends Schema.TaggedError<StartFailed>()("ViewerStartFailed",
     return {
       code: this.occupied ? "port-in-use" : "serve-failed",
       hint: this.occupied
-        ? "Choose another CAIRN_PRESENCE_PORT or stop its current listener."
+        ? "Choose another PRDDD_PRESENCE_PORT or stop its current listener."
         : "Check the repository and viewer server configuration.",
       field: null,
     };

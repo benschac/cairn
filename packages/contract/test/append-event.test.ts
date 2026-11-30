@@ -8,14 +8,14 @@ import { expect, it } from "@effect/vitest";
 import { Array, Effect, Schema, String } from "effect";
 
 import { Event, EventJson, Trailers, formatTrailers as coreFormat } from "../src/index.ts";
-import { CairnContractError, appendEvent, parseEvent, trailerArgs } from "@prddd/contract/js";
+import { PrdddContractError, appendEvent, parseEvent, trailerArgs } from "@prddd/contract/js";
 
 const scratch = () =>
-  join(realpathSync(mkdtempSync(join(tmpdir(), "cairn-append-"))), "events.jsonl");
+  join(realpathSync(mkdtempSync(join(tmpdir(), "prddd-append-"))), "events.jsonl");
 const lines = (path: string) =>
   Array.filter(String.split(readFileSync(path, "utf8"), "\n"), String.isNonEmpty);
 const execFileAsync = promisify(execFile);
-const isContractError = Schema.is(CairnContractError);
+const isContractError = Schema.is(PrdddContractError);
 
 it.prop(
   "appendEvent writes one line per event that parseEvent reads back",

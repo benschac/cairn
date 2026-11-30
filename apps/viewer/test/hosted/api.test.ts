@@ -34,7 +34,7 @@ const asksForWays = (url: string) => new URL(url).pathname === "/api/sign-in-way
 /** A server that answers each request with `reply` of its address, and the requests it got. */
 const serving = (reply: (url: string) => Response) => {
   const sent: Array<Sent> = [];
-  vi.stubGlobal("location", new URL("https://cairn.test/"));
+  vi.stubGlobal("location", new URL("https://prddd.test/"));
   vi.stubGlobal("fetch", (url: URL | string, init: RequestInit = {}) => {
     sent.push({
       body: Predicate.isNullish(init.body) ? "" : textOf(init.body),
@@ -82,7 +82,7 @@ it.effect.prop(
               provider,
             }),
             method: "POST",
-            url: "https://cairn.test/api/auth/sign-in/social",
+            url: "https://prddd.test/api/auth/sign-in/social",
           },
         ]);
       }),
@@ -101,7 +101,7 @@ it.effect.prop(
           {
             body: encodeJson({ callbackURL, email }),
             method: "POST",
-            url: "https://cairn.test/api/auth/sign-in/magic-link",
+            url: "https://prddd.test/api/auth/sign-in/magic-link",
           },
         ]);
       }),
@@ -129,7 +129,7 @@ it.effect.prop(
 it.effect("a sign-in that gets no answer is refused with no status", () =>
   unstubbed(
     Effect.gen(function* () {
-      vi.stubGlobal("location", new URL("https://cairn.test/"));
+      vi.stubGlobal("location", new URL("https://prddd.test/"));
       vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
       const refused = yield* Effect.flip(running(requestMagicLink("ada@example.com", "/")));
       assert(refused.status).toBe(0);
@@ -144,7 +144,7 @@ it.effect("a workspace is created with its name, and the answer is decoded as th
       const made = yield* running(createWorkspace("Acme"));
       assert(made).toEqual(decodeWorkspace(ACME));
       assert(sent).toEqual([
-        { body: '{"name":"Acme"}', method: "POST", url: "https://cairn.test/api/workspaces" },
+        { body: '{"name":"Acme"}', method: "POST", url: "https://prddd.test/api/workspaces" },
       ]);
     }),
   ),
@@ -212,8 +212,8 @@ it.effect.prop(
         const identity = yield* running(fetchIdentity());
         assert(identity).toEqual(Identity.SignedOut({ ways }));
         assert(Array.map(sent, ({ method, url }) => `${method} ${url}`)).toEqual([
-          "GET https://cairn.test/api/me",
-          "GET https://cairn.test/api/sign-in-ways",
+          "GET https://prddd.test/api/me",
+          "GET https://prddd.test/api/sign-in-ways",
         ]);
       }),
     ),
@@ -225,7 +225,7 @@ it.effect("a person who is signed in never asks which ways are on", () =>
       const sent = serving(() => new Response(encodeMe(meOf([PERSONAL])), { status: 200 }));
       vi.stubGlobal("localStorage", { getItem: () => null });
       yield* running(fetchIdentity());
-      assert(Array.map(sent, ({ url }) => url)).toEqual(["https://cairn.test/api/me"]);
+      assert(Array.map(sent, ({ url }) => url)).toEqual(["https://prddd.test/api/me"]);
     }),
   ),
 );
@@ -301,8 +301,8 @@ it.effect("the links and backlinks of a PRD are read from their two routes", () 
       const readBack = yield* running(fetchBacklinks(SOURCE));
       assert(readBack).toEqual(backlinks);
       assert(Array.map(sent, ({ method, url }) => [method, url])).toEqual([
-        ["GET", `https://cairn.test/api/documents/${SOURCE}/links`],
-        ["GET", `https://cairn.test/api/documents/${SOURCE}/backlinks`],
+        ["GET", `https://prddd.test/api/documents/${SOURCE}/links`],
+        ["GET", `https://prddd.test/api/documents/${SOURCE}/backlinks`],
       ]);
     }),
   ),

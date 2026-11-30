@@ -14,7 +14,7 @@ it.effect(
     Effect.gen(function* () {
       yield* migrate;
       const owner = yield* signIn(address("device"));
-      const { body: grant } = yield* post("/api/auth/device/code", { client_id: "cairn-cli" }).pipe(
+      const { body: grant } = yield* post("/api/auth/device/code", { client_id: "prddd-cli" }).pipe(
         Effect.flatMap(answerOf(Grant)),
       );
       const page = yield* send(new URL(grant.verification_uri).pathname);
@@ -33,7 +33,7 @@ it.effect(
       );
       expect(approved.status).toBe(200);
       const { body: session } = yield* post("/api/auth/device/token", {
-        client_id: "cairn-cli",
+        client_id: "prddd-cli",
         device_code: grant.device_code,
         grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       }).pipe(Effect.flatMap(answerOf(Schema.Struct({ access_token: Schema.NonEmptyString }))));
@@ -46,13 +46,13 @@ it.effect("the token endpoint answers pending before a decision and denied after
     yield* migrate;
     const owner = yield* signIn(address("device-pending"));
     const TokenError = Schema.Struct({ error: Schema.String });
-    const code = post("/api/auth/device/code", { client_id: "cairn-cli" }).pipe(
+    const code = post("/api/auth/device/code", { client_id: "prddd-cli" }).pipe(
       Effect.flatMap(answerOf(Grant)),
       Effect.map((r) => r.body),
     );
     const poll = (grant: typeof Grant.Type) =>
       post("/api/auth/device/token", {
-        client_id: "cairn-cli",
+        client_id: "prddd-cli",
         device_code: grant.device_code,
         grant_type: "urn:ietf:params:oauth:grant-type:device_code",
       }).pipe(Effect.flatMap(answerOf(TokenError)));
@@ -96,7 +96,7 @@ it.effect("the consent page answers a code that does not verify as a code to che
     const script = yield* send("/device/consent.js").pipe(
       Effect.flatMap((response) => Effect.promise(() => response.text())),
     );
-    // Only a request that fails to arrive may reach the catch that says Cairn could not be reached.
+    // Only a request that fails to arrive may reach the catch that says prddd could not be reached.
     expect(script).not.toContain("throw");
     expect(script).toContain("Check the code in the terminal and try again.");
   }),

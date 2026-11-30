@@ -67,7 +67,7 @@ const workspaceOpened = (id: string) => (s: ViewerSteps) =>
 /** The scene of the hosted viewer opened at `path`, with its first `GET /api/me` still out. */
 const openedAt = (path: string) =>
   HtmlScene.make(Viewer, {
-    maybeUrl: urlFromString(`https://cairn.test${path}`),
+    maybeUrl: urlFromString(`https://prddd.test${path}`),
   });
 
 const settledLoad = (result: Result.Result<Identity, string>) =>

@@ -20,7 +20,7 @@ const withEnvironment = (fileSystem: FileSystem.FileSystem, shell: Record<string
 
 it.effect("loads a redacted token from .env and treats empty optional keys as missing", () =>
   Effect.gen(function* () {
-    const token = yield* Config.Redacted("CAIRN_AI_GATEWAY_TOKEN");
+    const token = yield* Config.Redacted("PRDDD_AI_GATEWAY_TOKEN");
     expect(Redacted.value(token)).toBe("file-token");
     const judgeKey = yield* Config.String("TYPESAFE_API_KEY").pipe(Config.option);
     expect(judgeKey).toEqual(Option.none());
@@ -30,7 +30,7 @@ it.effect("loads a redacted token from .env and treats empty optional keys as mi
         FileSystem.makeNoop({
           readFileString: (path) => {
             expect(path).toBe(".env");
-            return Effect.succeed("CAIRN_AI_GATEWAY_TOKEN=file-token\nTYPESAFE_API_KEY=\n");
+            return Effect.succeed("PRDDD_AI_GATEWAY_TOKEN=file-token\nTYPESAFE_API_KEY=\n");
           },
         }),
       ),
@@ -40,13 +40,13 @@ it.effect("loads a redacted token from .env and treats empty optional keys as mi
 
 it.effect("shell values override .env values", () =>
   Effect.gen(function* () {
-    const port = yield* Config.Port("CAIRN_PRESENCE_PORT");
+    const port = yield* Config.Port("PRDDD_PRESENCE_PORT");
     expect(port).toBe(4567);
   }).pipe(
     Effect.provide(
       withEnvironment(
-        FileSystem.makeNoop({ readFileString: () => Effect.succeed("CAIRN_PRESENCE_PORT=4310") }),
-        { CAIRN_PRESENCE_PORT: "4567" },
+        FileSystem.makeNoop({ readFileString: () => Effect.succeed("PRDDD_PRESENCE_PORT=4310") }),
+        { PRDDD_PRESENCE_PORT: "4567" },
       ),
     ),
   ),
@@ -55,7 +55,7 @@ it.effect("shell values override .env values", () =>
 it.effect("a missing .env preserves shell values and config defaults", () =>
   Effect.gen(function* () {
     const token = yield* Config.String("TOKEN");
-    const port = yield* Config.Port("CAIRN_PRESENCE_PORT").pipe(Config.withDefault(4310));
+    const port = yield* Config.Port("PRDDD_PRESENCE_PORT").pipe(Config.withDefault(4310));
     expect(token).toBe("shell-token");
     expect(port).toBe(4310);
   }).pipe(Effect.provide(withEnvironment(FileSystem.makeNoop({}), { TOKEN: "shell-token" }))),

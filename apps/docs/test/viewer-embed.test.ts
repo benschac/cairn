@@ -6,7 +6,7 @@ const embed = (path: string, origin = "") => {
   const page = {
     slug: "viewer",
     title: "The viewer",
-    markdown: `# The viewer\n\n\`\`\`cairn-viewer\n${path}\n\`\`\``,
+    markdown: `# The viewer\n\n\`\`\`prddd-viewer\n${path}\n\`\`\``,
   };
   return renderPage(page, [page], origin);
 };

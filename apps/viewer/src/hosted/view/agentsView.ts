@@ -239,7 +239,7 @@ const tokenView = (h: Html.H<Message>, created: Extract<AgentForm, { readonly _t
       h.p.children("Copy this token now. It is shown once and cannot be shown again."),
       h.code.attr("data-agent-token", "").children(created.token),
       h.p.children(
-        "Give it to the agent as CAIRN_AGENT_TOKEN, with CAIRN_AGENT_ORIGIN set to this site's address. To make an agent from a terminal instead, run:",
+        "Give it to the agent as PRDDD_AGENT_TOKEN, with PRDDD_AGENT_ORIGIN set to this site's address. To make an agent from a terminal instead, run:",
       ),
       h.code.attr("data-agent-command", "").children(connectCommandOf(created.agent)),
       h.p.attr("data-gates-note", "").children(GATES_NOTE),

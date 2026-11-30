@@ -109,7 +109,7 @@ const settled = (result: Result.Result<PlanFacts, string>, document = DOCUMENT) 
 const opened = (view: ReturnType<typeof viewAt>) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
     s.resolve(
@@ -276,7 +276,7 @@ const detailWith = (facts: PlanFacts, current: number, task = TASK) =>
     Effect.suspend(() => {
       const view = viewAt(current);
       const base = Option.getOrThrow(
-        init(Option.getOrThrow(urlFromString(`https://cairn.test${PATH}`))).model.maybeHosted,
+        init(Option.getOrThrow(urlFromString(`https://prddd.test${PATH}`))).model.maybeHosted,
       );
       const hosted = UiStruct.evolve(base, {
         documents: (documents) =>
@@ -399,7 +399,7 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const served = (replies: Record<string, unknown>) => {
   const urls: Array<string> = [];
-  vi.stubGlobal("location", new URL("https://cairn.test/"));
+  vi.stubGlobal("location", new URL("https://prddd.test/"));
   vi.stubGlobal("fetch", (url: URL | string) => {
     urls.push(globalThis.String(url));
     return Promise.resolve(
@@ -447,9 +447,9 @@ it.effect("the record, the approvals and the revisions come from the routes the 
     ]);
     expect(Array.map(revisions, (each) => each.number)).toEqual([4]);
     expect(urls).toEqual([
-      `https://cairn.test/api/documents/${DOCUMENT}/plan`,
-      `https://cairn.test/api/documents/${DOCUMENT}/state`,
-      `https://cairn.test/api/documents/${DOCUMENT}/revisions?kind=prd`,
+      `https://prddd.test/api/documents/${DOCUMENT}/plan`,
+      `https://prddd.test/api/documents/${DOCUMENT}/state`,
+      `https://prddd.test/api/documents/${DOCUMENT}/revisions?kind=prd`,
     ]);
   }).pipe(
     Effect.provide(FetchHttpClient.layer),

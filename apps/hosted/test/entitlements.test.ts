@@ -84,7 +84,7 @@ const webFor = (bindings: typeof env) =>
     Routes.pipe(Layer.provide(servicesFor(bindings)), Layer.provide(ReportedFailures)),
   );
 const web = webFor(env);
-const selfHosted = webFor(Struct.assign(env, { CAIRN_BILLING: "off", PLANS: "" }));
+const selfHosted = webFor(Struct.assign(env, { PRDDD_BILLING: "off", PLANS: "" }));
 
 const migrate = Effect.promise(() => applyD1Migrations(env.DB, env.MIGRATIONS));
 
@@ -696,7 +696,7 @@ layer(services)("entitlements", (it) => {
         startup,
       );
       const off = yield* Effect.service(PlanSettings).pipe(
-        Effect.provide(servicesFor(Struct.assign(env, { CAIRN_BILLING: "off", PLANS: "{" })), {
+        Effect.provide(servicesFor(Struct.assign(env, { PRDDD_BILLING: "off", PLANS: "{" })), {
           local: true,
         }),
       );

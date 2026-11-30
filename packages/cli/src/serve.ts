@@ -25,9 +25,9 @@ import { TraceStore } from "./trace-store.ts";
 
 const localPort = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })),
-  "CAIRN_PRESENCE_PORT",
+  "PRDDD_PRESENCE_PORT",
 ).pipe(Config.withDefault(4310));
-const port = Config.Port("CAIRN_PRESENCE_PORT").pipe(Config.withDefault(4310));
+const port = Config.Port("PRDDD_PRESENCE_PORT").pipe(Config.withDefault(4310));
 
 /** The directory of the built viewer, the local source (`vite build --mode serve`, the viewer's `build` script). A directory other than `apps/viewer/dist` lets a test serve a temporary one. */
 export class ViewerDirectory extends Context.Service<
@@ -92,7 +92,7 @@ export const ReportedFailures = ErrorReporter.layer([
 /** Every route: presence, the API and the viewer. */
 export const Routes = Layer.mergeAll(PresenceRoute, ApiRoutes, ViewerRoutes);
 
-/** The server on `CAIRN_PRESENCE_PORT` (default 4310), serving the built viewer. */
+/** The server on `PRDDD_PRESENCE_PORT` (default 4310), serving the built viewer. */
 export const serverFor = (directory = ".", loopback = false) =>
   HttpRouter.serve(Routes).pipe(
     Layer.provide(Room.layer),

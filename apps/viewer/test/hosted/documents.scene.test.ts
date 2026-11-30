@@ -447,7 +447,7 @@ it.effect("New PRD opens the PRD it made, and Back to the list asks for the PRDs
 const openedReader = (path: string, view: ReturnType<typeof viewOf>, isLinked = true) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${path}`),
+      maybeUrl: urlFromString(`https://prddd.test${path}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
     s.pipe(remembered(PERSONAL.id));
@@ -464,10 +464,10 @@ const openedReader = (path: string, view: ReturnType<typeof viewOf>, isLinked = 
 it.effect("the reader names the connect command with the page's address, and copies it", () =>
   inHostedBuild(
     Effect.gen(function* () {
-      vi.stubGlobal("location", new URL("https://cairn.test/"));
+      vi.stubGlobal("location", new URL("https://prddd.test/"));
       const s = yield* openedReader(ROADMAP_PATH, viewOf(ROADMAP, MARKDOWN));
       s.pipe(prdScrolledTo("prd.roadmap"));
-      const command = `prd connect https://cairn.test${ROADMAP_PATH}`;
+      const command = `prd connect https://prddd.test${ROADMAP_PATH}`;
       s.expect(data("connect-command")).toHaveText(command);
       s.expect(byRole("link", { name: "How connecting works" })).toHaveAttribute(
         "href",
@@ -579,7 +579,7 @@ it.effect("the copied mark belongs to the PRD whose command was copied", () =>
     Effect.sync(() => {
       const shown = update(
         update(
-          init(Option.getOrThrow(urlFromString(`https://cairn.test${ROADMAP_PATH}`))).model,
+          init(Option.getOrThrow(urlFromString(`https://prddd.test${ROADMAP_PATH}`))).model,
           signedIn(meOf([PERSONAL])),
         ).model,
         settledDocument(ROADMAP.id, Result.succeed(viewOf(ROADMAP, MARKDOWN))),
@@ -625,7 +625,7 @@ it.effect("a PRD of another workspace, and one that did not load, are not shown"
       s.expect(byRole("region", { name: "PRD" })).toBeAbsent();
 
       const t = yield* HtmlScene.make(Viewer, {
-        maybeUrl: urlFromString(`https://cairn.test${ROADMAP_PATH}`),
+        maybeUrl: urlFromString(`https://prddd.test${ROADMAP_PATH}`),
       });
       t.resolve(LoadMe, signedIn(meOf([PERSONAL])));
       t.pipe(remembered(PERSONAL.id));
@@ -683,7 +683,7 @@ it.effect("a filter that matches nothing says so, and the box stays to change it
 // WHAT THE UPDATE IGNORES
 
 const listedModel = (loaded: ReturnType<typeof loadedOf>) => {
-  const start = init(Option.getOrThrow(urlFromString(`https://cairn.test/w/${PERSONAL.id}`))).model;
+  const start = init(Option.getOrThrow(urlFromString(`https://prddd.test/w/${PERSONAL.id}`))).model;
   const signed = update(start, signedIn(meOf([PERSONAL]))).model;
   return update(signed, workspaceLoaded(PERSONAL.id, Result.succeed(loaded))).model;
 };
@@ -760,7 +760,7 @@ it.effect(
           Message.ChangedUrl({ url: { hash: "", pathname: "/shared", search: "" } }),
         );
         const out = update(
-          init(Option.getOrThrow(urlFromString(`https://cairn.test/w/${PERSONAL.id}`))).model,
+          init(Option.getOrThrow(urlFromString(`https://prddd.test/w/${PERSONAL.id}`))).model,
           documentsMessage(DocumentsMessage.ClickedNewPrd()),
         );
         Array.forEach(

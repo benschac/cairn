@@ -198,7 +198,7 @@ export const invite = Effect.fn("invite")(function* (scope: Scope, email: string
   yield* mailer
     .send({
       to: normalized,
-      subject: "Invitation to Cairn",
+      subject: "Invitation to prddd",
       text: "Accept your invitation: " + url,
       html: '<a href="' + url + '">Accept your invitation</a>',
     })

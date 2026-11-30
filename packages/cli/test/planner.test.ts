@@ -1024,7 +1024,7 @@ it.effect("a call that cannot be made records a failed entry", () =>
   ),
 );
 
-/** A model that answers like the claude CLI one: text, then a finish part with usage and `cairn` metadata. */
+/** A model that answers like the claude CLI one: text, then a finish part with usage and `prddd` metadata. */
 const reportingModel = Layer.effect(
   LanguageModel.LanguageModel,
   LanguageModel.make({
@@ -1033,7 +1033,7 @@ const reportingModel = Layer.effect(
         { text: "# Spec\n", type: "text" as const },
         {
           metadata: {
-            cairn: {
+            prddd: {
               apiMs: 800,
               costUsd: 0.25,
               durationMs: 900,

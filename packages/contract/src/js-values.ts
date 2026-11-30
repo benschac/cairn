@@ -9,10 +9,10 @@ import { type Trailers, formatTrailers } from "./trailers.ts";
 export { formatTrailers };
 
 /** Thrown by the functions of `@prddd/contract/js`: `path` is the field that was refused, empty for the whole input. */
-export class CairnContractError extends Schema.TaggedError<
-  CairnContractError,
+export class PrdddContractError extends Schema.TaggedError<
+  PrdddContractError,
   { readonly brand: unique symbol }
->()("CairnContractError", {
+>()("PrdddContractError", {
   message: Schema.String,
   path: Schema.String,
 }) {}
@@ -24,7 +24,7 @@ const fail = (error: Schema.SchemaError): never => {
     Array.head(formatIssue(error.issue).issues),
     Option.getOrElse(() => ({ message: error.message, path: [] as ReadonlyArray<unknown> })),
   );
-  throw new CairnContractError({
+  throw new PrdddContractError({
     message: issue.message,
     path: Array.join(Array.map(issue.path ?? [], globalThis.String), "."),
   });
@@ -38,13 +38,13 @@ const parser =
       onSuccess: (value) => value,
     });
 
-/** The decoded manifest, or a thrown `CairnContractError`. */
+/** The decoded manifest, or a thrown `PrdddContractError`. */
 export const parseManifest: (input: unknown) => Manifest = parser(Manifest);
 
-/** One line of `events.jsonl` as an event, or a thrown `CairnContractError`. */
+/** One line of `events.jsonl` as an event, or a thrown `PrdddContractError`. */
 export const parseEvent: (line: string) => typeof EventJson.Type = parser(EventJson);
 
-/** The decoded configuration, defaults filled, or a thrown `CairnContractError`. */
+/** The decoded configuration, defaults filled, or a thrown `PrdddContractError`. */
 export const parseConfig: (input: unknown) => Config = parser(Config);
 
 const decodeEvent: (input: unknown) => Event = parser(Event);

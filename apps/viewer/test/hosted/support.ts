@@ -13,9 +13,9 @@ import { hostedMessage } from "../../src/message.ts";
 // What the hosted shell's tests share: the hosted build, a stub server, and the workspaces and
 // answers of a person who has signed in or not.
 
-/** The viewer as the hosted build: `__CAIRN_SOURCE__` names that source for as long as `effect` runs. */
+/** The viewer as the hosted build: `__PRDDD_SOURCE__` names that source for as long as `effect` runs. */
 export const inHostedBuild = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.sync(() => vi.stubGlobal("__CAIRN_SOURCE__", "hosted")).pipe(
+  Effect.sync(() => vi.stubGlobal("__PRDDD_SOURCE__", "hosted")).pipe(
     Effect.flatMap(() => effect),
     Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())),
   );
@@ -23,7 +23,7 @@ export const inHostedBuild = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 /** A server that answers every request the same way, on a page that has an origin. */
 export const answering = (body: string, status: number) =>
   Effect.sync(() => {
-    vi.stubGlobal("location", new URL("https://cairn.test/"));
+    vi.stubGlobal("location", new URL("https://prddd.test/"));
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(body, { status })));
   });
 
@@ -32,7 +32,7 @@ export const answeringEach = (
   replies: Readonly<Record<string, { readonly body: string; readonly status: number }>>,
 ) =>
   Effect.sync(() => {
-    vi.stubGlobal("location", new URL("https://cairn.test/"));
+    vi.stubGlobal("location", new URL("https://prddd.test/"));
     vi.stubGlobal("fetch", (url: URL | string) => {
       const reply = Option.getOrElse(Record.get(replies, new URL(String(url)).pathname), () => ({
         body: "",

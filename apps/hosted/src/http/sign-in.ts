@@ -5,7 +5,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { AccountSettings } from "../auth.ts";
 
 /**
- * `GET /api/sign-in-ways`: the ways in `CAIRN_AUTH` turned on, in the order of `Way`. It asks for no
+ * `GET /api/sign-in-ways`: the ways in `PRDDD_AUTH` turned on, in the order of `Way`. It asks for no
  * sign-in, since the person asking is at the sign-in screen, and holds nothing private.
  */
 export const SignInLive = HttpApiBuilder.group(HostedApi, "signIn", (handlers) =>

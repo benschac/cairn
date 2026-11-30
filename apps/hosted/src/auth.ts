@@ -47,7 +47,7 @@ import { Mailer, type Mail } from "./mailer.ts";
 
 /** What the deployment's settings say about accounts. */
 export interface AccountSettingsShape {
-  /** The site's origin, `https://<CAIRN_DOMAIN>`. Sign-in links and OAuth callbacks point here. */
+  /** The site's origin, `https://<PRDDD_DOMAIN>`. Sign-in links and OAuth callbacks point here. */
   readonly origin: string;
   /** Signs the session cookies. */
   readonly secret: Redacted.Redacted;

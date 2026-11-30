@@ -67,7 +67,7 @@ const page = Effect.gen(function* () {
   const { get } = yield* directory;
   const record = yield* get(id.value);
   if (Option.isNone(record)) return html(unavailable, 404);
-  const { ASSETS, ROOMS, CAIRN_SOCIAL_IMAGE } = yield* HostedEnv;
+  const { ASSETS, ROOMS, PRDDD_SOCIAL_IMAGE } = yield* HostedEnv;
   const { origin } = yield* AccountSettings;
   const shell = yield* Effect.promise(() => ASSETS.fetch(new Request(origin + "/index.html")));
   const render = (head: string, article: string) => {
@@ -122,7 +122,7 @@ const page = Effect.gen(function* () {
     title,
     publicText(snapshot.body.markdown).description,
     origin + docPath(record.value),
-    CAIRN_SOCIAL_IMAGE || null,
+    PRDDD_SOCIAL_IMAGE || null,
   );
   return yield* render(head, article);
 });

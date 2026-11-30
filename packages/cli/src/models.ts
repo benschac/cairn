@@ -1,4 +1,4 @@
-import type { Config as CairnConfig } from "@prddd/contract";
+import type { Config as PrdddConfig } from "@prddd/contract";
 import { AnthropicClient, AnthropicLanguageModel } from "@effect/ai-anthropic";
 import { OpenAiClient, OpenAiLanguageModel } from "@effect/ai-openai";
 import {
@@ -30,7 +30,7 @@ import { CliNotFound, layer as cliLanguageModel } from "./cli-model.ts";
 export const ANTHROPIC_API_KEY = "ANTHROPIC_API_KEY";
 
 /** The variable each `api` provider's key is read from unless `planner.keyEnv` names another (`spec.models`). */
-export const DEFAULT_KEY_VARIABLES: Readonly<Record<CairnConfig["planner"]["provider"], string>> = {
+export const DEFAULT_KEY_VARIABLES: Readonly<Record<PrdddConfig["planner"]["provider"], string>> = {
   anthropic: ANTHROPIC_API_KEY,
   openai: "OPENAI_API_KEY",
   "openai-compatible": "OPENAI_COMPATIBLE_API_KEY",
@@ -41,7 +41,7 @@ export const DEFAULT_KEY_VARIABLES: Readonly<Record<CairnConfig["planner"]["prov
  * The environment variable the planner's key is read from, which the `Redactor` adds to its secret
  * set. None for the `cli` source, which reads no key.
  */
-export const plannerKeyVariable = (config: CairnConfig) =>
+export const plannerKeyVariable = (config: PrdddConfig) =>
   Match.value(config.planner.source).pipe(
     Match.when("cli", () => Option.none<string>()),
     Match.when("api", () =>
@@ -113,7 +113,7 @@ export class SmallLanguageModel extends Context.Service<
  * The model name for a call: `planner.small` for the small calls when it is set, and
  * `planner.model` otherwise. None leaves the choice to the CLI.
  */
-export const modelNameFor = (config: Pick<CairnConfig, "planner">, call: string) =>
+export const modelNameFor = (config: Pick<PrdddConfig, "planner">, call: string) =>
   Option.orElse(
     isSmallCall(call) ? Option.fromUndefinedOr(config.planner.small) : Option.none(),
     () => Option.fromUndefinedOr(config.planner.model),
@@ -124,7 +124,7 @@ export const modelNameFor = (config: Pick<CairnConfig, "planner">, call: string)
  * sections, `spec` on a first plan and `sections` after it, and `planner.effort.tasks` for the
  * `tasks` call. None for every other call, and for one the config sets no effort for.
  */
-export const effortFor = (config: Pick<CairnConfig, "planner">, call: string) =>
+export const effortFor = (config: Pick<PrdddConfig, "planner">, call: string) =>
   Option.flatMap(Option.fromUndefinedOr(config.planner.effort), (effort) =>
     Match.value(call).pipe(
       Match.whenOr("spec", "sections", () => Option.fromUndefinedOr(effort.spec)),
@@ -144,7 +144,7 @@ const missingKey = (variable: string) =>
   });
 
 /** The variable a provider's key is read from: `planner.keyEnv`, or the provider's own. */
-const keyVariable = (config: CairnConfig) =>
+const keyVariable = (config: PrdddConfig) =>
   Option.getOrElse(
     Option.fromUndefinedOr(config.planner.keyEnv),
     () => DEFAULT_KEY_VARIABLES[config.planner.provider],
@@ -175,7 +175,7 @@ const gatewayClient = (token: Redacted.Redacted) =>
  * is read with `Config.Redacted` when the layer is built, and a missing variable is a
  * `ModelKeyError` naming it. When it is unset, `layer` is returned as it is.
  */
-const withGatewayToken = <ROut, E, R>(config: CairnConfig, layer: Layer.Layer<ROut, E, R>) =>
+const withGatewayToken = <ROut, E, R>(config: PrdddConfig, layer: Layer.Layer<ROut, E, R>) =>
   Option.match(Option.fromUndefinedOr(config.planner.gatewayTokenEnv), {
     onNone: () => layer,
     onSome: (variable) =>
@@ -208,7 +208,7 @@ const optionalKey = (variable: string) =>
  * provider's own host is the default, and `openai-compatible` has none, so the config requires it.
  */
 const apiModel = (
-  config: CairnConfig,
+  config: PrdddConfig,
   model: Option.Option<string>,
 ): Layer.Layer<
   LanguageModel.LanguageModel,
@@ -292,7 +292,7 @@ type PlannerLayer = Layer.Layer<
  * (`modelNameFor`). `environment` adds variables to the CLI's environment; a test sets `PATH`.
  */
 export const languageModelFor = (
-  config: CairnConfig,
+  config: PrdddConfig,
   call: PlannerCall,
   environment?: Readonly<Record<string, string>>,
 ): PlannerLayer => {
@@ -312,14 +312,14 @@ export const languageModelFor = (
 };
 
 /** The model for the calls that write: `languageModelFor` for `spec`, which `tasks` shares. */
-export const languageModel = (config: CairnConfig) => languageModelFor(config, "spec");
+export const languageModel = (config: PrdddConfig) => languageModelFor(config, "spec");
 
 /**
  * The models of a plan run: `languageModel`, and `SmallLanguageModel` built from
  * `languageModelFor` for a small call when `planner.small` is set.
  */
 export const plannerModels = (
-  config: CairnConfig,
+  config: PrdddConfig,
   environment?: Readonly<Record<string, string>>,
 ) =>
   Layer.merge(
@@ -334,7 +334,7 @@ export const plannerModels = (
   );
 
 /** `plannerModels` over `fetch`: what the CLI composition root provides. */
-export const livePlannerModels = (config: CairnConfig) =>
+export const livePlannerModels = (config: PrdddConfig) =>
   plannerModels(config).pipe(Layer.provide(FetchHttpClient.layer));
 
 /** The environment variable the Judge's key is read from (`spec.models`). */
@@ -352,7 +352,7 @@ const missingJudgeGatewayToken = (variable: string) =>
   });
 
 /** Whether the judge can be built from the config and the environment (`spec.judging.checkpoints`). */
-export const judgingAvailable = (config: CairnConfig) =>
+export const judgingAvailable = (config: PrdddConfig) =>
   Config.String(TYPESAFE_API_KEY).pipe(
     Config.option,
     Effect.map(
@@ -367,7 +367,7 @@ export const judgingAvailable = (config: CairnConfig) =>
  * With it, the gateway token goes in `cf-aig-authorization` on every request, and
  * `TYPESAFE_API_KEY` is optional: sent when set, and otherwise left to the key stored in the gateway.
  */
-const typeSafeClient = (config: CairnConfig) =>
+const typeSafeClient = (config: PrdddConfig) =>
   Layer.unwrap(
     Option.match(Option.fromUndefinedOr(config.judge.gatewayTokenEnv), {
       onNone: () =>
@@ -399,9 +399,9 @@ const typeSafeClient = (config: CairnConfig) =>
  * routes calls through a proxy; TypeSafe's own host is the default. `judge.gatewayTokenEnv` sends a
  * Cloudflare AI Gateway token with every request (see `typeSafeClient`).
  */
-export const decisionModel = (config: CairnConfig) =>
+export const decisionModel = (config: PrdddConfig) =>
   TypeSafeDecisionModel.model(config.judge.model).pipe(Layer.provide(typeSafeClient(config)));
 
 /** `decisionModel` over `fetch`: what the CLI composition root provides. */
-export const liveDecisionModel = (config: CairnConfig) =>
+export const liveDecisionModel = (config: PrdddConfig) =>
   decisionModel(config).pipe(Layer.provide(FetchHttpClient.layer));

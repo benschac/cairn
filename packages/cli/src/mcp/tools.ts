@@ -74,7 +74,7 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
         (effect) => effect === "model-cost" || effect === "external-write",
       ),
     },
-    _meta: { "cairn/effects": effects, "cairn/command": command },
+    _meta: { "prddd/effects": effects, "prddd/command": command },
   });
   const call = (
     payload: unknown,

@@ -167,7 +167,7 @@ const focused = (target: "dialog" | "share") => (s: ViewerSteps) =>
 const atReader = (document: Document, access: string, workspace = ACME_ADMIN) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
-      maybeUrl: urlFromString(`https://cairn.test${PATH}`),
+      maybeUrl: urlFromString(`https://prddd.test${PATH}`),
     });
     s.resolve(LoadMe, signedIn(meOf([PERSONAL, workspace])));
     s.pipe(remembered(ACME.id));
@@ -765,7 +765,7 @@ const sharingOf = (model: Model) => hostedOf(model).sharing;
 
 /** The viewer after Ada opened the PRD and its dialog, with this access to it. */
 const dialogModel = (document: Document, access: string, roster: Roster = ROSTER): Model => {
-  const start = init(Option.getOrThrow(urlFromString(`https://cairn.test${PATH}`))).model;
+  const start = init(Option.getOrThrow(urlFromString(`https://prddd.test${PATH}`))).model;
   const signed = update(start, signedIn(meOf([PERSONAL, ACME_ADMIN]))).model;
   const shown = update(
     signed,
@@ -1132,7 +1132,7 @@ const textOf = (body: unknown): string =>
 /** A server that answers each request with `reply`, and the requests it got. */
 const serving = (reply: () => Response) => {
   const requests: Array<Sent> = [];
-  vi.stubGlobal("location", new URL("https://cairn.test/"));
+  vi.stubGlobal("location", new URL("https://prddd.test/"));
   vi.stubGlobal("fetch", (url: URL | string, options: RequestInit = {}) => {
     requests.push({
       body: Predicate.isNullish(options.body) ? "" : textOf(options.body),
@@ -1187,7 +1187,7 @@ it.effect("the access list is read from the PRD's access route and decoded", () 
         {
           body: "",
           method: "GET",
-          url: `https://cairn.test/api/documents/${PRIVATE_DOC.id}/access`,
+          url: `https://prddd.test/api/documents/${PRIVATE_DOC.id}/access`,
         },
       ]);
       assert(roster.people).toEqual([GUS]);
@@ -1206,7 +1206,7 @@ it.effect(
         const requests = serving(() => json({}));
         yield* running(makePublic(PRIVATE_DOC.id));
         yield* running(makePrivate(PRIVATE_DOC.id));
-        const url = `https://cairn.test/api/documents/${PRIVATE_DOC.id}/visibility`;
+        const url = `https://prddd.test/api/documents/${PRIVATE_DOC.id}/visibility`;
         assert(
           Array.map(requests, ({ body, method, url: at }) => [method, at, decodeJson(body)]),
         ).toEqual([
@@ -1225,7 +1225,7 @@ it.effect("the guest and member routes carry their bodies on the paths the spec 
       yield* running(setMemberAccess(PRIVATE_DOC.id, "comment"));
       yield* running(setGrant(PRIVATE_DOC.id, "u_mia", "edit"));
       yield* running(removeGrant(PRIVATE_DOC.id, "u_mia"));
-      const base = `https://cairn.test/api/documents/${PRIVATE_DOC.id}`;
+      const base = `https://prddd.test/api/documents/${PRIVATE_DOC.id}`;
       assert(invitation.email).toBe("hopper@example.com");
       assert(
         Array.map(requests, ({ body, method, url }) => [
@@ -1253,7 +1253,7 @@ it.effect.prop(
         const requests = serving(() => json({}));
         yield* running(removeGrant(PRIVATE_DOC.id, userId));
         assert(Array.map(requests, ({ url }) => url)).toEqual([
-          `https://cairn.test/api/documents/${PRIVATE_DOC.id}/grants/${encodeURIComponent(userId)}`,
+          `https://prddd.test/api/documents/${PRIVATE_DOC.id}/grants/${encodeURIComponent(userId)}`,
         ]);
       }),
     ),

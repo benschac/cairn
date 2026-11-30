@@ -9,13 +9,13 @@ import { sourceOfMode } from "./src/source.ts";
 const DEFAULT_MODE = "production";
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, import.meta.dirname, ["CAIRN_", "VITEST"]);
+  const env = loadEnv(mode, import.meta.dirname, ["PRDDD_", "VITEST"]);
   // The same variable and default as the presence server in packages/cli/src/serve.ts.
-  const port = Option.getOrElse(Record.get(env, "CAIRN_PRESENCE_PORT"), () => "4310");
+  const port = Option.getOrElse(Record.get(env, "PRDDD_PRESENCE_PORT"), () => "4310");
   // The mode names the source: `--mode demo`, `serve` (the local source) or `hosted`. Two modes
   // are not named that way. Vitest's own, `test`, runs the viewer as `prd serve` serves it. And a
   // build that runs Vite in process under the default mode, as the site's Alchemy resource does,
-  // names its source in `CAIRN_SOURCE`. Any other mode, and a default one with no `CAIRN_SOURCE`,
+  // names its source in `PRDDD_SOURCE`. Any other mode, and a default one with no `PRDDD_SOURCE`,
   // stops the build; a mode that names a source is never overridden.
   const named = Option.orElse(sourceOfMode(mode), () =>
     Option.orElse(
@@ -23,7 +23,7 @@ export default defineConfig(({ mode }) => {
         Option.flatMap(() => sourceOfMode("serve")),
       ),
       () =>
-        Option.filter(Record.get(env, "CAIRN_SOURCE"), () => mode === DEFAULT_MODE).pipe(
+        Option.filter(Record.get(env, "PRDDD_SOURCE"), () => mode === DEFAULT_MODE).pipe(
           Option.flatMap(sourceOfMode),
         ),
     ),
@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
   };
   const proxied = source.kind === "local" ? proxy : {};
   return {
-    define: { __CAIRN_SOURCE__: `"${source.kind}"` },
+    define: { __PRDDD_SOURCE__: `"${source.kind}"` },
     // The demo's patches and prototypes are static files only the demo serves.
     publicDir: source.kind === "demo" ? "public" : false,
     preview: { proxy: proxied },

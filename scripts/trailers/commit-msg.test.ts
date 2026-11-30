@@ -86,7 +86,7 @@ await test("the refusal prints the exact trailer lines to add", () => {
 });
 
 // A throwaway repository on a task's branch, to run the hook the way lefthook does.
-const repo = mkdtempSync(join(tmpdir(), "cairn-trailers-"));
+const repo = mkdtempSync(join(tmpdir(), "prddd-trailers-"));
 // Git sets GIT_DIR and friends inside a hook; the throwaway repository must not see them.
 const env = Record.filter(process.env, (_, key) => !String.startsWith("GIT_")(key));
 const run = (command: string, args: Array<string>) =>

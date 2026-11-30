@@ -2,16 +2,16 @@
 
 The hosted app runs in your Cloudflare account. Its Worker serves the site, D1 stores workspace records, and each PRD has a Durable Object with its own SQLite history. Large revision bodies live in R2. Use a domain in that Cloudflare account and configure the sender `sign-in@mail.<your-domain>` for sign-in links and invitations.
 
-Install the repository's locked dependencies with `pnpm install --frozen-lockfile`. Authenticate Alchemy to the intended Cloudflare account. Export `CAIRN_STAGE` in the shell that runs both commands. The package scripts use it to select the Alchemy stage and default to `prod`. Set the remaining values in that environment or in `apps/hosted/.env`. Exported values take precedence. Keep secrets out of version control.
+Install the repository's locked dependencies with `pnpm install --frozen-lockfile`. Authenticate Alchemy to the intended Cloudflare account. Export `PRDDD_STAGE` in the shell that runs both commands. The package scripts use it to select the Alchemy stage and default to `prod`. Set the remaining values in that environment or in `apps/hosted/.env`. Exported values take precedence. Keep secrets out of version control.
 
 | Setting              | What to supply                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------- |
-| `CAIRN_DOMAIN`       | Your site domain. Configure the sender on a subdomain.                                            |
-| `CAIRN_STAGE`        | The stage prefix for this deployment's resources. Keep it stable across upgrades.                 |
-| `CAIRN_AUTH`         | A comma-separated list of sign-in methods, such as `email` or `github,email`.                     |
-| `CAIRN_BILLING`      | Use `off` for a self-hosted team. Every workspace then has self-hosted entitlements.              |
-| `CAIRN_SOCIAL_IMAGE` | A required, publicly accessible HTTPS image URL without credentials.                              |
-| `CAIRN_SUPPORT`      | The email address or absolute HTTPS URL where your users can reach the operator.                  |
+| `PRDDD_DOMAIN`       | Your site domain. Configure the sender on a subdomain.                                            |
+| `PRDDD_STAGE`        | The stage prefix for this deployment's resources. Keep it stable across upgrades.                 |
+| `PRDDD_AUTH`         | A comma-separated list of sign-in methods, such as `email` or `github,email`.                     |
+| `PRDDD_BILLING`      | Use `off` for a self-hosted team. Every workspace then has self-hosted entitlements.              |
+| `PRDDD_SOCIAL_IMAGE` | A required, publicly accessible HTTPS image URL without credentials.                              |
+| `PRDDD_SUPPORT`      | The email address or absolute HTTPS URL where your users can reach the operator.                  |
 | `OPERATOR_TOKEN`     | A deployment secret used to authorize backup and restore. Keep it in the operator's secret store. |
 
 `OPERATOR_TOKEN` unlocks a full export of every workspace, so the deploy refuses one shorter than 32 characters. Generate it with `openssl rand -base64 32`.

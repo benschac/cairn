@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import {
-  Config as CairnConfig,
+  Config as PrdddConfig,
   Judgments,
   PrdSectionId,
   SpecSectionId,
@@ -145,11 +145,11 @@ const scripted = ({
     }),
   );
 
-const configOf = Schema.decodeSync(CairnConfig);
+const configOf = Schema.decodeSync(PrdddConfig);
 const defaults = configOf({});
 
 /** A judge over the scripted model, with `Calls` to read what it was asked. */
-const judging = (script: Script = {}, config: CairnConfig = defaults) =>
+const judging = (script: Script = {}, config: PrdddConfig = defaults) =>
   Judge.layerWith(config).pipe(Layer.provideMerge(scripted(script)));
 
 const none: Judgments = { judgments: [], model: defaults.judge.model, version: 1 };
@@ -419,7 +419,7 @@ it.effect.prop(
 );
 
 /** Judges `fixed` under `before`, then again under `after` with the first judgments as previous. */
-const rejudged = (before: CairnConfig, after: CairnConfig) =>
+const rejudged = (before: PrdddConfig, after: PrdddConfig) =>
   Effect.gen(function* () {
     const first = yield* Judge.use((judge) => judge.judge(fixed, none)).pipe(
       Effect.provide(judging({}, before)),

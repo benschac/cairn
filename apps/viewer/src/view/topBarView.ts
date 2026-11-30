@@ -21,7 +21,7 @@ const stoneView = (cy: string, rx: string, ry: string, opacity: string) =>
     .attr("opacity", opacity);
 
 /** Four stones stacked, in the text's colour. */
-const cairnLogoView = () =>
+const prdddLogoView = () =>
   svg.svg
     .attr("width", "20")
     .attr("height", "20")
@@ -39,7 +39,7 @@ export const brandView = (h: Html.H<Message>) =>
   h.span
     .class("topbar-brand")
     .children(
-      cairnLogoView(),
+      prdddLogoView(),
       h.h1.attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" })).children("prddd"),
     );
 

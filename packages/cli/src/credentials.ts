@@ -46,7 +46,7 @@ const read = Effect.fn("credentials.read")(function* (file: string) {
       Schema.decodeEffect(Credentials)(text).pipe(
         Effect.mapError(
           () =>
-            new InvalidCredentials({ message: "The stored Cairn credentials file is invalid." }),
+            new InvalidCredentials({ message: "The stored prddd credentials file is invalid." }),
         ),
       ),
     ),
@@ -137,16 +137,16 @@ export const agentCredential = Effect.fn("credentials.agent")(function* (
   document: string,
   name: string,
 ) {
-  const override = yield* Config.option(Config.Redacted("CAIRN_AGENT_TOKEN"));
+  const override = yield* Config.option(Config.Redacted("PRDDD_AGENT_TOKEN"));
   if (Option.isNone(override)) {
     const credentials = yield* credentialsFor(origin);
     return Record.get(credentials.agents, agentKey(document, name));
   }
   // The token itself does not say which origin issued it, so the environment must.
-  const bound = yield* Config.option(Config.String("CAIRN_AGENT_ORIGIN"));
+  const bound = yield* Config.option(Config.String("PRDDD_AGENT_ORIGIN"));
   if (!Option.exists(bound, (trusted) => trusted === origin))
     return yield* new InvalidCredentials({
-      message: "Set CAIRN_AGENT_ORIGIN to the trusted origin for CAIRN_AGENT_TOKEN.",
+      message: "Set PRDDD_AGENT_ORIGIN to the trusted origin for PRDDD_AGENT_TOKEN.",
     });
   return override;
 });

@@ -36,7 +36,7 @@ it.effect(
             inputSchema: descriptor.inputSchema,
             outputSchema: descriptor.outputSchema,
             annotations: expect.objectContaining({ destructiveHint: false }),
-            _meta: { "cairn/effects": effects, "cairn/command": command },
+            _meta: { "prddd/effects": effects, "prddd/command": command },
           }),
         ),
       );

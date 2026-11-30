@@ -14,14 +14,14 @@ export const StageName = Schema.String.check(
 );
 export const BillingMode = Schema.Literals(["managed", "off"]);
 export const DeploymentFields = Schema.Struct({
-  CAIRN_DOMAIN: Domain,
-  CAIRN_STAGE: StageName,
-  CAIRN_AUTH: Schema.String,
-  CAIRN_BILLING: BillingMode,
-  CAIRN_SOCIAL_IMAGE: Schema.String.check(
+  PRDDD_DOMAIN: Domain,
+  PRDDD_STAGE: StageName,
+  PRDDD_AUTH: Schema.String,
+  PRDDD_BILLING: BillingMode,
+  PRDDD_SOCIAL_IMAGE: Schema.String.check(
     Schema.makeFilter((s: string) => Option.isSome(httpsHref(s))),
   ),
-  CAIRN_SUPPORT: Schema.String.check(
+  PRDDD_SUPPORT: Schema.String.check(
     Schema.makeFilter((s: string) => Option.isSome(supportHref(s))),
   ),
 });
@@ -45,12 +45,12 @@ export const authWays = Effect.fn("authWays")(function* (raw: string) {
   const ways = yield* Effect.forEach(names, (name) =>
     Schema.decodeUnknownEffect(Way)(name).pipe(
       Effect.mapError(
-        () => new SettingsInvalid({ message: `CAIRN_AUTH names ${name}, which is not a way in.` }),
+        () => new SettingsInvalid({ message: `PRDDD_AUTH names ${name}, which is not a way in.` }),
       ),
     ),
   );
   if (Array.isReadonlyArrayEmpty(ways))
-    return yield* new SettingsInvalid({ message: "CAIRN_AUTH names no way in." });
+    return yield* new SettingsInvalid({ message: "PRDDD_AUTH names no way in." });
   return HashSet.fromIterable(ways);
 });
 
@@ -66,12 +66,12 @@ export const presentSecret = Schema.is(
 export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: DeploymentInput) {
   // Decode public fields individually so an invalid value can never print surrounding secret bindings.
   const fields = yield* Schema.decodeUnknownEffect(DeploymentFields)({
-    CAIRN_DOMAIN: raw.CAIRN_DOMAIN,
-    CAIRN_STAGE: raw.CAIRN_STAGE,
-    CAIRN_AUTH: raw.CAIRN_AUTH,
-    CAIRN_BILLING: raw.CAIRN_BILLING,
-    CAIRN_SOCIAL_IMAGE: raw.CAIRN_SOCIAL_IMAGE,
-    CAIRN_SUPPORT: raw.CAIRN_SUPPORT,
+    PRDDD_DOMAIN: raw.PRDDD_DOMAIN,
+    PRDDD_STAGE: raw.PRDDD_STAGE,
+    PRDDD_AUTH: raw.PRDDD_AUTH,
+    PRDDD_BILLING: raw.PRDDD_BILLING,
+    PRDDD_SOCIAL_IMAGE: raw.PRDDD_SOCIAL_IMAGE,
+    PRDDD_SUPPORT: raw.PRDDD_SUPPORT,
   }).pipe(
     Effect.mapError(() => {
       const field = Array.findFirst(
@@ -83,7 +83,7 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
       });
     }),
   );
-  const ways = yield* authWays(fields.CAIRN_AUTH);
+  const ways = yield* authWays(fields.PRDDD_AUTH);
   if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });
   // The token unlocks a full export of the deployment, so a short, guessable one is refused.
@@ -96,29 +96,29 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     (!presentSecret(raw.GITHUB_CLIENT_ID) || !presentSecret(raw.GITHUB_CLIENT_SECRET))
   )
     return yield* new SettingsInvalid({
-      message: "CAIRN_AUTH turns github on, but its client ID or secret is unset.",
+      message: "PRDDD_AUTH turns github on, but its client ID or secret is unset.",
     });
   if (
     HashSet.has(ways, "google") &&
     (!presentSecret(raw.GOOGLE_CLIENT_ID) || !presentSecret(raw.GOOGLE_CLIENT_SECRET))
   )
     return yield* new SettingsInvalid({
-      message: "CAIRN_AUTH turns google on, but its client ID or secret is unset.",
+      message: "PRDDD_AUTH turns google on, but its client ID or secret is unset.",
     });
   if (
-    fields.CAIRN_BILLING === "managed" &&
+    fields.PRDDD_BILLING === "managed" &&
     (!presentSecret(raw.STRIPE_SECRET_KEY) || !presentSecret(raw.STRIPE_WEBHOOK_SECRET))
   )
     return yield* new SettingsInvalid({
       message: "Managed billing needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
     });
-  const support = yield* Effect.fromOption(supportHref(fields.CAIRN_SUPPORT)).pipe(Effect.orDie);
+  const support = yield* Effect.fromOption(supportHref(fields.PRDDD_SUPPORT)).pipe(Effect.orDie);
   return {
-    domain: fields.CAIRN_DOMAIN,
-    stage: fields.CAIRN_STAGE,
+    domain: fields.PRDDD_DOMAIN,
+    stage: fields.PRDDD_STAGE,
     ways,
-    billing: fields.CAIRN_BILLING,
-    socialImage: fields.CAIRN_SOCIAL_IMAGE,
+    billing: fields.PRDDD_BILLING,
+    socialImage: fields.PRDDD_SOCIAL_IMAGE,
     support,
     operatorToken: Redacted.make(raw.OPERATOR_TOKEN),
   };

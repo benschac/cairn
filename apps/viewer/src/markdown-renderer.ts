@@ -767,7 +767,7 @@ export const pageSearchText = (tree: Root) =>
   Array.flatMap(tree.children, function fields(node: RootContent): ReadonlyArray<string> {
     if (node.type === "heading") return [textOf(node)];
     if (node.type === "code")
-      return node.lang === "mermaid" || node.lang === "cairn-viewer"
+      return node.lang === "mermaid" || node.lang === "prddd-viewer"
         ? []
         : Array.filter(String.split(node.value, "\n"), String.isNonEmpty);
     if (node.type === "listItem") return Array.flatMap(strippedItem(node).children, fields);

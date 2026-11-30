@@ -700,7 +700,7 @@ const caseIndex = (path) => Number(/case-(\d+)\.ts$/.exec(path)?.[1] ?? -1);
 
 // The fixtures live outside the repo, so a `pnpm lint` or `pnpm format:check` running beside
 // this test never sees them. A node_modules link lets them resolve effect and @types/node.
-const dir = await realpath(await mkdtemp(join(tmpdir(), "cairn-effect-core-")));
+const dir = await realpath(await mkdtemp(join(tmpdir(), "prddd-effect-core-")));
 const setup = async () => {
   await symlink(join(root, "node_modules"), join(dir, "node_modules"), "dir");
 };

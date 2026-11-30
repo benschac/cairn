@@ -161,7 +161,7 @@ const polled = (answers: ReadonlyArray<Answer>) =>
           });
         }),
       );
-    vi.stubGlobal("location", new URL("http://cairn.test/"));
+    vi.stubGlobal("location", new URL("http://prddd.test/"));
     const heard = yield* Ref.make(Array.empty<Result.Result<Trace, string>>());
     const fiber = yield* pollTrace(TRACE_POLL_INTERVAL).pipe(
       Stream.provide(FetchHttpClient.layer),

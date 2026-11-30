@@ -64,7 +64,7 @@ it.effect(
         Layer.merge(
           NodeServices.layer,
           ConfigProvider.layer(
-            ConfigProvider.fromEnvRecord({ CAIRN_OPERATOR_TOKEN: "operator-test" }),
+            ConfigProvider.fromEnvRecord({ PRDDD_OPERATOR_TOKEN: "operator-test" }),
           ),
         ),
       ),
@@ -95,7 +95,7 @@ it.effect("a backup that ends without its trailer fails and leaves the previous 
       Layer.merge(
         NodeServices.layer,
         ConfigProvider.layer(
-          ConfigProvider.fromEnvRecord({ CAIRN_OPERATOR_TOKEN: "operator-test" }),
+          ConfigProvider.fromEnvRecord({ PRDDD_OPERATOR_TOKEN: "operator-test" }),
         ),
       ),
     ),
@@ -133,7 +133,7 @@ it.effect("a restore over the most parts the Worker accepts fails before sending
       Layer.merge(
         NodeServices.layer,
         ConfigProvider.layer(
-          ConfigProvider.fromEnvRecord({ CAIRN_OPERATOR_TOKEN: "operator-test" }),
+          ConfigProvider.fromEnvRecord({ PRDDD_OPERATOR_TOKEN: "operator-test" }),
         ),
       ),
     ),

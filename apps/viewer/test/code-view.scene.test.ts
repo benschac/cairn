@@ -370,7 +370,7 @@ it.effect(
   "the demo build fetches the patch's path as the server's build does, and says it is loading",
   () =>
     Effect.gen(function* () {
-      vi.stubGlobal("__CAIRN_SOURCE__", "demo");
+      vi.stubGlobal("__PRDDD_SOURCE__", "demo");
       const opened = appUpdate(
         model,
         Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.some(sha("a")) }),

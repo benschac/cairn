@@ -1,4 +1,4 @@
-import { Config as CairnConfig } from "@prddd/contract";
+import { Config as PrdddConfig } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -39,7 +39,7 @@ const REPLY = "REPLY-SECRET-LINE: the spec says to keep notes in a drawer.";
 /** The prompts the model was given, one message after another. */
 const seen = Ref.makeUnsafe<ReadonlyArray<string>>([]);
 
-/** A model that answers like the claude CLI one: text, then a finish part with usage and `cairn` metadata. */
+/** A model that answers like the claude CLI one: text, then a finish part with usage and `prddd` metadata. */
 const model = Layer.effect(
   LanguageModel.LanguageModel,
   LanguageModel.make({
@@ -51,7 +51,7 @@ const model = Layer.effect(
         Effect.as([
           { text: REPLY, type: "text" as const },
           {
-            metadata: { cairn: { apiMs: 800, costUsd: 0.25, firstTokenMs: 300, model: "ran" } },
+            metadata: { prddd: { apiMs: 800, costUsd: 0.25, firstTokenMs: 300, model: "ran" } },
             reason: "stop" as const,
             type: "finish" as const,
             usage: {
@@ -65,7 +65,7 @@ const model = Layer.effect(
   }),
 );
 
-const config = Schema.decodeSync(CairnConfig)({ planner: { model: "big" }, version: 1 });
+const config = Schema.decodeSync(PrdddConfig)({ planner: { model: "big" }, version: 1 });
 
 /** A step of the plan that makes one model call, with spans going to `tracer`. */
 const planning = (tracer: Tracer.Tracer) =>
@@ -96,7 +96,7 @@ const ancestorsOf = (span: Tracer.AnySpan): ReadonlyArray<string> =>
   );
 
 it.effect(
-  "each model call's span is a descendant of its step's span and carries its cairn.* attributes",
+  "each model call's span is a descendant of its step's span and carries its prddd.* attributes",
   () =>
     Effect.gen(function* () {
       const spans: Array<Tracer.NativeSpan> = [];
@@ -110,17 +110,17 @@ it.effect(
       expect(
         Array.map(
           [
-            "cairn.call",
-            "cairn.attempt",
-            "cairn.model",
-            "cairn.uncached",
-            "cairn.cacheRead",
-            "cairn.cacheWrite",
-            "cairn.output",
-            "cairn.reasoning",
-            "cairn.costUsd",
-            "cairn.apiSeconds",
-            "cairn.firstTokenSeconds",
+            "prddd.call",
+            "prddd.attempt",
+            "prddd.model",
+            "prddd.uncached",
+            "prddd.cacheRead",
+            "prddd.cacheWrite",
+            "prddd.output",
+            "prddd.reasoning",
+            "prddd.costUsd",
+            "prddd.apiSeconds",
+            "prddd.firstTokenSeconds",
           ],
           (key) => call?.attributes.get(key),
         ),
@@ -180,10 +180,10 @@ it("a header value is percent-decoded, and the traces path goes before a query",
   );
 });
 
-it("a=1,b=2 are the two headers, and the traces go to <endpoint>/v1/traces as the cairn service", () => {
+it("a=1,b=2 are the two headers, and the traces go to <endpoint>/v1/traces as the prddd service", () => {
   expect(tracerOptions("http://localhost:4318/", "a=1,b=2")).toEqual({
     headers: { a: "1", b: "2" },
-    resource: { serviceName: "cairn", serviceVersion: CLI_VERSION },
+    resource: { serviceName: "prddd", serviceVersion: CLI_VERSION },
     shutdownTimeout: Duration.seconds(2),
     url: "http://localhost:4318/v1/traces",
   });
@@ -209,7 +209,7 @@ const bodyText = (request: HttpClientRequest.HttpClientRequest) =>
   Predicate.isTagged(request.body, "Uint8Array") ? new TextDecoder().decode(request.body.body) : "";
 
 it.effect(
-  "with an endpoint set, spans go to it with the headers, as the cairn service, and no prompt text",
+  "with an endpoint set, spans go to it with the headers, as the prddd service, and no prompt text",
   () =>
     Effect.gen(function* () {
       const { client, requests } = yield* recording;
@@ -235,8 +235,8 @@ it.effect(
       expect(first?.url).toBe("http://collector.test:4318/v1/traces");
       expect([first?.headers.a, first?.headers.b]).toEqual(["1", "2"]);
       const text = Array.join(Array.map(sent, bodyText), "\n");
-      expect(String.includes('"cairn"')(text)).toBe(true);
-      expect(String.includes("cairn.costUsd")(text)).toBe(true);
+      expect(String.includes('"prddd"')(text)).toBe(true);
+      expect(String.includes("prddd.costUsd")(text)).toBe(true);
       expect(String.includes("PRD-SECRET-LINE")(text)).toBe(false);
       expect(String.includes("REPLY-SECRET-LINE")(text)).toBe(false);
     }),
@@ -332,7 +332,7 @@ it.effect("a failed call exports no part of the error it failed with", () =>
   }),
 );
 
-it.effect("a model call interrupted in flight still carries its cairn.* attributes", () =>
+it.effect("a model call interrupted in flight still carries its prddd.* attributes", () =>
   Effect.gen(function* () {
     const spans: Array<Tracer.NativeSpan> = [];
     const started = yield* Deferred.make<void>();
@@ -359,8 +359,8 @@ it.effect("a model call interrupted in flight still carries its cairn.* attribut
     const call = Array.findFirst(spans, (span) => span.name === "Planner.call");
     expect(
       Option.map(call, (span) => [
-        span.attributes.get("cairn.call"),
-        span.attributes.get("cairn.outcome"),
+        span.attributes.get("prddd.call"),
+        span.attributes.get("prddd.outcome"),
       ]),
     ).toEqual(Option.some(["spec", "failed"]));
   }),

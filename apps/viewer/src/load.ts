@@ -31,9 +31,9 @@ export const describeTraceError = (error: TraceError) =>
 
 /**
  * The source this build was made for (see `source.ts`). Read where it is used, not once, so a test
- * can name another with `vi.stubGlobal("__CAIRN_SOURCE__", ...)`.
+ * can name another with `vi.stubGlobal("__PRDDD_SOURCE__", ...)`.
  */
-export const currentSource = (): Source => ({ kind: __CAIRN_SOURCE__ });
+export const currentSource = (): Source => ({ kind: __PRDDD_SOURCE__ });
 
 /** Whether this is the demo build, which has no server behind it: nothing under `/api` can be fetched. */
 export const isDemoBuild = (): boolean => currentSource().kind === "demo";
@@ -107,7 +107,7 @@ export const fetchDemoPatch = (path: string): Effect.Effect<string, string> =>
 
 /** Fetch a patch route's text from this build's source. */
 export const fetchPatch = (path: string): Effect.Effect<string, string> =>
-  __CAIRN_SOURCE__ === "demo" ? fetchDemoPatch(path) : fetchServedPatch(path);
+  __PRDDD_SOURCE__ === "demo" ? fetchDemoPatch(path) : fetchServedPatch(path);
 
 // THE LOCAL SOURCE
 
@@ -187,7 +187,7 @@ export const pollTrace = (
  * on the demo's branch.
  */
 export const loadTraceOnce = (): Effect.Effect<Trace, string> =>
-  __CAIRN_SOURCE__ === "demo"
+  __PRDDD_SOURCE__ === "demo"
     ? loadDemoTrace().pipe(Effect.mapError(describeTraceError))
     : Effect.fail("This build loads no trace once.");
 
