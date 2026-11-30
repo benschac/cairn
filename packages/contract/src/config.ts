@@ -226,7 +226,16 @@ export const ModelAccess = Schema.Struct({
   note: Schema.optionalKey(Schema.String),
 });
 export type ModelAccess = typeof ModelAccess.Type;
+const positiveCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 const Routing = Schema.Struct({
+  adaptive: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  minTasks: positiveCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(5))),
+  window: positiveCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(30))),
+  explore: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  thresholds: Schema.Struct({
+    firstPass: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.6))),
+    hours: Schema.optionalKey(rate),
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   catalog: Catalog.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({ version: "legacy", models: [] })),
   ),

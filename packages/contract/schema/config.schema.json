@@ -24,6 +24,18 @@
     "routing": {
       "type": "object",
       "properties": {
+        "adaptive": { "type": "boolean" },
+        "minTasks": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "window": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "explore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "thresholds": {
+          "type": "object",
+          "properties": {
+            "firstPass": { "type": "number", "minimum": 0, "maximum": 1 },
+            "hours": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
         "catalog": {
           "type": "object",
           "properties": {

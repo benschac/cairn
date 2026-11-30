@@ -22,7 +22,7 @@ const emptyUsage: Usage = {
 };
 type CostFields = Pick<Attempt, "cost" | "costSource">;
 
-const costOf = (
+export const costOf = (
   reported: number | null | undefined,
   route: Attempt["route"],
   usage: Usage,
