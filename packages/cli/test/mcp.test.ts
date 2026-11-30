@@ -119,9 +119,15 @@ it.effect(
         lint.structuredContent,
       );
       expect(report.errors > 0).toBe(Result.isFailure(cliLint));
+      expect(lint.content).toEqual([
+        { type: "text", text: expect.stringContaining(`Lint found ${report.errors} errors`) },
+      ]);
       yield* runCli(["status", "--json"]);
       const status = yield* call("status", { task: null });
       expect(status.structuredContent).toMatchObject({ trace: { tasks: [{ id: "t1" }] } });
+      expect(status.content).toEqual([
+        { type: "text", text: expect.stringMatching(/^Tasks: 1, pending human gates: [0-9]+\./u) },
+      ]);
       const unknown = yield* Effect.flip(runCli(["status", "unknown"]));
       const refused = yield* call("status", { task: "unknown" });
       expect(unknown).toMatchObject({ code: "unknown-task" });
