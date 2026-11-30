@@ -98,6 +98,10 @@ export const attemptsFor = (
   const pastLimit: Array<StatusEvent> = [];
   let terminal = false;
   let open: Attempt | undefined;
+  // The task machine accepts `start` only from `pending` and `failed`, so only those open an attempt.
+  let startable = true;
+  // `landed` is final: the machine ignores every event after it, so none closes or opens an attempt.
+  let landed = false;
   const reachedLimit = (attempt: Attempt) => {
     if (attempt.outcome !== "failed") return false;
     const specified = limits.tasks[attempt.task];
@@ -137,6 +141,7 @@ export const attemptsFor = (
     });
     attempts[attempts.length - 1] = attempt;
     open = undefined;
+    startable = attempt.outcome === "failed";
     terminal = reachedLimit(attempt);
   };
   // loop: closing an attempt or reaching a terminal limit changes how later events are interpreted.
@@ -151,10 +156,14 @@ export const attemptsFor = (
       continue;
     }
     accepted.push(event);
+    if (landed) continue;
     if (event.status !== "running") {
       update(event);
+      landed = event.status === "landed";
       continue;
     }
+    if (!startable) continue;
+    startable = false;
     const previous = Array.last(attempts);
     const model = event.model ?? task?.model ?? "unknown";
     const reasoning = event.reasoning ?? task?.reasoning ?? "medium";
