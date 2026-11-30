@@ -603,6 +603,67 @@
                 "items": {
                   "type": "object",
                   "properties": {
+                    "kind": { "type": "string", "enum": ["status"] },
+                    "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                    "harness": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1 },
+                        "version": { "type": "string" }
+                      },
+                      "required": ["name", "version"],
+                      "additionalProperties": true
+                    },
+                    "attempt": {
+                      "type": "string",
+                      "enum": ["first", "retry", "escalation", "repair"]
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cachedInput": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cacheWrite": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "output": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "reasoning": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        }
+                      },
+                      "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                      "additionalProperties": true
+                    },
+                    "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "route": {
+                      "type": "string",
+                      "enum": ["subscription", "api", "gateway", "unified"]
+                    },
+                    "failure": {
+                      "type": "string",
+                      "enum": ["checks", "agent", "infra", "upstream"]
+                    },
                     "actor": {
                       "anyOf": [
                         { "type": "string", "enum": ["orchestrator"] },
@@ -625,7 +686,18 @@
                     "v": { "type": "number", "enum": [1] }
                   },
                   "required": ["status", "taskId", "ts"],
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "allOf": [
+                    {
+                      "not": {
+                        "required": ["route", "cost"],
+                        "properties": {
+                          "route": { "const": "subscription" },
+                          "cost": { "type": "number" }
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               "gate": {
