@@ -1,11 +1,13 @@
 import {
   Array,
   Effect,
+  Iterable,
   Option,
   Order,
   Predicate,
   RegExp as Rx,
   Record,
+  Result,
   Schema,
   String,
 } from "effect";
@@ -55,31 +57,51 @@ const encodeString = Schema.encodeSync(textCodec);
 
 const decodeHeaderText = Schema.decodeOption(Schema.StringFromBase64Url);
 const decodeHeader = Schema.decodeOption(
-  Schema.fromJsonString(Schema.Struct({ alg: Schema.String })),
+  Schema.fromJsonString(
+    Schema.Struct({ alg: Schema.String, enc: Schema.optionalKey(Schema.String) }),
+  ),
 );
-/** Walk token runs once; a run without a following dot cannot be a compact JOSE header. */
+const headerOf = (text: string) => Option.flatMap(decodeHeaderText(text), decodeHeader);
+/** A signed token's payload and signature after its header. */
+const signed = /\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/uy;
+/** An encrypted token's four parts after its header; the encrypted key can be empty. */
+const encrypted = /\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+/uy;
+/**
+ * Walk token runs once, lazily; a run without a following dot cannot be a compact JOSE header. A
+ * header that names `enc` is an encrypted token and tries its five parts first; any other tries
+ * the three parts of a signed token first, so dotted words after a signature stay.
+ */
 const jwtSpans = (value: string): ReadonlyArray<Span> => {
-  // Five-part encrypted tokens can have an empty encrypted key. Match all five before trying three.
-  const suffix =
-    /(?:\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*)/uy;
-  return Array.flatMap(Array.fromIterable(String.matchAll(/[A-Za-z0-9_-]+/gu)(value)), (match) => {
-    const run = match[0];
-    const beginning = Option.getOrThrow(Option.fromUndefinedOr(match.index));
-    const end = beginning + run.length;
-    if (value[end] !== ".") return [];
-    const prefix = String.indexOf("eyJ")(run);
-    const isHeader = Option.isSome(Option.flatMap(decodeHeaderText(run), decodeHeader));
-    if (Option.isNone(prefix) && !isHeader) return [];
-    suffix.lastIndex = end;
-    if (!suffix.test(value)) return [];
-    return [
-      {
-        start: beginning + (isHeader ? 0 : Option.getOrThrow(prefix)),
-        end: suffix.lastIndex,
-        kind: "jwt",
-      },
-    ];
-  });
+  // The runs inside a token found already (its payload starts `eyJ` too) start no other token.
+  let covered = 0;
+  return Array.fromIterable(
+    Iterable.filterMap(String.matchAll(/[A-Za-z0-9_-]+/gu)(value), (match) => {
+      const run = match[0];
+      const beginning = Option.getOrThrow(Option.fromUndefinedOr(match.index));
+      const end = beginning + run.length;
+      if (beginning < covered || value[end] !== ".") return Result.failVoid;
+      const whole = headerOf(run);
+      const offset = Option.isSome(whole) ? Option.some(0) : String.indexOf("eyJ")(run);
+      if (Option.isNone(offset)) return Result.failVoid;
+      const header = Option.isSome(whole) ? whole : headerOf(String.slice(offset.value)(run));
+      const order = Option.exists(header, ({ enc }) => enc !== undefined)
+        ? [encrypted, signed]
+        : [signed, encrypted];
+      return Option.match(
+        Array.findFirst(order, (suffix) => {
+          suffix.lastIndex = end;
+          return suffix.test(value) ? Option.some(suffix.lastIndex) : Option.none();
+        }),
+        {
+          onNone: () => Result.failVoid,
+          onSome: (stop) => {
+            covered = stop;
+            return Result.succeed({ start: beginning + offset.value, end: stop, kind: "jwt" });
+          },
+        },
+      );
+    }),
+  );
 };
 
 const literalMatcher = (secret: string, kind: string) => {
