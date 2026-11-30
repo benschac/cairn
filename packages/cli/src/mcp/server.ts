@@ -1,5 +1,6 @@
 import { Array, Context, Effect, Fiber, Layer, Ref, Schema, Scope, Semaphore } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
+import { LocalViewer } from "../operations/serve.ts";
 import { CLI_VERSION } from "../observability.ts";
 import { tools } from "./tools.ts";
 
@@ -71,5 +72,5 @@ export const stdioServer = McpServer.layerStdio({
   name: "prd",
   version: CLI_VERSION,
   protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
-  registrations,
+  registrations: registrations.pipe(Layer.provide(LocalViewer.layer)),
 });

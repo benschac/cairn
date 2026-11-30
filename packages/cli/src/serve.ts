@@ -88,15 +88,23 @@ export const ReportedFailures = ErrorReporter.layer([
 export const Routes = Layer.mergeAll(PresenceRoute, ApiRoutes, ViewerRoutes);
 
 /** The server on `CAIRN_PRESENCE_PORT` (default 4310), serving the built viewer. */
-export const server = HttpRouter.serve(Routes).pipe(
-  Layer.provide(Room.layer),
-  Layer.provide(Repository.layer()),
-  Layer.provide(TraceStore.layer),
-  Layer.provide(Layer.merge(gitLayer(), MainCheckout.layer())),
-  Layer.provide(ViewerDirectory.built),
-  Layer.provide(ReportedFailures),
-  Layer.provide(NodeHttpServer.layerConfig(createServer, { port })),
-);
+export const serverFor = (directory = ".", loopback = false) =>
+  HttpRouter.serve(Routes).pipe(
+    Layer.provide(Room.layer),
+    Layer.provide(Repository.layer(directory)),
+    Layer.provide(TraceStore.layer),
+    Layer.provide(Layer.merge(gitLayer(directory), MainCheckout.layer(directory))),
+    Layer.provide(ViewerDirectory.built),
+    Layer.provide(ReportedFailures),
+    Layer.provideMerge(
+      NodeHttpServer.layerConfig(
+        createServer,
+        loopback ? { port, host: Config.succeed("127.0.0.1") } : { port },
+      ),
+    ),
+  );
+
+export const server = serverFor();
 
 /** `prd serve`: runs until interrupted. */
 export const serveCommand = Command.make("serve", {}, () => Layer.launch(server)).pipe(
