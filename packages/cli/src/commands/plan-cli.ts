@@ -5,6 +5,8 @@ import {
   PlanResult,
   PrdSectionId,
   operations,
+  type Operation,
+  type Operational,
 } from "@prddd/contract";
 import { Array, Console, Effect, FileSystem, Record, Ref, Schema, Struct } from "effect";
 import { TerminalCapabilities } from "effect/cli";
@@ -71,129 +73,150 @@ const answersOf = Effect.fn("planCli.answers")(function* (
 });
 const render = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
   Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(Effect.andThen(Console.log));
-const runPlanCliSteps = Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
-  const terminal = yield* Console.Console;
-  const taskAnswer = yield* Ref.make<"yes" | "no" | "statements" | null>(null);
-  const run = <A, R>(action: Effect.Effect<A, OperationError, R>) =>
-    (mode.json || options.yes
-      ? action
-      : Effect.provideService(action, TerminalTaskReview, taskAnswer)
-    ).pipe(
-      (step) => (mode.json ? step : Effect.provideService(step, PlanTerminalOutput, terminal)),
-      Effect.provideService(
-        Console.Console,
-        mode.json
-          ? Struct.assign(terminal, {
-              log: (...args: ReadonlyArray<unknown>) => terminal.error(...args),
-            })
-          : terminal,
-      ),
-      Effect.tapError((error) =>
-        mode.json ? render(OperationError, error).pipe(Effect.orDie) : Effect.void,
-      ),
-      reportOperationError,
-    );
-  const invalid = (
-    message: string,
-    hint = "Supply --continue and exactly one of --answer or --answers.",
-  ) =>
-    run(
-      Effect.fail({
-        code: "invalid-input",
-        message,
-        hint,
-        field: null,
-        changed: [],
-      }),
-    );
-  if (mode.decision === undefined && (mode.answer !== undefined || mode.answers !== undefined))
-    return yield* invalid("A continuation answer requires --continue.");
-  if (
-    mode.decision !== undefined &&
-    ((mode.answer === undefined) === (mode.answers === undefined) ||
-      options.accept !== undefined ||
-      options.spec ||
-      options.respec ||
-      options.dryRun === true ||
-      options.yes ||
-      Array.isReadonlyArrayNonEmpty(options.part ?? []) ||
-      options.planner?.model !== undefined ||
-      options.planner?.provider !== undefined ||
-      options.planner?.source !== undefined)
-  )
-    return yield* invalid("A continuation uses its stored planning options and one answer.");
-  if (options.accept !== undefined) {
-    if (
-      options.dryRun === true ||
-      options.spec ||
-      options.respec ||
-      Array.isReadonlyArrayNonEmpty(options.part ?? [])
-    )
-      return yield* invalid(
-        "--accept applies only to the selected spec section.",
-        "Run plan --accept <section> on its own.",
+type Runnable<O extends Operation, R> = O & {
+  readonly run: (input: O["input"]["Type"]) => Effect.Effect<O["output"]["Type"], Operational, R>;
+};
+/** The three operations the terminal loop calls: the live ones, or a fixture's with its own Planner. */
+export interface PlanOperations<R> {
+  readonly plan: Runnable<(typeof operations)["plan"], R>;
+  readonly continue: Runnable<(typeof operations)["plan-continue"], R>;
+  readonly accept: Runnable<(typeof operations)["plan-accept"], R>;
+}
+/** The loop `prd plan` runs over `ops`: it asks each decision's question and continues it. */
+export const planLoop = <Services>(ops: PlanOperations<Services>) =>
+  Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
+    const terminal = yield* Console.Console;
+    const taskAnswer = yield* Ref.make<"yes" | "no" | "statements" | null>(null);
+    const run = <A, R>(action: Effect.Effect<A, OperationError, R>) =>
+      (mode.json || options.yes
+        ? action
+        : Effect.provideService(action, TerminalTaskReview, taskAnswer)
+      ).pipe(
+        (step) => (mode.json ? step : Effect.provideService(step, PlanTerminalOutput, terminal)),
+        Effect.provideService(
+          Console.Console,
+          mode.json
+            ? Struct.assign(terminal, {
+                log: (...args: ReadonlyArray<unknown>) => terminal.error(...args),
+              })
+            : terminal,
+        ),
+        Effect.tapError((error) =>
+          mode.json ? render(OperationError, error).pipe(Effect.orDie) : Effect.void,
+        ),
+        reportOperationError,
       );
-    const result = yield* run(
-      runOperation(livePlanAcceptOperation, { section: options.accept }, Console.error),
-    );
-    if (mode.json) yield* render(operations["plan-accept"].output, result);
-    return yield* Effect.void;
-  }
-  if (Array.some(options.part ?? [], (id) => !Schema.is(PrdSectionId)(id))) {
-    yield* checkPlanTargets(options).pipe(
-      Effect.catch((error) => invalid(error.message, "Name a PRD heading or list item.")),
-    );
-  }
-  const raw = {
-    part: options.part ?? [],
-    stopAfter: options.spec ? "spec" : null,
-    dryRun: options.dryRun ?? false,
-    respec: options.respec,
-    model: options.planner?.model ?? null,
-    source: options.planner?.source ?? null,
-    provider: options.planner?.provider ?? null,
-  };
-  const answers =
-    mode.answers === undefined
-      ? {}
-      : yield* (yield* FileSystem.FileSystem).readFileString(mode.answers).pipe(
-          Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(ContinueInput.fields.answers))),
-          Effect.catch(() => invalid("Could not read the statement answers as a JSON object.")),
+    const invalid = (
+      message: string,
+      hint = "Supply --continue and exactly one of --answer or --answers.",
+    ) =>
+      run(
+        Effect.fail({
+          code: "invalid-input",
+          message,
+          hint,
+          field: null,
+          changed: [],
+        }),
+      );
+    if (mode.decision === undefined && (mode.answer !== undefined || mode.answers !== undefined))
+      return yield* invalid("A continuation answer requires --continue.");
+    if (
+      mode.decision !== undefined &&
+      ((mode.answer === undefined) === (mode.answers === undefined) ||
+        options.accept !== undefined ||
+        options.spec ||
+        options.respec ||
+        options.dryRun === true ||
+        options.yes ||
+        Array.isReadonlyArrayNonEmpty(options.part ?? []) ||
+        options.planner?.model !== undefined ||
+        options.planner?.provider !== undefined ||
+        options.planner?.source !== undefined)
+    )
+      return yield* invalid("A continuation uses its stored planning options and one answer.");
+    if (options.accept !== undefined) {
+      if (
+        options.dryRun === true ||
+        options.spec ||
+        options.respec ||
+        Array.isReadonlyArrayNonEmpty(options.part ?? [])
+      )
+        return yield* invalid(
+          "--accept applies only to the selected spec section.",
+          "Run plan --accept <section> on its own.",
         );
-  let result =
-    mode.decision === undefined
-      ? yield* run(runOperation(livePlanOperation, raw, Console.error))
-      : yield* run(
-          runOperation(
-            livePlanContinueOperation,
-            {
-              decision: mode.decision,
-              answers,
-              answer: mode.answer ?? null,
-            },
-            Console.error,
-          ),
-        );
-  if (mode.json) {
-    yield* render(PlanResult, result);
+      const result = yield* run(
+        runOperation(ops.accept, { section: options.accept }, Console.error),
+      );
+      if (mode.json) yield* render(operations["plan-accept"].output, result);
+      return yield* Effect.void;
+    }
+    if (Array.some(options.part ?? [], (id) => !Schema.is(PrdSectionId)(id))) {
+      yield* checkPlanTargets(options).pipe(
+        Effect.catch((error) => invalid(error.message, "Name a PRD heading or list item.")),
+      );
+    }
+    const raw = {
+      part: options.part ?? [],
+      stopAfter: options.spec ? "spec" : null,
+      dryRun: options.dryRun ?? false,
+      respec: options.respec,
+      model: options.planner?.model ?? null,
+      source: options.planner?.source ?? null,
+      provider: options.planner?.provider ?? null,
+    };
+    const answers =
+      mode.answers === undefined
+        ? {}
+        : yield* (yield* FileSystem.FileSystem).readFileString(mode.answers).pipe(
+            Effect.flatMap(
+              Schema.decodeEffect(Schema.fromJsonString(ContinueInput.fields.answers)),
+            ),
+            Effect.catch(() => invalid("Could not read the statement answers as a JSON object.")),
+          );
+    let result =
+      mode.decision === undefined
+        ? yield* run(runOperation(ops.plan, raw, Console.error))
+        : yield* run(
+            runOperation(
+              ops.continue,
+              {
+                decision: mode.decision,
+                answers,
+                answer: mode.answer ?? null,
+              },
+              Console.error,
+            ),
+          );
+    if (mode.json) {
+      yield* render(PlanResult, result);
+      return yield* Effect.void;
+    }
+    // loop: every answer can produce another persisted decision.
+    while (result.kind === "needs-decision") {
+      const task = yield* Ref.getAndSet(taskAnswer, null);
+      const input =
+        task === null
+          ? yield* answersOf(result, options.yes)
+          : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
+      result = yield* run(runOperation(ops.continue, input, Console.error));
+    }
+    if (result.kind === "done")
+      yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
+    if (result.kind === "stopped") yield* Console.log(result.message);
+    if (result.kind === "done" && Array.contains(result.wrote, ".cairn/manifest.json"))
+      yield* Console.log("Wrote .cairn/manifest.json");
     return yield* Effect.void;
-  }
-  // loop: every answer can produce another persisted decision.
-  while (result.kind === "needs-decision") {
-    const task = yield* Ref.getAndSet(taskAnswer, null);
-    const input =
-      task === null
-        ? yield* answersOf(result, options.yes)
-        : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
-    result = yield* run(runOperation(livePlanContinueOperation, input, Console.error));
-  }
-  if (result.kind === "done")
-    yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
-  if (result.kind === "stopped") yield* Console.log(result.message);
-  if (result.kind === "done" && Array.contains(result.wrote, ".cairn/manifest.json"))
-    yield* Console.log("Wrote .cairn/manifest.json");
-  return yield* Effect.void;
-});
+  });
+// Built on each call: plan.ts imports this module, so the live operations are not yet defined
+// while it loads.
+const runPlanCliSteps = (options: PlanOptions, mode: Mode) =>
+  planLoop({
+    plan: livePlanOperation,
+    continue: livePlanContinueOperation,
+    accept: livePlanAcceptOperation,
+  })(options, mode);
 
 export const runPlanCli = (options: PlanOptions, mode: Mode) => {
   const steps = runPlanCliSteps(options, mode);
