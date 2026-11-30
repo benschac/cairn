@@ -121,7 +121,8 @@ export const metricsOf = (
       const total = taskCostOf(task, catalog);
       if (total.unknown > 0) {
         leftOutTasks++;
-        leftOut += total.unknown;
+        // `leftOut.attempts` counts attempts; a review's or conflict's unknown cost leaves out its task only.
+        leftOut += Array.length(Array.filter(task.attempts, (attempt) => attempt.cost === null));
       } else {
         cost += total.cost;
         if (won) pricedVerified++;
@@ -140,15 +141,20 @@ export const metricsOf = (
           knownAttemptCost += attempt.cost;
           pricedAttempts++;
         }
-        if (attempt.usage.input === null || attempt.usage.cachedInput === null)
-          cacheReported = false;
-        else {
-          input += attempt.usage.input;
-          cached += attempt.usage.cachedInput;
-        }
         if (attempt.usage.reasoning !== null) {
           reasoningReported = true;
           reasoning += attempt.usage.reasoning;
+        }
+      }
+      // loop: cache utilization is cached input over all input, review and conflict sessions included.
+      for (const { usage } of Array.appendAll<Attempt | UsageEvent, Attempt | UsageEvent>(
+        task.attempts,
+        task.usageEvents,
+      )) {
+        if (usage.input === null || usage.cachedInput === null) cacheReported = false;
+        else {
+          input += usage.input;
+          cached += usage.cachedInput;
         }
       }
       const labels = task.reviewLabels ?? [];
