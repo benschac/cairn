@@ -2,7 +2,7 @@
 
 The hosted app runs in your Cloudflare account. Its Worker serves the site, D1 stores workspace records, and each PRD has a Durable Object with its own SQLite history. Large revision bodies live in R2. Use a domain in that Cloudflare account and configure the sender `sign-in@mail.<your-domain>` for sign-in links and invitations.
 
-Install the repository's locked dependencies with `pnpm install --frozen-lockfile`. Authenticate Alchemy to the intended Cloudflare account. Set these values in the environment of the plan and deploy commands, or in `apps/hosted/.env`. Values exported by the shell take precedence. Keep secrets out of version control.
+Install the repository's locked dependencies with `pnpm install --frozen-lockfile`. Authenticate Alchemy to the intended Cloudflare account. Export `CAIRN_STAGE` in the shell that runs both commands. The package scripts use it to select the Alchemy stage and default to `prod`. Set the remaining values in that environment or in `apps/hosted/.env`. Exported values take precedence. Keep secrets out of version control.
 
 | Setting              | What to supply                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------- |

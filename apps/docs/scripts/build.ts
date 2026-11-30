@@ -33,9 +33,7 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
         onNone: () => Effect.fail("CAIRN_SUPPORT must be an email address or HTTPS URL."),
         onSome: (href) =>
           Effect.succeed(
-            "Contact [your deployment operator](" +
-              String.replaceAll(")", "%29")(String.replaceAll("(", "%28")(href)) +
-              ") for this self-hosted workspace.",
+            "Contact [support for this deployment](<" + href + ">) for help with your workspace.",
           ),
       }),
   });
