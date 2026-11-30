@@ -28,7 +28,11 @@ export const publicText = (markdown: string) => {
 };
 export const searchRows = Effect.fn("publicSearch")(function* (text: string) {
   const sql = yield* D1Client.D1Client;
-  const q = Array.filter(String.split(String.trim(text), /\s+/u), String.isNonEmpty);
+  // The first sixteen distinct words: each one is a nested clause, and SQLite caps the depth at 100.
+  const q = Array.take(
+    Array.dedupe(Array.filter(String.split(String.trim(text), /\s+/u), String.isNonEmpty)),
+    16,
+  );
   // Different words may match different bounded FTS rows for the same document.
   const clause = Array.isReadonlyArrayEmpty(q)
     ? sql`1=1`
