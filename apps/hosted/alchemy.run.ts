@@ -1,18 +1,60 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
+import { State } from "alchemy/State";
+import * as Schema from "effect/Schema";
 import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import { StageName, Domain, decodeDeployment, resourceNameFor } from "./src/config.ts";
 import * as Redacted from "effect/Redacted";
 
 import type { PrdRoom } from "./src/room/room.ts";
 
 import { viewerAssets } from "./src/viewer-assets.ts";
 
+const configuredStage = Config.option(Config.schema(StageName, "CAIRN_STAGE"));
+const stage = Effect.gen(function* () {
+  const active = yield* Alchemy.Stage;
+  const explicit = yield* configuredStage;
+  if (Option.isSome(explicit) && explicit.value !== active)
+    return yield* Config.fail(
+      new ConfigProvider.SourceError({ message: "CAIRN_STAGE must match the Alchemy --stage." }),
+    );
+  return active;
+});
+
+// Read only this resource's name. An existing stage may have Alchemy-generated names.
+const resourceName = (fqn: string, suffix: string) =>
+  Effect.gen(function* () {
+    const store = yield* yield* State;
+    const currentStage = yield* stage;
+    const previous = yield* store.get({ stack: "CairnHosted", stage: currentStage, fqn });
+    if (previous?.kind === "action")
+      return yield* Config.fail(
+        new ConfigProvider.SourceError({ message: `Expected a resource at ${fqn}.` }),
+      );
+    const name: unknown = previous?.props?.name;
+    if (name !== undefined && !Schema.is(Schema.String)(name))
+      return yield* Config.fail(
+        new ConfigProvider.SourceError({ message: `Invalid stored name for ${fqn}.` }),
+      );
+    const explicit = yield* configuredStage;
+    return resourceNameFor(
+      explicit,
+      suffix,
+      previous === undefined ? Option.none() : Option.some(name),
+    );
+  });
+
 // Every deploy applies the migrations it has not applied yet, in the order of their numeric prefix.
-export const Database = Cloudflare.D1.Database("Database", { migrations: "./src/d1/migrations" });
+export const Database = Cloudflare.D1.Database("Database", {
+  name: resourceName("Database", "database"),
+  migrations: "./src/d1/migrations",
+});
 
 // Revision bodies over 512 KiB, reached only through a document's room (see spec.hosted-launch.room).
-export const Blobs = Cloudflare.R2.Bucket("Blobs");
+export const Blobs = Cloudflare.R2.Bucket("Blobs", { name: resourceName("Blobs", "blobs") });
 
 // Sign-in links and invitations. The sender's address is set by the deployment's domain.
 export const Mail = Cloudflare.Email.SendEmail("Mail");
@@ -21,8 +63,31 @@ export const Mail = Cloudflare.Email.SendEmail("Mail");
 const optionalSecret = (name: string) =>
   Config.Redacted(name).pipe(Config.withDefault(Redacted.make("")));
 
+const publicBindings = {
+  CAIRN_STAGE: stage,
+  CAIRN_DOMAIN: Config.schema(Domain, "CAIRN_DOMAIN"),
+  CAIRN_AUTH: Config.String("CAIRN_AUTH").pipe(Config.withDefault("github,google,email")),
+  CAIRN_BILLING: Config.String("CAIRN_BILLING").pipe(Config.withDefault("managed")),
+  CAIRN_SOCIAL_IMAGE: Config.String("CAIRN_SOCIAL_IMAGE"),
+  CAIRN_SUPPORT: Config.String("CAIRN_SUPPORT").pipe(
+    Config.withDefault("https://github.com/benschac/prddd/issues"),
+  ),
+};
+
+const secrets = {
+  OPERATOR_TOKEN: Config.Redacted("OPERATOR_TOKEN"),
+  STRIPE_SECRET_KEY: optionalSecret("STRIPE_SECRET_KEY"),
+  STRIPE_WEBHOOK_SECRET: optionalSecret("STRIPE_WEBHOOK_SECRET"),
+  GITHUB_CLIENT_ID: optionalSecret("GITHUB_CLIENT_ID"),
+  GITHUB_CLIENT_SECRET: optionalSecret("GITHUB_CLIENT_SECRET"),
+  GOOGLE_CLIENT_ID: optionalSecret("GOOGLE_CLIENT_ID"),
+  GOOGLE_CLIENT_SECRET: optionalSecret("GOOGLE_CLIENT_SECRET"),
+};
+
 /** One Worker for every workspace. `src/worker.ts` exports its `fetch` and `scheduled` handlers. */
 export const Hosted = Cloudflare.Worker("Hosted", {
+  name: resourceName("Hosted", "hosted"),
+  domain: publicBindings.CAIRN_DOMAIN,
   main: "./src/worker.ts",
   compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
   // Retries the room calls of a revocation that failed (see spec.hosted-launch.room).
@@ -40,23 +105,12 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     // (the class is exported by `src/worker.ts`).
     ROOMS: Cloudflare.DurableObject<PrdRoom>("PrdRoom"),
     MAIL: Mail,
-    // The site's domain: sign-in runs on it, and mail comes from a subdomain of it.
-    CAIRN_SOCIAL_IMAGE: Config.String("CAIRN_SOCIAL_IMAGE").pipe(Config.withDefault("")),
-    CAIRN_DOMAIN: Config.String("CAIRN_DOMAIN"),
-    // The ways in an operator turns on, a subset of `github,google,email`.
-    CAIRN_AUTH: Config.String("CAIRN_AUTH").pipe(Config.withDefault("github,google,email")),
-    // `managed` puts a new workspace on the free plan; `off` puts every workspace on `self-hosted`.
-    CAIRN_BILLING: Config.String("CAIRN_BILLING").pipe(Config.withDefault("managed")),
+    ...publicBindings,
+    ...secrets,
     // The plans' limits as JSON (see spec.hosted-launch.entitlements); managed billing needs them.
     PLANS: Config.String("PLANS").pipe(Config.withDefault("")),
     // Signs Better Auth's session cookies: made once, kept across deploys.
     AUTH_SECRET: Alchemy.makeRandom("AuthSecret"),
-    STRIPE_SECRET_KEY: optionalSecret("STRIPE_SECRET_KEY"),
-    STRIPE_WEBHOOK_SECRET: optionalSecret("STRIPE_WEBHOOK_SECRET"),
-    GITHUB_CLIENT_ID: optionalSecret("GITHUB_CLIENT_ID"),
-    GITHUB_CLIENT_SECRET: optionalSecret("GITHUB_CLIENT_SECRET"),
-    GOOGLE_CLIENT_ID: optionalSecret("GOOGLE_CLIENT_ID"),
-    GOOGLE_CLIENT_SECRET: optionalSecret("GOOGLE_CLIENT_SECRET"),
   },
 });
 
@@ -73,6 +127,23 @@ export default Alchemy.Stack(
     state: Cloudflare.state(),
   },
   Effect.gen(function* () {
+    const values = yield* Effect.all(publicBindings);
+    const credentials = yield* Effect.all(secrets);
+    yield* decodeDeployment({
+      ...values,
+      OPERATOR_TOKEN: Redacted.value(credentials.OPERATOR_TOKEN),
+      STRIPE_SECRET_KEY: Redacted.value(credentials.STRIPE_SECRET_KEY),
+      STRIPE_WEBHOOK_SECRET: Redacted.value(credentials.STRIPE_WEBHOOK_SECRET),
+      GITHUB_CLIENT_ID: Redacted.value(credentials.GITHUB_CLIENT_ID),
+      GITHUB_CLIENT_SECRET: Redacted.value(credentials.GITHUB_CLIENT_SECRET),
+      GOOGLE_CLIENT_ID: Redacted.value(credentials.GOOGLE_CLIENT_ID),
+      GOOGLE_CLIENT_SECRET: Redacted.value(credentials.GOOGLE_CLIENT_SECRET),
+    }).pipe(
+      Effect.mapError(
+        (error) =>
+          new Config.ConfigError(new ConfigProvider.SourceError({ message: error.message })),
+      ),
+    );
     const worker = yield* Hosted;
     return { url: worker.url };
   }),
