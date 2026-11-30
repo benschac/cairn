@@ -349,3 +349,25 @@ it.effect(
       expect(text).not.toContain("Harrier");
     }),
 );
+
+it.effect("public pages and discovery are revalidated by an ETag, never stored", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const { url } = yield* publicDocument("etag", "# Etag\n\nGoshawk.");
+    yield* Effect.forEach([url, "/explore", "/sitemap.xml"], (route) =>
+      Effect.gen(function* () {
+        const first = yield* send(route);
+        const tag = first.headers.get("etag");
+        expect({ route, cache: first.headers.get("cache-control"), tagged: tag !== null }).toEqual({
+          route,
+          cache: "no-cache",
+          tagged: true,
+        });
+        const again = yield* send(route, { "if-none-match": tag ?? "" });
+        expect({ route, status: again.status }).toEqual({ route, status: 304 });
+      }),
+    );
+    const missing = yield* send(url + "x");
+    expect(missing.headers.get("cache-control")).toBe("no-store");
+  }),
+);
