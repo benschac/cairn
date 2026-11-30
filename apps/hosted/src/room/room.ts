@@ -235,6 +235,13 @@ const handlers = RoomRpcs.toLayer(
       );
     return RoomRpcs.of({
       refreshPublicIndex: () => mirror.repair,
+      documentHeads: () =>
+        Effect.all({
+          revisions: Effect.forEach(["prd", "spec"] as const, revisions.current).pipe(
+            Effect.map(Array.getSomes),
+          ),
+          traceHash: plans.hash,
+        }).pipe(sql.withTransaction, Effect.orDie),
       uploadPlan: plans.upload,
       approveGate: gates.approve,
       discussionList: ({ history }) =>

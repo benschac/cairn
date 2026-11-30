@@ -51,6 +51,12 @@ export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
   Rpc.make("refreshPublicIndex", { success: Schema.Void }),
+  Rpc.make("documentHeads", {
+    success: Schema.Struct({
+      revisions: RoomSnapshot.fields.revisions,
+      traceHash: RoomSnapshot.fields.traceHash,
+    }),
+  }),
   Rpc.make("stateWithHistory", { success: RoomSnapshot }),
   Rpc.make("discussionList", {
     payload: { history: Schema.Boolean },

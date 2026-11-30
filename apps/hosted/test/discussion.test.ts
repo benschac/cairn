@@ -97,6 +97,8 @@ it.effect(
         (yield* send(url, { cookie: owner.cookie }).pipe(Effect.flatMap(answerOf(Comment)))).body
           .version,
       ).toBe(2);
+      const replayed = (yield* start()).body;
+      expect(replayed).toEqual(root);
       const agent = (yield* post(
         workspace + "/agents",
         { name: "Writer", scope: { documents: [doc.id], actions: ["read", "comment"] } },
@@ -118,6 +120,11 @@ it.effect(
           Effect.flatMap(answerOf(ThreadView)),
         )).body.status,
       ).toBe("resolved");
+      const resolved = (yield* get()).body;
+      const retried = (yield* post(thread + "/resolve", {}, owner.cookie).pipe(
+        Effect.flatMap(answerOf(ThreadView)),
+      )).body;
+      expect(retried.resolvedAt).toEqual(resolved.resolvedAt);
       expect(
         (yield* post(thread + "/reopen", {}, owner.cookie).pipe(
           Effect.flatMap(answerOf(ThreadView)),
@@ -175,6 +182,8 @@ it.effect(
           const response = yield* send(path);
           expect(response.status).toBe(200);
           const text = yield* Effect.promise(() => response.text());
+          expect(text).toContain(root.id);
+          expect(text).toContain("Watch this");
           expect(text).not.toContain("Original phrase.");
         }),
       );
