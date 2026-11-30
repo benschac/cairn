@@ -364,8 +364,18 @@ it.effect("public pages and discovery are revalidated by an ETag, never stored",
           cache: "no-cache",
           tagged: true,
         });
-        const again = yield* send(route, { "if-none-match": tag ?? "" });
-        expect({ route, status: again.status }).toEqual({ route, status: 304 });
+        // The tag itself, its weak form, a list holding it and * all name the copy the client has.
+        const validators = Array.map(
+          [tag ?? "", "W/" + (tag ?? ""), '"other", ' + (tag ?? "") + ' , W/"more"', "*"],
+          (validator) => send(route, { "if-none-match": validator }),
+        );
+        const again = yield* Effect.all(validators);
+        expect({ route, statuses: Array.map(again, (each) => each.status) }).toEqual({
+          route,
+          statuses: [304, 304, 304, 304],
+        });
+        const stale = yield* send(route, { "if-none-match": '"other", W/"more"' });
+        expect({ route, status: stale.status }).toEqual({ route, status: 200 });
       }),
     );
     const missing = yield* send(url + "x");
