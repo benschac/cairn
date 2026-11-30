@@ -128,6 +128,9 @@ it.effect(
             at,
             at,
           ),
+          env.DRILL_SOURCE.prepare(
+            "insert into document_grants(document_id,user_id,access,granted_by,at) values(?,?,?,?,?)",
+          ).bind(doc, "guest", "comment", "user", at),
         ]),
       );
       yield* Effect.promise(() => env.BLOBS.put(key, markdown));
@@ -206,7 +209,7 @@ it.effect(
       const restored = yield* restore(bytes);
       expect(restored.status).toBe(200);
       const receipt = yield* Effect.promise(() => restored.json());
-      expect(receipt).toMatchObject({ d1: 7, room: 7 });
+      expect(receipt).toMatchObject({ d1: 9, room: 7 });
       expect((yield* restore(bytes)).status).toBe(409);
       expect(
         (yield* Effect.promise(() =>
@@ -237,6 +240,28 @@ it.effect(
           .first<number>("members"),
       );
       expect(seats).toBe(1);
+      const accessState = (db: D1Database) =>
+        Effect.promise(() =>
+          db.batch([
+            db
+              .prepare(
+                "select user_id,access from document_grants where document_id=? order by user_id",
+              )
+              .bind(doc),
+            db.prepare("select access_epoch from documents where id=?").bind(doc),
+            db
+              .prepare(
+                "select id,epoch,principals,attempts from pending_revocations where json_extract(document_ids,'$[0]')=? order by id",
+              )
+              .bind(doc),
+          ]),
+        ).pipe(Effect.map((results) => Array.map(results, (row) => row.results)));
+      const originalAccess = yield* accessState(env.DRILL_SOURCE);
+      const restoredAccess = yield* accessState(env.DRILL_TARGET);
+      expect(originalAccess[0]).toEqual([{ user_id: "guest", access: "comment" }]);
+      expect(originalAccess[1]).toEqual([{ access_epoch: 1 }]);
+      expect(originalAccess[2]).toHaveLength(1);
+      expect(restoredAccess).toEqual(originalAccess);
       const again = yield* Effect.promise(() =>
         target.handler(request("backup")).then((r) => r.text()),
       );
