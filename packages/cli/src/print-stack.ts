@@ -42,9 +42,12 @@ export const stackLines = (
   options: StackOptions = {},
 ): ReadonlyArray<string> => {
   const rows = stackRowsOf(tasks);
+  let displayNumber = 0;
   return Array.flatMap(rows, ({ task, depth, stack }, index) => {
     const line = lineOfTask(task, depth, options);
-    return index === 0 || rows[index - 1]?.stack !== stack ? [`Stack ${stack}`, line] : [line];
+    return index === 0 || rows[index - 1]?.stack !== stack
+      ? [`Stack ${++displayNumber}`, line]
+      : [line];
   });
 };
 

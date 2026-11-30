@@ -1,21 +1,32 @@
-import { TaskId, TaskStatus } from "@prddd/contract";
+import { TaskId, TaskStatus, TraceTask } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Order, Option, Record, Schema } from "effect";
-import { stackRowsOf, statusCountsOf } from "../src/status-tree.ts";
+import { statusTreeOf, statusCountsOf } from "../src/status-tree.ts";
 
 const id = (n: number) => TaskId.make(`t${n + 1}`);
 
 it.prop(
   "every task is counted and follows its parent by one depth",
-  [Schema.Array(TaskStatus)],
-  ([statuses]) => {
+  [TraceTask, Schema.Array(TaskStatus), Schema.Array(Schema.Int)],
+  ([base, generated, order]) => {
+    const statuses = Array.appendAll(["pending", "done"] as const, generated);
     const tasks = Array.map(statuses, (status, at) => ({
+      ...base,
       id: id(at),
-      parent: at === 0 ? null : id(Math.floor((at - 1) / 2)),
+      dependsOn: [],
+      parent: at < 2 ? null : id(at - 2),
       status,
     }));
     expect(Number.sumAll(Record.values(statusCountsOf(tasks)))).toBe(tasks.length);
-    const rows = stackRowsOf(Array.reverse(tasks));
+    const shuffled = Array.sortWith(
+      Array.map(tasks, (task, at) => ({
+        task,
+        priority: Option.getOrElse(Array.get(order, at), () => -at),
+      })),
+      (entry) => entry.priority,
+      Order.Number,
+    );
+    const rows = statusTreeOf({ tasks: Array.map(shuffled, ({ task }) => task) });
     expect(
       Array.sort(
         Array.map(rows, (row) => row.task.id),
@@ -28,6 +39,11 @@ it.prop(
       ),
     );
     Array.forEach(rows, (row) => {
+      const index = Option.getOrThrow(
+        Array.findFirstIndex(tasks, (task) => task.id === row.task.id),
+      );
+      expect(row.stack).toBe(1 + (index % 2));
+      expect(row.waitsOn).toEqual(row.task.waitsOn);
       const parent = Array.findFirst(rows, (candidate) => candidate.task.id === row.task.parent);
       expect(row.depth).toBe(Option.match(parent, { onNone: () => 0, onSome: (p) => p.depth + 1 }));
     });
