@@ -14,7 +14,9 @@ export const makeApprovals = Effect.gen(function* () {
   const writes = yield* RoomWrites;
   const plans = yield* makePlans;
   const sql = yield* SqlClient.SqlClient;
-  const list = sql<{ approval: string }>`select approval from gate_approvals order by seq`.pipe(
+  const list = sql<{
+    approval: string;
+  }>`select approval from gate_approvals where seq in (select max(seq) from gate_approvals group by json_extract(approval,'$.task')) order by seq`.pipe(
     Effect.flatMap((rows) =>
       Effect.forEach(rows, (row) => Schema.decodeEffect(encoded)(row.approval)),
     ),
