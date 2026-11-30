@@ -1,9 +1,8 @@
 import { formatStatements } from "@prddd/contract/js";
 import { TaskId, Trace } from "@prddd/contract";
 import { Manifest } from "@prddd/contract";
-import type { TraceTask } from "@prddd/contract";
+import type { Note, TraceTask } from "@prddd/contract";
 import { statusTreeOf } from "@prddd/core/status-tree";
-import { traceOf } from "@prddd/core/trace";
 import {
   Array,
   Console,
@@ -24,7 +23,8 @@ import {
 import { Argument, Command, Flag } from "effect/cli";
 
 import { replaceFile } from "../atomic-write.ts";
-import { loadServedTraceInput, loadTraceInput } from "../load-trace.ts";
+import { buildTrace } from "../api.ts";
+import { storedNotes } from "../load-trace.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { lineOfTask, withStackHeaders } from "../print-stack.ts";
@@ -224,12 +224,15 @@ export const status = Effect.fn("status")(function* (options: {
   }
   // The JSON is the Trace the server serves, notes and all. The tree shows no notes, so only the
   // JSON opens cairn.db, and a database that cannot be read does not stop the tree.
-  const input = yield* options.json
-    ? loadServedTraceInput.pipe(Effect.provide(TraceStore.layer))
-    : loadTraceInput;
-  const trace = traceOf(input);
+  // A note row that does not decode fails the JSON with `NoteUnreadable`, as it fails the route.
+  const built = yield* buildTrace(
+    options.json
+      ? storedNotes.pipe(Effect.provide(TraceStore.layer))
+      : Effect.succeed<ReadonlyArray<Note>>([]),
+  );
+  const trace = built.trace();
   yield* printStatus(trace, { json: options.json, task });
-  yield* refreshSnapshot(input.manifest, trace.tasks);
+  yield* refreshSnapshot(built.input.manifest, trace.tasks);
   return trace;
 });
 

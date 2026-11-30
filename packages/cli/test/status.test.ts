@@ -15,14 +15,24 @@ import {
   Struct,
 } from "effect";
 
-import { refreshSnapshot, snapshotText, status, statusLines } from "../src/commands/status.ts";
+import {
+  refreshSnapshot,
+  snapshotText,
+  status,
+  statusCommand,
+  statusLines,
+} from "../src/commands/status.ts";
 import { stackLines } from "../src/print-stack.ts";
 import { Git, GitHistory } from "../src/git.ts";
-import { inputsHashOf, loadTrace, loadTraceInput } from "../src/load-trace.ts";
+import { traceInputsHash } from "../src/api.ts";
+import { loadTrace, loadTraceInput, NoteUnreadable } from "../src/load-trace.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { TraceStore } from "../src/trace-store.ts";
+import { migrations, sqliteClient, TraceStore } from "../src/trace-store.ts";
 import { vi } from "vitest";
+import { SqlClient } from "effect/sql";
 import { SqlError } from "effect/sql/SqlError";
+import { Command } from "effect/cli";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const PRD = "# Product {#prd.product}\n\n## Store {#prd.store}\n";
 const SPEC = "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n";
@@ -368,6 +378,62 @@ it.effect("the tree does not open cairn.db, so one that cannot be read does not 
   ),
 );
 
+/** Stores a note row in the checkout's `cairn.db` whose id is not a `NoteId`, so it does not decode. */
+const storeBadNote = (root: string) =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into notes (id, kind, author, body, status, anchor, at)
+        values ('bogus', 'note', 'agent:test', 'A note', 'open', '/task/t1', '2026-11-29T00:00:00Z')`,
+    ).pipe(
+      Effect.provide(
+        migrations.pipe(Layer.provideMerge(sqliteClient(path.join(root, ".cairn", "cairn.db")))),
+      ),
+    );
+  });
+
+it.effect("--json fails with NoteUnreadable on a note row that does not decode", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      yield* storeBadNote(root);
+      const error = yield* Effect.flip(status({ json: true }));
+      expect(error).toBeInstanceOf(NoteUnreadable);
+      expect(error.message).toContain('["id"]');
+    }),
+  ),
+);
+
+it.effect("prd status --json fails with the note-unreadable code on a bad note row", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      yield* Effect.forEach(
+        [
+          ["init", "--quiet", "--initial-branch=main"],
+          [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "-m",
+            "First commit",
+          ],
+        ],
+        (args) => spawner.string(ChildProcess.make("git", args, { cwd: root })),
+        { discard: true },
+      );
+      yield* storeBadNote(root);
+      const error = yield* Effect.flip(
+        Command.runWith(statusCommand, { version: "test" })(["--json"]),
+      );
+      expect(error).toMatchObject({ _tag: "CliFailure", code: "note-unreadable" });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  ),
+);
+
 it.effect("the inputs' hash is stable until a commit changes them", () =>
   inCheckout(encodeJson(MANIFEST), {}, () =>
     Effect.gen(function* () {
@@ -375,9 +441,9 @@ it.effect("the inputs' hash is stable until a commit changes them", () =>
       const second = yield* loadTraceInput;
       yield* commitT1;
       const third = yield* loadTraceInput;
-      const before = inputsHashOf(first);
-      const same = inputsHashOf(second);
-      const after = inputsHashOf(third);
+      const before = traceInputsHash(first);
+      const same = traceInputsHash(second);
+      const after = traceInputsHash(third);
       expect(same).toBe(before);
       expect(after).not.toBe(before);
     }),

@@ -17,13 +17,23 @@ import {
 } from "effect";
 import { HttpClient, HttpRouter, HttpServerRespondable } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { SqlClient } from "effect/sql";
 
 import { Manifest, Session, SessionId, TaskId, TraceJson } from "@prddd/contract";
-import { ApiRoutes, GitFailed, MalformedParams, Repository, RevisionUnknown } from "../src/api.ts";
+import {
+  ApiRoutes,
+  buildTrace,
+  GitFailed,
+  MalformedParams,
+  Repository,
+  RevisionUnknown,
+  traceInputsHash,
+} from "../src/api.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { ReportedFailures } from "../src/serve.ts";
-import { TraceStore } from "../src/trace-store.ts";
+import { storedNotes } from "../src/load-trace.ts";
+import { migrations, sqliteClient, TraceStore } from "../src/trace-store.ts";
 import { Recorder } from "./fixtures/recorder.ts";
 
 const ZEROS = String.repeat(40)("0");
@@ -93,16 +103,35 @@ const Reporting = ReportedFailures.pipe(
   ),
 );
 
-const Server = HttpRouter.serve(ApiRoutes, { disableListenLog: true, disableLogger: true }).pipe(
-  Layer.provide(Reporting),
-  Layer.provide(Layer.mergeAll(TempWorkspace, Git.memory(), TraceStore.layerMemory)),
-  Layer.provideMerge(TraceStore.layerMemory),
-  Layer.provideMerge(TempWorkspace),
-  Layer.provide(TempRepository),
-  Layer.provideMerge(NodeHttpServer.layerTest),
-  Layer.provideMerge(TempRepository),
-  Layer.provideMerge(NodeServices.layer),
-  Layer.provideMerge(Logged.layer),
+/** The API on a temporary repository and workspace, with `store` as its `cairn.db`. */
+const serverWith = <E, R>(store: Layer.Layer<TraceStore, E, R>) =>
+  HttpRouter.serve(ApiRoutes, { disableListenLog: true, disableLogger: true }).pipe(
+    Layer.provide(Reporting),
+    Layer.provide(Layer.mergeAll(TempWorkspace, Git.memory(), store)),
+    Layer.provideMerge(store),
+    Layer.provideMerge(TempWorkspace),
+    Layer.provide(TempRepository),
+    Layer.provideMerge(NodeHttpServer.layerTest),
+    Layer.provideMerge(TempRepository),
+    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(Logged.layer),
+  );
+
+const Server = serverWith(TraceStore.layerMemory);
+
+/** A `cairn.db` holding one note row whose id is not a `NoteId`, so the row does not decode. */
+const BadNoteStore = Layer.unwrap(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const database = path.join(directory, "cairn.db");
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into notes (id, kind, author, body, status, anchor, at)
+        values ('bogus', 'note', 'agent:test', 'A note', 'open', '/task/t1', '2026-11-29T00:00:00Z')`,
+    ).pipe(Effect.provide(migrations.pipe(Layer.provideMerge(sqliteClient(database)))));
+    return TraceStore.layerAt(database);
+  }),
 );
 
 /** `request`'s result, and what the server reported while it ran. */
@@ -243,6 +272,15 @@ layer(Server)("trace route", (it) => {
       expect(Array.map(answers, ({ response }) => response.status)).toEqual([304, 304, 304, 304]);
       expect(Array.map(answers, ({ text }) => text)).toEqual(["", "", "", ""]);
       expect(answers[0]?.response.headers["etag"]).toBe(etag);
+    }),
+  );
+
+  it.effect("the ETag is traceInputsHash of the inputs buildTrace reads", () =>
+    Effect.gen(function* () {
+      const etag = (yield* getWith({})).response.headers["etag"];
+      const { hash, input } = yield* buildTrace(storedNotes).pipe(Effect.provide(Git.memory()));
+      expect(hash).toBe(traceInputsHash(input));
+      expect(etag).toBe(`"${hash}"`);
     }),
   );
 
@@ -403,6 +441,52 @@ layer(Server)("notes", (it) => {
       const { text } = yield* get("/api/sessions/s_noted01");
       const session = yield* Schema.decodeEffect(Schema.fromJsonString(Session))(text);
       expect(session.notes).toEqual([own]);
+    }),
+  );
+});
+
+const NoteUnreadableBody = Schema.fromJsonString(
+  Schema.TaggedStruct("NoteUnreadable", { issue: Schema.String }),
+);
+
+layer(serverWith(BadNoteStore))("a note row that does not decode", (it) => {
+  it.effect("is a 500 with the typed error, which the server reports and serves on after", () =>
+    Effect.gen(function* () {
+      const { head } = yield* revisions;
+      const { reported, result } = yield* reportedDuring(get("/api/trace"));
+      expect(result.response.status).toBe(500);
+      const body = yield* Schema.decodeEffect(NoteUnreadableBody)(result.text);
+      expect(body.issue).toContain('["id"]');
+      expect(reported).toHaveLength(1);
+      const again = yield* get("/api/trace");
+      expect(again.response.status).toBe(500);
+      const commit = yield* get(`/api/commits/${head}`);
+      expect(commit.response.status).toBe(200);
+    }),
+  );
+
+  it.effect("fails the sessions route with the same typed 500, and the next request answers", () =>
+    Effect.gen(function* () {
+      const store = yield* TraceStore;
+      yield* store.put({
+        agent: null,
+        endedAt: null,
+        id: sessionId("s_badnote1"),
+        log: LOG,
+        model: null,
+        redactions: {},
+        startedAt: null,
+        taskId: T1,
+      });
+      const { reported, result } = yield* reportedDuring(get("/api/sessions/s_badnote1"));
+      expect(result.response.status).toBe(500);
+      const body = yield* Schema.decodeEffect(NoteUnreadableBody)(result.text);
+      expect(body.issue).toContain('["id"]');
+      expect(reported).toHaveLength(1);
+      const again = yield* get("/api/sessions/s_badnote1");
+      expect(again.response.status).toBe(500);
+      const missing = yield* get("/api/sessions/s_missing1");
+      expect(missing.response.status).toBe(404);
     }),
   );
 });
