@@ -4,7 +4,9 @@ import { ConfigProvider, Effect, FileSystem, Layer, Path, Record } from "effect"
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Redactor, RedactionSourceError } from "../src/redactor.ts";
 
-const run = (files: Record<string, string>, log: string) =>
+const SHELL = { API_KEY: "currentEnvValue", CUSTOM_GATEWAY: "shellOnlyCredential" };
+
+const run = (files: Record<string, string>, log: string, env: Record<string, string> = SHELL) =>
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -16,12 +18,7 @@ const run = (files: Record<string, string>, log: string) =>
       );
       return yield* Redactor.use((service) => service.redact(log)).pipe(
         Effect.provide(Redactor.layer.pipe(Layer.provide(MainCheckout.fixed(root)))),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnv({
-            env: { API_KEY: "currentEnvValue", CUSTOM_GATEWAY: "shellOnlyCredential" },
-          }),
-        ),
+        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv({ env })),
       );
     }),
   ).pipe(Effect.provide(NodeServices.layer));
@@ -62,6 +59,16 @@ it.effect("accepts dotenv colon assignments and protects configured shell-only c
       },
       '{"text":"colonValue shellOnlyCredential"}',
     );
+    expect(result.log).toBe('{"text":"[REDACTED:env] [REDACTED:env]"}');
+  }),
+);
+
+it.effect("protects every provider's default key variable set only in the shell", () =>
+  Effect.gen(function* () {
+    const result = yield* run({}, '{"text":"compatibleShellKey routerShellKey"}', {
+      OPENAI_COMPATIBLE_API_KEY: "compatibleShellKey",
+      OPENROUTER_API_KEY: "routerShellKey",
+    });
     expect(result.log).toBe('{"text":"[REDACTED:env] [REDACTED:env]"}');
   }),
 );
