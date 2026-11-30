@@ -156,6 +156,9 @@ export class RespecRefused extends Schema.TaggedError<
   override get message() {
     return `prd plan --respec is refused: ${Array.join(this.tasks, ", ")} left pending. Re-planning a started stack is not supported.`;
   }
+  operationError() {
+    return { code: "respec-refused", hint: "Plan again without --respec.", field: null };
+  }
 }
 
 /** The tasks drafted have lint errors, so `manifest.json` was not written. */
@@ -166,6 +169,13 @@ export class ManifestRefused extends Schema.TaggedError<
   override readonly [Runtime.errorReported] = false;
   override get message() {
     return `manifest.json was not written: lint found ${this.errors} ${this.errors === 1 ? "error" : "errors"}`;
+  }
+  operationError() {
+    return {
+      code: "manifest-refused",
+      hint: "Fix what lint found in the spec, then plan again.",
+      field: null,
+    };
   }
 }
 
@@ -178,6 +188,13 @@ export class PlannerRefused extends Schema.TaggedError<
   override get message() {
     return `prd plan: ${this.reason}`;
   }
+  operationError() {
+    return {
+      code: "planner-refused",
+      hint: "Check the planner's source, provider and model.",
+      field: null,
+    };
+  }
 }
 
 /** `prd plan <id>` named IDs it cannot plan, or `--respec` came with IDs: nothing was written. */
@@ -188,6 +205,9 @@ export class PartRefused extends Schema.TaggedError<
   override readonly [Runtime.errorReported] = false;
   override get message() {
     return Array.join(this.lines, "\n");
+  }
+  operationError() {
+    return { code: "part-refused", hint: "Name a PRD heading or list item.", field: null };
   }
 }
 
@@ -476,6 +496,13 @@ export class AcceptRefused extends Schema.TaggedError<
   override readonly [Runtime.errorReported] = false;
   override get message() {
     return `prd plan --accept ${this.section} is refused: ${this.reason}`;
+  }
+  operationError() {
+    return {
+      code: "accept-refused",
+      hint: "Name a spec section that spec.json lists.",
+      field: null,
+    };
   }
 }
 
