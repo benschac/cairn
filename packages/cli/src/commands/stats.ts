@@ -1,60 +1,27 @@
-import { type Judgment } from "@prddd/contract";
+import { LabelledNote, StatsReport, TaskId, type Judgment } from "@prddd/contract";
 import { metricsOf, type MetricTask } from "@prddd/core/metrics";
 import { attemptsFor, taskCostOf } from "@prddd/core/attempts";
 import type { Config } from "@prddd/contract";
-import { Array, Console, DateTime, Effect, Option, Record, Result, Schema } from "effect";
+import {
+  Array,
+  Console,
+  DateTime,
+  Effect,
+  FileSystem,
+  Path,
+  Option,
+  Record,
+  Result,
+  Schema,
+} from "effect";
+import { SqliteClient } from "@effect/sql-sqlite-node";
+import { SqlClient } from "effect/sql";
+import { MainCheckout } from "../main-checkout.ts";
 import { Command, Flag } from "effect/cli";
 import { loadManifest, loadEvents, loadConfig, loadJudgments } from "../workspace.ts";
 
-const nullable = Schema.NullOr(Schema.Finite);
-const count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-const Metrics = Schema.Struct({
-  tasks: count,
-  verified: count,
-  costPerVerified: nullable,
-  firstPassRate: Schema.Finite,
-  medianHoursToDone: nullable,
-  retryRate: Schema.Finite,
-  escalationRate: Schema.Finite,
-  terminalFailureRate: Schema.Finite,
-  costPerAttempt: nullable,
-  failedAttemptShare: Schema.Finite,
-  cacheUtilization: nullable,
-  reasoningPerVerified: nullable,
-  findingsPerVerified: nullable,
-  leftOut: Schema.Struct({ attempts: count, tasks: count }),
-});
-const Routing = Schema.Struct({
-  task: Schema.String,
-  from: Schema.String,
-  recommended: Schema.String,
-  ran: Schema.String,
-  estimated: nullable,
-  cost: nullable,
-  attempts: count,
-  verified: Schema.Boolean,
-});
-const Group = Schema.Struct({
-  category: Schema.String,
-  model: Schema.String,
-  reasoning: Schema.String,
-  harness: Schema.String,
-  metrics: Metrics,
-  tokens: Schema.Struct({
-    input: nullable,
-    cachedInput: nullable,
-    cacheWrite: nullable,
-    output: nullable,
-    reasoning: nullable,
-  }),
-  leftOutReasons: Schema.Array(Schema.String),
-});
-export const StatsReport = Schema.Struct({
-  groups: Schema.Array(Group),
-  routed: Schema.Array(Routing),
-  shadow: Schema.Array(Routing),
-});
-type Report = typeof StatsReport.Type;
+export { StatsReport } from "@prddd/contract";
+type Report = StatsReport;
 const dims = ["category", "model", "reasoning", "harness"] as const;
 export const statsOf = (
   all: ReadonlyArray<MetricTask>,
@@ -186,11 +153,28 @@ export const statsLines = (report: Report) => {
   );
   return Array.appendAll(categories, routes);
 };
-export const stats = Effect.fn("stats")(function* (options: {
+const reviewLabels = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* (yield* MainCheckout).root;
+  const filename = path.join(root, ".cairn", "cairn.db");
+  if (!(yield* fs.exists(filename))) return [];
+  return yield* Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const columns = yield* sql`select name from pragma_table_info('notes') where name='label'`;
+    if (Array.isReadonlyArrayEmpty(columns)) return [];
+    const rows =
+      yield* sql`select task,label from notes where task is not null and label is not null`;
+    return yield* Schema.decodeUnknownEffect(
+      Schema.Array(Schema.Struct({ task: TaskId, label: Schema.fromJsonString(LabelledNote) })),
+    )(rows);
+  }).pipe(Effect.provide(SqliteClient.layer({ filename, readonly: true, disableWAL: true })));
+});
+export interface StatsFilters {
   readonly category?: string;
   readonly since?: DateTime.Utc;
-  readonly json: boolean;
-}) {
+}
+export const statsReport = Effect.fn("statsReport")(function* (options: StatsFilters) {
   const [manifest, events, config, judgments] = yield* Effect.all([
     loadManifest,
     loadEvents,
@@ -198,7 +182,10 @@ export const stats = Effect.fn("stats")(function* (options: {
     loadJudgments,
   ]);
   const byTask = Array.groupBy(events, (e) => e.taskId as string);
+  const reviews = yield* reviewLabels;
+  const labels = Array.groupBy(reviews, (row) => row.task as string);
   const tasks = Array.map(manifest.tasks, (t) => ({
+    reviewLabels: Array.map(labels[t.id] ?? [], (row) => row.label.label),
     ...t,
     ...attemptsFor(
       byTask[t.id] ?? [],
@@ -208,7 +195,12 @@ export const stats = Effect.fn("stats")(function* (options: {
       t.humanGate.required,
     ),
   }));
-  const report = statsOf(tasks, Option.getOrUndefined(judgments)?.judgments ?? [], config, options);
+  return statsOf(tasks, Option.getOrUndefined(judgments)?.judgments ?? [], config, options);
+});
+export const stats = Effect.fn("stats")(function* (
+  options: StatsFilters & { readonly json: boolean },
+) {
+  const report = yield* statsReport(options);
   if (options.json)
     yield* Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
       Effect.andThen(Console.log),

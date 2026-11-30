@@ -76,3 +76,5 @@ export * from "./attempts.ts";
 export * from "./events.ts";
 export * from "./judgments.ts";
 export * from "./trace.ts";
+
+export * from "./stats.ts";
