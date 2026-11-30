@@ -23,7 +23,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/sql-d1 | 4.1.6 | 1 | 8 | `apps/hosted/node_modules/@effect/sql-d1/dist` |
 | @effect/sql-sqlite-do | 4.1.6 | 2 | 10 | `apps/hosted/node_modules/@effect/sql-sqlite-do/dist` |
 | @effect/sql-sqlite-node | 4.1.6 | 2 | 11 | `packages/cli/node_modules/@effect/sql-sqlite-node/dist` |
-| @effect/ui | 0.0.0 | 48 | 858 | `apps/viewer/node_modules/@effect/ui/dist` |
+| @effect/ui | 0.0.0 | 48 | 858 | `apps/docs/node_modules/@effect/ui/dist` |
 | @effect/ui-kit | 0.0.0 | 48 | 441 | `apps/viewer/node_modules/@effect/ui-kit/dist` |
 | @effect/vitest | 4.1.6 | 1 | 21 | `apps/docs/node_modules/@effect/vitest/dist` |
 
@@ -632,7 +632,7 @@ Declarations: `packages/cli/node_modules/@effect/sql-sqlite-node/dist/<module>.d
 
 ## @effect/ui@0.0.0
 
-Declarations: `apps/viewer/node_modules/@effect/ui/dist/<module>.d.ts`. Guides: `apps/viewer/node_modules/@effect/ui/AGENTS.md`, `apps/viewer/node_modules/@effect/ui/ai-docs`, `apps/viewer/node_modules/@effect/ui/README.md`.
+Declarations: `apps/docs/node_modules/@effect/ui/dist/<module>.d.ts`. Guides: `apps/docs/node_modules/@effect/ui/AGENTS.md`, `apps/docs/node_modules/@effect/ui/ai-docs`, `apps/docs/node_modules/@effect/ui/README.md`.
 
 | Module | Exports | Lines | Summary |
 | --- | ---: | ---: | --- |
