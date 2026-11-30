@@ -72,6 +72,7 @@ const kindsOf = (derived: Derived, id: string): ReadonlyArray<TraceWarningKind> 
 interface Line {
   readonly actor: Actor;
   readonly detail?: string;
+  readonly session?: string;
   readonly second: number;
   readonly status: TaskStatus;
   readonly taskId: string;
@@ -80,6 +81,7 @@ interface Line {
 const eventOf = (line: Line): Event => {
   const fields = {
     actor: line.actor,
+    ...(line.session === undefined ? {} : { session: line.session }),
     status: line.status,
     taskId: line.taskId,
     ts: DateTime.formatIso(DateTime.makeUnsafe(line.second * 1000)),
@@ -108,6 +110,12 @@ it.prop(
   },
 );
 
+it.prop("warns about usage naming an unknown task", [UsageEvent], ([usage]) => {
+  const unknown = line(UNKNOWN, "running", 1);
+  const result = run([{ ...usage, taskId: unknown.taskId }]);
+  expect(kindsOf(result, UNKNOWN)).toEqual(["unknown-task"]);
+});
+
 const ActorPool = Schema.Literals(["orchestrator", HUMAN, AGENT]);
 const ReportedStatus = TaskStatus;
 const AnyTask = Schema.Literals(["t1", "t2", "t3", "t4", UNKNOWN]);
@@ -120,6 +128,7 @@ const Lines = <F extends Schema.Struct.Fields>(fields: F) =>
 /** Lines over two seconds for a few tasks, two of them unknown, so many share a `ts` and a task. */
 const CrowdedLines = Lines({
   actor: ActorPool,
+  session: Schema.optionalKey(Schema.Literals(["s_abc123", "s_def456"])),
   detail: Schema.optionalKey(Schema.Literals(["", "retry", "review"])),
   second: Schema.Int.check(Schema.isBetween({ maximum: 1, minimum: 0 })),
   shuffle: Shuffle,
@@ -143,6 +152,10 @@ it.prop("the order of lines in events.jsonl never matters", [CrowdedLines], ([li
 
 it("lines that differ only in their task or in a missing or empty detail still sort one way", () => {
   const pairs: ReadonlyArray<readonly [Line, Line]> = [
+    [
+      { actor: "orchestrator", second: 1, status: "running", taskId: "t4", session: "s_abc123" },
+      { actor: "orchestrator", second: 1, status: "running", taskId: "t4", session: "s_def456" },
+    ],
     [
       { actor: "orchestrator", second: 1, status: "running", taskId: UNKNOWN },
       { actor: "orchestrator", second: 1, status: "running", taskId: "t10" },

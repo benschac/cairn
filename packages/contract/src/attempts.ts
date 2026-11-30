@@ -41,5 +41,11 @@ export const Attempt = Schema.Struct({
   route: Schema.NullOr(Route),
   outcome: Schema.Literals(["verified", "failed", "open"]),
   failure: Schema.NullOr(FailureReason),
-});
+}).check(
+  Schema.makeFilter(({ route, cost, costSource }) =>
+    route === "subscription" && (cost !== null || costSource !== "unknown")
+      ? "Subscription attempts must have null cost and unknown costSource."
+      : undefined,
+  ),
+);
 export type Attempt = typeof Attempt.Type;
