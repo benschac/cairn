@@ -177,6 +177,52 @@ it.effect(
   60_000,
 );
 
+it.effect(
+  "an unset judge.gatewayTokenEnv variable is named on both the CLI and MCP legs",
+  () =>
+    Effect.gen(function* () {
+      const repo = yield* sandbox;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const stdio = yield* Stdio.Stdio;
+      yield* repo.seed("# Store {#prd.store}\n", "# Store {#spec.store}\n", true);
+      yield* fs.writeFileString(
+        path.join(repo.root, ".cairn", "config.json"),
+        '{"judge":{"gatewayTokenEnv":"PRDDD_TEST_GATEWAY_TOKEN","baseUrl":"https://gateway.example.test"}}',
+      );
+      const failure = yield* Effect.flip(
+        cliLeg(["judge"]).pipe(
+          Effect.provide(repo.checkout),
+          Effect.provideService(
+            Stdio.Stdio,
+            Struct.assign(stdio, { args: Effect.succeed(["prd", "judge"]) }),
+          ),
+        ),
+      );
+      expect(failure).toMatchObject({ code: "judge-failed" });
+      expect(failure.message).toContain("PRDDD_TEST_GATEWAY_TOKEN is not set");
+      const tool = Option.getOrThrow(Array.findFirst(tools, (t) => t.descriptor.name === "judge"));
+      type Services = Effect.Services<ReturnType<(typeof tools)[number]["call"]>>;
+      const request: Effect.Effect<McpSchema.CallToolResult, never, Services> = tool.call(
+        { fresh: false, strict: false },
+        () => Effect.void,
+      );
+      const result = yield* request.pipe(
+        Effect.provide(
+          LocalViewer.layer.pipe(
+            Layer.provideMerge(Layer.merge(repo.checkout, gitLayer(repo.root))),
+          ),
+        ),
+      );
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        code: "judge-failed",
+        message: expect.stringContaining("PRDDD_TEST_GATEWAY_TOKEN is not set"),
+      });
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))), withPlatform),
+  60_000,
+);
+
 it("preserves the strict flag error and withholds provider details from tool failures", () => {
   const mask = toolFailure("judge-failed", "Check the judge configuration.");
   const strict = mask(new JudgeFlagged({ flags: 2 }));
