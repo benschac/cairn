@@ -154,6 +154,42 @@ it.effect("RunLog.folder keeps the run in memory when the folder cannot be made"
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("RunLog.folder writes nothing through a .cairn/runs that is a symbolic link", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const outside = yield* fs.makeTempDirectoryScoped();
+    yield* fs.makeDirectory(path.join(root, ".cairn"));
+    yield* fs.symlink(outside, path.join(root, ".cairn", "runs"));
+    const log = yield* Effect.gen(function* () {
+      yield* RunLog.record(call(1, "spec"));
+      yield* RunLog.saved(1, "spec", "the prompt", "the reply");
+      return yield* RunLog;
+    }).pipe(Effect.provide(RunLog.folder(root)));
+    const listing = yield* fs.readDirectory(outside);
+    expect([log.directory, listing]).toEqual(["", []]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "RunLog.folder does not write through a .cairn/runs/.gitignore that is a symbolic link",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const outside = yield* fs.makeTempDirectoryScoped();
+      const target = path.join(outside, ".gitignore");
+      yield* fs.writeFileString(target, "kept\n");
+      yield* fs.makeDirectory(path.join(root, ".cairn", "runs"), { recursive: true });
+      yield* fs.symlink(target, path.join(root, ".cairn", "runs", ".gitignore"));
+      const log = yield* RunLog.pipe(Effect.provide(RunLog.folder(root)));
+      const kept = yield* fs.readFileString(target);
+      expect([log.directory, kept]).toEqual(["", "kept\n"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a wait records how long the read took, answer or end of input alike", () =>
   Effect.gen(function* () {
     yield* RunLog.waited("Write it?\nSecond line")(TestClock.adjust("7 seconds"));

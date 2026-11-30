@@ -16,6 +16,8 @@ import {
   String,
 } from "effect";
 
+import { checkedEntry } from "./operations/paths.ts";
+
 /**
  * What a `prd plan` run records about itself (`spec.planning.telemetry.run-folder`): a `RunEntry`
  * for each start, step, model call, wait for the person and end, and each call's prompt and reply.
@@ -258,6 +260,25 @@ export class RunLog extends Context.Service<RunLog, RunLogShape>()("@prddd/cli/R
           .exists(path.join(root, ".cairn"))
           .pipe(Effect.orElseSucceed(() => false));
         if (!initialized) {
+          return yield* memoryLog;
+        }
+        // A repository can commit `.cairn/runs` or its `.gitignore` as a symbolic link, and the
+        // run writes the PRD and spec text: a link anywhere on the way keeps the run in memory.
+        const plain = yield* Effect.forEach(
+          [
+            [path.join(".cairn", "runs"), "Directory"],
+            [path.join(".cairn", "runs", ".gitignore"), "File"],
+          ] as const,
+          ([relative, kind]) => checkedEntry(root, relative, kind),
+          { discard: true },
+        ).pipe(
+          Effect.as(true),
+          Effect.catchDefect(() => Effect.succeed(false)),
+        );
+        if (!plain) {
+          yield* Effect.logWarning(
+            "The run folder is not saved: .cairn/runs or its .gitignore is not a plain entry.",
+          );
           return yield* memoryLog;
         }
         const started = yield* DateTime.now;
