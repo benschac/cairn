@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Array, Config, Effect, FileSystem, Option, Path, Schema, String } from "effect";
+import { Array, Effect, FileSystem, Option, Path, Schema, String } from "effect";
 import {
   brokenPageLinks,
   pageHref,
@@ -11,11 +11,10 @@ import { renderPage } from "../src/page.ts";
 import { checkPages } from "./check-pages.ts";
 import { referencePages } from "./reference.ts";
 
-export const buildDocs = Effect.fn("buildDocs")(function* (root: string) {
+export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = path.join(root, "pages");
-  const demoOrigin = yield* Config.String("VITE_DEMO_ORIGIN").pipe(Config.withDefault(""));
   const output = path.join(root, "dist");
   const names = yield* fs
     .readDirectory(directory)
@@ -70,7 +69,13 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string) {
   return yield* Effect.void;
 });
 if (import.meta.main)
-  buildDocs(new URL("../", import.meta.url).pathname).pipe(
-    Effect.provide(NodeServices.layer),
-    NodeRuntime.runMain,
-  );
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const root = yield* path.fromFileUrl(new URL("../", import.meta.url));
+    if (Array.contains(process.argv, "--development")) {
+      const { loadEnv } = yield* Effect.promise(() => import("vite"));
+      const env = loadEnv("development", root, "VITE_");
+      return yield* buildDocs(root, env.VITE_DEMO_ORIGIN);
+    }
+    return yield* buildDocs(root);
+  }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);

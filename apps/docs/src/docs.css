@@ -109,6 +109,10 @@ main table {
 main code {
   overflow-wrap: anywhere;
 }
+main .diagram img {
+  max-width: 100%;
+  height: auto;
+}
 main iframe {
   max-width: 100%;
   width: 100%;

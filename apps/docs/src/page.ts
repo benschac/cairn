@@ -1,7 +1,8 @@
 import { Html, HtmlServer } from "@effect/ui/html";
+import { drawDiagram } from "@prddd/viewer/diagram";
 import { renderMarkdown } from "@prddd/viewer/markdown";
-import { Array, Effect, Schema, String } from "effect";
-import { viewerEmbeds } from "./viewerEmbed.ts";
+import { Array, Effect, HashMap, Schema, String } from "effect";
+import { pageFences, viewerEmbeds } from "./viewerEmbed.ts";
 import { type Page, pageHref } from "./content.ts";
 
 export const renderPage = Effect.fn("renderPage")(function* (
@@ -10,6 +11,14 @@ export const renderPage = Effect.fn("renderPage")(function* (
   demoOrigin = "",
 ) {
   const fence = yield* viewerEmbeds(page, demoOrigin);
+  const diagrams = yield* Effect.forEach(Array.dedupe(pageFences(page, "mermaid")), (source) =>
+    drawDiagram(source, 0).pipe(
+      Effect.map(
+        (svg) => [source, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`] as const,
+      ),
+      Effect.mapError((message) => `${page.slug}: ${message}`),
+    ),
+  ).pipe(Effect.map(HashMap.fromIterable));
   const component = Html.component({
     name: "DocsPage",
     model: Schema.Struct({}),
@@ -69,6 +78,16 @@ export const renderPage = Effect.fn("renderPage")(function* (
             .class("prose")
             .children(
               renderMarkdown(page.markdown, h, {
+                diagramView: (source) =>
+                  h.figure
+                    .class("diagram light-only")
+                    .children(
+                      h.img.attr("src", HashMap.getUnsafe(diagrams, source)).attr("alt", "Diagram"),
+                      h.details.children(
+                        h.summary.children("Diagram source"),
+                        h.pre.children(source),
+                      ),
+                    ),
                 fenceViews: { "cairn-viewer": fence(h) },
               }),
             ),
@@ -79,7 +98,7 @@ export const renderPage = Effect.fn("renderPage")(function* (
   return yield* HtmlServer.renderToHtml(component, {}).pipe(
     Effect.map(
       ({ html }) =>
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${String.replaceAll(">", "&gt;")(String.replaceAll("<", "&lt;")(String.replaceAll("&", "&amp;")(page.title)))} · prddd Docs</title><link rel="stylesheet" href="/docs/assets/docs.css"><script type="module" src="/docs/assets/search.js"></script></head><body>${html}</body></html>`,
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${pageHref(page.slug)}"><title>${String.replaceAll(">", "&gt;")(String.replaceAll("<", "&lt;")(String.replaceAll("&", "&amp;")(page.title)))} · prddd Docs</title><link rel="stylesheet" href="/docs/assets/docs.css"><script type="module" src="/docs/assets/search.js"></script></head><body>${html}</body></html>`,
     ),
   );
 });

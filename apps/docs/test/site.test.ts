@@ -37,3 +37,29 @@ it("reports the source and destination of a missing route", () => {
     "getting-started: missing page /docs/reference/cli/plan/",
   ]);
 });
+
+it("keeps table cells and list paragraphs separate in the search index", () => {
+  const markdown =
+    "# Commands\n\n| Command | Effect |\n| --- | --- |\n| `plan` | review |\n\n- First item\n- Second item";
+  assert.deepStrictEqual(searchPagesOf([{ ...guide, markdown }])[0]?.blocks, [
+    "Commands",
+    "Command",
+    "Effect",
+    "plan",
+    "review",
+    "First item",
+    "Second item",
+  ]);
+});
+
+it.effect(
+  "prerenders Mermaid with a text alternative and the canonical base for relative links",
+  () =>
+    Effect.gen(function* () {
+      const page = { ...guide, markdown: "# Guide\n\n```mermaid\nflowchart LR\n A --> B\n```" };
+      const html = yield* renderPage(page, [page]);
+      assert.include(html, "data:image/svg+xml");
+      assert.include(html, "Diagram source");
+      assert.include(html, '<base href="/docs/getting-started/">');
+    }),
+);

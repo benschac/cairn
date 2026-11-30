@@ -7,7 +7,7 @@ prd plan prd.export
 prd plan --dry-run
 ```
 
-The dry run plans in memory and prints totals. It can still invoke the configured planner. To stop after the spec, use `prd plan --spec`. The `--yes` option accepts both reviews, so reserve it for runs where you already trust the inputs.
+The dry run plans in memory and prints totals. It can still invoke the configured planner. To stop after the spec, use `prd plan --spec`. The `--yes` option accepts both reviews, so use it only when the person responsible for the plan has explicitly authorized accepting both.
 
 Set the planner source in `.cairn/config.json`. A CLI source uses your configured Claude or Codex executable. An API source uses the configured provider and its credentials. The flags `--source`, `--provider`, and `--model` override settings for one run.
 
