@@ -47,8 +47,9 @@ it.effect("malformed JSONL and invalid UTF-8 both fail before opening the databa
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped();
       yield* fs.makeDirectory(path.join(root, ".cairn"));
+      const bom = new TextEncoder().encode('\uFEFF{"valid":true}\n');
       const okay = new TextEncoder().encode('{"valid":true}\n{');
-      yield* Effect.forEach([okay, new Uint8Array([123, 34, 255, 34, 58, 49, 125])], (bytes) =>
+      yield* Effect.forEach([bom, okay, new Uint8Array([123, 34, 255, 34, 58, 49, 125])], (bytes) =>
         Effect.flip(put(bytes)).pipe(Effect.provide(MainCheckout.fixed(root))),
       );
       const exists = yield* fs.exists(path.join(root, ".cairn", "cairn.db"));
