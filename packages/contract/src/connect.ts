@@ -30,10 +30,11 @@ export const ConnectionJson = Schema.fromJsonString(Connection, { space: 2 });
 
 /**
  * Only repository locations suitable for sharing. Local filesystem paths never leave the machine: as
- * in git, a single letter before the colon is a Windows drive, not an scp-style host.
+ * in git, a single letter before the colon is a Windows drive, not an scp-style host, unless a user
+ * part such as `git@` comes first.
  */
 export const safeRemote = (raw: string): string | null => {
-  const scp = /^(?:git@)?([a-zA-Z0-9.-]{2,}):([a-zA-Z0-9_./-]+)$/u.exec(raw);
+  const scp = /^(?:git@|(?![a-zA-Z]:))([a-zA-Z0-9.-]+):([a-zA-Z0-9_./-]+)$/u.exec(raw);
   if (scp !== null && !String.includes("://")(raw)) return "ssh://" + scp[1] + "/" + scp[2];
   if (!URL.canParse(raw)) return null;
   const url = new URL(raw);
