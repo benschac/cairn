@@ -2,6 +2,7 @@ import {
   Agent,
   AgentScope,
   Forbidden,
+  InvalidInput,
   newId,
   NotFound,
   Unauthenticated,
@@ -18,6 +19,8 @@ import { revoke } from "./revocation.ts";
 const projection = `a.id,a.name,a.for_user as "for",a.workspace_id as workspaceId,a.scope,a.created_at as createdAt,a.revoked_at as revokedAt,a.last_used_at as lastUsedAt`;
 const row = Agent.pipe(Schema.fieldsAssign({ scope: Schema.fromJsonString(AgentScope) }));
 const missing = () => new NotFound({ message: "No such workspace or agent." });
+/** Each scoped document costs a facts query when the agent is made, so a scope names at most this many. */
+const MAX_SCOPED_DOCUMENTS = 100;
 const workspaceUser = Effect.fn("workspaceAgentUser")(function* (id: WorkspaceId) {
   const principal = yield* currentPrincipal;
   if (principal.kind === "agent")
@@ -46,6 +49,11 @@ export const createAgent = Effect.fn("createAgent")(function* (
   scope: AgentScope,
 ) {
   const principal = yield* workspaceUser(workspace);
+  if (Array.length(scope.documents) > MAX_SCOPED_DOCUMENTS)
+    return yield* new InvalidInput({
+      field: "scope.documents",
+      message: `An agent's scope names at most ${MAX_SCOPED_DOCUMENTS} documents.`,
+    });
   const documents = Array.dedupe(scope.documents);
   const checked = yield* Effect.forEach(documents, (id) =>
     Effect.gen(function* () {

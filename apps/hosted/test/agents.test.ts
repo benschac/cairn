@@ -5,6 +5,7 @@ import { Agent, Document, MyWorkspace } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
 import { Array, Effect, Ref, Schema, String } from "effect";
 import {
+  addDocument,
   address,
   answerOf,
   at,
@@ -200,5 +201,21 @@ it.effect("an agent whose person is removed from the workspace no longer authent
     expect(removed.ok).toBe(true);
     const after = yield* sendEvents(doc.id, agent.token, "orchestrator");
     expect(after.status).toBe(401);
+  }),
+);
+
+it.effect("an agent's scope names at most 100 documents", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("agent-wide-owner"));
+    const documents = yield* Effect.forEach(Array.range(1, 101), () =>
+      addDocument(owner.workspaceId, owner.userId),
+    );
+    const refused = yield* post(
+      "/api/workspaces/" + owner.workspaceId + "/agents",
+      { name: "Wide", scope: { actions: ["read"], documents } },
+      owner.cookie,
+    );
+    expect(refused.status).toBe(400);
   }),
 );
