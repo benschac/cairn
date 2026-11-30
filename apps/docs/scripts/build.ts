@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Array, Effect, FileSystem, Option, Path, Schema, String } from "effect";
+import { Array, Config, Effect, FileSystem, Option, Path, Schema, String } from "effect";
 import {
   brokenPageLinks,
   pageHref,
@@ -15,6 +15,7 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = path.join(root, "pages");
+  const demoOrigin = yield* Config.String("VITE_DEMO_ORIGIN").pipe(Config.withDefault(""));
   const output = path.join(root, "dist");
   const names = yield* fs
     .readDirectory(directory)
@@ -60,7 +61,7 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string) {
         return yield* Effect.fail(`Invalid page slug ${page.slug}`);
       const target = path.join(output, page.slug);
       yield* fs.makeDirectory(target, { recursive: true });
-      const html = yield* renderPage(page, pages);
+      const html = yield* renderPage(page, pages, demoOrigin);
       yield* fs.writeFileString(path.join(target, "index.html"), html);
       if (page.slug === home.slug) yield* fs.writeFileString(path.join(output, "index.html"), html);
       return yield* Effect.void;

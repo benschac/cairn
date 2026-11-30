@@ -1,9 +1,15 @@
 import { Html, HtmlServer } from "@effect/ui/html";
 import { renderMarkdown } from "@prddd/viewer/markdown";
 import { Array, Effect, Schema, String } from "effect";
+import { viewerEmbeds } from "./viewerEmbed.ts";
 import { type Page, pageHref } from "./content.ts";
 
-export const renderPage = (page: Page, pages: ReadonlyArray<Page>) => {
+export const renderPage = Effect.fn("renderPage")(function* (
+  page: Page,
+  pages: ReadonlyArray<Page>,
+  demoOrigin = "",
+) {
+  const fence = yield* viewerEmbeds(page, demoOrigin);
   const component = Html.component({
     name: "DocsPage",
     model: Schema.Struct({}),
@@ -58,15 +64,22 @@ export const renderPage = (page: Page, pages: ReadonlyArray<Page>) => {
               ),
             ),
           ),
-          h.main.id("content").class("prose").children(renderMarkdown(page.markdown, h)),
+          h.main
+            .id("content")
+            .class("prose")
+            .children(
+              renderMarkdown(page.markdown, h, {
+                fenceViews: { "cairn-viewer": fence(h) },
+              }),
+            ),
         ),
       );
     },
   });
-  return HtmlServer.renderToHtml(component, {}).pipe(
+  return yield* HtmlServer.renderToHtml(component, {}).pipe(
     Effect.map(
       ({ html }) =>
         `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${String.replaceAll(">", "&gt;")(String.replaceAll("<", "&lt;")(String.replaceAll("&", "&amp;")(page.title)))} · prddd Docs</title><link rel="stylesheet" href="/docs/assets/docs.css"><script type="module" src="/docs/assets/search.js"></script></head><body>${html}</body></html>`,
     ),
   );
-};
+});
