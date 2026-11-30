@@ -70,6 +70,14 @@ export const exportRoom = (db: SqlStorage, document: DocumentId, bucket: R2Bucke
                   const markdown = yield* Blobs.use((blobs) =>
                     blobs.read({ body: null, bodyKey: key, bytes: Number(row.bytes) }),
                   );
+                  // A body changed or damaged in R2 would make a backup that no restore accepts.
+                  if (
+                    new TextEncoder().encode(markdown).byteLength !== row.bytes ||
+                    createHash("sha256").update(markdown).digest("hex") !== hash
+                  )
+                    return yield* new InvalidArchive({
+                      message: "A stored revision body does not match its hash.",
+                    });
                   return [
                     {
                       type: "room",
