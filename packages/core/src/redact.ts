@@ -42,14 +42,22 @@ interface Span {
   readonly kind: string;
 }
 
+/**
+ * A credential starts a word: no letter or digit before it, unless that letter or digit ends a
+ * JSON escape (a backslash and one of `nrtbf`, or a backslash, `u` and four hex digits) in a
+ * nested document, at any level of escaping.
+ */
+const startOfWord = /(?<![A-Za-z0-9])|(?<=\\(?:[nrtbf]|u[0-9A-Fa-f]{4}))/u.source;
+const credential = (body: RegExp) =>
+  new RegExp(`(?:${startOfWord})(?:${body.source})`, `g${body.flags}`);
 const patterns: ReadonlyArray<readonly [string, RegExp]> = [
   ["pem", /-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----[\s\S]*?(?:-----END \1-----|$)/gu],
-  ["bearer", /\bBearer[ \t]+[A-Za-z0-9._~+/=-]+/giu],
-  ["anthropic", /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]+/gu],
-  ["openai", /(?<![A-Za-z0-9])sk-(?!ant-)[A-Za-z0-9_-]+/gu],
-  ["github", /(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/gu],
-  ["aws", /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/gu],
-  ["slack", /(?<![A-Za-z0-9])(?:xox[abeprs]|xapp|xoxe(?:\.xox[abp])?)-[A-Za-z0-9_-]+/gu],
+  ["bearer", credential(/Bearer[ \t]+[A-Za-z0-9._~+/=-]+/iu)],
+  ["anthropic", credential(/sk-ant-[A-Za-z0-9_-]+/u)],
+  ["openai", credential(/sk-(?!ant-)[A-Za-z0-9_-]+/u)],
+  ["github", credential(/(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/u)],
+  ["aws", credential(/(?:AKIA|ASIA)[A-Z0-9]{16}/u)],
+  ["slack", credential(/(?:xox[abeprs]|xapp|xoxe(?:\.xox[abp])?)-[A-Za-z0-9_-]+/u)],
 ];
 const decodeLine = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const textCodec = Schema.fromJsonString(Schema.String);
@@ -127,12 +135,17 @@ const formsOf = (secret: string) =>
     ]),
   );
 
+/**
+ * An escaped form starts where an escape can start: after an even run of backslashes, so never at
+ * the second half of an escaped backslash.
+ */
+const escapeBoundary = /(?<=(?:^|[^\\])(?:\\\\)*)/u.source;
 /** Each match of a form covers the form's whole length, escapes included. */
 const literalMatcher = (secret: string, kind: string) => {
-  const forms = Array.map(
-    formsOf(secret),
-    (form) => [form, new RegExp(`(?=${Rx.escape(form)})`, "gu")] as const,
-  );
+  const forms = Array.map(formsOf(secret), (form) => {
+    const boundary = form === secret ? "" : escapeBoundary;
+    return [form, new RegExp(`(?=${Rx.escape(form)})${boundary}`, "gu")] as const;
+  });
   return (value: string) =>
     Array.flatMap(forms, ([form, pattern]) =>
       Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (match) => {
