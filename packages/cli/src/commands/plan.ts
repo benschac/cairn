@@ -64,6 +64,7 @@ import type { Part } from "@prddd/core/part";
 import type { Replan, StaleSection, UnmappedItem } from "@prddd/core/replan";
 import {
   Array,
+  ByteSize,
   Cause,
   Console,
   DateTime,
@@ -312,6 +313,31 @@ const inMemory = Layer.effect(
       rename: (from, to) =>
         own("rename", from).pipe(Effect.flatMap((data) => moved(from, to, data))),
       exists,
+      lstat: (path) =>
+        kept(path).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => disk.lstat(path),
+              onSome: (text) =>
+                Effect.succeed<FileSystem.File.Info>({
+                  type: "File",
+                  size: ByteSize.bytes(Buffer.byteLength(text)),
+                  mode: 0o100600,
+                  dev: 0n,
+                  nlink: Option.some(1n),
+                  ino: Option.none(),
+                  rdev: Option.none(),
+                  uid: Option.none(),
+                  gid: Option.none(),
+                  mtime: Option.none(),
+                  atime: Option.none(),
+                  birthtime: Option.none(),
+                  blksize: Option.none(),
+                  blocks: Option.none(),
+                }),
+            }),
+          ),
+        ),
       readFileString: (path, encoding) =>
         kept(path).pipe(
           Effect.flatMap(
