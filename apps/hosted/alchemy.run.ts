@@ -122,11 +122,13 @@ const secrets = {
   GOOGLE_CLIENT_SECRET: optionalSecret("GOOGLE_CLIENT_SECRET"),
 };
 
-/** The secret that signs sessions: the one `AUTH_SECRET` names when it names one, else a random one. */
+/** The secret that signs sessions: under `alchemy dev` the one `AUTH_SECRET` names, else a random one. */
 const authSecret = Effect.gen(function* () {
+  const dev = yield* local;
   const configured = yield* optionalSecret("AUTH_SECRET");
-  // A blank value is unset, as `AccountSettings` reads it: it would fail at the Worker's first request.
-  if (presentSecret(Redacted.value(configured))) return Output.literal(configured);
+  // Only a local run takes the secret it is given: a deployment keeps the random one, whatever
+  // `AUTH_SECRET` holds. A blank value is unset, as `AccountSettings` reads it.
+  if (dev && presentSecret(Redacted.value(configured))) return Output.literal(configured);
   return yield* Alchemy.makeRandom("AuthSecret");
 });
 
@@ -190,18 +192,22 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const values = yield* Effect.all(publicBindings);
     const credentials = yield* Effect.all(secrets);
+    const dev = yield* local;
     const signing = yield* optionalSecret("AUTH_SECRET");
-    yield* decodeDeployment({
-      ...values,
-      AUTH_SECRET: Redacted.value(signing),
-      OPERATOR_TOKEN: Redacted.value(credentials.OPERATOR_TOKEN),
-      STRIPE_SECRET_KEY: Redacted.value(credentials.STRIPE_SECRET_KEY),
-      STRIPE_WEBHOOK_SECRET: Redacted.value(credentials.STRIPE_WEBHOOK_SECRET),
-      GITHUB_CLIENT_ID: Redacted.value(credentials.GITHUB_CLIENT_ID),
-      GITHUB_CLIENT_SECRET: Redacted.value(credentials.GITHUB_CLIENT_SECRET),
-      GOOGLE_CLIENT_ID: Redacted.value(credentials.GOOGLE_CLIENT_ID),
-      GOOGLE_CLIENT_SECRET: Redacted.value(credentials.GOOGLE_CLIENT_SECRET),
-    }).pipe(
+    yield* decodeDeployment(
+      {
+        ...values,
+        AUTH_SECRET: Redacted.value(signing),
+        OPERATOR_TOKEN: Redacted.value(credentials.OPERATOR_TOKEN),
+        STRIPE_SECRET_KEY: Redacted.value(credentials.STRIPE_SECRET_KEY),
+        STRIPE_WEBHOOK_SECRET: Redacted.value(credentials.STRIPE_WEBHOOK_SECRET),
+        GITHUB_CLIENT_ID: Redacted.value(credentials.GITHUB_CLIENT_ID),
+        GITHUB_CLIENT_SECRET: Redacted.value(credentials.GITHUB_CLIENT_SECRET),
+        GOOGLE_CLIENT_ID: Redacted.value(credentials.GOOGLE_CLIENT_ID),
+        GOOGLE_CLIENT_SECRET: Redacted.value(credentials.GOOGLE_CLIENT_SECRET),
+      },
+      { dev },
+    ).pipe(
       Effect.mapError(
         (error) =>
           new Config.ConfigError(new ConfigProvider.SourceError({ message: error.message })),

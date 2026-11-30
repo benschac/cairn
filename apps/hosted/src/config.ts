@@ -126,6 +126,7 @@ const SECRET_SETTINGS = [
  * names the setting and never the secret's value.
  */
 const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
+  readonly dev: boolean;
   readonly domain: string;
   readonly origin: string;
   readonly mail: string;
@@ -134,6 +135,7 @@ const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
 }) {
   // A public domain with a loopback origin is not a local run: the origin only says where links point.
   const local =
+    settings.dev &&
     settings.domain === "localhost" &&
     Option.exists(Schema.decodeOption(Schema.URLFromString)(settings.origin), (url) =>
       Array.contains(LOCAL_HOSTS, url.hostname),
@@ -165,8 +167,15 @@ const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
   });
 });
 
-/** Decode the same settings before resource creation and at Worker start. Secret values stay out of diagnostics. */
-export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: DeploymentInput) {
+/**
+ * Decode the same settings before resource creation and at Worker start. Secret values stay out of diagnostics.
+ * `dev: false` says the stack is being deployed, where the local-only settings are refused whatever the
+ * origin; the Worker, which cannot tell, leaves it out and the guard goes by the origin alone.
+ */
+export const decodeDeployment = Effect.fn("decodeDeployment")(function* (
+  raw: DeploymentInput,
+  options: { readonly dev?: boolean } = {},
+) {
   // Decode public fields individually so an invalid value can never print surrounding secret bindings.
   const fields = yield* Schema.decodeUnknownEffect(DeploymentFields)({
     PRDDD_DOMAIN: raw.PRDDD_DOMAIN,
@@ -195,7 +204,14 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     Option.fromUndefinedOr(fields.PRDDD_PAYMENTS),
     () => "stripe" as const,
   );
-  yield* localOnlyGuard({ domain: fields.PRDDD_DOMAIN, origin, mail, payments, secrets: raw });
+  yield* localOnlyGuard({
+    dev: Option.getOrElse(Option.fromUndefinedOr(options.dev), () => true),
+    domain: fields.PRDDD_DOMAIN,
+    origin,
+    mail,
+    payments,
+    secrets: raw,
+  });
   const ways = yield* authWays(fields.PRDDD_AUTH);
   if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });

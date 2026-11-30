@@ -216,6 +216,19 @@ it.effect.prop(
     }),
 );
 
+it.effect("the local settings are refused when the stack is deployed, whatever the origin", () =>
+  Effect.gen(function* () {
+    const settings = local("http://localhost:4460");
+    const deploying = yield* Effect.result(decodeDeployment(settings, { dev: false }));
+    expect(Result.isFailure(deploying)).toBe(true);
+    const running = yield* Effect.result(decodeDeployment(settings, { dev: true }));
+    expect(Result.isSuccess(running)).toBe(true);
+    // The Worker decodes without knowing which: the origin decides.
+    const worker = yield* Effect.result(decodeDeployment(settings));
+    expect(Result.isSuccess(worker)).toBe(true);
+  }),
+);
+
 it.effect("an origin is not required to be spelled the way a URL prints it", () =>
   Effect.gen(function* () {
     // The default port, which `URL.origin` leaves out.
