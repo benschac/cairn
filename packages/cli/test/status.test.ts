@@ -243,6 +243,19 @@ it.effect("leaves manifest.json alone when it already matches", () =>
   ),
 );
 
+it.effect("rejects conflicting status flags before reading the manifest or opening SQLite", () =>
+  inCheckout("invalid manifest", {}, (root) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const error = yield* Effect.flip(status({ json: true, task: "t99" }));
+      expect(error.message).toContain("Choose --task");
+      const created = yield* fs.exists(path.join(root, ".cairn", "cairn.db"));
+      expect(created).toBe(false);
+    }),
+  ),
+);
+
 it.effect("--json returns the Trace loadTrace builds", () =>
   inCheckout(encodeJson(MANIFEST), {}, () =>
     Effect.gen(function* () {

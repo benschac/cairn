@@ -194,6 +194,11 @@ export const status = Effect.fn("status")(function* (options: {
   readonly json: boolean;
   readonly task?: string | undefined;
 }) {
+  if (options.json && options.task !== undefined) {
+    return yield* new StatusTaskError({
+      message: "Choose --task for the task report or --json for the full trace.",
+    });
+  }
   // The JSON is the Trace the server serves, notes and all. The tree shows no notes, so only the
   // JSON opens cairn.db, and a database that cannot be read does not stop the tree.
   const input = yield* options.json
@@ -203,11 +208,6 @@ export const status = Effect.fn("status")(function* (options: {
   const selected = Array.findFirst(trace.tasks, (task) => task.id === options.task);
   if (options.task !== undefined && Option.isNone(selected)) {
     return yield* new StatusTaskError({ message: `${options.task} is not a task in the manifest` });
-  }
-  if (options.json && Option.isSome(selected)) {
-    return yield* new StatusTaskError({
-      message: "Choose --task for the task report or --json for the full trace.",
-    });
   }
   yield* refreshSnapshot(input.manifest, trace.tasks);
   if (options.json) {
