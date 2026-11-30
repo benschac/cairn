@@ -21,7 +21,8 @@
     "better-auth": "1.7.28",
     "effect": "catalog:",
     "kysely": "0.29.4",
-    "mdast-util-from-markdown": "2.1.0"
+    "mdast-util-from-markdown": "2.1.0",
+    "stripe": "23.2.0"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",

@@ -1,0 +1,12 @@
+{
+  "id": "sub_fixture",
+  "object": "subscription",
+  "created": 1600000000,
+  "customer": "cus_fixture",
+  "status": "active",
+  "metadata": { "workspace_id": "w_billing00001" },
+  "items": {
+    "data": [{ "price": { "id": "price_team" }, "quantity": 5, "current_period_end": 1700000000 }]
+  },
+  "cancel_at_period_end": false
+}

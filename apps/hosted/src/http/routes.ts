@@ -3,6 +3,8 @@ import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
+import { BillingLive, WebhookRoute } from "./billing.ts";
+import { BillingStripe } from "../billing/stripe.ts";
 import { Auth, AuthenticationLive, AuthRoutes } from "../auth.ts";
 import { PlanSettings } from "../plans.ts";
 import { Principals } from "../principal.ts";
@@ -50,13 +52,14 @@ export const routesFor = <E, R>(api: Layer.Layer<never, E, R>) =>
  * The hosted API's routes, Better Auth's under `/api/auth/` and the viewer's files for every other
  * `GET`. They need the bindings, the account settings and a `Mailer`, which `worker.ts` provides.
  */
-export const Routes = routesFor(
+export const RoutesWithBilling = routesFor(
   Layer.mergeAll(
     HttpApiBuilder.layer(HostedApi).pipe(
       Layer.provide(
         Layer.mergeAll(
           MeLive,
           MembersLive,
+          BillingLive,
           SignInLive,
           WorkspacesLive,
           EntitlementsLive,
@@ -79,6 +82,9 @@ export const Routes = routesFor(
     AuthRoutes,
     DeviceRoutes,
     PublicRoutes.pipe(Layer.provide(Principals.layer)),
+    WebhookRoute,
     ViewerAssetsRoute,
   ),
 ).pipe(Layer.provide(Layer.merge(Auth.layer, PlanSettings.layer)));
+
+export const Routes = RoutesWithBilling.pipe(Layer.provide(BillingStripe.layer));
