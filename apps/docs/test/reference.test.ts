@@ -1,5 +1,4 @@
 import { schemaDocuments } from "../../../packages/contract/scripts/generate-schema.ts";
-import { withDocumentedDefault } from "../../../packages/cli/src/flag-default.ts";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect } from "effect";
@@ -13,7 +12,8 @@ it.layer(NodeServices.layer)("generated command reference", (t) => {
       const root = Command.make("prd").pipe(
         Command.withSubcommands([
           Command.make("fixture", {
-            file: Flag.String("file").pipe(withDocumentedDefault("plan.md", "Read a file")),
+            line: Flag.String("line").pipe(Flag.atLeast(0)),
+            file: Flag.String("file").pipe(Flag.withDefault("plan.md")),
           }).pipe(Command.withDescription("Read the fixture file")),
         ]),
       );
@@ -21,7 +21,8 @@ it.layer(NodeServices.layer)("generated command reference", (t) => {
       expect(Array.map(pages, (page) => page.title)).toEqual(["prd fixture"]);
       expect(pages[0]?.markdown).toContain("Read the fixture file");
       expect(pages[0]?.markdown).toContain("--file");
-      expect(pages[0]?.markdown).toContain("default: plan.md");
+      expect(pages[0]?.markdown).toMatch(/--line.*repeat 0–∞.*no/);
+      expect(pages[0]?.markdown).toContain('"plan.md"');
     }),
   );
 });
@@ -71,5 +72,18 @@ it("renders contract event status choices and nested judgment probabilities", ()
     schemaDocuments["judgments.schema.json"],
   );
   expect(event.page.markdown).toContain('"blocked_on_human"');
+  expect(event.page.markdown).toContain(
+    '| `actor` | "orchestrator" or string | no | "orchestrator" |',
+  );
+  expect(event.page.markdown).toContain("| `v` | 1 | no | 1 |");
   expect(judgments.page.markdown).toMatch(/judgments\[\]\.answer \(variant \d+\)\.probability/);
+});
+
+it("shows typed maps and identifies the trace response's producers", () => {
+  const config = filePage("config", "config.json", schemaDocuments["config.schema.json"]);
+  expect(config.page.markdown).toContain("| `judge.models` | map of string |");
+  const trace = filePage("trace", "trace.json", schemaDocuments["trace.schema.json"]);
+  expect(trace.page.title).toBe("Trace response");
+  expect(trace.page.markdown).toContain("`prd status --json`");
+  expect(trace.page.markdown).toContain("`/api/trace`");
 });

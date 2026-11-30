@@ -84,6 +84,9 @@ importers:
       '@effect/ui':
         specifier: catalog:effect-ui
         version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@87a704b(effect@4.1.6)
+      '@prddd/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@prddd/contract':
         specifier: workspace:*
         version: link:../../packages/contract

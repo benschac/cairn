@@ -283,7 +283,8 @@
           "task"
         ],
         "additionalProperties": true
-      }
+      },
+      "default": []
     },
     "prd": {
       "type": "object",
@@ -311,7 +312,8 @@
             },
             "required": ["human", "id", "line", "parent", "section", "text"],
             "additionalProperties": true
-          }
+          },
+          "default": []
         },
         "markdown": { "type": "string" },
         "path": { "type": "string" },
@@ -369,7 +371,7 @@
                   { "type": "null" }
                 ]
               },
-              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
               "title": { "type": "string" }
             },
             "required": ["human", "id", "keys", "level", "line", "parent", "title"],
@@ -400,7 +402,8 @@
             },
             "required": ["draft", "human", "id", "line", "owner", "provedBy", "text"],
             "additionalProperties": true
-          }
+          },
+          "default": []
         }
       },
       "required": ["markdown", "path", "sections"],
@@ -458,7 +461,8 @@
             },
             "required": ["human", "id", "line", "parent", "section", "text"],
             "additionalProperties": true
-          }
+          },
+          "default": []
         },
         "markdown": { "type": "string" },
         "path": { "type": "string" },
@@ -516,7 +520,7 @@
                   { "type": "null" }
                 ]
               },
-              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
               "title": { "type": "string" }
             },
             "required": ["human", "id", "keys", "level", "line", "parent", "title"],
@@ -547,7 +551,8 @@
             },
             "required": ["draft", "human", "id", "line", "owner", "provedBy", "text"],
             "additionalProperties": true
-          }
+          },
+          "default": []
         }
       },
       "required": ["markdown", "path", "sections"],
@@ -630,7 +635,8 @@
               },
               "required": ["reason", "task"],
               "additionalProperties": true
-            }
+            },
+            "default": []
           },
           "parent": {
             "anyOf": [
@@ -782,7 +788,7 @@
                 "kind": { "type": "string", "enum": ["usage"] },
                 "ts": { "type": "string" },
                 "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-                "v": { "type": "number", "enum": [1] },
+                "v": { "type": "number", "enum": [1], "default": 1 },
                 "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
                 "purpose": { "type": "string", "enum": ["review", "conflict"] },
                 "model": { "type": "string" },
@@ -921,7 +927,8 @@
                     { "type": "string", "enum": ["orchestrator"] },
                     { "type": "string", "pattern": "^human:[\\s\\S]*?$" },
                     { "type": "string", "pattern": "^agent:[\\s\\S]*?$" }
-                  ]
+                  ],
+                  "default": "orchestrator"
                 },
                 "detail": { "type": "string" },
                 "model": { "type": "string", "minLength": 1 },
@@ -935,7 +942,7 @@
                 },
                 "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
                 "ts": { "type": "string" },
-                "v": { "type": "number", "enum": [1] }
+                "v": { "type": "number", "enum": [1], "default": 1 }
               },
               "required": ["status", "taskId", "ts"],
               "additionalProperties": true,
@@ -974,17 +981,20 @@
             "items": {
               "type": "string",
               "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
-            }
+            },
+            "default": []
           },
           "waiting": { "type": "boolean" },
-          "canStart": { "type": "boolean" },
+          "canStart": { "type": "boolean", "default": false },
           "waitsOn": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+            "default": []
           },
           "waitedOnBy": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+            "default": []
           }
         },
         "required": [

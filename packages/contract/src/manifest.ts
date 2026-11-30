@@ -99,7 +99,9 @@ const TaskFields = Task.Struct({
   }),
   /** A conflict ordering, not a dependency: this task is built after `task` for the `reason`. */
   orderedAfter: byCairn(
-    Schema.Array(OrderedAfter).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+    Schema.Array(OrderedAfter)
+      .annotate({ default: [] })
+      .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   ),
   parent: byCairn(Schema.NullOr(TaskId)),
   prdSections: Schema.NonEmptyArray(PrdSectionId),

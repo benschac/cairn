@@ -1,4 +1,3 @@
-import { withDocumentedDefault } from "../flag-default.ts";
 import type { Manifest, Sha } from "@prddd/contract";
 import { sectionIdsOf } from "@prddd/core/section-ids";
 import { Array, Console, Context, Effect, Option, Record, Stdio, Struct, pipe } from "effect";
@@ -86,7 +85,8 @@ export const linkArguments = {
   ),
   note: Flag.String("note").pipe(Flag.withDescription("A note, by its id"), Flag.atLeast(0)),
   old: Flag.Boolean("old").pipe(
-    withDocumentedDefault(false, "Put the --line that follows on the old side of the diff"),
+    Flag.withDescription("Put the --line that follows on the old side of the diff"),
+    Flag.withDefault(false),
   ),
   passage: Flag.String("passage").pipe(
     Flag.withDescription("Text quoted from the section right before it"),
@@ -114,10 +114,10 @@ export const linkCommand = Command.make(
   "link",
   Struct.assign(linkArguments, {
     base: Flag.String("base").pipe(
-      withDocumentedDefault(
-        DEFAULT_BASE,
-        `The origin to print before the path; an empty value prints the path alone`,
+      Flag.withDescription(
+        "The origin to print before the path; an empty value prints the path alone",
       ),
+      Flag.withDefault(DEFAULT_BASE),
     ),
   }),
 

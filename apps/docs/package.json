@@ -12,6 +12,7 @@
   "dependencies": {
     "@effect/platform-node": "4.1.6",
     "@effect/ui": "catalog:effect-ui",
+    "@prddd/cli": "workspace:*",
     "@prddd/contract": "workspace:*",
     "@prddd/viewer": "workspace:*",
     "effect": "catalog:"

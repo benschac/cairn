@@ -63,7 +63,8 @@
                 },
                 "required": ["reason", "task"],
                 "additionalProperties": true
-              }
+              },
+              "default": []
             },
             "parent": {
               "anyOf": [
@@ -174,7 +175,8 @@
               },
               "required": ["reason", "task"],
               "additionalProperties": true
-            }
+            },
+            "default": []
           },
           "parent": {
             "anyOf": [

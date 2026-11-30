@@ -42,7 +42,9 @@ export type SpecTestKind = typeof SpecTestKind.Type;
 export const SpecTest = Schema.Struct({
   id: TestId,
   kind: SpecTestKind,
-  proves: Schema.Array(StatementId).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  proves: Schema.Array(StatementId)
+    .annotate({ default: [] })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   text: Schema.NonEmptyString,
 });
 export type SpecTest = typeof SpecTest.Type;
@@ -193,7 +195,9 @@ export const SpecIndex = Schema.Struct({
   sections: Schema.Array(IndexedSection),
   source: Schema.NonEmptyString,
   /** Empty in an index written before statements existed. */
-  tasks: Schema.Array(IndexedTask).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  tasks: Schema.Array(IndexedTask)
+    .annotate({ default: [] })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   version: Schema.Literal(1),
 });
 export type SpecIndex = typeof SpecIndex.Type;
