@@ -1,6 +1,6 @@
 import { it, expect } from "@effect/vitest";
 import { Array, Effect, Stream, String } from "effect";
-import { archive, readArchive, type Entry } from "../src/backup/archive.ts";
+import { archive, readArchive, type Entry } from "@prddd/contract/hosted/archive";
 
 const example: Entry = { type: "d1", table: "workspaces", row: { id: "ws", name: "Café 🪨" } };
 const splitBytes = (source: string) =>

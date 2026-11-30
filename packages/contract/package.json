@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./hosted": "./src/hosted/index.ts",
+    "./hosted/archive": "./src/hosted/archive.ts",
     "./js": "./src/js.ts",
     "./schema/*": "./schema/*"
   },

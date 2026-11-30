@@ -34,7 +34,7 @@ import { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
 
 import { exportRoom, importRoom } from "./backup.ts";
-import { Entry } from "../backup/archive.ts";
+import { Entry } from "@prddd/contract/hosted/archive";
 import { Stream } from "effect";
 import { linkStatements } from "../d1/links.ts";
 import { indexBody, publicText } from "../d1/search.ts";
