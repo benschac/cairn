@@ -1,7 +1,7 @@
 import { copyFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
-import { NoteRecord, type Trace } from "@prddd/contract";
+import { type Manifest, NoteRecord, type Trace } from "@prddd/contract";
 import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -228,48 +228,111 @@ const waitFor = <A>(ref: SubscriptionRef.SubscriptionRef<A>, done: (value: A) =>
   SubscriptionRef.changes(ref).pipe(Stream.filter(done), Stream.runHead, Effect.asVoid);
 
 /**
- * A `readFileString` that counts builds, one manifest read each, and finished reads of the event
- * log. A build reads the event log after the manifest, so once `eventReads` reaches a build's
- * number, that build reads none of the files a test writes next.
+ * Counts the stream's builds through the services it reads. A build starts by looking up `dir`, and
+ * finishes reading its inputs when it asks git for the commits, after every file. A lookup of `dir`
+ * while no build is reading starts one, so while the two counts are equal no build is reading.
  */
-const counting = Effect.fn(function* (file: (name: string) => string) {
+const counting = Effect.fn(function* (dir: string) {
   const fs = yield* FileSystem.FileSystem;
-  const builds = yield* SubscriptionRef.make(0);
-  const eventReads = yield* SubscriptionRef.make(0);
-  const readFileString = (target: string, encoding?: string) =>
+  const builds = yield* SubscriptionRef.make({ finished: 0, started: 0 });
+  const lstat = (target: string) =>
     Effect.andThen(
-      target === file("manifest.json")
-        ? SubscriptionRef.update(builds, Number.increment)
+      target === dir
+        ? SubscriptionRef.update(builds, (counts) =>
+            counts.started === counts.finished
+              ? Struct.assign(counts, { started: counts.started + 1 })
+              : counts,
+          )
         : Effect.void,
-      fs
-        .readFileString(target, encoding)
-        .pipe(
-          Effect.ensuring(
-            target === file("events.jsonl")
-              ? SubscriptionRef.update(eventReads, Number.increment)
-              : Effect.void,
-          ),
-        ),
+      fs.lstat(target),
     );
-  return { builds, eventReads, readFileString };
+  const git = Layer.effect(
+    Git,
+    Effect.gen(function* () {
+      const memory = yield* Git;
+      return Git.of(
+        Struct.assign(memory, {
+          log: (manifest: Manifest) =>
+            memory
+              .log(manifest)
+              .pipe(
+                Effect.ensuring(
+                  SubscriptionRef.update(builds, (counts) =>
+                    Struct.assign(counts, { finished: counts.finished + 1 }),
+                  ),
+                ),
+              ),
+        }),
+      );
+    }),
+  ).pipe(Layer.provide(Git.memory()));
+  return {
+    fs: Struct.assign(fs, { lstat }),
+    git,
+    /** Waits until `count` builds have started. */
+    started: (count: number) => waitFor(builds, ({ started }) => started >= count),
+    /** Waits until no build is reading, and gives how many have started. */
+    settled: waitFor(builds, ({ finished, started }) => finished === started).pipe(
+      Effect.andThen(SubscriptionRef.get(builds)),
+      Effect.map(Struct.get("started")),
+    ),
+  };
 });
 
 /** Runs `traceStream(root)` for the rest of the test's scope; `emitted` reads what it has emitted so far. */
-const follow = Effect.fn(function* (root: string) {
+const follow = Effect.fn(function* (root: string, git: Layer.Layer<Git> = Git.memory()) {
   const emitted = yield* SubscriptionRef.make<ReadonlyArray<Result.Result<Trace, TraceLoadError>>>(
     [],
   );
   yield* traceStream(root).pipe(
     Stream.runForEach((result) => SubscriptionRef.update(emitted, Array.append(result))),
-    Effect.provide(Git.memory()),
+    Effect.provide(git),
     Effect.forkScoped,
   );
   const until = (count: number) => waitFor(emitted, (results) => Array.length(results) >= count);
   return { emitted: SubscriptionRef.get(emitted), until };
 });
 
+/** The status of the first task in an emitted trace; the error's message for a failure. */
+const firstStatus = (result: Result.Result<Trace, TraceLoadError>) =>
+  Result.match(result, {
+    onFailure: (error) => error.message,
+    onSuccess: (trace) => Option.getOrThrow(Array.head(trace.tasks)).status,
+  });
+
+/**
+ * A filesystem whose watcher on `dir` is `notifications`, and every other watcher silent, so the
+ * test decides each trigger the stream takes. `watching` completes once the stream has subscribed,
+ * `delivered` counts the notifications it has taken.
+ */
+const driven = Effect.fn(function* (dir: string) {
+  const notifications = yield* Queue.unbounded<FileSystem.WatchEvent>();
+  const watching = yield* Deferred.make<void>();
+  const delivered = yield* SubscriptionRef.make(0);
+  const watch = (target: string) =>
+    target === dir
+      ? Stream.unwrap(
+          Effect.as(
+            Deferred.succeed(watching, undefined),
+            Stream.fromQueue(notifications).pipe(
+              Stream.tap(() => SubscriptionRef.update(delivered, Number.increment)),
+            ),
+          ),
+        )
+      : Stream.never;
+  /** Hands the stream one notification and returns once it has taken it. */
+  const notify = Effect.gen(function* () {
+    const taken = yield* SubscriptionRef.get(delivered);
+    yield* Queue.offer(notifications, { _tag: "Update", path: "events.jsonl" });
+    yield* waitFor(delivered, (count) => count > taken);
+  });
+  return { notify, watch, watching: Deferred.await(watching) };
+});
+
 // The tests below run on the TestClock, which moves only when a test adjusts it, so the debounce
-// and the two-second poll fire when the test says and never because the machine is slow.
+// and the two-second poll fire when the test says and never because the machine is slow. Each test
+// waits for the first trace and for the watcher to subscribe, and keeps the clock short of two
+// seconds unless it means the poll to fire.
 it.effect(
   "a burst of watcher notifications inside the debounce window gives one build",
   () =>
@@ -279,59 +342,41 @@ it.effect(
       const { root, file } = yield* repository;
       yield* fs.writeFileString(file("events.jsonl"), "");
       const dir = path.join(root, ".cairn");
-      // The test drives the watcher on `.cairn` and counts each notification the stream takes from
-      // it, so neither real filesystem events nor the poll decide the count.
-      const notifications = yield* Queue.unbounded<FileSystem.WatchEvent>();
-      const watching = yield* Deferred.make<void>();
-      const delivered = yield* SubscriptionRef.make(0);
-      const { builds, eventReads, readFileString } = yield* counting(file);
-      const observed = Struct.assign(fs, {
-        watch: (target: string) =>
-          target === dir
-            ? Stream.unwrap(
-                Effect.as(
-                  Deferred.succeed(watching, undefined),
-                  Stream.fromQueue(notifications).pipe(
-                    Stream.tap(() => SubscriptionRef.update(delivered, Number.increment)),
-                  ),
-                ),
-              )
-            : Stream.never,
-        readFileString,
-      });
-      const { emitted, until } = yield* follow(root).pipe(
-        Effect.provideService(FileSystem.FileSystem, observed),
+      const counted = yield* counting(dir);
+      const { notify, watch, watching } = yield* driven(dir);
+      const { emitted, until } = yield* follow(root, counted.git).pipe(
+        Effect.provideService(FileSystem.FileSystem, Struct.assign(counted.fs, { watch })),
       );
       yield* until(1);
-      yield* Deferred.await(watching);
-      // The first build and the poll's first, immediate build have read the event log.
-      yield* waitFor(eventReads, (reads) => reads >= 2);
-      const before = yield* SubscriptionRef.get(builds);
-      // A burst of appends, each reported by the watcher and taken by the stream before the next.
-      // The clock does not move. Without the debounce each taken notification would start a build.
+      yield* watching;
+      // A burst of appends 5 ms apart, each reported by the watcher and taken by the stream before
+      // the clock moves on. Every gap is shorter than the debounce and longer than a millisecond.
       yield* Effect.forEach(
         Array.range(1, 30),
         (count) =>
           fs
             .writeFileString(file("events.jsonl"), String.repeat(100)(runningLine), { flag: "a" })
             .pipe(
-              Effect.andThen(Queue.offer(notifications, { _tag: "Update", path: "events.jsonl" })),
-              Effect.andThen(waitFor(delivered, (taken) => taken >= count)),
+              Effect.andThen(notify),
+              Effect.andThen(count < 30 ? TestClock.adjust("5 millis") : Effect.void),
             ),
         { discard: true },
       );
-      const quiet = yield* SubscriptionRef.get(builds);
-      expect(quiet).toBe(before);
-      // Past the debounce and short of the next poll.
-      yield* TestClock.adjust("150 millis");
+      // Nothing is due until 100 ms after the last notification.
+      yield* TestClock.adjust("99 millis");
+      const quiet = yield* emitted;
+      expect(Array.map(quiet, firstStatus)).toEqual(["pending"]);
+      yield* TestClock.adjust("1 millis");
       yield* until(2);
-      const after = yield* SubscriptionRef.get(builds);
-      expect(after - before).toBe(1);
+      const burstTrace = yield* emitted;
+      expect(Array.map(burstTrace, firstStatus)).toEqual(["pending", "running"]);
+      // Past every debounce the burst started and short of the poll, once no build is reading, the
+      // stream has nothing left to do for the burst: a second build for it would have started.
+      yield* TestClock.adjust("1500 millis");
+      const total = yield* counted.settled;
+      expect(total).toBe(2);
       const results = yield* emitted;
-      const last = Option.getOrThrow(Array.last(results));
-      expect(
-        Result.isSuccess(last) && Option.getOrThrow(Array.head(last.success.tasks)).status,
-      ).toBe("running");
+      expect(Array.length(results)).toBe(2);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30_000,
 );
@@ -359,25 +404,29 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const { root, file } = yield* repository;
       yield* fs.writeFileString(file("events.jsonl"), runningLine);
-      const { builds, eventReads, readFileString } = yield* counting(file);
-      const { emitted, until } = yield* follow(root).pipe(
-        Effect.provideService(FileSystem.FileSystem, Struct.assign(fs, { readFileString })),
+      const dir = path.join(root, ".cairn");
+      const counted = yield* counting(dir);
+      const { notify, watch, watching } = yield* driven(dir);
+      const { emitted, until } = yield* follow(root, counted.git).pipe(
+        Effect.provideService(FileSystem.FileSystem, Struct.assign(counted.fs, { watch })),
       );
+      // The first build has emitted, so it read the files before the touch.
       yield* until(1);
-      // The first build and the poll's first, immediate build have read the files.
-      yield* waitFor(eventReads, (reads) => reads >= 2);
+      yield* watching;
       const now = yield* Clock.currentTimeMillis;
       yield* fs.utimes(file("events.jsonl"), now, now);
       yield* fs.writeFileString(file("manifest.json"), oneTask);
-      const before = yield* SubscriptionRef.get(builds);
-      // Each poll builds again. The stream builds one at a time, so once the second poll's build
-      // starts, the first one, which read the touched files, has emitted whatever it would.
-      yield* TestClock.adjust("2 seconds");
-      yield* waitFor(builds, (count) => count >= before + 1);
-      yield* TestClock.adjust("2 seconds");
-      yield* waitFor(builds, (count) => count >= before + 2);
+      // The watcher reports the touch, and the build it debounces reads the touched files. A second
+      // notification's build starts only after that one has emitted whatever it would.
+      yield* notify;
+      yield* TestClock.adjust("100 millis");
+      yield* counted.started(2);
+      yield* notify;
+      yield* TestClock.adjust("100 millis");
+      yield* counted.started(3);
       const results = yield* emitted;
       expect(Array.length(results)).toBe(1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

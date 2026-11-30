@@ -34,12 +34,13 @@ export const traceStream = (root: string) =>
       // The notes come from a private copy of cairn.db, so the live database gets no sidecar files.
       const build = buildTrace(readableNotes(notes)).pipe(Effect.provide(MainCheckout.fixed(root)));
       const refresh = Effect.gen(function* () {
-        const { hash, trace } = yield* build;
+        const built = yield* build;
+        const hash = yield* built.hash;
         const previous = yield* Ref.get(last);
         if (Option.contains(previous, hash)) return [];
-        const built = trace();
+        const trace = built.trace();
         yield* Ref.set(last, Option.some(hash));
-        return [Result.succeed(built)];
+        return [Result.succeed(trace)];
       }).pipe(
         Effect.catch((error) =>
           Effect.as(Ref.set(last, Option.none()), [
@@ -70,7 +71,8 @@ export const traceStream = (root: string) =>
       );
       const triggers = Stream.merge(watch(path.join(root, ".cairn")), refs).pipe(
         Stream.debounce("100 millis"),
-        Stream.merge(Stream.tick("2 seconds")),
+        // The first tick comes at once; the first build has already run, so the poll starts at two seconds.
+        Stream.merge(Stream.drop(Stream.tick("2 seconds"), 1)),
       );
       return Stream.concat(Stream.make(undefined), triggers).pipe(
         Stream.mapEffect(() => refresh),
