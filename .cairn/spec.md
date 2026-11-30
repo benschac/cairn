@@ -166,6 +166,7 @@ Event = {
   detail?: string
   actor?: "orchestrator" | `human:${string}` | `agent:${string}` // missing means orchestrator
   model?: string // on a running event: the model the task was started with
+  modelId?: string // on a running event: the concrete catalog ID that model ran as
   reasoning?: Reasoning // on a running event: the reasoning level it was started with
 }
 ```
@@ -173,6 +174,8 @@ Event = {
 `actor` is new. Approvals need it: only a `human:` actor can move a task out of `blocked_on_human`.
 
 `model` and `reasoning` are new and optional, with the manifest's types. The orchestrator sets both on a `running` event to what it started the task with, which is not always what the plan chose: a retry or a human can change it. An event without them still decodes, and on any other status they are ignored. The viewer reads them to show what ran (see `spec.viewer.models`).
+
+`modelId` is optional too. On a `running` event it is the concrete catalog ID of the model version that ran, such as `claude-sonnet-5-5` for `sonnet`. Routing from history ranks only on it (see `spec.judging.routing-from-history`), so a new version of a model starts with no history.
 
 ### Trailers {#spec.contract.trailers}
 
@@ -694,6 +697,7 @@ Attempt = {
   session: SessionId | null
   kind: AttemptKind
   model: string
+  modelId: string | null // the concrete catalog ID the running event recorded; null when it recorded none
   reasoning: Reasoning
   harness: Harness | null
   startedAt: DateTime.Utc
@@ -2256,11 +2260,11 @@ Step 1, the spec:
 2. If `spec.md` is missing, or `--respec` is passed, generate it with `Planner.spec`. If it exists, find what planning again adds (see `spec.planning.again`). If there is nothing to write, go to step 2.
 3. If `TYPESAFE_API_KEY` is set or `judge.gatewayTokenEnv` is set, run the sections checkpoint on what was written (see `spec.judging.checkpoints`). Otherwise print `Judging skipped: set TYPESAFE_API_KEY, or judge.gatewayTokenEnv for Cloudflare AI Gateway.` once.
 4. Assign IDs, write `spec.md`, print each section written with its line and the PRD sections it implements, and build `spec.json`.
-5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. On a fresh whole-PRD plan, indexing can continue during review and, once approved, during task drafting. Finish saving the index and any section judgments before reviewing the tasks or exiting after a decline. An interruption cancels the prompt or the task draft at once, and the run, with or without `--yes`, waits up to 30 seconds for the index to be saved before it exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run prd plan again.`
+5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. A fresh spec's index and its section judgments are saved before the spec decision is returned, so the question appears only once indexing has finished. An interruption while they are saved, with or without `--yes`, waits up to 30 seconds for the index to be saved before the run exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run prd plan again.`
 
 Step 2, the tasks:
 
-6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names. On a fresh whole-PRD plan, a `spec.md` edited before it was approved is indexed again before step 7, and its sections keep the record of which were generated. If `spec.md` changes while the tasks are being drafted, stop with `The spec changed while tasks were being drafted. Run prd plan again to use the edited spec.` and write no manifest.
+6. Read `spec.md` from disk. Draft tasks for the spec sections that need them: every section on a first plan, and otherwise the ones `spec.planning.again` names. At the terminal, a `spec.md` edited while the loop's own question in step 5 waited is indexed again before step 7, and its sections keep the record of which were generated; any other continuation refuses the edit with `stale-decision` (see `spec.cli.agent-access.review-checkpoints`). An edit that leaves no section to draft ends the run as an up-to-date plan does. If `spec.md` changes while the tasks are being drafted, stop with `The spec changed while tasks were being drafted. Run prd plan again to use the edited spec.` and write no manifest.
 7. Run the task size and routing checkpoints on the drafts when the key is set.
 8. Compute gates, order the stack with the existing tasks, ask the stack questions, and lint the result in memory.
 9. Print what judging changed, then the stack as `prd status` would with new tasks marked `new`, lint findings and `flag` or `unsure` judgments, and ask `Write manifest.json? [y/N]`.
@@ -2361,11 +2365,11 @@ Tests: properties that every task is a node in exactly one subgraph, every `pare
 - Files: `packages/cli/src/commands/plan.ts`, `packages/cli/src/print-stack.ts`
 - Depends on: `spec.planning.cairn-plan`, `spec.models`
 
-- `prd plan --dry-run` runs both steps in memory, asks nothing and writes nothing. It prints what step 4 and step 9 print, then one line: `planned <n> sections, <n> tasks, <n> lint errors, <n> flags in <n>s with <source> <provider or cli> <model>`.
+- `prd plan --dry-run` runs both steps in memory, asks nothing and writes nothing but the operation journal: every `prd plan`, a dry run included, creates or updates `.cairn/cairn.db`. It prints what step 4 and step 9 print, then one line: `planned <n> sections, <n> tasks, <n> lint errors, <n> flags in <n>s with <source> <provider or cli> <model>`.
 - `--source`, `--provider` and `--model` replace `planner.source`, `planner.provider` and `planner.model` for the run. The merged planner config is decoded again, so `--source api` with no model fails as the config would.
 - A dry run plans from the files on disk, so it also shows what planning again would add.
 
-Tests, with the scripted layers: a dry run leaves every file in `.cairn/` byte for byte as it was; the totals line counts what the scripted plan holds; `--source api` without a model fails before any call.
+Tests, with the scripted layers: a dry run leaves every file in `.cairn/` but `cairn.db` byte for byte as it was; the totals line counts what the scripted plan holds; `--source api` without a model fails before any call.
 
 ### Done when {#spec.planning.done-when}
 
@@ -2786,6 +2790,7 @@ Tests, with the stub CLIs: a claude stub that prints the 2.1.332 envelope gives 
 - `RunLog.memory` keeps the entries in a `Ref` and writes nothing. When no layer is provided, `RunLog` is a `Context.Reference` whose default records nothing, so every other command and the existing tests need no change.
 - `planCommand` provides `RunLog.folder` around `plan`, built from the main checkout's root. A dry run gives `plan` an in-memory `.cairn/`, but the layer took the real `FileSystem` when it was built, so a dry run's folder is still written to disk.
 - `.gitignore` lists `.cairn/runs/`.
+- When `.cairn/runs` or its `.gitignore` is a symbolic link, the run log stays in memory and writes nothing there.
 
 `RunEntry` is a `Schema.Union` of structs tagged by `kind`. Every number in an entry is optional: an unknown is left out, never written as 0.
 
@@ -2956,7 +2961,9 @@ Tests use the scripted `Judge` and `Planner` layers: one `too_large` answer caus
 
 `prd judge` judges the current `spec.md` and `manifest.json`, writes `.cairn/judgments.json`, and prints one line per `flag` or `unsure`: `file:line judge:<question> <verdict> <message>`, with the probability, or the label and its probability. Task lines point at the task's first spec section, and PRD section lines at the section's heading in `prd.md`.
 
-- `--fresh` ignores previous judgments and asks again.
+- `--fresh` ignores previous judgments and asks again. With it, a `judgments.json` that does not decode is replaced.
+- With or without `--fresh`, the `history` judgments `prd plan` recorded for tasks still in the manifest are kept.
+- A `judgments.json` that is not a regular file, such as a symbolic link, is refused before any model call.
 - `--strict` exits 1 on any `flag`. Without it the command exits 0 unless it fails.
 - It never writes `manifest.json`, `spec.md`, `spec.json` or `prd.md`. To act on a flag, edit the spec or re-run additive `prd plan`, which preserves existing tasks and reports stale work. Only `prd plan --respec`, which replaces the plan, requires every task to be `pending`.
 
@@ -3224,15 +3231,15 @@ routing += {
 - A candidate's history is its last `window` finished tasks in the category: tasks that verified or failed for good.
 - With fewer than `minTasks`, the candidate has no history.
 - Candidates whose first-pass rate is below `thresholds.firstPass`, or whose median time to completion is above `thresholds.hours`, drop out.
-- The rest are ranked by cost per verified task, ascending. A candidate whose tasks all have unknown cost is ranked after the priced ones by first-pass rate, unless `prefer.subscriptionsFirst` is set. Then subscription candidates come first, ranked by API-equivalent cost per verified task where it is known (see `spec.sessions.api-equivalent-cost`), and by first-pass rate otherwise.
+- The rest are ranked by cost per verified task, ascending. A candidate whose tasks all have unknown cost is ranked after the priced ones by first-pass rate, unless `prefer.subscriptionsFirst` is set. Then subscription candidates come first, ranked by API-equivalent cost per verified task where it is known (see `spec.sessions.api-equivalent-cost`), and by first-pass rate otherwise. The evidence the plan prints labels that figure `API-equivalent per verified`.
 - `prefer.ceilingUsd` removes candidates whose cost per verified task is above it.
-- A new model ID has no history, so a new model version starts over.
+- A task counts only for the `modelId` its first attempt recorded. An attempt that recorded none does not count, and a new model ID has no history, so a new model version starts over.
 
 At the routing checkpoint, `refine` asks `rankOf` before the judge:
 
 - With history, the top candidate is the history recommendation. When the judge chooses differently, both are recorded and shown.
 - With no history, the catalog and the judge choose (see `spec.judging.model-catalog`), and the plan says `no history in <category>`.
-- `routing.adaptive` off: the recommendation is recorded with `applied: false`, and the planner's or the judge's choice stands. On: the history recommendation replaces it. Turning it off again returns to the earlier rules.
+- `routing.adaptive` off: the recommendation is recorded with `applied: false`, and the planner's or the judge's choice stands. On: the history recommendation replaces it, and the judge's recommendation for that task is recorded with `applied: false`. Turning it off again returns to the earlier rules.
 - Exploring: an ungated task whose ID hashes (SHA-256, first 4 bytes over 2³²) below `routing.explore` takes the second-ranked candidate, and the plan marks it `exploring`. The hash keeps the choice the same from one run to the next.
 
 Each recommendation is a `Judgment` with question `history` (added to the `question` union) and `recommendation.source: "history"`. It also carries:
@@ -3267,7 +3274,7 @@ Tests:
 - Files: `packages/core/src/task-machine.ts`
 - Depends on: `spec.contract.manifest`
 
-Add `failed`: `running` goes there on `fail`, and `start` takes it back to `running`. The machine's input is the task plus its effective gate. Everything else stays: a gated task reaches `done` only through `approve`. `land` takes every status but `landed` to `landed`: a commit on the base branch is the record that the work is finished, whatever events came before it.
+Add `failed`: `running` goes there on `fail`, and `start` takes it back to `running`. The machine's input is the task's ID plus its effective gate. Everything else stays: a gated task reaches `done` only through `approve`. `land` takes every status but `landed` to `landed`: a commit on the base branch is the record that the work is finished, whatever events came before it.
 
 ### Derivation {#spec.status.derivation}
 
@@ -3312,7 +3319,7 @@ A section's status comes from the tasks linked to it or to any section under it.
 - Files: `packages/cli/src/commands/status.ts`, `packages/cli/src/commands/approve.ts`, `packages/cli/src/git.ts`
 - Depends on: `spec.status.derivation`
 
-`prd status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both refresh the manifest snapshot when it changed.
+`prd status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both refresh the manifest snapshot when it changed. The refresh writes only while `manifest.json` still holds the manifest the trace was derived from, checked again just before the rename, so a file that changed since it was read is left as it is. `prd status --task <id>` checks the task against the manifest before the operation runs, and prints any `interrupted-operation` warnings with the task's view.
 
 `prd approve <taskId>` appends `{ status: "done", actor: "human:<git user.name>" }` and prints the new status. It refuses a task that is not `blocked_on_human`. The PRD has no way to approve a gate; this is it.
 
@@ -3334,13 +3341,13 @@ Landing is read from trailers, so a task commit without them never lands. A `com
 
 `attemptsOf(events, catalog, config)` is pure and returns each task's `Attempt`s, in order.
 
-- An attempt runs from a status event `running` to the next `done` or `failed` event for the task. A `running` with neither after it is `open`.
+- Attempts open and close on the task machine's own transitions, through the same step derivation uses. An attempt opens on a `running` event the machine accepts and ends on the event that takes the task out of `running`: `done`, `failed` or `blocked_on_human`. A `running` the machine ignores, such as a repeated start or a start after `done`, opens nothing, and nothing after `landed` changes an attempt. A `running` with no end after it is `open`.
 - `kind` comes from the event when it is given. Otherwise it is `first` for the first attempt, `retry` when the model and reasoning match the attempt before, and `escalation` when they differ. A hand-off to a person is a `running` event with a `human:` actor and `attempt: "escalation"`.
 - `outcome` is `verified` on `done` and `failed` on `failed`. On a gated task, `blocked_on_human` after `running` ends the attempt as verified, since the checks passed.
 - `cost`:
   - a number on the event is `reported`;
   - `null` with route `subscription` stays `null`, with `costSource: "unknown"`;
-  - a missing cost with usage and a catalog price for the model at the attempt's start is `priced` (see `spec.sessions.api-equivalent-cost`);
+  - a missing cost with usage and a catalog price for the model at the attempt's start is `priced` (see `spec.sessions.api-equivalent-cost`), at the base rates: long-context rates apply per call, and an attempt's summed usage cannot show a long call;
   - anything else is unknown.
 
 Limits:
@@ -3355,13 +3362,13 @@ attempts: {
 
 After a failed attempt, a task that has reached its attempt limit, or whose known cost has reached its cost limit, is terminal. `derive` keeps it `failed`, and a later `running` for it is a warning, `past-limit`. `TraceTask.terminal` carries the flag, and the orchestrator does not start a terminal task.
 
-`taskCostOf(task)` sums the cost of every attempt and of every usage event (review and conflict resolution sessions) on the task. It also returns how many of those had unknown cost.
+`taskCostOf(task)` sums the cost of every attempt and of every usage event (review and conflict resolution sessions) on the task, in integer micro-dollars, so costs that add up to the cost limit reach it. It also returns how many of those had unknown cost.
 
 Raw reports. `prd session put --usage <file>` stores the provider's or the gateway's usage report, as it came and redacted, in a new table `usage_reports(session_id primary key, report text, stored_at)`. A new migration adds it. The normalised numbers on the events sit beside it, and the report is never reinterpreted.
 
 Tests:
 
-- Properties: every `done` or `failed` event closes exactly one attempt; the attempt count equals the number of `running` events; a task terminal by count has at least `maxAttempts` failed attempts.
+- Properties: every `done` or `failed` event the task machine accepts closes exactly one attempt; the attempt count equals the number of `running` events the task machine accepts; a task terminal by count has at least `maxAttempts` failed attempts.
 - An `infra` failure is an attempt with its cost and reason.
 - A subscription attempt keeps `cost: null`.
 
@@ -3392,11 +3399,11 @@ Metrics = {
 }
 ```
 
-- Cost per verified task is the known cost of every attempt and usage event of the group's tasks, failed ones included, divided by the tasks that verified. A task that never verified adds its cost and no task. Tasks that have any attempt of unknown cost are left out of both sums and counted in `leftOut`.
+- Cost per verified task is the known cost of every attempt and usage event of the group's tasks, failed ones included, divided by the tasks that verified. A task that never verified adds its cost and no task. Tasks that have any attempt or usage event of unknown cost are left out of both sums and counted in `leftOut.tasks`. `leftOut.attempts` counts only their attempts of unknown cost, so a task left out for a review adds a task and no attempt.
 - First-pass rate is the share of tasks whose first attempt verified.
 - Time to completion runs from the first `running` to the verified `done`. It leaves out time held at a gate (from `blocked_on_human` to the human `done`) and time behind a conflict hold (from a `hold` event to the task's next `running`).
 - Model failure rates count only `checks` and `agent` failures. An attempt that failed for `infra` or `upstream` adds its cost to the task and nothing to the failure rates. It does not make the next attempt a "first".
-- Cache utilization is cached input over all input. Reasoning per verified task counts only attempts that reported reasoning tokens.
+- Cache utilization is cached input over all input, from every session on the task: its attempts and its review and conflict usage events. Reasoning per verified task counts only attempts that reported reasoning tokens.
 - Tasks with no category group under `uncategorised`.
 
 Tests:
@@ -3427,10 +3434,10 @@ Routed tasks follow:
 
 ```text
 routed
-  t131  sonnet → haiku  estimated $0.20  cost $0.46  (2 attempts)
+  t131  sonnet medium → haiku low claude-code  ran haiku low claude-code  estimated $0.20  cost $0.46  (2 attempts, verified)
 ```
 
-The estimate is the recommendation's estimated cost per verified task at the time, from `judgments.json`.
+A row names the reasoning of where the task came from, of the recommendation and of what ran, and the harness of the last two, so choices of one model at different levels or harnesses do not read as a match. The estimate is the recommendation's estimated cost per verified task at the time, from `judgments.json`.
 
 In shadow mode, a section compares each history recommendation with what ran: the task, both choices, and how what ran did.
 
@@ -3608,10 +3615,11 @@ Notes are not stored yet. A note in the PRD (`prd.viewer.notes`) has a deep-link
 
 `redact(jsonl, secrets)` in core parses each line, rewrites every string value, and serializes it again. Working on decoded strings catches secrets that JSON escaping would hide from a regex over raw text. A line that does not parse fails the whole session.
 
-Secrets come from three places:
+Secrets come from four places:
 
-- Values in `.env*` files at the repo root, and the current environment's values for the same names. Values under 8 characters are skipped, so `PORT=3000` does not redact every 3000.
-- Token patterns: Anthropic and OpenAI keys, GitHub tokens, AWS access keys, Slack tokens, bearer tokens, JWTs and PEM private key blocks.
+- Values in `.env*` files at the repo root, and the current environment's values for the same names. Values under 8 characters from these are skipped, so `PORT=3000` does not redact every 3000. A direnv `.envrc` is read for its assignments. A line that calls one of direnv's own directives with plain words, such as `use flake`, is skipped, and so is a loader (`dotenv`, `source_env` and their `_if_exists` forms) with no argument or naming a root `.env*` file, which is read anyway. Any other line that is not an assignment, such as `source_up` or a `read` that sets a value from a literal, fails with `RedactionSourceError`.
+- The credentials prddd reads: the default key variable of every provider and the key and token variables the config names, read from the shell with `Config.Redacted`. They are redacted at any length.
+- Token patterns: Anthropic and OpenAI keys, GitHub tokens, AWS access keys, Slack tokens, bearer tokens, JWTs and PEM private key blocks. A signed JWT ends at its signature; only a header that names `enc` is read as the five-part encrypted form.
 - `config.redact.deny`.
 
 Each match becomes `[REDACTED:<kind>]`. The result carries a count per kind, stored with the session and printed. Any error fails closed: nothing is written and the command exits non-zero.
@@ -3624,7 +3632,7 @@ Redaction is a mutation-testing target, as is gate detection and derivation.
 - Files: `packages/cli/src/commands/session.ts`
 - Depends on: `spec.sessions.trace-store`, `spec.sessions.redaction`
 
-- `prd session put --task t1 [--id s_x] < log.jsonl` redacts, stores and prints the session ID, generating one if none is given.
+- `prd session put --task t1 [--id s_x] < log.jsonl` redacts, stores and prints the session ID, generating one if none is given. Standard input over 256 MiB fails the command, and a `--usage` file that is not UTF-8 JSON fails with an error that names the file.
 
 Redaction lives in prddd, not in each adapter, so there is one implementation to get right and to test.
 
@@ -3871,7 +3879,7 @@ The `adapters` package from the vision comes later. For dogfooding, this list is
 
 What the orchestrator adds to each task's run:
 
-1. The `running` event carries `session`, `harness`, `model`, `reasoning` and `attempt`. A retry keeps the model and reasoning. An escalation raises one of them, or hands the task to a person. A repair after review is `repair`.
+1. The `running` event carries `session`, `harness`, `model`, `modelId`, `reasoning` and `attempt`. `modelId` is the concrete catalog ID the model ran as. A retry keeps the model and reasoning. An escalation raises one of them, or hands the task to a person. A repair after review is `repair`.
 2. When the agent stops, the orchestrator runs `config.verify.command` in the task's worktree. It defaults to `pnpm check`, which runs the tests the spec sections name and the repo's checks.
    - Exit 0 gives `done`, or `blocked_on_human` for a gated task.
    - Anything else gives `failed`, with `failure: "checks"`.
@@ -3953,7 +3961,7 @@ Tests:
 
 One `prd` binary built with `effect/cli`. Each command finds `.cairn/` in the repo's main checkout, from `git rev-parse --path-format=absolute --git-common-dir`, not from the current worktree. Commands run inside a worktree read and write the same `events.jsonl` and `cairn.db` as everyone else.
 
-`prd init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and a `config.json` that lists the default `humanPaths` for the project to edit, and adds `.cairn/cairn.db` to `.gitignore`. It refuses to overwrite an existing `.cairn/`.
+`prd init` creates `.cairn/` with a PRD template, an empty `events.jsonl` and a `config.json` that lists the default `humanPaths` for the project to edit, and adds `.cairn/cairn.db` to `.gitignore`. It refuses to overwrite an existing `.cairn/`. A `.gitignore` that is a symbolic link fails it with `file-error`, and no `.cairn/` is made.
 
 ### `prd link` {#spec.cli.cairn-link}
 
@@ -4084,7 +4092,7 @@ Tests: the page check from `spec.cli.documentation.reference-from-code` passes o
 - Files: `apps/docs/src/viewerEmbed.ts`, `apps/docs/test/viewer-embed.test.ts`
 - Depends on: `spec.cli.documentation.docs-site`, `spec.viewer.demo-data`, `spec.viewer.deep-links.opening-a-link`
 
-A fenced block tagged `cairn-viewer` holds a link path, such as `/section/prd.viewer`. The docs render it as an `iframe` of the demo viewer at that path, with a title and a fixed height of 640px. The sample plan is the demo trace, which is this repo's own plan, so the reader and the stacks on the page are the real ones and change with each deploy. In dev, the iframe's origin comes from `VITE_DEMO_ORIGIN`, the viewer's dev server.
+A fenced block tagged `cairn-viewer` holds a link path, such as `/section/prd.viewer`. The docs render it as an `iframe` of the demo viewer at that path, with a title and a fixed height of 640px. The sample plan is the demo trace, which is this repo's own plan, so the reader and the stacks on the page are the real ones and change with each deploy. In dev, the iframe's origin comes from `VITE_DEMO_ORIGIN`, the viewer's dev server. The hosted docs build takes it from `VITE_DEMO_ORIGIN` too, and uses `https://prdtrace.com` when it is unset.
 
 I chose an iframe over mounting the viewer's update and view inside the docs app. It runs the same build the demo ships, with no second integration to keep in step.
 
@@ -4132,7 +4140,7 @@ OperationError = {
   message: string
   hint: string // the next thing to do: "Call init first." / "Run prd plan again."
   field: string | null // the input field path, for invalid-input
-  changed: Array<string> // files the operation had already written, relative to the repo root
+  changed: Array<string> // files the operation had already written, relative to the repo root; note-add also records .cairn/cairn.db#notes/<id>, a note in the database, not a file
 }
 
 Finding = { rule: string; severity: "error" | "warning"; file: string; line: number; message: string } // moved here from core's lint.ts, which now imports it
@@ -4215,6 +4223,7 @@ This diagram shows how a planning run moves through its decisions:
 stateDiagram-v2
   [*] --> Statements: plan, drafts to ask about
   [*] --> SpecReview: plan, no drafts
+  [*] --> TaskReview: plan, no spec to write
   Statements --> SpecReview: answers applied, spec written
   SpecReview --> TaskReview: yes, tasks drafted
   SpecReview --> Stopped: no
@@ -4234,15 +4243,20 @@ Decisions. A new migration adds the table `plan_decisions(id text primary key, c
   - the run's input;
   - at the tasks checkpoint, the drafted and judged tasks, the split sections and the judgments.
 - The revision is the SHA-256 of the bytes of `prd.md`, `spec.md`, `spec.json`, `manifest.json` and `judgments.json`, plus the payload's hash, as they stood when the decision was returned. A missing file counts as empty.
-- `plan-continue` recomputes the revision from the files on disk. When it differs, the call fails with `stale-decision`, naming the files that changed, and the hint `Call plan again; it continues from the files as they are.`. This covers a person editing the spec between the review and the answer. A decision that was already used fails with `decision-used`, and an unknown one fails with `unknown-decision`.
+- Before it returns a decision, each step compares those files with what it found when it started plus its own writes. A file that changed while the planner worked refuses the decision with `stale-decision`.
+- A successor decision is stored, and its parent marked used, in one transaction.
+- `plan-continue` recomputes the revision from the files on disk. When it differs, the call fails with `stale-decision`, naming the files that changed, and the hint `Call plan again; it continues from the files as they are.`. This covers a person editing the spec between the review and the answer. A JSON or MCP caller, and an explicit `--continue`, approve the files the decision was returned with. The one exception is the interactive terminal: a `spec.md`-only edit made while the loop's own `Draft tasks from this spec?` question waits is indexed again and planned from (step 6 of `spec.planning.cairn-plan`). A decision that was already used fails with `decision-used`, and an unknown one fails with `unknown-decision`.
 - Each step does what `spec.planning.cairn-plan` does at that point:
   - Statements: answers go through `settle`, then the spec step runs.
   - Spec, yes: tasks are drafted, which leads to the tasks decision.
   - Spec, no: the result is `stopped`, with the message the CLI prints.
   - Tasks, yes: the manifest, the spec, `spec.json` and `judgments.json` are written in the existing order, and lint errors refuse the write as before.
-  - Tasks, no: the result is `stopped`.
+  - Tasks, no: the result is `stopped`, with `The manifest was not written.`. At the terminal the task question is answered before any decision is stored, so a declined review stores no decision and builds no write set, and the terminal prints nothing more: the question it answered says what was not written.
+- A spec review lists only the sections the run will draft tasks for: the whole of a fresh spec, and otherwise the sections planning again wrote or found without a task.
+- A retry of an approval that stopped after publishing some of its files takes over the stopped claim and finishes it. It first settles the renames the stopped claim made but did not commit to the journal, then records the files that claim published as its own. A changed file is accepted only when a claim of this decision published it; any other change is `stale-decision`.
 - `stopAfter: "spec"` returns `stopped` after the spec is written and makes no spec decision. `dryRun` returns `dry-run` and makes no decision.
 - `plan-accept`, with input `{ section: SpecSectionId }`, is `prd plan --accept` as an operation.
+- Planning's refusals have their own codes and hints: `manifest-refused`, `respec-refused`, `part-refused`, `accept-refused` and `planner-refused`.
 
 Planning never touches a gate. No step appends to `events.jsonl`, so a decision cannot approve anything.
 
@@ -4251,11 +4265,11 @@ CLI. `prd plan --json` runs `plan`, prints the `PlanResult` as JSON and exits 0,
 Tests, with the scripted `Planner` and `Judge` in a temporary repository:
 
 - `plan` on a PRD with drafts returns a statements decision. Continuing it returns a spec decision, and then a tasks decision. A yes writes a manifest that is field for field the reviewed `review.new`.
-- Editing `spec.md` after the spec decision makes `plan-continue` fail with `stale-decision`, naming `.cairn/spec.md`. Nothing is written.
+- Editing `spec.md` after the spec decision makes `plan-continue` fail with `stale-decision`, naming `.cairn/spec.md`. Nothing is written. An explicit `--continue` at a terminal fails the same way.
 - Using a decision twice fails with `decision-used`.
 - After the whole flow, `events.jsonl` is byte for byte unchanged, and a gated task is still `blocked_on_human` or `pending` as before. Proves prd.agent-access#v3.
 - The equivalence harness runs the flow through the CLI (`--json` and `--continue`) and the JSON leg on the same fixture, and gets the same `.cairn/` files and the same `stale-decision` failure. Proves prd.agent-access#v2.
-- The interactive `prd plan` tests in `spec.planning.cairn-plan` pass unchanged.
+- The interactive `prd plan` tests in `spec.planning.cairn-plan` run through the terminal loop the command runs, over the scripted `Planner`. `plan` has no path without checkpoints; a dry run goes through them without stopping.
 
 #### MCP server {#spec.cli.agent-access.mcp-server}
 
@@ -4287,7 +4301,7 @@ The metadata describes the operation. `runOperation` enforces its rules. A comma
 
 Calls:
 
-- A tool call runs `runOperation`. A success returns `structuredContent` with the encoded output, and one text block with a short summary for clients that do not read structured content.
+- A tool call runs `runOperation`. A success returns `structuredContent` with the encoded output and a text block. A client that reads structured content gets one summary line as the text, with the skipped-judging notice folded into the judge's. A 2025-03-26 client, which cannot read structured content, gets the whole result as JSON text, and the skipped-judging notice as a second text block when judging was skipped.
 - An `OperationError` returns `isError: true`, with the error as `structuredContent` and the message and hint as text.
 - Operations with `local-write` run one at a time, behind a semaphore. Reads run concurrently.
 
@@ -4333,6 +4347,11 @@ As each of these commands ships, it gets its operation and its tool. They are in
 | `serve-stop`   | (stopping `prd serve`) | `{}`                                                      | `{ stopped: boolean }`                          | `read`                      |
 
 - `note-add` calls a model to label the note only when a judge is configured. Without a judge it stores the note without a label.
+- `note-add` stores the note and records `.cairn/cairn.db#notes/<id>` in the operation's changes in one uninterruptible step, so an interrupted call reports the note and a retry does not store it twice.
+- `prd link` and `prd note add` check for `.cairn/` before they read the plan, so an uninitialized repository gets `not-initialized` and its hint. `prd note add` with no anchor fails before it reads standard input. An anchor that does not resolve is `invalid-link` from both the CLI and MCP.
+- A `since` that is not an ISO date fails naming the `since` field. An unset judge key or token variable is named in `judge`'s error from both interfaces; a provider's own error text is not passed on.
+- `judge` reports progress for each model call it makes. The CLI prints it on stderr.
+- `link` and `note-add` build their URLs on the viewer `serve-start` started when one runs, and on `http://localhost:4310` otherwise.
 - `judge` with `strict: true` and flags present returns `judge-flagged`, the error the CLI's exit 1 stands for.
 - `LinkArg` is the structured form of `prd link`'s tokens: one of `{ section }`, `{ passage: { section, text } }`, `{ task }`, `{ commit }`, `{ file }`, `{ lines: { start, end, old } }`, `{ stack }`, `{ segment }`, `{ turn }` or `{ note }`. The operation turns the list into tokens and runs `stepsOfArgs`, so both interfaces validate one way and fail with the same messages.
 - `serve-start` runs the server layer of `serve.ts` in a fiber forked into the MCP server's root scope. It returns once the port is listening, without holding the call open. A second call while the server runs returns the same URL with `alreadyRunning: true`. A port that is taken fails with `port-in-use`. `serve-stop` interrupts the fiber. Closing the MCP server stops it as well. The CLI's `prd serve` still blocks until Ctrl-C, so the CLI does not start these two through `runOperation`. They share the layer.
@@ -6189,7 +6208,7 @@ Invitation =
   | { id; kind: "workspace"; workspaceId; email; role: "admin" | "member"; invitedBy; expiresAt; status: InvitationStatus }
   | { id; kind: "document"; workspaceId; documentId; email; access: "read" | "comment"; invitedBy; expiresAt; status: InvitationStatus }
 InvitationStatus = "pending" | "accepted" | "revoked" | "expired"
-AgentScope = { documents: NonEmptyArray<DocumentId>; actions: NonEmptyArray<"read" | "progress" | "comment"> }
+AgentScope = { documents: NonEmptyArray<DocumentId> /* at most 100 */; actions: NonEmptyArray<"read" | "progress" | "comment"> }
 Agent = { id; workspaceId; name; for: UserId; scope: AgentScope; createdAt; lastUsedAt: DateTime.Utc | null; revokedAt: DateTime.Utc | null }
 ```
 
@@ -6397,7 +6416,7 @@ create table pending_revocations (id text primary key, document_ids text not nul
 ```
 
 - Large bodies. `blobs.ts` stores a revision body over 512 KiB in R2 at `revisions/<document>/<revision>.md`. R2 is reached only through the room, so the room's policy applies to it. The launch has no attachments.
-- Caching. Every protected response carries `Cache-Control: no-store`. Public responses carry `no-cache` and an `ETag`. No shared cache ever holds document content, so making a document private has nothing to purge.
+- Caching. Every protected response carries `Cache-Control: no-store`. Public responses carry `no-cache` and an `ETag`: public pages, `/explore` and `/sitemap.xml` answer a matching `If-None-Match`, weak, in a list or `*`, with `304`. `GET /api/public/documents` still sends `no-store`. No shared cache ever holds document content, so making a document private has nothing to purge.
 - Errors. The routes are an `HttpApi` declared in the hosted contract and built with `HttpApiBuilder`, served through the same web handler. Better Auth's handler and the static-asset fallback stay plain routes beside it. A handler only fails, with a `HostedError` class or a defect, and never builds an error response. A catch-all route under `/api/*` fails with `NotFound`, which gives an unknown route the error shape. A body or parameter that does not decode becomes `InvalidInput` naming its field once, where the API is built, not in each handler: read how the installed `HttpApi` reports a decode failure before writing it. The Worker provides an `ErrorReporter` that logs what is reported, so only a `500` or a defect is logged as an error (see `spec.refactors.errors-that-render-themselves`).
 - Handlers. The runtime calls the Worker's `fetch` and `scheduled` handlers and the room's entry points outside any fiber. Each builds its services from the bindings once, keeps them as a context without `Scope`, and runs every request, cron tick and room call scoped before that context is provided, so what a call acquires is released when it ends (see `spec.refactors.carrying-context`).
 - Deploy. `alchemy.run.ts` defines the Worker, the `PrdRoom` namespace, the D1 database, the R2 bucket, the email binding, a cron trigger every minute (see `spec.hosted-launch.room`) and the secrets. The secrets are Alchemy config bindings and none is in the repo. The configuration it reads is in `spec.hosted-launch.self-hosting`.
@@ -6653,6 +6672,9 @@ Invitations are bound to one person and one scope:
 - `POST /api/invitations/:token/accept` needs a signed-in user whose confirmed email equals the invitation's email, ignoring case. Anyone else gets `403` `This invitation was sent to another address.`, which does not name the address.
 - Accepting a workspace invitation adds the person with its role. Accepting a document invitation adds a grant on that one document.
 - Knowing a private PRD's address grants nothing.
+- Acceptance checks again that the inviter can still invite: an owner or admin for a workspace invitation, a person who can manage the document for a document invitation.
+- Removing a member revokes the pending invitations they sent. A demotion revokes their pending workspace invitations, and their guest invitations to documents they can no longer manage.
+- When a person joins a workspace, their pending guest invitations to its documents end.
 
 A guest sees their documents under "Shared with you" (`/api/me`). Every workspace route, and every other document of that workspace, gives them `404`.
 
@@ -6671,7 +6693,7 @@ Tests:
 
 An agent has its own identity, separate from the person it acts for, and its own scoped credential that can be revoked.
 
-- `POST /api/workspaces/:id/agents` (`agent.create`) takes `{ name, scope }` and returns the `Agent` and its token once: `cagt_<agent id without prefix>_<32 random bytes, base64url>`. Only the secret's SHA-256 is stored.
+- `POST /api/workspaces/:id/agents` (`agent.create`) takes `{ name, scope }` and returns the `Agent` and its token once: `cagt_<agent id without prefix>_<32 random bytes, base64url>`. Only the secret's SHA-256 is stored. A scope names at most 100 documents; a longer one is `invalid-input`.
 - `GET /api/workspaces/:id/agents` lists the caller's own agents. Admins and owners see every agent in the workspace.
 - `DELETE /api/workspaces/:id/agents/:agent` sets `revoked_at` and runs `revoke` for the agent's scope.
 - A request carrying the token resolves to an agent principal. The secret is compared in constant time, and `last_used_at` is updated at most once a minute. A revoked or unknown token gets `401 unauthenticated`: `This agent's credential was revoked or is unknown.`
@@ -6697,7 +6719,7 @@ Tests:
 - An agent acting for a person posts progress to a PRD the person can read. The room holds the events with actor `agent:<id>`.
 - The same agent's approval is refused with `403`.
 - After its credential is revoked, its next post gets `401`. Proves prd.launch.membership#v3, on the API.
-- An agent whose person is removed from the workspace gets `404` on its next post.
+- An agent whose person is removed from the workspace gets `401` on its next post, because removal revokes the person's agents.
 - A document outside its scope gives `404`. An action outside its scope gives `403`.
 - An approval records the revisions current at the time. After a later save, those inputs are not the current revision.
 
@@ -6709,13 +6731,13 @@ Tests:
 
 Sharing applies to a whole PRD. A public PRD is public, not a secret link. A private one exists only for the people policy lets in.
 
-Changing visibility is `PATCH /api/documents/:id/visibility` (`document.manage`).
+Changing visibility is `PATCH /api/documents/:id/visibility` (`document.manage`). It applies whatever revision a concurrent save has mirrored to D1 meanwhile. A room closes and tells its readers by the visibility the PRD has when the notice reaches it, not by the change the notice carries.
 
 Making a document public:
 
 - The request is `{ visibility: "public", acknowledged: true }`, sent after the dialog's explanation (see `spec.hosted-launch.sharing-dialog`). Without `acknowledged`, the request is refused.
 - It reserves `publicPrds` and releases `privatePrds`.
-- It inserts the document's title and the visible text of its current PRD into the public search table.
+- It inserts the document's title and the visible text of its current PRD into the public search table. When the room cannot refresh that row, the request still answers `204` and the cron fills it.
 - The room broadcasts `visibility`.
 
 Making a document private:
@@ -6729,13 +6751,13 @@ A new migration adds `create virtual table public_search using fts5(document_id 
 Public reading. `GET /w/:ws/d/:doc[-slug]/*` is answered by `render/page.ts`:
 
 - For a document the request may read, it returns the viewer's page.
-- For a public document, the page also holds the server-rendered current PRD in an `<article>` and its threads as a plain list. The markdown is rendered through the viewer's `renderMarkdown` to a string, the same way the docs prerender their pages (see `spec.cli.documentation.docs-site`).
+- For a public document, the page also holds the server-rendered current PRD in an `<article>` and its threads as a plain list. The markdown is rendered through the viewer's `renderMarkdown` to a string, the same way the docs prerender their pages (see `spec.cli.documentation.docs-site`). The article is hidden only under a reader's screen, so a signed-out visitor who gets the sign-in card keeps it.
 - Its head holds `<title>`, `meta name=description` (the first paragraph, at most 160 characters), `og:title`, `og:description`, `og:url`, `og:type` `article`, `og:image` (the operator's configured image), `twitter:card` and `link rel=canonical`.
 - For anything else, it returns the same "Not available" page with `<meta name="robots" content="noindex">` and no title, text or count from the document. An authorized private reader gets the page without server-rendered content and with `noindex`, and the viewer loads the rest through the API.
 
 Discovery and indexing:
 
-- `GET /explore`, and `GET /api/public/documents?q=`, list public PRDs, newest change first, with search through the full-text table.
+- `GET /explore`, and `GET /api/public/documents?q=`, list public PRDs, newest change first, with search through the full-text table. A query searches by its first sixteen distinct words.
 - `GET /sitemap.xml` lists public PRDs from D1 as it is now.
 - `GET /robots.txt` allows `/w/` and `/explore`.
 
@@ -6827,7 +6849,7 @@ A PRD links to another PRD with an ordinary markdown link whose href is `doc:<Do
 
 - `docLinksOf(markdown)` in core is pure. It returns each `doc:` link outside fences, as `{ target, section }`.
 - On each accepted save of a PRD, the Worker replaces that document's rows in a new table `document_links(source_id, target_id, target_section, primary key (source_id, target_id, target_section))`, built from the new current revision.
-- `GET /api/documents/:id/links` (`document.read`) asks `decide` about every target for the caller. For each one it returns either `{ href, state: "readable", title, sectionTitle, excerpt }`, with the excerpt at most 160 characters, or `{ href, state: "unavailable" }`.
+- `GET /api/documents/:id/links` (`document.read`) asks `decide` about every target for the caller. For each one it returns either `{ href, state: "readable", title, sectionTitle, excerpt }`, with the excerpt at most 160 characters, or `{ href, state: "unavailable" }`. A readable target is read at its room's head, not from the D1 mirror.
 - `GET /api/documents/:id/backlinks` (`document.read`) returns only the sources the caller can read, with their title and section. Sources the caller cannot read are left out, with no count.
 
 The renderer gets the resolved map through a `docLink` hook. A readable target is a link to the document's route, with its title as a tooltip. An unavailable target keeps the author's link text, followed by a chip reading "No access", with no title, excerpt or status. The public page and `/explore` call the same routes as an anonymous principal. The search table never holds another document's title.
@@ -7026,11 +7048,12 @@ Tests:
 `prd connect` maps one repo's `.cairn/` to one hosted PRD.
 
 - `prd connect <address>` takes a PRD's address as copied from the browser. It reads the origin, the workspace and the document from it.
-  - When the machine holds no session for that origin, it signs in with device authorization: it prints the code and the address and waits.
+  - When the machine holds no session for that origin, it signs in with device authorization: it prints the code and the address and waits. When the hosted API refuses the stored session, the command signs in this way once more and retries. The consent page never fills the code in from its address; the person types it.
+  - A local `prd.md` or `spec.md` that differs from the hosted revision refuses the connection, and nothing is written: no `connect.json` and no recorded connection.
   - It writes `.cairn/connect.json`: `{ version: 1, origin, workspaceId, documentId, prd: { revision, hash }, spec: { revision, hash } | null, approvalsSeen: Array<string> }`. It does this through the PRD's current revision, then runs a first sync.
   - It records the repo's remote URL, when `git remote get-url origin` has one, in `connections`.
 - `prd connect agent <name> [--actions progress,comment]` creates an agent for this PRD with the person's session and stores its token.
-- Credentials live in `~/.config/cairn/credentials.json`, or `%APPDATA%\cairn\credentials.json` on Windows, with mode 0600. Each origin holds a person's session and named agent tokens. They are never in the repo. `CAIRN_AGENT_TOKEN` in the environment takes the stored agent's place.
+- Credentials live in `~/.config/cairn/credentials.json`, or `%APPDATA%\cairn\credentials.json` on Windows, with mode 0600. Each origin holds a person's session and agent tokens, kept per PRD and name, so an agent named alike for another PRD on the same origin does not replace one. They are never in the repo. `CAIRN_AGENT_TOKEN` in the environment takes the stored agent's place, and is accepted only with `CAIRN_AGENT_ORIGIN` naming its origin. A process that writes the file holds a lock that records its owner, and a waiting process takes the lock over only when that owner process is gone.
 - `prd connect sync [--watch]` runs four steps. `--watch` runs them again whenever `.cairn/` changes, debounced by one second, and is what an orchestrator leaves running. The watcher is a stream the command's fiber consumes, not a callback, so each sync inherits the command's services; each is scoped on its own, so what one sync acquires is released before the next (see `spec.refactors.carrying-context`).
 
 1. Documents, for `prd.md` and, once it exists, `spec.md`. A file is changed locally when its hash differs from `connect.json`. It is changed remotely when the hosted current revision differs from `connect.json`.
@@ -7098,7 +7121,7 @@ Tests:
 
 The workspace is what is billed. I chose Stripe, since the PRD names no processor. Stripe is used through its `stripe` package with its fetch HTTP client and its asynchronous webhook verification, which run on Workers. Read the package's declarations before writing `stripe.ts`.
 
-A new migration adds:
+A new migration, `0012_billing.sql`, numbered after every migration already deployed, adds:
 
 ```sql
 create table subscriptions (workspace_id text primary key, plan text not null, status text not null, customer text, subscription text,
@@ -7162,6 +7185,8 @@ The managed service and a self-hosted team deployment run the same Worker, polic
 | `CAIRN_SUPPORT`      | The support address or URL that the site and the docs show                                  |
 | `OPERATOR_TOKEN`     | A secret for the admin routes                                                               |
 
+A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `CAIRN_AUTH` must name at least one way in.
+
 An operator runs `alchemy deploy` with these settings in their own Cloudflare account. This needs no subscription to the managed service. A deploy runs the D1 migrations, and each room runs its own migrations when it wakes. Running `prd` locally is not the team offering, and a Docker or VPS build is not promised.
 
 Backup and restore:
@@ -7171,8 +7196,11 @@ Backup and restore:
   2. every D1 row, except sessions and one-time tokens;
   3. for each document, the room's revisions (bodies inline, R2 bodies fetched), threads, comments, events, plan records, snapshots and approvals;
   4. a trailer with counts and the SHA-256 of every line before it.
-- `POST /api/admin/restore` takes such a stream into a deployment whose D1 has no workspaces. It refuses any other. It checks the trailer, inserts D1 rows, and loads each room through an `import` RPC. It answers with the counts. IDs are kept, so addresses, links, anchors and approvals still resolve.
+- `POST /api/admin/restore` takes such a stream into a deployment whose D1 has no user. It refuses any other, and sign-up is locked while a restore holds its claim. It checks the trailer, inserts D1 rows, and loads each room through an `import` RPC. It answers with the counts. IDs are kept, so addresses, links, anchors and approvals still resolve.
 - `prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call these routes with `CAIRN_OPERATOR_TOKEN` from the environment.
+- `prd admin restore` uploads the archive in parts of 32 MiB, each with `PUT /api/admin/restore/:run/:part`, then restores them as one stream with `POST /api/admin/restore/:run?parts=N`, so an archive over Cloudflare's request body limit restores. A restore takes at most 1,000 parts of at most 64 MiB each, and the CLI refuses a larger archive before it sends anything. `POST /api/admin/restore` with the whole stream still works.
+- A restore refuses an archive another app version wrote, naming the version. A room filled by an earlier restore is replaced only while it still holds what that restore wrote, so a room that changed since is never replaced. Restored rows are staged in batches. Restore runs that a stopped Worker left behind are swept by the next restore and by the cron.
+- A backup exports rooms only for the documents its D1 pass wrote, reads each table in pages by rowid, and fails when an R2 revision body no longer matches its hash. `prd admin backup` reads the download through to its trailer before it replaces the previous file.
 - A wrong or missing token gets `404`.
 
 Docs, each page short:
@@ -7309,7 +7337,7 @@ Settings. `config.ts` gains three settings, each with a default that leaves a de
 - `CAIRN_MAIL` is `print`.
 - `PLANS` is the fixture of `spec.hosted-launch.entitlements`: its free limits, and one paid plan named `team` with the price ID `price_local_team`.
 - `CAIRN_SOCIAL_IMAGE` and `CAIRN_SUPPORT` are local placeholders.
-- `OPERATOR_TOKEN` and the auth secret are fixed strings that begin `local-only-`. They are in the repo on purpose and protect nothing.
+- `OPERATOR_TOKEN` and the auth secret are fixed strings that begin `local-only-`. The operator token is at least 32 characters, as every deployment's must be. They are in the repo on purpose and protect nothing.
 
 The command passes this record as the child's environment, so no env file is read to start the stack.
 
