@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Struct } from "effect";
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Stream, Struct } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
 
@@ -145,4 +145,35 @@ it.live(
       );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   20_000,
+);
+
+it.live(
+  "a stalled git rev-parse exits the doctor command with a diagnostic and status 1",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(cwd, ".cairn"));
+      const git = path.join(cwd, "git");
+      yield* fs.writeFileString(
+        git,
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "git version fixture"; else exec /bin/sleep 30; fi\n',
+      );
+      yield* fs.chmod(git, 0o755);
+      const main = fileURLToPath(new URL("../src/main.ts", import.meta.url));
+      const child = yield* spawner.spawn(
+        ChildProcess.make(process.execPath, [main, "doctor"], {
+          cwd,
+          env: { PATH: `${cwd}:${stub}:/usr/bin:/bin` },
+        }),
+      );
+      const stdout = yield* Stream.mkString(Stream.decodeText(child.stdout));
+      const code = yield* child.exitCode;
+      expect(code).toBe(1);
+      expect(stdout).toMatch(/^fail +git +git rev-parse timed out.*\nok +config .*\nok +planner /);
+      expect(stdout).not.toContain("git init");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  25_000,
 );
