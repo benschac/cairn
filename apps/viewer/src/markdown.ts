@@ -760,7 +760,8 @@ export const pageSearchText = (tree: Root) =>
       return node.lang === "mermaid" || node.lang === "cairn-viewer"
         ? []
         : Array.filter(String.split(node.value, "\n"), String.isNonEmpty);
-    if (node.type === "list" || node.type === "listItem" || node.type === "blockquote")
+    if (node.type === "listItem") return Array.flatMap(strippedItem(node).children, fields);
+    if (node.type === "list" || node.type === "blockquote")
       return Array.flatMap(node.children, fields);
     return Array.map(blocksOf(node), (block) => block.text);
   });

@@ -40,7 +40,7 @@ it("reports the source and destination of a missing route", () => {
 
 it("keeps table cells and list paragraphs separate in the search index", () => {
   const markdown =
-    "# Commands\n\n| Command | Effect |\n| --- | --- |\n| `plan` | review |\n\n- First item\n- Second item";
+    "# Commands\n\n| Command | Effect |\n| --- | --- |\n| `plan` | review |\n\n- First item {#prd.first}\n- Second item";
   assert.deepStrictEqual(searchPagesOf([{ ...guide, markdown }])[0]?.blocks, [
     "Commands",
     "Command",
