@@ -19,7 +19,7 @@ import { HttpClient, HttpRouter, HttpServerRespondable } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 
-import { Manifest, Session, SessionId, TaskId, TraceJson } from "@prddd/contract";
+import { Manifest, Note, Session, SessionId, TaskId, TraceJson } from "@prddd/contract";
 import {
   ApiRoutes,
   buildTrace,
@@ -279,8 +279,44 @@ layer(Server)("trace route", (it) => {
     Effect.gen(function* () {
       const etag = (yield* getWith({})).response.headers["etag"];
       const { hash, input } = yield* buildTrace(storedNotes).pipe(Effect.provide(Git.memory()));
-      expect(hash).toBe(traceInputsHash(input));
-      expect(etag).toBe(`"${hash}"`);
+      const tag = yield* hash;
+      expect(tag).toBe(traceInputsHash(input));
+      expect(etag).toBe(`"${tag}"`);
+    }),
+  );
+
+  // Serializing the inputs calls a note's `toJSON`; building the Trace does not. So the count is how
+  // many times buildTrace hashed, seen from the inputs and not from inside api.ts.
+  it.effect("buildTrace hashes its inputs only when the hash is read, and once", () =>
+    Effect.gen(function* () {
+      let serialized = 0;
+      const note = yield* Schema.decodeEffect(Note)({
+        anchor: "/task/t1",
+        at: "2026-11-29T00:00:00.000Z",
+        author: "agent:test",
+        body: "counted",
+        id: "n_zzzzzz",
+        kind: "note",
+        label: null,
+        resolvedAt: null,
+        session: null,
+        status: "open",
+        task: null,
+      });
+      const counted = Struct.assign(note, {
+        toJSON: () => {
+          serialized += 1;
+          return { body: note.body };
+        },
+      });
+      const built = yield* buildTrace(Effect.succeed([counted])).pipe(Effect.provide(Git.memory()));
+      const trace = built.trace();
+      expect(Array.length(trace.notes)).toBe(1);
+      expect(serialized).toBe(0);
+      const first = yield* built.hash;
+      const second = yield* built.hash;
+      expect(serialized).toBe(1);
+      expect(second).toBe(first);
     }),
   );
 

@@ -177,18 +177,20 @@ export const traceInputsHash = (input: TraceInput): string =>
 /**
  * Reads the Trace's inputs once, from the main checkout's `.cairn/` files, git and the notes
  * `notes` reads, and gives back their hash and the Trace built from them. The route, the trace
- * stream and `prd status --json` all build through it; `trace` runs only when a caller wants the
- * Trace, so a request the `ETag` answers, or a hash the stream has already emitted, builds none.
+ * stream and `prd status` all build through it. Both are computed only when a caller asks:
+ * `hash` serializes the inputs the first time it runs and remembers the result, so `prd status`,
+ * which never reads it, hashes nothing; `trace` runs only when a caller wants the Trace, so a
+ * request the `ETag` answers, or a hash the stream has already emitted, builds none.
  * The caller chooses where notes come from: the server reads `cairn.db`, the stream a private copy
  * of it. A note row that does not decode fails as `NoteUnreadable` when `notes` is
  * `storedNotes` or passed through `readableNotes`.
  */
 export const buildTrace = <E, R>(notes: Effect.Effect<ReadonlyArray<Note>, E, R>) =>
-  Effect.map(loadInputWithNotes(notes), (input) => ({
-    hash: traceInputsHash(input),
-    input,
-    trace: () => traceOf(input),
-  }));
+  Effect.gen(function* () {
+    const input = yield* loadInputWithNotes(notes);
+    const hash = yield* Effect.cached(Effect.sync(() => traceInputsHash(input)));
+    return { hash, input, trace: () => traceOf(input) };
+  });
 
 const encodeTrace = HttpServerResponse.schemaJson(Trace);
 
@@ -201,7 +203,7 @@ const encodeTrace = HttpServerResponse.schemaJson(Trace);
 export const TraceRoute = HttpRouter.add("GET", "/api/trace", (request) =>
   Effect.gen(function* () {
     const { hash, trace } = yield* buildTrace(storedNotes);
-    const etag = `"${hash}"`;
+    const etag = `"${yield* hash}"`;
     const headers = { "cache-control": "no-cache", etag };
     const fresh = Option.exists(
       Option.fromUndefinedOr(request.headers["if-none-match"]),
