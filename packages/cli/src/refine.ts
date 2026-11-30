@@ -1,7 +1,11 @@
-import { JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
+import { defaultConfig, JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
 import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@prddd/contract";
-import { StackJudgingInput } from "@prddd/core/judging/questions";
-import { routeOf, verdictOf } from "@prddd/core/judging/verdicts";
+import { routingOf } from "@prddd/core/catalog";
+import { StackJudgingInput, statementEvidence } from "@prddd/core/judging/questions";
+import { taskRecommendation, routeOf, verdictOf } from "@prddd/core/judging/verdicts";
+import { gateOf } from "@prddd/core/gates";
+import { statementsOf, type TestedSection } from "@prddd/core/statements";
+import { itemsOf } from "@prddd/core/items";
 import { refinementMachine } from "@prddd/core/refinement-machine";
 import { assignSectionIds, sectionIdsOf } from "@prddd/core/section-ids";
 import { sectionsOf } from "@prddd/core/sections";
@@ -36,6 +40,7 @@ import type { PlannerError } from "./planner.ts";
 
 /** What `refine` reads (`spec.judging.checkpoints`). */
 export interface RefineInput {
+  readonly testedSections?: ReadonlyArray<TestedSection>;
   readonly prd: string;
   readonly spec: string;
   readonly drafts: ReadonlyArray<TaskDraft>;
@@ -391,7 +396,7 @@ interface Judged {
  */
 const routed = (
   { draft, judgments }: Judged,
-  config: Pick<Config, "categories" | "judge">,
+  config: Pick<Config, "categories" | "judge"> & Partial<Pick<Config, "routing" | "humanPaths">>,
 ): Judged => {
   const answerTo = (question: "model" | "reasoning") =>
     Option.getOrElse(
@@ -401,6 +406,68 @@ const routed = (
       ),
       () => NOT_ASKED,
     );
+  const recorded = Option.getOrUndefined(
+    Array.findFirst(judgments, (j) => j.question === "model").pipe(
+      Option.orElse(() => Array.findFirst(judgments, (j) => j.question === "reasoning")),
+    ),
+  );
+  const routing = config.judge.automaticRouting
+    ? config.routing
+    : routingOf({ ...defaultConfig, ...config, routing: config.routing ?? defaultConfig.routing });
+  if (
+    routing !== undefined &&
+    Array.isReadonlyArrayNonEmpty(routing.catalog.models) &&
+    recorded !== undefined
+  ) {
+    const catalogVersion = routing.catalog.version;
+    const recommendation = taskRecommendation(
+      draft,
+      judgments,
+      { judge: config.judge, routing },
+      recorded.at,
+    );
+    const report = (j: Judgment): Judgment => {
+      if (j.question !== "model" && j.question !== "reasoning") return j;
+      if (recommendation === undefined)
+        return Struct.assign(j, {
+          verdict: "unsure" as const,
+          message: "no eligible models; kept the planner's choice",
+        });
+      return Struct.assign(j, {
+        recommendation,
+        verdict: recommendation.applied ? ("pass" as const) : ("unsure" as const),
+        action:
+          j.question === recorded.question &&
+          recommendation.applied &&
+          (recommendation.model !== draft.model || recommendation.reasoning !== draft.reasoning)
+            ? ("routed" as const)
+            : ("none" as const),
+        message: `${draft.model} ${draft.reasoning} → ${recommendation.model} ${recommendation.reasoning} (judge typesafe ${config.judge.model}; catalog ${catalogVersion}; ${recommendation.policy}; ${recommendation.applied ? "applied" : "advisory"})${recommendation.alternative === null ? "" : ` · alternative ${recommendation.alternative.model} ${recommendation.alternative.reasoning}`} ${Array.join(recommendation.uncertainties, ", ")}`,
+      });
+    };
+    return {
+      draft:
+        recommendation?.applied === true
+          ? Struct.assign(draft, {
+              model: recommendation.model,
+              reasoning: recommendation.reasoning,
+            })
+          : draft,
+      judgments: Array.map(judgments, report),
+    };
+  }
+  if (!config.judge.automaticRouting)
+    return {
+      draft,
+      judgments: Array.map(judgments, (j) =>
+        j.question === "model" || j.question === "reasoning"
+          ? Struct.assign(j, {
+              verdict: "unsure" as const,
+              message: "automatic routing is advisory; kept the planner's choice",
+            })
+          : j,
+      ),
+    };
   const route = routeOf(
     { model: answerTo("model"), reasoning: answerTo("reasoning") },
     draft,
@@ -452,12 +519,18 @@ const ofDraft = (judgments: ReadonlyArray<Judgment>, title: string) =>
  */
 export const refineWith = Effect.fn("refineWith")(function* (
   input: RefineInput,
-  config: Pick<Config, "categories" | "judge">,
+  config: Pick<Config, "categories" | "judge"> & Partial<Pick<Config, "routing" | "humanPaths">>,
 ) {
   const judge = yield* Judge;
   const planner = yield* Planner;
   const { maxRounds, minProbability } = config.judge;
-  const prdById = byId(sectionsOf(input.prd));
+  const prdSections = sectionsOf(input.prd);
+  const prdById = byId(prdSections);
+  const items = itemsOf(input.prd, prdSections);
+  const evidence = statementEvidence(
+    statementsOf(input.prd, prdSections, items),
+    input.testedSections ?? [],
+  );
 
   /** Judges sections and drafts as round `round`. A draft's judgments name it by title. */
   const judged = Effect.fn("refine.judged")(function* (
@@ -666,12 +739,27 @@ export const refineWith = Effect.fn("refineWith")(function* (
       if (Array.isReadonlyArrayEmpty(fresh)) {
         return { state, added: [] };
       }
-      const specById = byId(sectionsOf(spec));
+      const specSections = sectionsOf(spec);
+      const specById = byId(specSections);
+      const sections = Array.appendAll(prdSections, specSections);
+      const withEvidence = (draft: TaskDraft): TaskJudgingInput => {
+        const basic = draftInputOf(prdById, specById, draft);
+        if (
+          config.routing === undefined ||
+          Array.isReadonlyArrayEmpty(config.routing.catalog.models)
+        )
+          return basic;
+        return Struct.assign(basic, {
+          gated: gateOf(draft, sections, { humanPaths: config.humanPaths ?? [] }, [], items)
+            .required,
+          statements: evidence(draft),
+        });
+      };
       const judgments = yield* judged(
         round,
         [],
         Array.map(fresh, ({ draft }) => ({
-          input: draftInputOf(prdById, specById, draft),
+          input: withEvidence(draft),
           task: draft,
           title: draft.title,
         })),

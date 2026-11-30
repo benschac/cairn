@@ -1,11 +1,12 @@
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
 import { inputsOf } from "@prddd/core/judging/questions";
-import { verdictOf } from "@prddd/core/judging/verdicts";
+import { taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
 import { sectionsOf } from "@prddd/core/sections";
 import {
   Array,
   Console,
+  DateTime,
   Effect,
   FileSystem,
   Function,
@@ -22,7 +23,14 @@ import { Command, Flag } from "effect/cli";
 import { replaceFile } from "../atomic-write.ts";
 import { Judge } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { CAIRN_DIRECTORY, loadConfig, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
+import {
+  CAIRN_DIRECTORY,
+  loadConfig,
+  loadManifest,
+  loadPrd,
+  loadSpec,
+  loadSpecIndex,
+} from "../workspace.ts";
 
 /** `prd judge --strict` found a `flag`. */
 export class JudgeFlagged extends Schema.TaggedError<
@@ -165,16 +173,64 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   const manifest = yield* loadManifest;
   const config = yield* loadConfig;
   const previous = options.fresh ? Option.none<Judgments>() : yield* loadJudgments();
+  const index = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
+    ? yield* loadSpecIndex
+    : Option.none();
+  const tested = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
+    ? Option.getOrElse(Option.map(index, Struct.get("sections")), () => [])
+    : undefined;
   const judged = yield* judge.judge(
-    inputsOf(prd, spec, manifest),
+    inputsOf(prd, spec, manifest, tested),
     Option.getOrElse(previous, (): Judgments => ({
       judgments: [],
       model: config.judge.model,
       version: 1,
     })),
   );
+  const at = yield* DateTime.now;
+  const byTask = Array.groupBy(judged.judgments, (j) =>
+    j.target.kind === "task" ? j.target.id : "",
+  );
   const judgments = Struct.evolve(judged, {
-    judgments: (all) => Array.map(all, (judgment) => reverdicted(judgment, manifest, config.judge)),
+    judgments: (all) =>
+      Array.map(all, (judgment) => {
+        if (
+          judgment.target.kind !== "task" ||
+          (judgment.question !== "model" && judgment.question !== "reasoning")
+        )
+          return reverdicted(judgment, manifest, config.judge);
+        const task = Option.getOrUndefined(taskOf(judgment.target, manifest));
+        if (task === undefined || Array.isReadonlyArrayEmpty(config.routing.catalog.models))
+          return reverdicted(
+            judgment.recommendation === undefined
+              ? judgment
+              : { ...Struct.omit(judgment, ["recommendation"]), action: "none" },
+            manifest,
+            config.judge,
+          );
+        const peers = Array.filter(byTask[task.id] ?? [], (j) => j.round === judgment.round);
+        const current = taskRecommendation(task, peers, config, at);
+        const base = Struct.omit(judgment, ["recommendation"]);
+        if (current === undefined)
+          return {
+            ...base,
+            action: "none" as const,
+            verdict: "unsure" as const,
+            message: "no eligible models",
+          };
+        const matches = current.model === task.model && current.reasoning === task.reasoning;
+        return {
+          ...base,
+          action: "none" as const,
+          recommendation: { ...current, applied: current.applied && matches },
+          verdict: !current.applied
+            ? ("unsure" as const)
+            : matches
+              ? ("pass" as const)
+              : ("flag" as const),
+          message: `recommended ${current.model} ${current.reasoning}; manifest uses ${task.model} ${task.reasoning}; ${current.policy}. ${Array.join(current.uncertainties, ", ")}`,
+        };
+      }),
   });
 
   const path = yield* Path.Path;

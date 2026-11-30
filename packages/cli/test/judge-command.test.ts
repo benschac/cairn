@@ -111,8 +111,8 @@ const answerFor = (
   );
 
 /** A judge over a decision model that counts its calls and answers every probability `probability`. */
-const judging = (calls: Ref.Ref<number>, probability: number) =>
-  Judge.layerWith(defaults).pipe(
+const judging = (calls: Ref.Ref<number>, probability: number, config = defaults) =>
+  Judge.layerWith(config).pipe(
     Layer.provide(
       Layer.effect(
         DecisionModel.DecisionModel,
@@ -459,5 +459,79 @@ it.effect("strict judging drops legacy hotspot flags and fresh judging sends no 
         ({ target }) => target.kind === "file",
       ),
     ).toBe(false);
+  }),
+);
+
+const configFor = (id: string, automaticRouting: boolean) =>
+  Schema.decodeSync(CairnConfig)({
+    judge: { automaticRouting },
+    routing: {
+      harnesses: ["codex"],
+      access: [{ provider: "p", route: "subscription", models: "all" }],
+      prefer: { faster: !automaticRouting },
+      catalog: {
+        version: id,
+        models: [
+          {
+            name: "ready",
+            id,
+            provider: "p",
+            routes: ["subscription"],
+            harnesses: ["codex"],
+            reasoning: ["high"],
+            description: "ready",
+            prices: [],
+          },
+          {
+            name: "disabled",
+            id: "disabled",
+            provider: "p",
+            routes: ["subscription"],
+            harnesses: ["codex"],
+            reasoning: [],
+            description: "inactive",
+            prices: [],
+          },
+        ],
+      },
+    },
+  });
+
+it.effect("reuses answers but refreshes routing policy and concrete model identity", () =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const files = { "manifest.json": manifestOf("ready"), "prd.md": PRD, "spec.md": SPEC };
+    const run = (config: CairnConfig, saved: Record<string, string>, fresh: boolean) =>
+      inCheckout(
+        { ...files, ...saved, "config.json": encodeJson(config) },
+        judgePlan({ fresh, strict: false }).pipe(Effect.provide(judging(calls, 1, config))),
+      );
+    const first = yield* run(configFor("v1", true), {}, true);
+    expect(Array.some(first.result.judgments, (j) => j.question === "model")).toBe(false);
+    expect(
+      Array.findFirst(first.result.judgments, (j) => j.question === "reasoning").pipe(
+        Option.getOrThrow,
+      ).recommendation,
+    ).toMatchObject({ modelId: "v1", applied: true });
+    const asked = yield* Ref.get(calls);
+    const cached = {
+      ...first.result,
+      judgments: Array.map(first.result.judgments, (j) =>
+        j.question === "reasoning" ? { ...j, action: "routed" as const } : j,
+      ),
+    };
+    const encodedCache = yield* Schema.encodeEffect(Schema.fromJsonString(Judgments))(cached);
+    const next = yield* run(configFor("v2", false), { "judgments.json": encodedCache }, false);
+    const after = yield* Ref.get(calls);
+    expect(after).toBe(asked);
+    expect(
+      Array.findFirst(next.result.judgments, (j) => j.question === "reasoning").pipe(
+        Option.getOrThrow,
+      ),
+    ).toMatchObject({
+      action: "none",
+      verdict: "unsure",
+      recommendation: { modelId: "v2", applied: false, policy: expect.stringContaining("faster") },
+    });
   }),
 );

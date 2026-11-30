@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   Config as ConfigSchema,
   Judgments,
+  Reasoning,
   Manifest,
   PrdSectionId,
   Sha256Hex,
@@ -33,7 +34,8 @@ import {
   inputsOf,
   prdSectionsBuiltBy,
 } from "@prddd/core/judging/questions";
-import { yesNoOf } from "@prddd/core/judging/verdicts";
+import { eligibleOf, routingOf } from "@prddd/core/catalog";
+import { policyOf, yesNoOf } from "@prddd/core/judging/verdicts";
 import { lint, staleFindings } from "@prddd/core/lint";
 import { partOf, refusalOf } from "@prddd/core/part";
 import { manifestReviewMachine } from "@prddd/core/plan-prompt-machines";
@@ -180,7 +182,7 @@ export const PART_UP_TO_DATE = "This part is up to date.";
 export const NOT_PLANNED_YET = "Not planned yet:";
 export const RESPEC_TAKES_NO_IDS = "--respec plans the whole spec from nothing and takes no IDs.";
 export const DRAFT_QUESTION = "Draft tasks from this spec? [y/N]";
-export const WRITE_QUESTION = "Write manifest.json? [y/N]";
+export const WRITE_QUESTION = "Write manifest.json? [y/N, set <task> <model> [reasoning]]";
 export const EDIT_SPEC = "Edit .cairn/spec.md, then run prd plan again.";
 /** How long an interrupted run waits for a fresh spec's index before it exits without one. */
 export const INDEX_GRACE = Duration.seconds(30);
@@ -357,7 +359,8 @@ const reply = Effect.fn("plan.reply")(function* (question: string, yes: boolean)
     RunLog.waited(question),
     Effect.catchTag("QuitError", () => Effect.succeed("")),
   );
-  return String.toLowerCase(String.trim(answer));
+  const trimmed = String.trim(answer);
+  return String.startsWith("set ")(trimmed) ? trimmed : String.toLowerCase(trimmed);
 });
 
 /** Whether an answer is a yes: `y` or `yes`. Anything else, and the end of input, is no. */
@@ -771,6 +774,9 @@ const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, jud
   });
   const text = yield* Schema.encodeEffect(JudgmentsText)({
     judgments: Array.appendAll(kept, current),
+    provider: "typesafe",
+    catalogVersion: config.routing.catalog.version,
+    policy: policyOf(config.routing.prefer),
     model: config.judge.model,
     version: 1,
   });
@@ -1621,14 +1627,22 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const existing = tasksOf(kept);
   // The task size and routing checkpoints shape the drafts before the stack orders them. The spec
   // on disk has its IDs, which step 1 gave it, so each draft's sections are found.
+  const testedIndex = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
+    ? yield* loadSpecIndex
+    : Option.none<SpecIndex>();
+  const testedSections = Option.getOrElse(
+    Option.map(testedIndex, Struct.get("sections")),
+    () => [],
+  );
   const checked = yield* refined(inputs, {
+    testedSections,
     drafts: proposed,
     prd,
     spec,
     specGenerated: false,
     written: [],
   });
-  const drafts = checked.drafts;
+  let drafts = checked.drafts;
   const { sections: prdSections, items } = inputs.documents.prd(prd);
   const sections = Array.appendAll(prdSections, inputs.documents.spec(spec));
   const feature = Option.match(kept, {
@@ -1689,9 +1703,17 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const ids = HashMap.fromIterable(Array.map(fresh, (task) => [task.title, task.id] as const));
   const addedInputs = yield* Effect.cached(
     Effect.sync(() =>
-      Struct.evolve(inputsOf(prd, first.drawn, first.drafted), {
-        tasks: (tasks) => Array.drop(tasks, Array.length(existing)),
-      }),
+      Struct.evolve(
+        inputsOf(
+          prd,
+          first.drawn,
+          first.drafted,
+          Array.isReadonlyArrayNonEmpty(config.routing.catalog.models) ? testedSections : undefined,
+        ),
+        {
+          tasks: (tasks) => Array.drop(tasks, Array.length(existing)),
+        },
+      ),
     ),
   );
   const stack = yield* stackJudged(
@@ -1766,6 +1788,40 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
         return yield* new ManifestRefused({ errors });
       }
       const answer = yield* reply(WRITE_QUESTION, options.yes);
+      if (answer === "set" || String.startsWith("set ")(answer)) {
+        const [, taskId, name, effort, extra] = String.split(answer, /\s+/u);
+        const task = Option.getOrUndefined(
+          Array.findFirst(
+            current.drafted.tasks,
+            (item) => item.id === taskId && !HashSet.has(old, item.id),
+          ),
+        );
+        const routing = routingOf(config);
+        const model = Option.getOrUndefined(
+          Array.findFirst(
+            eligibleOf(routing.catalog, routing.access, routing.harnesses),
+            (item) => item.name === name,
+          ),
+        );
+        const reasoning = effort ?? task?.reasoning;
+        if (task === undefined || name === undefined || extra !== undefined) {
+          yield* Console.log("Use set <new task id> <model> [reasoning].");
+        } else if (model === undefined) {
+          yield* Console.log(`${name} is not eligible for this runner's access and harnesses.`);
+        } else if (
+          !Schema.is(Reasoning)(reasoning) ||
+          !Array.contains(model.reasoning, reasoning)
+        ) {
+          yield* Console.log(`${name} supports ${Array.join(model.reasoning, ", ")} reasoning.`);
+        } else {
+          drafts = Array.map(drafts, (d) =>
+            d.title === task.title ? Struct.assign(d, { model: name, reasoning }) : d,
+          );
+          current = yield* restacked(stacked);
+          yield* printed(shown(current));
+        }
+        continue;
+      }
       const event = Option.match(undoOf(answer), {
         onNone: () => ({ type: isYes(answer) ? ("accepted" as const) : ("declined" as const) }),
         onSome: (number) => ({ type: "undoRequested" as const, number }),

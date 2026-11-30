@@ -4,7 +4,11 @@ import { Array, DateTime, Option, Record, Schema, Struct } from "effect";
 import { eligibleOf, priceOf, routingOf } from "../src/catalog.ts";
 
 it.prop("requires both a permitted route and an available harness", [CatalogModel], ([source]) => {
-  const model = Struct.assign(source, { routes: ["api"] as const, harnesses: ["codex"] });
+  const model = Struct.assign(source, {
+    reasoning: ["high"] as const,
+    routes: ["api"] as const,
+    harnesses: ["codex"],
+  });
   const catalog = { version: "1", models: [model] };
   const access = { route: "api" as const, provider: model.provider, models: [model.name] };
   expect(eligibleOf(catalog, [access], ["codex"])).toEqual([model]);
@@ -13,6 +17,9 @@ it.prop("requires both a permitted route and an available harness", [CatalogMode
   ).toEqual([]);
   expect(eligibleOf(catalog, [Struct.assign(access, { models: [] })], ["codex"])).toEqual([]);
   expect(eligibleOf(catalog, [access], [])).toEqual([]);
+  expect(
+    eligibleOf({ ...catalog, models: [{ ...model, reasoning: [] }] }, [access], ["codex"]),
+  ).toEqual([]);
   expect(
     eligibleOf(
       catalog,

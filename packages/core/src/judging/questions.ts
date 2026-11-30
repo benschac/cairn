@@ -16,6 +16,13 @@ import {
 import { Decision } from "effect/ai";
 
 import { itemsOf } from "../items.ts";
+import {
+  statementsOf,
+  taskStatementsOf,
+  type Statement,
+  type TestedSection,
+  type TracedTask,
+} from "../statements.ts";
 import { sectionsOf } from "../sections.ts";
 
 /** A section as the judge reads it: its heading text and its body. */
@@ -50,6 +57,10 @@ export const MAX_OTHERS = 10;
  * shows.
  */
 export const TaskJudgingInput = Schema.Struct({
+  gated: Schema.optionalKey(Schema.Boolean),
+  statements: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ text: Schema.String, provedBy: Schema.Array(Schema.String) })),
+  ),
   dependsOn: Schema.Array(Schema.String),
   files: Schema.Array(Schema.String),
   others: Schema.Array(OtherTask),
@@ -301,6 +312,33 @@ export const taskQuestionsFor = (models: Described, categories: Described) => {
   );
 };
 
+/** Additional evidence for recommendations from an explicit runner catalog. */
+export const catalogTaskQuestions = (models: Described, categories: Described) =>
+  Decision.make({
+    input: TaskJudgingInput,
+    decisions: Struct.assign(taskQuestionsFor(models, categories).decisions, {
+      risk: Decision.rate({
+        criteria: [
+          { label: "low", description: "A failure is confined and reversible." },
+          { label: "medium", description: "A failure affects a feature or several callers." },
+          {
+            label: "high",
+            description: "A failure compromises data, permissions or system availability.",
+          },
+        ],
+        instructions: "How serious are the consequences of an implementation error?",
+      }),
+      complexity: Decision.rate({
+        criteria: [
+          { label: "low", description: "One established pattern." },
+          { label: "medium", description: "Several interacting cases." },
+          { label: "high", description: "New design or coupled invariants." },
+        ],
+        instructions: "How complex is the implementation?",
+      }),
+    }),
+  });
+
 /** The question for a PRD section that some task implements. */
 export const prdSectionQuestions = Decision.make({
   decisions: {
@@ -515,6 +553,18 @@ const othersOf = (tasks: ReadonlyArray<ManifestTask>) => {
   };
 };
 
+export const statementEvidence = (
+  statements: ReadonlyArray<Statement>,
+  tested: ReadonlyArray<TestedSection>,
+) => {
+  const texts = HashMap.fromIterable(Array.map(statements, (s) => [s.id, s.text] as const));
+  return (task: TracedTask) =>
+    Array.map(taskStatementsOf(task, statements, tested), (proof) => ({
+      text: Option.getOrElse(HashMap.get(texts, proof.id), () => proof.id),
+      provedBy: proof.provedBy,
+    }));
+};
+
 /**
  * The inputs to judge, from `prd.md`, `spec.md` and the manifest. Pure.
  *
@@ -525,7 +575,12 @@ const othersOf = (tasks: ReadonlyArray<ManifestTask>) => {
  *   tasks that implement it, in manifest order.
  * - One for the stack, with every PRD section that has an ID.
  */
-export const inputsOf = (prd: string, spec: string, manifest: Manifest): JudgingInputs => {
+export const inputsOf = (
+  prd: string,
+  spec: string,
+  manifest: Manifest,
+  tested?: ReadonlyArray<TestedSection>,
+): JudgingInputs => {
   const prdSections = sectionsOf(prd);
   const specSections = sectionsOf(spec);
   const prdById = byId(prdSections);
@@ -554,7 +609,14 @@ export const inputsOf = (prd: string, spec: string, manifest: Manifest): Judging
     ),
   );
 
+  const evidence =
+    tested === undefined
+      ? undefined
+      : statementEvidence(statementsOf(prd, prdSections, itemsOf(prd, prdSections)), tested);
   const taskInputOf = (task: ManifestTask): TaskJudgingInput => ({
+    ...(evidence === undefined
+      ? {}
+      : { gated: task.humanGate.required, statements: evidence(task) }),
     dependsOn: Array.getSomes(Array.map(task.dependsOn, (id) => HashMap.get(titles, id))),
     files: task.files,
     others: others(task),

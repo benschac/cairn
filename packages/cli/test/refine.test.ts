@@ -891,3 +891,51 @@ it.effect("drafts split in the same round depend on each other's replacements", 
     ),
   ),
 );
+
+it.effect("routes a draft using the only executable catalog model and records its evidence", () => {
+  const config = Schema.decodeSync(CairnConfig)({
+    routing: {
+      catalog: {
+        version: "v1",
+        models: Array.map(["a", "b"], (name) => ({
+          name,
+          id: name + "-2026",
+          provider: "p",
+          routes: ["api"] as const,
+          harnesses: ["codex"],
+          reasoning: ["high"] as const,
+          description: name,
+          prices: [],
+        })),
+      },
+      access: [{ provider: "p", route: "api", models: ["a"] }],
+      harnesses: ["codex"],
+    },
+  });
+  return Effect.gen(function* () {
+    const result = yield* refineWith(Struct.assign(base, { drafts: [draft("Refine")] }), config);
+    const judged = Array.filter(result.judgments, (j) => j.target.kind === "draft");
+    expect(result.drafts[0]).toMatchObject({ model: "a", reasoning: "high" });
+    expect(Array.map(judged, Struct.get("question"))).toEqual(
+      expect.arrayContaining(["risk", "complexity", "reasoning"]),
+    );
+    expect(Array.some(judged, (j) => j.question === "model")).toBe(false);
+    const routing = Array.findFirst(judged, (j) => j.question === "reasoning");
+    expect(Option.getOrThrow(routing).recommendation).toMatchObject({
+      modelId: "a-2026",
+      applied: true,
+    });
+  }).pipe(
+    Effect.provide(
+      testing(
+        {
+          answer: (_, question) =>
+            question === "reasoning"
+              ? Option.some({ confidence: 1, label: "high" })
+              : Option.none(),
+        },
+        config,
+      ),
+    ),
+  );
+});

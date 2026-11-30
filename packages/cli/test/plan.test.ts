@@ -1225,3 +1225,23 @@ it.effect("--yes asks nothing and records no wait", () =>
     }).pipe(Effect.provide(RunLog.memory)),
   ),
 );
+
+it.effect("sets one model and reasoning at the task review", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { root, text } = yield* setup({ "prd.md": PRD });
+      const other = draft("Test capture", "spec.capture");
+      const terminal = scriptedTerminal(["y", "set t1 opus high", "y"]);
+      yield* freshPlan(
+        root,
+        { tasks: () => Effect.succeed(Array.append(DRAFTS, other)) },
+        false,
+        terminal,
+      );
+      const manifest = yield* text("manifest.json");
+      const written = Schema.decodeSync(Schema.fromJsonString(Manifest))(manifest);
+      expect(written.tasks[0]).toMatchObject({ id: "t1", model: "opus", reasoning: "high" });
+      expect(written.tasks[1]?.model).toBe(other.model);
+    }),
+  ),
+);

@@ -44,7 +44,7 @@ import type { Reply } from "./fixtures/scripted-language-model.ts";
  * the model was given from `Script`.
  */
 const planningIn = <A, E>(
-  config: Pick<Config, "categories" | "judge" | "planner">,
+  config: Pick<Config, "categories" | "judge" | "planner"> & Partial<Pick<Config, "routing">>,
   replies: ReadonlyArray<string | Reply>,
   program: Effect.Effect<A, E, Planner | Script>,
 ) =>
@@ -1108,5 +1108,64 @@ it.effect("a call interrupted while waiting for the model still records an entry
         ["spec", "failed", 1],
       ]);
     }).pipe(Effect.provide(RunLog.memory)),
+  ),
+);
+
+const catalogOnly = (harnesses: ReadonlyArray<string>) =>
+  Schema.decodeSync(Config)({
+    judge: { automaticRouting: false },
+    routing: {
+      catalog: {
+        version: "test",
+        models: [
+          {
+            name: "gpt-worker",
+            id: "gpt-worker-v1",
+            description: "Implementation",
+            provider: "test",
+            harnesses: ["codex"],
+            routes: ["api"],
+            reasoning: ["high"],
+            prices: [],
+          },
+        ],
+      },
+      harnesses,
+      access: [{ provider: "test", route: "api", models: "all" }],
+    },
+  });
+
+it.effect.prop(
+  "the planner retries an ineligible draft without a judge and writes only a supported model and reasoning",
+  [Draft],
+  ([draft]) => {
+    const allowed = Struct.assign(draft, { model: "gpt-worker", reasoning: "high" as const });
+    const wrong = Struct.assign(allowed, { reasoning: "low" as const });
+    return planningIn(
+      catalogOnly(["codex"]),
+      [encodeReply({ drafts: [wrong] }), encodeReply({ drafts: [allowed] })],
+      Effect.gen(function* () {
+        const result = yield* tasks("prd", "spec");
+        const seen = yield* prompts;
+        expect(result).toEqual([allowed]);
+        expect(seen).toHaveLength(2);
+        expect(seen[0]).toContain("gpt-worker");
+        expect(seen[0]).toContain("Supported reasoning: high");
+        expect(seen[1]).toContain("unavailable model or reasoning");
+      }),
+    );
+  },
+);
+
+it.effect("no eligible catalog model stops task drafting before a model call", () =>
+  planningIn(
+    catalogOnly([]),
+    [],
+    Effect.gen(function* () {
+      const failed = yield* Effect.flip(tasks("prd", "spec"));
+      const seen = yield* prompts;
+      expect(failed.reason).toContain("No eligible task model");
+      expect(seen).toEqual([]);
+    }),
   ),
 );
