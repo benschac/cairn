@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { vi } from "vitest";
-import { ansiScreen } from "../../src/watch/ansi.ts";
+import { AnsiScreen, ansiScreen } from "../../src/watch/ansi.ts";
+import { LastFrame, MemoryScreen, Screen } from "../../src/watch/screen.ts";
 import { blank, plain, put, textOf } from "../../src/watch/frame.ts";
 
 it.effect("draws changed cells, suppresses colour, and restores the screen", () =>
@@ -55,3 +56,26 @@ it("stops reading a title as soon as the extra grapheme proves it needs clipping
     segment.mockRestore();
   }
 });
+
+it.effect("draws through the Screen service into the memory screen or the terminal", () =>
+  Effect.gen(function* () {
+    const frame = put(blank(3, 1), 0, 0, "ok", plain, 3);
+    const draw = Effect.gen(function* () {
+      const screen = yield* Screen;
+      yield* screen.draw(frame);
+    });
+    const remembered = yield* Effect.gen(function* () {
+      yield* draw;
+      const last = yield* LastFrame;
+      return yield* last.frame;
+    }).pipe(Effect.provide(MemoryScreen));
+    expect(Option.map(remembered, textOf)).toEqual(Option.some(["ok "]));
+    const writes: string[] = [];
+    yield* draw.pipe(Effect.provide(AnsiScreen({ write: (text) => writes.push(text) }, false)));
+    expect(writes).toEqual([
+      "\x1b[?1049h\x1b[?25l",
+      "\x1b[1;1H\x1b[0mok ",
+      "\x1b[0m\x1b[?25h\x1b[?1049l",
+    ]);
+  }),
+);
