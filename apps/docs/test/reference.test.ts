@@ -73,9 +73,10 @@ it("renders contract event status choices and nested judgment probabilities", ()
   );
   expect(event.page.markdown).toContain('"blocked_on_human"');
   expect(event.page.markdown).toContain(
-    '| `actor` | "orchestrator" or string | no | "orchestrator" |',
+    '| `(variant 1).actor` | "orchestrator" or string | no | "orchestrator" |',
   );
-  expect(event.page.markdown).toContain("| `v` | 1 | no | 1 |");
+  expect(event.page.markdown).toContain("| `(variant 1).v` | 1 | no | 1 |");
+  expect(event.page.markdown).toContain('| `(variant 2).kind` | "usage" | yes |');
   expect(judgments.page.markdown).toMatch(/judgments\[\]\.answer \(variant \d+\)\.probability/);
 });
 

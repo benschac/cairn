@@ -138,7 +138,7 @@ export const filePage = (slug: string, filename: string, schema: Fields, default
       visit(target, path, current, Array.append(refs, node.$ref));
     }
     Array.forEach(alternatives(node), (variant, index) =>
-      visit(record(variant), `${path} (variant ${index + 1})`, current, refs),
+      visit(record(variant), String.trimStart(`${path} (variant ${index + 1})`), current, refs),
     );
     if (Predicate.isNotUndefined(node.items))
       visit(record(node.items), path + "[]", undefined, refs);
