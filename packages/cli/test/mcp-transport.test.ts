@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Path, Schema, Stream } from "effect";
+import { operations } from "@prddd/contract";
 import { sandbox, withPlatform } from "./equivalence.ts";
 
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -56,6 +57,41 @@ it.live(
       expect(stdout).toBe("");
       expect(stderr).toContain("Run the command in a git checkout.");
       expect(code).toBe(1);
+    }).pipe(Effect.scoped, withPlatform),
+  30_000,
+);
+
+/**
+ * A 2025-03-26 result: that protocol has no structured content, so its one text block is the whole
+ * result, and it decodes as the operation's output, which a summary line never does.
+ */
+const legacyResultOf = <S extends Schema.Top>(output: S) =>
+  Schema.Struct({
+    content: Schema.Tuple([
+      Schema.Struct({ type: Schema.Literal("text"), text: Schema.fromJsonString(output) }),
+    ]),
+  });
+
+it.live(
+  "a 2025-03-26 client gets the complete lint and status results as JSON text",
+  () =>
+    Effect.gen(function* () {
+      const repo = yield* sandbox;
+      yield* repo.seed("# Store {#prd.store}\n", "# Store {#spec.store}\n", true);
+      const { call, child, exited } = yield* rawMcp(repo.root);
+      const lint = yield* call(2, "tools/call", { name: "lint", arguments: {} });
+      const status = yield* call(3, "tools/call", { name: "status", arguments: { task: null } });
+      const linted = yield* Schema.decodeUnknownEffect(legacyResultOf(operations.lint.output))(
+        lint,
+      );
+      const reported = yield* Schema.decodeUnknownEffect(legacyResultOf(operations.status.output))(
+        status,
+      );
+      expect(linted.content[0].text.errors).toBeGreaterThanOrEqual(0);
+      expect(Array.map(reported.content[0].text.trace.tasks, ({ id }) => id)).toEqual(["t1"]);
+      child.stdin.end();
+      const observed = yield* Effect.promise(() => exited);
+      expect(observed).toEqual([0, null]);
     }).pipe(Effect.scoped, withPlatform),
   30_000,
 );
