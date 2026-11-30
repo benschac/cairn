@@ -1,9 +1,24 @@
+import { createHash } from "node:crypto";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { safeRemote } from "@prddd/contract";
-import { ConfigProvider, Effect, FileSystem, Option, Path, Record, Result, Redacted } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Record,
+  Result,
+  Redacted,
+} from "effect";
+import { FetchHttpClient } from "effect/http";
+import { connect, hostedTransport } from "../src/commands/connect.ts";
 import { credentialsFor, saveCredential, agentCredential } from "../src/credentials.ts";
 import { documentAddress } from "../src/hosted-client.ts";
+import { MainCheckout } from "../src/main-checkout.ts";
 
 it.effect(
   "accepts a hosted document URL and rejects credential-bearing or insecure addresses",
@@ -61,5 +76,104 @@ it.live(
           ),
         ),
       );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const origin = "https://cairn.example";
+const documentId = "doc_abcdefgh1234";
+const address = origin + "/w/w_123456789012/d/" + documentId;
+const hosted = "# Launch plan\n";
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const revision = {
+  author: { name: "Ada", principal: { kind: "user", userId: "u_ada" } },
+  at: "2026-11-02T10:00:00.000Z",
+  bytes: Buffer.byteLength(hosted),
+  documentId,
+  hash: sha256(hosted),
+  id: "rev_aaaaaaaaaaaa",
+  kind: "prd",
+  markdown: hosted,
+  number: 1,
+  parent: null,
+  restoredFrom: null,
+};
+const view = {
+  access: "edit",
+  createdAt: "2026-11-02T10:00:00.000Z",
+  createdBy: "u_ada",
+  current: { prd: revision.id, spec: null },
+  hasPlan: false,
+  id: documentId,
+  markdown: hosted,
+  memberAccess: "edit",
+  title: "Launch plan",
+  updatedAt: "2026-11-02T10:00:00.000Z",
+  visibility: "private",
+  workspaceId: "w_123456789012",
+};
+/** The hosted API's answers to connect: a session other than `session` is signed out. */
+const hostedApi =
+  (session: string, calls: Array<string>): typeof globalThis.fetch =>
+  async (input, init) => {
+    const request = new Request(input, init);
+    const route = request.method + " " + new URL(request.url).pathname;
+    calls.push(route);
+    if (route === "POST /api/auth/device/code")
+      return Response.json({
+        device_code: "device",
+        user_code: "ABCD-EFGH",
+        verification_uri: "/device",
+        expires_in: 60,
+        interval: 1,
+      });
+    if (route === "POST /api/auth/device/token") return Response.json({ access_token: session });
+    if (request.headers.get("authorization") !== "Bearer " + session)
+      return Response.json({ code: "unauthenticated", message: "Sign in first." }, { status: 401 });
+    if (route === "GET /api/documents/" + documentId) return Response.json(view);
+    if (route === "GET /api/documents/" + documentId + "/revisions/" + revision.id)
+      return Response.json(revision);
+    if (route === "POST /api/documents/" + documentId + "/connection")
+      return new Response(null, { status: 204 });
+    return Response.json({ code: "not-found", message: route }, { status: 404 });
+  };
+const inRepo = (home: string, root: string, fetch: typeof globalThis.fetch) =>
+  Layer.mergeAll(
+    MainCheckout.fixed(root),
+    Layer.succeed(FetchHttpClient.Fetch, fetch),
+    ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home })),
+  );
+
+it.effect(
+  "connect refuses a local prd.md that differs from the hosted revision and writes no connect.json",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const root = yield* fs.makeTempDirectoryScoped();
+      const prd = path.join(root, ".cairn", "prd.md");
+      const manifest = path.join(root, ".cairn", "connect.json");
+      yield* fs.makeDirectory(path.join(root, ".cairn"));
+      yield* fs.writeFileString(prd, "# My own draft\n");
+      const calls: Array<string> = [];
+      const run = connect(address).pipe(
+        hostedTransport,
+        Effect.provide(inRepo(home, root, hostedApi("person", calls))),
+      );
+      yield* saveCredential(origin, Redacted.make("person")).pipe(
+        Effect.provide(inRepo(home, root, hostedApi("person", calls))),
+      );
+      const refused = yield* Effect.exit(run);
+      expect(Exit.isFailure(refused)).toBe(true);
+      const written = yield* fs.exists(manifest);
+      expect(written).toBe(false);
+      const kept = yield* fs.readFileString(prd);
+      expect(kept).toBe("# My own draft\n");
+      expect(calls).not.toContain("POST /api/documents/" + documentId + "/connection");
+      yield* fs.writeFileString(prd, hosted);
+      const connected = yield* run;
+      expect(connected.prd).toEqual({ revision: revision.id, hash: sha256(hosted) });
+      const recorded = yield* fs.exists(manifest);
+      expect(recorded).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
