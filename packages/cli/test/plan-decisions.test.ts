@@ -6,9 +6,13 @@ import { SqlClient } from "effect/sql";
 import { sqliteClient } from "../src/trace-store.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { Planner } from "../src/planner.ts";
+import { Planner, PlannerError } from "../src/planner.ts";
 import { runOperation } from "../src/operations/run.ts";
-import { planContinueOperation, planOperation } from "../src/operations/plan.ts";
+import {
+  livePlanContinueOperation,
+  planContinueOperation,
+  planOperation,
+} from "../src/operations/plan.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
 
 const input: PlanInput = {
@@ -42,7 +46,10 @@ const requireDecision = (result: PlanResult) => {
 };
 const sharing =
   "### Sharing {#spec.capture.sharing}\n\n- Under: `spec.capture`\n- Implements: `prd.share`\n- Files: `src/share.ts`\n\nShare a note.\n";
-const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: TaskDraft) {
+const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
+  drafted: TaskDraft,
+  specReply: Effect.Effect<string, PlannerError> = Effect.succeed(spec),
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.makeTempDirectoryScoped();
@@ -57,7 +64,7 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: T
     Layer.succeed(
       Planner,
       stubPlanner({
-        spec: () => Effect.succeed(spec),
+        spec: () => specReply,
         sections: () => Effect.succeed(sharing),
         tasks: () => Ref.update(taskCalls, (n) => n + 1).pipe(Effect.as([drafted])),
       }),
@@ -70,7 +77,11 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: T
     runOperation(planContinueOperation, { decision: id, answer, answers }).pipe(
       Effect.provide(services),
     );
-  return { fs, at, start, startWith, next, taskCalls };
+  const nextLive = (id: string, answer: string | null, answers: Record<string, string> = {}) =>
+    runOperation(livePlanContinueOperation, { decision: id, answer, answers }).pipe(
+      Effect.provide(services),
+    );
+  return { fs, at, start, startWith, next, nextLive, taskCalls };
 });
 const fixture = fixtureWith(draft);
 
@@ -261,6 +272,26 @@ it.effect("a spec review lists the sections this run will draft tasks for, and n
           implements: expect.arrayContaining(["prd.share"]),
         },
       ],
+    });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("retrying a statements review whose answers were saved says to restart planning", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next, nextLive } = yield* fixtureWith(
+      draft,
+      Effect.fail(new PlannerError({ call: "spec", reason: "unavailable" })),
+    );
+    const statements = yield* Effect.map(start, requireDecision);
+    const answers = { "prd.capture#v1": "accept" };
+    const failed = yield* Effect.flip(next(statements.decision, null, answers));
+    expect(failed.code).toBe("plan-failed");
+    const saved = yield* fs.readFileString(at("prd.md"));
+    expect(saved).toContain("- Reloading keeps the note.");
+    const retried = yield* Effect.flip(nextLive(statements.decision, null, answers));
+    expect(retried).toMatchObject({
+      code: "stale-decision",
+      message: expect.stringContaining("Restart planning to keep those answers."),
     });
   }).pipe(Effect.provide(NodeServices.layer)),
 );
