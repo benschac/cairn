@@ -230,7 +230,7 @@ export const importRoom = (
     }
     const current = yield* Effect.promise(() =>
       env.DB.prepare(
-        "update admin_restore_claim set expires=unixepoch()+600 where owner=? and digest=? and not exists(select 1 from workspaces) returning singleton",
+        "update admin_restore_claim set expires=unixepoch()+600 where owner=? and digest=? and not exists(select 1 from workspaces) and not exists(select 1 from user) returning singleton",
       )
         .bind(run, digest)
         .first(),
