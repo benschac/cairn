@@ -311,3 +311,36 @@ it.effect(
       }).pipe(Effect.provide(connection));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect("a decision saved by an earlier preview survives the reordered migrations", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped();
+    const connection = sqliteClient(directory + "/cairn.db");
+    const upgrade = Layer.build(migrate.pipe(Layer.provide(connection))).pipe(Effect.scoped);
+    yield* upgrade;
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`drop table usage_reports`;
+      yield* sql`delete from effect_sql_migrations where migration_id=6`;
+      yield* sql`update effect_sql_migrations set name='operations' where migration_id=4`;
+      yield* sql`update effect_sql_migrations set name='plan_decisions' where migration_id=5`;
+      yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) values('review','spec','revision','payload','2026-01-01')`;
+    }).pipe(Effect.provide(connection));
+    yield* upgrade;
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const decisions = yield* sql`select id from plan_decisions`;
+      const usage = yield* sql`select session_id from usage_reports`;
+      const history =
+        yield* sql`select name from effect_sql_migrations where migration_id>=4 order by migration_id`;
+      expect(decisions).toEqual([{ id: "review" }]);
+      expect(usage).toEqual([]);
+      expect(history).toEqual([
+        { name: "usage_reports" },
+        { name: "operations" },
+        { name: "plan_decisions" },
+      ]);
+    }).pipe(Effect.provide(connection));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
