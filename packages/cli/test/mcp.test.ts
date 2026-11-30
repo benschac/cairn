@@ -58,6 +58,7 @@ it.effect(
         added: [{ id: "prd.bookshop", file: ".cairn/prd.md", line: 1 }],
         missing: 0,
       });
+      expect(assigned.content).toEqual([{ type: "text", text: "IDs added: 1, missing: 0." }]);
       const assignedPrd = yield* fs.readFileString(prd);
       expect(assignedPrd).toContain("{#prd.bookshop}");
       const events = yield* fs.readFileString(`${repo.root}/.cairn/events.jsonl`);
@@ -182,14 +183,14 @@ it.effect(
             kind: Schema.Literal("needs-decision"),
             checkpoint: Schema.String,
             decision: Schema.String,
+            continueWith: Schema.String,
           }),
         )(response.structuredContent);
+        // A summary that carries what the agent needs to go on, not the whole review again.
         expect(response.content).toEqual([
           {
             type: "text",
-            text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(
-              response.structuredContent,
-            ),
+            text: `Decision ${result.decision} waits at the ${result.checkpoint} checkpoint. ${result.continueWith}`,
           },
         ]);
         expect(result.checkpoint).toBe(checkpoint);
