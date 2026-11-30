@@ -2,6 +2,7 @@ import { D1Client } from "@effect/sql-d1";
 import {
   Access,
   InvalidInput,
+  NotFound,
   type RevisionBody,
   Document,
   DocumentId,
@@ -82,7 +83,7 @@ export const directory = Effect.gen(function* () {
     clientId: string,
     title: string,
     hash: string,
-  ) {
+  ): Effect.fn.Return<DocumentId, LimitReached | InvalidInput, Runtime> {
     const proposed = yield* newId.document;
     const key = Schema.Struct({ id: DocumentId, title: Schema.String, hash: Schema.String });
     const lookup = sql`select document_id as id,title,hash from document_creations
@@ -93,7 +94,13 @@ export const directory = Effect.gen(function* () {
     );
     let entry = yield* lookup;
     if (Option.isNone(entry)) {
-      yield* checkedLimit(workspace);
+      yield* checkedLimit(workspace).pipe(
+        Effect.catch((error) =>
+          lookup.pipe(
+            Effect.flatMap((winner) => (Option.isSome(winner) ? Effect.void : Effect.fail(error))),
+          ),
+        ),
+      );
       yield* sql`insert into document_creations(workspace_id,user_id,client_id,document_id,title,hash)
         values(${workspace},${user},${clientId},${proposed},${title},${hash})
         on conflict(workspace_id,user_id,client_id) do nothing`.pipe(Effect.orDie);
@@ -105,6 +112,38 @@ export const directory = Effect.gen(function* () {
         field: "clientId",
         message: "This creation ID belongs to a different document request.",
       });
+    // A crashed import releases capacity when its lease expires. Accepted documents consume
+    // usage in the same transaction that clears the lease, so a slot is never counted twice.
+    const { limits } = yield* planOfWorkspace(workspace);
+    const held =
+      yield* sql`update document_creations set reserved_until=unixepoch()+120 where document_id=${original.id}
+       and not exists(select 1 from documents where id=${original.id})
+       and exists(select 1 from usage u where u.workspace_id=${workspace}
+         and (${limits.prds} is null or u.prds+(select count(*) from document_creations
+           where workspace_id=${workspace} and document_id!=${original.id} and reserved_until>unixepoch())<${limits.prds})
+         and (${limits.privatePrds} is null or u.private_prds+(select count(*) from document_creations
+           where workspace_id=${workspace} and document_id!=${original.id} and reserved_until>unixepoch())<${limits.privatePrds})) returning document_id`.pipe(
+        Effect.orDie,
+      );
+    const published = Array.isReadonlyArrayEmpty(held) ? yield* get(original.id) : Option.none();
+    if (Array.isReadonlyArrayEmpty(held) && Option.isNone(published)) {
+      const { usage } = yield* entitlementsOf(workspace);
+      const reserved = yield* sql<{
+        n: number;
+      }>`select count(*) as n from document_creations where workspace_id=${workspace} and reserved_until>unixepoch() and document_id!=${original.id}`.pipe(
+        Effect.map(Array.head),
+        Effect.map(Option.map((r) => r.n)),
+        Effect.map(Option.getOrElse(() => 0)),
+        Effect.orDie,
+      );
+      // loop: report whichever quota was exhausted by concurrent reservations.
+      for (const dimension of ["prds", "privatePrds"] as const) {
+        const cap = limits[dimension];
+        if (cap !== null && usage[dimension] + reserved >= cap)
+          return yield* yield* limitReached(workspace, dimension, usage[dimension] + reserved, cap);
+      }
+      return yield* begin(workspace, user, clientId, title, hash);
+    }
     return original.id;
   });
   const publish = Effect.fn("publishDocument")(function* (
@@ -112,7 +151,7 @@ export const directory = Effect.gen(function* () {
     user: UserId,
     title: string,
     revision: RevisionBody,
-  ): Effect.fn.Return<Document, LimitReached, Runtime> {
+  ): Effect.fn.Return<Document, LimitReached | NotFound, Runtime> {
     const { limits } = yield* planOfWorkspace(workspace);
     const at = DateTime.formatIso(revision.at);
     // Visibility in the directory and both usage counters change in one D1 transaction.
@@ -121,13 +160,19 @@ export const directory = Effect.gen(function* () {
       .batch([
         sql`insert into documents(id,workspace_id,title,visibility,member_access,current_prd,created_by,created_at,updated_at)
         select ${revision.documentId},${workspace},${title},'private','edit',${revision.id},${user},${at},${at}
-        from usage where workspace_id=${workspace} and (${limits.prds} is null or prds<${limits.prds})
+        from usage where workspace_id=${workspace} and exists(select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=${workspace} and m.userId=${user}) and (${limits.prds} is null or prds<${limits.prds})
           and (${limits.privatePrds} is null or private_prds<${limits.privatePrds}) on conflict(id) do nothing`,
         sql`update usage set prds=prds+1,private_prds=private_prds+1 where workspace_id=${workspace} and changes()=1`,
+        sql`update document_creations set reserved_until=0 where document_id=${revision.documentId} and exists(select 1 from documents where id=${revision.documentId})`,
       ])
       .pipe(Effect.orDie);
     const visible = yield* get(revision.documentId);
     if (Option.isSome(visible)) return visible.value;
+    const member =
+      yield* sql`select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=${workspace} and m.userId=${user}`.pipe(
+        Effect.orDie,
+      );
+    if (Array.isReadonlyArrayEmpty(member)) return yield* new NotFound({ message: "Not found." });
     yield* checkedLimit(workspace);
     return yield* publish(workspace, user, title, revision);
   });

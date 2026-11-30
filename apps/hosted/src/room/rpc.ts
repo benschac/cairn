@@ -48,7 +48,9 @@ export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
   Rpc.make("save", {
-    payload: SaveInput.pipe(Schema.fieldsAssign(writer)),
+    payload: SaveInput.pipe(
+      Schema.fieldsAssign({ ...writer, initialize: Schema.optionalKey(Schema.Boolean) }),
+    ),
     success: RevisionBody,
     error: refusal,
   }),

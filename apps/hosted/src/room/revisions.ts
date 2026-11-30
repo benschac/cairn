@@ -17,6 +17,7 @@ import { Blobs, StoredBody, INLINE_LIMIT_BYTES, blobKey } from "../blobs.ts";
 import { RoomWrites } from "./writes.ts";
 
 export interface Writer {
+  readonly initialize?: boolean;
   readonly author: Author;
   readonly documentId: DocumentId;
   readonly epoch: number;
@@ -63,7 +64,7 @@ export const makeRevisions = Effect.gen(function* () {
         ),
       )([
         "revision",
-        restoredFrom === null ? "save" : "restore",
+        input.initialize === true ? "create" : restoredFrom === null ? "save" : "restore",
         input.author.principal,
         input.clientId,
       ]).pipe(Effect.orDie);
