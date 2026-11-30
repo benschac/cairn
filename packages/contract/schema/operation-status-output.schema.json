@@ -12,6 +12,52 @@
           "items": {
             "type": "object",
             "properties": {
+              "explanation": { "type": "string" },
+              "recommendation": {
+                "type": "object",
+                "properties": {
+                  "model": { "type": "string" },
+                  "modelId": { "type": "string" },
+                  "reasoning": {
+                    "type": "string",
+                    "enum": ["low", "medium", "high", "xhigh", "max"]
+                  },
+                  "source": { "type": "string", "enum": ["judge", "history", "planner"] },
+                  "applied": { "type": "boolean" },
+                  "evidence": { "type": "array", "items": { "type": "string" } },
+                  "policy": { "type": "string" },
+                  "uncertainties": { "type": "array", "items": { "type": "string" } },
+                  "alternative": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "model": { "type": "string" },
+                          "reasoning": {
+                            "type": "string",
+                            "enum": ["low", "medium", "high", "xhigh", "max"]
+                          }
+                        },
+                        "required": ["model", "reasoning"],
+                        "additionalProperties": true
+                      },
+                      { "type": "null" }
+                    ]
+                  }
+                },
+                "required": [
+                  "model",
+                  "modelId",
+                  "reasoning",
+                  "source",
+                  "applied",
+                  "evidence",
+                  "policy",
+                  "uncertainties",
+                  "alternative"
+                ],
+                "additionalProperties": true
+              },
               "action": { "type": "string", "enum": ["none", "split", "routed"] },
               "answer": {
                 "anyOf": [
@@ -63,7 +109,9 @@
                   "complete",
                   "ordered",
                   "oneFeature",
-                  "separable"
+                  "separable",
+                  "risk",
+                  "complexity"
                 ]
               },
               "round": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
