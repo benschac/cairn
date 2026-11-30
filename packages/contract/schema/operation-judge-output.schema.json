@@ -47,6 +47,7 @@
                 }
               },
               "constraints": { "type": "array", "items": { "type": "string" } },
+              "selectedHarness": { "type": "string" },
               "explored": { "type": "boolean" }
             },
             "required": ["candidates", "constraints", "explored"],
