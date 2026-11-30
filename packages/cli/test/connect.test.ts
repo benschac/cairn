@@ -210,23 +210,48 @@ it.live("connect signs in again with the device code when the stored session is 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.live("a lock file left by a process that died does not block saving a credential", () =>
+const env = (record: Record<string, string>) =>
+  Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(record)));
+/** A save while `.config/cairn/credentials.json.lock` already holds `owner`, last modified in 1970. */
+const saveBehindLock = (owner: { readonly pid: number; readonly token: string }) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const home = yield* fs.makeTempDirectoryScoped();
     const directory = path.join(home, ".config", "cairn");
     const lock = path.join(directory, "credentials.json.lock");
+    const held = `{"pid":${owner.pid},"birth":null,"origin":null,"token":"${owner.token}"}`;
     yield* fs.makeDirectory(directory, { recursive: true });
-    yield* fs.writeFileString(lock, "");
+    yield* fs.writeFileString(lock, held);
     yield* fs.utimes(lock, 0, 0);
-    const saved = yield* Effect.gen(function* () {
-      yield* saveCredential(origin, Redacted.make("person"));
-      return yield* credentialsFor(origin);
-    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
-    expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("person");
-    const held = yield* fs.exists(lock);
-    expect(held).toBe(false);
+    const saved = yield* Effect.result(
+      Effect.gen(function* () {
+        yield* saveCredential(origin, Redacted.make("person"));
+        return yield* credentialsFor(origin);
+      }).pipe(env({ HOME: home })),
+    );
+    const after = yield* fs
+      .readFileString(lock)
+      .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)));
+    return { saved, held, after };
+  });
+
+it.live("a lock file left by a process that died does not block saving a credential", () =>
+  Effect.gen(function* () {
+    const { saved, after } = yield* saveBehindLock({ pid: 2147483647, token: "dead" });
+    const session = Result.map(saved, (credentials) =>
+      credentials.session === null ? null : Redacted.value(credentials.session),
+    );
+    expect(session).toEqual(Result.succeed("person"));
+    expect(after).toBeNull();
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("a lock held by a live process is not taken however old it is", () =>
+  Effect.gen(function* () {
+    const { saved, held, after } = yield* saveBehindLock({ pid: process.pid, token: "live" });
+    expect(Result.isFailure(saved)).toBe(true);
+    expect(after).toBe(held);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -258,8 +283,6 @@ it.effect("agents of the same name for two PRDs on one origin keep their own tok
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-const env = (record: Record<string, string>) =>
-  Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(record)));
 it.effect("CAIRN_AGENT_TOKEN is refused without CAIRN_AGENT_ORIGIN naming the origin", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
