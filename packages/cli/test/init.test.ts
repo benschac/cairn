@@ -3,6 +3,7 @@ import { expect, it } from "@effect/vitest";
 import {
   Array,
   Deferred,
+  Duration,
   Effect,
   Exit,
   Fiber,
@@ -16,6 +17,8 @@ import {
   Struct,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { TestClock } from "effect/testing";
 
 import { ConfigJson, defaultConfig } from "@prddd/contract";
 
@@ -29,6 +32,7 @@ import {
 import { MainCheckout, NotARepository } from "../src/main-checkout.ts";
 import { initOperation } from "../src/operations/init.ts";
 import { runOperation } from "../src/operations/run.ts";
+import { sqliteClient } from "../src/trace-store.ts";
 
 const directoryOf = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -331,6 +335,65 @@ it.effect(
         expect(ignoring).toBe(ignored);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("init renews its lease once its .cairn/ is in place, until it ends", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const root = yield* directoryOf;
+      const directory = path.join(root, ".cairn");
+      const placed = yield* Deferred.make<void>();
+      const proceed = yield* Deferred.make<void>();
+      // Init waits after it renames .cairn/ into place, before it looks at .gitignore again.
+      const waiting = Layer.effect(
+        FileSystem.FileSystem,
+        Effect.gen(function* () {
+          const disk = yield* FileSystem.FileSystem;
+          return Struct.assign(disk, {
+            exists: (file: string) =>
+              path.basename(file) === ".gitignore"
+                ? disk.exists(directory).pipe(
+                    Effect.flatMap((ready) =>
+                      ready
+                        ? Deferred.succeed(placed, undefined).pipe(
+                            Effect.andThen(Deferred.await(proceed)),
+                          )
+                        : Effect.void,
+                    ),
+                    Effect.andThen(disk.exists(file)),
+                  )
+                : disk.exists(file),
+          });
+        }),
+      );
+      const fiber = yield* runOperation(initOperation, {}).pipe(
+        Effect.provide(Layer.merge(MainCheckout.fixed(root), waiting)),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(placed);
+      const renewedAt = Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        return yield* SqlSchema.findAll({
+          Request: Schema.Void,
+          Result: Schema.Struct({ renewedAt: Schema.Int }),
+          execute: () => sql`SELECT renewed_at FROM operations`,
+        })(undefined);
+      }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
+      const atRename = yield* renewedAt;
+      yield* TestClock.adjust(Duration.seconds(10));
+      const tenSecondsOn = yield* renewedAt;
+      yield* Deferred.succeed(proceed, undefined);
+      yield* Fiber.join(fiber);
+      yield* TestClock.adjust(Duration.seconds(30));
+      const afterEnd = yield* renewedAt;
+      expect([atRename, tenSecondsOn, afterEnd]).toEqual([
+        [{ renewedAt: 0 }],
+        [{ renewedAt: 10_000 }],
+        [{ renewedAt: 10_000 }],
+      ]);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 // One honest test of the lookup: a real repository with a linked worktree.

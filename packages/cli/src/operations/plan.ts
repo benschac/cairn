@@ -298,6 +298,21 @@ const ClaimedDecision = Schema.Struct({
 });
 /** An open operation that claimed another task decision. */
 const OtherClaim = Schema.Struct({ id: Schema.String, ownerPid: Schema.Int, ...ClaimOwner });
+/** A claim as a continuation read it: its operation, if any, and when that one last renewed its lease. */
+const ObservedClaim = Schema.Struct({
+  decision: Schema.String,
+  claim: Schema.NullOr(Schema.String),
+  renewed: Schema.NullOr(Schema.Int),
+});
+const Changed = Schema.Struct({ id: Schema.String });
+/**
+ * A claim, or its owner's lease, changed between the read that judged its owner gone and the write
+ * that would take over: the owner may have renewed in between, so the decision is read again.
+ */
+class ClaimChanged extends Schema.TaggedError<ClaimChanged, { readonly brand: unique symbol }>()(
+  "ClaimChanged",
+  {},
+) {}
 const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInput) {
   const context = yield* OperationContext;
   const sql = yield* context.database;
@@ -359,30 +374,59 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
       execute: (decision) =>
         sql`select o.id,o.owner_pid,o.owner_birth,o.owner_origin,o.renewed_at as owner_renewed from plan_decisions d join operations o on o.id=d.claim where d.id!=${decision} and d.checkpoint='tasks' and d.used_at is null and o.outcome is null`,
     });
+    // Interrupts a stopped claim only while its lease is the one judged lapsed.
+    const interruptStopped = SqlSchema.findAll({
+      Request: Schema.Struct({ id: Schema.String, renewed: Schema.NullOr(Schema.Int) }),
+      Result: Changed,
+      execute: ({ id, renewed }) =>
+        sql`update operations set outcome='interrupted',ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=${id} and outcome is null and renewed_at is ${renewed} returning id`,
+    });
     const others = yield* otherClaims(answer.decision);
     yield* Effect.forEach(others, (o) =>
       Effect.gen(function* () {
         if (yield* isAbandoned(o.ownerPid, o.ownerBirth, o.ownerOrigin, o.ownerRenewed))
-          yield* sql`update operations set outcome='interrupted',ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=${o.id} and outcome is null`;
+          yield* interruptStopped({ id: o.id, renewed: o.ownerRenewed }).pipe(
+            Effect.filterOrFail(Array.isReadonlyArrayNonEmpty, () => new ClaimChanged()),
+          );
       }),
     );
   }
   const now = yield* DateTime.now;
-  const claimed =
-    yield* sql`update plan_decisions set claim=${context.id},answer_hash=${responseHash} where id=${answer.decision} and claim is ${row.claim} and used_at is null and (${approving ? 0 : 1} or not exists(
-      select 1 from plan_decisions d join operations o on o.id=d.claim where d.id!=${answer.decision}
-      and d.checkpoint='tasks' and d.used_at is null and o.outcome is null
-    )) returning id`;
+  // The claim is taken only while it, and its owner's lease, are as read above: an owner that
+  // renewed since it was judged gone keeps its claim.
+  const takeClaim = SqlSchema.findAll({
+    Request: Schema.Struct({
+      ...ObservedClaim.fields,
+      answerHash: Schema.String,
+      approving: Schema.Boolean,
+    }),
+    Result: Changed,
+    execute: (observed) =>
+      sql`update plan_decisions set claim=${context.id},answer_hash=${observed.answerHash} where id=${observed.decision} and claim is ${observed.claim} and used_at is null
+      and (select renewed_at from operations where id=${observed.claim}) is ${observed.renewed}
+      and (${observed.approving ? 0 : 1} or not exists(
+        select 1 from plan_decisions d join operations o on o.id=d.claim where d.id!=${observed.decision}
+        and d.checkpoint='tasks' and d.used_at is null and o.outcome is null
+      )) returning id`,
+  });
+  const stillObserved = SqlSchema.findAll({
+    Request: ObservedClaim,
+    Result: Changed,
+    execute: (observed) =>
+      sql`select id from plan_decisions where id=${observed.decision} and claim is ${observed.claim} and used_at is null
+      and (select renewed_at from operations where id=${observed.claim}) is ${observed.renewed}`,
+  });
+  const observed = { decision: answer.decision, claim: row.claim, renewed: row.ownerRenewed };
+  const claimed = yield* takeClaim({ ...observed, answerHash: responseHash, approving });
   if (Array.isReadonlyArrayEmpty(claimed)) {
-    const eligible =
-      yield* sql`select 1 from plan_decisions where id=${answer.decision} and claim is ${row.claim} and used_at is null`;
-    return yield* Array.isReadonlyArrayNonEmpty(eligible)
-      ? fail(
-          "decision-busy",
-          "Another task review is being applied.",
-          "Wait for the other review, then continue this decision again.",
-        )
-      : used();
+    const unchanged = yield* stillObserved(observed);
+    if (Array.isReadonlyArrayNonEmpty(unchanged))
+      return yield* fail(
+        "decision-busy",
+        "Another task review is being applied.",
+        "Wait for the other review, then continue this decision again.",
+      );
+    return yield* new ClaimChanged();
   }
   const { current, changed, edited } = yield* changesSince(
     answer.decision,
@@ -457,7 +501,11 @@ export const planOperation = {
 };
 export const planContinueOperation = {
   ...operations["plan-continue"],
-  run: (input: ContinueInput) => decide(input).pipe(Effect.mapError(asFailure)),
+  run: (input: ContinueInput) =>
+    decide(input).pipe(
+      Effect.retry({ while: (error) => Predicate.isTagged(error, "ClaimChanged") }),
+      Effect.mapError(asFailure),
+    ),
 };
 export const planAcceptOperation = {
   ...operations["plan-accept"],

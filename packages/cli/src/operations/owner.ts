@@ -58,31 +58,39 @@ export const leaseRenewal = Duration.seconds(10);
 /** How long a lease outlives its last renewal. An owner whose lease is fresh is alive, whatever its PID says. */
 export const leaseLapse = Duration.seconds(30);
 
-/** Whether a lease last renewed at `renewed`, in epoch milliseconds, has lapsed; one never renewed has. */
-const lapsed = (renewed: number | null) =>
+/**
+ * Whether a lease last renewed at `renewed` has lapsed at `now`, both in epoch milliseconds. A lease
+ * is fresh only while its renewal is at most `leaseLapse` old and at most `leaseLapse` ahead of
+ * `now`: a renewal further ahead was stamped before the clock was set back, and counting it fresh
+ * would keep a dead owner's operation until the clock caught up. One never renewed has lapsed.
+ */
+const lapsed = (renewed: number | null, now: number) =>
   Option.match(Option.fromNullOr(renewed), {
-    onNone: () => Effect.succeed(true),
-    onSome: (at) =>
-      Effect.map(Clock.currentTimeMillis, (now) =>
-        Duration.isGreaterThan(Duration.millis(now - at), leaseLapse),
-      ),
+    onNone: () => true,
+    onSome: (at) => Duration.isGreaterThan(Duration.millis(Math.abs(now - at)), leaseLapse),
   });
 
 /**
  * Whether the owner of an operation is gone. An owner whose lease, last renewed at `renewed`, is
- * fresh is alive: PIDs collide across PID namespaces, such as a container and its host sharing the
- * checkout, so no PID, start time or origin overrules the lease. Once the lease has lapsed, or for a
- * row that has none, the owner is gone when it has this process's PID and another runtime origin,
- * when its PID is not visible, or when its PID is visible with another start time.
+ * fresh at `at` (the current time when none is given) is alive: PIDs collide across PID namespaces,
+ * such as a container and its host sharing the checkout, so no PID, start time or origin overrules
+ * the lease. Once the lease has lapsed, or for a row that has none, the owner is gone when it has
+ * this process's PID and another runtime origin, when its PID is not visible, or when its PID is
+ * visible with another start time.
  */
 export const isAbandoned = Effect.fnUntraced(function* (
   pid: number,
   birth: string | null,
   origin: string | null,
   renewed: number | null = null,
+  at: Option.Option<number> = Option.none(),
 ) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-  if (!(yield* lapsed(renewed))) return false;
+  const now = yield* Option.match(at, {
+    onNone: () => Clock.currentTimeMillis,
+    onSome: Effect.succeed,
+  });
+  if (!lapsed(renewed, now)) return false;
   if (pid === process.pid && origin !== null) return origin !== runtimeOrigin;
   const missing = yield* Effect.try({
     try: () => process.kill(pid, 0),

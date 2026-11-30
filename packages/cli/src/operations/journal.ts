@@ -129,12 +129,19 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
      * Renews this operation's lease every `leaseRenewal` until interrupted, so a process that cannot
      * see this PID leaves the operation alone. A renewal that fails is logged and tried again at the next.
      */
-    heartbeat: Clock.currentTimeMillis.pipe(
-      Effect.flatMap((now) => sql`UPDATE operations SET renewed_at=${now} WHERE id=${id}`),
-      Effect.ignore({ log: "Warn", message: "Could not renew the operation's lease." }),
-      Effect.schedule(Schedule.spaced(leaseRenewal)),
-      Effect.asVoid,
-    ),
+    heartbeat: sql
+      .withTransaction(
+        // The transaction begins IMMEDIATE, so the clock is read once this renewal holds the write
+        // lock: one that waited behind a long transaction is stamped when it is written.
+        Clock.currentTimeMillis.pipe(
+          Effect.flatMap((now) => sql`UPDATE operations SET renewed_at=${now} WHERE id=${id}`),
+        ),
+      )
+      .pipe(
+        Effect.ignore({ log: "Warn", message: "Could not renew the operation's lease." }),
+        Effect.schedule(Schedule.spaced(leaseRenewal)),
+        Effect.asVoid,
+      ),
     reserve: (file: string, stageId: string) =>
       sql`INSERT INTO operation_stages(operation_id,path,stage_id)
         VALUES (${id},${file},${stageId})`.pipe(Effect.asVoid, Effect.orDie),
@@ -194,6 +201,10 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
     warnings: sql
       .withTransaction(
         Effect.gen(function* () {
+          // Every lease is judged at the instant this transaction took the write lock: the scan
+          // holds it while it probes PIDs and cleans drafts, and so blocks the very renewals that
+          // would keep a later row's lease fresh.
+          const now = yield* Clock.currentTimeMillis.pipe(Effect.map(Option.some));
           const rows = yield* unreported(undefined);
           const warnings = yield* Effect.forEach(rows, (row) =>
             Effect.gen(function* () {
@@ -204,6 +215,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
                   row.ownerBirth,
                   row.ownerOrigin,
                   row.ownerRenewed,
+                  now,
                 ))
               )
                 return Option.none<string>();
@@ -215,6 +227,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
                   row.reporterBirth,
                   row.reporterOrigin,
                   row.reporterRenewed,
+                  now,
                 ))
               )
                 return Option.none<string>();
