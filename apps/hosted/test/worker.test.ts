@@ -134,6 +134,19 @@ it.effect("only a defect is logged as an error; a refusal the API owes is not", 
 
 const migrate = Effect.promise(() => applyD1Migrations(env.DB, env.MIGRATIONS));
 
+// The migrations main has deployed. A database that applied them refuses a pending migration that
+// sorts below the newest of them, so a new migration takes a number after every one of these.
+const deployed = [
+  "0001_hosted_tables.sql",
+  "0002_better_auth_tables.sql",
+  "0004_document_creations.sql",
+];
+
+it("every migration not yet deployed sorts after the deployed ones", () => {
+  const names = Array.map(env.MIGRATIONS, ({ name }) => name);
+  expect(Array.take(names, Array.length(deployed))).toEqual(deployed);
+});
+
 layer(HostedEnv.layer(env))("the D1 schema", (d1) => {
   d1.effect("the migrations create every table the hosted service adds", () =>
     Effect.gen(function* () {
