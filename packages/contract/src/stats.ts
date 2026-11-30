@@ -21,8 +21,15 @@ const Metrics = Schema.Struct({
 const Routing = Schema.Struct({
   task: Schema.String,
   from: Schema.String,
+  fromReasoning: Schema.String,
   recommended: Schema.String,
+  recommendedReasoning: Schema.String,
+  /** The harness history recommended; `null` when the judgment names none. */
+  recommendedHarness: Schema.NullOr(Schema.String),
   ran: Schema.String,
+  ranReasoning: Schema.String,
+  /** The harness the first attempt ran on; `null` when its events named none. */
+  ranHarness: Schema.NullOr(Schema.String),
   estimated: nullable,
   cost: nullable,
   attempts: count,
