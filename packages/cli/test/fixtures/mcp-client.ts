@@ -3,7 +3,7 @@ import {
   StdioClientTransport,
   getDefaultEnvironment,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { Effect, Path } from "effect";
+import { Array, Effect, Path } from "effect";
 
 export const clientFor = (root: string, env: Record<string, string> = {}) =>
   Effect.acquireRelease(
@@ -16,8 +16,20 @@ export const clientFor = (root: string, env: Record<string, string> = {}) =>
         stderr: "inherit",
         env: { ...getDefaultEnvironment(), ...env },
       });
-      const client = new Client({ name: "prd-test", version: "1" });
+      const errors: Error[] = [];
+      class CheckedClient extends Client {
+        override onerror = (error: Error) => {
+          errors.push(error);
+        };
+      }
+      const client = new CheckedClient({ name: "prd-test", version: "1" });
       yield* Effect.promise(() => client.connect(transport));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (Array.isReadonlyArrayNonEmpty(errors))
+            throw new AggregateError(errors, "Invalid MCP protocol stream");
+        }),
+      );
       return client;
     }),
     (client) => Effect.promise(() => client.close()),
