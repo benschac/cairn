@@ -1,0 +1,52 @@
+import { NodeServices } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
+import { ConfigProvider, Effect, FileSystem, Layer, Path, Record } from "effect";
+import { MainCheckout } from "../src/main-checkout.ts";
+import { Redactor, RedactionSourceError } from "../src/redactor.ts";
+
+const run = (files: Record<string, string>, log: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(root, ".cairn"));
+      yield* Effect.forEach(Record.toEntries(files), ([name, body]) =>
+        fs.writeFileString(path.join(root, name), body),
+      );
+      return yield* Redactor.use((service) => service.redact(log)).pipe(
+        Effect.provide(Redactor.layer.pipe(Layer.provide(MainCheckout.fixed(root)))),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnv({ env: { API_KEY: "currentEnvValue" } }),
+        ),
+      );
+    }),
+  ).pipe(Effect.provide(NodeServices.layer));
+
+it.effect(
+  "redacts every file assignment, its current environment value, and configured deny strings",
+  () =>
+    Effect.gen(function* () {
+      const result = yield* run(
+        {
+          ".env": 'export API_KEY="firstFileValue"\nAPI_KEY=secondFileValue # newer\nPORT=3000\n',
+          ".env.local": "LOCAL='multi\nline value'\n",
+          ".cairn/config.json": '{"redact":{"deny":["denyValue"]}}',
+        },
+        '{"text":"firstFileValue secondFileValue currentEnvValue multi\\nline value denyValue 3000"}',
+      );
+      expect(result.log).toBe(
+        '{"text":"[REDACTED:env] [REDACTED:env] [REDACTED:env] [REDACTED:env] [REDACTED:deny] 3000"}',
+      );
+      expect(result.redactions).toEqual({ env: 4, deny: 1 });
+    }),
+);
+
+it.effect("fails without disclosing malformed source content", () =>
+  Effect.gen(function* () {
+    const failure = yield* Effect.flip(run({ ".env": 'KEY="secret-unclosed\n' }, '{"safe":true}'));
+    expect(failure).toBeInstanceOf(RedactionSourceError);
+    expect(failure.message).not.toContain("secret-unclosed");
+  }),
+);
