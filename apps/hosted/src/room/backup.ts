@@ -83,6 +83,18 @@ export const exportRoom = (db: SqlStorage, document: DocumentId, bucket: R2Bucke
     }),
   ).pipe(Stream.provide(Blobs.layer(bucket)));
 
+const RowJson = Schema.fromJsonString(Row);
+/** The SHA-256 of every row of the room's backed-up tables, in table and row order. */
+const fingerprint = (sql: SqlStorage, tables: ReadonlyArray<string>) => {
+  const hash = createHash("sha256");
+  Array.forEach(tables, (name) => {
+    // loop: SQLite cursor keeps the hash independent of the room's total size.
+    for (const row of sql.exec(`select * from ${identifier(name)} order by rowid`))
+      hash.update(name + "\t" + Schema.encodeUnknownSync(RowJson)(row) + "\n");
+  });
+  return hash.digest("hex");
+};
+
 /** Restore under a private document ID before D1 makes the document readable. */
 const fail = (message: string) => new InvalidArchive({ message });
 export const importRoom = (
@@ -107,22 +119,27 @@ export const importRoom = (
     );
     if (check === null) return yield* fail("This room is not reserved for restore.");
     sql.exec(
-      "create table if not exists admin_import(digest text primary key,done integer not null)",
+      "create table if not exists admin_import(digest text primary key,fingerprint text not null)",
     );
     const prior = Array.head(
-      sql.exec<{ digest: string; done: number }>("select digest,done from admin_import").toArray(),
+      sql
+        .exec<{ digest: string; fingerprint: string }>(
+          "select digest,fingerprint from admin_import",
+        )
+        .toArray(),
     );
-    if (Option.isSome(prior) && prior.value.digest === digest && prior.value.done === 1)
-      return undefined;
-    if (
-      Option.isNone(prior) &&
-      Array.some(tables, (name) =>
-        Array.isReadonlyArrayNonEmpty(
-          sql.exec(`select 1 from ${identifier(name)} limit 1`).toArray(),
+    if (Option.isSome(prior) && prior.value.digest === digest) return undefined;
+    // An earlier import may be replaced only while the room still holds exactly what it wrote.
+    const occupied = Option.match(prior, {
+      onNone: () =>
+        Array.some(tables, (name) =>
+          Array.isReadonlyArrayNonEmpty(
+            sql.exec(`select 1 from ${identifier(name)} limit 1`).toArray(),
+          ),
         ),
-      )
-    )
-      return yield* fail("The destination room already contains data.");
+      onSome: (earlier) => fingerprint(sql, tables) !== earlier.fingerprint,
+    });
+    if (occupied) return yield* fail("The destination room already contains data.");
     sql.exec(
       "create table if not exists admin_import_rows(run text, seq integer, stmt text, data text, primary key(run,seq))",
     );
@@ -219,7 +236,7 @@ export const importRoom = (
       }
       sql.exec("delete from admin_import_rows");
       sql.exec("delete from admin_import");
-      sql.exec("insert into admin_import values(?,1)", digest);
+      sql.exec("insert into admin_import values(?,?)", digest, fingerprint(sql, tables));
     });
     return undefined;
   });
