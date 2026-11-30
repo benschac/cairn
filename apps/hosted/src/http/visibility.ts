@@ -45,13 +45,12 @@ const update = Effect.fn("changeVisibility")(function* (
   const at = DateTime.formatIso(now);
   const increment = next === "public" ? 1 : -1;
   const edits = [
-    DB.prepare(`update documents set visibility=?,access_epoch=access_epoch+1 where id=? and visibility=? and access_epoch=? and current_prd=?
+    DB.prepare(`update documents set visibility=?,access_epoch=access_epoch+1 where id=? and visibility=? and access_epoch=?
       and (?='private' or ? is null or (select public_prds from usage where workspace_id=documents.workspace_id)<?)`).bind(
       next,
       id,
       document.visibility,
       epoch,
-      document.current.prd,
       next,
       limits.publicPrds,
       limits.publicPrds,
