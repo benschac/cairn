@@ -319,3 +319,24 @@ it.effect("an edit to prd.md while the planner writes the spec makes its decisio
     expect(kept).toContain("Edited while drafting.");
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect("a continuation that cannot mark its decision used leaves no successor behind", () =>
+  Effect.gen(function* () {
+    const { at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const database = sqliteClient(at("cairn.db"));
+    // Marking the decision used fails, as a process killed after the successor's insert would.
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`create trigger refuse_used before update of used_at on plan_decisions begin select raise(abort, 'refused'); end`;
+    }).pipe(Effect.provide(database));
+    yield* Effect.flip(next(statements.decision, null, {}));
+    const live = yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql<{
+        id: string;
+      }>`select id from plan_decisions where used_at is null and id != ${statements.decision}`;
+    }).pipe(Effect.provide(database));
+    expect(live).toEqual([]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
