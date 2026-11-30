@@ -99,9 +99,30 @@ await test("a run that fails is an error with the child's output, not a wait", a
     );
     assert.ok(Schema.is(RunnerFailed)(error));
     assert.equal(error.reason, "run-failed");
-    assert.ok(Array.isReadonlyArrayNonEmpty(error.output));
+    // The cause, which `alchemy dev` prints after the line that says the run failed.
+    assert.match(Array.join(error.output, "\n"), new RegExp(`Could not bind to port ${port}`));
   } finally {
     taken.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+await test("a Worker that is not ready in time is an error", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "prddd-dev-hosted-"));
+  const port = await freePort();
+  try {
+    const error = await Effect.runPromise(
+      localRunner({
+        declaration: FIXTURE,
+        dataDir,
+        ports: { worker: port },
+        env: {},
+        readyWithin: "1 millis",
+      }).pipe(Effect.scoped, Effect.flip, Effect.provide(NodeServices.layer)),
+    );
+    assert.ok(Schema.is(RunnerFailed)(error));
+    assert.equal(error.reason, "timed-out");
+  } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
 });
@@ -109,13 +130,19 @@ await test("a run that fails is an error with the child's output, not a wait", a
 await test("the child's environment holds no Cloudflare variable, from the parent or the settings", () => {
   const env = childEnvOf(
     { PATH: "/bin", HOME: "/home/ada", CLOUDFLARE_API_TOKEN: "parent", EDITOR: "vi" },
-    { env: { A_SETTING: "kept", CF_ACCOUNT_ID: "settings" }, ports: { worker: 4460 } },
+    {
+      dataDir: "/data",
+      env: { A_SETTING: "kept", CF_ACCOUNT_ID: "settings" },
+      ports: { worker: 4460 },
+    },
   );
   assert.deepEqual(env, {
     PATH: "/bin",
     HOME: "/home/ada",
     A_SETTING: "kept",
     [PORT_VARIABLE]: "4460",
+    // An empty home of the runner's own: the machine's Alchemy profile is out of reach.
+    ALCHEMY_HOME: "/data/alchemy-home",
     ALCHEMY_TELEMETRY_DISABLED: "1",
   });
 });
@@ -143,10 +170,13 @@ await test("nothing under scripts/dev-hosted repeats a binding of the hosted dec
   const bindings = pipe(
     readFileSync(join(REPO, HOSTED_DECLARATION), "utf8"),
     String.split("\n"),
-    Array.flatMap((line) => Array.fromNullishOr(/^ {4}([A-Z][A-Z0-9_]*): /.exec(line)?.[1])),
+    // A key of the Worker's `env`, or a binding `WorkerEnv` adds by hand, such as the assets.
+    Array.flatMap((line) =>
+      Array.fromNullishOr(/^ {2,4}(?:readonly )?([A-Z][A-Z0-9_]*): /.exec(line)?.[1]),
+    ),
   );
   // The declaration binds a database, a bucket, the rooms, mail and its settings.
-  assert.ok(bindings.length >= 4, `only ${bindings.length} bindings were read`);
+  assert.ok(bindings.length >= 5, `only ${bindings.length} bindings were read`);
   const repeats = pipe(
     tracked("scripts/dev-hosted"),
     Array.filter((file) => !String.includes("/fixtures/")(file)),

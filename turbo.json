@@ -71,14 +71,7 @@
       "outputs": []
     },
     "//#test:dev-hosted": {
-      "inputs": [
-        "scripts/dev-hosted/**",
-        "apps/hosted/alchemy.run.ts",
-        "apps/hosted/package.json",
-        "package.json",
-        "pnpm-lock.yaml"
-      ],
-      "outputs": []
+      "cache": false
     },
     "//#test:land": {
       "inputs": ["scripts/land/**", "package.json"],
