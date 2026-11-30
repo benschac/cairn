@@ -25,6 +25,7 @@ import {
   Struct,
 } from "effect";
 import { SqlClient } from "effect/sql";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { sqliteClient } from "../src/trace-store.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -631,4 +632,112 @@ it.effect("a claim whose owner this process cannot see is not taken while its le
     const resumed = yield* next(offered.decision, "yes");
     expect(resumed.kind).toBe("done");
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+/**
+ * A spawner whose every probe of an owner's start time first runs `meanwhile`, then answers
+ * `birth`: a seam between a liveness check reading a lease and what is done with its answer.
+ */
+const probing = (birth: string, meanwhile: Effect.Effect<void>) =>
+  Effect.gen(function* () {
+    const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+    return ChildProcessSpawner.make(() =>
+      meanwhile.pipe(
+        Effect.andThen(
+          real.spawn(
+            ChildProcess.make(process.execPath, [
+              "-e",
+              "process.stdout.write(process.argv[1])",
+              birth,
+            ]),
+          ),
+        ),
+      ),
+    );
+  });
+/**
+ * Makes the operation that claimed `decision` look stopped: no outcome, a lease that lapsed and
+ * this process's PID, which now belongs to a process with another start time. Returns the
+ * renewal its owner, still alive, makes while another process decides it is gone.
+ */
+const looksStopped = (database: string, decision: string) =>
+  Effect.gen(function* () {
+    const connection = sqliteClient(database);
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      yield* sql`update operations set outcome=null,ended_at=null,owner_pid=${process.pid},owner_origin=null,owner_birth='Sun Nov 29 08:00:00 2026',renewed_at=${now}
+        where id=(select claim from plan_decisions where id=${decision})`;
+    }).pipe(Effect.provide(connection));
+    yield* TestClock.adjust(Duration.seconds(31));
+    const renew = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      yield* sql`update operations set renewed_at=${now} where id=(select claim from plan_decisions where id=${decision})`;
+    }).pipe(Effect.provide(connection), Effect.orDie);
+    return yield* probing("Mon Nov 30 12:00:00 2026", renew);
+  });
+
+it.effect("a claim whose owner renews its lease while its takeover is decided is not taken", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null), requireDecision);
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* Effect.flip(
+      next(offered.decision, "yes").pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            to === at("spec.md") ? Effect.die("simulated stop") : fs.rename(from, to),
+        }),
+      ),
+    );
+    const spawner = yield* looksStopped(at("cairn.db"), offered.decision);
+    const held = yield* Effect.flip(
+      next(offered.decision, "yes").pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      ),
+    );
+    expect(held.code).toBe("decision-used");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "another task review whose owner renews its lease while it is judged is not interrupted",
+  () =>
+    Effect.gen(function* () {
+      const { fs, at, start, next } = yield* fixture;
+      const statements = yield* Effect.map(start, requireDecision);
+      const specReview = yield* Effect.map(next(statements.decision, null), requireDecision);
+      const first = yield* Effect.map(next(specReview.decision, "yes"), requireDecision);
+      const second = "d_renewedreview";
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) select ${second},checkpoint,revision,payload,created_at from plan_decisions where id=${first.decision}`;
+      }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+      // The first review is claimed and stops before it publishes anything.
+      yield* Effect.flip(
+        next(first.decision, "yes").pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            rename: () => Effect.die("simulated stop"),
+          }),
+        ),
+      );
+      const spawner = yield* looksStopped(at("cairn.db"), first.decision);
+      const busy = yield* Effect.flip(
+        next(second, "yes").pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        ),
+      );
+      const outcome = yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        return yield* sql`select o.outcome from operations o join plan_decisions d on d.claim=o.id where d.id=${first.decision}`;
+      }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+      expect({ code: busy.code, outcome }).toEqual({
+        code: "decision-busy",
+        outcome: [{ outcome: null }],
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
 );

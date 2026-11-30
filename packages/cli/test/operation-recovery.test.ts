@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Duration, Effect, FileSystem, Layer, Path } from "effect";
-import { SqlClient } from "effect/sql";
+import { Deferred, Duration, Effect, Fiber, FileSystem, Layer, Path, Schema, Struct } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { makeJournal } from "../src/operations/journal.ts";
 import { migrations, sqliteClient } from "../src/trace-store.ts";
@@ -113,4 +113,101 @@ it.effect("recovers an owner it cannot see once its lease has gone 31 seconds un
       draftKept: false,
     });
   }),
+);
+
+it.effect(
+  "judges every lease at the instant status took the write lock, however long its scan runs",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const directory = path.join(root, ".cairn");
+      yield* fs.makeDirectory(directory);
+      const seen = yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const dead = yield* makeJournal("dead", "ids", "1", root);
+        const host = yield* makeJournal("host", "ids", "2", root);
+        const stage = (log: typeof dead) =>
+          Effect.gen(function* () {
+            const stageId = randomUUID();
+            yield* log.reserve(".cairn/spec.md", stageId);
+            const draft = path.join(directory, `.write-${stageId}`, "spec.md");
+            yield* fs.makeDirectory(path.dirname(draft));
+            yield* fs.writeFileString(draft, "draft");
+            return draft;
+          });
+        yield* stage(dead);
+        const hostDraft = yield* stage(host);
+        // Neither owner's PID is visible here. The dead one never renewed its lease; the host
+        // renewed its own at 0, which is 15 seconds old when status starts.
+        yield* sql`UPDATE operations SET owner_pid=2147483647 WHERE id IN ('dead','host')`;
+        yield* sql`UPDATE operations SET renewed_at=NULL WHERE id='dead'`;
+        yield* TestClock.adjust(Duration.seconds(15));
+        // Cleaning the dead owner's draft takes 20 seconds, while status holds the write lock that
+        // the host's renewal waits for.
+        const slow = Struct.assign(fs, {
+          remove: (...args: Parameters<typeof fs.remove>) =>
+            TestClock.adjust(Duration.seconds(20)).pipe(Effect.andThen(fs.remove(...args))),
+        });
+        const status = yield* makeJournal("status", "status", "3", root).pipe(
+          Effect.provideService(FileSystem.FileSystem, slow),
+        );
+        const warnings = yield* status.warnings;
+        const hostDraftKept = yield* fs.exists(hostDraft);
+        return { warnings, hostDraftKept };
+      }).pipe(
+        Effect.provide(
+          migrations.pipe(Layer.provideMerge(sqliteClient(path.join(directory, "cairn.db")))),
+        ),
+      );
+      expect(seen).toEqual({
+        warnings: ["ids was interrupted. Changed files: none."],
+        hostDraftKept: true,
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a renewal that waited for the write lock is stamped when it is written", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(root, ".cairn");
+    yield* fs.makeDirectory(directory);
+    const renewed = yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const operation = yield* makeJournal("op", "ids", "1", root);
+      // Another transaction holds the write lock when the first renewal is due, 10 seconds in, and
+      // for 30 seconds after.
+      const holding = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const holder = yield* sql
+        .withTransaction(
+          Deferred.succeed(holding, undefined).pipe(Effect.andThen(Deferred.await(release))),
+        )
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(holding);
+      const heartbeat = yield* Effect.forkChild(operation.heartbeat);
+      // The renewal falls due and waits for the lock, which is released 30 seconds later.
+      yield* TestClock.adjust(Duration.seconds(10));
+      yield* TestClock.adjust(Duration.seconds(30));
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(holder);
+      // The release handed the lock to the waiting renewal, so it writes before this read.
+      const renewedAt = SqlSchema.findOne({
+        Request: Schema.Void,
+        Result: Schema.Struct({ renewedAt: Schema.Int }),
+        execute: () => sql`SELECT renewed_at FROM operations WHERE id='op'`,
+      })(undefined);
+      const stamped = yield* renewedAt;
+      yield* Fiber.interrupt(heartbeat);
+      return stamped;
+    }).pipe(
+      Effect.provide(
+        migrations.pipe(Layer.provideMerge(sqliteClient(path.join(directory, "cairn.db")))),
+      ),
+    );
+    expect(renewed).toEqual({ renewedAt: 40_000 });
+  }).pipe(Effect.provide(NodeServices.layer)),
 );

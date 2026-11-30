@@ -106,3 +106,17 @@ it.effect("this process's own PID with another origin is alive while its lease i
     expect(lapsed).toBe(true);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect("a renewal stamped more than the lapse window ahead of the clock counts as lapsed", () =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust(Duration.hours(2));
+    const renewed = yield* Clock.currentTimeMillis;
+    // The clock is set back after the owner's last renewal, and then the owner dies.
+    yield* TestClock.setTime(renewed - 30_000);
+    const withinWindow = yield* isAbandoned(unseen, null, null, renewed);
+    expect(withinWindow).toBe(false);
+    yield* TestClock.setTime(renewed - Duration.toMillis(Duration.hours(1)));
+    const anHourAhead = yield* isAbandoned(unseen, null, null, renewed);
+    expect(anHourAhead).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);

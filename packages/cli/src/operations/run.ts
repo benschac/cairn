@@ -5,6 +5,7 @@ import {
   Cause,
   Context,
   DateTime,
+  Deferred,
   Effect,
   Exit,
   Fiber,
@@ -154,6 +155,9 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
           );
         }).pipe(Effect.orDie),
       );
+      // Set once the journal is in place: at once in a checkout that has `.cairn/`, and for init
+      // once its bootstrap renames the new `.cairn/` into place.
+      const visible = yield* Deferred.make<void>();
       const bootstrap: (typeof WriteLog)["Service"]["bootstrap"] = (draft, files, rename) =>
         Effect.gen(function* () {
           // Put the open operation record in the prepared directory before publishing it. A process
@@ -167,6 +171,8 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
             Effect.orDie,
           );
           yield* Effect.uninterruptible(rename.pipe(Effect.andThen(Ref.set(changed, files))));
+          yield* open;
+          yield* Deferred.succeed(visible, undefined);
         });
       const reserve = (file: string, stageId: string) =>
         Effect.flatMap(open, (journal) => journal.reserve(file, stageId));
@@ -186,11 +192,18 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
         });
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          if (initialized) yield* open;
+          if (initialized) {
+            yield* open;
+            yield* Deferred.succeed(visible, undefined);
+          }
           // The owner renews the operation's lease while it runs, so another PID namespace sharing
-          // the checkout does not take it for abandoned. Init has no journal until it creates one.
+          // the checkout does not take it for abandoned. It starts once the journal is visible,
+          // which for init is after its bootstrap, and stops before the journal records the end.
           const heartbeat = yield* Effect.forkChild(
-            initialized ? Effect.flatMap(open, (journal) => journal.heartbeat) : Effect.void,
+            Deferred.await(visible).pipe(
+              Effect.andThen(open),
+              Effect.flatMap((journal) => journal.heartbeat),
+            ),
           );
           const result = yield* Effect.exit(
             restore(
