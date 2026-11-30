@@ -262,6 +262,13 @@ const handlers = RoomRpcs.toLayer(
       listRevisions: ({ kind }) => revisions.list(kind),
       revoked: ({ document, epoch, target }) =>
         Effect.gen(function* () {
+          // A notice can arrive late or out of order, so the document as it is now decides how its
+          // readers are told: a socket a visibility notice closes on a private PRD gets 4410.
+          const anonymous = loadFacts(
+            { kind: "anonymous" },
+            { document, thread: null, workspace: null },
+          ).pipe(Effect.provideService(D1Client.D1Client, d1));
+          const before = target.kind === "visibility" ? yield* anonymous : undefined;
           yield* writes
             .advanceFloor(
               epoch,
@@ -278,26 +285,25 @@ const handlers = RoomRpcs.toLayer(
                     }),
                     Effect.provideService(D1Client.D1Client, d1),
                   ),
-                target.kind === "visibility" && target.visibility === "private" ? 4410 : 4403,
+                before !== undefined && before.facts.document?.visibility !== "public"
+                  ? 4410
+                  : 4403,
               ),
             )
             .pipe(Effect.orDie);
           if (target.kind === "visibility") {
-            const { facts, accessEpoch } = yield* loadFacts(
-              { kind: "anonymous" },
-              { document, thread: null, workspace: null },
-            ).pipe(Effect.provideService(D1Client.D1Client, d1));
-            if (
-              facts.document?.visibility !== target.visibility ||
-              !Option.contains(accessEpoch, epoch)
-            )
-              return;
+            // Readers hear the visibility the document has now, once for each access epoch, even
+            // when a later change moved the epoch past the one this notice carries.
+            const { facts, accessEpoch } = yield* anonymous;
+            const visibility = facts.document?.visibility;
+            if (visibility === undefined || Option.isNone(accessEpoch)) return;
+            const current = accessEpoch.value;
             yield* writes
               .acceptOnce(
-                { clientId: `visibility:${epoch}`, epoch, result: Schema.Boolean },
+                { clientId: `visibility:${current}`, epoch: current, result: Schema.Boolean },
                 (next) =>
                   Effect.map(next, (seq) => ({
-                    messages: [{ type: "visibility", visibility: target.visibility, seq }],
+                    messages: [{ type: "visibility", visibility, seq }],
                     result: true,
                   })),
               )
