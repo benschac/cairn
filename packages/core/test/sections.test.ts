@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Schema, String, pipe } from "effect";
 
 import { assignSectionIds, sectionIdsOf } from "../src/section-ids.ts";
-import { sectionsOf } from "../src/sections.ts";
+import { markerLinesOf, sectionsOf } from "../src/sections.ts";
 
 const Prd = Schema.Literals(["prd.goal", "prd.section-ids", "prd.viewer"]);
 const Spec = Schema.Literals(["spec.format", "spec.sections.parsing"]);
@@ -344,4 +344,22 @@ it("a marker inside an HTML block belongs to the section its own line is in", ()
     "## One {#spec.one}\n\n<div>\n## Two {#spec.two}\n<!-- human -->\n</div>\n",
   );
   expect(Array.map(sections, ({ human }) => human)).toEqual([false, true]);
+});
+
+it("reuses immutable marker lines for two documents and reparses edited or evicted content", () => {
+  const prd = "# Goal {#prd.goal}\n<!-- human -->";
+  const specMarkdown = "# Format {#spec.format}\n\n<!-- human -->";
+  const original = markerLinesOf(prd);
+  const other = markerLinesOf(specMarkdown);
+  expect(original).toEqual([2]);
+  expect(other).toEqual([3]);
+  expect(Object.isFrozen(original)).toBe(true);
+  expect(markerLinesOf(prd)).toBe(original);
+  expect(markerLinesOf(specMarkdown)).toBe(other);
+
+  const edited = "\n" + prd;
+  expect(markerLinesOf(edited)).toEqual([3]);
+  expect(markerLinesOf(prd)).not.toBe(original);
+  expect(markerLinesOf(prd)).toEqual([2]);
+  expect(markerLinesOf("`<!-- human -->`")).toEqual([]);
 });
