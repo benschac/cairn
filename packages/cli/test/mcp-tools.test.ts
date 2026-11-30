@@ -19,6 +19,7 @@ import {
   Struct,
 } from "effect";
 import { TestConsole } from "effect/testing";
+import { LocalViewer } from "../src/operations/serve.ts";
 import { tools } from "../src/mcp/tools.ts";
 import { TraceStore } from "../src/trace-store.ts";
 import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
@@ -56,7 +57,13 @@ it.effect(
               messages.push(msg);
             }),
         );
-        return request.pipe(Effect.provide(Layer.merge(repo.checkout, gitLayer(repo.root))));
+        return request.pipe(
+          Effect.provide(
+            LocalViewer.layer.pipe(
+              Layer.provideMerge(Layer.merge(repo.checkout, gitLayer(repo.root))),
+            ),
+          ),
+        );
       };
       const last = TestConsole.logLines.pipe(
         Effect.map((lines) => Option.getOrThrow(Array.last(lines))),
