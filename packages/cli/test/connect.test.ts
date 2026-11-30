@@ -84,7 +84,11 @@ it.live(
       }).pipe(
         Effect.provide(
           ConfigProvider.layer(
-            ConfigProvider.fromEnvRecord({ HOME: home, CAIRN_AGENT_TOKEN: "override" }),
+            ConfigProvider.fromEnvRecord({
+              HOME: home,
+              CAIRN_AGENT_TOKEN: "override",
+              CAIRN_AGENT_ORIGIN: "https://example.com",
+            }),
           ),
         ),
       );
@@ -251,5 +255,28 @@ it.effect("agents of the same name for two PRDs on one origin keep their own tok
       ["agent", "token-a"],
       ["agent", "token-b"],
     ]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const env = (record: Record<string, string>) =>
+  Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(record)));
+it.effect("CAIRN_AGENT_TOKEN is refused without CAIRN_AGENT_ORIGIN naming the origin", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    yield* saveCredential(origin, Redacted.make("stored"), {
+      name: "agent",
+      document: documentId,
+    }).pipe(env({ HOME: home }));
+    const unbound = yield* Effect.result(
+      agentCredential(origin, documentId, "agent").pipe(
+        env({ HOME: home, CAIRN_AGENT_TOKEN: "from-b" }),
+      ),
+    );
+    expect(Result.isFailure(unbound)).toBe(true);
+    const bound = yield* agentCredential(origin, documentId, "agent").pipe(
+      env({ HOME: home, CAIRN_AGENT_TOKEN: "from-a", CAIRN_AGENT_ORIGIN: origin }),
+    );
+    expect(Option.map(bound, Redacted.value)).toEqual(Option.some("from-a"));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
