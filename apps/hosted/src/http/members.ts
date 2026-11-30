@@ -3,6 +3,7 @@ import {
   Access,
   AccessPerson,
   Forbidden,
+  StaleAuthorization,
   HostedApi,
   Invitation,
   Member,
@@ -13,7 +14,7 @@ import {
   type WorkspaceId,
   type MemberAccess,
 } from "@prddd/contract/hosted";
-import { Array, Context, DateTime, Effect, Schema } from "effect";
+import { Array, Context, DateTime, Effect, Option, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AccountSettings } from "../auth.ts";
 import { HostedEnv } from "../env.ts";
@@ -31,7 +32,7 @@ import {
 import { Mailer } from "../mailer.ts";
 import { PlanSettings } from "../plans.ts";
 import { Principals } from "../principal.ts";
-import { revoke, retryRevocations } from "../revocation.ts";
+import { revoke, deliverRevocations } from "../revocation.ts";
 
 const memberProjection = `select u.email,u.name,m.role,u.id as userId,w.id as workspaceId,
   case when typeof(m.createdAt)='integer' then strftime('%Y-%m-%dT%H:%M:%fZ',m.createdAt/1000,'unixepoch') else m.createdAt end as joinedAt
@@ -73,6 +74,7 @@ const change = Effect.fn("changeWorkspaceMember")(function* (
 ) {
   const { DB } = yield* HostedEnv;
   const { facts, principal } = yield* membership(workspace);
+  yield* authorizeRead(facts, { _tag: "workspace.read" });
   const before = yield* Effect.promise(() =>
     DB.prepare(memberProjection + " and u.id=?")
       .bind(workspace, user)
@@ -90,15 +92,15 @@ const change = Effect.fn("changeWorkspaceMember")(function* (
   const result = yield* Effect.promise(() =>
     DB.prepare(`update member set role=? where organizationId=(select organization_id from workspaces where id=?) and userId=? and role=? and ${managerExists}
  and ((role!='owner' and ?!='owner') or exists(select 1 from member actor where actor.organizationId=member.organizationId and actor.userId=? and actor.role='owner'))
- and (role!='owner' or ?='owner' or exists(select 1 from member other where other.organizationId=member.organizationId and other.userId!=member.userId and other.role='owner'))`)
+ and (role!='owner' or ?='owner' or exists(select 1 from member other where other.organizationId=member.organizationId and other.userId!=member.userId and other.role='owner')) returning userId`)
       .bind(to, workspace, user, member.role, workspace, principal.userId, to, principal.userId, to)
-      .run(),
+      .first(),
   );
-  if (result.meta.changes !== 1)
+  if (result === null)
     return yield* new Forbidden({
       message: "The last owner cannot be demoted and only an owner may change an owner.",
     });
-  yield* retryRevocations.pipe(Effect.orDie);
+  yield* deliverRevocations(Option.none(), { workspace }).pipe(Effect.orDie);
   return { ...member, role: to };
 });
 const cancel = Effect.fn("cancelWorkspaceInvitation")(function* (
@@ -119,14 +121,14 @@ const cancel = Effect.fn("cancelWorkspaceInvitation")(function* (
   return yield* result.meta.changes === 0 ? Effect.fail(missing()) : Effect.void;
 });
 const getAccess = Effect.fn("documentRoster")(function* (id: DocumentId) {
-  const { document, epoch } = yield* documentManager(id);
+  const { document, epoch } = yield* documentManager(id, true);
   const { DB } = yield* HostedEnv;
   const now = yield* Effect.map(DateTime.now, DateTime.formatIso);
   const rows = yield* Effect.promise(() =>
     DB.prepare(
-      `select u.name,u.email,u.id as userId,m.role,g.access as extra from user u left join workspaces w on w.id=? left join member m on m.userId=u.id and m.organizationId=w.organization_id left join document_grants g on g.user_id=u.id and g.document_id=? where m.role is not null or g.access is not null order by lower(u.name),u.id`,
+      `select u.name,u.email,u.id as userId,m.role,g.access as extra from (select m.userId as id from member m join workspaces w on w.organization_id=m.organizationId where w.id=? union select user_id from document_grants where document_id=?) scoped join user u on u.id=scoped.id left join workspaces w on w.id=? left join member m on m.userId=u.id and m.organizationId=w.organization_id left join document_grants g on g.user_id=u.id and g.document_id=? order by lower(u.name),u.id`,
     )
-      .bind(document.workspaceId, id)
+      .bind(document.workspaceId, id, document.workspaceId, id)
       .all<{
         name: string;
         email: string;
@@ -169,7 +171,7 @@ const getAccess = Effect.fn("documentRoster")(function* (id: DocumentId) {
   const invitations = yield* Schema.decodeUnknownEffect(Schema.Array(Invitation))(
     pending.results,
   ).pipe(Effect.orDie);
-  const checked = yield* documentManager(id);
+  const checked = yield* documentManager(id, true);
   if (checked.epoch !== epoch) return yield* missing();
   return {
     people,
@@ -186,7 +188,11 @@ const set = Effect.fn("setDocumentGrant")(function* (
   const { document, epoch, principal } = yield* documentManager(id);
   if (level === null)
     return yield* revoke({ kind: "grant", document: id, user }, principal.userId, epoch).pipe(
-      Effect.catch((e) => (Schema.is(Forbidden)(e) ? Effect.fail(e) : Effect.die(e))),
+      Effect.catch((e) =>
+        Schema.is(Schema.Union([Forbidden, StaleAuthorization]))(e)
+          ? Effect.fail(e)
+          : Effect.die(e),
+      ),
     );
   const { DB } = yield* HostedEnv;
   const at = yield* Effect.map(DateTime.now, DateTime.formatIso);
@@ -216,7 +222,7 @@ const set = Effect.fn("setDocumentGrant")(function* (
       "access",
       "Invite a guest before changing their grant. Guests may read or comment.",
     );
-  return yield* retryRevocations.pipe(Effect.orDie);
+  return yield* deliverRevocations(Option.none(), { document: id }).pipe(Effect.orDie);
 });
 const setMember = Effect.fn("setMemberAccess")(function* (id: DocumentId, access: MemberAccess) {
   const { epoch } = yield* documentManager(id);
@@ -227,7 +233,7 @@ const setMember = Effect.fn("setMemberAccess")(function* (id: DocumentId, access
       .run(),
   );
   if (result.meta.changes === 0) return yield* missing();
-  return yield* retryRevocations.pipe(Effect.orDie);
+  return yield* deliverRevocations(Option.none(), { document: id }).pipe(Effect.orDie);
 });
 export const MembersLive = HttpApiBuilder.group(HostedApi, "members", (handlers) =>
   Effect.gen(function* () {
