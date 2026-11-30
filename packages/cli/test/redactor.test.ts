@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Path, Record } from "effect";
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Record } from "effect";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Redactor, RedactionSourceError } from "../src/redactor.ts";
 
@@ -100,5 +100,44 @@ it.effect("redacts a short configured credential that a short .env value would n
       { CUSTOM_GATEWAY: "tok3n6" },
     );
     expect(result.log).toBe('{"text":"[REDACTED:env] 3000"}');
+  }),
+);
+
+it.effect("skips only direnv's own directives in .envrc and refuses any other shell line", () =>
+  Effect.gen(function* () {
+    const directives = [
+      "# direnv",
+      "",
+      "use flake",
+      "layout node",
+      "dotenv",
+      "dotenv_if_exists .env.local",
+      "source_env ..",
+      "source_env_if_exists .envrc.private",
+      "source_up",
+      "PATH_add bin",
+      "path_add PYTHONPATH lib",
+      "watch_file flake.nix",
+      "watch_dir nix",
+      "strict_env",
+      "unstrict_env",
+      "direnv_version 2.32.0",
+      "export DIRENV_KEY=longsecretvalue",
+    ];
+    const result = yield* run(
+      { ".envrc": Array.join(directives, "\n") + "\n" },
+      '{"text":"longsecretvalue"}',
+      {},
+    );
+    expect(result.log).toBe('{"text":"[REDACTED:env]"}');
+    // A secret set from a literal by a line that is no directive leaves the file unreadable.
+    const failure = yield* Effect.flip(
+      run(
+        { ".envrc": "use flake\nread -r SERVICE_TOKEN <<< 'private-value'\n" },
+        '{"text":"private-value"}',
+        {},
+      ),
+    );
+    expect(failure).toBeInstanceOf(RedactionSourceError);
   }),
 );
