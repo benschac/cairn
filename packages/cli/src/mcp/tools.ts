@@ -32,6 +32,7 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
   operation: Operation<I, O> & {
     readonly run: (input: I["Type"]) => Effect.Effect<O["Type"], Operational, R>;
   },
+  summary?: (result: O["Type"]) => string,
 ) => {
   const { name, command, effects, description, input, output } = operation;
   const descriptor = new McpSchema.Tool({
@@ -56,26 +57,34 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
     },
     _meta: { "cairn/effects": effects, "cairn/command": command },
   });
-  const call = (payload: unknown, progress: NonNullable<Parameters<typeof runOperation>[2]>) =>
-    runOperation(operation, payload, progress).pipe(
-      Effect.flatMap((value) => Schema.encodeEffect(output)(value).pipe(Effect.orDie)),
-      Effect.match({
-        onSuccess: (structuredContent) =>
-          new McpSchema.CallToolResult({
-            structuredContent,
-            content: [
-              McpSchema.TextContent.make({
-                text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(structuredContent),
-              }),
-            ],
-          }),
-        onFailure: (error) =>
+  const call = (
+    payload: unknown,
+    progress: NonNullable<Parameters<typeof runOperation>[2]>,
+    legacy = false,
+  ) =>
+    Effect.gen(function* () {
+      const value = yield* runOperation(operation, payload, progress);
+      const structuredContent = yield* Schema.encodeEffect(output)(value).pipe(Effect.orDie);
+      const text =
+        !legacy && summary !== undefined
+          ? summary(value)
+          : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+              structuredContent,
+            ).pipe(Effect.orDie);
+      return new McpSchema.CallToolResult({
+        structuredContent,
+        content: [McpSchema.TextContent.make({ text })],
+      });
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed(
           new McpSchema.CallToolResult({
             isError: true,
             structuredContent: error,
             content: [McpSchema.TextContent.make({ text: `${error.message}\n${error.hint}` })],
           }),
-      }),
+        ),
+      ),
     );
   return { descriptor, call, effects, command };
 };
@@ -83,9 +92,26 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
 export const tools = [
   tool(initOperation),
   tool(idsOperation),
-  tool(lintOperation),
+  tool(
+    lintOperation,
+    ({ errors, warnings }) => `Lint found ${errors} errors and ${warnings} warnings.`,
+  ),
   tool(livePlanOperation),
   tool(livePlanContinueOperation),
   tool(livePlanAcceptOperation),
-  tool(statusOperation),
+  tool(statusOperation, ({ trace, needsHuman }) =>
+    Array.join(
+      Array.appendAll(
+        Array.prepend(
+          Array.map(needsHuman, (gate) => gate.action),
+          `Tasks: ${Array.length(trace.tasks)}, pending human gates: ${Array.length(needsHuman)}.`,
+        ),
+        Array.map(
+          Array.filter(trace.warnings, (warning) => warning.kind === "interrupted-operation"),
+          (warning) => warning.message,
+        ),
+      ),
+      "\n",
+    ),
+  ),
 ];

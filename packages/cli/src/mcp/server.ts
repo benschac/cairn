@@ -38,6 +38,7 @@ const registrations = Layer.effectDiscard(
               const operation: Effect.Effect<McpSchema.CallToolResult, never, Services> = call(
                 payload,
                 progress,
+                request.protocolVersion === "2025-03-26",
               );
               const invocation = Effect.scoped(operation).pipe(Effect.provideContext(services));
               if (Array.contains(effects, "local-write")) {
