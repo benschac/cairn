@@ -1,6 +1,7 @@
 import { formatStatements } from "@prddd/contract/js";
 import { TaskId, Trace } from "@prddd/contract";
-import type { Manifest, TraceTask } from "@prddd/contract";
+import { Manifest } from "@prddd/contract";
+import type { TraceTask } from "@prddd/contract";
 import { statusTreeOf } from "@prddd/core/status-tree";
 import { traceOf } from "@prddd/core/trace";
 import {
@@ -15,6 +16,7 @@ import {
   Path,
   Predicate,
   Record,
+  Ref,
   Schema,
   String,
   Struct,
@@ -43,6 +45,7 @@ const Properties = Schema.Record(Schema.String, Schema.Unknown);
 const decodeDocument = Schema.decodeUnknownSync(Schema.fromJsonString(Properties));
 const isProperties = Schema.is(Properties);
 const isTasks = Schema.is(Schema.Array(Properties));
+const ManifestJson = Schema.fromJsonString(Manifest);
 
 const indentOf = (depth: number) => String.repeat(2 * depth)(" ");
 
@@ -132,7 +135,9 @@ export const snapshotText = (raw: string, tasks: ReadonlyArray<TraceTask>): stri
 
 /**
  * Writes the derived status and commits into `manifest.json` in the main checkout when they differ
- * from its snapshot, and says so. A manifest that already matches is not touched.
+ * from its snapshot, and says so. A manifest that already matches is not touched. `manifest` is
+ * the one `tasks` were derived from: a file that no longer holds it, because another refresh or a
+ * plan wrote it since, is left alone, and so is one that changes again before the rename.
  */
 export const refreshSnapshot = Effect.fn("status.refreshSnapshot")(function* (
   manifest: Manifest,
@@ -149,8 +154,21 @@ export const refreshSnapshot = Effect.fn("status.refreshSnapshot")(function* (
   const root = yield* (yield* MainCheckout).root;
   const file = path.join(root, CAIRN_DIRECTORY, MANIFEST_FILE);
   const raw = yield* fs.readFileString(file);
-  yield* replaceFile(file, snapshotText(raw, tasks));
-  return true;
+  const current = yield* Schema.decodeEffect(ManifestJson)(raw).pipe(Effect.option);
+  if (!Option.exists(current, (read) => Equal.equals(read, manifest))) {
+    return false;
+  }
+  const renamed = yield* Ref.make(false);
+  yield* replaceFile(file, snapshotText(raw, tasks), (_staged, rename) =>
+    fs
+      .readFileString(file)
+      .pipe(
+        Effect.flatMap((now) =>
+          now === raw ? rename.pipe(Effect.andThen(Ref.set(renamed, true))) : Effect.void,
+        ),
+      ),
+  );
+  return yield* Ref.get(renamed);
 });
 
 /**
@@ -291,7 +309,10 @@ export const statusCommand = Command.make(
         reportOperationError,
       );
       yield* printStatus(trace, { json, task: Option.getOrUndefined(task) });
-      const manifest = yield* loadManifest;
-      return yield* Effect.asVoid(refreshSnapshot(manifest, trace.tasks));
+      // The manifest read before the operation: one written since is not overwritten.
+      return yield* Option.match(planned, {
+        onNone: () => Effect.void,
+        onSome: (manifest) => Effect.asVoid(refreshSnapshot(manifest, trace.tasks)),
+      });
     }),
 ).pipe(Command.withDescription("Print each stack with its tasks' status, then the warnings"));
