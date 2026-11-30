@@ -1,4 +1,12 @@
-import { Config as CairnConfig, PrdSectionId, SpecSectionId, TaskDraft } from "@prddd/contract";
+import {
+  Attempt,
+  Sha256Hex,
+  TaskId,
+  Config as CairnConfig,
+  PrdSectionId,
+  SpecSectionId,
+  TaskDraft,
+} from "@prddd/contract";
 import type { Judgment } from "@prddd/contract";
 import { sectionIdsOf } from "@prddd/core/section-ids";
 import { sectionsOf } from "@prddd/core/sections";
@@ -7,6 +15,7 @@ import { expect, it } from "@effect/vitest";
 import {
   Array,
   ConfigProvider,
+  DateTime,
   Context,
   Effect,
   Layer,
@@ -28,7 +37,7 @@ import type { Decision } from "effect/ai";
 
 import { Judge } from "../src/judge.ts";
 import { Planner, SplitDrafts } from "../src/planner.ts";
-import { refine, refineWith } from "../src/refine.ts";
+import { historyRoute, refine, refineWith } from "../src/refine.ts";
 import type { RefineInput } from "../src/refine.ts";
 import {
   Script as ModelScript,
@@ -938,4 +947,79 @@ it.effect("routes a draft using the only executable catalog model and records it
       ),
     ),
   );
+});
+
+it("records the history sample, costs and fallback choice in shadow mode", () => {
+  const config = configOf({
+    routing: {
+      minTasks: 1,
+      access: [{ route: "api", provider: "p", models: "all" }],
+      harnesses: ["codex"],
+      catalog: {
+        version: "v1",
+        models: [
+          {
+            name: "other",
+            id: "other-v2",
+            description: "",
+            reasoning: ["high"],
+            provider: "p",
+            harnesses: ["codex"],
+            routes: ["api"],
+            prices: [],
+          },
+        ],
+      },
+    },
+  });
+  const task = {
+    model: "planner",
+    reasoning: "low" as const,
+    category: "feature",
+    id: TaskId.make("t2"),
+    humanGate: { required: false, reasons: [] },
+  };
+  const attempt = Schema.decodeSync(Attempt)({
+    task: "t1",
+    n: 1,
+    session: null,
+    kind: "first",
+    model: "other-v2",
+    reasoning: "high",
+    harness: { name: "codex", version: "1" },
+    startedAt: "2026-01-01T00:00:00Z",
+    endedAt: "2026-01-01T01:00:00Z",
+    usage: { input: null, output: null, cachedInput: null, cacheWrite: null, reasoning: null },
+    cost: 0.5,
+    costSource: "reported",
+    outcome: "verified",
+    route: "api",
+    failure: null,
+  });
+  const hash = Sha256Hex.make(String.repeat(64)("a"));
+  const at = DateTime.makeUnsafe(0);
+  const history = historyRoute(
+    task,
+    config.routing,
+    [
+      {
+        id: attempt.task,
+        category: "feature",
+        attempts: [attempt],
+        usageEvents: [],
+        terminal: false,
+      },
+    ],
+    0,
+    at,
+    hash,
+  );
+  expect(history.recommendation).toMatchObject({
+    applied: false,
+    model: "other",
+    source: "history",
+    alternative: { model: "planner", reasoning: "low" },
+  });
+  expect(history.history?.candidates).toMatchObject([{ tasks: 1, costPerVerified: 0.5 }]);
+  expect(historyRoute(task, config.routing, [], 0, at, hash).message).toBe("no history in feature");
 });

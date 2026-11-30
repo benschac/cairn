@@ -624,6 +624,7 @@ it.effect("a second run does not call Planner.spec and plans from the edited fil
       ]);
       expect(lines).toEqual([
         JUDGING_SKIPPED,
+        "no history in feature",
         "Stack 1",
         "  t1  pending  Add capture  sonnet/high  new",
         ".cairn/manifest.json task-without-statement t1 carries no done-when statement: none of prd.capture has one.",

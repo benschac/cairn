@@ -55,6 +55,7 @@ export const JudgmentQuestion = Schema.Literals([
   "separable",
   "risk",
   "complexity",
+  "history",
 ]);
 export type JudgmentQuestion = typeof JudgmentQuestion.Type;
 
@@ -75,6 +76,23 @@ export const Recommendation = Schema.Struct({
 });
 export type Recommendation = typeof Recommendation.Type;
 export const Judgment = Schema.Struct({
+  history: Schema.optionalKey(
+    Schema.Struct({
+      candidates: Schema.Array(
+        Schema.Struct({
+          model: Schema.String,
+          reasoning: Reasoning,
+          harness: Schema.String,
+          tasks: Schema.Int,
+          costPerVerified: Schema.NullOr(Schema.Finite),
+          firstPass: Schema.Finite,
+          leftOut: Schema.Int,
+        }),
+      ),
+      constraints: Schema.Array(Schema.String),
+      explored: Schema.Boolean,
+    }),
+  ),
   explanation: Schema.optionalKey(Schema.String),
   recommendation: Schema.optionalKey(Recommendation),
   action: Schema.Literals(["none", "split", "routed"]),

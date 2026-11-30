@@ -1,5 +1,16 @@
 import { defaultConfig, JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
-import type { Config, Judgment, Reasoning, Section, TaskDraft } from "@prddd/contract";
+import type {
+  Config,
+  Judgment,
+  Reasoning,
+  Section,
+  TaskDraft,
+  ManifestTask,
+  Sha256Hex,
+} from "@prddd/contract";
+import { historyCandidates, historyChoice, rankOf } from "@prddd/core/history";
+import type { MetricTask } from "@prddd/core/metrics";
+import type { DateTime } from "effect";
 import { routingOf } from "@prddd/core/catalog";
 import { StackJudgingInput, statementEvidence } from "@prddd/core/judging/questions";
 import { taskRecommendation, routeOf, verdictOf } from "@prddd/core/judging/verdicts";
@@ -910,3 +921,73 @@ export const refine = (input: RefineInput, config: Config) =>
       }),
     ),
   );
+
+/** Attach history to the final task ID so splitting and reordering cannot change exploration. */
+export const historyRoute = (
+  task: Pick<ManifestTask, "model" | "reasoning" | "humanGate" | "category" | "id">,
+  routing: Config["routing"],
+  outcomes: ReadonlyArray<MetricTask>,
+  sample: number,
+  at: DateTime.Utc,
+  inputHash: Sha256Hex,
+): Judgment => {
+  const category = task.category ?? "uncategorised";
+  const ranked = rankOf(category, historyCandidates(routing), outcomes, routing);
+  const selection = historyChoice(ranked, task.humanGate.required, sample, routing.explore);
+  const constraints = Array.getSomes([
+    Option.some(`at least ${routing.minTasks} of the last ${routing.window} finished tasks`),
+    Option.some(`first pass ≥ ${routing.thresholds.firstPass}`),
+    Option.map(Option.fromNullOr(routing.thresholds.hours), (hours) => `median hours ≤ ${hours}`),
+    Option.map(
+      Option.fromNullOr(routing.prefer.ceilingUsd),
+      (ceiling) => `cost per verified ≤ $${ceiling}`,
+    ),
+  ]);
+  const base = {
+    at,
+    inputHash,
+    target: { kind: "task", id: task.id },
+    question: "history",
+    round: 1,
+    verdict: "pass",
+    action: "none",
+    answer: { unanswered: "Missing", description: "History is derived from recorded outcomes." },
+  } as const;
+  if (Option.isNone(selection)) return { ...base, message: `no history in ${category}` };
+  const { choice, explored } = selection.value;
+  const evidence = Array.map(
+    ranked,
+    (x) =>
+      `${x.model} (${x.modelId}, ${x.reasoning}, ${x.harness}): ${x.tasks} tasks, ${Math.round(100 * x.firstPass)}% first pass, ${x.costPerVerified === null ? "unpriced" : "$" + x.costPerVerified.toFixed(2) + " per verified"}, ${x.leftOut} left out`,
+  );
+  return {
+    ...base,
+    answer: { label: choice.model, probabilities: {} },
+    action: routing.adaptive ? "routed" : "none",
+    message: `${explored ? "exploring" : "history recommends"} ${choice.model} at ${choice.reasoning} (${routing.adaptive ? "applied" : "shadow"})`,
+    history: {
+      candidates: Array.map(ranked, (x) => ({
+        model: x.modelId,
+        reasoning: x.reasoning,
+        harness: x.harness,
+        tasks: x.tasks,
+        costPerVerified: x.costPerVerified,
+        firstPass: x.firstPass,
+        leftOut: x.leftOut,
+      })),
+      constraints,
+      explored,
+    },
+    recommendation: {
+      model: choice.model,
+      modelId: choice.modelId,
+      reasoning: choice.reasoning,
+      source: "history",
+      applied: routing.adaptive,
+      evidence,
+      policy: Array.join(constraints, ", "),
+      uncertainties: [],
+      alternative: { model: task.model, reasoning: task.reasoning },
+    },
+  };
+};

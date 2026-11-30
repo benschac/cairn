@@ -53,6 +53,7 @@ const unsure = (message: string): Verdicted => ({ message, verdict: "unsure" });
  * that is judged, or a choice.
  */
 const KIND = {
+  history: "evidence",
   risk: "evidence",
   complexity: "evidence",
   buildable: "probability",

@@ -35,6 +35,8 @@ import {
   inputsOf,
   prdSectionsBuiltBy,
 } from "@prddd/core/judging/questions";
+import { historyRoute } from "../refine.ts";
+import { attemptsFor } from "@prddd/core/attempts";
 import { eligibleOf, routingOf } from "@prddd/core/catalog";
 import { policyOf, yesNoOf } from "@prddd/core/judging/verdicts";
 import { lint, staleFindings } from "@prddd/core/lint";
@@ -125,6 +127,7 @@ import {
   CAIRN_DIRECTORY,
   loadConfig,
   loadJudgments,
+  loadEvents,
   loadManifest,
   loadPrd,
   loadSpec,
@@ -1691,6 +1694,32 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const fresh = Array.drop(unordered, Array.length(existing));
   yield* Effect.filterOrFail(Effect.succeed(fresh), Array.isReadonlyArrayNonEmpty, noTasks);
   const added = Array.length(fresh);
+  const historyRouting = routingOf(config);
+  const events = yield* loadEvents;
+  const eventsByTask = Array.groupBy(events, (event): string => event.taskId);
+  const outcomes = Array.map(existing, (task) => ({
+    ...task,
+    ...attemptsFor(
+      eventsByTask[task.id] ?? [],
+      historyRouting.catalog,
+      config.attempts,
+      task,
+      task.humanGate.required,
+    ),
+  }));
+  const at = yield* DateTime.now;
+  const historyJudgments: Array<Judgment> = [];
+  drafts = Array.map(drafts, (draft) => {
+    const task = Array.findFirst(fresh, (item) => item.title === draft.title);
+    if (Option.isNone(task)) return draft;
+    const sample = createHash("sha256").update(task.value.id).digest().readUInt32BE() / 2 ** 32;
+    const judgment = historyRoute(task.value, historyRouting, outcomes, sample, at, prdHashOf(prd));
+    historyJudgments.push(judgment);
+    const recommendation = judgment.recommendation;
+    return recommendation?.applied === true
+      ? Struct.assign(draft, { model: recommendation.model, reasoning: recommendation.reasoning })
+      : draft;
+  });
   // High-scoring pairs among the new tasks are stacked or recommended before the stack is shown.
   const history = yield* historyFor(baseBranch, config);
   const orderings = orderingsOf(
@@ -1730,14 +1759,19 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     addedInputs,
   ).pipe(RunLog.step("judge"));
   const retargeted = Array.appendAll(
-    Array.map(checked.judgments, (judgment) =>
-      judgment.target.kind === "draft"
-        ? Option.match(HashMap.get(ids, judgment.target.title), {
-            onNone: () => judgment,
-            onSome: (id) =>
-              Struct.evolve(judgment, { target: () => ({ id, kind: "task" as const }) }),
-          })
-        : judgment,
+    Array.map(
+      Array.appendAll(
+        checked.judgments,
+        Array.filter(historyJudgments, (j) => j.recommendation !== undefined),
+      ),
+      (judgment) =>
+        judgment.target.kind === "draft"
+          ? Option.match(HashMap.get(ids, judgment.target.title), {
+              onNone: () => judgment,
+              onSome: (id) =>
+                Struct.evolve(judgment, { target: () => ({ id, kind: "task" as const }) }),
+            })
+          : judgment,
     ),
     stack,
   );
@@ -1762,12 +1796,18 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   );
   const assignments = Array.dedupeWith(
     Array.filter(judgments, (j) => j.recommendation !== undefined),
-    (a: Judgment, b: Judgment) => targetName(a.target) === targetName(b.target),
+    (a: Judgment, b: Judgment) =>
+      targetName(a.target) === targetName(b.target) &&
+      a.recommendation?.source === b.recommendation?.source,
   );
   const otherJudgments = Array.filter(judgments, (j) => j.recommendation === undefined);
   yield* printed(
     Array.flatten([
       partLines(part),
+      Array.map(
+        Array.filter(historyJudgments, (j) => j.recommendation === undefined),
+        Struct.get("message"),
+      ),
       changeLines(otherJudgments),
       Array.map(
         assignments,
