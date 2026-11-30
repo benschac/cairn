@@ -25,6 +25,7 @@ import {
   Path,
   Predicate,
   Record,
+  Ref,
   Schedule,
   Schema,
   type Scope,
@@ -108,8 +109,13 @@ const onATemporaryStack = <A, E>(
 
 const get = (url: string) => HttpClient.get(url);
 
-const started = (plan: LocalPlan, reset: boolean) =>
-  startedStack({ dataDir: plan.dataDir, ports: plan.ports, reset });
+const started = (plan: LocalPlan, reset: boolean, onLine?: (line: string) => Effect.Effect<void>) =>
+  startedStack({
+    dataDir: plan.dataDir,
+    ports: plan.ports,
+    reset,
+    ...(onLine === undefined ? {} : { onLine }),
+  });
 
 await test(
   "the stack prints an open address, serves the viewer and answers the API as a stranger",
@@ -117,8 +123,12 @@ await test(
   async () => {
     const seen = await onATemporaryStack((plan) =>
       Effect.gen(function* () {
-        const stack = yield* started(plan, false);
-        const lines = yield* stack.lines;
+        // What the command would print: the lines `onLine` is given, not those the stack keeps.
+        const printed = yield* Ref.make(Array.empty<string>());
+        const stack = yield* started(plan, false, (line) =>
+          Ref.update(printed, Array.append(line)),
+        );
+        const lines = yield* Ref.get(printed);
         const opened = Array.findFirst(lines, (line) =>
           Option.fromNullishOr(/^ {2}open {5}(http:\/\/localhost:\d+)$/.exec(line)).pipe(
             Option.flatMap(Array.get(1)),

@@ -10,6 +10,7 @@ import {
   Config,
   Deferred,
   Effect,
+  Equal,
   FileSystem,
   Option,
   Path,
@@ -205,29 +206,33 @@ export const startedStack = Effect.fn("startedStack")(function* (options: Starte
     FileSystem.FileSystem | Path.Path
   > = createFile(runningFile, claim).pipe(
     Effect.catchTag("FileAlreadyExists", () =>
-      fs.readFileString(runningFile).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Running))),
-        Effect.option,
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.succeed(false),
-            onSome: (holder) =>
-              isAlive(holder.pid).pipe(
-                Effect.flatMap((alive) =>
-                  alive ? new AlreadyRunning(holder) : Effect.succeed(false),
-                ),
-              ),
-          }),
-        ),
-        // A claim nobody holds any more, or that cannot be read, is replaced. Two starts that find
-        // the same dead claim at once can both clear it; that needs a crash and a coincidence.
-        Effect.andThen(fs.remove(runningFile, { force: true })),
-        Effect.andThen(claimed),
-      ),
+      Effect.gen(function* () {
+        const seen = yield* fs.readFileString(runningFile).pipe(Effect.option);
+        const holder = Option.flatMap(
+          seen,
+          Schema.decodeUnknownOption(Schema.fromJsonString(Running)),
+        );
+        if (Option.isSome(holder) && (yield* isAlive(holder.value.pid)))
+          return yield* new AlreadyRunning(holder.value);
+        // A claim nobody holds any more, or that cannot be read, is replaced. It is read again just
+        // before it is removed, so a start that cleared it first and made its own claim is not
+        // cleared in turn.
+        const again = yield* fs.readFileString(runningFile).pipe(Effect.option);
+        if (Option.isSome(again) && Equal.equals(seen, again))
+          yield* fs.remove(runningFile, { force: true });
+        return yield* claimed;
+      }),
     ),
   );
   yield* claimed;
-  yield* Effect.addFinalizer(() => fs.remove(runningFile, { force: true }).pipe(Effect.ignore));
+  // Only this start's own claim is released: a later start may have replaced it.
+  yield* Effect.addFinalizer(() =>
+    fs.readFileString(runningFile).pipe(
+      Effect.filterOrFail((held) => held === claim),
+      Effect.andThen(fs.remove(runningFile, { force: true })),
+      Effect.ignore,
+    ),
+  );
   // A reset empties the directory but for the claim just made.
   if (options.reset)
     yield* fs.readDirectory(dataDir).pipe(
