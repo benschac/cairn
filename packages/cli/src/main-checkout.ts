@@ -8,6 +8,9 @@ export class NotARepository extends Schema.TaggedError<
 >()("NotARepository", {
   reason: Schema.String,
 }) {
+  operationError() {
+    return { code: "not-a-repository", hint: "Run the command in a git checkout.", field: null };
+  }
   override get message() {
     return `prddd needs a git repository with a main checkout: ${this.reason}`;
   }

@@ -19,7 +19,7 @@ import {
   String,
   Struct,
 } from "effect";
-import { Command, Flag } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 
 import { replaceFile } from "../atomic-write.ts";
 import { loadServedTraceInput, loadTraceInput } from "../load-trace.ts";
@@ -27,7 +27,11 @@ import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { lineOfTask } from "../print-stack.ts";
 import { TraceStore } from "../trace-store.ts";
-import { CAIRN_DIRECTORY } from "../workspace.ts";
+import { CAIRN_DIRECTORY, loadManifest } from "../workspace.ts";
+
+import { runOperation } from "../operations/run.ts";
+import { statusOperationFor } from "../operations/status.ts";
+import { reportOperationError } from "../operations/cli.ts";
 
 const MANIFEST_FILE = "manifest.json";
 
@@ -205,11 +209,19 @@ export const status = Effect.fn("status")(function* (options: {
     ? loadServedTraceInput.pipe(Effect.provide(TraceStore.layer))
     : loadTraceInput;
   const trace = traceOf(input);
+  yield* printStatus(trace, options);
+  yield* refreshSnapshot(input.manifest, trace.tasks);
+  return trace;
+});
+
+const printStatus = Effect.fn("status.print")(function* (
+  trace: Trace,
+  options: { readonly json: boolean; readonly task?: string | undefined },
+) {
   const selected = Array.findFirst(trace.tasks, (task) => task.id === options.task);
   if (options.task !== undefined && Option.isNone(selected)) {
     return yield* new StatusTaskError({ message: `${options.task} is not a task in the manifest` });
   }
-  yield* refreshSnapshot(input.manifest, trace.tasks);
   if (options.json) {
     yield* Console.log(encodeTrace(trace));
   } else if (Option.isSome(selected)) {
@@ -221,12 +233,13 @@ export const status = Effect.fn("status")(function* (options: {
   } else {
     yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
   }
-  return trace;
+  return yield* Effect.void;
 });
 
 export const statusCommand = Command.make(
   "status",
   {
+    selected: Argument.String("task-id").pipe(Argument.optional),
     task: Flag.String("task").pipe(
       Flag.withDescription("Show one task and its done-when statements"),
       Flag.optional,
@@ -236,10 +249,20 @@ export const statusCommand = Command.make(
       Flag.withDefault(false),
     ),
   },
-  ({ json, task }) =>
-    // Git is read in the main checkout, and only a command that reads it needs a repository.
-    status({ json, task: Option.getOrUndefined(task) }).pipe(
-      Effect.asVoid,
+  ({ json, selected, task }) =>
+    Effect.gen(function* () {
+      if (Option.isSome(task) && (json || Option.isSome(selected))) {
+        return yield* new StatusTaskError({
+          message: "Choose --task for the task report or use the positional task with --json.",
+        });
+      }
+      const { trace } = yield* runOperation(statusOperationFor(json), {
+        task: Option.getOrNull(selected),
+      }).pipe(reportOperationError);
+      yield* printStatus(trace, { json, task: Option.getOrUndefined(task) });
+      const manifest = yield* loadManifest;
+      return yield* Effect.asVoid(refreshSnapshot(manifest, trace.tasks));
+    }).pipe(
       Effect.provide(
         Layer.unwrap(
           Effect.gen(function* () {

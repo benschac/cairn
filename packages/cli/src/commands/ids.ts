@@ -1,13 +1,13 @@
 import { Array, Console, Effect, Path, Runtime, Schema } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import type { SectionPrefix } from "@prddd/contract";
-import { assignItemIds, assignSectionIds } from "@prddd/core/section-ids";
-import { numberStatements } from "@prddd/core/statements";
+import { idChanges, idsOperation } from "../operations/ids.ts";
+import { runOperation } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
 
 import { replaceFile } from "../atomic-write.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { CAIRN_DIRECTORY, loadPrd, loadSpec } from "../workspace.ts";
+import { CAIRN_DIRECTORY } from "../workspace.ts";
 
 /**
  * `prd ids --check` found headings or statements without an ID or items asking for one. `added` lists the IDs
@@ -27,15 +27,6 @@ export class MissingSectionIds extends Schema.TaggedError<
   }
 }
 
-const documents = [
-  { name: "prd.md", prefix: "prd", load: loadPrd },
-  { name: "spec.md", prefix: "spec", load: loadSpec },
-] as const satisfies ReadonlyArray<{
-  readonly name: string;
-  readonly prefix: SectionPrefix;
-  readonly load: typeof loadPrd;
-}>;
-
 /**
  * Assigns the missing section IDs in `.cairn/prd.md` (prefix `prd`) and `.cairn/spec.md` (prefix
  * `spec`), then fills each list item's empty `{#}` and gives each done-when statement without an ID one. A file is written only when IDs were added, and
@@ -43,24 +34,7 @@ const documents = [
  * `MissingSectionIds` when any heading or statement lacks an ID or any item asks for one.
  */
 export const ids = Effect.fn("ids")(function* (options: { readonly check: boolean }) {
-  const results = yield* Effect.forEach(documents, ({ load, name, prefix }) =>
-    load.pipe(
-      Effect.map((markdown) => {
-        const headings = assignSectionIds(markdown, prefix);
-        const items = assignItemIds(headings.markdown);
-        const statements = numberStatements(items.markdown);
-        return {
-          added: Array.flatten([headings.added, items.added, statements.added]),
-          markdown: statements.markdown,
-          name,
-          unplaced: Array.map(
-            items.unplaced,
-            (line) => `the item at ${name}:${line}: no heading with an ID is above it`,
-          ),
-        };
-      }),
-    ),
-  );
+  const results = yield* idChanges;
   const added = Array.flatMap(results, (result) => result.added);
   const unplaced = Array.flatMap(results, (result) => result.unplaced);
   yield* Effect.forEach(unplaced, (place) => Console.log(`Cannot fill ${place}`), {
@@ -112,9 +86,26 @@ export const idsCommand = Command.make(
     ),
   },
   ({ check }) =>
-    ids({ check }).pipe(
-      // The failure logs its own message once; the runtime does not print it again.
-      Effect.tapErrorTag("MissingSectionIds", (error) => Effect.logError(error.message)),
+    runOperation(idsOperation, { check }, (message) => Console.log(message)).pipe(
+      Effect.flatMap(({ added, missing }) =>
+        Effect.gen(function* () {
+          yield* Effect.forEach(
+            added,
+            ({ id }) => Console.log(`${check ? "Missing" : "Added"} ${id}`),
+            { discard: true },
+          );
+          if (check && missing > 0)
+            return yield* Effect.fail({
+              code: "missing-ids",
+              message: `${missing} headings, items or statements lack an ID; run prd ids`,
+              hint: "Run prd ids and review the assigned IDs.",
+              field: null,
+              changed: [],
+            });
+          return yield* Effect.void;
+        }),
+      ),
+      reportOperationError,
     ),
 ).pipe(
   Command.withDescription(

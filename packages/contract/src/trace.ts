@@ -105,6 +105,7 @@ export type TraceTask = typeof TraceTask.Type;
 export const TraceWarningKind = Schema.Literals([
   "past-limit",
   "illegal-transition",
+  "interrupted-operation",
   "non-human-approval",
   "unknown-task",
   "missing-trailers",

@@ -29,6 +29,9 @@ export class GitError extends Schema.TaggedError<GitError, { readonly brand: uni
     exitCode: Schema.NullOr(Schema.Int),
   },
 ) {
+  operationError() {
+    return { code: "git-error", hint: "Check the repository and retry.", field: null };
+  }
   override get message() {
     return `git ${Array.join(this.args, " ")}: ${this.detail}`;
   }
