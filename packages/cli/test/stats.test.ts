@@ -1,10 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { NodeServices } from "@effect/platform-node";
 import { Attempt, Config, Judgment, TaskId, UsageEvent } from "@prddd/contract";
-import { Array, DateTime, Effect, FileSystem, Path, Schema, String } from "effect";
+import { Array, DateTime, Effect, FileSystem, Layer, Path, Schema, String } from "effect";
 import { TestConsole } from "effect/testing";
 import { stats, statsOf, statsLines, StatsReport } from "../src/commands/stats.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
+import { TraceStore } from "../src/trace-store.ts";
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const id = TaskId.make("t1");
@@ -124,6 +125,37 @@ it.effect(
       // The attempt ends at blocked_on_human, an hour in, not at the approval.
       expect(report.groups).toMatchObject([{ metrics: { tasks: 1, medianHoursToDone: 1 } }]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("counts only review notes as findings", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem,
+      path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(root, ".cairn");
+    yield* fs.makeDirectory(directory);
+    yield* fs.writeFileString(path.join(directory, "manifest.json"), encode(manifest));
+    yield* fs.writeFileString(path.join(directory, "events.jsonl"), Array.join(events, "\n"));
+    const report = yield* Effect.gen(function* () {
+      const store = yield* TraceStore;
+      // A review and a plain note, both labelled bug: only the review is a finding.
+      yield* Effect.forEach(["review", "note"] as const, (kind) =>
+        store.addNote({
+          anchor: "/task/t1",
+          author: "human:ann",
+          body: "The empty case crashes.",
+          kind,
+          label: { label: "bug", probability: 0.9 },
+          resolvedAt: null,
+          session: null,
+          status: "open",
+          task: id,
+        }),
+      );
+      return yield* stats({ json: true });
+    }).pipe(Effect.provide(TraceStore.layer.pipe(Layer.provideMerge(MainCheckout.fixed(root)))));
+    expect(report.groups).toMatchObject([{ metrics: { tasks: 1, findingsPerVerified: 1 } }]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it("uses the selected harness estimate and the catalog-resolved charge for an unreported usage-event cost", () => {
