@@ -2,7 +2,11 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Schema, String } from "effect";
 import { redact } from "../src/redact.ts";
 
-const secrets = { env: ["very-secret", "3000"], deny: ["xyz", "abcde", "defgh"] };
+const secrets = {
+  env: ["very-secret", "3000"],
+  credentials: [],
+  deny: ["xyz", "abcde", "defgh"],
+};
 it.effect("rewrites decoded nested strings, reports counts and preserves unrelated JSON", () =>
   Effect.gen(function* () {
     const clean = yield* redact(
@@ -53,7 +57,9 @@ it.effect("rejects incomplete PEM blocks and sensitive scalars before returning 
       redact('"-----BEGIN RSA PRIVATE KEY-----"\n"key bytes"', secrets),
     );
     expect(fragments.line).toBe(1);
-    const pin = yield* Effect.flip(redact('{"pin":12345678}', { env: ["12345678"], deny: [] }));
+    const pin = yield* Effect.flip(
+      redact('{"pin":12345678}', { env: ["12345678"], credentials: [], deny: [] }),
+    );
     expect(pin.line).toBe(1);
   }),
 );
@@ -62,7 +68,11 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const input = '"IHsiYWxnIjoiSFMyNTYifQ.e30.sig duplicate"';
-      const clean = yield* redact(input, { env: ["duplicate"], deny: ["duplicate"] });
+      const clean = yield* redact(input, {
+        env: ["duplicate"],
+        credentials: [],
+        deny: ["duplicate"],
+      });
       expect(clean).toEqual({
         log: '"[REDACTED:jwt] [REDACTED:env]"',
         redactions: { jwt: 1, env: 1 },
@@ -74,7 +84,7 @@ it.effect("redacts Slack app and rotating credentials and the entire encrypted c
   Effect.gen(function* () {
     const clean = yield* redact(
       '"xapp-1-fake-demo xoxe-1-synthetic xoxe.xoxb-1-fixture eyJhbGciOiJkaXIifQ..aXY.Ym9keQ.dGFn"',
-      { env: [], deny: [] },
+      { env: [], credentials: [], deny: [] },
     );
     expect(clean).toEqual({
       log: '"[REDACTED:slack] [REDACTED:slack] [REDACTED:slack] [REDACTED:jwt]"',
@@ -86,7 +96,7 @@ it.effect("redacts Slack app and rotating credentials and the entire encrypted c
 it.effect("a long plain run stays unchanged without searching every suffix", () =>
   Effect.gen(function* () {
     const input = '"' + String.repeat(100000)("a") + '"';
-    const clean = yield* redact(input, { env: [], deny: [] });
+    const clean = yield* redact(input, { env: [], credentials: [], deny: [] });
     expect(clean.log).toEqual(input);
   }),
 );
