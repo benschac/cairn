@@ -1,4 +1,4 @@
-import { Schema, Runtime } from "effect";
+import { Option, Schema, Runtime } from "effect";
 import { LinkError, type Operational } from "@prddd/contract";
 import { LinkArgError } from "../link-args.ts";
 import { NoteNotFound, SessionNotFound } from "../trace-store.ts";
@@ -8,12 +8,18 @@ export class ToolFailure extends Schema.TaggedError<ToolFailure>()("ToolFailure"
   code: Schema.String,
   detail: Schema.String,
   hint: Schema.String,
+  /** The input field at fault, when there is one. */
+  field: Schema.optionalKey(Schema.String),
 }) {
   override get message() {
     return this.detail;
   }
   operationError() {
-    return { code: this.code, hint: this.hint, field: null };
+    return {
+      code: this.code,
+      hint: this.hint,
+      field: Option.getOrNull(Option.fromUndefinedOr(this.field)),
+    };
   }
 }
 export const toolFailure =

@@ -232,6 +232,47 @@ it.effect(
   60_000,
 );
 
+it.effect(
+  "a since that is not an ISO date is invalid-input naming since on both legs",
+  () =>
+    Effect.gen(function* () {
+      const repo = yield* sandbox;
+      const stdio = yield* Stdio.Stdio;
+      yield* repo.seed("# Store {#prd.store}\n", "# Store {#spec.store}\n", true);
+      const args = ["stats", "--since", "yesterday"];
+      const failure = yield* Effect.flip(
+        cliLeg(args).pipe(
+          Effect.provide(repo.checkout),
+          Effect.provideService(
+            Stdio.Stdio,
+            Struct.assign(stdio, { args: Effect.succeed(Array.prepend(args, "prd")) }),
+          ),
+        ),
+      );
+      const tool = Option.getOrThrow(Array.findFirst(tools, (t) => t.descriptor.name === "stats"));
+      type Services = Effect.Services<ReturnType<(typeof tools)[number]["call"]>>;
+      const request: Effect.Effect<McpSchema.CallToolResult, never, Services> = tool.call(
+        { category: null, since: "yesterday" },
+        () => Effect.void,
+      );
+      const result = yield* request.pipe(
+        Effect.provide(
+          LocalViewer.layer.pipe(
+            Layer.provideMerge(Layer.merge(repo.checkout, gitLayer(repo.root))),
+          ),
+        ),
+      );
+      const refused = {
+        code: "invalid-input",
+        field: "since",
+        message: "since must be an ISO date",
+      };
+      expect(failure).toMatchObject(refused);
+      expect(result.structuredContent).toMatchObject(refused);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))), withPlatform),
+  60_000,
+);
+
 it("preserves the strict flag error and withholds provider details from tool failures", () => {
   const mask = toolFailure("judge-failed", "Check the judge configuration.");
   const strict = mask(new JudgeFlagged({ flags: 2 }));
