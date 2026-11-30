@@ -81,8 +81,8 @@ export const rangesOf = (
  * commit only `baseBranch` shows (a squash merge, or a branch merged and deleted) is listed only when
  * it carries a `Cairn-Task` trailer, with no branch. The commits come newest first, in the order of
  * `newestFirst`: one walk over `baseBranch` and every task branch that lists a commit before its
- * parents. A task's commits can sit on several branches, so the order each range was read in is not
- * enough.
+ * parents, and commits that do not reach each other by commit time. A task's commits can sit on
+ * several branches, so the order each range was read in is not enough.
  */
 export const assemble = (
   onBase: HashSet.HashSet<Sha>,
@@ -93,23 +93,32 @@ export const assemble = (
   fromBase: ReadonlyArray<Logged>,
   newestFirst: ReadonlyArray<Sha>,
 ): ReadonlyArray<GitCommit> => {
-  const place = HashMap.fromIterable(Array.map(newestFirst, (sha, n) => [sha, n] as const));
-  return Array.sortWith(
-    Array.dedupeWith(
-      Array.appendAll(
-        Array.flatMap(fromBranches, ({ branch, commits }) =>
-          Array.map(commits, (commit) =>
-            Struct.assign(commit, { branch, onBase: HashSet.has(onBase, commit.sha) }),
-          ),
-        ),
-        Array.map(
-          Array.filter(fromBase, ({ taskId }) => Predicate.isNotNull(taskId)),
-          (commit) => Struct.assign(commit, { branch: null, onBase: true }),
+  const commits: ReadonlyArray<GitCommit> = Array.dedupeWith(
+    Array.appendAll(
+      Array.flatMap(fromBranches, ({ branch, commits: read }) =>
+        Array.map(read, (commit) =>
+          Struct.assign(commit, { branch, onBase: HashSet.has(onBase, commit.sha) }),
         ),
       ),
-      (a, b) => a.sha === b.sha,
+      Array.map(
+        Array.filter(fromBase, ({ taskId }) => Predicate.isNotNull(taskId)),
+        (commit) => Struct.assign(commit, { branch: null, onBase: true }),
+      ),
     ),
-    ({ sha }) => Option.getOrElse(HashMap.get(place, sha), () => Array.length(newestFirst)),
+    (a, b) => a.sha === b.sha,
+  );
+  const listed = HashSet.fromIterable(Array.map(commits, ({ sha }) => sha));
+  const place = HashMap.fromIterable(
+    Array.map(
+      Array.filter(newestFirst, (sha) => HashSet.has(listed, sha)),
+      (sha, n) => [sha, n] as const,
+    ),
+  );
+  // A commit the walk does not hold was made after it, on a branch that moved meanwhile: it is the
+  // newest.
+  return Array.sortWith(
+    commits,
+    ({ sha }) => Option.getOrElse(HashMap.get(place, sha), () => -1),
     Order.Number,
   );
 };

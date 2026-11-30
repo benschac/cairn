@@ -138,10 +138,11 @@ export const layer = (directory = ".") =>
                 Effect.map(read([`${from}..${branch}`]), (commits) => ({ branch, commits })),
               { concurrency: 4 },
             ),
-            // One walk over the base and every task branch: no parent before all of its children.
+            // One walk over the base and every task branch: no parent before all of its children,
+            // and otherwise by commit time, so a task's commits on two branches interleave by date.
             run(
               Array.flatten([
-                ["rev-list", "--topo-order", base],
+                ["rev-list", "--date-order", base],
                 Array.map(ranges, ({ branch }) => branch),
                 ["--"],
               ]),

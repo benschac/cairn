@@ -23,7 +23,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as GitLive from "../src/git-live.ts";
-import { Git, GitError, GitHistory, mergeSubject } from "../src/git.ts";
+import { Git, GitError, GitHistory, assemble, mergeSubject } from "../src/git.ts";
 import type { Authored } from "../src/git.ts";
 
 const SESSION = SessionId.make("s_abc123");
@@ -332,6 +332,33 @@ it.effect(
     }),
   60_000,
 );
+
+const shaAt = (n: number) => Sha.make(String.repeat(40)(`${n}`));
+
+/** The commit numbered `n` as one `git log` prints it, carrying t1's trailer. */
+const entry = (n: number, parents: ReadonlyArray<number>) => ({
+  files: [],
+  parents: Array.map(parents, shaAt),
+  sections: [],
+  session: null,
+  sha: shaAt(n),
+  subject: `Commit ${n}`,
+  taskId: TaskId.make("t1"),
+});
+
+it("a commit the ordering walk does not hold, made while the log was read, is listed as the newest", () => {
+  const log = assemble(
+    HashSet.empty(),
+    [{ branch: branchOf("t1"), commits: [entry(1, []), entry(3, [2]), entry(2, [1])] }],
+    [],
+    [shaAt(2), shaAt(1)],
+  );
+  expect(Array.map(log, ({ subject }) => subject)).toStrictEqual([
+    "Commit 3",
+    "Commit 2",
+    "Commit 1",
+  ]);
+});
 
 it.effect.prop(
   "log lists every commit before its parents, in both layers",
