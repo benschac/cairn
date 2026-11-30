@@ -26,13 +26,22 @@ const PERMISSIONS = 0o7777;
  * `contents` written to a file of the target's name in a new directory beside `target`, which the scope
  * removes with whatever is left in it.
  */
-const staged = Effect.fnUntraced(function* (target: string, contents: string | Uint8Array) {
+const staged = Effect.fnUntraced(function* (
+  target: string,
+  contents: string | Uint8Array,
+  stageId?: string,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const directory = yield* fs.makeTempDirectoryScoped({
-    directory: path.dirname(target),
-    prefix: ".write-",
-  });
+  const directory =
+    stageId === undefined
+      ? yield* fs.makeTempDirectoryScoped({ directory: path.dirname(target), prefix: ".write-" })
+      : yield* Effect.acquireRelease(
+          fs
+            .makeDirectory(path.join(path.dirname(target), `.write-${stageId}`), { mode: 0o700 })
+            .pipe(Effect.as(path.join(path.dirname(target), `.write-${stageId}`))),
+          (dir) => fs.remove(dir, { recursive: true }).pipe(Effect.orDie),
+        );
   const file = path.join(directory, path.basename(target));
   yield* Predicate.isString(contents)
     ? fs.writeFileString(file, contents)
@@ -51,9 +60,10 @@ export const replaceFile = Effect.fn("replaceFile")(function* (
     staged: string,
     rename: Effect.Effect<void, PlatformError>,
   ) => Effect.Effect<void, PlatformError> = (_staged, rename) => rename,
+  stageId?: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const file = yield* staged(target, contents);
+  const file = yield* staged(target, contents, stageId);
   const existing = yield* fs.stat(target).pipe(
     Effect.asSome,
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),

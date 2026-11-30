@@ -1,14 +1,13 @@
 import type { PlatformError } from "effect/PlatformError";
-import { Array, Effect, FileSystem, Option, Path, Predicate, Schema } from "effect";
+import { Array, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
-const isAbandoned = (pid: number) =>
-  Effect.try({
-    try: () => process.kill(pid, 0),
-    catch: (error) => Predicate.hasProperty(error, "code") && error.code === "ESRCH",
-  }).pipe(Effect.match({ onSuccess: () => false, onFailure: (missing) => missing }));
+import { isAbandoned, ownerBirth, runtimeOrigin } from "./owner.ts";
+import { cleanStage } from "./stages.ts";
 
-const decodePaths = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
+const pathsJson = Schema.fromJsonString(Schema.Array(Schema.String));
+const decodePaths = Schema.decodeUnknownEffect(pathsJson);
+const encodePaths = Schema.encodeEffect(pathsJson);
 
 interface Replacement {
   readonly operationId: string;
@@ -26,7 +25,9 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const sql = yield* SqlClient.SqlClient;
-  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid) VALUES (${id},${name},${started},${process.pid})`;
+  const birth = yield* ownerBirth;
+  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid,owner_birth,owner_origin)
+    VALUES (${id},${name},${started},${process.pid},${birth},${runtimeOrigin})`;
 
   const record = (operation: string, file: string) =>
     sql`UPDATE operations SET changed=json_insert(changed,'$[#]',${file}) WHERE id=${operation}
@@ -64,6 +65,9 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
   });
 
   return {
+    reserve: (file: string, stageId: string) =>
+      sql`INSERT INTO operation_stages(operation_id,path,stage_id)
+        VALUES (${id},${file},${stageId})`.pipe(Effect.asVoid, Effect.orDie),
     staged: (file: string, device: string, inode: string) =>
       sql`INSERT INTO operation_replacements(operation_id,path,device,inode)
         VALUES (${id},${file},${device},${inode})`.pipe(Effect.asVoid, Effect.orDie),
@@ -92,11 +96,13 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
           Effect.asVoid,
           Effect.catchTag("SqlError", Effect.die),
         ),
-    finish: (outcome: "ok" | "failed" | "interrupted") =>
+    finish: (outcome: "ok" | "failed" | "interrupted", changed: ReadonlyArray<string>) =>
       sql
         .withTransaction(
           Effect.gen(function* () {
-            yield* sql`UPDATE operations SET ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),outcome=${outcome} WHERE id=${id}`;
+            const paths = yield* encodePaths(changed);
+            yield* sql`UPDATE operations SET changed=${paths},ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),outcome=${outcome} WHERE id=${id}`;
+            yield* sql`DELETE FROM operation_stages WHERE operation_id=${id}`;
             yield* sql`DELETE FROM operation_replacements WHERE operation_id=${id}`;
             yield* sql`UPDATE operations SET reported=${outcome === "ok" ? 1 : 0},reporter=NULL WHERE reporter=${id}`;
           }),
@@ -110,25 +116,44 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
             name: string;
             outcome: string | null;
             ownerPid: number;
+            ownerBirth: string | null;
+            ownerOrigin: string | null;
+            reporterBirth: string | null;
+            reporterOrigin: string | null;
             reporterPid: number | null;
             reporter: string | null;
           }>`
-        SELECT o.id,o.name,o.outcome,o.owner_pid,o.reporter,r.owner_pid AS reporter_pid
+        SELECT o.id,o.name,o.outcome,o.owner_pid,o.owner_birth,o.owner_origin,o.reporter,
+          r.owner_pid AS reporter_pid,r.owner_birth AS reporter_birth,r.owner_origin AS reporter_origin
         FROM operations o LEFT JOIN operations r ON r.id=o.reporter
         WHERE o.reported=0 AND (o.outcome='interrupted' OR o.outcome IS NULL) AND o.id!=${id} ORDER BY o.started_at,o.id`;
           const warnings = yield* Effect.forEach(rows, (row) =>
             Effect.gen(function* () {
-              if (row.outcome === null && !(yield* isAbandoned(row.ownerPid)))
+              if (
+                row.outcome === null &&
+                !(yield* isAbandoned(row.ownerPid, row.ownerBirth, row.ownerOrigin))
+              )
                 return Option.none<string>();
               if (
                 row.reporter !== id &&
                 row.reporterPid !== null &&
-                !(yield* isAbandoned(row.reporterPid))
+                !(yield* isAbandoned(row.reporterPid, row.reporterBirth, row.reporterOrigin))
               )
                 return Option.none<string>();
               const entries =
                 yield* sql<Replacement>`SELECT * FROM operation_replacements WHERE operation_id=${row.id}`;
               yield* recover(entries);
+              const stages = yield* sql<{
+                path: string;
+                stageId: string;
+              }>`SELECT path,stage_id FROM operation_stages WHERE operation_id=${row.id}`;
+              yield* Effect.forEach(stages, (stage) => cleanStage(root, stage), {
+                discard: true,
+              }).pipe(
+                Effect.provideService(FileSystem.FileSystem, fs),
+                Effect.provideService(Path.Path, path),
+              );
+              yield* sql`DELETE FROM operation_stages WHERE operation_id=${row.id}`;
               const [updated] = yield* sql<{
                 changed: string;
               }>`UPDATE operations SET reporter=${id},outcome='interrupted',ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=${row.id} RETURNING changed`;

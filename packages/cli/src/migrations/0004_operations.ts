@@ -11,8 +11,15 @@ export const migration = Effect.gen(function* () {
     outcome TEXT CHECK (outcome IN ('ok','failed','interrupted')),
     changed TEXT NOT NULL DEFAULT '[]',
     owner_pid INTEGER NOT NULL,
+    owner_birth TEXT,
+    owner_origin TEXT,
     reporter TEXT REFERENCES operations(id),
     reported INTEGER NOT NULL DEFAULT 0
+  )`;
+  yield* sql`CREATE TABLE operation_stages (
+    operation_id TEXT NOT NULL REFERENCES operations(id),
+    path TEXT NOT NULL,
+    stage_id TEXT NOT NULL PRIMARY KEY
   )`;
   yield* sql`CREATE TABLE operation_replacements (
     operation_id TEXT NOT NULL REFERENCES operations(id),

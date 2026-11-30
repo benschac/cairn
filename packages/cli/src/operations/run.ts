@@ -12,9 +12,12 @@ import {
   Option,
   Path,
   Predicate,
+  RcMap,
   Ref,
   Schema,
+  SchemaAST,
   SchemaIssue,
+  Scope,
 } from "effect";
 
 import { MainCheckout } from "../main-checkout.ts";
@@ -47,35 +50,51 @@ export const errorOf = (error: Operational, changed: ReadonlyArray<string>): Ope
   changed,
 });
 
+// Concurrent operations in this process must share the driver's transaction semaphore.
+const databases = Effect.runSync(
+  RcMap.make({
+    lookup: (filename: string) =>
+      Layer.build(migrations.pipe(Layer.provideMerge(sqliteClient(filename)))),
+  }).pipe(Effect.provideService(Scope.Scope, Scope.makeUnsafe())),
+);
+
 const safeIssues = SchemaIssue.makeFormatterStandardSchemaV1({
-  leafHook: (issue) =>
-    Predicate.isTagged(issue, "UnexpectedKey") ? "Unexpected field." : "Invalid input.",
+  leafHook: () => "Invalid input.",
   checkHook: () => "Invalid input.",
 });
-const invalidInput = (error: Schema.SchemaError) => {
-  const first = Array.head(safeIssues(error.issue).issues);
-  return Option.match(first, {
-    onNone: () => failure("invalid-input", "Invalid input.", "Check the operation input."),
-    onSome: (issue) =>
-      failure(
-        "invalid-input",
-        "Invalid input.",
-        "Check the operation input.",
-        issue.message === "Unexpected field."
-          ? null
-          : Option.match(Option.fromNullishOr(issue.path), {
-              onNone: () => null,
-              onSome: (path) =>
-                Array.join(
-                  Array.map(path, (segment) =>
-                    (Predicate.isPropertyKey(segment) ? segment : segment.key).toString(),
-                  ),
-                  ".",
-                ),
-            }),
-      ),
-  });
+const invalidInput = (schema: Schema.Top, error: Schema.SchemaError) => {
+  const issue = Option.getOrUndefined(Array.head(safeIssues(error.issue).issues));
+  let ast = SchemaAST.toEncoded(schema.ast);
+  const fields: string[] = [];
+  // loop: each component must be declared by the preceding schema node.
+  for (const segment of issue?.path ?? []) {
+    const key = Predicate.isPropertyKey(segment) ? segment : segment.key;
+    const property = SchemaAST.isObjects(ast)
+      ? Array.findFirst(ast.propertySignatures, (field) => field.name === key)
+      : Option.none();
+    if (Option.isNone(property))
+      return failure("invalid-input", "Invalid input.", "Check the operation input.");
+    fields.push(property.value.name.toString());
+    ast = property.value.type;
+  }
+  return failure(
+    "invalid-input",
+    "Invalid input.",
+    "Check the operation input.",
+    Array.isReadonlyArrayEmpty(fields) ? null : Array.join(fields, "."),
+  );
 };
+
+// The adapter keeps the request fiber alive to receive its structured error and
+// aborts this signal to cancel the worker. Interrupting the request fiber itself
+// still has Effect's usual interruption semantics.
+const cancelledBy = (signal: AbortSignal) =>
+  Effect.callback<never>((resume) => {
+    const abort = () => resume(Effect.interrupt);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    return Effect.sync(() => signal.removeEventListener("abort", abort));
+  });
 
 export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
   op: Operation<I, O> & {
@@ -83,12 +102,13 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
   },
   rawInput: unknown,
   progress: Progress = () => Effect.void,
+  signal?: AbortSignal,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const input = yield* Schema.decodeUnknownEffect(op.input)(rawInput, {
         onExcessProperty: "error",
-      }).pipe(Effect.mapError(invalidInput));
+      }).pipe(Effect.mapError((error) => invalidInput(op.input, error)));
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = yield* (yield* MainCheckout).root.pipe(
@@ -114,9 +134,8 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
             Effect.provideService(FileSystem.FileSystem, fs),
             Effect.provideService(Path.Path, path),
           );
-          const sql = yield* Layer.buildWithScope(
-            migrations.pipe(Layer.provideMerge(sqliteClient(path.join(directory, "cairn.db")))),
-            scope,
+          const sql = yield* RcMap.get(databases, path.join(directory, "cairn.db")).pipe(
+            Effect.provideService(Scope.Scope, scope),
           );
           return yield* makeJournal(id, op.name, started, root).pipe(
             Effect.provideContext(
@@ -125,6 +144,8 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
           );
         }).pipe(Effect.orDie),
       );
+      const reserve = (file: string, stageId: string) =>
+        Effect.flatMap(open, (journal) => journal.reserve(file, stageId));
       const staged = (file: string, device: string, inode: string) =>
         Effect.flatMap(open, (journal) => journal.staged(file, device, inode));
       const publish: (typeof WriteLog)["Service"]["publish"] = (file, device, inode, rename) =>
@@ -144,8 +165,16 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
           if (initialized) yield* open;
           const result = yield* Effect.exit(
             restore(
-              op.run(input).pipe(
-                Effect.provideService(WriteLog, WriteLog.of({ root, changed, staged, publish })),
+              (signal === undefined
+                ? op.run(input)
+                : signal.aborted
+                  ? Effect.interrupt
+                  : Effect.raceFirst(op.run(input), cancelledBy(signal))
+              ).pipe(
+                Effect.provideService(
+                  WriteLog,
+                  WriteLog.of({ root, changed, reserve, staged, publish }),
+                ),
                 Effect.provideService(
                   OperationContext,
                   OperationContext.of({
@@ -159,6 +188,7 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
               ),
             ),
           );
+          const files = yield* Ref.get(changed);
           if (initialized || (yield* exists)) {
             const journal = yield* open;
             yield* journal.finish(
@@ -167,10 +197,10 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
                 : Cause.hasInterruptsOnly(result.cause)
                   ? "interrupted"
                   : "failed",
+              files,
             );
           }
           if (Exit.isSuccess(result)) return result.value;
-          const files = yield* Ref.get(changed);
           return yield* Effect.fail(
             Option.match(Cause.findErrorOption(result.cause), {
               onSome: (error) => errorOf(error, files),
