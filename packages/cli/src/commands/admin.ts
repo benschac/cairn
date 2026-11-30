@@ -1,5 +1,5 @@
 import { HostedOrigin } from "@prddd/contract";
-import { readArchive } from "@prddd/contract/hosted/archive";
+import { maxArchiveParts, readArchive } from "@prddd/contract/hosted/archive";
 import { randomUUID } from "node:crypto";
 import { Array, Config, Console, Effect, FileSystem, Number, Path, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
@@ -8,6 +8,15 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 const originFlag = Flag.String("origin").pipe(Flag.withDescription("The deployment origin"));
 /** The size of each part a restore uploads, well under Cloudflare's 100 MB request body limit. */
 const restorePartBytes = 32 * 1024 * 1024;
+/** An archive needs more parts than the Worker accepts in one restore. */
+class ArchiveTooLarge extends Schema.TaggedError<ArchiveTooLarge>()("ArchiveTooLarge", {
+  bytes: Schema.Number,
+  limit: Schema.Number,
+}) {
+  override get message() {
+    return `A restore takes an archive of at most ${this.limit} bytes (${maxArchiveParts} parts); this one is ${this.bytes} bytes.`;
+  }
+}
 const send = Effect.fn("admin.send")(function* (
   origin: string,
   action: "backup" | "restore",
@@ -39,7 +48,14 @@ const send = Effect.fn("admin.send")(function* (
   }
   // Cloudflare refuses a request body over 100 MB, so the archive goes up in bounded parts.
   const { size } = yield* fs.stat(file);
-  const parts = Number.max(1, Math.ceil(globalThis.Number(size) / partBytes));
+  const bytes = globalThis.Number(size);
+  // The Worker refuses a part number past its limit, so a larger archive fails before the first part.
+  const parts = yield* Effect.succeed(Number.max(1, Math.ceil(bytes / partBytes))).pipe(
+    Effect.filterOrFail(
+      (count) => count <= maxArchiveParts,
+      () => new ArchiveTooLarge({ bytes, limit: maxArchiveParts * partBytes }),
+    ),
+  );
   const run = randomUUID();
   yield* Effect.forEach(
     Array.range(0, parts - 1),
