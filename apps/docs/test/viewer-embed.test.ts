@@ -29,3 +29,11 @@ it.effect("names the page and invalid link step and refuses unsafe origins", () 
     expect(Result.isFailure(origin) && origin.failure).toContain("VITE_DEMO_ORIGIN");
   }),
 );
+
+it.effect("opens the full example on the iframe's configured development origin", () =>
+  Effect.gen(function* () {
+    const html = yield* embed("/section/prd.viewer", "http://localhost:4310");
+    expect(html).toContain('href="http://localhost:4310/section/prd.viewer"');
+    expect(html).toContain('src="http://localhost:4310/section/prd.viewer"');
+  }),
+);

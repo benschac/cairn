@@ -63,3 +63,22 @@ it.effect(
       assert.include(html, '<base href="/docs/getting-started/">');
     }),
 );
+
+it("indexes shell commands as separate fields alongside guide prose", () => {
+  const page = { ...guide, markdown: "# Start\n\n```sh\nprd lint\nprd status\n```" };
+  const entries = searchPagesOf([page]);
+  assert.deepStrictEqual(entries[0]?.blocks, ["Start", "prd lint", "prd status"]);
+  assert.deepStrictEqual(
+    Array.map(matcherOf(entries)("prd status"), (entry) => entry.slug),
+    [page.slug],
+  );
+});
+
+it.effect("keeps the skip link on the landing route", () =>
+  Effect.gen(function* () {
+    const landing = yield* renderPage(guide, [guide], "", "/docs/");
+    assert.include(landing, 'href="/docs/#content"');
+    const canonical = yield* renderPage(guide, [guide]);
+    assert.include(canonical, 'href="/docs/getting-started/#content"');
+  }),
+);

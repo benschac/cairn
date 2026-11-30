@@ -9,6 +9,7 @@ export const renderPage = Effect.fn("renderPage")(function* (
   page: Page,
   pages: ReadonlyArray<Page>,
   demoOrigin = "",
+  route = pageHref(page.slug),
 ) {
   const fence = yield* viewerEmbeds(page, demoOrigin);
   const diagrams = yield* Effect.forEach(Array.dedupe(pageFences(page, "mermaid")), (source) =>
@@ -44,7 +45,7 @@ export const renderPage = Effect.fn("renderPage")(function* (
               ),
             ];
       return h.div.children(
-        h.a.class("skip").attr("href", "#content").children("Skip to content"),
+        h.a.class("skip").attr("href", `${route}#content`).children("Skip to content"),
         h.header.children(
           h.a.class("brand").attr("href", "/docs/").children("prddd", h.span.children("Docs")),
           h.a.attr("href", "/").children("Open viewer ↗"),
@@ -75,6 +76,7 @@ export const renderPage = Effect.fn("renderPage")(function* (
           ),
           h.main
             .id("content")
+            .attr("tabindex", "-1")
             .class("prose")
             .children(
               renderMarkdown(page.markdown, h, {

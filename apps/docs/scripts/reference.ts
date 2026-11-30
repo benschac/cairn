@@ -28,8 +28,12 @@ const fallbackText = (fallbacks: ReadonlyArray<CommandSpec.Fallback>): string =>
         ),
         ", ",
       );
+const metadataOr = <A>(value: A | undefined, fallback: A) =>
+  Option.getOrElse(Option.fromUndefinedOr(value), () => fallback);
 const repeats = (bounds: CommandSpec.VariadicBounds | undefined) =>
-  bounds === undefined ? "" : ` (repeat ${bounds.min ?? 0}–${bounds.max ?? "∞"})`;
+  bounds === undefined
+    ? ""
+    : ` (repeat ${metadataOr(bounds.min, 0)}–${metadataOr<number | string>(bounds.max, "∞")})`;
 const flagsTable = (flags: ReadonlyArray<CommandSpec.Flag>) =>
   Array.isReadonlyArrayEmpty(flags)
     ? []
@@ -38,7 +42,10 @@ const flagsTable = (flags: ReadonlyArray<CommandSpec.Flag>) =>
         Array.map(
           flags,
           (flag) =>
-            `| \`--${flag.name}\` ${Array.join(flag.aliases, ", ")} | ${cell(flag.typeName + repeats(flag.variadic))} | ${flag.required ? "yes" : "no"} | ${cell(fallbackText(flag.fallbacks))} | ${cell(flag.description ?? "—")} |`,
+            `| \`--${flag.name}\` ${Array.join(
+              Array.map(flag.aliases, (name) => `${String.length(name) === 1 ? "-" : "--"}${name}`),
+              ", ",
+            )} | ${cell(flag.typeName + repeats(flag.variadic))} | ${flag.required ? "yes" : "no"} | ${cell(fallbackText(flag.fallbacks))} | ${cell(metadataOr(flag.description, "—"))} |`,
         ),
       );
 const pathsOf = (
@@ -73,19 +80,32 @@ export const commandPages = (root: Command.Command.Any) =>
       );
       const markdown = Array.join(
         Array.flatten([
-          ["# " + title, "", spec.description ?? "", "", "## Usage", "", "```sh", usage, "```"],
+          [
+            "# " + title,
+            "",
+            metadataOr(spec.description, ""),
+            "",
+            "## Usage",
+            "",
+            "```sh",
+            usage,
+            "```",
+          ],
           section(
             "Arguments",
             Array.map(
               spec.arguments,
               (arg) =>
-                `- \`${arg.name}\` (${arg.typeName}${repeats(arg.variadic)}). ${arg.description ?? ""}`,
+                `- \`${arg.name}\` (${arg.typeName}${repeats(arg.variadic)}). ${metadataOr(arg.description, "")}`,
             ),
           ),
           section("Flags", flagsTable(local)),
           section(
             "Subcommands",
-            Array.map(spec.subcommands, (sub) => `- \`${sub.name}\` ${sub.description ?? ""}`),
+            Array.map(
+              spec.subcommands,
+              (sub) => `- \`${sub.name}\` ${metadataOr(sub.description, "")}`,
+            ),
           ),
           section(
             "Global flags",

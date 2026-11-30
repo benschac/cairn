@@ -115,7 +115,7 @@ export const linkCommand = Command.make(
   Struct.assign(linkArguments, {
     base: Flag.String("base").pipe(
       Flag.withDescription(
-        "The origin to print before the path; an empty value prints the path alone",
+        `The viewer origin (default ${DEFAULT_BASE}). An empty value prints the path alone.`,
       ),
       Flag.withDefault(DEFAULT_BASE),
     ),

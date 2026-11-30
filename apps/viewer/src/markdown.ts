@@ -754,9 +754,16 @@ const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<OwnedBlock> 
 
 /** Searchable fields for standalone Markdown pages whose headings do not carry section IDs. */
 export const pageSearchText = (tree: Root) =>
-  Array.flatMap(tree.children, (node) =>
-    node.type === "heading" ? [textOf(node)] : Array.map(blocksOf(node), (block) => block.text),
-  );
+  Array.flatMap(tree.children, function fields(node: RootContent): ReadonlyArray<string> {
+    if (node.type === "heading") return [textOf(node)];
+    if (node.type === "code")
+      return node.lang === "mermaid" || node.lang === "cairn-viewer"
+        ? []
+        : Array.filter(String.split(node.value, "\n"), String.isNonEmpty);
+    if (node.type === "list" || node.type === "listItem" || node.type === "blockquote")
+      return Array.flatMap(node.children, fields);
+    return Array.map(blocksOf(node), (block) => block.text);
+  });
 
 /** What search reads of a document, found in the same pass as its parse. */
 export interface MarkdownDocument {

@@ -13,14 +13,18 @@ it.layer(NodeServices.layer)("generated command reference", (t) => {
         Command.withSubcommands([
           Command.make("fixture", {
             line: Flag.String("line").pipe(Flag.atLeast(0)),
-            file: Flag.String("file").pipe(Flag.withDefault("plan.md")),
+            file: Flag.String("file").pipe(
+              Flag.withAlias("f"),
+              Flag.withAlias("filename"),
+              Flag.withDefault("plan.md"),
+            ),
           }).pipe(Command.withDescription("Read the fixture file")),
         ]),
       );
       const pages = yield* commandPages(root);
       expect(Array.map(pages, (page) => page.title)).toEqual(["prd fixture"]);
       expect(pages[0]?.markdown).toContain("Read the fixture file");
-      expect(pages[0]?.markdown).toContain("--file");
+      expect(pages[0]?.markdown).toContain("`--file` -f, --filename");
       expect(pages[0]?.markdown).toMatch(/--line.*repeat 0–∞.*no/);
       expect(pages[0]?.markdown).toContain('"plan.md"');
     }),

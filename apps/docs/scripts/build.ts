@@ -62,7 +62,10 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
       yield* fs.makeDirectory(target, { recursive: true });
       const html = yield* renderPage(page, pages, demoOrigin);
       yield* fs.writeFileString(path.join(target, "index.html"), html);
-      if (page.slug === home.slug) yield* fs.writeFileString(path.join(output, "index.html"), html);
+      if (page.slug === home.slug) {
+        const landing = yield* renderPage(page, pages, demoOrigin, "/docs/");
+        yield* fs.writeFileString(path.join(output, "index.html"), landing);
+      }
       return yield* Effect.void;
     }),
   );
