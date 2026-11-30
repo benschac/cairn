@@ -58,8 +58,9 @@ it("applies only matching tier and long-context rates and charges reported write
   });
   const rates = catalog(model("small", [priority, rate]));
   const matched = Struct.assign(call, { tier: "priority", cacheWrite: 10 });
-  expect(estimateOf([matched], rates).usd).toBe(280 / 1000000);
-  expect(estimateOf([Struct.assign(matched, { input: 101 })], rates).usd).toBe(1030 / 1000000);
+  expect(estimateOf([matched], rates).usd).toBe(250 / 1000000);
+  expect(estimateOf([Struct.assign(matched, { input: 101 })], rates).usd).toBe(930 / 1000000);
+  expect(estimateOf([{ ...matched, cacheWrite: 61 }], rates).usd).toBeNull();
   const unknowns: CallUsage[] = [
     Struct.assign(call, { tier: "flex" }),
     Struct.assign(call, { model: null }),
@@ -73,7 +74,7 @@ it("applies only matching tier and long-context rates and charges reported write
     sources: [],
   });
   expect(estimateOf(Array.prepend(unknowns, matched), rates)).toMatchObject({
-    usd: 280 / 1000000,
+    usd: 250 / 1000000,
     coverage: { calls: 6, priced: 1 },
   });
 });
@@ -88,31 +89,74 @@ it("rounds the sum of fractional charges once per call", () => {
   expect(estimateOf([tiny, tiny], rates).usd).toBe(0.000004);
 });
 
-const cards = (unit: number) =>
-  catalog(
-    model("small", [
-      Struct.assign(rate, {
-        inputPerMTok: unit,
-        outputPerMTok: unit,
-        cachedInputPerMTok: unit,
-      }),
-    ]),
+it("leaves ambiguous IDs and ambiguous fallback names unpriced", () => {
+  const a = model("small", [rate]);
+  const b = { ...a, provider: "other", prices: [{ ...rate, inputPerMTok: 6 }] };
+  Array.forEach(
+    [
+      [a, b],
+      [b, a],
+      [
+        { ...a, id: "a" },
+        { ...b, id: "b" },
+      ],
+    ],
+    (models) => {
+      expect(estimateOf([call], catalog(...models))).toMatchObject({
+        usd: null,
+        coverage: { priced: 0 },
+      });
+    },
   );
+  expect(estimateOf([call], catalog(a, { ...b, id: "other" })).coverage.priced).toBe(1);
+});
 
-const count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 }));
+const priced = (usage: ReadonlyArray<CallUsage>, prices: Price) => {
+  const result = estimateOf(usage, catalog(model("small", [prices])));
+  expect(result.coverage.priced).toBe(Array.length(usage));
+  if (result.usd === null) throw new Error("Expected priced usage");
+  return result.usd;
+};
+
+const count = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }));
 it.prop(
-  "sums call estimates at micro-dollar precision, and cheaper rates never raise the total",
+  "sums priced calls and never increases cost when one applicable rate falls",
   [Schema.NonEmptyArray(count), count],
   ([counts, price]) => {
-    const calls = Array.map(counts, (n) => Struct.assign(call, { input: n, cachedInput: 0 }));
-    const rates = cards(price / 100);
-    const total = estimateOf(calls, rates);
-    const micros = N.sumAll(
-      Array.map(calls, (c) => Math.round(Number(estimateOf([c], rates).usd) * 1000000)),
+    const unit = price / 100;
+    const card = {
+      ...rate,
+      inputPerMTok: unit,
+      cachedInputPerMTok: unit,
+      cacheWritePerMTok: unit,
+      outputPerMTok: unit,
+    };
+    const calls = Array.map(counts, (n) => ({
+      ...call,
+      input: n * 3,
+      cachedInput: n,
+      cacheWrite: n,
+      output: n,
+    }));
+    const longContext = {
+      above: 0,
+      inputPerMTok: unit * 2,
+      cachedInputPerMTok: unit * 2,
+      outputPerMTok: unit * 2,
+    };
+    const longTotal = priced(calls, { ...card, longContext });
+    Array.forEach(["inputPerMTok", "cachedInputPerMTok", "outputPerMTok"] as const, (field) =>
+      expect(
+        priced(calls, { ...card, longContext: { ...longContext, [field]: unit } }),
+      ).toBeLessThanOrEqual(longTotal),
     );
-    expect(total.usd).toBe(micros / 1000000);
-    expect(Number(estimateOf(calls, cards(price / 200)).usd)).toBeLessThanOrEqual(
-      Number(total.usd),
+    const total = priced(calls, card);
+    expect(total).toBe(
+      N.sumAll(Array.map(calls, (c) => Math.round(priced([c], card) * 1000000))) / 1000000,
+    );
+    Array.forEach(
+      ["inputPerMTok", "cachedInputPerMTok", "cacheWritePerMTok", "outputPerMTok"] as const,
+      (field) => expect(priced(calls, { ...card, [field]: unit / 2 })).toBeLessThanOrEqual(total),
     );
   },
 );
