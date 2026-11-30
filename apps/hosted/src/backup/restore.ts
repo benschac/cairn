@@ -27,13 +27,53 @@ const batchBytes = 2 * 1024 * 1024;
 const chunkRows = 500;
 const chunkBytes = 4 * 1024 * 1024;
 
+type Storage = { readonly DB: D1Database; readonly BLOBS: R2Bucket };
+/** Removes what a restore or an upload of archive parts staged under `run`. */
+export const erase = (env: Storage, run: string) =>
+  Effect.gen(function* () {
+    yield* Effect.forEach(
+      [`admin-restore/${run}/`, `admin-upload/${run}/`],
+      (prefix) =>
+        Effect.gen(function* () {
+          // loop: R2 lists at most 1,000 keys at a time, and each pass deletes what it listed.
+          while (true) {
+            const { objects } = yield* stored(() => env.BLOBS.list({ prefix }));
+            if (!Array.isReadonlyArrayNonEmpty(objects)) break;
+            yield* stored(() => env.BLOBS.delete(Array.map(objects, (object) => object.key)));
+          }
+        }),
+      { discard: true },
+    );
+    yield* stored(() =>
+      env.DB.batch([
+        env.DB.prepare("delete from admin_restore_entries where run=?").bind(run),
+        env.DB.prepare("delete from admin_restore_runs where run=?").bind(run),
+      ]),
+    );
+  });
+/** Removes what runs started over a day ago left behind: a Worker that was stopped never ran its clean-up. */
+export const sweepRestores = (env: Storage) =>
+  stored(() =>
+    env.DB.prepare(
+      "select run from admin_restore_runs where started<unixepoch()-86400 order by started limit 10",
+    ).all<{ run: string }>(),
+  ).pipe(
+    Effect.flatMap(({ results }) =>
+      Effect.forEach(results, ({ run }) => erase(env, run), { discard: true }),
+    ),
+  );
+
 export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<Uint8Array, E>) =>
   Effect.gen(function* () {
     const db = env.DB;
+    yield* sweepRestores(env);
     const occupied = () =>
       stored(() => db.prepare("select 1 from workspaces limit 1").first<number>());
     if ((yield* occupied()) !== null) return yield* new Occupied({});
     const run = randomUUID();
+    yield* stored(() =>
+      db.prepare("insert into admin_restore_runs values(?,unixepoch())").bind(run).run(),
+    );
     const digest = createHash("sha256");
     const present = yield* stored(() =>
       db.prepare("select name from sqlite_master where type='table'").all<{ name: string }>(),
@@ -45,25 +85,11 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
       ).pipe(Effect.map(({ results }) => [table, Array.map(results, (c) => c.name)] as const)),
     );
     let seq = 0;
-    const staged = () =>
-      db.prepare(
-        "select seq from admin_restore_entries where run=? and document is not null and seq>? order by seq limit 100",
-      );
     const clean = Effect.gen(function* () {
       yield* stored(() =>
         db.prepare("delete from admin_restore_claim where owner=?").bind(run).run(),
       );
-      let cursor = -1;
-      // loop: erase bounded batches of staged revision bodies after success or rejection.
-      while (true) {
-        const { results } = yield* stored(() => staged().bind(run, cursor).all<{ seq: number }>());
-        if (!Array.isReadonlyArrayNonEmpty(results)) break;
-        yield* stored(() => env.BLOBS.delete(Array.map(results, (r) => stageKey(run, r.seq))));
-        cursor = Array.lastNonEmpty(results).seq;
-      }
-      yield* stored(() =>
-        db.prepare("delete from admin_restore_entries where run=?").bind(run).run(),
-      );
+      yield* erase(env, run);
     });
     // Rows are staged in batches, so a restore makes a few storage calls per thousand rows, not one per row.
     let statements: ReadonlyArray<D1PreparedStatement> = [];
