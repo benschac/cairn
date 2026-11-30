@@ -159,7 +159,24 @@ const encodeGo = (value: unknown) =>
     />/gu,
     "\\u003e",
   )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(encodeJson(value))));
-const encoders = { json: encodeJson, go: encodeGo };
+/** Each UTF-16 code unit of a character as a backslash, `u` and four lowercase hex digits. */
+const unitEscapes = (char: string) =>
+  Array.join(
+    Array.map(
+      Array.getSomes(Array.makeBy(String.length(char), (index) => String.charCodeAt(char, index))),
+      (unit) => "\\u" + String.padStart(4, "0")(unit.toString(16)),
+    ),
+    "",
+  );
+/** Python's encoder, by default, writes every non-ASCII code unit as an escape. */
+const encodePython = (value: unknown) =>
+  Array.join(
+    Array.map(Array.fromIterable(encodeJson(value)), (char) =>
+      /\p{ASCII}/u.test(char) ? char : unitEscapes(char),
+    ),
+    "",
+  );
+const encoders = { json: encodeJson, go: encodeGo, python: encodePython };
 type Encoder = keyof typeof encoders;
 const readOutput = Schema.decodeSync(
   Schema.fromJsonString(Schema.Struct({ output: Schema.String })),
@@ -196,11 +213,37 @@ it.effect("redacts an environment value that a nested document escaped once or t
   }),
 );
 
+it.effect("redacts a non-ASCII environment value that Python's encoder escaped", () =>
+  Effect.gen(function* () {
+    const astral = "key-\u{1f511}-value";
+    const values = ["p\u{e4}ssw\u{f6}rd-x", astral];
+    const nestings: ReadonlyArray<ReadonlyArray<Encoder>> = [
+      ["python"],
+      ["python", "python"],
+      ["json", "python"],
+      ["python", "json"],
+    ];
+    const cases = Array.cartesian(values, nestings);
+    const lines = Array.map(cases, ([secret, inner]) => nest(secret, inner));
+    // The line holds the secret only as escapes, as Python wrote it.
+    expect(
+      Array.some(lines, (line) => Array.some(values, (secret) => String.includes(secret)(line))),
+    ).toBe(false);
+    // A character outside the basic plane is written as its two surrogates.
+    expect(String.length(unitEscapes("\u{1f511}"))).toBe(12);
+    expect(String.includes(unitEscapes("\u{1f511}"))(encodePython(astral))).toBe(true);
+    const results = yield* Effect.forEach(cases, ([secret, inner]) => redactNested(secret, inner));
+    expect(results).toEqual(
+      Array.map(cases, () => ({ inner: "[REDACTED:env]", redactions: { env: 1 } })),
+    );
+  }),
+);
+
 it.effect.prop(
   "a secret is redacted however its document was encoded inside the line",
   {
     secret: Schema.String.check(Schema.isMinLength(8)),
-    inner: Schema.Array(Schema.Literals(["json", "go"])).check(Schema.isMaxLength(2)),
+    inner: Schema.Array(Schema.Literals(["json", "go", "python"])).check(Schema.isMaxLength(2)),
   },
   ({ secret, inner }) =>
     Effect.map(redactNested(secret, inner), (clean) => {
