@@ -358,18 +358,28 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
   }
   const { current, changed, edited } = yield* changesSince(state.review.checkpoint, stored);
   // A stopped process may already have published some approved task files. Continue only the same
-  // answer and only when each changed file has exactly the bytes in its immutable write set.
+  // answer and only when each changed file has exactly the bytes in its immutable write set, and
+  // the stopped claim published it: another approval with the same writes is not this one's.
+  const published =
+    row.claim === null
+      ? []
+      : yield* sql<{
+          value: string;
+        }>`select j.value from operations o, json_each(o.changed) j where o.id=${row.claim}`;
   const recovering =
     row.claim !== null &&
     row.answerHash === responseHash &&
     state.review.checkpoint === "tasks" &&
     answer.answer === "yes" &&
     Array.isReadonlyArrayNonEmpty(changed) &&
-    Array.every(changed, (file) =>
-      Array.some(
-        state.writes,
-        (write) => write.file === file && hash(write.text) === current.files[file],
-      ),
+    Array.every(
+      changed,
+      (file) =>
+        Array.some(published, ({ value }) => value === `.cairn/${file}`) &&
+        Array.some(
+          state.writes,
+          (write) => write.file === file && hash(write.text) === current.files[file],
+        ),
     );
   if (
     ((current.revision !== row.revision && !edited) || Array.isReadonlyArrayNonEmpty(changed)) &&
