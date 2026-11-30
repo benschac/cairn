@@ -9,7 +9,7 @@ import {
   Me,
   MyWorkspace,
   NewWorkspace,
-  PlanRecord,
+  PlanViewRecord,
   Revision,
   RevisionBody,
   RevisionId,
@@ -330,7 +330,7 @@ export const importMarkdown = Effect.fn("importMarkdown")(function* (
 
 // PLAN SOURCE
 
-const PlanReply = Schema.Struct({ record: PlanRecord });
+const PlanReply = Schema.Struct({ record: PlanViewRecord });
 
 const ApprovalsReply = Schema.Struct({ approvals: Schema.Array(GateApproval) });
 

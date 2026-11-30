@@ -1,4 +1,6 @@
 import { ProgressEvent } from "./room.ts";
+import { PlanUpload } from "./plan-upload.ts";
+import { PlanRecord, PlanViewRecord } from "./plan.ts";
 import { Agent, AgentScope } from "./access.ts";
 import { AgentId, EventId } from "./ids.ts";
 import {
@@ -428,6 +430,22 @@ export class AgentsApi extends HttpApiGroup.make("agents")
     }),
   ) {}
 
+export class PlansApi extends HttpApiGroup.make("plans")
+  .add(
+    HttpApiEndpoint.post("upload", "/api/documents/:id/plan", {
+      params: { id: DocumentId },
+      payload: PlanUpload,
+      success: PlanRecord,
+      error: [Forbidden, NotFound, Unauthenticated, StaleAuthorization],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("read", "/api/documents/:id/plan", {
+      params: { id: DocumentId },
+      success: Schema.Struct({ record: PlanViewRecord, snapshot: Schema.Json }),
+      error: [NotFound, Unauthenticated],
+    }),
+  ) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -436,6 +454,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(RoomStateApi)
   .add(RevisionsApi)
   .add(AgentsApi)
+  .add(PlansApi)
   .add(MembersApi)
   .add(DocumentsApi)
   .add(VisibilityApi)

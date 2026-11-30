@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 
 import { Sha256Hex } from "../judgments.ts";
 import { TaskId } from "../ids.ts";
@@ -19,6 +19,12 @@ export const PlanRecord = Schema.Struct({
   uploadedBy: Author,
 });
 export type PlanRecord = typeof PlanRecord.Type;
+
+/** Provenance shown by the reader, including anonymous views of a published plan. */
+export const PublicPlanRecord = Schema.Struct(
+  Struct.pick(PlanRecord.fields, ["documentId", "id", "manifestHash", "source", "uploadedAt"]),
+);
+export const PlanViewRecord = Schema.Union([PlanRecord, PublicPlanRecord]);
 
 /** A person's approval of a task's gate, and what they approved it against. */
 export const GateApproval = Schema.Struct({

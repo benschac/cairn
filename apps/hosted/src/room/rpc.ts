@@ -1,3 +1,4 @@
+import { PlanRecord, PlanUpload, StoredPlan } from "@prddd/contract/hosted";
 import { RevocationNotice } from "../revocation-target.ts";
 import { ProgressEvent } from "@prddd/contract/hosted";
 import {
@@ -48,6 +49,12 @@ export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
   Rpc.make("refreshPublicIndex", { success: Schema.Void }),
+  Rpc.make("uploadPlan", {
+    payload: PlanUpload.pipe(Schema.fieldsAssign(writer)),
+    success: PlanRecord,
+    error: StaleAuthorization,
+  }),
+  Rpc.make("readPlan", { success: StoredPlan, error: NotFound }),
   Rpc.make("repairIndexes", { success: Schema.Void }),
   Rpc.make("save", {
     payload: SaveInput.pipe(

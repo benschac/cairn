@@ -13,3 +13,5 @@ export * from "./workspace.ts";
 export * from "./document-link.ts";
 
 export * from "./members-api.ts";
+
+export * from "./plan-upload.ts";
