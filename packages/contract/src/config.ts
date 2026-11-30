@@ -1,5 +1,6 @@
-import { Array, Effect, Number, Predicate, Schema } from "effect";
+import { Array, DateTime, Effect, Number, Option, Predicate, Schema } from "effect";
 
+import { Route } from "./attempts.ts";
 import { Reasoning, Slug } from "./manifest.ts";
 import { MaxRefinementRounds } from "./refinement.ts";
 
@@ -174,11 +175,77 @@ const judgeGatewayNeedsBaseUrl = Schema.makeFilter<typeof JudgeFields.Type>(
 
 const Judge = JudgeFields.pipe(Schema.check(passAboveFlag), Schema.check(judgeGatewayNeedsBaseUrl));
 
+const rate = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
+const effectiveDate = Schema.String.check(
+  Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u),
+  Schema.makeFilter(
+    (day: string) =>
+      Option.exists(DateTime.make(day), (date) => DateTime.formatIsoDateUtc(date) === day) ||
+      "expected a calendar date",
+  ),
+);
+const rates = {
+  inputPerMTok: rate,
+  cachedInputPerMTok: rate,
+  outputPerMTok: rate,
+};
+
+export const Price = Schema.Struct({
+  effective: effectiveDate,
+  source: Schema.NonEmptyString,
+  tier: Schema.optionalKey(Schema.NonEmptyString),
+  ...rates,
+  cacheWritePerMTok: Schema.optionalKey(rate),
+  longContext: Schema.optionalKey(
+    Schema.Struct({ above: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), ...rates }),
+  ),
+});
+export type Price = typeof Price.Type;
+
+export const CatalogModel = Schema.Struct({
+  name: Schema.NonEmptyString,
+  id: Schema.NonEmptyString,
+  provider: Schema.NonEmptyString,
+  reasoning: Schema.Array(Reasoning),
+  description: Schema.String,
+  harnesses: Schema.Array(Schema.NonEmptyString),
+  routes: Schema.Array(Route),
+  prices: Schema.Array(Price),
+});
+export type CatalogModel = typeof CatalogModel.Type;
+export const Catalog = Schema.Struct({
+  version: Schema.NonEmptyString,
+  models: Schema.Array(CatalogModel),
+});
+export type Catalog = typeof Catalog.Type;
+export const ModelAccess = Schema.Struct({
+  route: Route,
+  provider: Schema.NonEmptyString,
+  models: Schema.Union([Schema.Literal("all"), Schema.Array(Schema.NonEmptyString)]),
+  note: Schema.optionalKey(Schema.String),
+});
+export type ModelAccess = typeof ModelAccess.Type;
+const Routing = Schema.Struct({
+  catalog: Catalog.pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({ version: "legacy", models: [] })),
+  ),
+  access: Schema.Array(ModelAccess).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  harnesses: Schema.Array(Schema.NonEmptyString).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
+  prefer: Schema.Struct({
+    subscriptionsFirst: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+    ceilingUsd: Schema.optionalKey(rate),
+    faster: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+});
+
 /**
  * `.cairn/config.json`. Every field has a default, so `{}` decodes to the defaults, and a
  * missing file is read as `{}`.
  */
 export const Config = Schema.Struct({
+  routing: Routing.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   categories: Schema.Array(Category).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(CATEGORIES)),
   ),
