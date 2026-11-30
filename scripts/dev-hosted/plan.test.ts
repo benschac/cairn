@@ -3,12 +3,14 @@ import { test } from "node:test";
 
 import { Array, Effect, HashSet, Option, Ref, Result, Schema } from "effect";
 
-import { BLOCK_SIZE, BLOCKS, FIRST_PORT, localPlanOf, NoFreePorts } from "./plan.ts";
+import { BLOCK_SIZE, BLOCKS, localPlanOf, NoFreePorts } from "./plan.ts";
 
 /** Many roots, a few of them under one another, spread over the whole range by their hashes. */
 const ROOTS = Array.makeBy(1500, (i) => `/Users/dev/work/tree-${i}/repo`);
 
-const LAST_PORT = FIRST_PORT + BLOCK_SIZE * BLOCKS - 1;
+// The range the spec names, written out rather than derived from the planner's constants.
+const LOWEST = 4400;
+const LAST_PORT = 8399;
 
 const planOf = (root: string, taken: Iterable<number> = []) => {
   const takenPorts = HashSet.fromIterable(taken);
@@ -30,10 +32,15 @@ await test("two different roots never share a data directory", () => {
   assert.equal(Array.length(Array.dedupe(dirs)), Array.length(ROOTS));
 });
 
+await test("a known root gets the block its hash names", () => {
+  // SHA-256("/Users/dev/work/tree-0/repo") starts with a two-byte value whose remainder mod 400 is 114.
+  assert.deepEqual(planOf("/Users/dev/work/tree-0/repo").ports, { web: 5540, worker: 5541 });
+});
+
 await test("every port lies in 4400 to 8399, and web and worker differ", () => {
   Array.forEach(ROOTS, (root) => {
     const { web, worker } = planOf(root).ports;
-    assert.ok(web >= FIRST_PORT && web <= LAST_PORT && worker >= FIRST_PORT && worker <= LAST_PORT);
+    assert.ok(web >= LOWEST && web <= LAST_PORT && worker >= LOWEST && worker <= LAST_PORT);
     assert.notEqual(web, worker);
     assert.equal(web % BLOCK_SIZE, 0);
     assert.equal(worker, web + 1);
@@ -58,19 +65,19 @@ await test("a root whose first block is taken gets the next block, and wraps at 
     const first = planOf(root).ports.web;
     // One port of the block is enough to take it, not only web and worker.
     const next = planOf(root, [first + BLOCK_SIZE - 1]).ports.web;
-    assert.equal(next, first + BLOCK_SIZE > LAST_PORT ? FIRST_PORT : first + BLOCK_SIZE);
+    assert.equal(next, first + BLOCK_SIZE > LAST_PORT ? LOWEST : first + BLOCK_SIZE);
   });
   const edge = Array.findFirst(
     ROOTS,
     (root) => planOf(root).ports.web === LAST_PORT - BLOCK_SIZE + 1,
   );
   assert.ok(Option.isSome(edge), "some root starts in the last block");
-  assert.equal(planOf(edge.value, [LAST_PORT - BLOCK_SIZE + 1]).ports.web, FIRST_PORT);
+  assert.equal(planOf(edge.value, [LAST_PORT - BLOCK_SIZE + 1]).ports.web, LOWEST);
 });
 
 await test("the same root and the same free ports give the same plan", () => {
   Array.forEach(ROOTS, (root, i) => {
-    const taken = Array.makeBy(i % 7, (k) => FIRST_PORT + BLOCK_SIZE * k * 13);
+    const taken = Array.makeBy(i % 7, (k) => LOWEST + BLOCK_SIZE * k * 13);
     assert.deepEqual(planOf(root, taken), planOf(root, taken));
   });
 });
@@ -91,5 +98,7 @@ await test("with no free block the plan fails and says so", () => {
   assert.ok(Schema.is(NoFreePorts)(outcome.failure));
   assert.equal(outcome.failure.tried, BLOCKS);
   assert.match(outcome.failure.message, /no free block/);
-  assert.equal(HashSet.size(probed), BLOCKS * BLOCK_SIZE);
+  // Every block was tried: each one's first port was probed, and no block's later ports were.
+  assert.equal(HashSet.size(probed), BLOCKS);
+  assert.ok(HashSet.has(probed, LOWEST) && HashSet.has(probed, LAST_PORT - BLOCK_SIZE + 1));
 });

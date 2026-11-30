@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { Array, Effect, Number, Option, Schema } from "effect";
+import { Array, Boolean, Effect, Number, Option, Schema } from "effect";
 
 /** The first port of the first block. */
 export const FIRST_PORT = 4400;
@@ -65,7 +65,10 @@ export const localPlanOf = (
   const start = startBlockOf(root);
   const blocks = Array.makeBy(BLOCKS, (step) => Number.remainder(start + step, BLOCKS));
   return Effect.findFirst(blocks, (block) =>
-    Effect.forEach(portsOf(block), isFree).pipe(Effect.map(Array.every((free) => free))),
+    // Stops at the first taken port, so a taken block costs one probe, not ten.
+    Effect.findFirst(portsOf(block), (port) => Effect.map(isFree(port), Boolean.not)).pipe(
+      Effect.map(Option.isNone),
+    ),
   ).pipe(
     Effect.flatMap(
       Option.match({
