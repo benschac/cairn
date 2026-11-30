@@ -29,7 +29,7 @@ import { lineOfTask } from "../print-stack.ts";
 import { TraceStore } from "../trace-store.ts";
 import { CAIRN_DIRECTORY, loadManifest } from "../workspace.ts";
 
-import { runOperation } from "../operations/run.ts";
+import { errorOf, runOperation } from "../operations/run.ts";
 import { statusOperationFor } from "../operations/status.ts";
 import { reportOperationError } from "../operations/cli.ts";
 
@@ -258,18 +258,21 @@ export const statusCommand = Command.make(
       }
       const { trace } = yield* runOperation(statusOperationFor(json), {
         task: Option.getOrNull(selected),
-      }).pipe(reportOperationError);
+      }).pipe(
+        Effect.provide(
+          Layer.unwrap(
+            Effect.gen(function* () {
+              const root = yield* (yield* MainCheckout).root.pipe(
+                Effect.mapError((error) => errorOf(error, [])),
+              );
+              return gitLayer(root);
+            }),
+          ),
+        ),
+        reportOperationError,
+      );
       yield* printStatus(trace, { json, task: Option.getOrUndefined(task) });
       const manifest = yield* loadManifest;
       return yield* Effect.asVoid(refreshSnapshot(manifest, trace.tasks));
-    }).pipe(
-      Effect.provide(
-        Layer.unwrap(
-          Effect.gen(function* () {
-            const root = yield* (yield* MainCheckout).root;
-            return gitLayer(root);
-          }),
-        ),
-      ),
-    ),
+    }),
 ).pipe(Command.withDescription("Print each stack with its tasks' status, then the warnings"));
