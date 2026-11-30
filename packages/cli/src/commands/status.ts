@@ -230,6 +230,12 @@ const printStatus = Effect.fn("status.print")(function* (
     yield* Console.log(lineOfTask(row, 0, { branch: true, note: () => readinessOf(task) }));
     const block = formatStatements(task, trace, { order: "document" });
     if (String.isNonEmpty(block)) yield* Console.log(block);
+    // The operation reports each interrupted operation once, so the task view shows them too.
+    yield* Effect.forEach(
+      Array.filter(trace.warnings, (warning) => warning.kind === "interrupted-operation"),
+      (warning) => Console.log(`warning: ${warning.message}`),
+      { discard: true },
+    );
   } else {
     yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
   }
@@ -254,6 +260,19 @@ export const statusCommand = Command.make(
       if (Option.isSome(task) && (json || Option.isSome(selected))) {
         return yield* new StatusTaskError({
           message: "Choose --task for the task report or use the positional task with --json.",
+        });
+      }
+      // An unknown --task fails before the operation reports any interrupted operation, and the
+      // operation still derives every task, so the snapshot below refreshes them all. A manifest
+      // that cannot be read is the operation's to report, with its recovery hint.
+      const planned = yield* Effect.option(loadManifest);
+      if (
+        Option.isSome(task) &&
+        Option.isSome(planned) &&
+        !Array.some(planned.value.tasks, (item) => item.id === task.value)
+      ) {
+        return yield* new StatusTaskError({
+          message: `${task.value} is not a task in the manifest`,
         });
       }
       const { trace } = yield* runOperation(statusOperationFor(json), {
