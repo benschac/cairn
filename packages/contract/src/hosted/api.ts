@@ -258,6 +258,20 @@ export class VisibilityApi extends HttpApiGroup.make("visibility").add(
     error: [NotFound, Forbidden, Unauthenticated, InvalidInput, LimitReached, StaleAuthorization],
   }),
 ) {}
+export const PublicEntry = Schema.Struct({
+  id: Document.fields.id,
+  workspaceId: Document.fields.workspaceId,
+  title: Document.fields.title,
+  updatedAt: Document.fields.updatedAt,
+});
+export type PublicEntry = typeof PublicEntry.Type;
+
+export class PublicDocumentsApi extends HttpApiGroup.make("publicDocuments").add(
+  HttpApiEndpoint.get("search", "/api/public/documents", {
+    query: { q: Schema.optionalKey(Schema.String) },
+    success: Schema.Array(PublicEntry),
+  }),
+) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -267,5 +281,6 @@ export const HostedApi = HttpApi.make("hosted")
   .add(RevisionsApi)
   .add(DocumentsApi)
   .add(VisibilityApi)
+  .add(PublicDocumentsApi)
   .add(RoomSocketApi)
   .middleware(DecodeFailures);

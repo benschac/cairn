@@ -87,11 +87,11 @@ const loaded = Effect.fn("directoryDocument")(function* (
   id: DocumentId,
   action: "document.read" | "document.export" | "document.history" | "document.edit",
 ) {
+  const { get } = yield* directory;
+  const record = yield* get(id).pipe(Effect.flatMap(Effect.fromOption), Effect.mapError(missing));
   const { facts, epoch } = yield* factsFor(id, null);
   if (action === "document.edit") yield* authorize(facts, { _tag: action });
   else yield* authorizeRead(facts, { _tag: action });
-  const { get } = yield* directory;
-  const record = yield* get(id).pipe(Effect.flatMap(Effect.fromOption), Effect.mapError(missing));
   return { record, facts, epoch };
 });
 

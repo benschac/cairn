@@ -1,8 +1,8 @@
-import { backfillPublicSearch } from "../src/d1/search.ts";
+import { backfillPublicSearch, indexBody } from "../src/d1/search.ts";
 import { env } from "cloudflare:workers";
 import { Document, RevisionBody } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
-import { Deferred, Effect, Option, Schema } from "effect";
+import { Deferred, Effect, Option, Schema, String } from "effect";
 import {
   bindings,
   address,
@@ -68,6 +68,7 @@ it.effect(
       expect(published.status).toBe(204);
       const rendered = yield* send(url).pipe(Effect.flatMap(bodyOf));
       expect(rendered).toContain("<article");
+      expect(rendered).toContain("public-prd-reader");
       expect(rendered).toContain("Milestone Kestrel.");
       expect(rendered).toContain('property="og:title" content="Roadmap"');
       expect(rendered).toContain('rel="canonical"');
@@ -186,3 +187,55 @@ it.effect(
       expect(text).not.toContain("Never publish");
     }),
 );
+
+it.effect("publishes the authoritative head and searches terms across D1-safe index chunks", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("fresh-head"));
+    const doc = (yield* post(
+      "/api/workspaces/" + owner.workspaceId + "/documents",
+      { title: "Fresh source", markdown: "# Old\n\nretiredphrase", clientId: "new" },
+      owner.cookie,
+    ).pipe(Effect.flatMap(answerOf(Document)))).body;
+    const revision = (yield* post(
+      "/api/documents/" + doc.id + "/revisions",
+      {
+        kind: "prd",
+        base: doc.current.prd,
+        markdown: "# Fresh\n\nreplacementphrase",
+        clientId: "new-head",
+      },
+      owner.cookie,
+    ).pipe(Effect.flatMap(answerOf(RevisionBody)))).body;
+    // Simulate an interrupted D1 mirror delivery after the private room revision already committed.
+    yield* Effect.promise(() =>
+      env.DB.prepare("update documents set current_prd=? where id=?")
+        .bind(doc.current.prd, doc.id)
+        .run(),
+    );
+    const published = yield* change(doc.id, owner.cookie, {
+      visibility: "public",
+      acknowledged: true,
+    });
+    expect(published.status).toBe(204);
+    const oldHits = yield* search("retiredphrase");
+    expect(oldHits).not.toContain(doc.id);
+    const freshHits = yield* search("replacementphrase");
+    expect(freshHits).toContain(doc.id);
+    const long = "firsttoken " + String.repeat(850000)("字") + " lasttoken";
+    yield* Effect.promise(() => env.DB.batch(indexBody(env.DB, doc.id, revision.id, long)));
+    const stats = yield* Effect.promise(() =>
+      env.DB.prepare(
+        "select max(length(cast(body as blob))) as bytes,count(*) as chunks from public_search where document_id=?",
+      )
+        .bind(doc.id)
+        .first<{ bytes: number; chunks: number }>(),
+    );
+    expect(stats?.chunks).toBeGreaterThan(1);
+    expect(stats?.bytes).toBeLessThan(2 * 1024 * 1024);
+    const crossChunk = yield* search("firsttoken%20lasttoken");
+    expect(crossChunk).toContain(doc.id);
+  }),
+);
+
+const search = (q: string) => send("/api/public/documents?q=" + q).pipe(Effect.flatMap(bodyOf));

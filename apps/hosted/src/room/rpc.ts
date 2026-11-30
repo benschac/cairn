@@ -47,6 +47,7 @@ const refusal = Schema.Union([InvalidInput, NotFound, StaleAuthorization, StaleR
 export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
+  Rpc.make("refreshPublicIndex", { success: Schema.Void }),
   Rpc.make("save", {
     payload: SaveInput.pipe(
       Schema.fieldsAssign({ ...writer, initialize: Schema.optionalKey(Schema.Boolean) }),
