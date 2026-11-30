@@ -6,7 +6,13 @@ import pkg from "../package.json" with { type: "json" };
 import { presentSecret } from "./config.ts";
 import { HostedEnv } from "./env.ts";
 import { erase, restore } from "./backup/restore.ts";
-import { archive, Entry, InvalidArchive, Row } from "@prddd/contract/hosted/archive";
+import {
+  archive,
+  Entry,
+  InvalidArchive,
+  maxArchiveParts as maxParts,
+  Row,
+} from "@prddd/contract/hosted/archive";
 import {
   accountSecrets,
   deploymentTables,
@@ -55,7 +61,6 @@ const entriesOf = (db: D1Database, table: string, reservations = false) =>
   );
 /** Cloudflare refuses a request body over 100 MB, so the CLI sends an archive in parts of 32 MiB. */
 const partLimit = 64 * 1024 * 1024;
-const maxParts = 1000;
 const uploadKey = (run: string, part: number) => `admin-upload/${run}/${part}`;
 const Run = Schema.String.check(Schema.isUUID());
 const Upload = Schema.Struct({
