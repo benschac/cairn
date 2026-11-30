@@ -133,7 +133,9 @@ const runPlanCliSteps = Effect.fn("planCli")(function* (options: PlanOptions, mo
         "--accept applies only to the selected spec section.",
         "Run plan --accept <section> on its own.",
       );
-    const result = yield* run(runOperation(livePlanAcceptOperation, { section: options.accept }));
+    const result = yield* run(
+      runOperation(livePlanAcceptOperation, { section: options.accept }, Console.error),
+    );
     if (mode.json) yield* render(operations["plan-accept"].output, result);
     return yield* Effect.void;
   }
@@ -160,13 +162,17 @@ const runPlanCliSteps = Effect.fn("planCli")(function* (options: PlanOptions, mo
         );
   let result =
     mode.decision === undefined
-      ? yield* run(runOperation(livePlanOperation, raw))
+      ? yield* run(runOperation(livePlanOperation, raw, Console.error))
       : yield* run(
-          runOperation(livePlanContinueOperation, {
-            decision: mode.decision,
-            answers,
-            answer: mode.answer ?? null,
-          }),
+          runOperation(
+            livePlanContinueOperation,
+            {
+              decision: mode.decision,
+              answers,
+              answer: mode.answer ?? null,
+            },
+            Console.error,
+          ),
         );
   if (mode.json) {
     yield* render(PlanResult, result);
@@ -179,7 +185,7 @@ const runPlanCliSteps = Effect.fn("planCli")(function* (options: PlanOptions, mo
       task === null
         ? yield* answersOf(result, options.yes)
         : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
-    result = yield* run(runOperation(livePlanContinueOperation, input));
+    result = yield* run(runOperation(livePlanContinueOperation, input, Console.error));
   }
   if (result.kind === "done")
     yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });

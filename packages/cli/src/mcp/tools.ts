@@ -20,8 +20,11 @@ const sentences = {
   "external-write": "Writes outside this machine.",
 } satisfies Record<OperationEffect, string>;
 
-const jsonSchema = (schema: Schema.Top) => {
-  const document = Schema.toJsonSchemaDocument(schema, { referencePolicy: () => undefined });
+const jsonSchema = (schema: Schema.Top, onExcessProperty: "ignore" | "error" = "ignore") => {
+  const document = Schema.toJsonSchemaDocument(schema, {
+    referencePolicy: () => undefined,
+    onExcessProperty,
+  });
   return { ...document.schema, $defs: document.definitions };
 };
 
@@ -37,7 +40,7 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
       Array.map(effects, (effect) => sentences[effect]),
       " ",
     )}`,
-    inputSchema: Schema.decodeUnknownSync(McpSchema.ToolJson)(jsonSchema(input)),
+    inputSchema: Schema.decodeUnknownSync(McpSchema.ToolJson)(jsonSchema(input, "error")),
     outputSchema: Schema.decodeSync(McpSchema.ToolOutputJson)({
       type: "object",
       ...jsonSchema(Schema.Union([output, OperationError])),
@@ -53,14 +56,24 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
     },
     _meta: { "cairn/effects": effects, "cairn/command": command },
   });
-  const call = (payload: unknown, progress: NonNullable<Parameters<typeof runOperation>[2]>) =>
+  const call = (
+    payload: unknown,
+    progress: NonNullable<Parameters<typeof runOperation>[2]>,
+    textOnly = false,
+  ) =>
     runOperation(operation, payload, progress).pipe(
       Effect.flatMap((value) => Schema.encodeEffect(output)(value).pipe(Effect.orDie)),
       Effect.match({
         onSuccess: (structuredContent) =>
           new McpSchema.CallToolResult({
             structuredContent,
-            content: [McpSchema.TextContent.make({ text: `${command} completed.` })],
+            content: [
+              McpSchema.TextContent.make({
+                text: textOnly
+                  ? Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(structuredContent)
+                  : `${command} completed.`,
+              }),
+            ],
           }),
         onFailure: (error) =>
           new McpSchema.CallToolResult({

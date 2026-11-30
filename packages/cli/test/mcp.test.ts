@@ -226,76 +226,74 @@ const inside = (pid: number) => {
   }
 };
 
-it.live(
-  "cancellation and stdin closure release the planner process and report interrupted work",
-  () =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const fs = yield* FileSystem.FileSystem;
-      const bin = yield* path.fromFileUrl(new URL("./fixtures/stub-claude", import.meta.url));
-      yield* Effect.forEach(["cancel", "eof"] as const, (end) =>
-        Effect.gen(function* () {
-          const repo = yield* sandbox;
-          const marker = path.join(repo.root, "planner.pid");
-          const searchPath = yield* Config.String("PATH");
-          const client = yield* clientFor(repo.root, {
-            PATH: `${bin}${delimiter}${searchPath}`,
-            PRD_TEST_PLANNER_PID: marker,
-          });
-          yield* Effect.promise(() => client.callTool({ name: "init", arguments: {} }));
-          yield* fs.writeFileString(
-            path.join(repo.root, ".cairn/prd.md"),
-            "# Capture {#prd.capture}\n\nKeep a note.\n",
-          );
-          const progress: string[] = [];
-          const pending = yield* Effect.forkScoped(
-            Effect.tryPromise((signal) =>
-              client.callTool({ name: "plan", arguments: planInput }, undefined, {
-                signal,
-                onprogress: (event) => {
-                  if (event.message !== undefined) progress.push(event.message);
-                },
-              }),
-            ).pipe(Effect.result),
-          );
-          const wait = Schedule.spaced("40 millis");
-          const started = yield* fs
-            .exists(marker)
-            .pipe(Effect.repeat({ until: Boolean, schedule: wait, times: 150 }));
-          expect(started).toBe(true);
-          expect(progress).toContain("Starting plan");
-          const text = yield* fs.readFileString(marker);
-          const pid = yield* Schema.decodeEffect(plannerPid)(text);
-          if (end === "cancel") yield* Fiber.interrupt(pending);
-          else yield* Effect.promise(() => client.close());
-          const result = yield* Fiber.await(pending);
-          expect(Exit.isFailure(result) || Result.isFailure(result.value)).toBe(true);
-          const stillRunning = yield* Effect.sync(() => inside(pid)).pipe(
-            Effect.repeat({ until: (alive) => !alive, schedule: wait, times: 150 }),
-          );
-          expect(stillRunning).toBe(false);
-          const next = end === "cancel" ? client : yield* clientFor(repo.root);
-          const status = yield* Effect.promise(() =>
-            next.callTool({ name: "status", arguments: { task: null } }),
-          );
-          // A first plan may be interrupted before a manifest exists. The status error still carries the interruption.
-          expect(status.content).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({
-                text: expect.stringContaining("plan was interrupted. Changed files: none."),
-              }),
-            ]),
-          );
-          const again = yield* Effect.promise(() =>
-            next.callTool({ name: "status", arguments: { task: null } }),
-          );
-          expect(again.content).not.toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({ text: expect.stringContaining("was interrupted") }),
-            ]),
-          );
-        }),
-      );
-    }).pipe(withPlatform),
-  30_000,
+Array.forEach(["cancel", "eof"] as const, (end) =>
+  it.live(
+    `MCP ${end} releases the planner and reports interrupted work once`,
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const fs = yield* FileSystem.FileSystem;
+        const bin = yield* path.fromFileUrl(new URL("./fixtures/stub-claude", import.meta.url));
+        const repo = yield* sandbox;
+        const marker = path.join(repo.root, "planner.pid");
+        const searchPath = yield* Config.String("PATH");
+        const client = yield* clientFor(repo.root, {
+          PATH: `${bin}${delimiter}${searchPath}`,
+          PRD_TEST_PLANNER_PID: marker,
+        });
+        yield* Effect.promise(() => client.callTool({ name: "init", arguments: {} }));
+        yield* fs.writeFileString(
+          path.join(repo.root, ".cairn/prd.md"),
+          "# Capture {#prd.capture}\n\nKeep a note.\n",
+        );
+        const progress: string[] = [];
+        const pending = yield* Effect.forkScoped(
+          Effect.tryPromise((signal) =>
+            client.callTool({ name: "plan", arguments: planInput }, undefined, {
+              signal,
+              onprogress: (event) => {
+                if (event.message !== undefined) progress.push(event.message);
+              },
+            }),
+          ).pipe(Effect.result),
+        );
+        const wait = Schedule.spaced("40 millis");
+        const started = yield* fs
+          .exists(marker)
+          .pipe(Effect.repeat({ until: Boolean, schedule: wait, times: 150 }));
+        expect(started).toBe(true);
+        expect(progress).toContain("Starting plan");
+        const text = yield* fs.readFileString(marker);
+        const pid = yield* Schema.decodeEffect(plannerPid)(text);
+        if (end === "cancel") yield* Fiber.interrupt(pending);
+        else yield* Effect.promise(() => client.close());
+        const result = yield* Fiber.await(pending);
+        expect(Exit.isFailure(result) || Result.isFailure(result.value)).toBe(true);
+        const stillRunning = yield* Effect.sync(() => inside(pid)).pipe(
+          Effect.repeat({ until: (alive) => !alive, schedule: wait, times: 150 }),
+        );
+        expect(stillRunning).toBe(false);
+        const next = end === "cancel" ? client : yield* clientFor(repo.root);
+        const status = yield* Effect.promise(() =>
+          next.callTool({ name: "status", arguments: { task: null } }),
+        );
+        // A first plan may be interrupted before a manifest exists. The status error still carries the interruption.
+        expect(status.content).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              text: expect.stringContaining("plan was interrupted. Changed files: none."),
+            }),
+          ]),
+        );
+        const again = yield* Effect.promise(() =>
+          next.callTool({ name: "status", arguments: { task: null } }),
+        );
+        expect(again.content).not.toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ text: expect.stringContaining("was interrupted") }),
+          ]),
+        );
+      }).pipe(withPlatform),
+    30_000,
+  ),
 );

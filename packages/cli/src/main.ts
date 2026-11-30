@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Effect, Layer, Logger } from "effect";
+import { Cause, Effect, Exit, Layer, Logger, Runtime } from "effect";
 import { Command } from "effect/cli";
 
 import { prd } from "./commands/index.ts";
@@ -14,5 +14,10 @@ Command.run(prd, { version: CLI_VERSION }).pipe(
   Effect.provide(
     Layer.merge(logger, MainCheckout.layer()).pipe(Layer.provideMerge(NodeServices.layer)),
   ),
-  NodeRuntime.runMain,
+  NodeRuntime.runMain({
+    teardown: (exit, done) =>
+      process.argv[2] === "mcp" && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+        ? done(0)
+        : Runtime.defaultTeardown(exit, done),
+  }),
 );
