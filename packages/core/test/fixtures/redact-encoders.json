@@ -1,0 +1,391 @@
+{
+  "strings": [
+    {
+      "text": "ctl\u0001secret",
+      "python": "\"ctl\\u0001secret\"",
+      "go": "\"ctl\\u0001secret\""
+    },
+    {
+      "text": "bs\bff\fsecret",
+      "python": "\"bs\\bff\\fsecret\"",
+      "go": "\"bs\\bff\\fsecret\""
+    },
+    {
+      "text": "del\u007fsecret",
+      "python": "\"del\\u007fsecret\"",
+      "go": "\"del\u007fsecret\""
+    },
+    {
+      "text": "q\"uo\\te-secret",
+      "python": "\"q\\\"uo\\\\te-secret\"",
+      "go": "\"q\\\"uo\\\\te-secret\""
+    },
+    {
+      "text": "a&b<c>d-secret",
+      "python": "\"a&b<c>d-secret\"",
+      "go": "\"a\\u0026b\\u003cc\\u003ed-secret\""
+    },
+    {
+      "text": "p\u00e4ssw\u00f6rd",
+      "python": "\"p\\u00e4ssw\\u00f6rd\"",
+      "go": "\"p\u00e4ssw\u00f6rd\""
+    },
+    {
+      "text": "line\u2028sep-secret",
+      "python": "\"line\\u2028sep-secret\"",
+      "go": "\"line\\u2028sep-secret\""
+    },
+    {
+      "text": "para\u2029sep-secret",
+      "python": "\"para\\u2029sep-secret\"",
+      "go": "\"para\\u2029sep-secret\""
+    },
+    {
+      "text": "key-\ud83d\udd11-value",
+      "python": "\"key-\\ud83d\\udd11-value\"",
+      "go": "\"key-\ud83d\udd11-value\""
+    },
+    {
+      "text": "p\u00e4ss\u2028word",
+      "python": "\"p\\u00e4ss\\u2028word\"",
+      "go": "\"p\u00e4ss\\u2028word\""
+    },
+    {
+      "text": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "python": "\"m\\u0001\\b\\f\\u007f\\\"\\\\&<>\\u00e9\\u2028\\u2029\\ud83d\\udd11x\"",
+      "go": "\"m\\u0001\\b\\f\u007f\\\"\\\\\\u0026\\u003c\\u003e\u00e9\\u2028\\u2029\ud83d\udd11x\""
+    }
+  ],
+  "nested": [
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["python"],
+      "document": "{\"output\": \"ctl\\u0001secret\"}"
+    },
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"ctl\\\\u0001secret\\\"}\"}"
+    },
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["go"],
+      "document": "{\"output\":\"ctl\\u0001secret\"}"
+    },
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"ctl\\\\u0001secret\\\"}\"}"
+    },
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"ctl\\\\u0001secret\\\"}\"}"
+    },
+    {
+      "secret": "ctl\u0001secret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"ctl\\\\u0001secret\\\"}\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["python"],
+      "document": "{\"output\": \"bs\\bff\\fsecret\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"bs\\\\bff\\\\fsecret\\\"}\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["go"],
+      "document": "{\"output\":\"bs\\bff\\fsecret\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"bs\\\\bff\\\\fsecret\\\"}\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"bs\\\\bff\\\\fsecret\\\"}\"}"
+    },
+    {
+      "secret": "bs\bff\fsecret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"bs\\\\bff\\\\fsecret\\\"}\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["python"],
+      "document": "{\"output\": \"del\\u007fsecret\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"del\\\\u007fsecret\\\"}\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["go"],
+      "document": "{\"output\":\"del\u007fsecret\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"del\u007fsecret\\\"}\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"del\\u007fsecret\\\"}\"}"
+    },
+    {
+      "secret": "del\u007fsecret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"del\\\\u007fsecret\\\"}\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["python"],
+      "document": "{\"output\": \"q\\\"uo\\\\te-secret\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"q\\\\\\\"uo\\\\\\\\te-secret\\\"}\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["go"],
+      "document": "{\"output\":\"q\\\"uo\\\\te-secret\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"q\\\\\\\"uo\\\\\\\\te-secret\\\"}\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"q\\\\\\\"uo\\\\\\\\te-secret\\\"}\"}"
+    },
+    {
+      "secret": "q\"uo\\te-secret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"q\\\\\\\"uo\\\\\\\\te-secret\\\"}\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["python"],
+      "document": "{\"output\": \"a&b<c>d-secret\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"a&b<c>d-secret\\\"}\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["go"],
+      "document": "{\"output\":\"a\\u0026b\\u003cc\\u003ed-secret\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"a\\\\u0026b\\\\u003cc\\\\u003ed-secret\\\"}\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"a\\\\u0026b\\\\u003cc\\\\u003ed-secret\\\"}\"}"
+    },
+    {
+      "secret": "a&b<c>d-secret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"a\\u0026b\\u003cc\\u003ed-secret\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["python"],
+      "document": "{\"output\": \"p\\u00e4ssw\\u00f6rd\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"p\\\\u00e4ssw\\\\u00f6rd\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["go"],
+      "document": "{\"output\":\"p\u00e4ssw\u00f6rd\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"p\u00e4ssw\u00f6rd\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"p\\u00e4ssw\\u00f6rd\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ssw\u00f6rd",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"p\\\\u00e4ssw\\\\u00f6rd\\\"}\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["python"],
+      "document": "{\"output\": \"line\\u2028sep-secret\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"line\\\\u2028sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["go"],
+      "document": "{\"output\":\"line\\u2028sep-secret\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"line\\\\u2028sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"line\\\\u2028sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "line\u2028sep-secret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"line\\\\u2028sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["python"],
+      "document": "{\"output\": \"para\\u2029sep-secret\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"para\\\\u2029sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["go"],
+      "document": "{\"output\":\"para\\u2029sep-secret\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"para\\\\u2029sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"para\\\\u2029sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "para\u2029sep-secret",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"para\\\\u2029sep-secret\\\"}\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["python"],
+      "document": "{\"output\": \"key-\\ud83d\\udd11-value\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"key-\\\\ud83d\\\\udd11-value\\\"}\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["go"],
+      "document": "{\"output\":\"key-\ud83d\udd11-value\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"key-\ud83d\udd11-value\\\"}\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"key-\\ud83d\\udd11-value\\\"}\"}"
+    },
+    {
+      "secret": "key-\ud83d\udd11-value",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"key-\\\\ud83d\\\\udd11-value\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["python"],
+      "document": "{\"output\": \"p\\u00e4ss\\u2028word\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"p\\\\u00e4ss\\\\u2028word\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["go"],
+      "document": "{\"output\":\"p\u00e4ss\\u2028word\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"p\u00e4ss\\\\u2028word\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"p\\u00e4ss\\\\u2028word\\\"}\"}"
+    },
+    {
+      "secret": "p\u00e4ss\u2028word",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"p\\\\u00e4ss\\\\u2028word\\\"}\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["python"],
+      "document": "{\"output\": \"m\\u0001\\b\\f\\u007f\\\"\\\\&<>\\u00e9\\u2028\\u2029\\ud83d\\udd11x\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["python", "python"],
+      "document": "{\"output\": \"{\\\"output\\\": \\\"m\\\\u0001\\\\b\\\\f\\\\u007f\\\\\\\"\\\\\\\\&<>\\\\u00e9\\\\u2028\\\\u2029\\\\ud83d\\\\udd11x\\\"}\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["go"],
+      "document": "{\"output\":\"m\\u0001\\b\\f\u007f\\\"\\\\\\u0026\\u003c\\u003e\u00e9\\u2028\\u2029\ud83d\udd11x\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["go", "go"],
+      "document": "{\"output\":\"{\\\"output\\\":\\\"m\\\\u0001\\\\b\\\\f\u007f\\\\\\\"\\\\\\\\\\\\u0026\\\\u003c\\\\u003e\u00e9\\\\u2028\\\\u2029\ud83d\udd11x\\\"}\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["go", "python"],
+      "document": "{\"output\": \"{\\\"output\\\":\\\"m\\\\u0001\\\\b\\\\f\\u007f\\\\\\\"\\\\\\\\\\\\u0026\\\\u003c\\\\u003e\\u00e9\\\\u2028\\\\u2029\\ud83d\\udd11x\\\"}\"}"
+    },
+    {
+      "secret": "m\u0001\b\f\u007f\"\\&<>\u00e9\u2028\u2029\ud83d\udd11x",
+      "inner": ["python", "go"],
+      "document": "{\"output\":\"{\\\"output\\\": \\\"m\\\\u0001\\\\b\\\\f\\\\u007f\\\\\\\"\\\\\\\\\\u0026\\u003c\\u003e\\\\u00e9\\\\u2028\\\\u2029\\\\ud83d\\\\udd11x\\\"}\"}"
+    }
+  ]
+}
