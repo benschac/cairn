@@ -1485,6 +1485,45 @@ Done when:
 - Draft: A signed-out reader opens a public PRD with hundreds of links to other PRDs, and its page shows the previews of the first page of links. {#prd.known-gaps.link-previews#v3}
 - Draft: A link not yet resolved shows the author's link text, never "No access". {#prd.known-gaps.link-previews#v4}
 
+### Smaller findings {#prd.known-gaps.smaller-findings}
+
+What the same review, of the stats, MCP and hosted stack in pull requests #413 to #427, found and left that has no section of its own above. Each entry names the pull request it was found on and the file to start from, and says why it was left. None has done-when statements yet. An entry leaves this list when it is fixed, when it gets a section of its own, or when its decision is written into the section it changes.
+
+Defects:
+
+- Planning's stale check and the writes after it are not one step (#420, `packages/cli/src/operations/plan.ts`). An edit that lands between the check and the renames is overwritten. The file system has no compare-and-swap rename, so a second check only narrows the window.
+- A part review that stopped and is continued with `--continue` counts draft warnings over the whole PRD, not the part (#433).
+- The start of a plan hashes the five decision files twice (#433).
+- Two processes that reclaim the same dead credentials lock at the same moment can remove a new writer's lock (#409, `packages/cli/src/credentials.ts`). Closing it needs an advisory lock from the operating system.
+- A `serve_start` cancelled after the viewer is listening and before its state is stored leaves a viewer the MCP server does not know about (#425, `packages/cli/src/operations/serve.ts`). It was found by reading and could not be reproduced.
+- Every public save, privacy switch and rename filters the public search table by `document_id`, which the full-text table does not index, so each one scans the whole table and slows as public PRDs are added (#402, `apps/hosted/src/d1/search.ts`). The visibility spec sets that schema.
+- On a public page, a reference-style link's label can drift from the offsets of the visible text, the index parser in core lacks the viewer's Markdown extensions, and a section link built as `/section/<id>` may not navigate without JavaScript (#403, `apps/viewer/src/public-article.ts`). No case reproduced it.
+- A backup's digest is a plain SHA-256, so it finds damage and not tampering: anyone who can edit a stored backup can recompute it (#412, `apps/hosted/src/backup/archive.ts`). The source and the destination share no secret to key it with. The backup guide says so.
+- The admin routes have no rate limit (#412). `OPERATOR_TOKEN` unlocks an export of every private PRD and every email address; it has to be 32 characters.
+- The deployment settings accept two paid plans with the same name or the same price ID, and the lookup takes the first without a word (#411, `apps/hosted/src/config.ts`).
+- The viewer embedded in a docs page is an iframe with no `sandbox` and no `referrerpolicy`, so with `VITE_DEMO_ORIGIN` on another origin it can run scripts and navigate the top page (#387, `apps/docs/src/viewerEmbed.ts`). A sandbox was not added because it could not be checked in a browser.
+- The embed's "Open this example in the full viewer" label and its iframe title are not in the docs search index (#393, `apps/docs/src/viewerEmbed.ts`).
+- The hosted docs build reads `CAIRN_SUPPORT` only from the shell and `apps/hosted/.env`, so a deploy that gives Alchemy its settings another way publishes a support page that disagrees with the Worker's contact (#427, `apps/docs/scripts/build.ts`).
+
+Tests that are missing:
+
+- The credentials file's path under `%APPDATA%` on Windows (#409).
+- The lookup of earlier Alchemy state that keeps the existing D1 database, R2 bucket and Worker from being renamed, and so replaced, when `CAIRN_STAGE` is first set (#411, `apps/hosted/alchemy.run.ts`). Only the pure name function is tested.
+- The device consent page's behaviour (#409). Its test checks the text of the served script, because lint refuses the `new Function` a test that runs it would need.
+
+Decisions for the owner, where the code follows the spec and the review questioned the spec:
+
+- `terminalFailureRate` leaves out a task that ran out of attempts on `infra` or `upstream` failures: it counts among the tasks and never as terminal (#416, `packages/core/src/metrics.ts`). The metrics spec asks for that.
+- `prd stats` is given the OTLP runtime (#418, `packages/cli/src/commands/index.ts`). Two spec sections disagree on whether anything may leave the machine.
+- `prd judge --strict` with no judging key exits 0 with judging skipped, so a strict gate in a script passes without judging anything (#424, `packages/cli/src/operations/judge.ts`). The spec allows skipping.
+
+Billing, set aside until there are paid tiers (#410):
+
+- A subscription on a price that is no longer among the plans is mapped to the free plan, or ignored when the workspace has no row, so a paying workspace drops to free, and a checkout that completes while a price is rotated is charged with no entitlement (`apps/hosted/src/billing/webhooks.ts`).
+- Grace is keyed by invoice, so a new invoice on a subscription that stays past due starts a fresh grace window, and a test asserts the renewed access.
+- After a checkout session expires, or its subscription is cancelled, the next checkout request deletes the stale attempt and fails with "Retry checkout" (`apps/hosted/src/http/billing.ts`).
+- A Stripe or D1 failure in the webhook is a defect, so a permanent failure answers 500 on every one of Stripe's retries instead of being recorded or acknowledged.
+
 ## Later {#prd.later}
 
 - Rich editing beyond basic markdown: embeds, simultaneous collaborative text editing and inline visual diffs. Comments, replies and resolution already belong to launch.
