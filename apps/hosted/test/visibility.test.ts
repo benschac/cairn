@@ -1,8 +1,8 @@
 import { backfillPublicSearch, indexBody } from "../src/d1/search.ts";
 import { env } from "cloudflare:workers";
-import { Comment, Document, RevisionBody } from "@prddd/contract/hosted";
+import { Comment, Document, RevisionBody, randomId } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
-import { Array, Deferred, Effect, Option, Schema, String } from "effect";
+import { Array, Deferred, Effect, Option, Schema, String, Struct } from "effect";
 import {
   bindings,
   address,
@@ -13,6 +13,7 @@ import {
   send,
   signIn,
   web,
+  webOver,
   webWith,
 } from "./hosted-fixture.ts";
 
@@ -416,4 +417,36 @@ it.effect(
         [],
       ]);
     }),
+);
+
+it.effect("making a PRD private succeeds while saves keep moving its current revision", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const { doc, owner } = yield* publicDocument("busy-private", "# Busy\n\nMerlin.");
+    // Every visibility batch lands just after a save has mirrored a newer head into D1.
+    const db = new Proxy(env.DB, {
+      get: (target, key) =>
+        key === "batch"
+          ? (statements: Array<D1PreparedStatement>) =>
+              target
+                .prepare("update documents set current_prd=? where id=?")
+                .bind(randomId("rev"), doc.id)
+                .run()
+                .then(() => target.batch(statements))
+          : key === "prepare"
+            ? (query: string) => target.prepare(query)
+            : Reflect.get(target, key),
+    });
+    const hidden = yield* change(
+      doc.id,
+      owner.cookie,
+      { visibility: "private" },
+      webOver(Struct.assign(env, { DB: db })).handler,
+    );
+    expect(hidden.status).toBe(204);
+    const row = yield* Effect.promise(() =>
+      env.DB.prepare("select visibility from documents where id=?").bind(doc.id).first(),
+    );
+    expect(row).toEqual({ visibility: "private" });
+  }),
 );
