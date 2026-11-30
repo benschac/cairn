@@ -40,6 +40,8 @@ import {
 } from "effect/http";
 
 import { kindsOfOrganization, personalWorkspaceOf, usersWithId } from "./d1/queries.ts";
+import { decodeDeployment, SettingsInvalid } from "./config.ts";
+export { SettingsInvalid } from "./config.ts";
 import { HostedEnv } from "./env.ts";
 import { Mailer, type Mail } from "./mailer.ts";
 
@@ -56,40 +58,6 @@ export interface AccountSettingsShape {
   readonly billing: "managed" | "off";
 }
 
-/** A way in is on but its secrets are missing, or a setting does not decode. */
-export class SettingsInvalid extends Schema.TaggedError<
-  SettingsInvalid,
-  { readonly brand: unique symbol }
->()("SettingsInvalid", { message: Schema.String }) {}
-
-const Env = Schema.Struct({
-  AUTH_SECRET: Schema.NonEmptyString,
-  CAIRN_AUTH: Schema.String,
-  CAIRN_BILLING: Schema.Literals(["managed", "off"]),
-  CAIRN_DOMAIN: Schema.NonEmptyString,
-  GITHUB_CLIENT_ID: Schema.String,
-  GITHUB_CLIENT_SECRET: Schema.String,
-  GOOGLE_CLIENT_ID: Schema.String,
-  GOOGLE_CLIENT_SECRET: Schema.String,
-});
-
-/** An OAuth app's credentials, required only when its way in is on. */
-const oauthApp = (
-  ways: HashSet.HashSet<Way>,
-  way: "github" | "google",
-  clientId: string,
-  clientSecret: string,
-) =>
-  HashSet.has(ways, way)
-    ? String.isNonEmpty(clientId) && String.isNonEmpty(clientSecret)
-      ? Effect.succeed({ clientId, clientSecret, enabled: true })
-      : Effect.fail(
-          new SettingsInvalid({
-            message: `CAIRN_AUTH turns ${way} on, but its client ID or secret is unset.`,
-          }),
-        )
-    : Effect.succeed({ clientId, clientSecret, enabled: false });
-
 export class AccountSettings extends Context.Service<AccountSettings, AccountSettingsShape>()(
   "@prddd/hosted/AccountSettings",
 ) {
@@ -98,36 +66,23 @@ export class AccountSettings extends Context.Service<AccountSettings, AccountSet
     AccountSettings,
     Effect.gen(function* () {
       const bindings = yield* HostedEnv;
-      const env = yield* Schema.decodeUnknownEffect(Env)(bindings).pipe(
-        Effect.mapError((error) => new SettingsInvalid({ message: error.message })),
-      );
-      const named = yield* Effect.forEach(
-        Array.filter(Array.map(String.split(env.CAIRN_AUTH, ","), String.trim), String.isNonEmpty),
-        (way) =>
-          Schema.decodeUnknownEffect(Way)(way).pipe(
-            Effect.mapError(
-              () =>
-                new SettingsInvalid({ message: `CAIRN_AUTH names ${way}, which is not a way in.` }),
-            ),
-          ),
-      );
-      const ways = HashSet.fromIterable(named);
-      const github = yield* oauthApp(
-        ways,
-        "github",
-        env.GITHUB_CLIENT_ID,
-        env.GITHUB_CLIENT_SECRET,
-      );
-      const google = yield* oauthApp(
-        ways,
-        "google",
-        env.GOOGLE_CLIENT_ID,
-        env.GOOGLE_CLIENT_SECRET,
-      );
+      const { domain, billing, ways } = yield* decodeDeployment(bindings);
+      if (String.isEmpty(bindings.AUTH_SECRET))
+        return yield* new SettingsInvalid({ message: "AUTH_SECRET is required." });
+      const github = {
+        clientId: bindings.GITHUB_CLIENT_ID,
+        clientSecret: bindings.GITHUB_CLIENT_SECRET,
+        enabled: HashSet.has(ways, "github"),
+      };
+      const google = {
+        clientId: bindings.GOOGLE_CLIENT_ID,
+        clientSecret: bindings.GOOGLE_CLIENT_SECRET,
+        enabled: HashSet.has(ways, "google"),
+      };
       return AccountSettings.of({
-        billing: env.CAIRN_BILLING,
-        origin: `https://${env.CAIRN_DOMAIN}`,
-        secret: Redacted.make(env.AUTH_SECRET),
+        billing,
+        origin: `https://${domain}`,
+        secret: Redacted.make(bindings.AUTH_SECRET),
         socialProviders: { github, google },
         ways,
       });
