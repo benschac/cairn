@@ -741,3 +741,44 @@ it.effect("every D1 and room table is backed up or excluded for a stated reason"
     expect(Array.filter(room, ({ name }) => !known(name))).toEqual([]);
   }),
 );
+
+it.effect("a backup fails when a revision body in R2 no longer matches its hash", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    const { doc, author } = yield* seedSource;
+    const revision = yield* newId.revision;
+    const markdown = String.repeat(600 * 1024)("b");
+    const key = blobKey(doc, revision);
+    const sha = createHash("sha256").update(markdown).digest("hex");
+    yield* Effect.promise(() =>
+      runInDurableObject(env.ROOMS.getByName(doc), (_room, ctx) => {
+        ctx.storage.sql.exec(
+          "insert into revisions values(?,?,?,?,?,?,?,?,?,?,?,?)",
+          revision,
+          "prd",
+          2,
+          null,
+          doc,
+          author,
+          at,
+          sha,
+          null,
+          null,
+          key,
+          markdown.length,
+        );
+      }),
+    );
+    yield* Effect.promise(() => env.BLOBS.put(key, String.replace(/^b/, "c")(markdown)));
+    const backup = yield* Effect.exit(
+      call(make(env.DRILL_SOURCE, false), "backup").pipe(
+        Effect.flatMap((response) => Effect.tryPromise(() => response.text())),
+      ),
+    );
+    const whole = Exit.match(backup, {
+      onFailure: () => false,
+      onSuccess: String.includes('{"type":"trailer"'),
+    });
+    expect(whole).toBe(false);
+  }),
+);
