@@ -13,7 +13,7 @@ import {
   Stream,
 } from "effect";
 import { inputsHashOf, loadInputWithNotes } from "./load-trace.ts";
-import { MainCheckout } from "./main-checkout.ts";
+import { gitCommonDir, MainCheckout } from "./main-checkout.ts";
 import { watchNotes } from "./notes-snapshot.ts";
 
 export class TraceLoadError extends Schema.TaggedError<
@@ -53,10 +53,16 @@ export const traceStream = (root: string) =>
           Stream.repeat(Schedule.spaced("1 second")),
           Stream.map(() => undefined),
         );
-      const triggers = Stream.mergeAll(
-        Array.map([".cairn", ".git/refs", ".git/HEAD", ".git/packed-refs"], (file) =>
-          watch(path.join(root, file)),
+      // Refs live in git's common directory, which `.git` need not be. Without one, the poll
+      // still sees what git changes.
+      const refs = yield* gitCommonDir(root).pipe(
+        Effect.map((common) =>
+          Array.map(["refs", "HEAD", "packed-refs"], (name) => path.join(common, name)),
         ),
+        Effect.orElseSucceed(Array.empty<string>),
+      );
+      const triggers = Stream.mergeAll(
+        Array.map(Array.prepend(refs, path.join(root, ".cairn")), watch),
         { concurrency: "unbounded" },
       ).pipe(Stream.debounce("100 millis"), Stream.merge(Stream.tick("2 seconds")));
       return Stream.concat(Stream.make(undefined), triggers).pipe(

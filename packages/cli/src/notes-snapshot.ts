@@ -18,38 +18,50 @@ interface SnapshotFile {
   readonly walHeader: string | null;
 }
 
+/** A file the snapshot looked for is not there. */
+class FileMissing extends Schema.TaggedError<FileMissing, { readonly brand: unique symbol }>()(
+  "FileMissing",
+  {},
+) {}
+
+/** A Node file call: a file that is not there is `FileMissing`, any other failure a `NotesSnapshotError`. */
+const attempt = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({
+    try: run,
+    catch: (error) =>
+      Predicate.hasProperty(error, "code") && error.code === "ENOENT"
+        ? new FileMissing()
+        : new NotesSnapshotError({ message: "A file call failed." }),
+  });
+
 // A WAL reset changes the salt in its 32-byte header. Appending frames leaves it intact.
-const walHeader = async (file: string) => {
-  const handle = await open(file, "r");
-  try {
-    const bytes = Buffer.alloc(32);
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    return bytes.subarray(0, bytesRead).toString("hex");
-  } finally {
-    await handle.close();
-  }
-};
+const walHeader = (file: string) =>
+  Effect.acquireUseRelease(
+    attempt(() => open(file, "r")),
+    (handle) =>
+      attempt(() => handle.read(Buffer.alloc(32), 0, 32, 0)).pipe(
+        Effect.map(({ buffer, bytesRead }) => buffer.subarray(0, bytesRead).toString("hex")),
+      ),
+    (handle) => attempt(() => handle.close()),
+  );
 
 const inspect = (database: string, suffix: string) =>
-  Effect.tryPromise({
-    try: async (): Promise<Option.Option<SnapshotFile>> => {
-      try {
-        const name = database + suffix;
-        const info = await stat(name, { bigint: true });
-        return Option.some({
-          suffix,
-          size: info.size,
-          modified: `${info.mtimeNs}:${info.ctimeNs}`,
-          identity: `${info.dev}:${info.ino}`,
-          walHeader: suffix === "-wal" ? await walHeader(name) : null,
-        });
-      } catch (error) {
-        if (Predicate.hasProperty(error, "code") && error.code === "ENOENT") return Option.none();
-        throw error;
-      }
-    },
-    catch: () => new NotesSnapshotError({ message: "Could not inspect the notes database." }),
-  });
+  Effect.gen(function* () {
+    const name = database + suffix;
+    const info = yield* attempt(() => stat(name, { bigint: true }));
+    return Option.some<SnapshotFile>({
+      suffix,
+      size: info.size,
+      modified: `${info.mtimeNs}:${info.ctimeNs}`,
+      identity: `${info.dev}:${info.ino}`,
+      walHeader: suffix === "-wal" ? yield* walHeader(name) : null,
+    });
+  }).pipe(
+    Effect.catchTag("FileMissing", () => Effect.succeedNone),
+    Effect.mapError(
+      () => new NotesSnapshotError({ message: "Could not inspect the notes database." }),
+    ),
+  );
 
 const snapshotFiles = (database: string) =>
   Effect.forEach(["", "-wal", "-journal"], (suffix) => inspect(database, suffix)).pipe(
@@ -93,16 +105,21 @@ export const watchNotes = Effect.fn("watch.notes")(function* (database: string) 
         const dir = yield* scratch.makeTempDirectoryScoped({ prefix: "prddd-watch-" });
         const local = path.join(dir, "cairn.db");
         yield* Effect.forEach(files, ({ suffix, size }) =>
-          Effect.tryPromise({
-            try: async () => {
-              await copyFile(database + suffix, local + suffix, constants.COPYFILE_FICLONE);
-              if (suffix === "-wal") await truncate(local + suffix, globalThis.Number(size));
-            },
-            catch: () =>
-              new NotesSnapshotError({
-                message: "Could not snapshot the notes database. Retrying.",
-              }),
-          }),
+          attempt(() =>
+            copyFile(database + suffix, local + suffix, constants.COPYFILE_FICLONE),
+          ).pipe(
+            Effect.andThen(
+              suffix === "-wal"
+                ? attempt(() => truncate(local + suffix, globalThis.Number(size)))
+                : Effect.void,
+            ),
+            Effect.mapError(
+              () =>
+                new NotesSnapshotError({
+                  message: "Could not snapshot the notes database. Retrying.",
+                }),
+            ),
+          ),
         );
         const after = yield* snapshotFiles(database);
         if (!sameGeneration(files, after))
