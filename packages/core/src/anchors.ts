@@ -196,6 +196,21 @@ const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<string> =>
     isKeyRowsAfterHeading(nodes, index) ? [] : blocksOf(node),
   );
 
+/** First rendered level-one heading, with Cairn's optional section marker removed. */
+export const firstDocumentTitle = (markdown: string) =>
+  Array.findFirst(
+    fromMarkdown(markdown).children,
+    (node) => node.type === "heading" && node.depth === 1,
+  ).pipe(
+    Option.flatMap((node) =>
+      node.type === "heading"
+        ? Option.some(String.trim(String.replace(HEADING_ID_PATTERN, "")(visibleIn(node.children))))
+        : Option.none(),
+    ),
+    Option.filter(String.isNonEmpty),
+    Option.map(String.slice(0, 200)),
+  );
+
 /** A section a heading starts: its `{#id}` when that is a section ID. */
 const sectionOf = (heading: Nodes): Option.Option<SectionId> =>
   Option.filter(firstGroup(HEADING_ID_PATTERN)(textOf(heading)), isSectionId);

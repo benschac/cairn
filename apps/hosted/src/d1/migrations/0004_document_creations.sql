@@ -6,5 +6,6 @@ create table document_creations (
   document_id text not null unique,
   title text not null,
   hash text not null,
+  reserved_until integer not null default 0,
   primary key(workspace_id,user_id,client_id)
 );

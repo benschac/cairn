@@ -10,8 +10,8 @@ import {
   type WorkspaceId,
 } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
-import { headingsOf } from "@prddd/core/section-ids";
-import { Array, Context, DateTime, Effect, Option, String, Struct } from "effect";
+import { firstDocumentTitle } from "@prddd/core/anchors";
+import { Array, Context, DateTime, Effect, Option, Struct } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { AccountSettings } from "../auth.ts";
@@ -40,8 +40,8 @@ const factsFor = Effect.fn("directoryFacts")(function* (
   workspace: WorkspaceId | null,
 ) {
   const principal = yield* currentPrincipal;
-  const { facts } = yield* loadFacts(principal, { document, workspace, thread: null });
-  return { facts, principal };
+  const { facts, accessEpoch } = yield* loadFacts(principal, { document, workspace, thread: null });
+  return { facts, principal, accessEpoch };
 });
 
 const create = Effect.fn("createDocument")(function* (
@@ -53,22 +53,19 @@ const create = Effect.fn("createDocument")(function* (
   if (principal.kind !== "user") return yield* missing();
   const store = yield* directory;
   const { ROOMS } = yield* HostedEnv;
-  const title = Option.getOrElse(Option.fromUndefinedOr(input.title), () => {
-    const headings = Array.getSomes(headingsOf(String.split(input.markdown ?? "", /\r?\n/u)));
-    return Array.findFirst(
-      headings,
-      (h) => h.level === 1 && String.isNonEmpty(String.trim(h.text)),
-    ).pipe(
-      Option.map((h) => String.slice(0, 200)(String.trim(h.text))),
-      Option.getOrElse(() => "Untitled PRD"),
-    );
-  });
-  const source = input.markdown ?? `# ${title}`;
+  const suppliedTitle = Option.fromUndefinedOr(input.title);
+  const source = Option.getOrElse(
+    Option.fromUndefinedOr(input.markdown),
+    () => "# " + Option.getOrElse(suppliedTitle, () => "Untitled PRD"),
+  );
   const prepared = yield* Effect.fromResult(prepareMarkdown(source, "prd"));
+  const title = Option.getOrElse(suppliedTitle, () =>
+    Option.getOrElse(firstDocumentTitle(source), () => "Untitled PRD"),
+  );
   const hash = yield* markdownHash(prepared.bytes);
   const id = yield* store.begin(workspace, principal.userId, input.clientId, title, hash);
   const existing = yield* store.get(id);
-  if (Option.isSome(existing)) return existing.value;
+  if (Option.isSome(existing)) return (yield* loaded(id, "document.read")).record;
   const author = yield* authorOf(principal);
   const saved = yield* withRoom(ROOMS.getByName(id), (client) =>
     client.save({
@@ -79,21 +76,23 @@ const create = Effect.fn("createDocument")(function* (
       author,
       markdown: source,
       clientId: input.clientId,
+      initialize: true,
     }),
   );
-  return yield* store.publish(workspace, principal.userId, title, saved);
+  yield* store.publish(workspace, principal.userId, title, saved);
+  return (yield* loaded(id, "document.read")).record;
 });
 
 const loaded = Effect.fn("directoryDocument")(function* (
   id: DocumentId,
   action: "document.read" | "document.export" | "document.history" | "document.edit",
 ) {
-  const { facts } = yield* factsFor(id, null);
+  const { facts, accessEpoch } = yield* factsFor(id, null);
   if (action === "document.edit") yield* authorize(facts, { _tag: action });
   else yield* authorizeRead(facts, { _tag: action });
   const { get } = yield* directory;
   const record = yield* get(id).pipe(Effect.flatMap(Effect.fromOption), Effect.mapError(missing));
-  return { record, facts };
+  return { record, facts, accessEpoch };
 });
 
 export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handlers) =>
@@ -117,7 +116,11 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
           const { facts } = yield* factsFor(null, params.id);
           yield* authorizeRead(facts, { _tag: "workspace.read" });
           const { list } = yield* directory;
-          return yield* list(params.id, query.q ?? "", facts);
+          return yield* list(
+            params.id,
+            Option.getOrElse(Option.fromUndefinedOr(query.q), () => ""),
+            facts,
+          );
         }).pipe(run),
       )
       .handle("read", ({ params }) =>
@@ -139,13 +142,15 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
       )
       .handle("rename", ({ params, payload }) =>
         Effect.gen(function* () {
-          yield* loaded(params.id, "document.edit");
+          const { accessEpoch } = yield* loaded(params.id, "document.edit");
           const sql = yield* D1Client.D1Client;
           const at = yield* DateTime.now;
           const now = DateTime.formatIso(at);
-          yield* sql`update documents set title=${payload.title},updated_at=max(updated_at,${now}) where id=${params.id}`.pipe(
-            Effect.orDie,
-          );
+          const changed =
+            yield* sql`update documents set title=${payload.title},updated_at=max(updated_at,${now}) where id=${params.id} and access_epoch=${Option.getOrNull(accessEpoch)} returning id`.pipe(
+              Effect.orDie,
+            );
+          if (Array.isReadonlyArrayEmpty(changed)) return yield* missing();
           const { get } = yield* directory;
           return yield* get(params.id).pipe(
             Effect.flatMap(Effect.fromOption),
@@ -159,7 +164,10 @@ export const DocumentsLive = HttpApiBuilder.group(HostedApi, "documents", (handl
             params.id,
             query.revision === undefined ? "document.export" : "document.history",
           );
-          const kind = query.kind ?? "prd";
+          const kind = Option.getOrElse(
+            Option.fromUndefinedOr(query.kind),
+            (): RevisionKind => "prd",
+          );
           const { ROOMS } = yield* HostedEnv;
           const revision = query.revision;
           const body = yield* withRoom(ROOMS.getByName(params.id), (client) =>

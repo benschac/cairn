@@ -1,5 +1,11 @@
 import { env } from "cloudflare:workers";
-import { Document, DocumentView, LimitReached, Revision } from "@prddd/contract/hosted";
+import {
+  Document,
+  DocumentView,
+  LimitReached,
+  RevisionBody,
+  Revision,
+} from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Schema, Struct } from "effect";
 import { address, answerOf, migrate, origin, post, send, signIn, web } from "./hosted-fixture.ts";
@@ -33,9 +39,16 @@ it.effect(
       });
       const second = yield* post(
         path,
-        { title: "Another", markdown: "# Other {#prd.goal}", clientId: "second" },
+        { markdown: "Another\n=======\n", clientId: "second" },
         owner.cookie,
       ).pipe(Effect.flatMap(answerOf(Document)));
+      expect(second.body.title).toBe("Another");
+      const firstEdit = yield* post(
+        "/api/documents/" + second.body.id + "/revisions",
+        { kind: "prd", base: second.body.current.prd, clientId: "second", markdown: "# Changed" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(RevisionBody)));
+      expect(firstEdit.body.number).toBe(2);
       expect(second.body.current.prd).not.toBe(a.body.current.prd);
       const updated = yield* Effect.promise(() =>
         web.handler(
