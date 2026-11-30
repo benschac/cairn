@@ -79,6 +79,21 @@ it.effect(
         message: "unknown task t999",
       });
       expect(failure).toMatchObject({ code: "invalid-link", message: "unknown task t999" });
+      const noteFailure = yield* Effect.flip(
+        cli(["note", "add", "--author", "human:Ada", "--body", "lost", "--kind", "note", "t999"]),
+      );
+      const noteInvalid = yield* call("note_add", {
+        kind: "note",
+        author: "human:Ada",
+        session: null,
+        body: "lost",
+        anchor: [{ task: "t999" }],
+      });
+      expect(noteFailure).toMatchObject({ code: "invalid-link", message: "unknown task t999" });
+      expect(noteInvalid.structuredContent).toMatchObject({
+        code: "invalid-link",
+        message: "unknown task t999",
+      });
       yield* cli(["judge"]);
       const skipped = yield* last;
       const judged = yield* call("judge", { fresh: false, strict: true });
