@@ -107,7 +107,7 @@ export const attemptsFor = (
   let snapshot: TaskSnapshot | undefined;
   const reachedLimit = (attempt: Attempt) => {
     if (attempt.outcome !== "failed") return false;
-    const specified = limits.tasks[attempt.task];
+    const specified = Option.getOrUndefined(Record.get(limits.tasks, attempt.task));
     const maxCost = specified?.maxCostUsd ?? limits.maxCostUsd;
     const failures = Array.reduce(attempts, 0, (count, item) =>
       item.outcome === "failed" ? count + 1 : count,
