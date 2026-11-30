@@ -340,3 +340,33 @@ it.effect("a continuation that cannot mark its decision used leaves no successor
     expect(live).toEqual([]);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "an interrupted approval does not take another decision's identical writes as its own",
+  () =>
+    Effect.gen(function* () {
+      const { fs, at, start, next } = yield* fixture;
+      const statements = yield* Effect.map(start, requireDecision);
+      const specReview = yield* Effect.map(next(statements.decision, null), requireDecision);
+      const first = yield* Effect.map(next(specReview.decision, "yes"), requireDecision);
+      const copy = "d_copiedreview";
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) select ${copy},checkpoint,revision,payload,created_at from plan_decisions where id=${first.decision}`;
+      }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+      // The first approval stops before it writes anything.
+      yield* Effect.flip(
+        next(first.decision, "yes").pipe(
+          Effect.provideService(FileSystem.FileSystem, {
+            ...fs,
+            rename: (from, to) =>
+              to === at("manifest.json") ? Effect.die("simulated stop") : fs.rename(from, to),
+          }),
+        ),
+      );
+      const applied = yield* next(copy, "yes");
+      expect(applied.kind).toBe("done");
+      const retried = yield* Effect.flip(next(first.decision, "yes"));
+      expect(retried.code).toBe("stale-decision");
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
