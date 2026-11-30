@@ -6,6 +6,7 @@ import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { decodePlans } from "./src/plans.ts";
 import { StageName, Domain, decodeDeployment, resourceNameFor } from "./src/config.ts";
 import * as Redacted from "effect/Redacted";
 
@@ -63,6 +64,7 @@ export const Mail = Cloudflare.Email.SendEmail("Mail");
 const optionalSecret = (name: string) =>
   Config.Redacted(name).pipe(Config.withDefault(Redacted.make("")));
 
+const plansBinding = Config.String("PLANS").pipe(Config.withDefault(""));
 const publicBindings = {
   CAIRN_STAGE: stage,
   CAIRN_DOMAIN: Config.schema(Domain, "CAIRN_DOMAIN"),
@@ -108,7 +110,7 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     ...publicBindings,
     ...secrets,
     // The plans' limits as JSON (see spec.hosted-launch.entitlements); managed billing needs them.
-    PLANS: Config.String("PLANS").pipe(Config.withDefault("")),
+    PLANS: plansBinding,
     // Signs Better Auth's session cookies: made once, kept across deploys.
     AUTH_SECRET: Alchemy.makeRandom("AuthSecret"),
   },
@@ -144,6 +146,15 @@ export default Alchemy.Stack(
           new Config.ConfigError(new ConfigProvider.SourceError({ message: error.message })),
       ),
     );
+    if (values.CAIRN_BILLING === "managed") {
+      const raw = yield* plansBinding;
+      yield* decodePlans(raw).pipe(
+        Effect.mapError(
+          (error) =>
+            new Config.ConfigError(new ConfigProvider.SourceError({ message: error.message })),
+        ),
+      );
+    }
     const worker = yield* Hosted;
     return { url: worker.url };
   }),

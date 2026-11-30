@@ -40,7 +40,7 @@ import {
 } from "effect/http";
 
 import { kindsOfOrganization, personalWorkspaceOf, usersWithId } from "./d1/queries.ts";
-import { decodeDeployment, SettingsInvalid } from "./config.ts";
+import { presentSecret, decodeDeployment, SettingsInvalid } from "./config.ts";
 export { SettingsInvalid } from "./config.ts";
 import { HostedEnv } from "./env.ts";
 import { Mailer, type Mail } from "./mailer.ts";
@@ -67,7 +67,7 @@ export class AccountSettings extends Context.Service<AccountSettings, AccountSet
     Effect.gen(function* () {
       const bindings = yield* HostedEnv;
       const { domain, billing, ways } = yield* decodeDeployment(bindings);
-      if (String.isEmpty(bindings.AUTH_SECRET))
+      if (!presentSecret(bindings.AUTH_SECRET))
         return yield* new SettingsInvalid({ message: "AUTH_SECRET is required." });
       const github = {
         clientId: bindings.GITHUB_CLIENT_ID,
