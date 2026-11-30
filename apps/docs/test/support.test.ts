@@ -55,6 +55,19 @@ it.layer(NodeServices.layer)("operator support", (t) => {
             const html = yield* fs.readFileString(path.join(root, "dist/support/index.html"));
             expect(html).toContain('href="' + href + '"');
           });
+        yield* fs.writeFileString(
+          path.join(root, "pages/00-viewer.md"),
+          "# Viewer\n\n```cairn-viewer\n/section/prd.viewer\n```\n",
+        );
+        const embedded = (values: Record<string, string>) =>
+          buildHostedDocs(root).pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord(values))),
+            Effect.flatMap(() => fs.readFileString(path.join(root, "dist/viewer/index.html"))),
+          );
+        const managed = yield* embedded({});
+        expect(managed).toContain('src="https://prdtrace.com/section/prd.viewer"');
+        const own = yield* embedded({ VITE_DEMO_ORIGIN: "https://demo.example.org" });
+        expect(own).toContain('src="https://demo.example.org/section/prd.viewer"');
         yield* check({}, "mailto:help@example.org");
         yield* check({ CAIRN_SUPPORT: "https://example.org/team" }, "https://example.org/team");
       }),
