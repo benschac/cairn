@@ -1,6 +1,6 @@
 import { HttpApiBuilder } from "effect/http-api";
 import { links } from "./links.ts";
-import { publicArticle } from "@prddd/viewer/public-article";
+import { publicArticle, publicArticleStyle } from "@prddd/viewer/public-article";
 import { HostedApi, DocumentId, WorkspaceId } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
@@ -74,13 +74,7 @@ const page = Effect.gen(function* () {
       })
       .on("head", {
         element: (el) => {
-          el.append(
-            head +
-              (article === ""
-                ? ""
-                : "<style>body:has(#root > *) > .public-prd-reader {display:none}</style>"),
-            { html: true },
-          );
+          el.append(head + (article === "" ? "" : publicArticleStyle), { html: true });
         },
       })
       .on("body", {
