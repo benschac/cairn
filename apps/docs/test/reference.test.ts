@@ -40,6 +40,38 @@ it.effect("a guide naming a removed command reports the file and line", () =>
   }),
 );
 
+it.effect("a guide's fenced command and a missing subcommand report the file and line", () =>
+  Effect.gen(function* () {
+    const paths = ["plan", "session", "session put"];
+    const check = (markdown: string) =>
+      Effect.flip(checkPages([{ file: "guide.md", markdown }], paths)).pipe(
+        Effect.map((failure) => failure.message),
+      );
+    const messages = yield* Effect.forEach(
+      [
+        "# Guide\n```sh\n$ pnpm prd nope --x\n```",
+        "# Guide\n```sh\ncat log | prd session nope\n```",
+        "# Guide\nRun `prd session nope`.",
+      ],
+      check,
+    );
+    expect(messages).toEqual([
+      "guide.md:3 names prd nope, which no longer exists",
+      "guide.md:3 names prd session nope, which no longer exists",
+      "guide.md:2 names prd session nope, which no longer exists",
+    ]);
+    yield* checkPages(
+      [
+        {
+          file: "guide.md",
+          markdown: "# Guide\n```sh\nprd session put --task t1\nprd plan prd.md\n```\nprd nope",
+        },
+      ],
+      paths,
+    );
+  }),
+);
+
 it("a fixture schema field and its default appear in the table", () => {
   const result = filePage("fixture", "fixture.json", {
     properties: {
