@@ -1,0 +1,122 @@
+import { NodeServices } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
+import { ConfigProvider, Effect, FileSystem, Layer, Path, Struct } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { fileURLToPath } from "node:url";
+
+import { vi } from "vitest";
+import { doctor, formatChecks, exitCodeOf } from "../src/doctor.ts";
+import { MainCheckout } from "../src/main-checkout.ts";
+const stub = fileURLToPath(new URL("./fixtures/stub-claude/", import.meta.url));
+
+const fixture = Effect.fn(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const cwd = yield* fs.makeTempDirectoryScoped();
+  const init = yield* spawner.spawn(ChildProcess.make("git", ["init", "--quiet"], { cwd }));
+  const initCode = yield* init.exitCode;
+  expect(initCode).toBe(0);
+  const directory = path.join(cwd, ".cairn");
+  const file = path.join(directory, "config.json");
+  const run = (env: Record<string, string> = { PATH: `${stub}:/usr/bin:/bin` }) =>
+    Effect.gen(function* () {
+      vi.stubEnv("PATH", env.PATH);
+      const results = yield* doctor(cwd).pipe(
+        Effect.provide(
+          Layer.merge(
+            MainCheckout.layer(cwd),
+            ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
+          ),
+        ),
+      );
+      return { out: formatChecks(results), code: exitCodeOf(results) };
+    });
+  return { run, fs, directory, file };
+});
+
+it.effect(
+  "checks git, config and the configured CLI before planning",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { run, fs, directory, file } = yield* fixture();
+        yield* fs.makeDirectory(directory);
+        const config = '{"planner":{"source":"cli","cli":"claude"}}';
+        yield* fs.writeFileString(file, config);
+        const report = yield* run();
+        expect(report.code).toBe(0);
+        expect(report.out).toMatch(
+          /^ok +git +git version .*\nok +config +.*cli claude.*\nok +planner +claude 2.1.3 is on PATH$/,
+        );
+        const after = yield* fs.readFileString(file);
+        expect(after).toBe(config);
+        const files = yield* fs.readDirectory(directory);
+        expect(files).toEqual(["config.json"]);
+        const missingGit = yield* run({ PATH: stub });
+        expect(missingGit.code).toBe(1);
+        expect(missingGit.out).toMatch(/fail +git +git was not found.*\nok +config.*\nok +planner/);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  20000,
+);
+
+it.effect(
+  "reports missing and invalid configuration and uses defaults when config.json is absent",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { run, fs, directory, file } = yield* fixture();
+        const missing = yield* run();
+        expect(missing.code).toBe(1);
+        expect(missing.out).toMatch(/fail +config +No .cairn directory.*Run prd init/);
+        yield* fs.makeDirectory(directory);
+        expect((yield* run()).out).toContain("no config.json; using the defaults");
+        yield* fs.writeFileString(file, '{"planner":{"cli":"unsupported"}}');
+        const invalid = yield* run();
+        expect(invalid.code).toBe(1);
+        expect(invalid.out).toMatch(
+          /fail +config +.*planner.cli.*Fix .cairn\/config.json.*\nfail +planner +Cannot check/,
+        );
+        yield* fs.writeFileString(file, '{"planner":{"cli":"codex"}}');
+        expect((yield* run()).out).toMatch(/fail +planner +codex was not found/);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  20000,
+);
+
+it.effect(
+  "checks API and gateway variable names while keeping values private",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { run, fs, directory, file } = yield* fixture();
+        yield* fs.makeDirectory(directory);
+        yield* fs.writeFileString(
+          file,
+          '{"planner":{"source":"api","provider":"anthropic","model":"demo"}}',
+        );
+        const missing = yield* run();
+        expect(missing.code).toBe(1);
+        expect(missing.out).toMatch(
+          /ok +git .*\nok +config .*\nfail +planner +ANTHROPIC_API_KEY is not set/,
+        );
+        yield* fs.writeFileString(
+          file,
+          '{"planner":{"source":"api","provider":"anthropic","model":"demo","keyEnv":"MY_KEY","gatewayTokenEnv":"TOKEN","baseUrl":"https://example.org"}}',
+        );
+        expect((yield* run()).out).toContain("MY_KEY is not set");
+        const env = { PATH: "/usr/bin:/bin", MY_KEY: "never-print-this" };
+        expect((yield* run(env)).out).toContain("TOKEN is not set");
+        const pass = yield* run(Struct.assign(env, { TOKEN: "secret-token-value" }));
+        expect(pass.code).toBe(0);
+        expect(pass.out).not.toMatch(/never-print-this|secret-token-value/);
+        yield* fs.writeFileString(
+          file,
+          '{"planner":{"source":"api","provider":"openai-compatible","model":"demo","baseUrl":"http://localhost:4000"}}',
+        );
+        expect((yield* run()).out).toMatch(/ok +planner +no key needed/);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  30000,
+);
