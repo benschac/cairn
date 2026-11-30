@@ -262,6 +262,17 @@ it("uses the selected harness estimate and the catalog-resolved charge for an un
     {},
   );
   expect(Array.map(report.routed, (r) => r.estimated)).toEqual([2, 2]);
+  // A row names the reasoning and harness of both choices, which can differ where the models match.
+  expect(report.routed[0]).toMatchObject({
+    fromReasoning: "high",
+    recommendedReasoning: "high",
+    recommendedHarness: "second",
+    ranReasoning: "high",
+    ranHarness: "second",
+  });
+  expect(statsLines(report)).toContain(
+    "  t1  worker-v1 high → worker-v1 high second  ran worker-v1 high second  estimated $2.00  cost $1.00  (1 attempts, verified)",
+  );
   expect(report.groups[0]?.metrics.leftOut.tasks).toBe(0);
   expect(report.groups[0]?.leftOutReasons).toEqual([]);
 });
