@@ -42,7 +42,10 @@ const subscriptionCost = Schema.makeFilter<{
  * with `v` and `actor` present. `ts` decodes to a `DateTime.Utc`.
  *
  * `model` and `reasoning` belong on a `running` event: what the task was
- * started with. They are optional, and ignored on any other status.
+ * started with. They are optional, and ignored on any other status. `modelId`
+ * is the concrete catalog ID that `model` ran as (`claude-sonnet-5-5` for
+ * `sonnet`); routing from history ranks only on it, so a new version of a
+ * model starts with no history.
  */
 export const StatusEvent = Schema.Struct({
   kind: Schema.optionalKey(Schema.Literal("status")),
@@ -58,6 +61,7 @@ export const StatusEvent = Schema.Struct({
   ),
   detail: Schema.optionalKey(Schema.String),
   model: Schema.optionalKey(Schema.NonEmptyString),
+  modelId: Schema.optionalKey(Schema.NonEmptyString),
   reasoning: Schema.optionalKey(Reasoning),
   status: TaskStatus,
   taskId: TaskId,

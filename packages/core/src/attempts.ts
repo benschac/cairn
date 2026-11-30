@@ -159,6 +159,7 @@ export const attemptsFor = (
       session: event.session ?? null,
       kind,
       model,
+      modelId: event.modelId ?? null,
       reasoning,
       harness: event.harness ?? null,
       startedAt: event.ts,

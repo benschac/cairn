@@ -107,6 +107,7 @@ it("uses the selected harness estimate and the catalog-resolved charge for an un
     kind: "first",
     session: null,
     model: "worker-v1",
+    modelId: "worker-v1",
     reasoning: "high",
     harness: { name: "second", version: "1" },
     startedAt: at,
