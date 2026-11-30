@@ -124,6 +124,16 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
           }),
         )
         .pipe(Effect.orDie),
+    /** Records as published what a stopped operation renamed into place but never committed. */
+    reconcile: (operation: string) =>
+      sql
+        .withTransaction(
+          Effect.flatMap(
+            sql<Replacement>`SELECT * FROM operation_replacements WHERE operation_id=${operation}`,
+            recover,
+          ),
+        )
+        .pipe(Effect.asVoid, Effect.orDie),
     warnings: sql
       .withTransaction(
         Effect.gen(function* () {

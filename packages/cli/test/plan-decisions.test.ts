@@ -550,3 +550,35 @@ it.effect(
       expect(drafted).toBe(1);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect("a retry recovers a file whose publication the stopped claim never committed", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null), requireDecision);
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* Effect.flip(
+      next(offered.decision, "yes").pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            to === at("spec.md") ? Effect.die("simulated stop") : fs.rename(from, to),
+        }),
+      ),
+    );
+    // As a process killed after renaming manifest.json, before its journal commit, leaves it: the
+    // rename's inode still outstanding, nothing recorded as published, and no outcome.
+    const manifest = yield* fs.stat(at("manifest.json"));
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const [row] = yield* sql<{
+        claim: string;
+      }>`select claim from plan_decisions where id=${offered.decision}`;
+      const claim = row?.claim ?? "";
+      yield* sql`update operations set changed='[]',outcome=null,ended_at=null,owner_pid=999999,owner_birth=null where id=${claim}`;
+      yield* sql`insert into operation_replacements(operation_id,path,device,inode) values(${claim},'.cairn/manifest.json',${manifest.dev},${Option.getOrElse(manifest.ino, () => 0)})`;
+    }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+    const resumed = yield* next(offered.decision, "yes");
+    expect(resumed.kind).toBe("done");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
