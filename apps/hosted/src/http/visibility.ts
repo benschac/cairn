@@ -12,7 +12,6 @@ import { Context, DateTime, Effect, Option, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AccountSettings } from "../auth.ts";
 import { directory } from "../d1/directory.ts";
-import { indexBody, publicText } from "../d1/search.ts";
 import { HostedEnv } from "../env.ts";
 import { entitlementsOf, limitReached } from "../entitlements.ts";
 import { authorize, loadFacts } from "../facts.ts";
@@ -71,10 +70,13 @@ const update = Effect.fn("changeVisibility")(function* (
     ),
   ];
   if (next === "public") {
-    const revision = yield* withRoom(ROOMS.getByName(id), (client) =>
-      client.readRevision({ id: document.current.prd }),
+    // Queue indexing with publication. The authoritative room refreshes its own head, including
+    // a save whose directory mirror was interrupted before the visibility transition.
+    edits.push(
+      DB.prepare(
+        "insert or ignore into public_search_backfill(document_id) select id from documents where id=? and visibility='public'",
+      ).bind(id),
     );
-    edits.push(...indexBody(DB, id, revision.id, publicText(revision.markdown).body));
   } else {
     edits.push(
       DB.prepare(
@@ -94,6 +96,12 @@ const update = Effect.fn("changeVisibility")(function* (
         max,
       );
     return yield* new StaleAuthorization({ message: "The document changed. Retry." });
+  }
+  if (next === "public") {
+    yield* withRoom(ROOMS.getByName(id), (client) => client.refreshPublicIndex());
+    yield* Effect.promise(() =>
+      DB.prepare("delete from public_search_backfill where document_id=?").bind(id).run(),
+    );
   }
   return yield* deliverRevocations(Option.some(operation)).pipe(Effect.orDie);
 });

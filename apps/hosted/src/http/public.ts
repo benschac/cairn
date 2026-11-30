@@ -1,8 +1,9 @@
+import { HttpApiBuilder } from "effect/http-api";
 import { publicArticle } from "@prddd/viewer/public-article";
-import { DocumentId, WorkspaceId } from "@prddd/contract/hosted";
+import { HostedApi, DocumentId, WorkspaceId } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
-import { Array, Context, DateTime, Effect, Struct, Option, Schema, String } from "effect";
+import { Array, Context, Effect, Option, Schema, String } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { AccountSettings } from "../auth.ts";
 import { directory } from "../d1/directory.ts";
@@ -50,12 +51,24 @@ const page = Effect.gen(function* () {
       })
       .on("head", {
         element: (el) => {
-          el.append(head, { html: true });
+          el.append(
+            head +
+              (article === ""
+                ? ""
+                : "<style>body:has(#root > *) > .public-prd-reader {display:none}</style>"),
+            { html: true },
+          );
         },
       })
       .on("body", {
         element: (el) => {
-          el.prepend(article, { html: true });
+          if (article !== "")
+            el.prepend(
+              '<div class="public-prd-reader" style="height:100dvh; overflow:auto">' +
+                article +
+                "</div>",
+              { html: true },
+            );
         },
       });
     return Effect.promise(() => rewriter.transform(shell).text()).pipe(
@@ -86,7 +99,7 @@ const page = Effect.gen(function* () {
     title,
     publicText(snapshot.body.markdown).description,
     origin + docPath(record.value),
-    CAIRN_SOCIAL_IMAGE || origin + "/social.png",
+    CAIRN_SOCIAL_IMAGE || null,
   );
   return yield* render(head, article);
 });
@@ -106,21 +119,6 @@ export const PublicRoutes = HttpRouter.use((router) =>
       const q = new URL(request.url, "https://local.invalid").searchParams.get("q") ?? "";
       return yield* searchRows(q);
     });
-    yield* router.add(
-      "GET",
-      "/api/public/documents",
-      query.pipe(
-        Effect.flatMap((entries) =>
-          HttpServerResponse.json(
-            Array.map(entries, (e) =>
-              Struct.assign(e, { updatedAt: DateTime.formatIso(e.updatedAt) }),
-            ),
-          ),
-        ),
-        run,
-        Effect.orDie,
-      ),
-    );
     yield* router.add(
       "GET",
       "/explore",
@@ -153,6 +151,15 @@ export const PublicRoutes = HttpRouter.use((router) =>
           { contentType: "application/xml", headers: { "cache-control": "no-store" } },
         );
       }).pipe(run),
+    );
+  }),
+);
+
+export const PublicDocumentsLive = HttpApiBuilder.group(HostedApi, "publicDocuments", (handlers) =>
+  Effect.gen(function* () {
+    const db = yield* D1Client.D1Client;
+    return handlers.handle("search", ({ query }) =>
+      searchRows(query.q ?? "").pipe(Effect.provideService(D1Client.D1Client, db)),
     );
   }),
 );

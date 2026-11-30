@@ -14,7 +14,7 @@ import { RoomSocketLive } from "./live.ts";
 import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
 import { VisibilityLive } from "./visibility.ts";
-import { PublicRoutes } from "./public.ts";
+import { PublicDocumentsLive, PublicRoutes } from "./public.ts";
 import { DocumentsLive } from "./documents.ts";
 import { RevisionsLive } from "./revisions.ts";
 import { RoomStateLive } from "./state.ts";
@@ -55,6 +55,7 @@ export const Routes = routesFor(
           RevisionsLive,
           DocumentsLive,
           VisibilityLive,
+          PublicDocumentsLive,
           RoomSocketLive,
         ),
       ),

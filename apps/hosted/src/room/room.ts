@@ -194,6 +194,7 @@ const handlers = RoomRpcs.toLayer(
     const sockets = yield* Sockets;
     const d1 = yield* D1Client.D1Client;
     return RoomRpcs.of({
+      refreshPublicIndex: () => mirror.repair,
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
       restore: (input) => mirror.afterSave(input.epoch, revisions.restore(input)),
       readRevision: ({ id }) => revisions.read(id),
