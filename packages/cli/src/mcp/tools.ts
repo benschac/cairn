@@ -15,6 +15,7 @@ import {
   livePlanContinueOperation,
   livePlanAcceptOperation,
 } from "../operations/plan.ts";
+import { serveStartOperation, serveStopOperation } from "../operations/serve.ts";
 import { statusOperation } from "../operations/status.ts";
 import { runOperation } from "../operations/run.ts";
 
@@ -131,4 +132,6 @@ export const tools = [
   tool(liveLinkOperation),
   tool(liveNoteAddOperation),
   tool(liveNoteResolveOperation),
+  tool(serveStartOperation),
+  tool(serveStopOperation),
 ];

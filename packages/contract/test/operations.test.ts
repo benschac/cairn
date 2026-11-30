@@ -8,6 +8,8 @@ it("keeps human-only commands outside the operation registry", () => {
     const names: Readonly<Record<string, string>> = {
       "plan-continue": "plan --continue",
       "plan-accept": "plan --accept",
+      "serve-start": "serve",
+      "serve-stop": "serve",
       stats: "stats --json",
       "note-add": "note add",
       "note-resolve": "note resolve",
