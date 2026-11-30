@@ -266,6 +266,42 @@ it.effect("writes a task's commits to manifest.json oldest first", () =>
   ),
 );
 
+it.effect(
+  "keeps a recorded commit with no trailer while main reaches it, and drops one git does not have",
+  () =>
+    inCheckout(encodeJson(MANIFEST), {}, (root) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const history = yield* GitHistory;
+        const sha = yield* history.commit("main", {
+          files: ["src/store.ts"],
+          sections: [],
+          session: null,
+          subject: "Before trailers",
+          taskId: null,
+        });
+        const gone = String.repeat(40)("f");
+        yield* fs.writeFileString(
+          path.join(root, ".cairn", "manifest.json"),
+          encodeJson({
+            ...MANIFEST,
+            tasks: [
+              taskOf(1, null, []),
+              taskOf(2, "t1", ["t1"]),
+              { ...taskOf(3, null, ["t2"]), commits: [sha, gone] },
+            ],
+          }),
+        );
+        yield* status({ json: false });
+        const text = yield* manifestFile(root);
+        const third = decodeManifest(text).tasks[2];
+        expect(third?.commits).toEqual([sha]);
+        expect(third?.status).toBe("landed");
+      }),
+    ),
+);
+
 it.effect("does not write status derived from a manifest that has changed since", () =>
   inCheckout(encodeJson(MANIFEST), {}, (root) =>
     Effect.gen(function* () {

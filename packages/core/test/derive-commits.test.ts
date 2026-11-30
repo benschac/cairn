@@ -241,6 +241,47 @@ it.prop(
   },
 );
 
+const shasOf = (commits: ReadonlyArray<{ readonly sha: Sha }>) =>
+  Array.map(commits, ({ sha }) => sha);
+
+/** The plan with `commits` recorded for t1, as a snapshot or a person wrote them. */
+const recording = (commits: ReadonlyArray<Sha>) =>
+  Schema.decodeUnknownSync(Manifest)({
+    baseBranch: "main",
+    feature: "cairn-mvp",
+    tasks: [
+      Struct.assign(task("t1", null, false), { commits }),
+      task("t2", "t1", false),
+      task("t3", "t2", false),
+      task("t4", null, false),
+    ],
+    version: 1,
+  });
+
+it.prop(
+  "a commit with no task trailer stays with the task that records it while the base reaches it, and a trailer still decides",
+  [Commits],
+  ([written]) => {
+    const oldestFirst = commitsOf(written);
+    const derived = run(
+      [],
+      Array.reverse(oldestFirst),
+      recording(Array.map(oldestFirst, ({ sha }) => sha)),
+    );
+    expect(Array.map(IDS, (id) => shasOf(taskOf(derived, id).commits))).toStrictEqual(
+      Array.map(IDS, (id) =>
+        shasOf(
+          Array.filter(
+            oldestFirst,
+            ({ onBase, taskId }) =>
+              taskId === id || (id === "t1" && Predicate.isNull(taskId) && onBase),
+          ),
+        ),
+      ),
+    );
+  },
+);
+
 /** The manifest task whose branch it is, or null for any other branch. */
 const ownerOf = (branch: string): string | null =>
   Option.getOrNull(Array.findFirst(IDS, (id) => branchOf(id) === branch));

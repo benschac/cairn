@@ -3284,7 +3284,7 @@ Add `failed`: `running` goes there on `fail`, and `start` takes it back to `runn
 
 `derive(manifest, sections, config, events, commits)` recomputes every task from scratch each time:
 
-1. Group commits by their `Cairn-Task` trailer. The files they change give each task's effective gate.
+1. Group commits by their `Cairn-Task` trailer. A commit with no `Cairn-Task` trailer stays with the task whose `commits` the manifest already records it under, as long as `baseBranch` reaches it, so a plan laid over work that predates the trailers keeps its history; one git no longer has, or one the base does not reach, is dropped. The files they change give each task's effective gate.
 2. Sort the task's events by `ts`, then by status and actor, so the order of lines in the file never matters.
 3. Fold them through the task machine. `running` sends `start`; `done` sends `approve` from `blocked_on_human` when the actor is human, and `finish` otherwise; `blocked_on_human` sends `finish`; `failed` sends `fail`; `landed` sends `land`.
 4. Send `land` when the task's commits are reachable from `baseBranch`, or a commit on `baseBranch` carries the task's trailer (a squash merge), whatever the task's status. Git alone finishes a task, so a repo with no orchestrator writing events still sees its tasks land. A gated task that lands with no human approval still lands, with a `landed-without-approval` warning that names the commit.

@@ -171,8 +171,8 @@ interface Walk {
 }
 
 /**
- * Sends `land` when `baseBranch` reaches a commit that carries the task's trailer: its own commits
- * after a merge, or the commit a squash merge made. Git alone finishes a task, so it lands whatever
+ * Sends `land` when `baseBranch` reaches one of the task's commits: its own commits after a merge,
+ * the commit a squash merge made, or a commit with no trailer that the manifest records for it. Git alone finishes a task, so it lands whatever
  * its status; a gated task no human approved lands with a warning that names the commit.
  */
 const landOn = (folded: Folded, commits: ReadonlyArray<GitCommit>): Folded =>
@@ -259,7 +259,8 @@ const below = (
 
 /**
  * Recomputes every task from scratch (see `spec.status.derivation`). Commits are grouped by their
- * `Cairn-Task` trailer, and the files they change join the task's effective gate. Each task's
+ * `Cairn-Task` trailer, and a commit with none that the base branch reaches stays with the task the
+ * manifest records it under. The files they change join the task's effective gate. Each task's
  * events are sorted with `EventOrder` and folded through the task machine under that gate, then
  * `land` is sent when `baseBranch` reaches a commit with its trailer, whatever the status. What the
  * machine ignores, an event or trailer for a task the manifest does not have, a commit on a task
@@ -281,11 +282,28 @@ export const derive = (
     (event) => event.taskId,
   );
   const byActivity = Array.groupBy(events, (event) => event.taskId);
-  const commitsByTask = Array.groupBy(
-    Array.filter(commits, (commit): commit is GitCommit & { taskId: TaskId } =>
-      Predicate.isNotNull(commit.taskId),
+  // A commit with no `Cairn-Task` trailer names no task. It stays with the task whose `commits` the
+  // manifest already records it under, as long as the base branch reaches it, so work that predates
+  // the trailers keeps its history. The first task to record a sha has it.
+  const recordedFor = Record.fromEntries(
+    Array.reverse(
+      Array.flatMap(manifest.tasks, (task) =>
+        Array.map(task.commits, (sha) => [sha, task.id] as const),
+      ),
     ),
-    ({ taskId }) => taskId,
+  );
+  const ownerOf = (commit: GitCommit): Option.Option<TaskId> =>
+    Option.orElse(Option.fromNullOr(commit.taskId), () =>
+      commit.onBase ? Record.get(recordedFor, commit.sha) : Option.none(),
+    );
+  const commitsByTask = Record.map(
+    Array.groupBy(
+      Array.getSomes(
+        Array.map(commits, (commit) => Option.map(ownerOf(commit), (id) => ({ commit, id }))),
+      ),
+      ({ id }) => id,
+    ),
+    (owned) => Array.map(owned, ({ commit }) => commit),
   );
   const folded = Array.map(manifest.tasks, (task) => {
     const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);

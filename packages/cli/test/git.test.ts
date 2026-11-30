@@ -352,6 +352,7 @@ it("a commit the ordering walk does not hold, made while the log was read, is li
     [{ branch: branchOf("t1"), commits: [entry(1, []), entry(3, [2]), entry(2, [1])] }],
     [],
     [shaAt(2), shaAt(1)],
+    HashSet.empty(),
   );
   expect(Array.map(log, ({ subject }) => subject)).toStrictEqual([
     "Commit 3",
@@ -359,6 +360,43 @@ it("a commit the ordering walk does not hold, made while the log was read, is li
     "Commit 1",
   ]);
 });
+
+/** The subjects `Git.log` lists for a commit on main with no trailer, recorded for t1 and not. */
+const beforeTrailers = Effect.gen(function* () {
+  const history = yield* GitHistory;
+  const sha = yield* history.commit("main", {
+    files: ["a.txt"],
+    sections: [],
+    session: null,
+    subject: "Before trailers",
+    taskId: null,
+  });
+  const recorded = Struct.evolve(manifest, {
+    tasks: Array.map((task) => (task.id === "t1" ? Struct.assign(task, { commits: [sha] }) : task)),
+  });
+  const reader = yield* Git;
+  const [kept, unrecorded] = yield* Effect.all([reader.log(recorded), reader.log(manifest)]);
+  return {
+    kept: Array.map(kept, Struct.pick(["branch", "onBase", "subject", "taskId"])),
+    unrecorded: Array.map(unrecorded, ({ subject }) => subject),
+  };
+});
+
+it.effect(
+  "log lists a commit with no trailer that the manifest records and the base reaches, in both layers",
+  () =>
+    Effect.gen(function* () {
+      const expected = {
+        kept: [{ branch: null, onBase: true, subject: "Before trailers", taskId: null }],
+        unrecorded: [],
+      };
+      const fromGit = yield* beforeTrailers.pipe(Effect.provide(live));
+      const fromMemory = yield* beforeTrailers.pipe(Effect.provide(Git.memory()));
+      expect(fromGit).toStrictEqual(expected);
+      expect(fromMemory).toStrictEqual(expected);
+    }),
+  60_000,
+);
 
 it.effect.prop(
   "log lists every commit before its parents, in both layers",

@@ -2,7 +2,7 @@ import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract
 import { Array, Effect, HashSet, Layer, Option, Schema, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { Git, GitError, assemble, rangesOf } from "./git.ts";
+import { Git, GitError, assemble, rangesOf, recordedOf } from "./git.ts";
 import type { Changed, Logged } from "./git.ts";
 
 /** Starts each commit's record, so a subject or a file name cannot split one. */
@@ -130,7 +130,17 @@ export const layer = (directory = ".") =>
         );
         const branches = HashSet.fromIterable(linesOf(heads));
         const ranges = rangesOf(manifest, (branch) => HashSet.has(branches, branch));
-        const [fromBranches, walked] = yield* Effect.all(
+        const shasOf = (stdout: string) => Array.map(linesOf(stdout), (sha) => Sha.make(sha));
+        const onBase = HashSet.fromIterable(shasOf(reachable));
+        const recorded = recordedOf(manifest);
+        // The commits the manifest records that the base reaches and no trailer found: work from
+        // before the trailers. A sha git no longer has is not on the base, so it is never asked for.
+        const trailered = HashSet.fromIterable(Array.map(fromBase, ({ sha }) => sha));
+        const untrailered = Array.filter(
+          Array.fromIterable(recorded),
+          (sha) => HashSet.has(onBase, sha) && !HashSet.has(trailered, sha),
+        );
+        const [fromBranches, walked, fromRecords] = yield* Effect.all(
           [
             Effect.forEach(
               ranges,
@@ -147,15 +157,20 @@ export const layer = (directory = ".") =>
                 ["--"],
               ]),
             ),
+            Effect.forEach(
+              Array.chunksOf(untrailered, 200),
+              (shas) => read(Array.prepend(shas, "--no-walk")),
+              { concurrency: 4 },
+            ),
           ],
           { concurrency: "unbounded" },
         );
-        const shasOf = (stdout: string) => Array.map(linesOf(stdout), (sha) => Sha.make(sha));
         return assemble(
-          HashSet.fromIterable(shasOf(reachable)),
+          onBase,
           fromBranches,
-          fromBase,
+          Array.appendAll(fromBase, Array.flatten(fromRecords)),
           shasOf(walked),
+          recorded,
         );
       });
 

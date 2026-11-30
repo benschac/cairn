@@ -76,10 +76,14 @@ export const rangesOf = (
   );
 };
 
+/** Every sha the manifest records for a task: what a snapshot or a person wrote in `commits`. */
+export const recordedOf = (manifest: Manifest): HashSet.HashSet<Sha> =>
+  HashSet.fromIterable(Array.flatMap(manifest.tasks, ({ commits }) => commits));
+
 /**
  * One entry per sha. A commit read from a task branch keeps the first branch it was read from; a
  * commit only `baseBranch` shows (a squash merge, or a branch merged and deleted) is listed only when
- * it carries a `Cairn-Task` trailer, with no branch. The commits come newest first, in the order of
+ * it carries a `Cairn-Task` trailer or is one of `recorded`, with no branch. The commits come newest first, in the order of
  * `newestFirst`: one walk over `baseBranch` and every task branch that lists a commit before its
  * parents, and commits that do not reach each other by commit time. A task's commits can sit on
  * several branches, so the order each range was read in is not enough.
@@ -92,6 +96,7 @@ export const assemble = (
   }>,
   fromBase: ReadonlyArray<Logged>,
   newestFirst: ReadonlyArray<Sha>,
+  recorded: HashSet.HashSet<Sha>,
 ): ReadonlyArray<GitCommit> => {
   const commits: ReadonlyArray<GitCommit> = Array.dedupeWith(
     Array.appendAll(
@@ -101,7 +106,10 @@ export const assemble = (
         ),
       ),
       Array.map(
-        Array.filter(fromBase, ({ taskId }) => Predicate.isNotNull(taskId)),
+        Array.filter(
+          fromBase,
+          ({ sha, taskId }) => Predicate.isNotNull(taskId) || HashSet.has(recorded, sha),
+        ),
         (commit) => Struct.assign(commit, { branch: null, onBase: true }),
       ),
     ),
@@ -126,7 +134,8 @@ export const assemble = (
 /**
  * Git as derivation reads it (see `spec.status.cairn-status-and-cairn-approve`). `log` reads every
  * task branch of a manifest that exists, from its parent's branch, and the commits on `baseBranch`
- * that carry a `Cairn-Task` trailer, and says which of them `baseBranch` reaches. The live layer,
+ * that carry a `Cairn-Task` trailer or that the manifest records for a task, and says which of them
+ * `baseBranch` reaches. The live layer,
  * which runs git, is `layer` in `git-live.ts`, so the in-memory layer imports no process module.
  */
 export class Git extends Context.Service<
@@ -295,6 +304,7 @@ export class Git extends Context.Service<
                     Array.fromIterable(HashMap.keys(repo.nodes)),
                     Order.flip(Order.String),
                   ),
+                  recordedOf(manifest),
                 ),
               );
             }),
