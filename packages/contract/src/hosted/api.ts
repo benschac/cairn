@@ -1,3 +1,4 @@
+import { Document, DocumentView } from "./document.ts";
 import { RestoreInput, Revision, RevisionBody, RevisionKind, SaveInput } from "./revision.ts";
 import { Context, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
@@ -7,6 +8,7 @@ import { Access } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
 import {
   Forbidden,
+  LimitReached,
   StaleRevision,
   InvalidInput,
   NotFound,
@@ -189,6 +191,63 @@ export class RevisionsApi extends HttpApiGroup.make("revisions")
     }),
   ) {}
 
+export const CreateDocumentInput = Schema.Struct({
+  clientId: Schema.NonEmptyString,
+  title: Schema.optionalKey(Document.fields.title),
+  markdown: Schema.optionalKey(Schema.String),
+});
+export const RenameDocumentInput = Schema.Struct({ title: Document.fields.title });
+export class DocumentsApi extends HttpApiGroup.make("documents")
+  .add(
+    HttpApiEndpoint.post("create", "/api/workspaces/:id/documents", {
+      params: { id: WorkspaceId },
+      payload: CreateDocumentInput,
+      success: Document.pipe(Schema.annotate({ httpApiStatus: 201 })),
+      error: [
+        NotFound,
+        Forbidden,
+        Unauthenticated,
+        StaleAuthorization,
+        StaleRevision,
+        InvalidInput,
+        LimitReached,
+      ],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("list", "/api/workspaces/:id/documents", {
+      params: { id: WorkspaceId },
+      query: { q: Schema.optionalKey(Schema.String) },
+      success: Schema.Array(Document),
+      error: [NotFound, Forbidden, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("read", "/api/documents/:id", {
+      params: { id: DocumentId },
+      success: DocumentView,
+      error: [NotFound, Forbidden, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("rename", "/api/documents/:id", {
+      params: { id: DocumentId },
+      payload: RenameDocumentInput,
+      success: Document,
+      error: revisionWriteErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("export", "/api/documents/:id/export", {
+      params: { id: DocumentId },
+      query: { kind: Schema.optionalKey(RevisionKind), revision: Schema.optionalKey(RevisionId) },
+      success: Schema.String.pipe(
+        Schema.annotate({ "~httpApiEncoding": { _tag: "Text", contentType: "text/markdown" } }),
+      ),
+      error: [NotFound, Forbidden, Unauthenticated],
+    }),
+  ) {}
+
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -196,5 +255,6 @@ export const HostedApi = HttpApi.make("hosted")
   .add(EntitlementsApi)
   .add(RoomStateApi)
   .add(RevisionsApi)
+  .add(DocumentsApi)
   .add(RoomSocketApi)
   .middleware(DecodeFailures);

@@ -94,7 +94,7 @@ export const documentDimensions = (
   );
 
 /** The refusal for `dimension`, with the upgrade URL under managed billing. */
-const limitReached = Effect.fn("limitReached")(function* (
+export const limitReached = Effect.fn("limitReached")(function* (
   workspace: WorkspaceId,
   dimension: Dimension,
   used: number,
