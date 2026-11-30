@@ -1,16 +1,28 @@
-import { RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
+import { type RevisionBody, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-do";
-import { Context, Effect, Layer, ManagedRuntime, Option, Schema, String } from "effect";
+import {
+  Array,
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  ManagedRuntime,
+  Option,
+  Schema,
+  String,
+} from "effect";
 import type { Scope } from "effect";
 import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
 
 import { Blobs } from "../blobs.ts";
 import { RoomEvents } from "./events.ts";
 import { migration as roomState } from "./migrations/0001_room_state.ts";
 import { migration as roomWrites } from "./migrations/0002_room_writes.ts";
+import { makeRevisions } from "./revisions.ts";
+import { migration as roomRevisions } from "./migrations/0003_room_revisions.ts";
 import { RoomRpcs } from "./rpc.ts";
 import { SOCKET_HEADER, Sockets, socketRequestOf } from "./sockets.ts";
 import { RoomState } from "./store.ts";
@@ -19,6 +31,7 @@ import { RoomWrites } from "./writes.ts";
 /** What the room needs of the Worker's bindings. Declared here so the Worker's env can name the room. */
 export interface RoomEnv {
   readonly BLOBS: R2Bucket;
+  readonly DB: D1Database;
 }
 
 /** The HTTP side of the room's RPC server, which its `fetch` hands each RPC request to. */
@@ -49,47 +62,82 @@ const migrations = SqliteMigrator.layer({
   loader: SqliteMigrator.fromRecord({
     "0001_room_state": roomState,
     "0002_room_writes": roomWrites,
+    "0003_room_revisions": roomRevisions,
   }),
 });
 
 /** The room's answers to the Worker's RPCs. */
-const handlers = RoomRpcs.toLayer(
-  Effect.gen(function* () {
-    const events = yield* RoomEvents;
-    const writes = yield* RoomWrites;
-    return RoomRpcs.of({
-      appendEvents: ({ epoch, events: sent }) =>
-        events.append(epoch, sent).pipe(
-          Effect.map((stored) => ({ stored })),
-          // Storage that fails or does not decode is a defect, never an answer to the Worker.
-          Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
-        ),
-      // Revisions, threads, the trace and approvals join the room with their own tasks.
-      state: () =>
-        writes.seq.pipe(
-          Effect.map((seq): RoomSnapshot => ({
-            approvals: [],
-            revisions: [],
-            seq,
-            threads: [],
-            traceHash: null,
-          })),
-          Effect.orDie,
-        ),
-    });
-  }),
-);
+const handlers = (db: D1Database) =>
+  RoomRpcs.toLayer(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const events = yield* RoomEvents;
+      const writes = yield* RoomWrites;
+      const revisions = yield* makeRevisions;
+      // Repair the directory pointer on retries, using the latest head while writes are serialized.
+      const sync = (epoch: number) => (saved: RevisionBody) =>
+        writes
+          .guarded(
+            epoch,
+            Effect.gen(function* () {
+              const current = yield* revisions
+                .current(saved.kind)
+                .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie);
+              const column = saved.kind === "prd" ? "current_prd" : "current_spec";
+              const at = DateTime.formatIso(current.at);
+              yield* Effect.promise(() =>
+                db
+                  .prepare(
+                    `update documents set ${column}=?, updated_at=max(updated_at, ?) where id=?`,
+                  )
+                  .bind(current.id, at, current.documentId)
+                  .run(),
+              );
+            }),
+          )
+          .pipe(Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }));
+      return RoomRpcs.of({
+        save: (input) => revisions.save(input).pipe(Effect.tap(sync(input.epoch))),
+        restore: (input) => revisions.restore(input).pipe(Effect.tap(sync(input.epoch))),
+        readRevision: ({ id }) => revisions.read(id),
+        listRevisions: ({ kind }) => revisions.list(kind),
+        appendEvents: ({ epoch, events: sent }) =>
+          events.append(epoch, sent).pipe(
+            Effect.map((stored) => ({ stored })),
+            // Storage that fails or does not decode is a defect, never an answer to the Worker.
+            Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
+          ),
+        // The reconnect snapshot carries each current revision, never its historical bodies.
+        state: () =>
+          Effect.all({
+            seq: writes.seq,
+            heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
+          }).pipe(
+            sql.withTransaction,
+            Effect.map(({ seq, heads }): RoomSnapshot => ({
+              approvals: [],
+              revisions: Array.getSomes(heads),
+              seq,
+              threads: [],
+              traceHash: null,
+            })),
+            Effect.orDie,
+          ),
+      });
+    }),
+  );
 
-const rpcHttp = Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe(
-  Layer.provide(Layer.merge(handlers, RpcSerialization.layerJson)),
-);
+const rpcHttp = (db: D1Database) =>
+  Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe(
+    Layer.provide(Layer.merge(handlers(db), RpcSerialization.layerJson)),
+  );
 
 /**
  * The room's services, built from its storage and bindings: its SQLite as the `SqlClient`, with the
  * migrations run before anything else can use it.
  */
 const services = (ctx: DurableObjectState, env: RoomEnv) =>
-  rpcHttp.pipe(
+  rpcHttp(env.DB).pipe(
     Layer.provideMerge(RoomEvents.layer),
     Layer.provideMerge(RoomWrites.layer),
     Layer.provideMerge(Layer.mergeAll(RoomState.layer, Blobs.layer(env.BLOBS), Sockets.layer(ctx))),

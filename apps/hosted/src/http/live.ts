@@ -36,7 +36,7 @@ const NameRow = Schema.Struct({ name: Schema.String });
  * The name shown for `principal`: a person's, "<agent> for <person>", or none for anonymous, cut
  * to what a socket keeps.
  */
-const authorOf = Effect.fn("authorOf")(function* (principal: Principal) {
+export const authorOf = Effect.fn("authorOf")(function* (principal: Principal) {
   const sql = yield* D1Client.D1Client;
   const agentName = SqlSchema.findOne({
     Request: AgentId,

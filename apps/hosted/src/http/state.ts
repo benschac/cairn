@@ -1,6 +1,7 @@
+import { decide } from "@prddd/core/policy";
 import { HostedApi } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
-import { Context, Effect } from "effect";
+import { Context, Effect, Struct } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { HostedEnv } from "../env.ts";
@@ -28,7 +29,10 @@ export const RoomStateLive = HttpApiBuilder.group(HostedApi, "roomState", (handl
         });
         yield* authorizeRead(facts, { _tag: "document.read" });
         const { ROOMS } = yield* HostedEnv;
-        return yield* withRoom(ROOMS.getByName(params.id), (room) => room.state());
+        const state = yield* withRoom(ROOMS.getByName(params.id), (room) => room.state());
+        return decide(facts, { _tag: "document.history" }).allowed
+          ? state
+          : Struct.assign(state, { revisions: [] });
       }).pipe(Effect.provideContext(services)),
     );
   }),
