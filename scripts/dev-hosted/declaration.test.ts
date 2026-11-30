@@ -177,17 +177,15 @@ await test("the local runner and the deploy run the same declaration", () => {
   assert.match(scripts.deploy, /alchemy deploy( --[a-z-]+| "?\$\{[A-Z_]+:-prod\}"?)+$/);
   assert.match(scripts.plan, /alchemy plan( --[a-z-]+| "?\$\{[A-Z_]+:-prod\}"?)+$/);
   // `pnpm dev:hosted` passes its arguments to the command, which starts the runner on the one
-  // declaration through `startedStack`: no other path to an `alchemy.run.ts` is named.
+  // declaration through `HOSTED_DECLARATION`: no other path to an `alchemy.run.ts` is named.
   const root = Schema.decodeUnknownSync(
     Schema.fromJsonString(Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) })),
   )(readFileSync(join(REPO, "package.json"), "utf8")).scripts;
   assert.equal(root["dev:hosted"], "node scripts/dev-hosted/dev-hosted.ts");
   const command = readFileSync(join(REPO, "scripts/dev-hosted/dev-hosted.ts"), "utf8");
-  const harness = readFileSync(join(REPO, "scripts/dev-hosted/harness.ts"), "utf8");
-  assert.match(command, /startedStack\(/);
-  assert.match(harness, /localRunner\(\{\s+declaration: HOSTED_DECLARATION,/);
+  assert.match(command, /localRunner\(\{\s+declaration: HOSTED_DECLARATION,/);
   assert.deepEqual(
-    Array.filter([command, harness], (text) => /alchemy\.run/.test(text)),
+    Array.filter([command], (text) => /alchemy\.run/.test(text)),
     [],
     "the command names the declaration through HOSTED_DECLARATION, never by path",
   );
