@@ -15,6 +15,7 @@ import {
   HashMap,
   Option,
   Path,
+  Record,
   Schema,
   String,
   Struct,
@@ -204,7 +205,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   );
   const routing = config.judge.automaticRouting ? config.routing : routingOf(config);
   const at = yield* DateTime.now;
-  const byTask = Array.groupBy(judged.judgments, (j) =>
+  const byTask = Array.groupBy(judged.judgments, (j): string =>
     j.target.kind === "task" ? j.target.id : "",
   );
   const provenance = Array.isReadonlyArrayNonEmpty(routing.catalog.models)
@@ -232,7 +233,10 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
             manifest,
             config.judge,
           );
-        const peers = Array.filter(byTask[task.id] ?? [], (j) => j.round === judgment.round);
+        const peers = Array.filter(
+          Option.getOrElse(Record.get(byTask, task.id), () => []),
+          (j) => j.round === judgment.round,
+        );
         const current = taskRecommendation(task, peers, { judge: config.judge, routing }, at);
         const base = Struct.omit(judgment, ["recommendation"]);
         if (current === undefined)
