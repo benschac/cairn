@@ -24,6 +24,9 @@ it.layer(NodeServices.layer)("operator support", (t) => {
       expect(page).toContain('href="https://help.example.org/request(team)"');
       expect(page).toContain('href="https://github.com/benschac/prddd/issues"');
       expect(page).not.toContain("<!-- operator-support -->");
+      yield* build("https://help.example.org/?a=1&copy;=2");
+      const query = yield* fs.readFileString(path.join(root, "dist/support/index.html"));
+      expect(query).toContain('href="https://help.example.org/?a=1&amp;copy;=2"');
       const unsafe = yield* Effect.flip(build("javascript:alert(1)"));
       expect(unsafe).toBe("CAIRN_SUPPORT must be an email address or HTTPS URL.");
     }),
