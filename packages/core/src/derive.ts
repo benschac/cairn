@@ -1,6 +1,5 @@
 import { defaultConfig, type Config, TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
-  Actor,
   Event,
   StatusEvent,
   HumanGate,
@@ -8,7 +7,6 @@ import type {
   ManifestTask,
   Section,
   Sha,
-  TaskEventType,
   TraceTask,
   TraceWarning,
 } from "@prddd/contract";
@@ -16,7 +14,6 @@ import {
   Array,
   DateTime,
   HashSet,
-  Match,
   Option,
   Predicate,
   Record,
@@ -34,7 +31,7 @@ import { attemptsFor } from "./attempts.ts";
 import { gateOf } from "./gates.ts";
 import { indexOf } from "./relation-index.ts";
 import type { GateConfig, GateItem } from "./gates.ts";
-import { statusOf, taskMachine } from "./task-machine.ts";
+import { isHuman, statusOf, stepOf, taskMachine } from "./task-machine.ts";
 
 /**
  * A commit as git shows it: what the trace shows of it, its `Cairn-Task` trailer (`null` when it
@@ -66,30 +63,6 @@ export interface Derived {
 }
 
 type Snapshot = SnapshotFrom<typeof taskMachine>;
-
-const isHuman = (actor: Actor): boolean => String.startsWith("human:")(actor);
-
-/**
- * The machine event an event line sends, from the status the task is in. `done` approves only a
- * task in `blocked_on_human` and only from a human; otherwise it is a `finish`, which the
- * machine turns into `blocked_on_human` for a gated task. A `pending` line sends nothing.
- */
-const machineEventOf = (event: StatusEvent, current: TaskStatus): Option.Option<TaskEventType> =>
-  Match.value(event.status).pipe(
-    Match.when("pending", () => Option.none()),
-    Match.when("running", () => Option.some("start" as const)),
-    Match.when("done", () =>
-      Option.some(
-        current === "blocked_on_human" && isHuman(event.actor)
-          ? ("approve" as const)
-          : ("finish" as const),
-      ),
-    ),
-    Match.when("blocked_on_human", () => Option.some("finish" as const)),
-    Match.when("failed", () => Option.some("fail" as const)),
-    Match.when("landed", () => Option.some("land" as const)),
-    Match.exhaustive,
-  );
 
 const warning = (
   kind: TraceWarning["kind"],
@@ -150,16 +123,10 @@ const unapproved = (
  * is a `landed` line that lands a gated task no human approved.
  */
 const step = (folded: Folded, event: StatusEvent): Folded => {
-  const current = statusOf(folded.snapshot);
-  const next = pipe(
-    machineEventOf(event, current),
-    Option.map((type) => transition(taskMachine, folded.snapshot, { type })[0]),
-    Option.filter((snapshot) => statusOf(snapshot) !== current),
-  );
-  return Option.match(next, {
+  return Option.match(stepOf(folded.snapshot, event), {
     onNone: () => ({
       snapshot: folded.snapshot,
-      warnings: Array.append(folded.warnings, ignored(event, current)),
+      warnings: Array.append(folded.warnings, ignored(event, statusOf(folded.snapshot))),
     }),
     onSome: (snapshot) => ({
       snapshot,

@@ -1,7 +1,9 @@
-import { Catalog, Config, StatusEvent, defaultConfig } from "@prddd/contract";
+import { Catalog, Config, StatusEvent, TaskId, defaultConfig } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Schema } from "effect";
+import { initialTransition } from "xstate";
 import { attemptsFor, attemptsOf, taskCostOf } from "../src/attempts.ts";
+import { statusOf, stepOf, taskMachine } from "../src/task-machine.ts";
 
 const status = (
   second: number,
@@ -14,6 +16,7 @@ const status = (
     status: state,
     ...extra,
   });
+const t1 = Schema.decodeSync(TaskId)("t1");
 const usage = { input: 100, cachedInput: 20, output: 30, cacheWrite: null, reasoning: 14 };
 const catalog = Schema.decodeUnknownSync(Catalog)({
   version: "fixture",
@@ -153,3 +156,57 @@ it("ignores every status event after landed, as the task machine does", () => {
   // The ignored events still reach the task machine, which reports them as illegal transitions.
   expect(Array.length(landed.accepted)).toBe(5);
 });
+
+it("closes an ungated task's attempt where the task machine finishes it on blocked_on_human", () => {
+  const worker = { model: "worker", reasoning: "high" };
+  const events = [
+    status(0, "running", worker),
+    status(1, "blocked_on_human"),
+    status(2, "failed"),
+    status(3, "running", worker),
+  ];
+  // Without a gate, `finish` takes running to done, so the failure and the restart are ignored.
+  expect(
+    Array.map(attemptsFor(events, catalog, defaultConfig.attempts).attempts, ({ n, outcome }) => ({
+      n,
+      outcome,
+    })),
+  ).toEqual([{ n: 1, outcome: "verified" }]);
+});
+
+it.prop(
+  "an attempt is open exactly while the task machine is running, and each transition out of running closes one",
+  [
+    Schema.Boolean,
+    Schema.Array(
+      Schema.Tuple([
+        Schema.Literals(["pending", "running", "blocked_on_human", "failed", "done"]),
+        Schema.Boolean,
+      ]),
+    ).check(Schema.isMaxLength(12)),
+  ],
+  ([gated, steps]) => {
+    const config = Schema.decodeUnknownSync(Config)({ attempts: { maxAttempts: 100 } });
+    const events = Array.map(steps, ([state, human], i) =>
+      status(i, state, human ? { actor: "human:ann" } : {}),
+    );
+    const { attempts } = attemptsFor(events, catalog, config.attempts, undefined, gated);
+    // The reference: the task machine itself, one event at a time.
+    const machine = Array.reduce(
+      events,
+      { snapshot: initialTransition(taskMachine, { gated, task: { id: t1 } })[0], closed: 0 },
+      (folded, event) =>
+        Option.match(stepOf(folded.snapshot, event), {
+          onNone: () => folded,
+          onSome: (next) => ({
+            snapshot: next,
+            closed: folded.closed + (statusOf(folded.snapshot) === "running" ? 1 : 0),
+          }),
+        }),
+    );
+    expect(Option.exists(Array.last(attempts), (a) => a.outcome === "open")).toBe(
+      statusOf(machine.snapshot) === "running",
+    );
+    expect(Array.length(Array.filter(attempts, (a) => a.outcome !== "open"))).toBe(machine.closed);
+  },
+);
