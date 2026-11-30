@@ -26,3 +26,10 @@ it("keeps finding locations nullable on the wire and rejects malformed status in
   expect(Schema.is(operations.status.input)({ task: null })).toBe(true);
   expect(Schema.is(OperationError)({ message: "failed" })).toBe(false);
 });
+
+it("accepts only an empty JSON object as init input", () => {
+  expect(Schema.is(operations.init.input)({})).toBe(true);
+  Array.forEach([false, 0, "input", [], { typo: 1 }], (input) =>
+    expect(Schema.is(operations.init.input)(input)).toBe(false),
+  );
+});
