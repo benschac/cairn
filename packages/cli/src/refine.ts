@@ -958,7 +958,7 @@ export const historyRoute = (
   const evidence = Array.map(
     ranked,
     (x) =>
-      `${x.model} (${x.modelId}, ${x.reasoning}, ${x.harness}): ${x.tasks} tasks, ${Math.round(100 * x.firstPass)}% first pass, ${x.costPerVerified === null ? "unpriced" : "$" + x.costPerVerified.toFixed(2) + " per verified"}, ${x.leftOut} left out`,
+      `${x.model} (${x.modelId}, ${x.reasoning}, ${x.harness}): ${x.tasks} tasks, ${Math.round(100 * x.firstPass)}% first pass, ${x.costPerVerified === null ? "unpriced" : "$" + x.costPerVerified.toFixed(2) + (x.subscription && routing.prefer.subscriptionsFirst ? " API-equivalent" : "") + " per verified"}, ${x.leftOut} left out`,
   );
   return {
     ...base,
