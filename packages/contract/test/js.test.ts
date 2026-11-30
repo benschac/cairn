@@ -11,12 +11,14 @@ import {
   Event,
   EventJson,
   Manifest,
+  TraceDocument,
   Trailers,
   formatTrailers as coreFormat,
 } from "../src/index.ts";
 import {
   CairnContractError,
   cairnDir,
+  formatStatements,
   formatTrailers,
   migrateManifest,
   parseConfig,
@@ -102,4 +104,49 @@ it("cairnDir from a linked worktree finds the main checkout's .cairn", () => {
 it("cairnDir outside a repository throws", () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "cairn-nogit-")));
   expect(() => cairnDir(dir)).toThrow(/git|not a git/iu);
+});
+
+it("renders a task brief in PRD order and a human-first approval checklist", () => {
+  const prd = Schema.decodeUnknownSync(TraceDocument)({
+    path: "prd.md",
+    markdown: "",
+    sections: [],
+    statements: [
+      {
+        id: "prd.filters#v1",
+        owner: "prd.filters",
+        text: "Saved filters persist.",
+        line: 1,
+        draft: false,
+        human: false,
+        provedBy: ["spec.filters#t1"],
+      },
+      {
+        id: "prd.filters#v2",
+        owner: "prd.filters",
+        text: "Shared filters persist.",
+        line: 2,
+        draft: true,
+        human: false,
+        provedBy: [],
+      },
+      {
+        id: "prd.filters#v3",
+        owner: "prd.filters",
+        text: "The menu reads well.",
+        line: 3,
+        draft: false,
+        human: true,
+        provedBy: [],
+      },
+    ],
+  });
+  const task = { statements: Array.map(prd.statements, ({ id }) => id) };
+  expect(formatStatements(task, { prd }, { order: "document" })).toBe(
+    "Done when:\n- Saved filters persist. (proved by spec.filters#t1)\n- DRAFT, nobody has agreed to this: Shared filters persist.\n- A person judges this: The menu reads well.",
+  );
+  expect(formatStatements(task, { prd }, { order: "review" })).toBe(
+    "Done when:\n- [ ] A person judges this: The menu reads well.\n- [ ] Saved filters persist. (proved by spec.filters#t1)\n- [ ] DRAFT, nobody has agreed to this: Shared filters persist.",
+  );
+  expect(formatStatements({ statements: [] }, { prd }, { order: "document" })).toBe("");
 });
