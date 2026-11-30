@@ -10,13 +10,16 @@ import { viewerAssets } from "./src/viewer-assets.ts";
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      main: "./src/worker.ts",
+      main: "./test/restore-worker.ts",
       miniflare: {
         compatibilityDate: "2026-11-20",
         compatibilityFlags: ["nodejs_compat"],
-        d1Databases: ["DB"],
-        r2Buckets: ["BLOBS"],
-        durableObjects: { ROOMS: { className: "PrdRoom", useSQLite: true } },
+        d1Databases: ["DB", "DRILL_SOURCE", "DRILL_TARGET"],
+        r2Buckets: ["BLOBS", "DRILL_BLOBS"],
+        durableObjects: {
+          DRILL_ROOMS: { className: "DrillRoom", useSQLite: true },
+          ROOMS: { className: "PrdRoom", useSQLite: true },
+        },
         assets: {
           directory: "./test/viewer",
           binding: "ASSETS",

@@ -1,5 +1,6 @@
 import { Layer } from "effect";
 import { Command } from "effect/cli";
+import { adminCommand } from "./admin.ts";
 import { approveCommand } from "./approve.ts";
 import { connectCommand } from "./connect.ts";
 import { doctorCommand } from "./doctor.ts";
@@ -22,6 +23,7 @@ const runtime = otlpLayer.pipe(Layer.provideMerge(environmentLayer));
 
 export const commands = [
   Command.provide(initCommand, runtime),
+  adminCommand,
   connectCommand,
   doctorCommand,
   Command.provide(idsCommand, runtime),
