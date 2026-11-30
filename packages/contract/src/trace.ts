@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 
-import { Event } from "./events.ts";
+import { StatusEvent } from "./events.ts";
 import { PrdSectionId, SectionId, SpecSectionId, StatementId, TaskId, TestId } from "./ids.ts";
 import { Judgment } from "./judgments.ts";
 import { HumanGate, ManifestTask, SectionStatus, Slug } from "./manifest.ts";
@@ -80,7 +80,7 @@ export type TraceCommit = typeof TraceCommit.Type;
 export const TraceTask = ManifestTask.pipe(
   Schema.fieldsAssign({
     commits: Schema.Array(TraceCommit),
-    events: Schema.Array(Event),
+    events: Schema.Array(StatusEvent),
     gate: HumanGate,
     /** The statements the task is to prove; empty in a trace written before statements existed. */
     statements: Schema.Array(StatementId).pipe(Schema.withDecodingDefaultKey(emptyArray)),

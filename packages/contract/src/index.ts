@@ -72,6 +72,7 @@ export const ReadingJson = Schema.fromJsonString(Reading);
 /** A frame a client sends the room: what it is reading. */
 export const ClientFrameJson = ReadingJson;
 
+export * from "./attempts.ts";
 export * from "./events.ts";
 export * from "./judgments.ts";
 export * from "./trace.ts";

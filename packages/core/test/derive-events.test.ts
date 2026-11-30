@@ -1,4 +1,4 @@
-import { Event, Manifest, Section, TaskStatus } from "@prddd/contract";
+import { Event, Manifest, Section, TaskStatus, UsageEvent } from "@prddd/contract";
 import type { Actor, TaskId, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Schema, String, Struct, pipe } from "effect";
@@ -98,6 +98,15 @@ const line = (
   second: number,
   actor: Actor = "orchestrator",
 ): Event => eventOf({ actor, second, status, taskId });
+
+it.prop(
+  "usage on a running task leaves its status and warnings unchanged",
+  [UsageEvent],
+  ([usage]) => {
+    const started = line("t2", "running", 1);
+    expect(run([started, { ...usage, taskId: started.taskId }])).toEqual(run([started]));
+  },
+);
 
 const ActorPool = Schema.Literals(["orchestrator", HUMAN, AGENT]);
 const ReportedStatus = TaskStatus;

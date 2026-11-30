@@ -1,4 +1,4 @@
-import { Event, HumanGate, Trace, TraceTask, type GateReason } from "@prddd/contract";
+import { StatusEvent, HumanGate, Trace, TraceTask, type GateReason } from "@prddd/contract";
 import { Array, Effect, Schema, Struct } from "effect";
 
 // What an anonymous reader of a public PRD may see of its plan (`spec.hosted-launch.visibility`).
@@ -21,11 +21,11 @@ export type PublicGate = typeof PublicGate.Type;
 
 /** A task's event without its `detail`, and without its `actor`, which can name a person. */
 export const PublicEvent = Schema.Struct({
-  model: Event.fields.model,
-  reasoning: Event.fields.reasoning,
-  status: Event.fields.status,
-  taskId: Event.fields.taskId,
-  ts: Event.fields.ts,
+  model: StatusEvent.fields.model,
+  reasoning: StatusEvent.fields.reasoning,
+  status: StatusEvent.fields.status,
+  taskId: StatusEvent.fields.taskId,
+  ts: StatusEvent.fields.ts,
 });
 export type PublicEvent = typeof PublicEvent.Type;
 

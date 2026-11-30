@@ -1,12 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Exit, Schema, Struct } from "effect";
 
-import { Actor, Event, EventJson } from "../src/events.ts";
+import { Actor, Event, EventJson, StatusEvent } from "../src/events.ts";
 import { Reasoning, TaskStatus } from "../src/index.ts";
 
 const encode = Schema.encodeSync(EventJson);
-const encodeFields = Schema.encodeSync(Event);
-const decode = Schema.decodeUnknownSync(EventJson);
+const encodeFields = Schema.encodeSync(StatusEvent);
+const decode = Schema.decodeUnknownSync(Schema.fromJsonString(StatusEvent));
 const decodeExit = Schema.decodeUnknownExit(EventJson);
 const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -14,13 +14,17 @@ const line = (fields: Record<string, unknown>) =>
   toJson({ status: "running", taskId: "t1", ts: "2026-01-02T03:04:05.000Z", ...fields });
 
 it.prop("an event survives a round trip through a JSON line", [Event], ([event]) => {
-  expect(decode(encode(event))).toEqual(event);
+  expect(Schema.decodeUnknownSync(EventJson)(encode(event))).toEqual(event);
 });
 
-it.prop("a line without v or actor decodes with v 1 and the orchestrator", [Event], ([event]) => {
-  const bare = Struct.omit(encodeFields(event), ["actor", "v"]);
-  expect(decode(toJson(bare))).toEqual({ ...event, actor: "orchestrator", v: 1 });
-});
+it.prop(
+  "a line without v or actor decodes with v 1 and the orchestrator",
+  [StatusEvent],
+  ([event]) => {
+    const bare = Struct.omit(encodeFields(event), ["actor", "v"]);
+    expect(decode(toJson(bare))).toEqual({ ...event, actor: "orchestrator", v: 1 });
+  },
+);
 
 it.prop("model and reasoning on a running event are kept", [Reasoning], ([reasoning]) => {
   const event = decode(line({ model: "sonnet", reasoning }));
