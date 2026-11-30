@@ -1,6 +1,19 @@
-import { Trace } from "@prddd/contract";
+import { Manifest, TaskId, Trace } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, Layer, Option, Result, Schema } from "effect";
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Predicate,
+  Result,
+  Schema,
+  String,
+  Struct,
+} from "effect";
+import { SqlClient } from "effect/sql";
 import { TestConsole } from "effect/testing";
 import { initOperation } from "../src/operations/init.ts";
 import { idsOperation } from "../src/operations/ids.ts";
@@ -8,6 +21,7 @@ import { lintOperation } from "../src/operations/lint.ts";
 import { statusOperation } from "../src/operations/status.ts";
 import { runOperation } from "../src/operations/run.ts";
 import { layer as gitLayer } from "../src/git-live.ts";
+import { sqliteClient } from "../src/trace-store.ts";
 import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
 
 const json = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -84,6 +98,88 @@ it.effect(
           yield* sameWorkspace(cli, api);
         }),
       );
+    }).pipe(withPlatform),
+);
+
+it.effect("status --task t1 still refreshes the other tasks in manifest.json", () =>
+  Effect.gen(function* () {
+    const cli = yield* sandbox;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* cli.seed(...clean, true);
+    const file = path.join(cli.root, ".cairn", "manifest.json");
+    const manifest = yield* Effect.flatMap(
+      fs.readFileString(file),
+      Schema.decodeEffect(Schema.fromJsonString(Manifest)),
+    );
+    const t1 = Option.getOrThrow(Array.head(manifest.tasks));
+    const t2 = Struct.assign(t1, { id: TaskId.make("t2"), branch: "plan/02-task" });
+    const twoTasks = yield* Schema.encodeEffect(Schema.fromJsonString(Manifest))(
+      Struct.assign(manifest, { tasks: Array.make(t1, t2) }),
+    );
+    yield* fs.writeFileString(file, twoTasks);
+    const event = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
+      status: "running",
+      taskId: "t2",
+      ts: "2026-01-01T00:00:00Z",
+    });
+    yield* fs.writeFileString(path.join(cli.root, ".cairn", "events.jsonl"), `${event}\n`);
+    yield* cliLeg(["status", "--task", "t1"]).pipe(Effect.provide(cli.checkout));
+    const written = yield* Effect.flatMap(
+      fs.readFileString(file),
+      Schema.decodeEffect(Schema.fromJsonString(Manifest)),
+    );
+    expect(Array.map(written.tasks, (task) => [task.id, task.status])).toEqual([
+      ["t1", "pending"],
+      ["t2", "running"],
+    ]);
+  }).pipe(withPlatform),
+);
+
+/** The warning lines printed after the first `from` lines. */
+const warningsSince = (from: number) =>
+  Effect.map(TestConsole.logLines, (lines) =>
+    Array.filter(
+      Array.drop(lines, from),
+      (line) => Predicate.isString(line) && String.startsWith("warning:")(line),
+    ),
+  );
+
+it.effect(
+  "status --task prints the interrupted operations it reports, and an unknown task reports none",
+  () =>
+    Effect.gen(function* () {
+      const cli = yield* sandbox;
+      yield* cli.seed(...clean, true);
+      const status = (args: ReadonlyArray<string>) =>
+        cliLeg(Array.prepend(args, "status")).pipe(Effect.provide(cli.checkout));
+      yield* status(["--json"]);
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO operations(id,name,started_at,owner_pid) VALUES ('killed','ids','2026-11-29',2147483647)`;
+      }).pipe(Effect.provide(sqliteClient(`${cli.root}/.cairn/cairn.db`)));
+      const printed = Effect.map(TestConsole.logLines, Array.length);
+      yield* Effect.flip(status(["--task", "t9"]));
+      const before = yield* printed;
+      yield* status(["--task", "t1"]);
+      const shown = yield* warningsSince(before);
+      expect(shown).toEqual(["warning: ids was interrupted. Changed files: none."]);
+      const after = yield* printed;
+      yield* status([]);
+      const again = yield* warningsSince(after);
+      expect(again).toEqual([]);
+    }).pipe(withPlatform),
+);
+
+it.effect(
+  "status --task in a checkout with no .cairn reports not-initialized, as status does",
+  () =>
+    Effect.gen(function* () {
+      const cli = yield* sandbox;
+      const error = yield* Effect.flip(
+        cliLeg(["status", "--task", "t1"]).pipe(Effect.provide(cli.checkout)),
+      );
+      expect(error).toMatchObject({ code: "not-initialized" });
     }).pipe(withPlatform),
 );
 
