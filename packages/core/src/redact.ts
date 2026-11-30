@@ -121,10 +121,31 @@ const escapeGo = (text: string) =>
     />/gu,
     "\\u003e",
   )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(escapeJson(text))));
-const escapes = [escapeJson, escapeGo];
+/** Each UTF-16 code unit of a character as a backslash, `u` and four lowercase hex digits. */
+const unitEscapes = (char: string) =>
+  Array.join(
+    Array.map(
+      Array.getSomes(Array.makeBy(String.length(char), (index) => String.charCodeAt(char, index))),
+      (unit) => "\\u" + String.padStart(4, "0")(unit.toString(16)),
+    ),
+    "",
+  );
+/**
+ * Python's encoder, by default, also writes every non-ASCII character as the escapes of its UTF-16
+ * code units, a pair of surrogates outside the basic plane. An ASCII text escapes as JSON does.
+ */
+const escapePython = (text: string) =>
+  Array.join(
+    Array.map(Array.fromIterable(escapeJson(text)), (char) =>
+      /\p{ASCII}/u.test(char) ? char : unitEscapes(char),
+    ),
+    "",
+  );
+const escapes = [escapeJson, escapeGo, escapePython];
 /**
  * The forms a literal takes in a decoded string: as written, and escaped once or twice by a JSON
- * encoder, as when a tool's JSON output is stored in a JSON string. A plain literal has one form.
+ * encoder, as when a tool's JSON output is stored in a JSON string. A plain literal has one form,
+ * and an ASCII literal gains none from Python's encoder.
  */
 const formsOf = (secret: string) =>
   Array.dedupe(
