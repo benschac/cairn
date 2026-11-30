@@ -41,6 +41,21 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the consent page leaves the code for the person to type, whatever its address says",
+  () =>
+    Effect.gen(function* () {
+      const page = yield* send("/device?user_code=PHISHED1");
+      const html = yield* Effect.promise(() => page.text());
+      const script = yield* send("/device/consent.js").pipe(
+        Effect.flatMap((response) => Effect.promise(() => response.text())),
+      );
+      expect(html).not.toContain("PHISHED1");
+      expect(script).not.toContain("location");
+      expect(script).not.toContain("searchParams");
+    }),
+);
+
 it.effect("records only a signed-in editor's credential-free repository location", () =>
   Effect.gen(function* () {
     yield* migrate;

@@ -8,10 +8,9 @@ const headers = {
   "content-security-policy":
     "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
 };
-const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize Cairn CLI</title><main><h1>Authorize Cairn CLI</h1><p>Enter the code shown by <code>prd connect</code> to sign in on that computer.</p><form><label>Device code <input name="code" autocomplete="off" required></label><button name="decision" value="approve">Authorize this computer</button><button name="decision" value="deny">Deny</button></form><p role="status"></p><a href="/" target="_blank" rel="noopener">Sign in to Cairn</a></main><script defer src="/device/consent.js"></script></html>`;
+const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Authorize Cairn CLI</title><main><h1>Authorize Cairn CLI</h1><p>Enter the code shown by <code>prd connect</code> to sign in on that computer. Type it yourself; authorizing gives that computer full access to your account.</p><form><label>Device code <input name="code" autocomplete="off" required></label><button name="decision" value="approve">Authorize this computer</button><button name="decision" value="deny">Deny</button></form><p role="status"></p><a href="/" target="_blank" rel="noopener">Sign in to Cairn</a></main><script defer src="/device/consent.js"></script></html>`;
 const script = `const form=document.querySelector("form");
 const status=document.querySelector('[role="status"]');
-form.code.value=new URL(location.href).searchParams.get("user_code")||"";
 form.addEventListener("submit",async event=>{
   event.preventDefault();
   const decision=event.submitter?.value;
