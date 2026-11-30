@@ -7,7 +7,10 @@ import { TraceStore } from "../trace-store.ts";
 import { linkError, tokensFor, gitOfCheckout } from "./link.ts";
 import { stepsOfArgs } from "../link-args.ts";
 import { toolFailure } from "./tool-error.ts";
-const failure = toolFailure("note-failed", "Check the note ID, session and link arguments.");
+export const noteFailure = toolFailure(
+  "note-failed",
+  "Check the note ID, session and link arguments.",
+);
 export const noteAddOperation = Struct.assign(operations["note-add"], {
   run: Effect.fn("note.addOperation")(function* (
     input: (typeof operations)["note-add"]["input"]["Type"],
@@ -27,7 +30,7 @@ export const noteAddOperation = Struct.assign(operations["note-add"], {
       steps,
     );
     return { id: note.id, link };
-  }, Effect.mapError(failure)),
+  }, Effect.mapError(noteFailure)),
 });
 export const liveNoteAddOperation = Struct.assign(noteAddOperation, {
   run: (input: (typeof operations)["note-add"]["input"]["Type"]) =>
@@ -41,7 +44,7 @@ export const liveNoteAddOperation = Struct.assign(noteAddOperation, {
             Layer.unwrap(Effect.map(loadConfig, judgeFor)),
           ),
         ),
-        Effect.mapError(failure),
+        Effect.mapError(noteFailure),
       ),
 });
 export const liveNoteResolveOperation = Struct.assign(operations["note-resolve"], {
@@ -49,6 +52,6 @@ export const liveNoteResolveOperation = Struct.assign(operations["note-resolve"]
     Effect.flatMap(TraceStore, (store) => store.resolveNote(id)).pipe(
       Effect.map((note) => ({ id: note.id })),
       Effect.provide(TraceStore.layer),
-      Effect.mapError(failure),
+      Effect.mapError(noteFailure),
     ),
 });
