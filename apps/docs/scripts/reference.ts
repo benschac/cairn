@@ -49,7 +49,7 @@ const flagsTable = (flags: ReadonlyArray<CommandSpec.Flag>) =>
             )} | ${cell(flag.typeName + repeats(flag.variadic))} | ${flag.required ? "yes" : "no"} | ${cell(fallbackText(flag.fallbacks))} | ${cell(metadataOr(flag.description, "—"))} |`,
         ),
       );
-const pathsOf = (
+export const pathsOf = (
   command: Command.Command.Any,
   parent: ReadonlyArray<string>,
 ): ReadonlyArray<ReadonlyArray<string>> => {
