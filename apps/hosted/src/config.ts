@@ -52,7 +52,10 @@ export const authWays = Effect.fn("authWays")(function* (raw: string) {
   return HashSet.fromIterable(ways);
 });
 
-export const presentSecret = Schema.is(Schema.NonEmptyString);
+/** A secret is set when it has something other than whitespace: a blank one would fail at its first use. */
+export const presentSecret = Schema.is(
+  Schema.String.check(Schema.makeFilter((s: string) => String.isNonEmpty(String.trim(s)))),
+);
 
 /** Decode the same settings before resource creation and at Worker start. Secret values stay out of diagnostics. */
 export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: DeploymentInput) {
