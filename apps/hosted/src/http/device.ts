@@ -20,8 +20,7 @@ form.addEventListener("submit",async event=>{
   for(const button of form.querySelectorAll("button")) button.disabled=true;
   try{
     const verified=await fetch("/api/auth/device?user_code="+encodeURIComponent(userCode),{credentials:"same-origin",redirect:"error"});
-    if(!verified.ok)throw Error("invalid code");
-    const response=await fetch("/api/auth/device/"+decision,{method:"POST",credentials:"same-origin",redirect:"error",headers:{"content-type":"application/json"},body:JSON.stringify({userCode})});
+    const response=!verified.ok?verified:await fetch("/api/auth/device/"+decision,{method:"POST",credentials:"same-origin",redirect:"error",headers:{"content-type":"application/json"},body:JSON.stringify({userCode})});
     if(response.ok){status.textContent=decision==="approve"?"This computer is authorized. Return to the terminal.":"Authorization denied.";return;}
     status.textContent=response.status===401?"Sign in to Cairn, then submit your device code again.":"Check the code in the terminal and try again.";
   }catch{status.textContent="Cairn could not be reached. Try again.";}

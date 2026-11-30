@@ -56,6 +56,17 @@ it.effect(
     }),
 );
 
+it.effect("the consent page answers a code that does not verify as a code to check", () =>
+  Effect.gen(function* () {
+    const script = yield* send("/device/consent.js").pipe(
+      Effect.flatMap((response) => Effect.promise(() => response.text())),
+    );
+    // Only a request that fails to arrive may reach the catch that says Cairn could not be reached.
+    expect(script).not.toContain("throw");
+    expect(script).toContain("Check the code in the terminal and try again.");
+  }),
+);
+
 it.effect("records only a signed-in editor's credential-free repository location", () =>
   Effect.gen(function* () {
     yield* migrate;
