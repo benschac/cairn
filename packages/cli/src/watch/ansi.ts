@@ -5,6 +5,12 @@ import type { Screen } from "./screen.ts";
 const foreground = { red: 31, green: 32, yellow: 33, blue: 34, magenta: 35, grey: 90 };
 export const restore = "\x1b[0m\x1b[?25h\x1b[?1049l";
 
+// A frame cell reserves one column. Preserve known single-column bases with combining
+// marks; use a printable fallback for graphemes whose terminal width is uncertain.
+const oneColumn =
+  /^(?![\p{C}\p{M}])[\x20-\u10ff\u1200-\u1fff\u2010-\u2027\u2190-\u2199\u2500-\u257f○◐⚑✕✓⇡]\p{Mn}*$/u;
+const presentation = /[\ufe0f\u20e3]/u;
+
 const sgr = (style: Style, colour: boolean) => {
   const codes = [0];
   if (style.bold) codes.push(1);
@@ -32,7 +38,7 @@ export const ansiScreen = (output: { write(text: string): unknown }, colour: boo
               if (next !== index || column === 0)
                 bytes += `\x1b[${Math.floor(index / frame.columns) + 1};${column + 1}H`;
               if (!Equal.equals(style, cell.style)) bytes += sgr(cell.style, colour);
-              bytes += cell.char;
+              bytes += oneColumn.test(cell.char) && !presentation.test(cell.char) ? cell.char : "?";
               next = index + 1;
               style = cell.style;
             });

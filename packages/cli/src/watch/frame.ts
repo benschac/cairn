@@ -1,4 +1,4 @@
-import { Array, Struct } from "effect";
+import { Array, Iterable, Struct } from "effect";
 
 export interface Style {
   readonly fg: "green" | "yellow" | "red" | "blue" | "magenta" | "grey" | null;
@@ -39,8 +39,9 @@ export const put = (
   const room = Math.min(width, frame.columns - x);
   if (room <= 0 || y < 0 || y >= frame.rows || x < 0) return frame;
   // Control characters from repository text must never become terminal instructions.
-  const chars = Array.map(Array.fromIterable(segmenter.segment(text)), ({ segment }) =>
-    /\p{Cc}/u.test(segment) ? " " : segment,
+  const chars = Array.map(
+    Array.fromIterable(Iterable.take(segmenter.segment(text), room + 1)),
+    ({ segment }) => (/\p{Cc}/u.test(segment) ? " " : segment),
   );
   const dots = unicode ? ["…"] : Array.replicate(".", Math.min(room, 3));
   const clipped =
