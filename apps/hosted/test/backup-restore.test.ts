@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import { NoteId, Sha256Hex } from "@prddd/contract";
 import { restoredBlobKey } from "../src/room/backup.ts";
-import { newId, randomId } from "@prddd/contract/hosted";
+import { type DocumentId, newId, randomId } from "@prddd/contract/hosted";
 import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { Array, Effect, Layer, Schema, String, Struct } from "effect";
@@ -10,11 +10,153 @@ import { HttpRouter } from "effect/http";
 import { BackupRoute } from "../src/backup.ts";
 import { HostedEnv } from "../src/env.ts";
 import { blobKey } from "../src/blobs.ts";
+import { deploymentTables, identifier } from "../src/backup/tables.ts";
 import { at, origin } from "./hosted-fixture.ts";
 
 import { withRoom } from "../src/room/rpc.ts";
 import { snapshot } from "./plan-fixture.ts";
 const json = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const token = "operator-fixture";
+const migrate = Effect.all(
+  [
+    Effect.promise(() => applyD1Migrations(env.DRILL_SOURCE, env.MIGRATIONS)),
+    Effect.promise(() => applyD1Migrations(env.DRILL_TARGET, env.MIGRATIONS)),
+  ],
+  { discard: true },
+);
+/** The admin routes over the source deployment, or over the separate restore destination. */
+const make = (
+  db: D1Database,
+  destination: boolean,
+  blobs: R2Bucket = destination ? env.DRILL_BLOBS : env.BLOBS,
+) =>
+  HttpRouter.toWebHandler(
+    BackupRoute.pipe(
+      Layer.provide(
+        HostedEnv.layer(
+          Struct.assign(env, {
+            DB: db,
+            ROOMS: destination ? env.DRILL_ROOMS : env.ROOMS,
+            BLOBS: blobs,
+            OPERATOR_TOKEN: token,
+          }),
+        ),
+      ),
+    ),
+  );
+const request = (route: string, body?: string, credential = token) =>
+  new Request(origin + "/api/admin/" + route, {
+    method: body === undefined ? "GET" : "POST",
+    body: body ?? null,
+    headers: { authorization: "Bearer " + credential },
+  });
+const call = (handler: ReturnType<typeof make>, route: string, body?: string) =>
+  Effect.promise(() => handler.handler(request(route, body)));
+const backupOf = (handler: ReturnType<typeof make>) =>
+  call(handler, "backup").pipe(Effect.flatMap((response) => Effect.promise(() => response.text())));
+const statusOf = (handler: ReturnType<typeof make>, archive: string) =>
+  call(handler, "restore", archive).pipe(Effect.map((response) => response.status));
+
+/** A small source deployment: one user, one workspace and a document whose room holds a revision and a thread. */
+const seedSource = Effect.gen(function* () {
+  const db = env.DRILL_SOURCE;
+  const doc = yield* newId.document;
+  const revision = yield* newId.revision;
+  const workspace = randomId("ws");
+  const root = NoteId.make(randomId("n"));
+  const markdown = "# Launch\n";
+  const author = yield* json({ name: "Reader", principal: { kind: "user", userId: "user" } });
+  const anchor = yield* json({
+    document: doc,
+    on: "prd",
+    quote: "Launch",
+    revision,
+    section: null,
+  });
+  yield* Effect.promise(() =>
+    db.batch([
+      db
+        .prepare(
+          "insert into user(id,name,email,emailVerified,createdAt,updatedAt) values(?,?,?,?,?,?)",
+        )
+        .bind("user", "Reader", "reader@example.test", 1, at, at),
+      db
+        .prepare("insert into organization(id,name,slug,createdAt) values(?,?,?,?)")
+        .bind("org", "Drill", "drill", at),
+      db
+        .prepare("insert into member(id,organizationId,userId,role,createdAt) values(?,?,?,?,?)")
+        .bind("member", "org", "user", "owner", at),
+      db.prepare("insert into usage values(?,?,?,?,?)").bind(workspace, 1, 1, 1, 0),
+      db
+        .prepare("insert into workspaces values (?,?,?,?,?)")
+        .bind(workspace, "org", "team", "Team", at),
+      db
+        .prepare("insert into documents values(?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(doc, workspace, "Launch", "private", "edit", revision, null, 0, "user", at, at),
+    ]),
+  );
+  const hash = createHash("sha256").update(markdown).digest("hex");
+  yield* Effect.promise(() =>
+    runInDurableObject(env.ROOMS.getByName(doc), (_room, ctx) => {
+      const sql = ctx.storage.sql;
+      sql.exec(
+        "insert into revisions values(?,?,?,?,?,?,?,?,?,?,?,?)",
+        revision,
+        "prd",
+        1,
+        null,
+        doc,
+        author,
+        at,
+        hash,
+        null,
+        markdown,
+        null,
+        markdown.length,
+      );
+      sql.exec("insert into current values('prd',?)", revision);
+      sql.exec("insert into threads values(?,?,?,?,?,?)", root, anchor, "open", null, null, at);
+      sql.exec(
+        "insert into comments values(?,?,?,?,?,?,?)",
+        root,
+        root,
+        author,
+        "First.",
+        at,
+        null,
+        1,
+      );
+    }),
+  );
+  return { doc, workspace, root, author };
+});
+/** Every row a backup reads or a restore writes. The pool keeps D1 between the tests of this file. */
+const clear = (db: D1Database) =>
+  Effect.promise(() =>
+    db.batch(
+      Array.map(
+        Array.appendAll(
+          ["workspace_invitations", "session", "admin_restore_entries", "admin_restore_claim"],
+          Array.reverse(deploymentTables),
+        ),
+        (table) => db.prepare("delete from " + identifier(table)),
+      ),
+    ),
+  );
+const reset = Effect.all([migrate, clear(env.DRILL_SOURCE), clear(env.DRILL_TARGET)], {
+  discard: true,
+});
+const roomRows = (
+  doc: DocumentId,
+  query: string,
+  ...bindings: ReadonlyArray<string | number | null>
+) =>
+  Effect.promise(() =>
+    runInDurableObject(env.DRILL_ROOMS.getByName(doc), (_r, ctx) =>
+      ctx.storage.sql.exec(query, ...bindings).toArray(),
+    ),
+  );
+
 const rows = (text: string) =>
   Array.filter(
     String.split(text, "\n"),
@@ -24,24 +166,7 @@ it.effect(
   "an operator can restore an R2-backed room to empty storage and re-export identical rows",
   () =>
     Effect.gen(function* () {
-      const token = "operator-fixture";
-      yield* Effect.promise(() => applyD1Migrations(env.DRILL_SOURCE, env.MIGRATIONS));
-      yield* Effect.promise(() => applyD1Migrations(env.DRILL_TARGET, env.MIGRATIONS));
-      const make = (db: D1Database, destination: boolean) =>
-        HttpRouter.toWebHandler(
-          BackupRoute.pipe(
-            Layer.provide(
-              HostedEnv.layer(
-                Struct.assign(env, {
-                  DB: db,
-                  ROOMS: destination ? env.DRILL_ROOMS : env.ROOMS,
-                  BLOBS: destination ? env.DRILL_BLOBS : env.BLOBS,
-                  OPERATOR_TOKEN: token,
-                }),
-              ),
-            ),
-          ),
-        );
+      yield* migrate;
       const source = make(env.DRILL_SOURCE, false);
       const target = make(env.DRILL_TARGET, true);
       const doc = yield* newId.document;
@@ -182,12 +307,6 @@ it.effect(
           ctx.storage.sql.exec("insert into gate_approvals values(?,?)", 1, approvalText);
         }),
       );
-      const request = (route: string, body?: string, credential = token) =>
-        new Request(origin + "/api/admin/" + route, {
-          method: body === undefined ? "GET" : "POST",
-          body: body ?? null,
-          headers: { authorization: "Bearer " + credential },
-        });
       const backup = yield* Effect.promise(() => source.handler(request("backup")));
       expect(backup.status).toBe(200);
       const bytes = yield* Effect.promise(() => backup.text());
@@ -268,4 +387,35 @@ it.effect(
       expect(rows(again)).toEqual(rows(bytes));
     }),
   30000,
+);
+
+it.effect("a restore never wipes a room that changed after an earlier restore filled it", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    const source = make(env.DRILL_SOURCE, false);
+    const target = make(env.DRILL_TARGET, true);
+    const { doc, root, author } = yield* seedSource;
+    const first = yield* backupOf(source);
+    const restored = yield* statusOf(target, first);
+    expect(restored).toBe(200);
+    // The team keeps working in the restored deployment.
+    yield* roomRows(
+      doc,
+      "insert into comments values('later',?,?,'Written after the restore.',?,null,1) returning id",
+      root,
+      author,
+      at,
+    );
+    // Later the destination's D1 is emptied while the room survives, and an older, different backup is restored.
+    yield* clear(env.DRILL_TARGET);
+    yield* Effect.promise(() =>
+      env.DRILL_SOURCE.prepare("update documents set title='Renamed' where id=?").bind(doc).run(),
+    );
+    const second = yield* backupOf(source);
+    expect(second).not.toBe(first);
+    const refused = yield* statusOf(target, second);
+    expect(refused).toBe(400);
+    const kept = yield* roomRows(doc, "select id from comments where id='later'");
+    expect(kept).toEqual([{ id: "later" }]);
+  }),
 );
