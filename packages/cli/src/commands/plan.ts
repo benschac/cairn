@@ -1914,7 +1914,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
             stackLines(first.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
             "\n",
           ),
-          judged: reportLines(judgments),
+          judged: Array.appendAll(changeLines(everything), reportLines(everything)),
           lint: first.findings,
           new: Array.map(fresh, (task) => task.id),
         },
@@ -2444,13 +2444,21 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions, documents
     items,
   );
   const drafts = draftCountOf(prd, Option.map(part, idsOfPart), documents.prd);
-  if (drafts > 0) {
+  if (drafts > 0 && options.checkpoints !== true) {
     yield* Console.log(draftWarning(drafts, Option.isSome(part)));
   }
   return {
     ...planned,
     part: Option.match(part, { onNone: () => [], onSome: ({ named }) => named }),
   };
+});
+
+export const planDraftWarnings = Effect.fn("plan.draftWarnings")(function* (options: PlanOptions) {
+  const prd = yield* loadPrd;
+  const documents = planDocuments();
+  const { part } = yield* identified(options, prd, documents);
+  const count = draftCountOf(prd, Option.map(part, idsOfPart), documents.prd);
+  return count === 0 ? [] : [draftWarning(count, Option.isSome(part))];
 });
 
 /** Continue from a durable checkpoint using the reviewed files and prior judgments. */

@@ -1,7 +1,9 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { TaskDraft, type PlanInput, type PlanResult } from "@prddd/contract";
-import { Effect, FileSystem, Layer, Path, Ref, Schema } from "effect";
+import { Deferred, Effect, Fiber, FileSystem, Layer, Path, Ref, Schema } from "effect";
+import { SqlClient } from "effect/sql";
+import { sqliteClient } from "../src/trace-store.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
@@ -99,7 +101,8 @@ it.effect("identifies stale reviewed files before invoking the planner or writin
     yield* fs.writeFileString(at("spec.md"), "edited by the reviewer\n");
     const refused = yield* Effect.flip(next(reviewed.decision, "yes"));
     expect(refused.code).toBe("stale-decision");
-    expect(refused.changed).toEqual([".cairn/spec.md"]);
+    expect(refused.message).toContain(".cairn/spec.md");
+    expect(refused.changed).toEqual([]);
     const count = yield* Ref.get(taskCalls);
     expect(count).toBe(0);
     const hasManifest = yield* fs.exists(at("manifest.json"));
@@ -147,4 +150,38 @@ it.effect(
       const count = yield* Ref.get(taskCalls);
       expect([hasManifest, count]).toEqual([false, 0]);
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("competing task decisions cannot interleave their reviewed files", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const specReview = yield* Effect.map(next(statements.decision, null), requireDecision);
+    const first = yield* Effect.map(next(specReview.decision, "yes"), requireDecision);
+    const second = "d_competingreview";
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) select ${second},checkpoint,revision,payload,created_at from plan_decisions where id=${first.decision}`;
+    }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+    const writing = yield* Deferred.make<void>();
+    const proceed = yield* Deferred.make<void>();
+    const worker = yield* next(first.decision, "yes").pipe(
+      Effect.provideService(FileSystem.FileSystem, {
+        ...fs,
+        readFile: (file) =>
+          (file === at("prd.md")
+            ? Deferred.succeed(writing, undefined).pipe(Effect.andThen(Deferred.await(proceed)))
+            : Effect.void
+          ).pipe(Effect.andThen(fs.readFile(file))),
+      }),
+      Effect.forkChild,
+    );
+    yield* Deferred.await(writing);
+    const busy = yield* Effect.flip(next(second, "yes"));
+    expect(busy).toMatchObject({ code: "decision-busy", changed: [] });
+    yield* Deferred.succeed(proceed, undefined);
+    yield* Fiber.join(worker);
+    const stale = yield* Effect.flip(next(second, "yes"));
+    expect(stale.code).toBe("stale-decision");
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
