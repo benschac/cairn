@@ -5,12 +5,23 @@ import { restoredBlobKey } from "../src/room/backup.ts";
 import { type DocumentId, newId, randomId } from "@prddd/contract/hosted";
 import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Array, Effect, Exit, Layer, Option, Predicate, Schema, String, Struct } from "effect";
+import {
+  Array,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Predicate,
+  Record,
+  Schema,
+  String,
+  Struct,
+} from "effect";
 import { HttpRouter } from "effect/http";
 import { BackupRoute } from "../src/backup.ts";
 import { HostedEnv } from "../src/env.ts";
 import { blobKey } from "../src/blobs.ts";
-import { deploymentTables, identifier } from "../src/backup/tables.ts";
+import { deploymentTables, identifier, roomTables } from "../src/backup/tables.ts";
 import { at, origin } from "./hosted-fixture.ts";
 
 import { withRoom } from "../src/room/rpc.ts";
@@ -683,5 +694,50 @@ it.effect("a restore refuses an archive from another app version and says which"
     const message = yield* Effect.promise(() => response.text());
     expect(response.status).toBe(400);
     expect(message).toContain("0.0.0-other");
+  }),
+);
+
+/** Tables a backup leaves out on purpose, and why. Every other table must be in `deploymentTables` or `roomTables`. */
+const notBackedUp: Record<string, string> = {
+  d1_migrations: "D1's record of applied migrations; the destination applies its own",
+  session: "sessions are excluded: people sign in again after a restore",
+  verification: "one-time codes expire and are excluded",
+  deviceCode: "device sign-in codes are one-time codes and are excluded",
+  invitation: "pending invitations are excluded and re-sent after recovery",
+  workspace_invitations: "pending invitations are excluded and re-sent after recovery",
+  document_invitations: "pending invitations are excluded and re-sent after recovery",
+  public_search_config: "FTS5 keeps it for public_search, which is restored",
+  public_search_content: "FTS5 keeps it for public_search, which is restored",
+  public_search_data: "FTS5 keeps it for public_search, which is restored",
+  public_search_docsize: "FTS5 keeps it for public_search, which is restored",
+  public_search_idx: "FTS5 keeps it for public_search, which is restored",
+  admin_restore_entries: "a restore's own staging",
+  admin_restore_claim: "a restore's own lock",
+  admin_restore_runs: "a restore's own runs",
+  effect_sql_migrations: "the room's record of applied migrations; the room applies its own",
+  admin_import: "the room's record of the import that filled it",
+  admin_import_rows: "a room import's own staging",
+  pending_blobs: "the room's journal of R2 bodies a save had not finished writing",
+};
+const known = (name: unknown) =>
+  Array.contains(deploymentTables, name) ||
+  Array.contains(roomTables, name) ||
+  (Predicate.isString(name) && Record.has(notBackedUp, name));
+it.effect("every D1 and room table is backed up or excluded for a stated reason", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    const user = "name not like 'sqlite\\_%' escape '\\' and name not like '\\_cf\\_%' escape '\\'";
+    const d1 = yield* Effect.promise(() =>
+      env.DRILL_TARGET.prepare(
+        "select name from sqlite_master where type='table' and " + user + " order by name",
+      ).all<{ name: string }>(),
+    );
+    const doc = yield* newId.document;
+    const room = yield* roomRows(
+      doc,
+      "select name from sqlite_master where type='table' and " + user + " order by name",
+    );
+    expect(Array.filter(d1.results, ({ name }) => !known(name))).toEqual([]);
+    expect(Array.filter(room, ({ name }) => !known(name))).toEqual([]);
   }),
 );
