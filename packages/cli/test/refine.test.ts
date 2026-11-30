@@ -985,6 +985,7 @@ it("records the history sample, costs and fallback choice in shadow mode", () =>
     session: null,
     kind: "first",
     model: "other-v2",
+    modelId: "other-v2",
     reasoning: "high",
     harness: { name: "codex", version: "1" },
     startedAt: "2026-01-01T00:00:00Z",

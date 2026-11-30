@@ -31,6 +31,8 @@ export const Attempt = Schema.Struct({
   session: Schema.NullOr(SessionId),
   kind: AttemptKind,
   model: Schema.String,
+  /** The concrete catalog ID the running event recorded; `null` when it recorded none. */
+  modelId: Schema.NullOr(Schema.String),
   reasoning: Reasoning,
   harness: Schema.NullOr(Harness),
   startedAt: Schema.DateTimeUtcFromString,

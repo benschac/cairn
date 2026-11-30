@@ -210,3 +210,20 @@ it.prop(
     expect(Array.length(Array.filter(attempts, (a) => a.outcome !== "open"))).toBe(machine.closed);
   },
 );
+
+it("records the concrete model ID the running event names, and none when it names none", () => {
+  const { attempts } = attemptsFor(
+    [
+      status(0, "running", { model: "worker", modelId: "worker-v1", reasoning: "high" }),
+      status(1, "failed"),
+      status(2, "running", { model: "worker", reasoning: "high" }),
+    ],
+    catalog,
+    defaultConfig.attempts,
+    { id: t1, model: "worker", reasoning: "high" },
+  );
+  expect(Array.map(attempts, ({ model, modelId }) => ({ model, modelId }))).toEqual([
+    { model: "worker", modelId: "worker-v1" },
+    { model: "worker", modelId: null },
+  ]);
+});
