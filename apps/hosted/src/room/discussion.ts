@@ -109,40 +109,47 @@ export const makeDiscussion = Effect.gen(function* () {
     );
     const root = input.root ?? id;
     const result = yield* writes
-      .acceptOnce({ clientId: key, epoch: input.epoch, result: NoteId }, (next) =>
-        Effect.gen(function* () {
-          const now = yield* DateTime.now;
-          const at = DateTime.formatIso(now);
-          const author = yield* authorJson(input.author);
-          if (input.anchor !== undefined) {
-            const a = input.anchor;
-            if (a.document !== input.documentId)
-              return yield* invalid("The anchor belongs to a different document.");
-            const head = yield* revisions.current(a.on);
-            if (!input.history && !Option.exists(head, (h) => h.id === a.revision))
-              return yield* missing();
-            const rev = yield* revisions.read(a.revision);
-            if (rev.kind !== a.on)
-              return yield* invalid("The revision belongs to a different document kind.");
-            const prose = proseOf(rev.markdown, a.section);
-            if (
-              Option.isNone(prose) ||
-              (a.quote !== null && !String.includes(a.quote)(prose.value))
-            )
-              return yield* invalid("The section or passage was not found in the named revision.");
-            const anchor = yield* Schema.encodeEffect(Schema.fromJsonString(Anchor))(a);
-            yield* sql`insert into threads(root,anchor,status,created_at) values(${root},${anchor},'open',${at})`;
-          } else {
-            yield* findComment(root).pipe(Effect.filterOrFail((c) => c.thread === root, missing));
-          }
-          yield* sql`insert into comments(id,thread,author,body,at) values(${id},${root},${author},${input.body},${at})`;
-          const thread = yield* view(root, true);
-          const seq = yield* next;
-          return { result: id, messages: [{ type: "thread" as const, thread, seq }] };
-        }),
+      .acceptOnce(
+        { clientId: key, epoch: input.epoch, result: Schema.Union([Comment, NoteId]) },
+        (next) =>
+          Effect.gen(function* () {
+            const now = yield* DateTime.now;
+            const at = DateTime.formatIso(now);
+            const author = yield* authorJson(input.author);
+            if (input.anchor !== undefined) {
+              const a = input.anchor;
+              if (a.document !== input.documentId)
+                return yield* invalid("The anchor belongs to a different document.");
+              const head = yield* revisions.current(a.on);
+              if (!input.history && !Option.exists(head, (h) => h.id === a.revision))
+                return yield* missing();
+              const rev = yield* revisions.read(a.revision);
+              if (rev.kind !== a.on)
+                return yield* invalid("The revision belongs to a different document kind.");
+              const prose = proseOf(rev.markdown, a.section);
+              if (
+                Option.isNone(prose) ||
+                (a.quote !== null && !String.includes(a.quote)(prose.value))
+              )
+                return yield* invalid(
+                  "The section or passage was not found in the named revision.",
+                );
+              const anchor = yield* Schema.encodeEffect(Schema.fromJsonString(Anchor))(a);
+              yield* sql`insert into threads(root,anchor,status,created_at) values(${root},${anchor},'open',${at})`;
+            } else {
+              yield* findComment(root).pipe(Effect.filterOrFail((c) => c.thread === root, missing));
+            }
+            yield* sql`insert into comments(id,thread,author,body,at) values(${id},${root},${author},${input.body},${at})`;
+            const thread = yield* view(root, true);
+            const seq = yield* next;
+            return {
+              result: yield* findComment(id),
+              messages: [{ type: "thread" as const, thread, seq }],
+            };
+          }),
       )
       .pipe(Effect.catchTags(dbError));
-    return yield* findComment(result);
+    return Schema.is(NoteId)(result) ? yield* findComment(result) : result;
   });
   const edit = Effect.fn("discussion.edit")(function* (
     input: Writer & CommentEdit & { note: NoteId },
@@ -186,6 +193,8 @@ export const makeDiscussion = Effect.gen(function* () {
               message: "An agent can resolve only a thread it started.",
             });
           const status = input.resolved ? "resolved" : "open";
+          const existing = yield* view(input.root, input.history);
+          if (existing.status === status) return { result: existing, messages: [] };
           const now = yield* DateTime.now;
           const at = input.resolved ? DateTime.formatIso(now) : null;
           const author = input.resolved ? yield* authorJson(input.author) : null;
