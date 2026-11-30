@@ -1943,9 +1943,9 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   if (options.dryRun === true) {
     return planned;
   }
-  const checkpoint = (current: Reviewed) =>
+  /** What approving `current` writes, in the order step 11 of `spec.planning.cairn-plan` writes it. */
+  const writesOf = (current: Reviewed) =>
     Effect.gen(function* () {
-      if (errorsOf(current) > 0) return yield* new ManifestRefused({ errors: errorsOf(current) });
       const previous = yield* loadSpecIndex;
       const index = yield* specIndexOf({
         prd,
@@ -1967,6 +1967,13 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       if (current.drawn !== spec) writes.push({ file: "spec.md", text: current.drawn });
       writes.push({ file: "spec.json", text: indexText });
       if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
+      return writes;
+    });
+  /** The task decision; one the terminal declined writes nothing, so its index is not built. */
+  const checkpoint = (current: Reviewed, declined: boolean) =>
+    Effect.gen(function* () {
+      if (errorsOf(current) > 0) return yield* new ManifestRefused({ errors: errorsOf(current) });
+      const writes = declined ? [] : yield* writesOf(current);
       const reviewedJudgments = yield* Ref.get(judged);
       return yield* new PlanningCheckpoint({
         state: pending(
@@ -1987,7 +1994,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   // Without a terminal the review is the decision itself; the terminal shows the stack, takes its
   // undo and set answers, then hands its final answer to the loop with the decision.
   const terminalReview = yield* Effect.serviceOption(TerminalTaskReview);
-  if (Option.isNone(terminalReview)) return yield* checkpoint(first);
+  if (Option.isNone(terminalReview)) return yield* checkpoint(first, false);
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
   let current = first;
@@ -2106,7 +2113,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     );
   }
   yield* Ref.set(terminalReview.value, review.value === "accepted" ? "yes" : "no");
-  return yield* checkpoint(current);
+  return yield* checkpoint(current, review.value !== "accepted");
 });
 
 /** The IDs of the tasks that have left `pending`. */
