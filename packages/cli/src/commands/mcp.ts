@@ -1,7 +1,14 @@
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, MutableRef, Option } from "effect";
 import { Command, Flag } from "effect/cli";
 import { MainCheckout } from "../main-checkout.ts";
 import { layer as gitLayer } from "../git-live.ts";
+import { reportOperationError } from "../operations/cli.ts";
+import { errorOf } from "../operations/run.ts";
+
+// The command can be selected after global flags. Record an actual server interruption
+// so the process teardown can distinguish it from an interrupted terminal command.
+export const mcpInterrupted = MutableRef.make(false);
+
 // Effect logs already use stderr. Other libraries can call the global console directly.
 const protocolConsole = Effect.acquireRelease(
   Effect.sync(() => {
@@ -44,12 +51,19 @@ export const mcpCommand = Command.make(
     Effect.gen(function* () {
       yield* protocolConsole;
       const checkout = yield* MainCheckout;
-      const root = yield* checkout.root;
+      const root = yield* checkout.root.pipe(
+        Effect.mapError((error) => errorOf(error, [])),
+        reportOperationError,
+      );
       const { stdioServer } = yield* Effect.promise(() => import("../mcp/server.ts"));
       yield* closed.pipe(
         Effect.provide(
           stdioServer.pipe(Layer.provide(Layer.merge(MainCheckout.fixed(root), gitLayer(root)))),
         ),
       );
-    }).pipe(Effect.scoped, Effect.provide(MainCheckout.layer(Option.getOrElse(repo, () => ".")))),
+    }).pipe(
+      Effect.onInterrupt(() => Effect.sync(() => MutableRef.set(mcpInterrupted, true))),
+      Effect.scoped,
+      Effect.provide(MainCheckout.layer(Option.getOrElse(repo, () => "."))),
+    ),
 ).pipe(Command.withDescription("Serve repository operations to an MCP client over stdio"));
