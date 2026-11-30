@@ -109,6 +109,11 @@ const change = Effect.fn("changeWorkspaceMember")(function* (
       DB.prepare(
         "update workspace_invitations set status='revoked' where workspace_id=? and invited_by=? and status='pending' and exists(select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=? and m.userId=? and m.role not in ('owner','admin'))",
       ).bind(workspace, user, workspace, user),
+      // So are their guest invitations to a document they no longer manage, which would otherwise
+      // keep the address from a new invitation and hold a guest place until they expire.
+      DB.prepare(
+        "update document_invitations set status='revoked' where workspace_id=? and invited_by=? and status='pending' and exists(select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=? and m.userId=? and m.role not in ('owner','admin')) and not exists(select 1 from document_grants g where g.document_id=document_invitations.document_id and g.user_id=document_invitations.invited_by and g.access='manage')",
+      ).bind(workspace, user, workspace, user),
     ]),
   );
   if (changed === undefined || Array.isReadonlyArrayEmpty(changed.results))

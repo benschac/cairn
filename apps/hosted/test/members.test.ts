@@ -223,6 +223,7 @@ const issuedByAdmin = Effect.fn("issuedByAdmin")(function* (name: string) {
     admin,
     base,
     workspace: team.id,
+    document: doc.body.id,
     aliasEmail,
     workspaceToken,
     documentToken,
@@ -279,5 +280,19 @@ it.effect("a demoted admin's pending invitations no longer admit anyone or hold 
       team.owner.cookie,
     );
     expect(again.status).toBe(200);
+    const pendingGuests = yield* Effect.promise(() =>
+      env.DB.prepare(
+        "select count(*) as n from document_invitations where document_id=? and status='pending'",
+      )
+        .bind(team.document)
+        .first<number>("n"),
+    );
+    expect(pendingGuests).toBe(0);
+    const guestAgain = yield* post(
+      "/api/documents/" + team.document + "/invitations",
+      { email: address("demoted-issuer-guest"), access: "comment" },
+      team.owner.cookie,
+    );
+    expect(guestAgain.status).toBe(200);
   }),
 );
