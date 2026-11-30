@@ -1,6 +1,6 @@
 import { D1Client } from "@effect/sql-d1";
-import { DocumentId, randomId } from "@prddd/contract/hosted";
-import { DateTime, Effect, Match, Option, Schema } from "effect";
+import { DocumentId, Forbidden, randomId } from "@prddd/contract/hosted";
+import { Array, DateTime, Effect, Match, Option, Schema } from "effect";
 import { SqlSchema } from "effect/sql";
 import { HostedEnv } from "./env.ts";
 import { RevokeTarget } from "./revocation-target.ts";
@@ -60,31 +60,46 @@ export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
         sql`workspace_id=${workspace} and id in (select j.value from agents a,json_each(a.scope,'$.documents') j where a.id=${agent} and a.workspace_id=${workspace})`,
     }),
   );
-  const bump = sql`update documents set access_epoch=access_epoch+1 where ${affected}`;
-  const enqueue = sql`insert into pending_revocations(id,document_ids,principals,epoch,created_at)
-    select ${operation} || ':' || id,json_array(id),${encoded},access_epoch,${at} from documents where ${affected}`;
+  const bumpWhere = (condition: typeof affected) =>
+    sql`update documents set access_epoch=access_epoch+1 where ${condition}`;
+  const enqueueWhere = (
+    condition: typeof affected,
+  ) => sql`insert into pending_revocations(id,document_ids,principals,epoch,created_at)
+    select ${operation} || ':' || id,json_array(id),${encoded},access_epoch,${at} from documents where ${condition}`;
   yield* Match.value(target).pipe(
     Match.discriminatorsExhaustive("kind")({
       member: ({ workspace, user }) =>
-        sql.batch([
-          sql`delete from member where userId=${user} and organizationId=(select organization_id from workspaces where id=${workspace})`,
-          sql`delete from document_grants where user_id=${user} and document_id in (select id from documents where workspace_id=${workspace})`,
-          sql`update agents set revoked_at=coalesce(revoked_at,${at}) where workspace_id=${workspace} and for_user=${user}`,
-          sql`update usage set members=(select count(*) from member where organizationId=(select organization_id from workspaces where id=${workspace})) where workspace_id=${workspace}`,
-          bump,
-          enqueue,
-        ]),
+        Effect.gen(function* () {
+          const organization = sql`(select organization_id from workspaces where id=${workspace})`;
+          const member = sql`organizationId=${organization} and userId=${user}`;
+          const removable = sql`exists(select 1 from member where ${member} and
+          (role!='owner' or exists(select 1 from member where organizationId=${organization} and role='owner' and userId!=${user})))`;
+          // D1 serializes the batch. Keep the membership until its dependent rows are updated so
+          // every statement observes the same last-owner decision. Reserve pending invitations' seats.
+          const [, , , , , , refused] = yield* sql.batch([
+            bumpWhere(sql`${affected} and ${removable}`),
+            enqueueWhere(sql`${affected} and ${removable}`),
+            sql`delete from document_grants where user_id=${user} and document_id in (select id from documents where workspace_id=${workspace}) and ${removable}`,
+            sql`update agents set revoked_at=coalesce(revoked_at,${at}) where workspace_id=${workspace} and for_user=${user} and ${removable}`,
+            sql`delete from member where ${member} and ${removable}`,
+            sql`update usage set members=max(members-1,0) where workspace_id=${workspace} and changes()=1`,
+            sql`select 1 from member where ${member}`,
+          ]);
+          return yield* Array.isReadonlyArrayNonEmpty(refused)
+            ? Effect.fail(new Forbidden({ message: "The last workspace owner cannot be removed." }))
+            : Effect.void;
+        }),
       grant: ({ document, user }) =>
         sql.batch([
           sql`delete from document_grants where document_id=${document} and user_id=${user}`,
-          bump,
-          enqueue,
+          bumpWhere(affected),
+          enqueueWhere(affected),
         ]),
       agent: ({ agent, workspace }) =>
         sql.batch([
           sql`update agents set revoked_at=coalesce(revoked_at,${at}) where id=${agent} and workspace_id=${workspace}`,
-          bump,
-          enqueue,
+          bumpWhere(affected),
+          enqueueWhere(affected),
         ]),
     }),
   );

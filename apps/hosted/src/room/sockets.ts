@@ -8,6 +8,8 @@ import {
   Layer,
   Option,
   Predicate,
+  Record,
+  Result,
   Schema,
   String,
   Struct,
@@ -247,27 +249,53 @@ export class Sockets extends Context.Service<
         }),
         refresh: (matches, accessOf) =>
           Effect.gen(function* () {
-            const sockets = yield* open;
+            const now = yield* DateTime.now;
+            const all = yield* open;
+            const matching = Array.filter(all, ({ attachment }) =>
+              matches(attachment.author.principal),
+            );
+            const [live, expired] = Array.partition(matching, (entry) =>
+              hasEnded(entry.attachment, now) ? Result.fail(entry) : Result.succeed(entry),
+            );
             yield* Effect.forEach(
-              sockets,
-              ({ socket, attachment }) =>
+              expired,
+              ({ socket }) => close(socket, SESSION_ENDED, "Your session ended."),
+              { discard: true },
+            );
+            const grouped = Array.groupBy(live, ({ attachment }): string => {
+              const principal = attachment.author.principal;
+              return principal.kind === "user"
+                ? principal.userId
+                : principal.kind === "agent"
+                  ? principal.agentId
+                  : "anonymous";
+            });
+            yield* Effect.forEach(
+              Record.values(grouped),
+              (group) =>
                 Effect.gen(function* () {
-                  const principal = attachment.author.principal;
-                  if (!matches(principal)) return;
-                  const { access, publicOnly } = yield* accessOf(principal);
+                  const { access, publicOnly } = yield* accessOf(
+                    group[0].attachment.author.principal,
+                  );
                   const frame = yield* encodeMessage({ type: "access", access }).pipe(Effect.orDie);
-                  if (access === "none") {
-                    // A closing socket can still appear in the room until its close event arrives.
-                    socket.serializeAttachment(null);
-                    yield* send(socket, frame);
-                    yield* close(socket, 4403, "Access revoked.");
-                  } else {
-                    const encoded = yield* encodeAttachment(
-                      Struct.assign(attachment, { access, publicOnly }),
-                    ).pipe(Effect.orDie);
-                    socket.serializeAttachment(encoded);
-                    yield* send(socket, frame);
-                  }
+                  yield* Effect.forEach(
+                    group,
+                    ({ socket, attachment }) =>
+                      Effect.gen(function* () {
+                        if (access === "none") {
+                          socket.serializeAttachment(null);
+                          yield* send(socket, frame);
+                          yield* close(socket, 4403, "Access revoked.");
+                        } else {
+                          const encoded = yield* encodeAttachment(
+                            Struct.assign(attachment, { access, publicOnly }),
+                          ).pipe(Effect.orDie);
+                          socket.serializeAttachment(encoded);
+                          yield* send(socket, frame);
+                        }
+                      }),
+                    { discard: true },
+                  );
                 }),
               { discard: true },
             );
