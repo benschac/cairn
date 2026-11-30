@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import { SessionId, TaskId } from "@prddd/contract";
 import {
   Array,
@@ -47,19 +46,21 @@ class UsageReportInputError extends Schema.TaggedError<
 /** The most stdin `prd session put` reads, so a runaway pipe fails instead of filling memory. */
 const maxSessionBytes = 256 * 1024 * 1024;
 
-/** Collect the chunks of `input` into one buffer, failing once they pass `limit` bytes. */
+/**
+ * Collect the chunks of `input` into one buffer, failing as soon as they pass `limit` bytes.
+ * `Stream.mkUint8Array` gathers the chunks and copies them once, at the end.
+ */
 export const boundedInput = <E, R>(input: Stream.Stream<Uint8Array, E, R>, limit: number) =>
-  Stream.runFoldEffect(
-    input,
-    () => ({ chunks: Array.empty<Uint8Array>(), size: 0 }),
-    (read, chunk) =>
-      read.size + chunk.length > limit
-        ? Effect.fail(new SessionTooLargeError({ limit }))
-        : Effect.succeed({
-            chunks: Array.append(read.chunks, chunk),
-            size: read.size + chunk.length,
-          }),
-  ).pipe(Effect.map(({ chunks }) => new Uint8Array(Buffer.concat(chunks))));
+  input.pipe(
+    Stream.mapAccumEffect(
+      () => 0,
+      (size, chunk) =>
+        size + chunk.length > limit
+          ? Effect.fail(new SessionTooLargeError({ limit }))
+          : Effect.succeed([size + chunk.length, [chunk]] as const),
+    ),
+    Stream.mkUint8Array,
+  );
 
 const put = Command.make(
   "put",
