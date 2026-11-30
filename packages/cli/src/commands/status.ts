@@ -27,7 +27,7 @@ import { replaceFile } from "../atomic-write.ts";
 import { loadServedTraceInput, loadTraceInput } from "../load-trace.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { lineOfTask } from "../print-stack.ts";
+import { lineOfTask, withStackHeaders } from "../print-stack.ts";
 import { TraceStore } from "../trace-store.ts";
 import { CAIRN_DIRECTORY, loadManifest } from "../workspace.ts";
 
@@ -186,20 +186,20 @@ const readinessOf = (task: Pick<TraceTask, "canStart" | "waitsOn">): Option.Opti
 const encodeTrace = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 }));
 
 /** The text of `prd status`: each stack as a tree, then one line per warning. */
-export const statusLines = (trace: Trace): ReadonlyArray<string> => {
-  const rows = statusTreeOf(trace);
-  return Array.appendAll(
-    Array.flatMap(rows, ({ task, depth, stack }, at) => {
-      const line = lineOfTask(
+export const statusLines = (trace: Trace): ReadonlyArray<string> =>
+  Array.appendAll(
+    withStackHeaders(statusTreeOf(trace), ({ task, depth }) =>
+      lineOfTask(
         Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate }),
         depth,
-        { branch: true, note: () => readinessOf(task) },
-      );
-      return at === 0 || rows[at - 1]?.stack !== stack ? [`Stack ${stack}`, line] : [line];
-    }),
+        {
+          branch: true,
+          note: () => readinessOf(task),
+        },
+      ),
+    ),
     Array.map(trace.warnings, (warning) => `warning: ${warning.message}`),
   );
-};
 
 export class StatusTaskError extends Schema.TaggedError<
   StatusTaskError,
@@ -216,7 +216,8 @@ export const status = Effect.fn("status")(function* (options: {
   readonly json: boolean;
   readonly task?: string | undefined;
 }) {
-  if (options.json && options.task !== undefined) {
+  const task = Option.fromUndefinedOr(options.task);
+  if (options.json && Option.isSome(task)) {
     return yield* new StatusTaskError({
       message: "Choose --task for the task report or --json for the full trace.",
     });
@@ -227,22 +228,35 @@ export const status = Effect.fn("status")(function* (options: {
     ? loadServedTraceInput.pipe(Effect.provide(TraceStore.layer))
     : loadTraceInput;
   const trace = traceOf(input);
-  yield* printStatus(trace, options);
+  yield* printStatus(trace, { json: options.json, task });
   yield* refreshSnapshot(input.manifest, trace.tasks);
   return trace;
 });
 
+/** The task `--task` names, failing when the manifest has none by that id; none without the flag. */
+const selectedTask = (trace: Trace, task: Option.Option<string>) =>
+  Option.match(task, {
+    onNone: () => Effect.succeed(Option.none<TraceTask>()),
+    onSome: (id) =>
+      Option.match(
+        Array.findFirst(trace.tasks, (candidate) => candidate.id === id),
+        {
+          onNone: () =>
+            Effect.fail(new StatusTaskError({ message: `${id} is not a task in the manifest` })),
+          onSome: (found) => Effect.succeedSome(found),
+        },
+      ),
+  });
+
 const printStatus = Effect.fn("status.print")(function* (
   trace: Trace,
-  options: { readonly json: boolean; readonly task?: string | undefined },
+  options: { readonly json: boolean; readonly task: Option.Option<string> },
 ) {
-  const selected = Array.findFirst(trace.tasks, (task) => task.id === options.task);
-  if (options.task !== undefined && Option.isNone(selected)) {
-    return yield* new StatusTaskError({ message: `${options.task} is not a task in the manifest` });
-  }
+  const selected = yield* selectedTask(trace, options.task);
   if (options.json) {
-    yield* Console.log(encodeTrace(trace));
-  } else if (Option.isSome(selected)) {
+    return yield* Console.log(encodeTrace(trace));
+  }
+  if (Option.isSome(selected)) {
     const task = selected.value;
     const row = Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate });
     yield* Console.log(lineOfTask(row, 0, { branch: true, note: () => readinessOf(task) }));
@@ -254,10 +268,9 @@ const printStatus = Effect.fn("status.print")(function* (
       (warning) => Console.log(`warning: ${warning.message}`),
       { discard: true },
     );
-  } else {
-    yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
+    return yield* Effect.void;
   }
-  return yield* Effect.void;
+  return yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
 });
 
 export const statusCommand = Command.make(
@@ -308,7 +321,7 @@ export const statusCommand = Command.make(
         ),
         reportOperationError,
       );
-      yield* printStatus(trace, { json, task: Option.getOrUndefined(task) });
+      yield* printStatus(trace, { json, task });
       // The manifest read before the operation: one written since is not overwritten.
       return yield* Option.match(planned, {
         onNone: () => Effect.void,

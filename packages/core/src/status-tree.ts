@@ -1,5 +1,5 @@
 import { type TaskStatus, type TaskId, type Trace } from "@prddd/contract";
-import { Array, Option, Record } from "effect";
+import { Array, Option, Record, Struct } from "effect";
 
 import { stacksOf, type StackTask } from "./stacks.ts";
 
@@ -18,16 +18,17 @@ export const statusCountsOf = (tasks: ReadonlyArray<{ readonly status: TaskStatu
   });
 };
 
-/** Stack identity comes from the plan diagram. Display stacks by their first manifest member,
- * and place siblings in manifest order directly below their parent. */
+/**
+ * The tasks as `prd status` and a dry run print them: each stack by its first manifest member,
+ * siblings in manifest order directly below their parent. Stacks are numbered 1, 2, ... in the
+ * order they are displayed, which is not the plan diagram's number when roots are listed out of id order.
+ */
 export const stackRowsOf = <T extends StackTask>(tasks: ReadonlyArray<T>) => {
-  const stacks = stacksOf(tasks);
   const places = Record.fromEntries(
-    Array.flatMap(stacks, (stack) =>
+    Array.flatMap(stacksOf(tasks), (stack) =>
       Array.map(
         Record.toEntries(stack.cells),
-        ([id, cell]) =>
-          [id, { stack: stack.number, root: stack.root, depth: cell.row - 1 }] as const,
+        ([id, cell]) => [id, { root: stack.root, depth: cell.row - 1 }] as const,
       ),
     ),
   );
@@ -35,29 +36,40 @@ export const stackRowsOf = <T extends StackTask>(tasks: ReadonlyArray<T>) => {
   const byId = Array.groupBy(tasks, (task): string => task.id);
   const ids = Array.dedupe(Array.map(tasks, (task) => task.id));
   const parents = Array.groupBy(ids, (id): string =>
-    Option.getOrElse(Option.fromNullishOr(byId[id]?.[0].parent), () => ""),
-  );
-  const rowsFrom = (id: TaskId): ReadonlyArray<{ task: T; depth: number; stack: number }> => {
-    const place = places[id];
-    const entries = byId[id];
-    if (place === undefined || entries === undefined) return [];
-    const children = Option.getOrElse(Record.get(parents, id), () => []);
-    return Array.appendAll(
-      Array.map(entries, (task) => ({ task, depth: place.depth, stack: place.stack })),
-      Array.flatMap(children, (child) =>
-        places[child]?.depth === place.depth + 1 ? rowsFrom(child) : [],
+    Option.getOrElse(
+      Option.flatMap(Record.get(byId, id), (entries) =>
+        Option.fromNullishOr(Array.headNonEmpty(entries).parent),
       ),
-    );
-  };
+      () => "",
+    ),
+  );
+  const rowsFrom = (
+    id: TaskId,
+    stack: number,
+  ): ReadonlyArray<{ task: T; depth: number; stack: number }> =>
+    Option.match(Option.all([Record.get(places, id), Record.get(byId, id)]), {
+      onNone: () => [],
+      onSome: ([place, entries]) =>
+        Array.appendAll(
+          Array.map(entries, (task) => ({ task, depth: place.depth, stack })),
+          Array.flatMap(
+            Option.getOrElse(Record.get(parents, id), () => []),
+            (child) =>
+              Option.exists(Record.get(places, child), (below) => below.depth === place.depth + 1)
+                ? rowsFrom(child, stack)
+                : [],
+          ),
+        ),
+    });
   return Array.flatMap(
     Array.dedupe(
       Array.getSomes(
         Array.map(ids, (id) => Option.map(Record.get(places, id), (place) => place.root)),
       ),
     ),
-    rowsFrom,
+    (root, at) => rowsFrom(root, at + 1),
   );
 };
 
 export const statusTreeOf = (trace: Pick<Trace, "tasks">) =>
-  Array.map(stackRowsOf(trace.tasks), (row) => ({ ...row, waitsOn: row.task.waitsOn }));
+  Array.map(stackRowsOf(trace.tasks), (row) => Struct.assign(row, { waitsOn: row.task.waitsOn }));

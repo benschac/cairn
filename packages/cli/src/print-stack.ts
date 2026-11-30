@@ -40,16 +40,22 @@ export const lineOfTask = (
 export const stackLines = (
   tasks: ReadonlyArray<ManifestTask>,
   options: StackOptions = {},
-): ReadonlyArray<string> => {
-  const rows = stackRowsOf(tasks);
-  let displayNumber = 0;
-  return Array.flatMap(rows, ({ task, depth, stack }, index) => {
-    const line = lineOfTask(task, depth, options);
-    return index === 0 || rows[index - 1]?.stack !== stack
-      ? [`Stack ${++displayNumber}`, line]
-      : [line];
-  });
-};
+): ReadonlyArray<string> =>
+  withStackHeaders(stackRowsOf(tasks), ({ task, depth }) => lineOfTask(task, depth, options));
+
+/**
+ * One line per row, with a `Stack N` line before the first row of each stack. `N` is the row's
+ * `stack`, which `stackRowsOf` numbers in display order, for `prd status` and a dry run alike.
+ */
+export const withStackHeaders = <R extends { readonly stack: number }>(
+  rows: ReadonlyArray<R>,
+  lineOf: (row: R) => string,
+): ReadonlyArray<string> =>
+  Array.flatMap(rows, (row, at) =>
+    Option.exists(Array.get(rows, at - 1), (previous) => previous.stack === row.stack)
+      ? [lineOf(row)]
+      : [`Stack ${row.stack}`, lineOf(row)],
+  );
 
 /** What a dry run reports: what the plan holds and the planner that wrote it. */
 export interface PlanTotals {
