@@ -10,6 +10,7 @@ import { lintCommand } from "./lint.ts";
 import { noteCommand } from "./note.ts";
 import { planCommand } from "./plan.ts";
 import { sessionCommand } from "./session.ts";
+import { statsCommand } from "./stats.ts";
 import { statusCommand } from "./status.ts";
 import { serveCommand } from "../serve.ts";
 import { environmentLayer } from "../environment.ts";
@@ -27,6 +28,7 @@ export const commands = [
   Command.provide(noteCommand, runtime),
   Command.provide(planCommand, runtime),
   Command.provide(sessionCommand, runtime),
+  Command.provide(statsCommand, runtime),
   Command.provide(statusCommand, runtime),
   Command.provide(serveCommand, runtime),
   Command.provide(approveCommand, runtime),
