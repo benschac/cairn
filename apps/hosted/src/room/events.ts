@@ -1,5 +1,10 @@
-import { EventJson, TaskId } from "@prddd/contract";
-import { EventId, type RoomMessage, type StaleAuthorization } from "@prddd/contract/hosted";
+import { TaskId } from "@prddd/contract";
+import {
+  ProgressEventJson,
+  EventId,
+  type RoomMessage,
+  type StaleAuthorization,
+} from "@prddd/contract/hosted";
 import { Array, Context, DateTime, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -64,9 +69,9 @@ export class RoomEvents extends Context.Service<
                     onNone: () =>
                       Effect.gen(function* () {
                         const seq = yield* next;
-                        const body = yield* Schema.encodeEffect(EventJson)(event);
+                        const body = yield* Schema.encodeEffect(ProgressEventJson)(event);
                         yield* insert({
-                          actor: event.kind === "usage" ? "orchestrator" : event.actor,
+                          actor: event.actor,
                           at: DateTime.formatIso(event.ts),
                           body,
                           id,

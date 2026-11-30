@@ -1,4 +1,4 @@
-import { Event, PrdSectionId } from "@prddd/contract";
+import { StatusEvent, PrdSectionId } from "@prddd/contract";
 import {
   DocumentId,
   randomId,
@@ -68,7 +68,7 @@ const append = (document: DocumentId, epoch: number, events: ReadonlyArray<RoomE
 /** The `n`th of a run of distinct events, with an ID made from `n`. */
 const eventOf = (n: number) =>
   Effect.map(
-    Schema.decodeEffect(Event)({ status: "running", taskId: `t${n}`, ts: at }),
+    Schema.decodeEffect(StatusEvent)({ status: "running", taskId: `t${n}`, ts: at }),
     (event): RoomEvent => ({ event, id: EventId.make(String.padStart(64, "0")(n.toString(16))) }),
   );
 

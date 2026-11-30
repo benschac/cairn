@@ -502,7 +502,18 @@
                   "additionalProperties": true
                 },
                 "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
-                "route": { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] }
+                "route": {
+                  "type": "string",
+                  "enum": ["subscription", "api", "gateway", "unified"]
+                },
+                "actor": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["orchestrator"] },
+                    { "type": "string", "pattern": "^human:[\\s\\S]*?$" },
+                    { "type": "string", "pattern": "^agent:[\\s\\S]*?$" }
+                  ],
+                  "default": "orchestrator"
+                }
               },
               "required": [
                 "kind",

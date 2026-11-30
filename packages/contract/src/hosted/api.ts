@@ -1,3 +1,6 @@
+import { ProgressEvent } from "./room.ts";
+import { Agent, AgentScope } from "./access.ts";
+import { AgentId, EventId } from "./ids.ts";
 import {
   AccessReply,
   MembersReply,
@@ -390,6 +393,41 @@ export class MembersApi extends HttpApiGroup.make("members")
     }),
   ) {}
 
+export class AgentsApi extends HttpApiGroup.make("agents")
+  .add(
+    HttpApiEndpoint.get("list", "/api/workspaces/:id/agents", {
+      params: { id: WorkspaceId },
+      success: Schema.Array(Agent),
+      error: [NotFound, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("create", "/api/workspaces/:id/agents", {
+      params: { id: WorkspaceId },
+      payload: Schema.Struct({ name: Schema.NonEmptyString, scope: AgentScope }),
+      success: Schema.Struct({ agent: Agent, token: Schema.String }),
+      error: [Forbidden, InvalidInput, NotFound, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("remove", "/api/workspaces/:id/agents/:agent", {
+      params: { id: WorkspaceId, agent: AgentId },
+      error: [Forbidden, NotFound, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("progress", "/api/documents/:id/events", {
+      params: { id: DocumentId },
+      payload: Schema.Struct({
+        events: Schema.Array(Schema.Struct({ id: EventId, event: ProgressEvent })).check(
+          Schema.isMaxLength(500),
+        ),
+      }),
+      success: Schema.Struct({ stored: Schema.Int }),
+      error: [Forbidden, NotFound, Unauthenticated, StaleAuthorization],
+    }),
+  ) {}
+
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -397,6 +435,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(EntitlementsApi)
   .add(RoomStateApi)
   .add(RevisionsApi)
+  .add(AgentsApi)
   .add(MembersApi)
   .add(DocumentsApi)
   .add(VisibilityApi)
