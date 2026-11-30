@@ -2560,9 +2560,14 @@ export const resumeCheckpoint = Effect.fn("plan.resumeCheckpoint")(function* (
     );
   }
   // The tasks are drafted from spec.md as it is now, which a person may have edited at the review.
+  // An edit that left nothing to draft ends the run as an up-to-date plan does.
   const toDraft = yield* draftable(inputs, manifest);
-  const sections = Option.getOrElse(toDraft, () => state.sections);
-  const proposed = yield* proposeTasks(inputs, kept, sections);
+  if (Option.isNone(toDraft)) {
+    if (!(yield* redraw(prd, manifest)))
+      yield* Console.log(Option.isSome(assigned.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+    return;
+  }
+  const proposed = yield* proposeTasks(inputs, kept, toDraft.value);
   yield* tasksStep(inputs, kept, proposed).pipe(
     Effect.ensuring(recordTasksStep(proposed.startedAt)),
     Effect.catchTag("PlanningCheckpoint", toldIn(told)),
