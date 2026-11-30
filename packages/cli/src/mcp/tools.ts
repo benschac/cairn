@@ -75,18 +75,17 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
         return progress(message, done, total);
       });
       const structuredContent = yield* Schema.encodeEffect(output)(value).pipe(Effect.orDie);
+      // A client that reads structured content gets one short summary, and a skipped judge's
+      // notice in it; a 2025-03-26 client, which cannot, gets the whole result as JSON.
       const text =
         !legacy && summary !== undefined
-          ? summary(value)
+          ? Array.join(Array.append(skipped ? [JUDGING_SKIPPED] : [], summary(value)), "\n")
           : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
               structuredContent,
             ).pipe(Effect.orDie);
       return new McpSchema.CallToolResult({
         structuredContent,
-        content: Array.prepend(
-          skipped ? [McpSchema.TextContent.make({ text: JUDGING_SKIPPED })] : [],
-          McpSchema.TextContent.make({ text }),
-        ),
+        content: [McpSchema.TextContent.make({ text })],
       });
     }).pipe(
       Effect.catch((error) =>
@@ -127,11 +126,18 @@ export const tools = [
       "\n",
     ),
   ),
-  tool(liveJudgeOperation),
-  tool(statsOperation),
-  tool(liveLinkOperation),
-  tool(liveNoteAddOperation),
-  tool(liveNoteResolveOperation),
+  tool(
+    liveJudgeOperation,
+    ({ judgments, flags }) => `Judgments: ${Array.length(judgments)}, flags: ${flags}.`,
+  ),
+  tool(
+    statsOperation,
+    ({ groups, routed, shadow }) =>
+      `Groups: ${Array.length(groups)}, routed: ${Array.length(routed)}, shadow: ${Array.length(shadow)}.`,
+  ),
+  tool(liveLinkOperation, ({ url }) => url),
+  tool(liveNoteAddOperation, ({ id, link }) => `${id} ${link}`),
+  tool(liveNoteResolveOperation, ({ id }) => `${id} resolved`),
   tool(serveStartOperation),
   tool(serveStopOperation),
 ];

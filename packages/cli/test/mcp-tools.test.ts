@@ -72,6 +72,7 @@ it.effect(
       const printed = yield* last;
       const linked = yield* call("link", { steps: [{ task: "t1" }], base: "" });
       expect(linked.structuredContent).toEqual({ path: printed, url: printed });
+      expect(linked.content).toEqual([expect.objectContaining({ type: "text", text: printed })]);
       const failure = yield* Effect.flip(cli(["link", "t999"]));
       const invalid = yield* call("link", { steps: [{ task: "t999" }], base: null });
       expect(invalid.structuredContent).toMatchObject({
@@ -95,24 +96,26 @@ it.effect(
         message: "unknown task t999",
       });
       yield* cli(["judge"]);
-      const skipped = yield* last;
+      const notice = yield* last;
+      const skipped = yield* Schema.decodeUnknownEffect(Schema.String)(notice);
       const judged = yield* call("judge", { fresh: false, strict: true });
       expect(judged.structuredContent).toEqual({ flags: 0, judgments: [] });
       expect(messages).toContain(skipped);
-      expect(judged.content).toContainEqual(
-        expect.objectContaining({ type: "text", text: skipped }),
-      );
+      // One text block: the skipped notice folded into the summary.
       expect(judged.content).toEqual([
-        expect.objectContaining({
-          text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(judged.structuredContent),
-        }),
-        expect.objectContaining({ text: skipped }),
+        expect.objectContaining({ type: "text", text: `${skipped}\nJudgments: 0, flags: 0.` }),
       ]);
       yield* cli(["stats", "--json"]);
       const text = yield* last;
       const report = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(StatsReport))(text);
       const stats = yield* call("stats", { category: null, since: null });
       expect(stats.structuredContent).toEqual(report);
+      expect(stats.content).toEqual([
+        expect.objectContaining({
+          type: "text",
+          text: `Groups: ${Array.length(report.groups)}, routed: ${Array.length(report.routed)}, shadow: ${Array.length(report.shadow)}.`,
+        }),
+      ]);
       yield* cli([
         "note",
         "add",
@@ -140,9 +143,15 @@ it.effect(
         Schema.Struct({ id: NoteId, link: Schema.String }),
       )(made.structuredContent);
       expect(note.link).toBe("http://localhost:4310/note/" + note.id);
+      expect(made.content).toEqual([
+        expect.objectContaining({ type: "text", text: `${note.id} ${note.link}` }),
+      ]);
       yield* cli(["note", "resolve", cliId]);
       const resolved = yield* call("note_resolve", { id: note.id });
       expect(resolved.structuredContent).toEqual({ id: note.id });
+      expect(resolved.content).toEqual([
+        expect.objectContaining({ type: "text", text: `${note.id} resolved` }),
+      ]);
       const records = yield* Effect.flatMap(TraceStore, (store) => store.notes).pipe(
         Effect.provide(TraceStore.layer.pipe(Layer.provideMerge(repo.checkout))),
       );
