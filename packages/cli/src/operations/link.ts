@@ -1,6 +1,7 @@
 import { operations, type LinkArg, type Step } from "@prddd/contract";
 import { Array, Effect, Layer, Match, Option, Struct } from "effect";
-import { DEFAULT_BASE, planOf } from "../commands/link.ts";
+import { planOf } from "../commands/link.ts";
+import { viewerBase } from "./serve.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { pathOfArgs, stepsOfArgs } from "../link-args.ts";
@@ -61,7 +62,8 @@ export const linkOperation = Struct.assign(operations.link, {
   run: Effect.fn("link.operation")(function* (input: typeof operations.link.input.Type) {
     const plan = yield* planOf;
     const path = yield* Effect.fromResult(pathOfArgs(tokensFor(input.steps), plan));
-    return { path, url: (input.base ?? DEFAULT_BASE) + path };
+    const base = input.base === null ? yield* viewerBase : input.base;
+    return { path, url: base + path };
   }, Effect.mapError(linkError)),
 });
 

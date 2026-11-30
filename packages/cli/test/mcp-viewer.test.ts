@@ -131,3 +131,37 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer), withPlatform),
   30_000,
 );
+
+it.live(
+  "link and note_add build their links on the viewer this server started",
+  () =>
+    Effect.gen(function* () {
+      const { client, start } = yield* viewerClient;
+      const first = yield* start();
+      const linked = yield* Effect.promise(() =>
+        client.callTool({ name: "link", arguments: { steps: [{ task: "t1" }], base: null } }),
+      );
+      const noted = yield* Effect.promise(() =>
+        client.callTool({
+          name: "note_add",
+          arguments: {
+            kind: "note",
+            author: "human:Ada",
+            session: null,
+            body: "here",
+            anchor: [{ task: "t1" }],
+          },
+        }),
+      );
+      const link = yield* Schema.decodeUnknownEffect(Schema.Struct({ url: Schema.String }))(
+        linked.structuredContent,
+      );
+      const note = yield* Schema.decodeUnknownEffect(Schema.Struct({ link: Schema.String }))(
+        noted.structuredContent,
+      );
+      expect(link.url).toBe(`${first.url}/task/t1`);
+      expect(note.link).toMatch(new RegExp(`^${first.url}/note/n_`, "u"));
+      yield* Effect.promise(() => client.callTool({ name: "serve_stop", arguments: {} }));
+    }).pipe(Effect.scoped, withPlatform),
+  30_000,
+);

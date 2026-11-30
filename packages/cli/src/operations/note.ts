@@ -7,6 +7,7 @@ import { TraceStore } from "../trace-store.ts";
 import { linkError, tokensFor, gitOfCheckout } from "./link.ts";
 import { stepsOfArgs } from "../link-args.ts";
 import { toolFailure } from "./tool-error.ts";
+import { viewerBase } from "./serve.ts";
 export const noteFailure = toolFailure(
   "note-failed",
   "Check the note ID, session and link arguments.",
@@ -20,6 +21,7 @@ export const noteAddOperation = Struct.assign(operations["note-add"], {
     const steps = yield* Effect.fromResult(stepsOfArgs(tokensFor(input.anchor), plan)).pipe(
       Effect.mapError(linkError),
     );
+    const base = yield* viewerBase;
     const { note, link } = yield* addAt(
       {
         author: input.author,
@@ -28,6 +30,7 @@ export const noteAddOperation = Struct.assign(operations["note-add"], {
         session: Option.fromNullOr(input.session),
       },
       steps,
+      base,
     );
     return { id: note.id, link };
   }, Effect.mapError(noteFailure)),

@@ -173,6 +173,7 @@ interface NoteOptions {
 export const addAt = Effect.fn("note.addAt")(function* (
   options: NoteOptions,
   steps: ReadonlyArray<Step>,
+  base: string = DEFAULT_BASE,
 ) {
   const store = yield* TraceStore;
   if (Array.isReadonlyArrayEmpty(steps)) {
@@ -227,7 +228,7 @@ export const addAt = Effect.fn("note.addAt")(function* (
   );
   // A `note` step ends a link and may not follow code, so the note's link is the note alone.
   const path = yield* Schema.encodeEffect(LinkFromPath)([{ id: note.id, kind: "note" as const }]);
-  return { note, link: DEFAULT_BASE + path };
+  return { note, link: base + path };
 });
 export const noteAdd = Effect.fn("noteAdd")(function* (
   options: NoteOptions & { readonly tokens: ReadonlyArray<string> },
