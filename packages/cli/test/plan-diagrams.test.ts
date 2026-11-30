@@ -25,12 +25,13 @@ import {
 } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { ManifestRefused, UP_TO_DATE, plan } from "../src/commands/plan.ts";
+import { ManifestRefused, UP_TO_DATE } from "../src/commands/plan.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
 import { Script, scripted } from "./fixtures/scripted-language-model.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { reportedError, terminalPlan } from "./fixtures/plan-terminal.ts";
 
 const fenced = (body: string) => `\`\`\`mermaid\n${body}\n\`\`\``;
 
@@ -223,7 +224,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
     const run = (yes = true) =>
       Effect.gen(function* () {
         const before = yield* TestConsole.logLines;
-        const result = yield* Effect.result(plan({ respec: false, spec: false, yes }));
+        const result = yield* Effect.result(terminalPlan({ respec: false, spec: false, yes }));
         const after = yield* TestConsole.logLines;
         return {
           lines: Array.filter(Array.drop(after, Array.length(before)), Predicate.isString),
@@ -326,7 +327,10 @@ it.effect("a Mermaid block that does not draw in the spec refuses the manifest",
         "spec.md": `${SPEC}\n${fenced("flowchart TD\n  a --")}\n`,
       });
       const { lines, result } = yield* run();
-      expect(result).toEqual(Result.fail(new ManifestRefused({ errors: 1 })));
+      expect(Option.getOrUndefined(reportedError(result))).toMatchObject({
+        code: "manifest-refused",
+        message: new ManifestRefused({ errors: 1 }).message,
+      });
       expect(Array.some(lines, String.includes("bad-diagram"))).toBe(true);
       const manifest = yield* text("manifest.json");
       expect(manifest).toBe("");

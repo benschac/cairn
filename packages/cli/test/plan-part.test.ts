@@ -28,16 +28,14 @@ import { lintPlan } from "../src/commands/lint.ts";
 import {
   NOT_PLANNED_YET,
   PART_UP_TO_DATE,
-  PartRefused,
   RESPEC_TAKES_NO_IDS,
   needsPlanner,
-  plan,
 } from "../src/commands/plan.ts";
 import type { PlanOptions } from "../src/commands/plan.ts";
 import { Judge } from "../src/judge.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { Planner, PlannerError } from "../src/planner.ts";
+import { Planner } from "../src/planner.ts";
 import type { IndexTarget, PromptError } from "../src/planner.ts";
 import type { PartIds } from "../src/planner.ts";
 import { totalsLine } from "../src/print-stack.ts";
@@ -45,6 +43,7 @@ import { Script, scripted } from "./fixtures/scripted-language-model.ts";
 import type { Reply } from "./fixtures/scripted-language-model.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { reportedError, terminalPlan } from "./fixtures/plan-terminal.ts";
 
 /** A PRD of two features. Beta has a list item that asks for an ID, and every section has a statement. */
 const PRD = `# Notes {#prd.notes}
@@ -302,9 +301,10 @@ const setup = (files: Readonly<Record<string, string>>) =>
       fs
         .readFileString(path.join(cairn, name))
         .pipe(Effect.catchTag("PlatformError", () => Effect.succeed("")));
-    /** Every file of `.cairn/` by name, to compare byte for byte. */
+    /** Every file of `.cairn/` by name, to compare byte for byte, but the operation journal `prd plan` keeps. */
     const snapshot = Effect.gen(function* () {
-      const names = yield* fs.readDirectory(cairn);
+      const listed = yield* fs.readDirectory(cairn);
+      const names = Array.filter(listed, (name) => !String.startsWith("cairn.db")(name));
       const entries = yield* Effect.forEach(Array.sort(names, Order.String), (name) =>
         Effect.map(text(name), (content) => [name, content] as const),
       );
@@ -337,7 +337,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
           ),
         );
         const { prompts, result } = yield* Effect.gen(function* () {
-          const outcome = yield* Effect.result(plan(optionsOf({ part, ...options })));
+          const outcome = yield* Effect.result(terminalPlan(optionsOf({ part, ...options })));
           const script = yield* Effect.serviceOption(Script);
           return {
             prompts: yield* Option.match(script, {
@@ -396,8 +396,6 @@ const bodyOf = (spec: string) =>
 const isPartLine = String.startsWith("part: ");
 
 /** The failure of a run, which is what the tests below refuse with. */
-const failureOf = <A, E>(result: Result.Result<A, E>) => Result.getFailure(result);
-
 it.effect(
   "prd plan prd.beta writes spec and tasks for prd.beta alone and leaves prd.alpha for lint",
   () =>
@@ -823,10 +821,14 @@ it.prop(
   },
 );
 
+/** The lines `prd plan` refused the IDs with: a part it cannot plan, or IDs that are not PRD IDs. */
 const refusedWith = (result: Result.Result<unknown, unknown>) =>
   Option.getOrElse(
-    Option.flatMap(failureOf(result), (failure) =>
-      Schema.is(PartRefused)(failure) ? Option.some(failure.lines) : Option.none(),
+    Option.map(
+      Option.filter(reportedError(result), ({ code }) =>
+        Array.contains(["part-refused", "invalid-input"], code),
+      ),
+      ({ message }) => String.split(message, "\n"),
     ),
     () => Array.empty<string>(),
   );
@@ -908,7 +910,7 @@ Share a note.
 `;
 
 it.effect(
-  "a section with Context outside the part is sent back once, then fails with a PlannerError and writes nothing",
+  "a section with Context outside the part is sent back once, then fails the plan with the planner's reason and writes nothing",
   () =>
     inRepository(
       Effect.gen(function* () {
@@ -924,14 +926,11 @@ it.effect(
             Layer.provideMerge(scripted(replies)),
           ),
         });
-        const failure = failureOf(result);
-        expect(Option.exists(failure, Schema.is(PlannerError))).toBe(true);
-        expect(
-          Option.map(Option.filter(failure, Schema.is(PlannerError)), ({ call }) => call),
-        ).toEqual(Option.some("sections"));
-        expect(
-          Option.map(Option.filter(failure, Schema.is(PlannerError)), ({ reason }) => reason),
-        ).toEqual(Option.some(expect.stringContaining("prd.alpha")));
+        // The command reports the planner's reason under plan-failed.
+        expect(Option.getOrUndefined(reportedError(result))).toMatchObject({
+          code: "plan-failed",
+          message: expect.stringContaining("prd.alpha"),
+        });
         // The first reply was sent back with the error, the second failed it.
         expect(Array.length(prompts)).toBe(2);
         expect(Array.get(prompts, 1)).toEqual(
