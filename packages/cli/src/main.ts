@@ -18,20 +18,22 @@ import { environmentLayer } from "./environment.ts";
 import { MainCheckout } from "./main-checkout.ts";
 import { CLI_VERSION, otlpLayer } from "./observability.ts";
 
+const runtime = otlpLayer.pipe(Layer.provideMerge(environmentLayer));
+
 const prd = Command.make("prd").pipe(
   Command.withDescription("Turn a markdown PRD into a spec and a stack of branches"),
   Command.withSubcommands([
-    initCommand,
+    Command.provide(initCommand, runtime),
     doctorCommand,
-    idsCommand,
-    judgeCommand,
-    linkCommand,
-    lintCommand,
-    noteCommand,
-    planCommand,
-    statusCommand,
-    serveCommand,
-    approveCommand,
+    Command.provide(idsCommand, runtime),
+    Command.provide(judgeCommand, runtime),
+    Command.provide(linkCommand, runtime),
+    Command.provide(lintCommand, runtime),
+    Command.provide(noteCommand, runtime),
+    Command.provide(planCommand, runtime),
+    Command.provide(statusCommand, runtime),
+    Command.provide(serveCommand, runtime),
+    Command.provide(approveCommand, runtime),
   ]),
 );
 
@@ -40,11 +42,7 @@ const logger = Logger.layer([Logger.withConsoleError(Logger.formatLogFmt)]);
 
 Command.run(prd, { version: CLI_VERSION }).pipe(
   Effect.provide(
-    // The tracer is provided around every command, so each span of a run reaches the endpoint, if one is set.
-    Layer.mergeAll(logger, otlpLayer, MainCheckout.layer()).pipe(
-      Layer.provideMerge(environmentLayer),
-      Layer.provideMerge(NodeServices.layer),
-    ),
+    Layer.merge(logger, MainCheckout.layer()).pipe(Layer.provideMerge(NodeServices.layer)),
   ),
   NodeRuntime.runMain,
 );
