@@ -50,6 +50,8 @@ it.effect(
       expect(safeRemote("/home/private/repo")).toBeNull();
       expect(safeRemote("C:/Users/alice/repos/secret-project")).toBeNull();
       expect(safeRemote("git@github.com:team/repo.git")).toBe("ssh://github.com/team/repo.git");
+      expect(safeRemote("git@x:team/repo.git")).toBe("ssh://x/team/repo.git");
+      expect(safeRemote("x:team/repo.git")).toBeNull();
     }),
 );
 it.live(
