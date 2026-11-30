@@ -5,7 +5,7 @@ import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effe
 import pkg from "../package.json" with { type: "json" };
 import { presentSecret } from "./config.ts";
 import { HostedEnv } from "./env.ts";
-import { restore } from "./backup/restore.ts";
+import { erase, restore } from "./backup/restore.ts";
 import { archive, Entry, InvalidArchive, Row } from "@prddd/contract/hosted/archive";
 import {
   accountSecrets,
@@ -173,7 +173,7 @@ export const BackupRoute = HttpRouter.use((router) =>
       "PUT",
       "/api/admin/restore/:run/:part",
       Effect.gen(function* () {
-        const { BLOBS } = yield* authorized(env);
+        const { BLOBS, DB } = yield* authorized(env);
         const { run, part } = yield* HttpRouter.schemaPathParams(Upload);
         const request = yield* HttpServerRequest.HttpServerRequest;
         const body = yield* request.arrayBuffer;
@@ -181,6 +181,11 @@ export const BackupRoute = HttpRouter.use((router) =>
           return HttpServerResponse.text("An archive part may hold at most 64 MiB.", {
             status: 413,
           });
+        yield* Effect.tryPromise(() =>
+          DB.prepare("insert or ignore into admin_restore_runs values(?,unixepoch())")
+            .bind(run)
+            .run(),
+        );
         yield* Effect.tryPromise(() => BLOBS.put(uploadKey(run, part), body));
         return HttpServerResponse.empty({ status: 204 });
       }).pipe(
@@ -219,9 +224,7 @@ export const BackupRoute = HttpRouter.use((router) =>
           ),
         );
         return yield* answer(
-          restore(bindings, input).pipe(
-            Effect.ensuring(Effect.ignore(Effect.tryPromise(() => bindings.BLOBS.delete(keys)))),
-          ),
+          restore(bindings, input).pipe(Effect.ensuring(Effect.ignore(erase(bindings, run)))),
         );
       }).pipe(
         Effect.catchTag("InvalidArchive", (error) =>

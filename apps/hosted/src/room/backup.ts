@@ -23,6 +23,9 @@ import {
 export const restoredBlobKey = (doc: DocumentId, rev: RevisionId, hash: Sha256Hex) =>
   `restored-revisions/${doc}/${rev}/${hash}.md`;
 
+const cursorColumn = "__backup_cursor";
+const Cursor = Schema.Struct({ [cursorColumn]: Schema.Int });
+
 /** Local SQLite column names are preserved verbatim so restoring is independent of query-name transforms. */
 export const exportRoom = (db: SqlStorage, document: DocumentId, bucket: R2Bucket) =>
   Stream.unwrap(
@@ -33,18 +36,21 @@ export const exportRoom = (db: SqlStorage, document: DocumentId, bucket: R2Bucke
       const tables = included(roomTables, present);
       return Stream.fromIterable(tables).pipe(
         Stream.flatMap((table) =>
-          Stream.unfold(0, (offset) =>
+          // Each read starts after the last rowid, so the export is linear in the room's rows.
+          Stream.unfold(0, (after) =>
             Effect.gen(function* () {
               const raw = Array.head(
                 db
                   .exec(
-                    `select * from ${identifier(table)} order by rowid limit 1 offset ?`,
-                    offset,
+                    `select rowid as ${cursorColumn},* from ${identifier(table)} where rowid>? order by rowid limit 1`,
+                    after,
                   )
                   .toArray(),
               );
               if (Option.isNone(raw)) return undefined;
-              const row = yield* Schema.decodeUnknownEffect(Row)(raw.value);
+              const { [cursorColumn]: next } = yield* Schema.decodeUnknownEffect(Cursor)(raw.value);
+              const stored = yield* Schema.decodeUnknownEffect(Row)(raw.value);
+              const row = Record.remove(stored, cursorColumn);
               if (table === "revisions") {
                 if (row.document_id !== document)
                   return yield* new InvalidArchive({
@@ -71,11 +77,11 @@ export const exportRoom = (db: SqlStorage, document: DocumentId, bucket: R2Bucke
                       table,
                       row: Record.set(Record.set(row, "body", markdown), "body_key", null),
                     } satisfies Entry,
-                    offset + 1,
+                    next,
                   ] as const;
                 }
               }
-              return [{ type: "room", document, table, row } satisfies Entry, offset + 1] as const;
+              return [{ type: "room", document, table, row } satisfies Entry, next] as const;
             }),
           ),
         ),
