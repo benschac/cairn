@@ -2,6 +2,7 @@ import { defaultConfig, type Config as CairnConfig } from "@prddd/contract";
 import {
   Array,
   Config,
+  Result,
   Effect,
   FileSystem,
   Option,
@@ -30,7 +31,7 @@ const check = (name: CheckResult["name"], ok: boolean, message: string): CheckRe
   message: String.replace(/\s+/g, " ")(message),
 });
 
-const version = Effect.fn("doctor.version")(function* (command: string) {
+const version = Effect.fn("doctor.version")(function* (command: string, missing: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   return yield* Effect.scoped(
     Effect.gen(function* () {
@@ -43,18 +44,40 @@ const version = Effect.fn("doctor.version")(function* (command: string) {
       );
       const output = yield* Stream.mkString(Stream.decodeText(child.stdout));
       const code = yield* child.exitCode;
-      return code === 0 ? Option.some(String.trim(output)) : Option.none<string>();
+      return code === 0
+        ? Result.succeed(String.trim(output))
+        : Result.fail(
+            `${command} --version exited with status ${code}. Run ${command} --version and fix the reported error.`,
+          );
     }),
-  ).pipe(Effect.timeout("5 seconds"));
+  ).pipe(
+    Effect.timeout("5 seconds"),
+    Effect.catchTag("TimeoutError", () =>
+      Effect.succeed(
+        Result.fail(
+          `${command} --version timed out after 5 seconds. Run ${command} --version and check why it hangs.`,
+        ),
+      ),
+    ),
+    Effect.catch((error) =>
+      Effect.succeed(
+        Result.fail(
+          Predicate.isTagged("NotFound")(error.reason)
+            ? missing
+            : `Could not run ${command} --version. Check the executable and its permissions.`,
+        ),
+      ),
+    ),
+  );
 });
 
 const gitCheck = Effect.fn("doctor.git")(function* () {
   const checkout = yield* MainCheckout;
-  const installed = yield* version("git").pipe(Effect.option, Effect.map(Option.flatten));
-  if (Option.isNone(installed))
+  const installed = yield* version("git", "git was not found on PATH. Install git.");
+  if (Result.isFailure(installed))
     return {
       root: Option.none<string>(),
-      result: check("git", false, "git was not found on PATH. Install git."),
+      result: check("git", false, installed.failure),
     };
   const root = yield* checkout.root.pipe(Effect.timeout("5 seconds"), Effect.option);
   return {
@@ -66,7 +89,7 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
           false,
           "Not in a git repository. Run git init, or run prd doctor inside your repo.",
         ),
-      onSome: (dir) => check("git", true, `${installed.value}, in ${dir}`),
+      onSome: (dir) => check("git", true, `${installed.success}, in ${dir}`),
     }),
   };
 });
@@ -112,10 +135,10 @@ const hasSecret = (variable: string) =>
 
 const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: CairnConfig) {
   if (planner.source === "cli") {
-    const installed = yield* version(planner.cli).pipe(Effect.option, Effect.map(Option.flatten));
-    return Option.match(installed, {
-      onNone: () => check("planner", false, new CliNotFound({ cli: planner.cli }).message),
-      onSome: (output) => check("planner", true, `${output} is on PATH`),
+    const installed = yield* version(planner.cli, new CliNotFound({ cli: planner.cli }).message);
+    return Result.match(installed, {
+      onFailure: (reason) => check("planner", false, reason),
+      onSuccess: (output) => check("planner", true, `${output} is on PATH`),
     });
   }
   const variable = Option.getOrElse(
@@ -145,7 +168,7 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: CairnCo
   );
 });
 
-export const doctor = Effect.fn("doctor")(function* (directory = ".") {
+export const doctor = Effect.fn("doctor")(function* (directory = ".", envFailed: boolean = false) {
   const path = yield* Path.Path;
   const git = yield* gitCheck();
   const root = Option.getOrElse(git.root, () => path.resolve(directory));
@@ -162,7 +185,16 @@ export const doctor = Effect.fn("doctor")(function* (directory = ".") {
       Effect.succeed(
         check("planner", false, "Cannot check the planner until .cairn/config.json decodes."),
       ),
-    onSome: plannerCheck,
+    onSome: (config) =>
+      envFailed
+        ? Effect.succeed(
+            check(
+              "planner",
+              false,
+              "Cannot load .env. Fix its permissions or contents and run prd doctor again.",
+            ),
+          )
+        : plannerCheck(config),
   });
   return [git.result, configuration.result, planner];
 });

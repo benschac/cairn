@@ -130,17 +130,19 @@ it.live(
       const path = yield* Path.Path;
       yield* fs.makeDirectory(directory);
       const cli = path.join(directory, "claude");
-      const marker = path.join(directory, "expired");
+      const pidFile = path.join(directory, "pid");
       yield* fs.writeFileString(
         cli,
-        Array.join(["#!/bin/sh", "trap '' TERM", "/bin/sleep 10", 'touch "${0%/*}/expired"'], "\n"),
+        Array.join(["#!/bin/sh", "trap '' TERM", 'echo $$ > "${0%/*}/pid"', "/bin/sleep 30"], "\n"),
       );
       yield* fs.chmod(cli, 0o755);
       const report = yield* run({ PATH: `${directory}:/usr/bin:/bin` });
-      const expired = yield* fs.exists(marker);
+      const pid = yield* fs.readFileString(pidFile);
       expect(report.code).toBe(1);
-      expect(report.out).toMatch(/fail +planner/);
-      expect(expired).toBe(false);
+      expect(report.out).toContain("timed out");
+      expect(() => process.kill(Number(pid), 0)).toThrow(
+        expect.objectContaining({ code: "ESRCH" }),
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   20_000,
 );
