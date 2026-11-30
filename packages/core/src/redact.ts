@@ -10,9 +10,15 @@ import {
   String,
 } from "effect";
 
-/** The adapter collects file values and the current environment before calling core. */
+/**
+ * The adapter collects file values and the current environment before calling core. `env` holds
+ * `.env*` values and their current environment values, of which those under 8 characters are
+ * noise such as `PORT=3000`. `credentials` holds the keys and tokens prddd itself reads, which are
+ * secrets at any length.
+ */
 export interface RedactionSecrets {
   readonly env: ReadonlyArray<string>;
+  readonly credentials: ReadonlyArray<string>;
   readonly deny: ReadonlyArray<string>;
 }
 
@@ -92,7 +98,12 @@ export const redact = (
   format: "jsonl" | "json" = "jsonl",
 ) =>
   Effect.suspend(() => {
-    const env = Array.dedupe(Array.filter(secrets.env, (value) => value.length >= 8));
+    const env = Array.dedupe(
+      Array.appendAll(
+        Array.filter(secrets.env, (value) => value.length >= 8),
+        Array.filter(secrets.credentials, String.isNonEmpty),
+      ),
+    );
     const deny = Array.dedupe(Array.filter(secrets.deny, String.isNonEmpty));
     const literals = Array.appendAll(
       Array.map(env, (s) => literalMatcher(s, "env")),

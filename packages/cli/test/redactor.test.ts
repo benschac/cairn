@@ -88,3 +88,17 @@ it.effect("reads a direnv .envrc's assignments past the shell commands beside th
     expect(failure).toBeInstanceOf(RedactionSourceError);
   }),
 );
+
+it.effect("redacts a short configured credential that a short .env value would not be", () =>
+  Effect.gen(function* () {
+    const result = yield* run(
+      {
+        ".env": "PORT=3000\n",
+        ".cairn/config.json": '{"planner":{"gatewayTokenEnv":"CUSTOM_GATEWAY"}}',
+      },
+      '{"text":"tok3n6 3000"}',
+      { CUSTOM_GATEWAY: "tok3n6" },
+    );
+    expect(result.log).toBe('{"text":"[REDACTED:env] 3000"}');
+  }),
+);
