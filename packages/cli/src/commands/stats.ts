@@ -180,7 +180,7 @@ const reviewLabels = Effect.gen(function* () {
     const columns = yield* sql`select name from pragma_table_info('notes') where name='label'`;
     if (Array.isReadonlyArrayEmpty(columns)) return [];
     const rows =
-      yield* sql`select task,label from notes where task is not null and label is not null`;
+      yield* sql`select task,label from notes where kind = 'review' and task is not null and label is not null`;
     return yield* Schema.decodeUnknownEffect(
       Schema.Array(Schema.Struct({ task: TaskId, label: Schema.fromJsonString(LabelledNote) })),
     )(rows);
