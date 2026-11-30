@@ -37,6 +37,8 @@ export default defineConfig(async () => ({
           GITHUB_CLIENT_ID: "",
           GITHUB_CLIENT_SECRET: "",
           GOOGLE_CLIENT_ID: "",
+          STRIPE_SECRET_KEY: "",
+          STRIPE_WEBHOOK_SECRET: "",
           GOOGLE_CLIENT_SECRET: "",
         },
       },

@@ -3,7 +3,7 @@ import { D1Client } from "@effect/sql-d1";
 import { Array, Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 
-import { AccountSettings, planOf } from "../auth.ts";
+import { PlanSettings, planOfWorkspace } from "../plans.ts";
 import { grantsOf, membershipsOf } from "../d1/queries.ts";
 
 /**
@@ -14,13 +14,12 @@ import { grantsOf, membershipsOf } from "../d1/queries.ts";
 export const MeLive = HttpApiBuilder.group(HostedApi, "me", (handlers) =>
   Effect.gen(function* () {
     const sql = yield* D1Client.D1Client;
-    const settings = yield* AccountSettings;
+    const settings = yield* PlanSettings;
     return handlers.handle("me", () =>
       Effect.gen(function* () {
         const user = yield* CurrentUser;
         const memberships = yield* membershipsOf(user.id);
         const grants = yield* grantsOf(user.id);
-        const plan = planOf(settings.billing);
         return {
           sharedWithMe: Array.map(grants, (row) => ({
             access: row.access,
@@ -29,16 +28,22 @@ export const MeLive = HttpApiBuilder.group(HostedApi, "me", (handlers) =>
             workspaceName: row.workspace_name,
           })),
           user,
-          workspaces: Array.map(memberships, (row) => ({
-            createdAt: row.created_at,
-            id: row.id,
-            kind: row.kind,
-            name: row.name,
-            plan,
-            role: row.role,
-          })),
+          workspaces: yield* Effect.forEach(memberships, (row) =>
+            Effect.map(planOfWorkspace(row.id), ({ plan }) => ({
+              createdAt: row.created_at,
+              id: row.id,
+              kind: row.kind,
+              name: row.name,
+              plan,
+              role: row.role,
+            })),
+          ),
         };
-      }).pipe(Effect.provideService(D1Client.D1Client, sql), Effect.orDie),
+      }).pipe(
+        Effect.provideService(D1Client.D1Client, sql),
+        Effect.provideService(PlanSettings, settings),
+        Effect.orDie,
+      ),
     );
   }),
 );

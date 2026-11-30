@@ -125,6 +125,20 @@ export class WorkspacesApi extends HttpApiGroup.make("workspaces")
   )
   .middleware(Authentication) {}
 
+export class BillingApi extends HttpApiGroup.make("billing").add(
+  HttpApiEndpoint.post("checkout", "/api/workspaces/:id/billing/checkout", {
+    params: { id: WorkspaceId },
+    payload: Schema.Struct({ plan: Slug, seats: Schema.Int.check(Schema.isGreaterThan(0)) }),
+    error: [NotFound, Unauthenticated, Forbidden, InvalidInput],
+    success: Schema.Struct({ url: Schema.String }),
+  }),
+  HttpApiEndpoint.post("portal", "/api/workspaces/:id/billing/portal", {
+    params: { id: WorkspaceId },
+    error: [NotFound, Unauthenticated, Forbidden, InvalidInput],
+    success: Schema.Struct({ url: Schema.String }),
+  }),
+) {}
+
 /**
  * A workspace's entitlements, for its members. The request's principal comes from its session or
  * agent token, so a revoked agent token is `Unauthenticated` and anyone else who is not a member gets
@@ -545,6 +559,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(SignInApi)
   .add(WorkspacesApi)
   .add(EntitlementsApi)
+  .add(BillingApi)
   .add(RoomStateApi)
   .add(RevisionsApi)
   .add(AgentsApi)

@@ -1,6 +1,18 @@
 import { Slug } from "@prddd/contract";
 import { Limits, PaidLimits, type WorkspaceId } from "@prddd/contract/hosted";
-import { Context, Effect, Layer, Match, Schema, String } from "effect";
+import { D1Client } from "@effect/sql-d1";
+import {
+  Array,
+  DateTime,
+  Option,
+  Struct,
+  Context,
+  Effect,
+  Layer,
+  Match,
+  Schema,
+  String,
+} from "effect";
 
 import { AccountSettings, SettingsInvalid, planOf } from "./auth.ts";
 import { HostedEnv } from "./env.ts";
@@ -78,25 +90,47 @@ export class PlanSettings extends Context.Service<PlanSettings, PlanSettingsShap
   );
 }
 
-/**
- * The plan `workspace` is on, with its limits and its subscription's status. Until billing
- * (spec.hosted-launch.billing) keeps subscriptions, every workspace is on its deployment's plan
- * before any subscription: `free` under managed billing, `self-hosted` with every limit `null`
- * with billing off. `planOf` in `auth.ts` names that plan, for `/api/me` too.
- */
-export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (_workspace: WorkspaceId) {
+/** Compute effective limits from subscription state at read time, including grace expiry. */
+export const planOfWorkspace = Effect.fn("planOfWorkspace")(function* (workspace: WorkspaceId) {
   const settings = yield* PlanSettings;
-  const limits = Match.value(settings).pipe(
-    Match.discriminatorsExhaustive("billing")({
-      managed: ({ plans }) => plans.free,
-      off: () => unlimited,
-    }),
-  );
-  return {
+  const base = {
     billing: settings.billing,
-    graceEndsAt: null,
-    limits,
     plan: planOf(settings.billing),
+    graceEndsAt: null,
     status: "free" as const,
+  };
+  if (settings.billing === "off") return { ...base, limits: unlimited };
+  const sql = yield* D1Client.D1Client;
+  const rows = yield* sql<{
+    plan: string;
+    status: string;
+    grace_ends_at: string | null;
+    cancel_at_period_end: number;
+    seats: number;
+  }>`select plan,status,grace_ends_at,cancel_at_period_end,seats from subscriptions where workspace_id=${workspace}`.pipe(
+    Effect.orDie,
+  );
+  const row = Array.head(rows);
+  if (Option.isNone(row)) return { ...base, limits: settings.plans.free };
+  const sub = row.value;
+  const paid = Array.findFirst(settings.plans.paid, (p) => p.name === sub.plan);
+  const now = yield* DateTime.now;
+  const graceEndsAt = Option.getOrUndefined(
+    Option.flatMap(Option.fromNullOr(sub.grace_ends_at), DateTime.make),
+  );
+  const inGrace =
+    sub.status === "past_due" && graceEndsAt !== undefined && DateTime.isLessThan(now, graceEndsAt);
+  if (Option.isNone(paid) || (sub.status !== "active" && sub.status !== "trialing" && !inGrace))
+    return { ...base, limits: settings.plans.free, status: "canceled" as const };
+  return {
+    ...base,
+    plan: paid.value.name,
+    limits: Struct.assign(paid.value.limits, { members: sub.seats }),
+    graceEndsAt: inGrace ? graceEndsAt : null,
+    status: inGrace
+      ? ("past_due" as const)
+      : sub.cancel_at_period_end === 1
+        ? ("canceling" as const)
+        : ("active" as const),
   };
 });

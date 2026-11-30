@@ -51,6 +51,8 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     PLANS: Config.String("PLANS").pipe(Config.withDefault("")),
     // Signs Better Auth's session cookies: made once, kept across deploys.
     AUTH_SECRET: Alchemy.makeRandom("AuthSecret"),
+    STRIPE_SECRET_KEY: optionalSecret("STRIPE_SECRET_KEY"),
+    STRIPE_WEBHOOK_SECRET: optionalSecret("STRIPE_WEBHOOK_SECRET"),
     GITHUB_CLIENT_ID: optionalSecret("GITHUB_CLIENT_ID"),
     GITHUB_CLIENT_SECRET: optionalSecret("GITHUB_CLIENT_SECRET"),
     GOOGLE_CLIENT_ID: optionalSecret("GOOGLE_CLIENT_ID"),

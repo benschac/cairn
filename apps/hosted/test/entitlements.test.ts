@@ -47,7 +47,9 @@ import {
 import { HostedEnv } from "../src/env.ts";
 import { authorize, loadFacts } from "../src/facts.ts";
 import { ReportedFailures } from "../src/http/reported-failures.ts";
-import { Routes } from "../src/http/routes.ts";
+import { Stripe } from "stripe";
+import { BillingStripe } from "../src/billing/stripe.ts";
+import { Routes, RoutesWithBilling } from "../src/http/routes.ts";
 import { Mailer, type Mail } from "../src/mailer.ts";
 import { PlanSettings, Plans } from "../src/plans.ts";
 import { SECRET_BYTES, agentToken, secretHashOf } from "../src/principal.ts";
@@ -225,6 +227,87 @@ const refusalOf = <A, E>(exit: Exit.Exit<A, E>) =>
   });
 
 layer(services)("entitlements", (it) => {
+  it.effect("only owners can start checkout, reuse it, and access the billing portal", () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("billing-owner"));
+      const visitor = yield* signIn(address("billing-visitor"));
+      const { workspaceId } = owner;
+      const calls: string[] = [];
+      const stripe = new Stripe("sk_test_fixture", {
+        httpClient: Stripe.createFetchHttpClient(async (request, init) => {
+          calls.push(globalThis.String(request));
+          if (String.includes("/billing_portal/sessions")(globalThis.String(request)))
+            return Response.json({ url: "https://billing.stripe.test/portal" });
+          if (init?.method === "POST") {
+            const fields = new URLSearchParams(globalThis.String(init.body));
+            expect(fields.get("mode")).toBe("subscription");
+            expect(fields.get("subscription_data[metadata][workspace_id]")).toBe(workspaceId);
+            expect(fields.get("line_items[0][quantity]")).toBe("5");
+          }
+          return Response.json({
+            id: "cs_test_billing",
+            status: "open",
+            url: "https://checkout.stripe.test/fixture",
+          });
+        }),
+      });
+      const handler = HttpRouter.toWebHandler(
+        RoutesWithBilling.pipe(
+          Layer.provide(
+            Layer.succeed(BillingStripe, { client: () => stripe, signingSecret: "whsec_fixture" }),
+          ),
+          Layer.provide(services),
+          Layer.provide(ReportedFailures),
+        ),
+      );
+      const request = (route: string, cookie: string, seats: number = 5, server = handler) =>
+        Effect.promise(() =>
+          server.handler(
+            new Request(`${origin}/api/workspaces/${workspaceId}/billing/${route}`, {
+              method: "POST",
+              headers: { cookie, origin, "content-type": "application/json" },
+              ...(route === "checkout"
+                ? {
+                    body: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))({
+                      plan: "team",
+                      seats,
+                    }),
+                  }
+                : {}),
+            }),
+          ),
+        );
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`update usage set members=2 where workspace_id=${workspaceId}`;
+      const unavailable = yield* request("checkout", owner.cookie, 5, selfHosted);
+      expect(unavailable.status).toBe(404);
+      const outsider = yield* request("checkout", visitor.cookie);
+      expect(outsider.status).toBe(404);
+      const insufficient = yield* request("checkout", owner.cookie, 1);
+      expect(insufficient.status).toBe(400);
+      const noCustomer = yield* request("portal", owner.cookie);
+      expect(noCustomer.status).toBe(400);
+      const unavailableCalls = Array.length(calls);
+      expect(unavailableCalls).toBe(0);
+      const checkout = yield* request("checkout", owner.cookie);
+      expect(checkout.status).toBe(200);
+      const checkoutBody = yield* Effect.promise(() => checkout.json());
+      expect(checkoutBody).toEqual({ url: "https://checkout.stripe.test/fixture" });
+      const again = yield* request("checkout", owner.cookie);
+      expect(again.status).toBe(200);
+      expect(Array.last(calls)).toEqual(
+        Option.some("https://api.stripe.com/v1/checkout/sessions/cs_test_billing"),
+      );
+      yield* sql`insert into subscriptions values(${workspaceId},'team','active','cus_test','sub_test',5,'2027-01-01',0,null,1,1,1,0)`;
+      const portal = yield* request("portal", owner.cookie);
+      expect(portal.status).toBe(200);
+      const portalBody = yield* Effect.promise(() => portal.json());
+      expect(portalBody).toEqual({ url: "https://billing.stripe.test/portal" });
+      yield* Effect.promise(() => handler.dispose());
+    }),
+  );
+
   it.effect.prop(
     "concurrent reservations against a limit of N give exactly N successes",
     [
