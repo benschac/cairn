@@ -419,3 +419,36 @@ it.effect("a restore never wipes a room that changed after an earlier restore fi
     expect(kept).toEqual([{ id: "later" }]);
   }),
 );
+
+it.effect("a room with more rows than a staging batch restores in a few staged objects", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    const { doc } = yield* seedSource;
+    const events = 1200;
+    yield* Effect.promise(() =>
+      runInDurableObject(env.ROOMS.getByName(doc), (_room, ctx) =>
+        ctx.storage.sql.exec(
+          "with recursive n(i) as (select 1 union all select i+1 from n where i<?) insert into events select 'e'||i,i,'t1','agent','{}',? from n",
+          events,
+          at,
+        ),
+      ),
+    );
+    const counts = { puts: 0 };
+    const counting = new Proxy(env.DRILL_BLOBS, {
+      get: (bucket, key) =>
+        key === "put"
+          ? (...args: Parameters<R2Bucket["put"]>) => {
+              counts.puts++;
+              return bucket.put(...args);
+            }
+          : Reflect.get(bucket, key, bucket),
+    });
+    const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
+    const restored = yield* statusOf(make(env.DRILL_TARGET, true, counting), archive);
+    expect(restored).toBe(200);
+    expect(counts.puts).toBeLessThanOrEqual(4);
+    const copied = yield* roomRows(doc, "select count(*) as n from events");
+    expect(copied).toEqual([{ n: events }]);
+  }),
+);

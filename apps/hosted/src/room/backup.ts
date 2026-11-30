@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Sha256Hex, WellFormedText } from "@prddd/contract";
 import { DocumentId, RevisionId } from "@prddd/contract/hosted";
-import { Array, Effect, Option, Predicate, Record, Schema, Stream } from "effect";
+import { Array, Effect, Option, Predicate, Record, Schema, Stream, String } from "effect";
 import { Blobs, blobKey, INLINE_LIMIT_BYTES } from "../blobs.ts";
 import {
   Column,
@@ -144,7 +144,7 @@ export const importRoom = (
       "create table if not exists admin_import_rows(run text, seq integer, stmt text, data text, primary key(run,seq))",
     );
     let cursor = -1;
-    // loop: R2-backed records are decoded and checked one at a time.
+    // loop: each staged object holds a bounded batch of one room's rows.
     while (true) {
       const positions = yield* Effect.promise(() =>
         env.DB.prepare(
@@ -154,58 +154,70 @@ export const importRoom = (
           .all<{ seq: number }>(),
       );
       if (!Array.isReadonlyArrayNonEmpty(positions.results)) break;
-      yield* Effect.forEach(positions.results, ({ seq }) =>
+      yield* Effect.forEach(positions.results, ({ seq: first }) =>
         Effect.gen(function* () {
-          const object = yield* Effect.promise(() => env.BLOBS.get(stageKey(run, seq)));
-          if (object === null) return yield* fail("Missing staged room row.");
-          const bodyText = yield* Effect.promise(() => object.text());
-          const entry = yield* Schema.decodeEffect(Schema.fromJsonString(ArchiveEntry))(bodyText);
-          if (
-            entry.type !== "room" ||
-            entry.document !== document ||
-            !Array.contains(tables, entry.table)
-          )
-            return yield* fail("Invalid room destination.");
-          const columns = Array.map(
-            sql.exec<{ name: string }>(`pragma table_info(${identifier(entry.table)})`).toArray(),
-            (r) => r.name,
+          const object = yield* Effect.promise(() => env.BLOBS.get(stageKey(run, first)));
+          if (object === null) return yield* fail("Missing staged room rows.");
+          const staged = yield* Effect.promise(() => object.text());
+          return yield* Effect.forEach(
+            String.split(staged, "\n"),
+            (line, index) =>
+              Effect.gen(function* () {
+                const seq = first + index;
+                const entry = yield* Schema.decodeEffect(Schema.fromJsonString(ArchiveEntry))(line);
+                if (
+                  entry.type !== "room" ||
+                  entry.document !== document ||
+                  !Array.contains(tables, entry.table)
+                )
+                  return yield* fail("Invalid room destination.");
+                const columns = Array.map(
+                  sql
+                    .exec<{ name: string }>(`pragma table_info(${identifier(entry.table)})`)
+                    .toArray(),
+                  (r) => r.name,
+                );
+                if (!validateRow(columns, entry.row)) return yield* fail("Unknown room column.");
+                let row = entry.row;
+                if (entry.table === "revisions") {
+                  const revision = yield* Schema.decodeUnknownEffect(RevisionId)(row.id);
+                  if (
+                    row.document_id !== document ||
+                    row.body_key !== null ||
+                    !Predicate.isString(row.body) ||
+                    new TextEncoder().encode(row.body).byteLength !== row.bytes ||
+                    createHash("sha256").update(row.body).digest("hex") !== row.hash
+                  )
+                    return yield* fail("Invalid revision body or document.");
+                  const hash = yield* Schema.decodeUnknownEffect(Sha256Hex)(row.hash);
+                  const markdown = yield* Schema.decodeEffect(WellFormedText)(row.body);
+                  if (new TextEncoder().encode(markdown).byteLength > INLINE_LIMIT_BYTES) {
+                    const key = restoredBlobKey(document, revision, hash);
+                    yield* Effect.promise(() => env.BLOBS.put(key, markdown));
+                    row = Record.set(Record.set(row, "body", null), "body_key", key);
+                  }
+                }
+                const values = Array.map(columns, (name) =>
+                  Option.getOrThrow(Record.get(row, name)),
+                );
+                const data = yield* Schema.encodeEffect(
+                  Schema.fromJsonString(Schema.Array(Column)),
+                )(values);
+                const stmt = `insert into ${identifier(entry.table)}(${Array.join(Array.map(columns, identifier), ",")}) values (${Array.join(
+                  Array.map(columns, () => "?"),
+                  ",",
+                )})`;
+                sql.exec(
+                  "insert or replace into admin_import_rows values(?,?,?,?)",
+                  run,
+                  seq,
+                  stmt,
+                  data,
+                );
+                return undefined;
+              }),
+            { discard: true },
           );
-          if (!validateRow(columns, entry.row)) return yield* fail("Unknown room column.");
-          let row = entry.row;
-          if (entry.table === "revisions") {
-            const revision = yield* Schema.decodeUnknownEffect(RevisionId)(row.id);
-            if (
-              row.document_id !== document ||
-              row.body_key !== null ||
-              !Predicate.isString(row.body) ||
-              new TextEncoder().encode(row.body).byteLength !== row.bytes ||
-              createHash("sha256").update(row.body).digest("hex") !== row.hash
-            )
-              return yield* fail("Invalid revision body or document.");
-            const hash = yield* Schema.decodeUnknownEffect(Sha256Hex)(row.hash);
-            const markdown = yield* Schema.decodeEffect(WellFormedText)(row.body);
-            if (new TextEncoder().encode(markdown).byteLength > INLINE_LIMIT_BYTES) {
-              const key = restoredBlobKey(document, revision, hash);
-              yield* Effect.promise(() => env.BLOBS.put(key, markdown));
-              row = Record.set(Record.set(row, "body", null), "body_key", key);
-            }
-          }
-          const values = Array.map(columns, (name) => Option.getOrThrow(Record.get(row, name)));
-          const data = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Column)))(
-            values,
-          );
-          const stmt = `insert into ${identifier(entry.table)}(${Array.join(Array.map(columns, identifier), ",")}) values (${Array.join(
-            Array.map(columns, () => "?"),
-            ",",
-          )})`;
-          sql.exec(
-            "insert or replace into admin_import_rows values(?,?,?,?)",
-            run,
-            seq,
-            stmt,
-            data,
-          );
-          return undefined;
         }),
       );
       cursor = Array.lastNonEmpty(positions.results).seq;
