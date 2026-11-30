@@ -1,5 +1,15 @@
 import { Way, httpsHref, supportHref } from "@prddd/contract/hosted";
-import { Array, Effect, HashSet, Option, Redacted, Schema, String, Struct } from "effect";
+import {
+  Array,
+  Effect,
+  HashSet,
+  Option,
+  Predicate,
+  Redacted,
+  Schema,
+  String,
+  Struct,
+} from "effect";
 
 export const Domain = Schema.Union([
   Schema.Literal("localhost"),
@@ -13,6 +23,32 @@ export const StageName = Schema.String.check(
   Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/u),
 );
 export const BillingMode = Schema.Literals(["managed", "off"]);
+
+/** How sign-in links and invitations leave: `send` mails them, `print` writes them to the log. */
+export const MailMode = Schema.Literals(["send", "print"]);
+
+/** Where payments go: `stripe` is the provider, `fixture` applies a plan at once and calls no one. */
+export const PaymentsMode = Schema.Literals(["stripe", "fixture"]);
+
+/** The origin links, cookies and redirects use: a scheme, a host and a port, with no path. */
+export const Origin = Schema.String.check(
+  Schema.makeFilter((s: string) =>
+    Option.exists(
+      Schema.decodeOption(Schema.URLFromString)(s),
+      (url) => (url.protocol === "https:" || url.protocol === "http:") && url.origin === s,
+    ),
+  ),
+);
+
+/** The hosts a local run serves from: the only ones on which the local-only settings are allowed. */
+const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
+
+/** What every local-only secret begins with. Such a secret is in the repo and protects nothing. */
+export const LOCAL_ONLY_PREFIX = "local-only-";
+
+/** The origin a deployment has when it sets none: its domain over HTTPS. */
+export const originFor = (domain: string, explicit: Option.Option<string>) =>
+  Option.getOrElse(explicit, () => `https://${domain}`);
 export const DeploymentFields = Schema.Struct({
   PRDDD_DOMAIN: Domain,
   PRDDD_STAGE: StageName,
@@ -24,16 +60,26 @@ export const DeploymentFields = Schema.Struct({
   PRDDD_SUPPORT: Schema.String.check(
     Schema.makeFilter((s: string) => Option.isSome(supportHref(s))),
   ),
+  PRDDD_ORIGIN: Schema.optional(Origin),
+  PRDDD_MAIL: Schema.optional(MailMode),
+  PRDDD_PAYMENTS: Schema.optional(PaymentsMode),
 });
-export type DeploymentInput = Record<keyof typeof DeploymentFields.Encoded, string> & {
-  OPERATOR_TOKEN: unknown;
-  STRIPE_SECRET_KEY: string;
-  STRIPE_WEBHOOK_SECRET: string;
-  GITHUB_CLIENT_ID: string;
-  GITHUB_CLIENT_SECRET: string;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
-};
+/** Every setting a deployment may leave out, which keeps its default. */
+type OptionalFields = "PRDDD_ORIGIN" | "PRDDD_MAIL" | "PRDDD_PAYMENTS";
+export type DeploymentInput = Record<
+  Exclude<keyof typeof DeploymentFields.Encoded, OptionalFields>,
+  string
+> &
+  Partial<Record<OptionalFields, string | undefined>> & {
+    AUTH_SECRET?: string | undefined;
+    OPERATOR_TOKEN: unknown;
+    STRIPE_SECRET_KEY: string;
+    STRIPE_WEBHOOK_SECRET: string;
+    GITHUB_CLIENT_ID: string;
+    GITHUB_CLIENT_SECRET: string;
+    GOOGLE_CLIENT_ID: string;
+    GOOGLE_CLIENT_SECRET: string;
+  };
 
 export class SettingsInvalid extends Schema.TaggedError<
   SettingsInvalid,
@@ -62,6 +108,59 @@ export const presentSecret = Schema.is(
   Schema.String.check(Schema.makeFilter((s: string) => String.isNonEmpty(String.trim(s)))),
 );
 
+/** The settings that hold a secret, which a local run fills with a `local-only-` value. */
+const SECRET_SETTINGS = [
+  "AUTH_SECRET",
+  "OPERATOR_TOKEN",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "GITHUB_CLIENT_ID",
+  "GITHUB_CLIENT_SECRET",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+] as const;
+
+/**
+ * Keeps the local settings off a real site: mail that is printed, payments that are a fixture and a
+ * secret that is in the repo all fail unless `origin`'s host is `localhost` or `127.0.0.1`. The error
+ * names the setting and never the secret's value.
+ */
+const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
+  readonly origin: string;
+  readonly mail: string;
+  readonly payments: string;
+  readonly secrets: DeploymentInput;
+}) {
+  const local = Option.exists(Schema.decodeOption(Schema.URLFromString)(settings.origin), (url) =>
+    Array.contains(LOCAL_HOSTS, url.hostname),
+  );
+  const localOnly: ReadonlyArray<readonly [boolean, string]> = Array.appendAll(
+    [
+      [settings.mail === "print", "PRDDD_MAIL is print"],
+      [settings.payments === "fixture", "PRDDD_PAYMENTS is fixture"],
+    ],
+    Array.map(SECRET_SETTINGS, (name) => {
+      const value: unknown = settings.secrets[name];
+      return [
+        Predicate.isString(value) && String.startsWith(LOCAL_ONLY_PREFIX)(value),
+        `${name} begins ${LOCAL_ONLY_PREFIX}`,
+      ] as const;
+    }),
+  );
+  const refused = local
+    ? Option.none()
+    : Array.findFirst(localOnly, ([isLocalOnly]) => isLocalOnly);
+  return yield* Option.match(refused, {
+    onNone: () => Effect.void,
+    onSome: ([, what]) =>
+      Effect.fail(
+        new SettingsInvalid({
+          message: `${what}, which is for a site on localhost or 127.0.0.1 only; PRDDD_ORIGIN is ${settings.origin}.`,
+        }),
+      ),
+  });
+});
+
 /** Decode the same settings before resource creation and at Worker start. Secret values stay out of diagnostics. */
 export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: DeploymentInput) {
   // Decode public fields individually so an invalid value can never print surrounding secret bindings.
@@ -72,6 +171,9 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     PRDDD_BILLING: raw.PRDDD_BILLING,
     PRDDD_SOCIAL_IMAGE: raw.PRDDD_SOCIAL_IMAGE,
     PRDDD_SUPPORT: raw.PRDDD_SUPPORT,
+    PRDDD_ORIGIN: raw.PRDDD_ORIGIN,
+    PRDDD_MAIL: raw.PRDDD_MAIL,
+    PRDDD_PAYMENTS: raw.PRDDD_PAYMENTS,
   }).pipe(
     Effect.mapError(() => {
       const field = Array.findFirst(
@@ -83,6 +185,13 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
       });
     }),
   );
+  const origin = originFor(fields.PRDDD_DOMAIN, Option.fromUndefinedOr(fields.PRDDD_ORIGIN));
+  const mail = Option.getOrElse(Option.fromUndefinedOr(fields.PRDDD_MAIL), () => "send" as const);
+  const payments = Option.getOrElse(
+    Option.fromUndefinedOr(fields.PRDDD_PAYMENTS),
+    () => "stripe" as const,
+  );
+  yield* localOnlyGuard({ origin, mail, payments, secrets: raw });
   const ways = yield* authWays(fields.PRDDD_AUTH);
   if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });
@@ -105,8 +214,10 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     return yield* new SettingsInvalid({
       message: "PRDDD_AUTH turns google on, but its client ID or secret is unset.",
     });
+  // The fixture payments provider calls no one, so it needs no Stripe credential.
   if (
     fields.PRDDD_BILLING === "managed" &&
+    payments === "stripe" &&
     (!presentSecret(raw.STRIPE_SECRET_KEY) || !presentSecret(raw.STRIPE_WEBHOOK_SECRET))
   )
     return yield* new SettingsInvalid({
@@ -115,6 +226,9 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
   const support = yield* Effect.fromOption(supportHref(fields.PRDDD_SUPPORT)).pipe(Effect.orDie);
   return {
     domain: fields.PRDDD_DOMAIN,
+    origin,
+    mail,
+    payments,
     stage: fields.PRDDD_STAGE,
     ways,
     billing: fields.PRDDD_BILLING,

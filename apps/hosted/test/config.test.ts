@@ -93,6 +93,8 @@ it.effect("enabled providers require only the secrets they use", () =>
     const settings = yield* decodeDeployment(
       Struct.assign(local, {
         PRDDD_DOMAIN: "prddd.example.test",
+        // A local-only token is refused on a real domain.
+        OPERATOR_TOKEN: "a-real-operator-token-of-more-than-32-characters",
         PRDDD_AUTH: "github, email",
         PRDDD_BILLING: "managed",
         GITHUB_CLIENT_ID: "fixture",

@@ -1,18 +1,37 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
+import * as Output from "alchemy/Output";
 import { State } from "alchemy/State";
 import * as Schema from "effect/Schema";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { join } from "node:path";
 import { decodePlans } from "./src/plans.ts";
-import { StageName, Domain, decodeDeployment, resourceNameFor } from "./src/config.ts";
+import { StageName, Domain, decodeDeployment, originFor, resourceNameFor } from "./src/config.ts";
 import * as Redacted from "effect/Redacted";
 
 import type { PrdRoom } from "./src/room/room.ts";
 
 import { viewerAssets } from "./src/viewer-assets.ts";
+
+// `alchemy dev` starts this file in a child process of its own, in the directory the local runner
+// chose for its data, so every path below is absolute (the runner's header says why).
+const here = import.meta.dirname;
+
+/**
+ * Whether this run is `alchemy dev`, which sets `ALCHEMY_DEV=true` on the process that loads this
+ * file (`alchemy`'s `ALCHEMY_DEV`). `deploy` and `plan` leave it unset. It is read through Config,
+ * after Alchemy has set it and before the first resource is built, so it picks the state store and
+ * the compatibility date below.
+ */
+const local = Alchemy.ALCHEMY_DEV;
+
+/** The newest compatibility date the workerd that `alchemy dev` bundles supports. */
+const LOCAL_COMPATIBILITY_DATE = "2026-11-01";
+const DEPLOY_COMPATIBILITY_DATE = "2026-11-20";
 
 const configuredStage = Config.option(Config.schema(StageName, "PRDDD_STAGE"));
 const stage = Effect.gen(function* () {
@@ -51,7 +70,7 @@ const resourceName = (fqn: string, suffix: string) =>
 // Every deploy applies the migrations it has not applied yet, in the order of their numeric prefix.
 export const Database = Cloudflare.D1.Database("Database", {
   name: resourceName("Database", "database"),
-  migrations: "./src/d1/migrations",
+  migrations: join(here, "src/d1/migrations"),
 });
 
 // Revision bodies over 512 KiB, reached only through a document's room (see spec.hosted-launch.room).
@@ -65,9 +84,19 @@ const optionalSecret = (name: string) =>
   Config.Redacted(name).pipe(Config.withDefault(Redacted.make("")));
 
 const plansBinding = Config.String("PLANS").pipe(Config.withDefault(""));
+const domainSetting = Config.schema(Domain, "PRDDD_DOMAIN");
+/** The origin the settings name, when they name one: an empty value is unset. */
+const configuredOrigin = Config.option(Config.NonEmptyString("PRDDD_ORIGIN"));
 const publicBindings = {
   PRDDD_STAGE: stage,
-  PRDDD_DOMAIN: Config.schema(Domain, "PRDDD_DOMAIN"),
+  PRDDD_DOMAIN: domainSetting,
+  PRDDD_ORIGIN: Effect.gen(function* () {
+    const domain = yield* domainSetting;
+    const explicit = yield* configuredOrigin;
+    return originFor(domain, explicit);
+  }),
+  PRDDD_MAIL: Config.String("PRDDD_MAIL").pipe(Config.withDefault("send")),
+  PRDDD_PAYMENTS: Config.String("PRDDD_PAYMENTS").pipe(Config.withDefault("stripe")),
   PRDDD_AUTH: Config.String("PRDDD_AUTH").pipe(Config.withDefault("github,google,email")),
   PRDDD_BILLING: Config.String("PRDDD_BILLING").pipe(Config.withDefault("managed")),
   PRDDD_SOCIAL_IMAGE: Config.String("PRDDD_SOCIAL_IMAGE"),
@@ -86,17 +115,32 @@ const secrets = {
   GOOGLE_CLIENT_SECRET: optionalSecret("GOOGLE_CLIENT_SECRET"),
 };
 
+/** The secret that signs sessions: the one `AUTH_SECRET` names when it names one, else a random one. */
+const authSecret = Effect.gen(function* () {
+  const configured = yield* Config.option(Config.Redacted("AUTH_SECRET"));
+  if (Option.isSome(configured)) return Output.literal(configured.value);
+  return yield* Alchemy.makeRandom("AuthSecret");
+});
+
 /** One Worker for every workspace. `src/worker.ts` exports its `fetch` and `scheduled` handlers. */
 export const Hosted = Cloudflare.Worker("Hosted", {
   name: resourceName("Hosted", "hosted"),
   domain: publicBindings.PRDDD_DOMAIN,
-  main: "./src/worker.ts",
-  compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
+  main: join(here, "src/worker.ts"),
+  compatibility: {
+    flags: ["nodejs_compat"],
+    date: local.pipe(
+      Config.map((dev) => (dev ? LOCAL_COMPATIBILITY_DATE : DEPLOY_COMPATIBILITY_DATE)),
+    ),
+  },
+  // Only `alchemy dev` reads this: the local runner passes the port in `PRDDD_DEV_PORT`, and a taken
+  // port fails the run instead of moving the Worker. A deploy sets no such variable.
+  dev: { port: Config.Number("PRDDD_DEV_PORT").pipe(Config.withDefault(1337)), strictPort: true },
   // Retries the room calls of a revocation that failed (see spec.hosted-launch.room).
   crons: ["* * * * *"],
   // The hosted viewer's build (`pnpm --filter @prddd/viewer run build:hosted`, which `deploy` runs first).
   assets: {
-    directory: "../viewer/dist-hosted",
+    directory: join(here, "../viewer/dist-hosted"),
     notFoundHandling: viewerAssets.notFoundHandling,
     runWorkerFirst: viewerAssets.runWorkerFirst,
   },
@@ -111,8 +155,8 @@ export const Hosted = Cloudflare.Worker("Hosted", {
     ...secrets,
     // The plans' limits as JSON (see spec.hosted-launch.entitlements); managed billing needs them.
     PLANS: plansBinding,
-    // Signs Better Auth's session cookies: made once, kept across deploys.
-    AUTH_SECRET: Alchemy.makeRandom("AuthSecret"),
+    // Signs Better Auth's session cookies: made once, kept across deploys. A local run sets its own.
+    AUTH_SECRET: authSecret,
   },
 });
 
@@ -126,13 +170,22 @@ export default Alchemy.Stack(
   "CairnHosted",
   {
     providers: Cloudflare.providers(),
-    state: Cloudflare.state(),
+    // `Cloudflare.state()` keeps state in a Worker on Cloudflare and needs a credential, which a
+    // local run has none of: it keeps its state in a file under its data directory.
+    state: Layer.unwrap(
+      local.pipe(
+        Effect.map((dev) => (dev ? Alchemy.localState() : Cloudflare.state())),
+        Effect.orDie,
+      ),
+    ),
   },
   Effect.gen(function* () {
     const values = yield* Effect.all(publicBindings);
     const credentials = yield* Effect.all(secrets);
+    const signing = yield* optionalSecret("AUTH_SECRET");
     yield* decodeDeployment({
       ...values,
+      AUTH_SECRET: Redacted.value(signing),
       OPERATOR_TOKEN: Redacted.value(credentials.OPERATOR_TOKEN),
       STRIPE_SECRET_KEY: Redacted.value(credentials.STRIPE_SECRET_KEY),
       STRIPE_WEBHOOK_SECRET: Redacted.value(credentials.STRIPE_WEBHOOK_SECRET),
