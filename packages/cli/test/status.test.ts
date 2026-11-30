@@ -16,6 +16,7 @@ import {
 } from "effect";
 
 import { refreshSnapshot, snapshotText, status, statusLines } from "../src/commands/status.ts";
+import { stackLines } from "../src/print-stack.ts";
 import { Git, GitHistory } from "../src/git.ts";
 import { inputsHashOf, loadTrace, loadTraceInput } from "../src/load-trace.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -131,6 +132,29 @@ it.effect(
         ]);
       }),
     ),
+);
+
+it.effect(
+  "numbers the stacks 1, 2 in the order it prints them, as the dry run does, whatever their roots' ids",
+  () => {
+    const manifest = Struct.assign(MANIFEST, { tasks: [taskOf(3, null, []), taskOf(1, null, [])] });
+    return inCheckout(encodeJson(manifest), {}, () =>
+      Effect.gen(function* () {
+        const trace = yield* traceNow;
+        const lines = statusLines(trace);
+        expect(lines).toEqual([
+          "Stack 1",
+          "  t3  pending  Title of t3  plan/03-task  sonnet/high  can start",
+          "Stack 2",
+          "  t1  pending  Title of t1  plan/01-task  sonnet/high  GATE  can start",
+        ]);
+        const isHeader = String.startsWith("Stack ");
+        expect(Array.filter(lines, isHeader)).toEqual(
+          Array.filter(stackLines(decodeManifest(encodeJson(manifest)).tasks), isHeader),
+        );
+      }),
+    );
+  },
 );
 
 it.effect("marks a task gated by a commit that touches a gated path, as the Trace says", () =>

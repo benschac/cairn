@@ -38,11 +38,17 @@ it.prop(
         Order.String,
       ),
     );
+    // Stacks are numbered 1, 2 in the order they are displayed, whatever their roots' ids.
+    expect(Array.dedupe(Array.map(rows, (row) => row.stack))).toEqual([1, 2]);
     Array.forEach(rows, (row) => {
       const index = Option.getOrThrow(
         Array.findFirstIndex(tasks, (task) => task.id === row.task.id),
       );
-      expect(row.stack).toBe(1 + (index % 2));
+      // Both stacks number by the order they are displayed in: the row's root shares its number.
+      const root = Option.getOrThrow(
+        Array.findFirst(rows, (first) => first.task.id === id(index % 2)),
+      );
+      expect(row.stack).toBe(root.stack);
       expect(row.waitsOn).toEqual(row.task.waitsOn);
       const parent = Array.findFirst(rows, (candidate) => candidate.task.id === row.task.parent);
       expect(row.depth).toBe(Option.match(parent, { onNone: () => 0, onSome: (p) => p.depth + 1 }));
