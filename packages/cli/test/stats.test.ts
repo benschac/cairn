@@ -98,6 +98,34 @@ it.effect("prints each line of the table as it is, with nothing after it", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  "leaves out the wait for approval of a task its commits gated, whatever its plan-time gate",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem,
+        path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const directory = path.join(root, ".cairn");
+      yield* fs.makeDirectory(directory);
+      yield* fs.writeFileString(path.join(directory, "manifest.json"), encode(manifest));
+      // Not gated at plan time; its commits gated it, so a human approved it two days later.
+      yield* fs.writeFileString(
+        path.join(directory, "events.jsonl"),
+        Array.join(
+          [
+            encode({ ts: "2026-01-01T00:00:00Z", taskId: id, status: "running" }),
+            encode({ ts: "2026-01-01T01:00:00Z", taskId: id, status: "blocked_on_human" }),
+            encode({ ts: "2026-01-03T01:00:00Z", taskId: id, status: "done", actor: "human:ann" }),
+          ],
+          "\n",
+        ),
+      );
+      const report = yield* stats({ json: true }).pipe(Effect.provide(MainCheckout.fixed(root)));
+      // The attempt ends at blocked_on_human, an hour in, not at the approval.
+      expect(report.groups).toMatchObject([{ metrics: { tasks: 1, medianHoursToDone: 1 } }]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it("uses the selected harness estimate and the catalog-resolved charge for an unreported usage-event cost", () => {
   const at = "2026-01-01T00:00:00Z";
   const usage = { input: 100, cachedInput: 0, cacheWrite: 0, output: 10, reasoning: null };
