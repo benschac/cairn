@@ -86,12 +86,29 @@ export class LocalViewer extends Context.Service<
           return [{ url, alreadyRunning: false as boolean }, Option.some({ url, fiber })] as const;
         }),
       );
-      const stop = SynchronizedRef.modifyEffect(running, (current) =>
-        Effect.gen(function* () {
-          if (Option.isSome(current)) yield* Fiber.interrupt(current.value.fiber);
-          return [{ stopped: Option.isSome(current) }, Option.none<Running>()] as const;
-        }),
-      ).pipe(Effect.uninterruptible);
+      // The state is cleared and the server's interruption started together, under the lock and
+      // uninterruptibly, so a cancelled stop never leaves a viewer the state does not know. Only the
+      // wait for the server to drain its open requests can be cancelled; the drain goes on in the
+      // layer's scope, and the lock is free for the next start meanwhile.
+      const stop = Effect.uninterruptibleMask((restore) =>
+        SynchronizedRef.modifyEffect(running, (current) =>
+          Option.match(current, {
+            onNone: () => Effect.succeed([Option.none<Fiber.Fiber<void>>(), current] as const),
+            onSome: ({ fiber }) =>
+              Effect.map(
+                Effect.forkIn(Fiber.interrupt(fiber), scope),
+                (closing) => [Option.some(closing), Option.none<Running>()] as const,
+              ),
+          }),
+        ).pipe(
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.succeed({ stopped: false }),
+              onSome: (closing) => restore(Fiber.await(closing)).pipe(Effect.as({ stopped: true })),
+            }),
+          ),
+        ),
+      );
       return LocalViewer.of({ start, stop });
     }),
   );
