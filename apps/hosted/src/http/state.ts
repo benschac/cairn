@@ -37,7 +37,7 @@ export const RoomStateLive = HttpApiBuilder.group(HostedApi, "roomState", (handl
         yield* authorizeRead(confirmed.facts, { _tag: "document.read" });
         return decide(confirmed.facts, { _tag: "document.history" }).allowed
           ? state
-          : Struct.assign(state, { revisions: [] });
+          : Struct.assign(state, { revisions: [], approvals: [] });
       }).pipe(Effect.provideContext(services)),
     );
   }),

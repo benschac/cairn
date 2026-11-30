@@ -4,25 +4,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Schema, String } from "effect";
 import { address, answerOf, migrate, post, send, signIn } from "./hosted-fixture.ts";
 
-const page = {
-  markdown: "private markdown",
-  path: ".cairn/prd.md",
-  sections: [],
-  items: [],
-  statements: [],
-};
-export const snapshot = {
-  baseBranch: "main",
-  feature: "demo",
-  judgments: [],
-  notes: [],
-  prd: page,
-  spec: page,
-  sections: [],
-  tasks: [],
-  version: 1,
-  warnings: [],
-};
+import { snapshot } from "./plan-fixture.ts";
+
 it.effect(
   "uploads an immutable plan source and limits public plan reads to the public snapshot",
   () =>

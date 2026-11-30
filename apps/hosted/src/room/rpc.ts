@@ -1,6 +1,7 @@
 import { PlanRecord, PlanUpload, StoredPlan } from "@prddd/contract/hosted";
 import { RevocationNotice } from "../revocation-target.ts";
-import { ProgressEvent } from "@prddd/contract/hosted";
+import { Conflict, Forbidden, GateApproval, ProgressEvent } from "@prddd/contract/hosted";
+import { TaskId } from "@prddd/contract";
 import {
   Author,
   DocumentId,
@@ -49,6 +50,11 @@ export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
   Rpc.make("refreshPublicIndex", { success: Schema.Void }),
+  Rpc.make("approveGate", {
+    payload: { task: TaskId, author: Author, epoch: Epoch, clientId: Schema.NonEmptyString },
+    success: GateApproval,
+    error: Schema.Union([Conflict, Forbidden, StaleAuthorization]),
+  }),
   Rpc.make("uploadPlan", {
     payload: PlanUpload.pipe(Schema.fieldsAssign(writer)),
     success: PlanRecord,
