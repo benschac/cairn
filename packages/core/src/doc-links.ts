@@ -61,7 +61,8 @@ export const locatedDocLinks = (markdown: string) => {
   return Record.values(
     Record.fromIterableBy(
       Array.flatten(groups),
-      (row) => docHref(row.link) + "|" + (row.sourceSection ?? ""),
+      (row) =>
+        docHref(row.link) + "|" + Option.getOrElse(Option.fromNullOr(row.sourceSection), () => ""),
     ),
   );
 };
