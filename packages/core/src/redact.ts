@@ -40,8 +40,7 @@ const patterns: ReadonlyArray<readonly [string, RegExp]> = [
   ["openai", /sk-(?!ant-)[A-Za-z0-9_-]+/gu],
   ["github", /(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]+/gu],
   ["aws", /(?:AKIA|ASIA)[A-Z0-9]{16}/gu],
-  ["slack", /xox[abeprs]-[A-Za-z0-9-]+/gu],
-  ["jwt", /eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/gu],
+  ["slack", /(?:xox[abeprs]|xapp|xoxe(?:\.xox[abp])?)-[A-Za-z0-9_-]+/gu],
 ];
 const decodeLine = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const textCodec = Schema.fromJsonString(Schema.String);
@@ -52,17 +51,30 @@ const decodeHeaderText = Schema.decodeOption(Schema.StringFromBase64Url);
 const decodeHeader = Schema.decodeOption(
   Schema.fromJsonString(Schema.Struct({ alg: Schema.String })),
 );
-const jwtSpans = (value: string): ReadonlyArray<Span> =>
-  Array.flatMap(Array.fromIterable(String.matchAll(/[A-Za-z0-9_-]+(?=\.)/gu)(value)), (m) => {
-    if (Option.isNone(Option.flatMap(decodeHeaderText(m[0]), decodeHeader))) return [];
-    const start = Option.getOrThrow(Option.fromUndefinedOr(m.index));
-    const suffix = /^\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/u.exec(
-      String.slice(start + m[0].length)(value),
-    );
-    return Predicate.isNull(suffix)
-      ? []
-      : [{ start, end: start + m[0].length + suffix[0].length, kind: "jwt" }];
+/** Walk token runs once; a run without a following dot cannot be a compact JOSE header. */
+const jwtSpans = (value: string): ReadonlyArray<Span> => {
+  // Five-part encrypted tokens can have an empty encrypted key. Match all five before trying three.
+  const suffix =
+    /(?:\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+|\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*)/uy;
+  return Array.flatMap(Array.fromIterable(String.matchAll(/[A-Za-z0-9_-]+/gu)(value)), (match) => {
+    const run = match[0];
+    const beginning = Option.getOrThrow(Option.fromUndefinedOr(match.index));
+    const end = beginning + run.length;
+    if (value[end] !== ".") return [];
+    const prefix = String.indexOf("eyJ")(run);
+    const isHeader = Option.isSome(Option.flatMap(decodeHeaderText(run), decodeHeader));
+    if (Option.isNone(prefix) && !isHeader) return [];
+    suffix.lastIndex = end;
+    if (!suffix.test(value)) return [];
+    return [
+      {
+        start: beginning + (isHeader ? 0 : Option.getOrThrow(prefix)),
+        end: suffix.lastIndex,
+        kind: "jwt",
+      },
+    ];
   });
+};
 
 const literalMatcher = (secret: string, kind: string) => {
   const pattern = new RegExp(`(?=${Rx.escape(secret)})`, "gu");

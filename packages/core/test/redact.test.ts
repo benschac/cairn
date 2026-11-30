@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, String } from "effect";
 import { redact } from "../src/redact.ts";
 
 const secrets = { env: ["very-secret", "3000"], deny: ["xyz", "abcde", "defgh"] };
@@ -68,4 +68,25 @@ it.effect(
         redactions: { jwt: 1, env: 1 },
       });
     }),
+);
+
+it.effect("redacts Slack app and rotating credentials and the entire encrypted compact value", () =>
+  Effect.gen(function* () {
+    const clean = yield* redact(
+      '"xapp-1-fake-demo xoxe-1-synthetic xoxe.xoxb-1-fixture eyJhbGciOiJkaXIifQ..aXY.Ym9keQ.dGFn"',
+      { env: [], deny: [] },
+    );
+    expect(clean).toEqual({
+      log: '"[REDACTED:slack] [REDACTED:slack] [REDACTED:slack] [REDACTED:jwt]"',
+      redactions: { slack: 3, jwt: 1 },
+    });
+  }),
+);
+
+it.effect("a long plain run stays unchanged without searching every suffix", () =>
+  Effect.gen(function* () {
+    const input = '"' + String.repeat(100000)("a") + '"';
+    const clean = yield* redact(input, { env: [], deny: [] });
+    expect(clean.log).toEqual(input);
+  }),
 );
