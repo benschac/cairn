@@ -47,6 +47,14 @@ export class WrittenFiles extends Context.Service<
   Ref.Ref<Readonly<Record<string, string>>>
 >()("plan/WrittenFiles") {}
 
+/**
+ * The spec decision whose question the interactive loop showed and answered. A spec.md edit made
+ * while that prompt waited is planned from; any other continuation refuses it as stale.
+ */
+export class AskedSpecReview extends Context.Service<AskedSpecReview, string>()(
+  "plan/AskedSpecReview",
+) {}
+
 /** The terminal can undo a suggested ordering before submitting its final review answer. */
 export class TerminalTaskReview extends Context.Service<
   TerminalTaskReview,
