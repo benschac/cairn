@@ -1,0 +1,58 @@
+import { NodeServices } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
+import { SessionId } from "@prddd/contract";
+import { Effect, FileSystem, Path, Stdio, Stream } from "effect";
+import { Command } from "effect/cli";
+import { sessionCommand } from "../src/commands/session.ts";
+import { MainCheckout } from "../src/main-checkout.ts";
+import { TraceStore } from "../src/trace-store.ts";
+
+const put = (input: Uint8Array) =>
+  Command.runWith(sessionCommand, { version: "test", renderErrors: false })([
+    "put",
+    "--task",
+    "t7",
+    "--id",
+    "s_abc123",
+  ]).pipe(Effect.provide(Stdio.layerTest({ stdin: Stream.make(input) })));
+
+it.effect("session put stores only the redacted JSONL with the requested task and ID", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(root, ".cairn"));
+      yield* fs.writeFileString(path.join(root, ".env"), "TOKEN=long-local-secret");
+      const log = new TextEncoder().encode('{"tool":"long-local-secret"}\n');
+      const saved = yield* Effect.gen(function* () {
+        yield* put(log);
+        return yield* TraceStore.use((store) => store.get(SessionId.make("s_abc123"))).pipe(
+          Effect.provide(TraceStore.layer),
+        );
+      }).pipe(Effect.provide(MainCheckout.fixed(root)));
+      expect([saved.log, saved.taskId, saved.redactions]).toEqual([
+        '{"tool":"[REDACTED:env]"}\n',
+        "t7",
+        { env: 1 },
+      ]);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("malformed JSONL and invalid UTF-8 both fail before opening the database", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(root, ".cairn"));
+      const okay = new TextEncoder().encode('{"valid":true}\n{');
+      yield* Effect.forEach([okay, new Uint8Array([123, 34, 255, 34, 58, 49, 125])], (bytes) =>
+        Effect.flip(put(bytes)).pipe(Effect.provide(MainCheckout.fixed(root))),
+      );
+      const exists = yield* fs.exists(path.join(root, ".cairn", "cairn.db"));
+      expect(exists).toBe(false);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
