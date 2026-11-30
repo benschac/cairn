@@ -102,10 +102,6 @@ export const makePlans = Effect.gen(function* () {
         const seq = yield* next;
         return { result: record, messages: [{ type: "trace" as const, hash, seq }] };
       });
-    if (input.clientId === undefined)
-      return yield* writes
-        .accept(input.epoch, change)
-        .pipe(Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }));
     const key = yield* Schema.encodeEffect(
       Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.String])),
     )([

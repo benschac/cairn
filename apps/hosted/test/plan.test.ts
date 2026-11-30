@@ -34,6 +34,14 @@ it.effect(
         source: { prd: original.hash },
         snapshot: { ...snapshot, allocated: "never stored" },
       };
+      const legacy = yield* post(
+        base + "/plan",
+        { snapshot, manifestHash, clientId: "legacy" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(PlanRecord)));
+      expect(legacy.body.source.prdHash).toBeNull();
+      const missingKey = yield* post(base + "/plan", { snapshot, manifestHash }, owner.cookie);
+      expect(missingKey.ok).toBe(false);
       const first = yield* post(base + "/plan", data, owner.cookie).pipe(
         Effect.flatMap(answerOf(PlanRecord)),
       );
@@ -73,6 +81,10 @@ it.effect(
       ).pipe(Effect.flatMap(answerOf(PlanRecord)));
       expect(fresh.body.id).not.toBe(first.body.id);
       expect(fresh.body.source.prdRevision).toBe(restored.body.id);
+      const delayed = yield* post(base + "/plan", data, owner.cookie).pipe(
+        Effect.flatMap(answerOf(PlanRecord)),
+      );
+      expect(delayed.body.id).toBe(first.body.id);
       yield* Effect.promise(() =>
         env.DB.prepare(
           "update documents set visibility='public',access_epoch=access_epoch+1 where id=?",
