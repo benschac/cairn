@@ -48,6 +48,9 @@ const failure = (
 ): OperationError => ({ code, message, hint, field, changed: [] });
 const internal = () =>
   failure("internal", "The operation could not finish.", "Check the repository and retry.");
+/** The failure of any operation but init in a checkout without `.cairn/`. */
+export const notInitialized = () =>
+  failure("not-initialized", "The repository has no .cairn directory.", "Call init first.");
 export const errorOf = (error: Operational, changed: ReadonlyArray<string>): OperationError => ({
   ...error.operationError(),
   message: error.message,
@@ -123,10 +126,7 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
       const directory = path.join(root, ".cairn");
       const exists = checkedEntry(root, ".cairn", "Directory").pipe(Effect.mapError(internal));
       const initialized = yield* exists;
-      if (!initialized && op.name !== "init")
-        return yield* Effect.fail(
-          failure("not-initialized", "The repository has no .cairn directory.", "Call init first."),
-        );
+      if (!initialized && op.name !== "init") return yield* Effect.fail(notInitialized());
       const changed = yield* Ref.make<ReadonlyArray<string>>([]);
       const now = yield* DateTime.now;
       const started = DateTime.formatIso(now);
