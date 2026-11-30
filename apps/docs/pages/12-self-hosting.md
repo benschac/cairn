@@ -14,6 +14,8 @@ Install the repository's locked dependencies with `pnpm install --frozen-lockfil
 | `CAIRN_SUPPORT`      | The email address or absolute HTTPS URL where your users can reach the operator.                  |
 | `OPERATOR_TOKEN`     | A deployment secret used to authorize backup and restore. Keep it in the operator's secret store. |
 
+`OPERATOR_TOKEN` unlocks a full export of every workspace, so the deploy refuses one shorter than 32 characters. Generate it with `openssl rand -base64 32`.
+
 If you enable GitHub or Google, supply the matching OAuth credentials through Alchemy: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Email-only sign-in with billing off needs neither OAuth nor Stripe credentials.
 
 From the repository root, inspect the Alchemy plan. The deploy command builds the hosted viewer and applies that plan using the configured stage. Confirm that the account, domain and stage identify the intended deployment before applying it.
