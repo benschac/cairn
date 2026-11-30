@@ -2,11 +2,26 @@ import { copyFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
 import { NoteRecord } from "@prddd/contract";
+import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Option, Path, Result, Stream, String, Struct } from "effect";
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Result,
+  Stream,
+  String,
+  Struct,
+} from "effect";
+import { SqlClient } from "effect/sql";
+import { migration as init } from "../src/migrations/0001_init.ts";
+import { migration as notes } from "../src/migrations/0002_notes.ts";
 import { Git } from "../src/git.ts";
-import { TraceStore } from "../src/trace-store.ts";
+import { sqliteClient, TraceStore } from "../src/trace-store.ts";
 import { traceStream } from "../src/trace-stream.ts";
 import { watchNotes } from "../src/notes-snapshot.ts";
 
@@ -149,34 +164,34 @@ it.live(
       expect(before).toEqual(["cairn.db"]);
       const current = yield* read;
       expect(current).toHaveLength(4);
-      // Simulate a checkout last used before the labels migration.
-      yield* Effect.acquireUseRelease(
-        Effect.sync(() => new DatabaseSync(database)),
-        (db) =>
-          Effect.sync(() =>
-            db.exec(
-              "ALTER TABLE notes DROP COLUMN label; DELETE FROM effect_sql_migrations WHERE migration_id=3",
-            ),
-          ),
-        (db) => Effect.sync(() => db.close()),
-      );
-      const legacy = yield* read;
-      expect(legacy).toHaveLength(4);
-      expect(Array.every(legacy, (entry) => entry.label === null)).toBe(true);
       const after = yield* fs.readDirectory(root);
       expect(after).toEqual(before);
-      yield* Effect.acquireUseRelease(
-        Effect.sync(() => new DatabaseSync(database, { readOnly: true })),
-        (db) =>
-          Effect.sync(() =>
-            expect(
-              db
-                .prepare("SELECT migration_id FROM effect_sql_migrations WHERE migration_id=3")
-                .all(),
-            ).toEqual([]),
-          ),
-        (db) => Effect.sync(() => db.close()),
-      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30000,
+);
+
+it.live("reads a version-two notes database without migrating the source checkout", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const database = path.join(root, "cairn.db");
+    const legacy = SqliteMigrator.layer({
+      loader: SqliteMigrator.fromRecord({ "0001_init": init, "0002_notes": notes }),
+    }).pipe(Layer.provideMerge(sqliteClient(database)));
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO notes (id, kind, author, body, status, anchor, at)
+        VALUES ('n_zzzzzz', 'note', 'agent:test', 'legacy note', 'open', '/task/t2', '2026-11-29T00:00:00Z')`;
+    }).pipe(Effect.provide(legacy));
+
+    const before = yield* fs.readFile(database);
+    const snapshot = yield* watchNotes(database);
+    const rows = yield* snapshot;
+    expect(rows).toMatchObject([{ id: "n_zzzzzz", body: "legacy note", label: null }]);
+    const after = yield* fs.readFile(database);
+    expect(after).toEqual(before);
+    const files = yield* fs.readDirectory(root);
+    expect(files).toEqual(["cairn.db"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
