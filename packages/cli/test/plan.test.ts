@@ -1314,3 +1314,33 @@ it("history routing that applies its choice leaves the judge's choice for that t
   ]);
   expect(Array.map(settled, ({ action }) => action)).toEqual(["none", "routed", "routed"]);
 });
+
+it.effect("declining the manifest at the terminal indexes nothing more", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { read, root } = yield* setup({ "prd.md": PRD });
+      const indexed = yield* Ref.make(0);
+      const atReview = yield* Ref.make(-1);
+      const terminal = scriptedTerminal(["y", "n"], (question) =>
+        question === `${WRITE_QUESTION} `
+          ? Effect.flatMap(Ref.get(indexed), (count) => Ref.set(atReview, count))
+          : Effect.void,
+      );
+      yield* freshPlan(
+        root,
+        {
+          index: () => Ref.update(indexed, (count) => count + 1).pipe(Effect.as(INDEXED)),
+          tasks: () => Effect.succeed(DRAFTS),
+        },
+        false,
+        terminal,
+      );
+      const reviewed = yield* Ref.get(atReview);
+      const total = yield* Ref.get(indexed);
+      expect(reviewed).toBeGreaterThan(0);
+      expect(total).toBe(reviewed);
+      const manifest = yield* read("manifest.json");
+      expect(manifest).toEqual(Option.none());
+    }),
+  ),
+);
