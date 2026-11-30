@@ -149,7 +149,10 @@ it.live("approves a task whose events are stamped later than the approver's cloc
         const status = yield* approve("t1");
         expect(status).toBe("done");
         const events = yield* loadEvents;
-        const approval = Array.findFirst(events, (line) => line.actor === "human:Ada");
+        const approval = Array.findFirst(
+          events,
+          (line) => line.kind !== "usage" && line.actor === "human:Ada",
+        );
         expect(Option.map(approval, (line) => DateTime.formatIso(line.ts))).toEqual(
           Option.some("2999-01-01T00:02:00.001Z"),
         );

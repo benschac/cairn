@@ -1,5 +1,5 @@
 import {
-  Event,
+  StatusEvent,
   Manifest,
   ParticipantKind,
   SessionId,
@@ -214,7 +214,7 @@ const makeSession = Effect.gen(function* () {
   const git = yield* Git;
   const history = yield* GitHistory;
   yield* history.branch(BRANCH, manifest.baseBranch);
-  const lines = yield* Ref.make<ReadonlyArray<Event>>([]);
+  const lines = yield* Ref.make<ReadonlyArray<StatusEvent>>([]);
   const reads = yield* Ref.make(0);
 
   const write = Match.type<ModelEvent>().pipe(
@@ -222,7 +222,7 @@ const makeSession = Effect.gen(function* () {
       Ref.update(lines, (written) =>
         Array.append(
           written,
-          Schema.decodeSync(Event)({
+          Schema.decodeSync(StatusEvent)({
             actor: actorOf(actor),
             status,
             taskId: TASK,

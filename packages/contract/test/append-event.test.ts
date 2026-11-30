@@ -41,7 +41,7 @@ it("appendEvent fills the defaults and refuses an invalid event without writing"
   const path = scratch();
   appendEvent(path, { status: "running", taskId: "t1", ts: "2026-01-01T00:00:00Z" });
   const written = Array.map(lines(path), parseEvent);
-  expect(Array.map(written, (event) => [event.v, event.actor])).toEqual([[1, "orchestrator"]]);
+  expect(written).toMatchObject([{ v: 1, actor: "orchestrator" }]);
   let error: unknown;
   try {
     appendEvent(path, { status: "bogus", taskId: "t1", ts: "2026-01-01T00:00:00Z" });
@@ -57,7 +57,10 @@ it("appendEvent starts a new line after an unterminated last event", () => {
   const running = '{"status":"running","taskId":"t1","ts":"2026-01-01T00:00:00Z"}';
   writeFileSync(path, running);
   appendEvent(path, { status: "done", taskId: "t1", ts: "2026-01-01T00:00:00Z" });
-  expect(Array.map(lines(path), (line) => parseEvent(line).status)).toEqual(["running", "done"]);
+  expect(Array.map(lines(path), parseEvent)).toMatchObject([
+    { status: "running" },
+    { status: "done" },
+  ]);
 });
 
 it.effect(

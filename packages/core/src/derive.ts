@@ -2,6 +2,7 @@ import { TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
   Actor,
   Event,
+  StatusEvent,
   HumanGate,
   Manifest,
   ManifestTask,
@@ -75,12 +76,12 @@ const statusRank = (status: TaskStatus): number =>
  * `events.jsonl` never matters. The task and the detail, a missing one first, break any tie left,
  * so two lines compare equal only when they are the same line.
  */
-export const EventOrder: Order.Order<Event> = Order.combineAll([
-  Order.mapInput(DateTime.Order, (event: Event) => event.ts),
-  Order.mapInput(Order.Number, (event: Event) => statusRank(event.status)),
-  Order.mapInput(Order.String, (event: Event) => event.actor),
-  Order.mapInput(Order.String, (event: Event) => event.taskId),
-  Order.mapInput(Option.makeOrder(Order.String), (event: Event) =>
+export const EventOrder: Order.Order<StatusEvent> = Order.combineAll([
+  Order.mapInput(DateTime.Order, (event: StatusEvent) => event.ts),
+  Order.mapInput(Order.Number, (event: StatusEvent) => statusRank(event.status)),
+  Order.mapInput(Order.String, (event: StatusEvent) => event.actor),
+  Order.mapInput(Order.String, (event: StatusEvent) => event.taskId),
+  Order.mapInput(Option.makeOrder(Order.String), (event: StatusEvent) =>
     Option.fromUndefinedOr(event.detail),
   ),
 ]);
@@ -92,7 +93,7 @@ const isHuman = (actor: Actor): boolean => String.startsWith("human:")(actor);
  * task in `blocked_on_human` and only from a human; otherwise it is a `finish`, which the
  * machine turns into `blocked_on_human` for a gated task. A `pending` line sends nothing.
  */
-const machineEventOf = (event: Event, current: TaskStatus): Option.Option<TaskEventType> =>
+const machineEventOf = (event: StatusEvent, current: TaskStatus): Option.Option<TaskEventType> =>
   Match.value(event.status).pipe(
     Match.when("pending", () => Option.none()),
     Match.when("running", () => Option.some("start" as const)),
@@ -118,10 +119,10 @@ const warning = (
 
 const short = (sha: Sha): string => String.slice(0, 7)(sha);
 
-const at = (event: Event): string => DateTime.formatIso(event.ts);
+const at = (event: StatusEvent): string => DateTime.formatIso(event.ts);
 
 /** The warning for an event the machine ignored in `current`. */
-const ignored = (event: Event, current: TaskStatus): TraceWarning =>
+const ignored = (event: StatusEvent, current: TaskStatus): TraceWarning =>
   event.status === "done" && current === "blocked_on_human" && !isHuman(event.actor)
     ? warning(
         "non-human-approval",
@@ -167,7 +168,7 @@ const unapproved = (
  * One event through the machine. An event that leaves the status where it was is a warning, and so
  * is a `landed` line that lands a gated task no human approved.
  */
-const step = (folded: Folded, event: Event): Folded => {
+const step = (folded: Folded, event: StatusEvent): Folded => {
   const current = statusOf(folded.snapshot);
   const next = pipe(
     machineEventOf(event, current),
@@ -326,7 +327,10 @@ export const derive = (
   commits: ReadonlyArray<GitCommit>,
   items: ReadonlyArray<GateItem> = [],
 ): Derived => {
-  const sorted = Array.sort(events, EventOrder);
+  const sorted = Array.sort(
+    Array.filter(events, (event) => event.kind !== "usage"),
+    EventOrder,
+  );
   const byTask = Array.groupBy(sorted, (event) => event.taskId);
   const commitsByTask = Array.groupBy(
     Array.filter(commits, (commit): commit is GitCommit & { taskId: TaskId } =>
@@ -335,7 +339,7 @@ export const derive = (
     ({ taskId }) => taskId,
   );
   const folded = Array.map(manifest.tasks, (task) => {
-    const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<Event> => []);
+    const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);
     const ownCommits = Option.getOrElse(
       Record.get(commitsByTask, task.id),
       (): ReadonlyArray<GitCommit> => [],

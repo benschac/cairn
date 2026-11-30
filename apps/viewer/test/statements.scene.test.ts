@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { Event, StatementId, TaskId, TraceStatement, type Trace } from "@prddd/contract";
+import { StatusEvent, StatementId, TaskId, TraceStatement, type Trace } from "@prddd/contract";
 import { it } from "@effect/vitest";
 import { Array, Effect, Schema } from "effect";
 
@@ -32,7 +32,7 @@ const statements = [
   statement(3, true, false, "The redaction notice reads well."),
 ];
 
-const approval = Schema.decodeUnknownSync(Event)({
+const approval = Schema.decodeUnknownSync(StatusEvent)({
   actor: "human:ben",
   status: "done",
   taskId: "t1",
@@ -40,7 +40,10 @@ const approval = Schema.decodeUnknownSync(Event)({
 });
 
 /** The demo trace with t1 carrying the three statements, in the given status and with the events. */
-const traceWith = (status: "blocked_on_human" | "done", events: ReadonlyArray<Event>): Trace => ({
+const traceWith = (
+  status: "blocked_on_human" | "done",
+  events: ReadonlyArray<StatusEvent>,
+): Trace => ({
   ...demoTrace,
   prd: { ...demoTrace.prd, statements },
   tasks: Array.map(demoTrace.tasks, (task) =>

@@ -66,7 +66,7 @@ export class RoomEvents extends Context.Service<
                         const seq = yield* next;
                         const body = yield* Schema.encodeEffect(EventJson)(event);
                         yield* insert({
-                          actor: event.actor,
+                          actor: event.kind === "usage" ? "orchestrator" : event.actor,
                           at: DateTime.formatIso(event.ts),
                           body,
                           id,

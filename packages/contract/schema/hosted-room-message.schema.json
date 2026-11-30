@@ -346,28 +346,190 @@
       "type": "object",
       "properties": {
         "event": {
-          "type": "object",
-          "properties": {
-            "actor": {
-              "anyOf": [
-                { "type": "string", "enum": ["orchestrator"] },
-                { "type": "string", "pattern": "^human:[\\s\\S]*?$" },
-                { "type": "string", "pattern": "^agent:[\\s\\S]*?$" }
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["status"] },
+                "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                "harness": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "version": { "type": "string" }
+                  },
+                  "required": ["name", "version"],
+                  "additionalProperties": true
+                },
+                "attempt": { "type": "string", "enum": ["first", "retry", "escalation", "repair"] },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cachedInput": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cacheWrite": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "output": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "reasoning": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                  "additionalProperties": true
+                },
+                "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                "route": {
+                  "type": "string",
+                  "enum": ["subscription", "api", "gateway", "unified"]
+                },
+                "failure": { "type": "string", "enum": ["checks", "agent", "infra", "upstream"] },
+                "actor": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["orchestrator"] },
+                    { "type": "string", "pattern": "^human:[\\s\\S]*?$" },
+                    { "type": "string", "pattern": "^agent:[\\s\\S]*?$" }
+                  ]
+                },
+                "detail": { "type": "string" },
+                "model": { "type": "string", "minLength": 1 },
+                "reasoning": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "xhigh", "max"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+                },
+                "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "ts": { "type": "string" },
+                "v": { "type": "number", "enum": [1] }
+              },
+              "required": ["status", "taskId", "ts"],
+              "additionalProperties": true,
+              "allOf": [
+                {
+                  "not": {
+                    "required": ["route", "cost"],
+                    "properties": {
+                      "route": { "const": "subscription" },
+                      "cost": { "type": "number" }
+                    }
+                  }
+                }
               ]
             },
-            "detail": { "type": "string" },
-            "model": { "type": "string", "minLength": 1 },
-            "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
-            "status": {
-              "type": "string",
-              "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
-            },
-            "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-            "ts": { "type": "string" },
-            "v": { "type": "number", "enum": [1] }
-          },
-          "required": ["status", "taskId", "ts"],
-          "additionalProperties": true
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["usage"] },
+                "ts": { "type": "string" },
+                "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "v": { "type": "number", "enum": [1] },
+                "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                "purpose": { "type": "string", "enum": ["review", "conflict"] },
+                "model": { "type": "string" },
+                "reasoning": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "xhigh", "max"]
+                },
+                "harness": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "version": { "type": "string" }
+                  },
+                  "required": ["name", "version"],
+                  "additionalProperties": true
+                },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cachedInput": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cacheWrite": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "output": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "reasoning": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                  "additionalProperties": true
+                },
+                "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                "route": { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] }
+              },
+              "required": [
+                "kind",
+                "ts",
+                "taskId",
+                "session",
+                "purpose",
+                "model",
+                "reasoning",
+                "harness",
+                "usage",
+                "cost",
+                "route"
+              ],
+              "additionalProperties": true,
+              "allOf": [
+                {
+                  "not": {
+                    "required": ["route", "cost"],
+                    "properties": {
+                      "route": { "const": "subscription" },
+                      "cost": { "type": "number" }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
         },
         "id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "seq": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },

@@ -1,4 +1,11 @@
-import { Event, PrdSectionId, SectionId, TaskId, Trace, type SectionStatus } from "@prddd/contract";
+import {
+  StatusEvent,
+  PrdSectionId,
+  SectionId,
+  TaskId,
+  Trace,
+  type SectionStatus,
+} from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, HashSet, Option, Schema, Struct } from "effect";
 
@@ -173,7 +180,7 @@ it("a status word is the status except for three", () => {
 const baseTask = Option.getOrThrow(Array.head(demoTrace.tasks));
 
 const eventOf = (index: number, fields: object) =>
-  Schema.decodeUnknownSync(Event)({
+  Schema.decodeUnknownSync(StatusEvent)({
     taskId: baseTask.id,
     ts: DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 0, 1, 0, 0, index))),
     ...fields,
