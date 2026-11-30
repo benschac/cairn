@@ -4,6 +4,7 @@ import { HttpRouter } from "effect/http";
 
 import type { WorkerEnv } from "../alchemy.run.ts";
 import { AccountSettings } from "./auth.ts";
+import { expireInvitations } from "./invitations.ts";
 import { HostedEnv } from "./env.ts";
 import { ReportedFailures } from "./http/reported-failures.ts";
 import { Routes } from "./http/routes.ts";
@@ -37,9 +38,12 @@ export default {
     context.waitUntil(
       runtime.runPromise(
         Effect.scoped(
-          Effect.all([retryRevocations, backfillPublicSearch, backfillDocumentLinks], {
-            discard: true,
-          }),
+          Effect.all(
+            [retryRevocations, backfillPublicSearch, backfillDocumentLinks, expireInvitations],
+            {
+              discard: true,
+            },
+          ),
         ),
       ),
     );

@@ -1,3 +1,10 @@
+import {
+  AccessReply,
+  MembersReply,
+  InvitationOffer,
+  InviteRole,
+  GuestAccess,
+} from "./members-api.ts";
 import { Backlink, ResolvedLink } from "./document-link.ts";
 import { Document, DocumentView } from "./document.ts";
 import { RestoreInput, Revision, RevisionBody, RevisionKind, SaveInput } from "./revision.ts";
@@ -5,7 +12,7 @@ import { Context, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 
 import { Slug } from "../manifest.ts";
-import { Access } from "./access.ts";
+import { Access, Invitation, MemberAccess } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
 import {
   Forbidden,
@@ -16,9 +23,9 @@ import {
   StaleAuthorization,
   Unauthenticated,
 } from "./errors.ts";
-import { RevisionId, DocumentId, UserId, WorkspaceId } from "./ids.ts";
+import { InvitationId, RevisionId, DocumentId, UserId, WorkspaceId } from "./ids.ts";
 import { RoomSnapshot } from "./room.ts";
-import { Role, Workspace } from "./workspace.ts";
+import { Member, Role, Workspace } from "./workspace.ts";
 
 /**
  * Answers a request whose path, query, headers or body does not decode with `InvalidInput` naming the
@@ -288,6 +295,101 @@ export class DocumentLinksApi extends HttpApiGroup.make("documentLinks")
       error: [NotFound, Unauthenticated],
     }),
   ) {}
+const error = [Forbidden, InvalidInput, LimitReached, NotFound, Unauthenticated] as const;
+const workspace = { id: WorkspaceId },
+  document = { id: DocumentId };
+const member = { id: WorkspaceId, user: UserId },
+  grant = { id: DocumentId, user: UserId };
+const token = { token: Schema.String };
+const email = Schema.String.check(
+  Schema.isMaxLength(320),
+  Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u),
+);
+export class MembersApi extends HttpApiGroup.make("members")
+  .add(
+    HttpApiEndpoint.get("listMembers", "/api/workspaces/:id/members", {
+      params: workspace,
+      success: MembersReply,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("inviteMember", "/api/workspaces/:id/invitations", {
+      params: workspace,
+      payload: Schema.Struct({ email, role: InviteRole }),
+      success: Invitation,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("cancelInvite", "/api/workspaces/:id/invitations/:inv", {
+      params: { id: WorkspaceId, inv: InvitationId },
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("changeRole", "/api/workspaces/:id/members/:user", {
+      params: member,
+      payload: Schema.Struct({ role: Role }),
+      success: Member,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("removeMember", "/api/workspaces/:id/members/:user", {
+      params: member,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("inviteGuest", "/api/documents/:id/invitations", {
+      params: document,
+      payload: Schema.Struct({ email, access: GuestAccess }),
+      success: Invitation,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("setGrant", "/api/documents/:id/grants/:user", {
+      params: grant,
+      payload: Schema.Struct({ access: Access }),
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("removeGrant", "/api/documents/:id/grants/:user", {
+      params: grant,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.put("setMemberAccess", "/api/documents/:id/member-access", {
+      params: document,
+      payload: Schema.Struct({ memberAccess: MemberAccess }),
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("getAccess", "/api/documents/:id/access", {
+      params: document,
+      success: AccessReply,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("offer", "/api/invitations/:token", {
+      params: token,
+      success: InvitationOffer,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("acceptInvite", "/api/invitations/:token/accept", {
+      params: token,
+      error,
+    }),
+  ) {}
+
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -295,6 +397,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(EntitlementsApi)
   .add(RoomStateApi)
   .add(RevisionsApi)
+  .add(MembersApi)
   .add(DocumentsApi)
   .add(VisibilityApi)
   .add(PublicDocumentsApi)

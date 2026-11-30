@@ -14,11 +14,16 @@ const VisibilityChange = Schema.Struct({
   document: DocumentId,
   visibility: Schema.Literals(["private", "public"]),
 });
-export const RevocationNotice = Schema.Union([RevokeTarget, VisibilityChange]);
+export const RevocationNotice = Schema.Union([
+  RevokeTarget,
+  VisibilityChange,
+  Schema.Struct({ kind: Schema.Literal("access"), document: DocumentId }),
+]);
 export type RevocationNotice = typeof RevocationNotice.Type;
 
 export const affectedPrincipal = (target: RevocationNotice, principal: Principal) =>
   target.kind === "visibility" ||
+  target.kind === "access" ||
   (target.kind === "agent"
     ? principal.kind === "agent" && principal.agentId === target.agent
     : principal.kind === "user"
