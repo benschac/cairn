@@ -966,6 +966,7 @@ export const historyRoute = (
     action: routing.adaptive ? "routed" : "none",
     message: `${explored ? "exploring" : "history recommends"} ${choice.model} at ${choice.reasoning} (${routing.adaptive ? "applied" : "shadow"})`,
     history: {
+      selectedHarness: choice.harness,
       candidates: Array.map(ranked, (x) => ({
         model: x.modelId,
         reasoning: x.reasoning,

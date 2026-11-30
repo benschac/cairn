@@ -1014,6 +1014,7 @@ it("records the history sample, costs and fallback choice in shadow mode", () =>
     at,
     hash,
   );
+  expect(history.history?.selectedHarness).toBe("codex");
   expect(history.recommendation).toMatchObject({
     applied: false,
     model: "other",

@@ -90,6 +90,7 @@ export const Judgment = Schema.Struct({
         }),
       ),
       constraints: Schema.Array(Schema.String),
+      selectedHarness: Schema.optionalKey(Schema.String),
       explored: Schema.Boolean,
     }),
   ),
