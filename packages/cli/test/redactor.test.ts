@@ -18,7 +18,9 @@ const run = (files: Record<string, string>, log: string) =>
         Effect.provide(Redactor.layer.pipe(Layer.provide(MainCheckout.fixed(root)))),
         Effect.provideService(
           ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnv({ env: { API_KEY: "currentEnvValue" } }),
+          ConfigProvider.fromEnv({
+            env: { API_KEY: "currentEnvValue", CUSTOM_GATEWAY: "shellOnlyCredential" },
+          }),
         ),
       );
     }),
@@ -48,5 +50,18 @@ it.effect("fails without disclosing malformed source content", () =>
     const failure = yield* Effect.flip(run({ ".env": 'KEY="secret-unclosed\n' }, '{"safe":true}'));
     expect(failure).toBeInstanceOf(RedactionSourceError);
     expect(failure.message).not.toContain("secret-unclosed");
+  }),
+);
+
+it.effect("accepts dotenv colon assignments and protects configured shell-only credentials", () =>
+  Effect.gen(function* () {
+    const result = yield* run(
+      {
+        ".env": "COLON: colonValue",
+        ".cairn/config.json": '{"planner":{"gatewayTokenEnv":"CUSTOM_GATEWAY"}}',
+      },
+      '{"text":"colonValue shellOnlyCredential"}',
+    );
+    expect(result.log).toBe('{"text":"[REDACTED:env] [REDACTED:env]"}');
   }),
 );
