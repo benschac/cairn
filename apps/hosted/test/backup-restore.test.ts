@@ -136,7 +136,13 @@ const clear = (db: D1Database) =>
     db.batch(
       Array.map(
         Array.appendAll(
-          ["workspace_invitations", "session", "admin_restore_entries", "admin_restore_claim"],
+          [
+            "workspace_invitations",
+            "session",
+            "admin_restore_entries",
+            "admin_restore_claim",
+            "admin_restore_runs",
+          ],
           Array.reverse(deploymentTables),
         ),
         (table) => db.prepare("delete from " + identifier(table)),
@@ -442,7 +448,7 @@ it.effect("a room with more rows than a staging batch restores in a few staged o
               counts.puts++;
               return bucket.put(...args);
             }
-          : Reflect.get(bucket, key, bucket),
+          : bound(bucket, key),
     });
     const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
     const restored = yield* statusOf(make(env.DRILL_TARGET, true, counting), archive);
@@ -569,5 +575,45 @@ it.effect("an archive uploaded in parts restores as one", () =>
     expect(comments).toEqual([{ body: "First." }]);
     const left = yield* Effect.promise(() => env.DRILL_BLOBS.list({ prefix: "admin-upload/" }));
     expect(left.objects).toEqual([]);
+  }),
+);
+
+it.effect("a restore sweeps what a run killed a day earlier left behind", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    yield* seedSource;
+    const stale = "0a5e8a0c-1f4b-4c2d-9e3f-4a5b6c7d8e9f";
+    const db = env.DRILL_TARGET;
+    yield* Effect.promise(() =>
+      db.batch([
+        db.prepare("insert into admin_restore_runs values(?,unixepoch()-2*86400)").bind(stale),
+        db
+          .prepare("insert into admin_restore_entries values(?,0,'doc_stale','room',null)")
+          .bind(stale),
+      ]),
+    );
+    yield* Effect.promise(() =>
+      Promise.all([
+        env.DRILL_BLOBS.put("admin-restore/" + stale + "/0", "private rows"),
+        env.DRILL_BLOBS.put("admin-upload/" + stale + "/0", "private archive"),
+      ]),
+    );
+    const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
+    const restored = yield* statusOf(make(env.DRILL_TARGET, true), archive);
+    expect(restored).toBe(200);
+    const left = yield* Effect.promise(() =>
+      db.batch([
+        db.prepare("select run from admin_restore_runs"),
+        db.prepare("select run from admin_restore_entries"),
+      ]),
+    );
+    expect(Array.map(left, (result) => result.results)).toEqual([[], []]);
+    const objects = yield* Effect.promise(() =>
+      Promise.all([
+        env.DRILL_BLOBS.list({ prefix: "admin-restore/" }),
+        env.DRILL_BLOBS.list({ prefix: "admin-upload/" }),
+      ]),
+    );
+    expect(Array.flatMap(objects, (listed) => listed.objects)).toEqual([]);
   }),
 );
