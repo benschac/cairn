@@ -23,6 +23,7 @@ import {
   DRAFT_QUESTION,
   WRITE_QUESTION,
   checkPlanTargets,
+  planDraftWarnings,
   recordTerminalPlanning,
   reply,
   type PlanOptions,
@@ -86,6 +87,8 @@ export interface PlanOperations<R> {
 export const planLoop = <Services>(ops: PlanOperations<Services>) =>
   Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
     const terminal = yield* Console.Console;
+    // Progress is for a caller reading JSON; the terminal prints what `prd plan` always printed.
+    const progress = mode.json ? Console.error : () => Effect.void;
     const taskAnswer = yield* Ref.make<"yes" | "no" | "statements" | null>(null);
     const run = <A, R>(action: Effect.Effect<A, OperationError, R>) =>
       (mode.json || options.yes
@@ -146,9 +149,7 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
           "--accept applies only to the selected spec section.",
           "Run plan --accept <section> on its own.",
         );
-      const result = yield* run(
-        runOperation(ops.accept, { section: options.accept }, Console.error),
-      );
+      const result = yield* run(runOperation(ops.accept, { section: options.accept }, progress));
       if (mode.json) yield* render(operations["plan-accept"].output, result);
       return yield* Effect.void;
     }
@@ -177,7 +178,7 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
           );
     let result =
       mode.decision === undefined
-        ? yield* run(runOperation(ops.plan, raw, Console.error))
+        ? yield* run(runOperation(ops.plan, raw, progress))
         : yield* run(
             runOperation(
               ops.continue,
@@ -186,13 +187,14 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
                 answers,
                 answer: mode.answer ?? null,
               },
-              Console.error,
+              progress,
             ),
           );
     if (mode.json) {
       yield* render(PlanResult, result);
       return yield* Effect.void;
     }
+    let declinedTasks = false;
     // loop: every answer can produce another persisted decision.
     while (result.kind === "needs-decision") {
       const task = yield* Ref.getAndSet(taskAnswer, null);
@@ -200,13 +202,18 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
         task === null
           ? yield* answersOf(result, options.yes)
           : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
-      result = yield* run(runOperation(ops.continue, input, Console.error));
+      declinedTasks = result.checkpoint === "tasks" && input.answer === "no";
+      result = yield* run(runOperation(ops.continue, input, progress));
     }
     if (result.kind === "done")
       yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
-    if (result.kind === "stopped") yield* Console.log(result.message);
-    if (result.kind === "done" && Array.contains(result.wrote, ".cairn/manifest.json"))
-      yield* Console.log("Wrote .cairn/manifest.json");
+    if (result.kind === "stopped") {
+      // A declined task review prints nothing: the question it answered says what was not written.
+      if (!declinedTasks) yield* Console.log(result.message);
+      // The warning is advice; a PRD the run could not read has already failed it.
+      const warnings = yield* planDraftWarnings(options).pipe(Effect.orElseSucceed(() => []));
+      yield* Effect.forEach(warnings, (warning) => Console.log(warning), { discard: true });
+    }
     return yield* Effect.void;
   });
 // Built on each call: plan.ts imports this module, so the live operations are not yet defined

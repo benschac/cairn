@@ -4,12 +4,12 @@ import { expect, it } from "@effect/vitest";
 import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Predicate, Schema } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { plan } from "../src/commands/plan.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner } from "../src/planner.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { terminalPlan } from "./fixtures/plan-terminal.ts";
 
 const PRD = "# Product {#prd.product}\n\n## Goal {#prd.goal}\n";
 
@@ -48,7 +48,7 @@ it.effect("undo takes out the orderings that only fitted on the chain the undone
     yield* fs.makeDirectory(path.join(root, ".cairn"));
     yield* fs.writeFileString(path.join(root, ".cairn", "prd.md"), PRD);
     yield* fs.writeFileString(path.join(root, ".cairn", "spec.md"), SPEC);
-    yield* plan({ respec: false, spec: false, yes: false }).pipe(
+    yield* terminalPlan({ respec: false, spec: false, yes: false }).pipe(
       Effect.provide(
         Layer.mergeAll(
           MainCheckout.fixed(root),

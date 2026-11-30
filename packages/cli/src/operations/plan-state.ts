@@ -16,6 +16,8 @@ export const PendingPlan = Schema.Struct({
   sections: Schema.Array(SpecSectionId),
   judgments: Schema.Array(Judgment),
   writes: Schema.Array(Schema.Struct({ file: PlanFile, text: Schema.String })),
+  /** Whether the run already said judging was skipped, so a continuation does not say it again. */
+  told: Schema.Boolean,
 });
 export type PendingPlan = typeof PendingPlan.Type;
 export const pending = (
@@ -28,6 +30,7 @@ export const pending = (
   sections: [],
   judgments: [],
   writes: [],
+  told: false,
   ...state,
 });
 /** Returning a review suspends this specific running plan without reading a terminal. */
@@ -37,6 +40,12 @@ export class PlanningCheckpoint extends Schema.TaggedError<PlanningCheckpoint>()
 ) {}
 export const DecisionPayload = Schema.Struct({ input: PlanInput, state: PendingPlan });
 export type DecisionPayload = typeof DecisionPayload.Type;
+
+/** The SHA-256 of each `.cairn/` file a planning step wrote, as it wrote it. */
+export class WrittenFiles extends Context.Service<
+  WrittenFiles,
+  Ref.Ref<Readonly<Record<string, string>>>
+>()("plan/WrittenFiles") {}
 
 /** The terminal can undo a suggested ordering before submitting its final review answer. */
 export class TerminalTaskReview extends Context.Service<

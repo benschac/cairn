@@ -1,3 +1,5 @@
+import { OperationError } from "@prddd/contract";
+import { Option, Result, Schema } from "effect";
 import { planLoop } from "../../src/commands/plan-cli.ts";
 import type { PlanOptions } from "../../src/commands/plan.ts";
 import {
@@ -15,3 +17,7 @@ export const terminalPlan = (options: PlanOptions) =>
     options,
     { json: false, decision: undefined, answer: undefined, answers: undefined },
   );
+
+/** The error a failed `terminalPlan` reported, with the code and message `prd plan` prints. */
+export const reportedError = (result: Result.Result<unknown, unknown>) =>
+  Option.filter(Result.getFailure(result), Schema.is(OperationError));
