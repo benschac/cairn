@@ -91,7 +91,7 @@ export class LocalViewer extends Context.Service<
           if (Option.isSome(current)) yield* Fiber.interrupt(current.value.fiber);
           return [{ stopped: Option.isSome(current) }, Option.none<Running>()] as const;
         }),
-      );
+      ).pipe(Effect.uninterruptible);
       return LocalViewer.of({ start, stop });
     }),
   );

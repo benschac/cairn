@@ -11,6 +11,7 @@ import {
   Layer,
   Path,
   Scope,
+  Schema,
   String,
 } from "effect";
 import { Command } from "effect/cli";
@@ -22,6 +23,10 @@ import { MainCheckout } from "./main-checkout.ts";
 import { PresenceRoute, Room } from "./presence.ts";
 import { TraceStore } from "./trace-store.ts";
 
+const localPort = Config.schema(
+  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })),
+  "CAIRN_PRESENCE_PORT",
+).pipe(Config.withDefault(4310));
 const port = Config.Port("CAIRN_PRESENCE_PORT").pipe(Config.withDefault(4310));
 
 /** The directory of the built viewer, the local source (`vite build --mode serve`, the viewer's `build` script). A directory other than `apps/viewer/dist` lets a test serve a temporary one. */
@@ -99,7 +104,7 @@ export const serverFor = (directory = ".", loopback = false) =>
     Layer.provideMerge(
       NodeHttpServer.layerConfig(
         createServer,
-        loopback ? { port, host: Config.succeed("127.0.0.1") } : { port },
+        loopback ? { port: localPort, host: Config.succeed("127.0.0.1") } : { port },
       ),
     ),
   );
