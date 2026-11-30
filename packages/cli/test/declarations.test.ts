@@ -25,6 +25,10 @@ describe("declarationsOf", () => {
       "}",
       "export namespace Shapes {}",
       'declare module "m" {}',
+      "declare global {",
+      "  interface Window { store: unknown }",
+      "}",
+      "namespace Api.V1 {}",
     );
     expect(declarationsOf("src/conflicts.ts", source)).toEqual([
       "historyOf",
@@ -36,6 +40,7 @@ describe("declarationsOf", () => {
       "Main",
       "Mode",
       "Shapes",
+      "Api",
     ]);
   });
 
@@ -153,6 +158,32 @@ describe("shapeOf", () => {
     ["const seed=0; const chain=seed" + String.repeat(1200)(".next") + ";", "chain", ["seed"]],
   ] as const)("resolves local bindings for %s", (source, name, uses) => {
     expect(shapeOf("source.ts", source)).toContainEqual({ name, uses });
+  });
+
+  it("declares nothing for `declare global`, and nothing that references `global` uses it", () => {
+    const source = lines(
+      "declare global {",
+      "  interface Window { store: unknown }",
+      "}",
+      "export const store = 1;",
+      "export const root = global;",
+    );
+    expect(shapeOf("store.ts", source)).toEqual([
+      { name: "store", uses: [] },
+      { name: "root", uses: [] },
+    ]);
+  });
+  it("declares the root of a dotted namespace, and its uses reach that root", () => {
+    const source = lines(
+      "namespace Api.V1 { export const make = () => 1 }",
+      "export const client = Api.V1.make();",
+      "export const other = 2;",
+    );
+    expect(shapeOf("store.ts", source)).toEqual([
+      { name: "Api", uses: [] },
+      { name: "client", uses: ["Api"] },
+      { name: "other", uses: [] },
+    ]);
   });
 
   it("distinguishes a fatal parse error from a valid file declaring nothing", () => {

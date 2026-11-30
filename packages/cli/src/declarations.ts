@@ -1,10 +1,12 @@
 import type {
+  BindingIdentifier,
   BindingPattern,
   BindingRestElement,
   ExportDefaultDeclarationKind,
   FormalParameterRest,
   Node,
   Statement,
+  TSTypeName,
 } from "@oxc-project/types";
 import type { Declaration } from "@prddd/core/separable";
 import { Array, HashSet, Option, Predicate } from "effect";
@@ -28,6 +30,14 @@ const boundBy = (
           ? boundBy(pattern.left)
           : boundBy(pattern.argument);
 
+/** The root a namespace name declares: `A` for `namespace A.B`. */
+const rootOf = (name: BindingIdentifier | TSTypeName): ReadonlyArray<string> =>
+  name.type === "TSQualifiedName"
+    ? rootOf(name.left)
+    : name.type === "Identifier"
+      ? [name.name]
+      : [];
+
 /** The names a declaration declares. An import alias or `declare global` declares none. */
 const declaredBy = (node: Statement | ExportDefaultDeclarationKind): ReadonlyArray<string> =>
   node.type === "VariableDeclaration"
@@ -39,8 +49,8 @@ const declaredBy = (node: Statement | ExportDefaultDeclarationKind): ReadonlyArr
         node.type === "TSInterfaceDeclaration" ||
         node.type === "TSEnumDeclaration"
       ? Option.toArray(Option.map(Option.fromNullOr(node.id), ({ name }) => name))
-      : node.type === "TSModuleDeclaration" && node.id.type === "Identifier"
-        ? [node.id.name]
+      : node.type === "TSModuleDeclaration" && node.kind !== "global" && node.id.type !== "Literal"
+        ? rootOf(node.id)
         : [];
 
 const topLevelOf = (statement: Statement): ReadonlyArray<string> =>
@@ -139,7 +149,9 @@ const localNames = (node: Node, type: boolean): ReadonlyArray<string> => {
         )
       : [];
   const generics =
-    "typeParameters" in node && node.typeParameters?.type === "TSTypeParameterDeclaration"
+    "typeParameters" in node &&
+    Predicate.isNotNullish(node.typeParameters) &&
+    node.typeParameters.type === "TSTypeParameterDeclaration"
       ? Array.map(node.typeParameters.params, (p) => p.name.name)
       : [];
   const block =
@@ -162,7 +174,9 @@ const localNames = (node: Node, type: boolean): ReadonlyArray<string> => {
     ? declarations
     : node.type === "CatchClause" && Predicate.isNotNull(node.param)
       ? boundBy(node.param)
-      : node.type === "ForStatement" && node.init?.type === "VariableDeclaration"
+      : node.type === "ForStatement" &&
+          Predicate.isNotNull(node.init) &&
+          node.init.type === "VariableDeclaration"
         ? declaredBy(node.init)
         : (node.type === "ForInStatement" || node.type === "ForOfStatement") &&
             node.left.type === "VariableDeclaration"
@@ -279,9 +293,10 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
   const namespaceExports = Array.groupBy(
     Array.flatMap(program.body, (s) => {
       const declaration = declarationOf(s);
-      return declaration?.type === "TSModuleDeclaration" &&
+      return Predicate.isNotNull(declaration) &&
+        declaration.type === "TSModuleDeclaration" &&
         declaration.id.type === "Identifier" &&
-        declaration.body?.type === "TSModuleBlock"
+        Predicate.isNotNull(declaration.body)
         ? [
             {
               name: declaration.id.name,
@@ -299,13 +314,15 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
     const declaration =
       statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
     const units: ReadonlyArray<{ readonly node: Node; readonly owned: ReadonlyArray<string> }> =
-      declaration?.type === "VariableDeclaration"
+      Predicate.isNotNull(declaration) && declaration.type === "VariableDeclaration"
         ? Array.map(declaration.declarations, (node) => ({ node, owned: boundBy(node.id) }))
         : [{ node: statement, owned: topLevelOf(statement) }];
     return Array.flatMap(units, ({ node, owned }) => {
       if (Array.isReadonlyArrayEmpty(owned)) return [];
       const shared =
-        declaration?.type === "TSModuleDeclaration" && declaration.id.type === "Identifier"
+        Predicate.isNotNull(declaration) &&
+        declaration.type === "TSModuleDeclaration" &&
+        declaration.id.type === "Identifier"
           ? Array.flatMap(
               Option.getOrElse(
                 Option.fromUndefinedOr(namespaceExports[declaration.id.name]),
