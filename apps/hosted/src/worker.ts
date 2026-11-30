@@ -10,6 +10,7 @@ import { ReportedFailures } from "./http/reported-failures.ts";
 import { Routes } from "./http/routes.ts";
 import { backfillDocumentLinks } from "./d1/links.ts";
 import { backfillPublicSearch } from "./d1/search.ts";
+import { sweepRestores } from "./backup/restore.ts";
 import { retryRevocations } from "./revocation.ts";
 import { Mailer } from "./mailer.ts";
 
@@ -39,7 +40,14 @@ export default {
       runtime.runPromise(
         Effect.scoped(
           Effect.all(
-            [retryRevocations, backfillPublicSearch, backfillDocumentLinks, expireInvitations],
+            // The sweep runs last: a failure of it stops nothing that serves readers.
+            [
+              retryRevocations,
+              backfillPublicSearch,
+              backfillDocumentLinks,
+              expireInvitations,
+              sweepRestores(env),
+            ],
             {
               discard: true,
             },
