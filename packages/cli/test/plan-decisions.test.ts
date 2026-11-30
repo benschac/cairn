@@ -1,7 +1,25 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { PrdSectionId, TaskDraft, type PlanInput, type PlanResult } from "@prddd/contract";
-import { Deferred, Effect, Fiber, FileSystem, Layer, Path, Ref, Schema, String } from "effect";
+import {
+  Manifest,
+  PrdSectionId,
+  TaskDraft,
+  type PlanInput,
+  type PlanResult,
+} from "@prddd/contract";
+import {
+  Array,
+  Deferred,
+  Effect,
+  Fiber,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Ref,
+  Schema,
+  String,
+} from "effect";
 import { SqlClient } from "effect/sql";
 import { sqliteClient } from "../src/trace-store.ts";
 import { Git } from "../src/git.ts";
@@ -86,6 +104,27 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
   return { fs, at, start, startWith, next, nextLive, taskCalls };
 });
 const fixture = fixtureWith(draft);
+/** The writes a decision stored for its approval. */
+const storedWrites = (database: string, decision: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{
+      payload: string;
+    }>`select payload from plan_decisions where id=${decision}`;
+    const envelope = yield* Schema.decodeUnknownEffect(
+      Schema.fromJsonString(Schema.Struct({ payload: Schema.String })),
+    )(row?.payload);
+    const { state } = yield* Schema.decodeEffect(
+      Schema.fromJsonString(
+        Schema.Struct({
+          state: Schema.Struct({
+            writes: Schema.Array(Schema.Struct({ file: Schema.String, text: Schema.String })),
+          }),
+        }),
+      ),
+    )(envelope.payload);
+    return state.writes;
+  }).pipe(Effect.provide(sqliteClient(database)));
 
 it.effect("plans through statements, spec and tasks once without changing approval events", () =>
   Effect.gen(function* () {
@@ -105,8 +144,19 @@ it.effect("plans through statements, spec and tasks once without changing approv
     expect(saved.kind).toBe("done");
     const count = yield* Ref.get(taskCalls);
     expect(count).toBe(1);
+    // The manifest is the one reviewed: the decision's stored write, holding the reviewed new tasks.
     const manifest = yield* fs.readFileString(at("manifest.json"));
-    expect(manifest).toContain("Keep a note");
+    const stored = yield* storedWrites(at("cairn.db"), offered.decision);
+    expect(Array.findFirst(stored, ({ file }) => file === "manifest.json")).toEqual(
+      Option.some({ file: "manifest.json", text: manifest }),
+    );
+    const written = yield* Schema.decodeEffect(Schema.fromJsonString(Manifest))(manifest);
+    expect(Array.map(written.tasks, ({ id }) => id)).toEqual(
+      offered.review.checkpoint === "tasks" ? offered.review.new : [],
+    );
+    expect(written.tasks).toMatchObject([
+      { title: "Keep a note", model: "sonnet", reasoning: "high", specSections: ["spec.capture"] },
+    ]);
     const events = yield* fs.readFileString(at("events.jsonl"));
     expect(events).toBe("");
     const used = yield* Effect.flip(next(offered.decision, "yes"));
@@ -369,4 +419,39 @@ it.effect(
       const retried = yield* Effect.flip(next(first.decision, "yes"));
       expect(retried.code).toBe("stale-decision");
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("planning again leaves a task waiting on a person as it was, field for field", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(
+      next(statements.decision, null, { "prd.capture#v1": "accept" }),
+      requireDecision,
+    );
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* next(offered.decision, "yes");
+    const decode = Schema.decodeEffect(Schema.fromJsonString(Manifest));
+    const firstText = yield* fs.readFileString(at("manifest.json"));
+    const first = yield* decode(firstText);
+    const gated = Array.map(first.tasks, (task) =>
+      task.id === "t1" ? { ...task, status: "blocked_on_human" as const } : task,
+    );
+    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Manifest))({
+      ...first,
+      tasks: gated,
+    });
+    yield* fs.writeFileString(at("manifest.json"), encoded);
+    const planned = yield* fs.readFileString(at("prd.md"));
+    yield* fs.writeFileString(at("prd.md"), planned + "\n## Share {#prd.share}\n\nShare a note.\n");
+    const again = yield* Effect.map(start, requireDecision);
+    const tasks = yield* Effect.map(next(again.decision, "yes"), requireDecision);
+    yield* next(tasks.decision, "yes");
+    const afterText = yield* fs.readFileString(at("manifest.json"));
+    const after = yield* decode(afterText);
+    expect(Array.findFirst(after.tasks, ({ id }) => id === "t1")).toEqual(Array.head(gated));
+    expect(Array.length(after.tasks)).toBe(2);
+    const events = yield* fs.readFileString(at("events.jsonl"));
+    expect(events).toBe("");
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
