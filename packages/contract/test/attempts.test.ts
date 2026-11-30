@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 
-import { Event, FailureReason } from "../src/index.ts";
+import { Attempt, Event, FailureReason } from "../src/index.ts";
 
 const line = { ts: "2026-11-29T00:00:00Z", taskId: "t1" };
 const decode = Schema.decodeUnknownSync(Event);
@@ -44,4 +44,14 @@ it("allows an omitted or unknown status cost on subscription and refuses a dolla
   expect(decode(status)).toMatchObject({ route: "subscription" });
   expect(decode({ ...status, cost: null })).toMatchObject({ cost: null });
   expect(() => decode({ ...status, cost: 1 })).toThrow(/Subscription/);
+});
+
+it.prop("subscription attempts always carry unknown per-attempt cost", [Attempt], ([attempt]) => {
+  const subscription = { ...attempt, route: "subscription", cost: null, costSource: "unknown" };
+  expect(Schema.is(Attempt)(subscription)).toBe(true);
+  expect(Schema.is(Attempt)({ ...subscription, cost: 3 })).toBe(false);
+  expect(Schema.is(Attempt)({ ...subscription, costSource: "reported" })).toBe(false);
+  expect(
+    Schema.is(Attempt)({ ...subscription, route: "api", cost: 3, costSource: "reported" }),
+  ).toBe(true);
 });

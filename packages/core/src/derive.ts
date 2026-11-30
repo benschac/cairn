@@ -1,4 +1,4 @@
-import { TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
+import { EventJson, TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
   Actor,
   Event,
@@ -71,19 +71,20 @@ const statusRank = (status: TaskStatus): number =>
     () => 0,
   );
 
-/**
- * Events by `ts`, then by status in lifecycle order, then by actor, so the order of lines in
- * `events.jsonl` never matters. The task and the detail, a missing one first, break any tie left,
- * so two lines compare equal only when they are the same line.
- */
-export const EventOrder: Order.Order<StatusEvent> = Order.combineAll([
-  Order.mapInput(DateTime.Order, (event: StatusEvent) => event.ts),
-  Order.mapInput(Order.Number, (event: StatusEvent) => statusRank(event.status)),
-  Order.mapInput(Order.String, (event: StatusEvent) => event.actor),
-  Order.mapInput(Order.String, (event: StatusEvent) => event.taskId),
-  Order.mapInput(Option.makeOrder(Order.String), (event: StatusEvent) =>
-    Option.fromUndefinedOr(event.detail),
+const encodedLine = Schema.encodeSync(EventJson);
+
+/** Status ties use lifecycle order and actor first. The canonical wire representation breaks metadata ties. */
+export const EventOrder: Order.Order<Event> = Order.combineAll([
+  Order.mapInput(DateTime.Order, (event: Event) => event.ts),
+  Order.mapInput(Order.Number, (event: Event) =>
+    event.kind === "usage" ? Array.length(TaskStatus.literals) : statusRank(event.status),
   ),
+  Order.mapInput(Order.String, (event: Event) => (event.kind === "usage" ? "" : event.actor)),
+  Order.mapInput(Order.String, (event: Event) => event.taskId),
+  Order.mapInput(Option.makeOrder(Order.String), (event: Event) =>
+    Option.fromUndefinedOr(event.kind === "usage" ? undefined : event.detail),
+  ),
+  Order.mapInput(Order.String, encodedLine),
 ]);
 
 const isHuman = (actor: Actor): boolean => String.startsWith("human:")(actor);
@@ -119,7 +120,7 @@ const warning = (
 
 const short = (sha: Sha): string => String.slice(0, 7)(sha);
 
-const at = (event: StatusEvent): string => DateTime.formatIso(event.ts);
+const at = (event: Event): string => DateTime.formatIso(event.ts);
 
 /** The warning for an event the machine ignored in `current`. */
 const ignored = (event: StatusEvent, current: TaskStatus): TraceWarning =>
@@ -327,11 +328,11 @@ export const derive = (
   commits: ReadonlyArray<GitCommit>,
   items: ReadonlyArray<GateItem> = [],
 ): Derived => {
-  const sorted = Array.sort(
-    Array.filter(events, (event) => event.kind !== "usage"),
-    EventOrder,
+  const sorted = Array.sort(events, EventOrder);
+  const byTask = Array.groupBy(
+    Array.filter(sorted, (event) => event.kind !== "usage"),
+    (event) => event.taskId,
   );
-  const byTask = Array.groupBy(sorted, (event) => event.taskId);
   const commitsByTask = Array.groupBy(
     Array.filter(commits, (commit): commit is GitCommit & { taskId: TaskId } =>
       Predicate.isNotNull(commit.taskId),
@@ -392,7 +393,7 @@ export const derive = (
       warning(
         "unknown-task",
         event.taskId,
-        `${event.taskId}: ${event.status} at ${at(event)} is for a task the manifest does not have`,
+        `${event.taskId}: ${event.kind === "usage" ? event.purpose + " usage" : event.status} at ${at(event)} is for a task the manifest does not have`,
       ),
   );
   return {
