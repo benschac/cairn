@@ -96,7 +96,12 @@ it.effect(
         message: "unknown task t999",
       });
       yield* cli(["judge"]);
-      const notice = yield* last;
+      // Progress is a line on standard error in the CLI, so standard output keeps only results.
+      const notice = yield* TestConsole.errorLines.pipe(
+        Effect.map((lines) => Option.getOrThrow(Array.last(lines))),
+      );
+      const stdout = yield* TestConsole.logLines;
+      expect(stdout).not.toContain(notice);
       const skipped = yield* Schema.decodeUnknownEffect(Schema.String)(notice);
       const judged = yield* call("judge", { fresh: false, strict: true });
       expect(judged.structuredContent).toEqual({ flags: 0, judgments: [] });
