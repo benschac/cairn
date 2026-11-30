@@ -301,7 +301,8 @@ export const judgeCommand = Command.make(
     ),
   },
   (options) =>
-    runOperation(liveJudgeOperation, options, (message) => Console.log(message)).pipe(
+    // Progress is a line on standard error, so standard output keeps only the judgments.
+    runOperation(liveJudgeOperation, options, (message) => Console.error(message)).pipe(
       reportOperationError,
     ),
 ).pipe(Command.withDescription("Judge the spec and manifest again and write judgments.json"));
