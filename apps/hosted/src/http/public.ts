@@ -5,7 +5,8 @@ import { HostedApi, DocumentId, WorkspaceId } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
 import { D1Client } from "@effect/sql-d1";
 import { Array, Context, Effect, Option, Schema, String } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Hex } from "effect/encoding";
 import { AccountSettings } from "../auth.ts";
 import { directory } from "../d1/directory.ts";
 import { publicText, searchRows } from "../d1/search.ts";
@@ -15,12 +16,28 @@ import { Principals, currentPrincipal } from "../principal.ts";
 import { docPath, discoverPage, escapeHtml, publicHead, unavailable } from "../render/page.ts";
 import { withRoom } from "../room/rpc.ts";
 
+const htmlType = "text/html; charset=utf-8";
 const html = (body: string, status = 200) =>
   HttpServerResponse.text(body, {
     status,
-    contentType: "text/html; charset=utf-8",
+    contentType: htmlType,
     headers: { "cache-control": "no-store" },
   });
+/**
+ * A public response (spec.hosted-launch.worker-and-storage, "Caching"): `no-cache` with an `ETag`
+ * from the body's hash, and `304` with no body to a client whose copy has that tag.
+ */
+const revalidated = Effect.fn("revalidated")(function* (body: string, contentType: string) {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const digest = yield* Effect.promise(() =>
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)),
+  );
+  const etag = '"' + Hex.encode(new Uint8Array(digest)) + '"';
+  const headers = { "cache-control": "no-cache", etag };
+  return Option.contains(Headers.get(request.headers, "if-none-match"), etag)
+    ? HttpServerResponse.empty({ status: 304, headers })
+    : HttpServerResponse.text(body, { contentType, headers });
+});
 const page = Effect.gen(function* () {
   const params = yield* HttpRouter.params;
   const id = Schema.decodeUnknownOption(DocumentId)(
@@ -47,6 +64,8 @@ const page = Effect.gen(function* () {
   const { origin } = yield* AccountSettings;
   const shell = yield* Effect.promise(() => ASSETS.fetch(new Request(origin + "/index.html")));
   const render = (head: string, article: string) => {
+    const respond = (result: string) =>
+      article === "" ? Effect.succeed(html(result)) : revalidated(result, htmlType);
     const rewriter = new HTMLRewriter()
       .on("title", {
         element: (el) => {
@@ -75,9 +94,7 @@ const page = Effect.gen(function* () {
             );
         },
       });
-    return Effect.promise(() => rewriter.transform(shell).text()).pipe(
-      Effect.map((result) => html(result)),
-    );
+    return Effect.promise(() => rewriter.transform(shell).text()).pipe(Effect.flatMap(respond));
   };
   if (record.value.visibility !== "public")
     return yield* render('<meta name="robots" content="noindex">', "");
@@ -128,7 +145,7 @@ export const PublicRoutes = HttpRouter.use((router) =>
       "GET",
       "/explore",
       query.pipe(
-        Effect.map((entries) => html(discoverPage(entries))),
+        Effect.flatMap((entries) => revalidated(discoverPage(entries), htmlType)),
         run,
       ),
     );
@@ -143,7 +160,7 @@ export const PublicRoutes = HttpRouter.use((router) =>
       Effect.gen(function* () {
         const { origin } = yield* AccountSettings;
         const entries = yield* searchRows("");
-        return HttpServerResponse.text(
+        return yield* revalidated(
           '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
             Array.join(
               Array.map(
@@ -153,7 +170,7 @@ export const PublicRoutes = HttpRouter.use((router) =>
               "",
             ) +
             "</urlset>",
-          { contentType: "application/xml", headers: { "cache-control": "no-store" } },
+          "application/xml",
         );
       }).pipe(run),
     );
