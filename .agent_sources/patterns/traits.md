@@ -206,7 +206,7 @@ A trait's verdict is feedback for the agent, never a gate:
 
 ## Where it applies
 
-Checked against `main` at `b21ba19` on 2026-11-29.
+Checked against `main` at `6e338c58` on 2026-11-30.
 
 ### Written
 

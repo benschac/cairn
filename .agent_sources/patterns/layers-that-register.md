@@ -124,7 +124,7 @@ Effect builds some of its own registries this way. Use them before writing one:
 
 ## Where it applies
 
-Checked against `main` at `b21ba19` on 2026-11-29.
+Checked against `main` at `6e338c58` on 2026-11-30.
 
 ### Written
 
@@ -132,7 +132,7 @@ Checked against `main` at `b21ba19` on 2026-11-29.
 | --- | --- | --- |
 | `packages/cli/src/serve.ts` (`Routes`), `packages/cli/src/api.ts`, `packages/cli/src/presence.ts` | Each route is an `HttpRouter.add` layer. `Routes` merges them and `HttpRouter.serve` serves what they added. | Already the pattern, through Effect's router. A new route is one more layer in `Routes`. |
 | `packages/cli/src/serve.ts` (`ReportedFailures`) | `ErrorReporter.layer([...])` registers the server's one reporter. | Already the immutable form. A second reporter chains with `Layer.provideMerge` and `mergeWithExisting: true`. |
-| `packages/cli/src/run-log.ts` (`Attempt`), `packages/cli/src/cli-model.ts` (`Effort`), `apps/viewer/src/subscription/page.ts` (`InPage`) | The repository's `Context.Reference`s: a number, an `Option` and a flag, each with a default. | Not registries. Their defaults are cached on the key the same way, which is harmless for an immutable value. |
+| `packages/cli/src/run-log.ts` (`Attempt`), `packages/cli/src/cli-model.ts` (`Effort`), `packages/cli/src/commands/plan.ts` (`simulated`), `apps/viewer/src/subscription/page.ts` (`InPage`) | The repository's `Context.Reference`s: a number, an `Option` and two flags, each with a default. | Not registries. Their defaults are cached on the key the same way, which is harmless for an immutable value. |
 | `packages/core/src/session.ts` (`sessionOf`), `packages/contract/src/session.ts` (`format: "claude-code" \| "unknown"`) | Reads Claude Code's log, the only format prddd reads. | One reader needs no registry. See session readers below for when the second arrives. |
 | `packages/cli/src/models.ts` (`DEFAULT_KEY_VARIABLES`, the `Match` over `planner.source`) | Picks a provider from a string. | Does not fit: a closed set kept total by `Match.exhaustive` and `satisfies`. `.cairn/config.ts` (`prd.refactors.layer-config`) is the open way in. |
 
