@@ -42,10 +42,10 @@ it.effect(
         status: "blocked_on_human",
         title: "Build",
         worktree: null,
-        commits: Array.map([String.repeat(40)("a"), head], (sha) => ({
+        commits: Array.map([head, String.repeat(40)("a")], (sha) => ({
           sha,
           files: [],
-          parents: [],
+          parents: sha === head ? [String.repeat(40)("a")] : [],
           sections: [],
           session: null,
           subject: "Work",
