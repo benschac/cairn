@@ -223,7 +223,12 @@ const rpcHttp = Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe
 const services = (ctx: DurableObjectState, env: RoomEnv) =>
   rpcHttp.pipe(
     Layer.provideMerge(mirrorLayer(env.DB, ctx.storage, env.BLOBS)),
-    Layer.provide(D1Client.layer({ db: env.DB })),
+    // D1 also exports SqlClient, which revisions must keep bound to this room's SQLite.
+    Layer.provide(
+      Layer.effect(D1Client.D1Client, D1Client.D1Client).pipe(
+        Layer.provide(D1Client.layer({ db: env.DB })),
+      ),
+    ),
     Layer.provideMerge(RoomEvents.layer),
     Layer.provideMerge(RoomWrites.layer),
     Layer.provideMerge(Layer.mergeAll(RoomState.layer, Blobs.layer(env.BLOBS), Sockets.layer(ctx))),
