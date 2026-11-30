@@ -3,7 +3,7 @@ import { Anchor, AnchorState } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Schema, String } from "effect";
 
-import { anchorStateOf, proseOf } from "../src/anchors.ts";
+import { anchorStateOf, firstDocumentTitle, proseOf } from "../src/anchors.ts";
 
 const FIRST = Schema.decodeSync(SectionId)("prd.alpha");
 const SECOND = Schema.decodeSync(SectionId)("prd.beta");
@@ -188,4 +188,11 @@ it("matches a quote across paragraphs and runs of whitespace, exactly and case-s
   expect(found("three. four")).toBe("changed");
   expect(found("T")).toBe("changed");
   expect(found("hidden")).toBe("changed");
+});
+
+it("titles a document by its first level-one heading that shows any text", () => {
+  expect(firstDocumentTitle("#\n\n# {#prd.alpha}\n\n# Roadmap\n\n# Later")).toEqual(
+    Option.some("Roadmap"),
+  );
+  expect(firstDocumentTitle("## Roadmap\n\n#")).toEqual(Option.none());
 });
