@@ -4,6 +4,7 @@ import { expect, it } from "@effect/vitest";
 import {
   Array,
   Deferred,
+  Duration,
   Effect,
   Exit,
   Fiber,
@@ -16,6 +17,7 @@ import {
 } from "effect";
 
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 import { sqliteClient } from "../src/trace-store.ts";
 import { makeJournal } from "../src/operations/journal.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -152,6 +154,8 @@ it.effect("recovers the published inode after a process dies between rename and 
       const sql = yield* SqlClient.SqlClient;
       yield* sql`UPDATE operations SET owner_pid=2147483647 WHERE id='second'`;
     }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
+    // An owner this process cannot see counts as gone only once its lease lapses.
+    yield* TestClock.adjust(Duration.seconds(31));
     const recovered = yield* report;
     expect(recovered).toEqual([
       "ids was interrupted. Changed files: .cairn/prd.md.",
@@ -394,4 +398,59 @@ it.effect(
       const result = yield* report;
       expect(Result.getFailure(result)).toMatchObject({ value: { code: "internal" } });
     }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("renews an operation's lease every 10 seconds while it runs and stops when it ends", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(root, ".cairn");
+    yield* fs.makeDirectory(directory);
+    /** Runs an operation that reports its id and then waits for `release`. */
+    const waiting = Effect.fnUntraced(function* (release: Deferred.Deferred<void>) {
+      const started = yield* Deferred.make<string>();
+      const op = {
+        ...operations.ids,
+        run: () =>
+          Effect.gen(function* () {
+            const context = yield* OperationContext;
+            yield* Deferred.succeed(started, context.id);
+            yield* Deferred.await(release);
+            return { added: [], missing: 0 };
+          }),
+      };
+      const fiber = yield* runOperation(op, { check: false }).pipe(
+        Effect.provide(MainCheckout.fixed(root)),
+        Effect.forkChild,
+      );
+      const id = yield* Deferred.await(started);
+      return { fiber, id };
+    });
+    // A second operation keeps the database open after the first ends, so a renewal that
+    // outlived its operation would still land.
+    const holdOpen = yield* Deferred.make<void>();
+    const holder = yield* waiting(holdOpen);
+    const release = yield* Deferred.make<void>();
+    const { fiber, id } = yield* waiting(release);
+    const renewed = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return yield* sql`SELECT renewed_at FROM operations WHERE id=${id}`;
+    }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
+    const atStart = yield* renewed;
+    expect(atStart).toEqual([{ renewedAt: 0 }]);
+    yield* TestClock.adjust(Duration.seconds(10));
+    const first = yield* renewed;
+    expect(first).toEqual([{ renewedAt: 10_000 }]);
+    yield* TestClock.adjust(Duration.seconds(10));
+    const second = yield* renewed;
+    expect(second).toEqual([{ renewedAt: 20_000 }]);
+    yield* Deferred.succeed(release, undefined);
+    yield* Fiber.join(fiber);
+    yield* TestClock.adjust(Duration.seconds(30));
+    const afterEnd = yield* renewed;
+    expect(afterEnd).toEqual([{ renewedAt: 20_000 }]);
+    yield* Deferred.succeed(holdOpen, undefined);
+    yield* Fiber.join(holder.fiber);
+  }).pipe(Effect.provide(NodeServices.layer)),
 );

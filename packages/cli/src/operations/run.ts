@@ -7,6 +7,7 @@ import {
   DateTime,
   Effect,
   Exit,
+  Fiber,
   FileSystem,
   Layer,
   Option,
@@ -186,6 +187,11 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
           if (initialized) yield* open;
+          // The owner renews the operation's lease while it runs, so another PID namespace sharing
+          // the checkout does not take it for abandoned. Init has no journal until it creates one.
+          const heartbeat = yield* Effect.forkChild(
+            initialized ? Effect.flatMap(open, (journal) => journal.heartbeat) : Effect.void,
+          );
           const result = yield* Effect.exit(
             restore(
               (signal === undefined
@@ -214,6 +220,7 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
               ),
             ),
           );
+          yield* Fiber.interrupt(heartbeat);
           const files = yield* Ref.get(changed);
           if (initialized || (yield* exists)) {
             const journal = yield* open;

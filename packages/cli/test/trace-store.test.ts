@@ -102,6 +102,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 4, name: "operations" },
       { migration_id: 5, name: "usage_reports" },
       { migration_id: 6, name: "plan_decisions" },
+      { migration_id: 7, name: "operation_leases" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -296,6 +297,7 @@ it.effect(
         const sql = yield* SqlClient.SqlClient;
         yield* sql`drop table usage_reports`;
         yield* sql`drop table plan_decisions`;
+        yield* sql`alter table operations drop column renewed_at`;
         yield* sql`delete from effect_sql_migrations where migration_id>=5`;
         yield* sql`update effect_sql_migrations set name='operations' where migration_id=4`;
         yield* sql`insert into operations (id,name,started_at,owner_pid) values('preview','plan','2026-01-01',1)`;
@@ -323,7 +325,8 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* sql`drop table usage_reports`;
-      yield* sql`delete from effect_sql_migrations where migration_id=6`;
+      yield* sql`alter table operations drop column renewed_at`;
+      yield* sql`delete from effect_sql_migrations where migration_id>=6`;
       yield* sql`update effect_sql_migrations set name='operations' where migration_id=4`;
       yield* sql`update effect_sql_migrations set name='plan_decisions' where migration_id=5`;
       yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) values('review','spec','revision','payload','2026-01-01')`;
@@ -341,6 +344,7 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
         { name: "operations" },
         { name: "usage_reports" },
         { name: "plan_decisions" },
+        { name: "operation_leases" },
       ]);
     }).pipe(Effect.provide(connection));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

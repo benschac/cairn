@@ -1,5 +1,5 @@
 import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from "@effect/platform-node";
-import { Cause, Effect, Layer, Option, Predicate, String } from "effect";
+import { Cause, Clock, Duration, Effect, Layer, Option, Predicate, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 // Every Node worker in this process shares this high-resolution origin, even when its PID is reused.
@@ -53,12 +53,36 @@ const birthOf = (pid: number) =>
 const ownBirth = Effect.runSync(Effect.cached(birthOf(process.pid)));
 export const ownerBirth = Effect.map(ownBirth, Option.getOrNull);
 
+/** How often an operation's owner renews its lease while the operation runs. */
+export const leaseRenewal = Duration.seconds(10);
+/** How long a lease outlives its last renewal. An owner whose lease is fresh is alive, whatever its PID says. */
+export const leaseLapse = Duration.seconds(30);
+
+/** Whether a lease last renewed at `renewed`, in epoch milliseconds, has lapsed; one never renewed has. */
+const lapsed = (renewed: number | null) =>
+  Option.match(Option.fromNullOr(renewed), {
+    onNone: () => Effect.succeed(true),
+    onSome: (at) =>
+      Effect.map(Clock.currentTimeMillis, (now) =>
+        Duration.isGreaterThan(Duration.millis(now - at), leaseLapse),
+      ),
+  });
+
+/**
+ * Whether the owner of an operation is gone. An owner whose lease, last renewed at `renewed`, is
+ * fresh is alive: PIDs collide across PID namespaces, such as a container and its host sharing the
+ * checkout, so no PID, start time or origin overrules the lease. Once the lease has lapsed, or for a
+ * row that has none, the owner is gone when it has this process's PID and another runtime origin,
+ * when its PID is not visible, or when its PID is visible with another start time.
+ */
 export const isAbandoned = Effect.fnUntraced(function* (
   pid: number,
   birth: string | null,
   origin: string | null,
+  renewed: number | null = null,
 ) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  if (!(yield* lapsed(renewed))) return false;
   if (pid === process.pid && origin !== null) return origin !== runtimeOrigin;
   const missing = yield* Effect.try({
     try: () => process.kill(pid, 0),

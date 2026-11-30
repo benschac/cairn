@@ -1,7 +1,8 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, Ref } from "effect";
+import { Array, Clock, Duration, Effect, Ref } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { TestClock } from "effect/testing";
 
 import { isAbandoned } from "../src/operations/owner.ts";
 
@@ -54,5 +55,54 @@ it.effect("a live owner's start time is read through the ChildProcessSpawner ser
     expect(commands).toEqual(
       Array.replicate(process.platform === "win32" ? "powershell.exe" : "/bin/ps", 2),
     );
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+/** No process here has this PID, as a host's PIDs look from inside a container. */
+const unseen = 2147483647;
+
+it.effect("an owner whose PID this process cannot see is alive until its lease lapses", () =>
+  Effect.gen(function* () {
+    const renewed = yield* Clock.currentTimeMillis;
+    yield* TestClock.adjust(Duration.seconds(30));
+    const fresh = yield* isAbandoned(unseen, null, null, renewed);
+    expect(fresh).toBe(false);
+    yield* TestClock.adjust(Duration.seconds(1));
+    const lapsed = yield* isAbandoned(unseen, null, null, renewed);
+    expect(lapsed).toBe(true);
+    const neverRenewed = yield* isAbandoned(unseen, null, null, null);
+    expect(neverRenewed).toBe(true);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a visible owner with another start time is alive while its lease is fresh", () =>
+  Effect.gen(function* () {
+    const { spawner } = yield* answering("Mon Nov 30 12:00:00 2026\n");
+    const check = (birth: string, renewed: number | null) =>
+      isAbandoned(process.pid, birth, null, renewed).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      );
+    const renewed = yield* Clock.currentTimeMillis;
+    yield* TestClock.adjust(Duration.seconds(30));
+    // Another PID namespace's PID 12 is an unrelated process here, with another start time.
+    const fresh = yield* check("Sun Nov 29 08:00:00 2026", renewed);
+    expect(fresh).toBe(false);
+    yield* TestClock.adjust(Duration.seconds(1));
+    const lapsed = yield* check("Sun Nov 29 08:00:00 2026", renewed);
+    expect(lapsed).toBe(true);
+    const same = yield* check("Mon Nov 30 12:00:00 2026", null);
+    expect(same).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("this process's own PID with another origin is alive while its lease is fresh", () =>
+  Effect.gen(function* () {
+    const renewed = yield* Clock.currentTimeMillis;
+    yield* TestClock.adjust(Duration.seconds(30));
+    const fresh = yield* isAbandoned(process.pid, null, "another runtime", renewed);
+    expect(fresh).toBe(false);
+    yield* TestClock.adjust(Duration.seconds(1));
+    const lapsed = yield* isAbandoned(process.pid, null, "another runtime", renewed);
+    expect(lapsed).toBe(true);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
