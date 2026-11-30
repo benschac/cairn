@@ -3,6 +3,7 @@ import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { safeRemote } from "@prddd/contract";
 import {
+  Array,
   ConfigProvider,
   Effect,
   Exit,
@@ -16,7 +17,12 @@ import {
 } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { connect, hostedTransport } from "../src/commands/connect.ts";
-import { credentialsFor, saveCredential, agentCredential } from "../src/credentials.ts";
+import {
+  agentCredential,
+  credentialsFor,
+  saveCredential,
+  syncIdentity,
+} from "../src/credentials.ts";
 import { documentAddress } from "../src/hosted-client.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 
@@ -58,16 +64,20 @@ it.live(
         yield* Effect.all(
           [
             saveCredential(origin, Redacted.make("person")),
-            saveCredential(origin, Redacted.make("agent"), "ci"),
+            saveCredential(origin, Redacted.make("agent"), { name: "ci", document: documentId }),
           ],
           { concurrency: 2 },
         );
         const saved = yield* credentialsFor(origin);
         expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("person");
-        expect(Redacted.value(Option.getOrThrow(Record.get(saved.agents, "ci")))).toBe("agent");
-        const fromEnv = yield* agentCredential(origin, "ci");
+        expect(
+          Redacted.value(Option.getOrThrow(Record.get(saved.agents, documentId + "/ci"))),
+        ).toBe("agent");
+        const fromEnv = yield* agentCredential(origin, documentId, "ci");
         expect(Redacted.value(Option.getOrThrow(fromEnv))).toBe("override");
-        const other = yield* Effect.result(agentCredential("https://untrusted.example", "ci"));
+        const other = yield* Effect.result(
+          agentCredential("https://untrusted.example", documentId, "ci"),
+        );
         expect(Result.isFailure(other)).toBe(true);
         const stat = yield* fs.stat(path.join(home, ".config", "cairn", "credentials.json"));
         expect(stat.mode & 0o777).toBe(0o600);
@@ -213,5 +223,33 @@ it.live("a lock file left by a process that died does not block saving a credent
     expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("person");
     const held = yield* fs.exists(lock);
     expect(held).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("agents of the same name for two PRDs on one origin keep their own tokens", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const tokens = yield* Effect.gen(function* () {
+      yield* saveCredential(origin, Redacted.make("token-a"), {
+        name: "ci",
+        document: "doc_aaaaaaaaaaaa",
+      });
+      yield* saveCredential(origin, Redacted.make("token-b"), {
+        name: "ci",
+        document: "doc_bbbbbbbbbbbb",
+      });
+      return yield* Effect.forEach(["doc_aaaaaaaaaaaa", "doc_bbbbbbbbbbbb"], (document) =>
+        syncIdentity(origin, document),
+      );
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home }))));
+    expect(
+      Array.map(tokens, (identity) =>
+        identity === null ? null : [identity.kind, Redacted.value(identity.token)],
+      ),
+    ).toEqual([
+      ["agent", "token-a"],
+      ["agent", "token-b"],
+    ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

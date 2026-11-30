@@ -144,7 +144,7 @@ export const connectAgent = Effect.fn("connect.agent")(function* (name: string, 
       payload: { name, scope: { actions: requested, documents: [documentId] } },
     }),
   );
-  yield* saveCredential(origin, Redacted.make(result.token), name, documentId);
+  yield* saveCredential(origin, Redacted.make(result.token), { name, document: documentId });
   return yield* Console.log(`Stored agent ${name} for ${documentId}.`);
 });
 export const hostedTransport = <A, E, R>(effect: Effect.Effect<A, E, R>) =>

@@ -60,12 +60,13 @@ export const credentialsFor = Effect.fn("credentials.forOrigin")(function* (orig
   return Option.getOrElse(Record.get(entries, origin), () => empty);
 });
 const staleLockMillis = 2000;
+/** Agent tokens are scoped to one PRD, so two PRDs on one origin may each have an agent of the same name. */
+const agentKey = (document: string, name: string) => document + "/" + name;
 /** Serialize read-modify-replace across CLI processes and publish only a complete 0600 file. */
 export const saveCredential = Effect.fn("credentials.save")(function* (
   origin: string,
   token: Redacted.Redacted,
-  name?: string,
-  document?: string,
+  agent?: { readonly name: string; readonly document: string },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -94,12 +95,12 @@ export const saveCredential = Effect.fn("credentials.save")(function* (
   const entries = yield* read(file);
   const old = Option.getOrElse(Record.get(entries, origin), () => empty);
   const next =
-    name === undefined
+    agent === undefined
       ? { ...old, session: token }
       : {
           ...old,
-          agents: Record.set(old.agents, name, token),
-          active: document === undefined ? old.active : Record.set(old.active, document, name),
+          agents: Record.set(old.agents, agentKey(agent.document, agent.name), token),
+          active: Record.set(old.active, agent.document, agent.name),
         };
   const text = yield* Schema.encodeEffect(Credentials)(Record.set(entries, origin, next));
   const temp = yield* fs.makeTempFileScoped({ directory, prefix: ".credential-" });
@@ -110,18 +111,19 @@ export const saveCredential = Effect.fn("credentials.save")(function* (
 
 export const agentCredential = Effect.fn("credentials.agent")(function* (
   origin: string,
+  document: string,
   name: string,
 ) {
   const override = yield* Config.option(Config.Redacted("CAIRN_AGENT_TOKEN"));
   if (Option.isNone(override)) {
     const credentials = yield* credentialsFor(origin);
-    return Record.get(credentials.agents, name);
+    return Record.get(credentials.agents, agentKey(document, name));
   }
   const explicit = yield* Config.option(Config.String("CAIRN_AGENT_ORIGIN"));
   const file = yield* location;
   const entries = yield* read(file);
   const origins = Array.filter(Record.keys(entries), (key) =>
-    Record.has(entries[key]?.agents ?? {}, name),
+    Record.has(entries[key]?.agents ?? {}, agentKey(document, name)),
   );
   const bound = Option.getOrElse(explicit, () =>
     Array.length(origins) === 1 ? Array.getUnsafe(origins, 0) : "",
@@ -139,7 +141,7 @@ export const syncIdentity = Effect.fn("credentials.syncIdentity")(function* (
 ) {
   const credentials = yield* credentialsFor(origin);
   const agent = Option.getOrElse(Record.get(credentials.active, document), () => "agent");
-  const token = yield* agentCredential(origin, agent);
+  const token = yield* agentCredential(origin, document, agent);
   return Option.isSome(token)
     ? { kind: "agent" as const, name: agent, token: token.value }
     : credentials.session === null
