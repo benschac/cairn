@@ -13,9 +13,12 @@ import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
+  Context,
   DateTime,
+  Deferred,
   Effect,
   FileSystem,
+  Fiber,
   Layer,
   Option,
   Path,
@@ -29,7 +32,10 @@ import { SqlClient } from "effect/sql";
 import { ConfigProvider } from "effect";
 import { TestConsole } from "effect/testing";
 
+import { operations } from "@prddd/contract";
 import { DEFAULT_BASE, planOf } from "../src/commands/link.ts";
+import { noteAddOperation } from "../src/operations/note.ts";
+import { OperationContext, runOperation } from "../src/operations/run.ts";
 import { judgeFor, noteAdd, noteResolve } from "../src/commands/note.ts";
 import { Git, GitHistory } from "../src/git.ts";
 import { Judge, JudgeError } from "../src/judge.ts";
@@ -448,4 +454,74 @@ it.effect("a judge that cannot be built warns and stores the note without a labe
       expect(String(warnings[0])).toContain("CAIRN_UNSET_TOKEN");
     }),
   ),
+);
+
+it.effect("a note_add interrupted after the note is stored names the note in status", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(root, ".cairn"), { recursive: true });
+      yield* Effect.forEach(
+        Record.toEntries({ "manifest.json": encodeJson(MANIFEST), "prd.md": PRD, "spec.md": SPEC }),
+        ([name, content]) => fs.writeFileString(path.join(root, ".cairn", name), content),
+      );
+      const checkout = Layer.mergeAll(MainCheckout.fixed(root), Git.memory());
+      const context = yield* Layer.build(checkout);
+      const report = runOperation(
+        Struct.assign(operations.status, {
+          output: Schema.Array(Schema.String),
+          run: () => Effect.flatMap(OperationContext, (operation) => operation.interruptedWarnings),
+        }),
+        { task: null },
+      ).pipe(Effect.provideContext(context));
+      // The journal opens cairn.db, with its migrations, before the store does.
+      yield* report;
+      const built = yield* Layer.build(TraceStore.layer.pipe(Layer.provide(checkout)));
+      const store = Context.get(built, TraceStore);
+      const inserted = yield* Deferred.make<void>();
+      const proceed = yield* Deferred.make<void>();
+      // The client cancels just as the insert commits, before the store returns.
+      const cancelling = TraceStore.of(
+        Struct.assign(store, {
+          addNote: (note: Parameters<typeof store.addNote>[0]) =>
+            store
+              .addNote(note)
+              .pipe(
+                Effect.tap(() =>
+                  Deferred.succeed(inserted, undefined).pipe(
+                    Effect.andThen(Deferred.await(proceed)),
+                  ),
+                ),
+              ),
+        }),
+      );
+      const adding = yield* runOperation(noteAddOperation, {
+        kind: "note",
+        author: "human:Ada",
+        session: null,
+        body: "kept",
+        anchor: [{ task: "t76" }],
+      }).pipe(
+        Effect.provideService(TraceStore, cancelling),
+        Effect.provideContext(context),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(inserted);
+      const cancel = yield* Effect.forkChild(Fiber.interrupt(adding), { startImmediately: true });
+      yield* Deferred.succeed(proceed, undefined);
+      yield* Fiber.join(cancel);
+      const stored = yield* store.notes;
+      const ids = Array.map(stored, ({ id }) => id);
+      expect(Array.length(ids)).toBe(1);
+      const warnings = yield* report;
+      expect(warnings).toEqual(
+        Array.map(
+          ids,
+          (id) => `note-add was interrupted. Changed files: .cairn/cairn.db#notes/${id}.`,
+        ),
+      );
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
