@@ -522,13 +522,19 @@ it.effect("cron acknowledges durable revocations after a failed room delivery", 
     yield* migrate;
     const owner = yield* signIn(address("owner"));
     const document = yield* addDocument(owner.workspaceId, owner.userId);
+    const guest = yield* signIn(address("outbox-guest"));
+    yield* SqlClient.SqlClient.use(
+      (sql) =>
+        sql`insert into document_grants(document_id,user_id,access,granted_by,at) values(${document},${guest.userId},'read',${owner.userId},${at})`,
+    ).pipe(Effect.provide(bindings));
+    yield* retryRevocations.pipe(Effect.provide(bindings));
     const unavailable = new Proxy(env.ROOMS, {
       get: (target, key) =>
         key === "getByName"
           ? () => ({ fetch: () => Promise.reject(new Error("Room unavailable")) })
           : Reflect.get(target, key),
     });
-    yield* revoke({ kind: "grant", document, user: owner.userId }).pipe(
+    yield* revoke({ kind: "grant", document, user: guest.userId }).pipe(
       Effect.provide(HostedEnv.layer(Struct.assign(env, { ROOMS: unavailable }))),
     );
     const pending = Effect.promise(() =>
@@ -544,7 +550,7 @@ it.effect("cron acknowledges durable revocations after a failed room delivery", 
     const after = yield* pending;
     expect(after).toBeNull();
     const event = yield* eventOf(0);
-    const stale = yield* Effect.flip(append(document, 0, [event]));
+    const stale = yield* Effect.flip(append(document, 1, [event]));
     expect(stale).toBeInstanceOf(StaleAuthorization);
   }),
 );
@@ -565,7 +571,7 @@ it.effect("withdrawing a guest grant narrows a public socket to read", () =>
     const updated = yield* nextOf(reader, "access");
     expect(updated.access).toEqual("read");
     const event = yield* eventOf(0);
-    yield* append(document, 1, [event]);
+    yield* append(document, 2, [event]);
     const visible: RoomMessage = { seq: 2, type: "visibility", visibility: "public" };
     yield* inRoom(
       document,
