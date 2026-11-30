@@ -1,8 +1,13 @@
 import { createHash } from "node:crypto";
-import { DocumentId } from "@prddd/contract/hosted";
-import { Sha256Hex } from "@prddd/contract";
+import { Sha256Hex } from "../judgments.ts";
+import { DocumentId } from "./ids.ts";
 import { DateTime, Effect, Schema, Stream, String } from "effect";
 
+/**
+ * The backup archive: a header, one line per row and a trailer with the counts and the SHA-256 of
+ * every line before it. The Worker writes and restores it; `prd admin backup` checks it before
+ * keeping a download. Its own subpath, because it hashes with `node:crypto`.
+ */
 const Header = Schema.Struct({
   type: Schema.Literal("header"),
   formatVersion: Schema.Literal(1),

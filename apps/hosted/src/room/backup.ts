@@ -9,7 +9,7 @@ import {
   InvalidArchive,
   Row,
   type Entry,
-} from "../backup/archive.ts";
+} from "@prddd/contract/hosted/archive";
 import {
   identifier,
   included,

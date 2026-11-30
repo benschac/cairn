@@ -1,4 +1,5 @@
 import { HostedOrigin } from "@prddd/contract";
+import { readArchive } from "@prddd/contract/hosted/archive";
 import { Config, Console, Effect, FileSystem, Path, Schema, Stream } from "effect";
 import { Command, Flag } from "effect/cli";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
@@ -26,6 +27,8 @@ const send = Effect.fn("admin.send")(function* (
     });
     yield* fs.chmod(temporary, 0o600);
     yield* Stream.run(response.stream, fs.sink(temporary));
+    // A body that ended early still arrives as a 2xx; only its trailer shows it is whole.
+    yield* readArchive(fs.stream(temporary), () => Effect.void);
     yield* fs.rename(temporary, file);
     yield* Console.log(`Saved backup to ${file}`);
     return;
