@@ -1,11 +1,37 @@
 import { operations, type Config } from "@prddd/contract";
-import { Array, Effect, Layer, Option, Struct } from "effect";
+import { Array, Effect, Layer, Option, Ref, Struct } from "effect";
 import { judgePlan } from "../commands/judge.ts";
 import { JUDGING_SKIPPED } from "../commands/plan.ts";
 import { Judge } from "../judge.ts";
+import { RunLog } from "../run-log.ts";
 import { loadConfig } from "../workspace.ts";
 import { OperationContext } from "./run.ts";
 import { ToolFailure, toolFailure } from "./tool-error.ts";
+
+/**
+ * A run log that keeps nothing and reports each model call the judge records as progress, so a
+ * judge that runs for minutes is not silent. The judge records a call for every try it makes.
+ */
+const callProgress = Layer.effect(
+  RunLog,
+  Effect.gen(function* () {
+    const { progress } = yield* OperationContext;
+    const calls = yield* Ref.make(0);
+    return RunLog.of({
+      directory: "",
+      entries: Effect.succeed([]),
+      next: Ref.updateAndGet(calls, (count) => count + 1),
+      record: (entry) =>
+        entry.kind === "call"
+          ? progress(
+              `Asked the judge about ${Option.getOrElse(Option.fromUndefinedOr(entry.target), () => "the plan")}.`,
+            )
+          : Effect.void,
+      run: "",
+      saved: () => Effect.void,
+    });
+  }),
+);
 
 export const judgeOperation = Struct.assign(operations.judge, {
   run: Effect.fn("judge.operation")(
@@ -16,7 +42,10 @@ export const judgeOperation = Struct.assign(operations.judge, {
         yield* progress(JUDGING_SKIPPED);
         return { judgments: [], flags: 0 };
       }
-      const { judgments } = yield* judgePlan(input).pipe(Effect.provideService(Judge, judge.value));
+      const { judgments } = yield* judgePlan(input).pipe(
+        Effect.provideService(Judge, judge.value),
+        Effect.provide(callProgress),
+      );
       return {
         judgments,
         flags: Array.length(Array.filter(judgments, (j) => j.verdict === "flag")),

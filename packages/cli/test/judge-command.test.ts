@@ -31,6 +31,8 @@ import { TestConsole } from "effect/testing";
 import { formatJudgment, JudgeFlagged, judgePlan } from "../src/commands/judge.ts";
 import { Judge } from "../src/judge.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
+import { judgeOperation } from "../src/operations/judge.ts";
+import { runOperation } from "../src/operations/run.ts";
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeJudgments = Schema.decodeUnknownSync(Schema.fromJsonString(Judgments));
@@ -653,5 +655,22 @@ it.effect("refuses a judgments.json that is a symbolic link, with or without --f
     expect(results.result.after).toBe(outsideText);
     const asked = yield* Ref.get(calls);
     expect(asked).toBe(0);
+  }),
+);
+
+it.effect("the judge operation reports progress for each model call it makes", () =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const seen = yield* Ref.make(Array.empty<string>());
+    yield* inCheckout(
+      { "manifest.json": manifestOf(FIRST_MODEL), "prd.md": PRD, "spec.md": SPEC },
+      runOperation(judgeOperation, both, (message) => Ref.update(seen, Array.append(message))).pipe(
+        Effect.provide(judging(calls, 1)),
+      ),
+    );
+    const asked = yield* Ref.get(calls);
+    const messages = yield* Ref.get(seen);
+    expect(asked).toBeGreaterThan(0);
+    expect(Array.length(messages)).toBe(asked);
   }),
 );
