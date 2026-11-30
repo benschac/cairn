@@ -1,3 +1,4 @@
+import { definitionsOf } from "@prddd/core/doc-links";
 import type {
   AlignType,
   Code,
@@ -318,6 +319,7 @@ export interface SectionHooks<Message> {
 
 /** What every renderer below reads: the builder and the caller's section hooks. */
 interface RenderContext<Message> {
+  readonly references: Readonly<Record<string, string>>;
   readonly codeBlock: typeof codeBlockView;
   readonly h: Html.H<Message>;
   readonly attributesOf: (sectionId: SectionId) => HookAttributes;
@@ -665,6 +667,11 @@ const render = <Message>(
             isMarked(at) ? leafView(context, node.value, at) : context.textView(node.value),
           ),
       ],
+      linkReference: (node) =>
+        Option.match(Record.get(context.references, node.identifier), {
+          onNone: () => renderInline(context, node.children, at),
+          onSome: (url) => render(context, { type: "link", url, children: node.children }, at),
+        }),
       link: (node) => {
         const text = renderInline(context, node.children, at);
         return Option.getOrElse(
@@ -774,6 +781,7 @@ export interface MarkdownDocument {
   readonly blocks: Record.ReadonlyRecord<string, ReadonlyArray<ProseBlock>>;
   /** Each section's visible title, by section ID: the heading's text without its `{#id}` or markup. */
   readonly titles: Record.ReadonlyRecord<string, string>;
+  readonly references: Readonly<Record<string, string>>;
   readonly tree: Root;
 }
 
@@ -812,6 +820,7 @@ const documentOfTree = (tree: Root): MarkdownDocument => {
       ),
       (entry) => entry,
     ),
+    references: definitionsOf(tree),
     tree,
   };
 };
@@ -877,7 +886,9 @@ const contextOf = <Message>(
     markView = (text) => h.mark.children(text),
     wrapTitle = (_sectionId, title) => title,
   }: SectionHooks<Message>,
+  references: Readonly<Record<string, string>>,
 ): RenderContext<Message> => ({
+  references,
   attributesOf,
   blockAttributesOf,
   chipMessageOf,
@@ -901,7 +912,12 @@ export const renderMarkdown = <Message>(
   markdown: string,
   h: Html.H<Message>,
   hooks: SectionHooks<Message> = {},
-) => h.div.class("markdown").children(renderBlocks(contextOf(h, hooks), treeOf(markdown).children));
+) => {
+  const document = documentOf(markdown);
+  return h.div
+    .class("markdown")
+    .children(renderBlocks(contextOf(h, hooks, document.references), document.tree.children));
+};
 
 /**
  * The nodes of a section's own body, from its heading to the next heading of any level, with the
@@ -943,7 +959,13 @@ export const renderSection = <Message>(
   h.div
     .class("markdown")
     .children(
-      Array.drop(renderBlocks(contextOf(h, hooks), sectionNodesOf(document.tree.children, id)), 1),
+      Array.drop(
+        renderBlocks(
+          contextOf(h, hooks, document.references),
+          sectionNodesOf(document.tree.children, id),
+        ),
+        1,
+      ),
     );
 
 /**
@@ -964,7 +986,7 @@ export const renderSectionTitle = <Message>(
     {
       onNone: () => [],
       onSome: (heading) => {
-        const context = contextOf(h, hooks);
+        const context = contextOf(h, hooks, document.references);
         return renderInline(context, headingOf(heading).children, {
           from: 0,
           linked: [],

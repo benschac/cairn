@@ -135,11 +135,24 @@ const mirrorLayer = (db: D1Database, storage: DurableObjectStorage, bucket: R2Bu
               const links = yield* linkStatements(db, current.documentId, body.markdown).pipe(
                 Effect.orDie,
               );
+              const discoverable = yield* Effect.promise(() =>
+                db
+                  .prepare("select 1 from documents where id=? and visibility='public'")
+                  .bind(current.documentId)
+                  .first(),
+              );
               yield* Effect.promise(() =>
                 db.batch(
                   Array.prepend(
                     Array.appendAll(
-                      indexBody(db, current.documentId, current.id, publicText(body.markdown).body),
+                      discoverable === null
+                        ? []
+                        : indexBody(
+                            db,
+                            current.documentId,
+                            current.id,
+                            publicText(body.markdown).body,
+                          ),
                       links,
                     ),
                     update,

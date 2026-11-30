@@ -16,3 +16,10 @@ it.effect(
       ]);
     }),
 );
+
+it.effect("uses the first reference definition including nested blockquotes", () =>
+  Effect.sync(() => {
+    const source = "[Roadmap][x]\n\n> [x]: doc:doc_abcdefghijk1\n\n[x]: doc:doc_abcdefghijk2";
+    expect(docLinksOf(source)).toEqual([{ target: "doc_abcdefghijk1", section: null }]);
+  }),
+);
