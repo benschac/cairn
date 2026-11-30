@@ -24,7 +24,7 @@ A PRD section is covered when it, or a section under it, appears in some `Implem
 
 ## Scope {#spec.scope}
 
-- Defers: `prd.v2-diverging-state`, `prd.v2-multiplayer-on-cloudflare`, `prd.later`, `prd.refactors.layer-config`
+- Defers: `prd.v2-diverging-state`, `prd.v2-multiplayer-on-cloudflare`, `prd.known-gaps`, `prd.later`, `prd.refactors.layer-config`
 
 This spec covers v1. Presence is the one v2 piece already built, and it stays: `prd serve` keeps serving `/presence` next to the trace API.
 
@@ -2260,7 +2260,7 @@ Step 1, the spec:
 2. If `spec.md` is missing, or `--respec` is passed, generate it with `Planner.spec`. If it exists, find what planning again adds (see `spec.planning.again`). If there is nothing to write, go to step 2.
 3. If `TYPESAFE_API_KEY` is set or `judge.gatewayTokenEnv` is set, run the sections checkpoint on what was written (see `spec.judging.checkpoints`). Otherwise print `Judging skipped: set TYPESAFE_API_KEY, or judge.gatewayTokenEnv for Cloudflare AI Gateway.` once.
 4. Assign IDs, write `spec.md`, print each section written with its line and the PRD sections it implements, and build `spec.json`.
-5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. A fresh spec's index and its section judgments are saved before the spec decision is returned, so the question appears only once indexing has finished. An interruption while they are saved, with or without `--yes`, waits up to 30 seconds for the index to be saved before the run exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run prd plan again.`
+5. With `--spec`, stop after saving the index. Otherwise ask `Draft tasks from this spec? [y/N]`. A fresh spec's index and its section judgments are saved before the spec decision is returned, so the question appears only once indexing has finished. Running the two together is a known gap (see `prd.known-gaps.index-before-review`). An interruption while they are saved, with or without `--yes`, waits up to 30 seconds for the index to be saved before the run exits. If the index is not saved by then, cancel indexing and print `Interrupted before .cairn/spec.json was saved, so nothing records which sections of .cairn/spec.md prddd generated. Run prd plan --respec to regenerate the spec.` on stderr. A dry run saves nothing, so an interruption cancels its indexing too. No prints `Edit .cairn/spec.md, then run prd plan again.`
 
 Step 2, the tasks:
 
@@ -4243,7 +4243,7 @@ Decisions. A new migration adds the table `plan_decisions(id text primary key, c
   - the run's input;
   - at the tasks checkpoint, the drafted and judged tasks, the split sections and the judgments.
 - The revision is the SHA-256 of the bytes of `prd.md`, `spec.md`, `spec.json`, `manifest.json` and `judgments.json`, plus the payload's hash, as they stood when the decision was returned. A missing file counts as empty.
-- Before it returns a decision, each step compares those files with what it found when it started plus its own writes. A file that changed while the planner worked refuses the decision with `stale-decision`.
+- Before it returns a decision, each step compares those files with what it found when it started plus its own writes. A file that changed while the planner worked refuses the decision with `stale-decision`. An edit saved to a file the step itself replaces is overwritten, a known gap (see `prd.known-gaps.edits-during-a-step`).
 - A successor decision is stored, and its parent marked used, in one transaction.
 - `plan-continue` recomputes the revision from the files on disk. When it differs, the call fails with `stale-decision`, naming the files that changed, and the hint `Call plan again; it continues from the files as they are.`. This covers a person editing the spec between the review and the answer. A JSON or MCP caller, and an explicit `--continue`, approve the files the decision was returned with. The one exception is the interactive terminal: a `spec.md`-only edit made while the loop's own `Draft tasks from this spec?` question waits is indexed again and planned from (step 6 of `spec.planning.cairn-plan`). A decision that was already used fails with `decision-used`, and an unknown one fails with `unknown-decision`.
 - Each step does what `spec.planning.cairn-plan` does at that point:
@@ -4253,7 +4253,7 @@ Decisions. A new migration adds the table `plan_decisions(id text primary key, c
   - Tasks, yes: the manifest, the spec, `spec.json` and `judgments.json` are written in the existing order, and lint errors refuse the write as before.
   - Tasks, no: the result is `stopped`, with `The manifest was not written.`. At the terminal the task question is answered before any decision is stored, so a declined review stores no decision and builds no write set, and the terminal prints nothing more: the question it answered says what was not written.
 - A spec review lists only the sections the run will draft tasks for: the whole of a fresh spec, and otherwise the sections planning again wrote or found without a task.
-- A retry of an approval that stopped after publishing some of its files takes over the stopped claim and finishes it. It first settles the renames the stopped claim made but did not commit to the journal, then records the files that claim published as its own. A changed file is accepted only when a claim of this decision published it; any other change is `stale-decision`.
+- A retry of an approval that stopped after publishing some of its files takes over the stopped claim and finishes it. It first settles the renames the stopped claim made but did not commit to the journal, then records the files that claim published as its own. A changed file is accepted only when a claim of this decision published it; any other change is `stale-decision`. Taking over the claim and copying that record are two steps, a known gap (see `prd.known-gaps.interrupted-approval`).
 - `stopAfter: "spec"` returns `stopped` after the spec is written and makes no spec decision. `dryRun` returns `dry-run` and makes no decision.
 - `plan-accept`, with input `{ section: SpecSectionId }`, is `prd plan --accept` as an operation.
 - Planning's refusals have their own codes and hints: `manifest-refused`, `respec-refused`, `part-refused`, `accept-refused` and `planner-refused`.
@@ -6849,7 +6849,7 @@ A PRD links to another PRD with an ordinary markdown link whose href is `doc:<Do
 
 - `docLinksOf(markdown)` in core is pure. It returns each `doc:` link outside fences, as `{ target, section }`.
 - On each accepted save of a PRD, the Worker replaces that document's rows in a new table `document_links(source_id, target_id, target_section, primary key (source_id, target_id, target_section))`, built from the new current revision.
-- `GET /api/documents/:id/links` (`document.read`) asks `decide` about every target for the caller. For each one it returns either `{ href, state: "readable", title, sectionTitle, excerpt }`, with the excerpt at most 160 characters, or `{ href, state: "unavailable" }`. A readable target is read at its room's head, not from the D1 mirror.
+- `GET /api/documents/:id/links` (`document.read`) asks `decide` about every target for the caller. For each one it returns either `{ href, state: "readable", title, sectionTitle, excerpt }`, with the excerpt at most 160 characters, or `{ href, state: "unavailable" }`. A readable target is read at its room's head, not from the D1 mirror. The route asks about every target with no limit, a known gap (see `prd.known-gaps.link-previews`).
 - `GET /api/documents/:id/backlinks` (`document.read`) returns only the sources the caller can read, with their title and section. Sources the caller cannot read are left out, with no count.
 
 The renderer gets the resolved map through a `docLink` hook. A readable target is a link to the document's route, with its title as a tooltip. An unavailable target keeps the author's link text, followed by a chip reading "No access", with no title, excerpt or status. The public page and `/explore` call the same routes as an anonymous principal. The search table never holds another document's title.
