@@ -6,11 +6,13 @@ import {
   Context,
   Effect,
   FileSystem,
+  HashSet,
   Layer,
   Option,
   Path,
   Record,
   Redacted,
+  Result,
   Schema,
   String,
 } from "effect";
@@ -29,18 +31,27 @@ export class RedactionSourceError extends Schema.TaggedError<RedactionSourceErro
 }
 
 /**
- * A line of a direnv `.envrc` that calls one of direnv's own stdlib directives with plain words:
- * no quoting, expansion, redirection or command list, so it cannot set a value from a literal.
+ * A line of a direnv `.envrc` that calls one of direnv's own stdlib directives that set no variable
+ * from a file, with plain words: no quoting, expansion, redirection or command list, so it cannot set
+ * a value from a literal.
  */
 const directive =
-  /^[ \t]*(?:use|layout|dotenv|dotenv_if_exists|source_env|source_env_if_exists|source_up|PATH_add|path_add|watch_file|watch_dir|strict_env|unstrict_env|direnv_version)(?:[ \t]+[^\s;&|<>()$`'"\\#=]+)*[ \t]*(?:#.*)?$/u;
+  /^[ \t]*(?:use|layout|PATH_add|path_add|watch_file|watch_dir|strict_env|unstrict_env|direnv_version)(?:[ \t]+[^\s;&|<>()$`'"\\#=]+)*[ \t]*(?:#.*)?$/u;
+/**
+ * A direnv directive that loads a file the redactor reads itself: with no argument, `dotenv` loads
+ * the root `.env` and `source_env` loads nothing; with one, it names a root `.env*` file. Any
+ * other loader, such as `source_up` (an ancestor's `.envrc`) or a path with a directory, is refused.
+ */
+const loader =
+  /^[ \t]*(?:dotenv|dotenv_if_exists|source_env|source_env_if_exists)(?:[ \t]+(?<file>\.env[\w.-]*))?[ \t]*(?:#.*)?$/u;
 
 /**
  * Read every assignment, including overwritten values. Reject syntax we cannot safely interpret.
- * A direnv `.envrc` (`shell`) also calls direnv's directives, such as `use flake`: those lines
- * are skipped, and any other line still has to parse as an assignment, a comment or a blank.
+ * A direnv `.envrc` (`shell`, holding the root's `.env*` directories) also calls direnv's
+ * directives, such as `use flake`: those that load nothing the redactor does not read are skipped,
+ * and any other line still has to parse as an assignment, a comment or a blank.
  */
-const assignments = (text: string, shell: boolean) =>
+const assignments = (text: string, shell: Option.Option<HashSet.HashSet<string>>) =>
   Effect.gen(function* () {
     const source = String.replace(/\r\n?/g, "\n")(text);
     const line =
@@ -52,7 +63,21 @@ const assignments = (text: string, shell: boolean) =>
       const matched = line.exec(source);
       if (matched === null || String.isEmpty(matched[0])) {
         const command = Array.headNonEmpty(String.split("\n")(String.slice(position)(source)));
-        if (!shell || !directive.test(command)) return yield* new RedactionSourceError();
+        const loaded = Option.fromNullishOr(loader.exec(command));
+        // A root `.env*` directory is not read, and direnv would load the `.env` or `.envrc` in it.
+        const skipped = Option.exists(
+          shell,
+          (directories) =>
+            directive.test(command) ||
+            Option.exists(
+              loaded,
+              (match) =>
+                !Option.exists(Option.fromNullishOr(match.groups?.file), (name) =>
+                  HashSet.has(directories, name),
+                ),
+            ),
+        );
+        if (!skipped) return yield* new RedactionSourceError();
         line.lastIndex = position + String.length(command) + 1;
         continue;
       }
@@ -90,20 +115,29 @@ export class Redactor extends Context.Service<
         const root = yield* checkout.root;
         const config = yield* loadConfig;
         const names = yield* fs.readDirectory(root);
-        const values = yield* Effect.forEach(
+        const entries = yield* Effect.forEach(
           Array.filter(names, String.startsWith(".env")),
           (name) =>
             Effect.gen(function* () {
-              const file = path.join(root, name);
-              const info = yield* fs.stat(file);
-              if (info.type === "Directory") return [];
-              if (info.type !== "File") return yield* new RedactionSourceError();
-              const bytes = yield* fs.readFile(file);
-              const text = yield* Effect.try(() =>
-                new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-              );
-              return yield* assignments(text, name === ".envrc");
+              const info = yield* fs.stat(path.join(root, name));
+              if (info.type !== "File" && info.type !== "Directory")
+                return yield* new RedactionSourceError();
+              return info.type === "Directory" ? Result.fail(name) : Result.succeed(name);
             }),
+        );
+        const [files, directories] = Array.partition(entries, (entry) => entry);
+        const skippedDirectories = HashSet.fromIterable(directories);
+        const values = yield* Effect.forEach(files, (name) =>
+          Effect.gen(function* () {
+            const bytes = yield* fs.readFile(path.join(root, name));
+            const text = yield* Effect.try(() =>
+              new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+            );
+            return yield* assignments(
+              text,
+              name === ".envrc" ? Option.some(skippedDirectories) : Option.none(),
+            );
+          }),
         );
         const credentials = Array.dedupe(
           Array.appendAll(
