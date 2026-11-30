@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { DocumentId } from "@prddd/contract/hosted";
 import { Array, Effect, Option, Schema, Stream } from "effect";
+import pkg from "../../package.json" with { type: "json" };
 import type { HostedEnv } from "../env.ts";
 import { Entry, InvalidArchive, readArchive } from "@prddd/contract/hosted/archive";
 import {
@@ -201,6 +202,7 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
             }
             return undefined;
           }),
+        pkg.version,
       );
       yield* flushChunk;
       yield* flushRows;

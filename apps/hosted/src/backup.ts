@@ -82,7 +82,9 @@ const answer = <E>(restored: Effect.Effect<{ readonly d1: number; readonly room:
         HttpServerResponse.text(
           Predicate.isTagged(error, "Occupied")
             ? "Restore requires an empty deployment."
-            : "The archive could not be restored.",
+            : Schema.is(InvalidArchive)(error)
+              ? error.message
+              : "The archive could not be restored.",
           { status: Predicate.isTagged(error, "Occupied") ? 409 : 400 },
         ),
       ),
