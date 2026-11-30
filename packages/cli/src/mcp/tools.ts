@@ -4,8 +4,8 @@ import { statsOperation } from "../operations/stats.ts";
 import { liveLinkOperation } from "../operations/link.ts";
 import { liveNoteAddOperation, liveNoteResolveOperation } from "../operations/note.ts";
 import { OperationError } from "@prddd/contract";
-import type { Operation, Operational, OperationEffect } from "@prddd/contract";
-import { Array, Effect, Schema, String } from "effect";
+import type { Operation, Operational, OperationEffect, PlanResult } from "@prddd/contract";
+import { Array, Effect, Match, Schema, String } from "effect";
 import { McpSchema } from "effect/ai";
 import { idsOperation } from "../operations/ids.ts";
 import { initOperation } from "../operations/init.ts";
@@ -18,6 +18,19 @@ import {
 import { serveStartOperation, serveStopOperation } from "../operations/serve.ts";
 import { statusOperation } from "../operations/status.ts";
 import { runOperation } from "../operations/run.ts";
+
+/** What a planning call returns, in a line: the decision to answer and how, or what it wrote. */
+const planSummary = (result: PlanResult): string =>
+  Match.value(result).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      "needs-decision": ({ decision, checkpoint, continueWith }) =>
+        `Decision ${decision} waits at the ${checkpoint} checkpoint. ${continueWith}`,
+      done: ({ wrote, warnings }) =>
+        `Wrote ${Array.join(wrote, ", ")}; warnings: ${Array.length(warnings)}.`,
+      stopped: ({ message }) => message,
+      "dry-run": ({ totals }) => totals,
+    }),
+  );
 
 const sentences = {
   read: "Reads only.",
@@ -103,14 +116,17 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
 
 export const tools = [
   tool(initOperation),
-  tool(idsOperation),
+  tool(
+    idsOperation,
+    ({ added, missing }) => `IDs added: ${Array.length(added)}, missing: ${missing}.`,
+  ),
   tool(
     lintOperation,
     ({ errors, warnings }) => `Lint found ${errors} errors and ${warnings} warnings.`,
   ),
-  tool(livePlanOperation),
-  tool(livePlanContinueOperation),
-  tool(livePlanAcceptOperation),
+  tool(livePlanOperation, planSummary),
+  tool(livePlanContinueOperation, planSummary),
+  tool(livePlanAcceptOperation, ({ wrote }) => `Wrote ${Array.join(wrote, ", ")}.`),
   tool(statusOperation, ({ trace, needsHuman }) =>
     Array.join(
       Array.appendAll(
