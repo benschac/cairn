@@ -14,6 +14,8 @@ const Header = Schema.Struct({
   appVersion: Schema.NonEmptyString,
   createdAt: Schema.DateTimeUtcFromString,
 });
+/** The most numbered parts one restore upload may have: the Worker accepts parts 0 to 999. */
+export const maxArchiveParts = 1000;
 export const Column = Schema.Union([Schema.String, Schema.Finite, Schema.Null]);
 export const Row = Schema.Record(Schema.String, Column);
 export type Row = typeof Row.Type;
