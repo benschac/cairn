@@ -3,6 +3,7 @@ import {
   HostedApi,
   NotFound,
   SharedTrace,
+  StaleAuthorization,
   PublicPlanRecord,
   type DocumentId,
   type PlanUpload,
@@ -55,7 +56,12 @@ export const PlansLive = HttpApiBuilder.group(HostedApi, "plans", (handlers) =>
     const ctx = yield* Effect.context<D1Client.D1Client | HostedEnv | Principals>();
     const run = Effect.provideContext(Context.pick(D1Client.D1Client, HostedEnv, Principals)(ctx));
     return handlers
-      .handle("upload", ({ params, payload }) => upload(params.id, payload).pipe(run))
+      .handle("upload", ({ params, payload }) =>
+        upload(params.id, payload).pipe(
+          Effect.retry({ times: 1, while: Schema.is(StaleAuthorization) }),
+          run,
+        ),
+      )
       .handle("read", ({ params }) => read(params.id).pipe(run));
   }),
 );

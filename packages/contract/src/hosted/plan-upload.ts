@@ -94,8 +94,10 @@ export const SharedTrace = Schema.Struct({
 export const PlanUpload = Schema.Struct({
   snapshot: SharedTrace,
   manifestHash: Sha256Hex,
-  source: Schema.NullOr(Schema.Struct({ prd: Sha256Hex })),
-  clientId: Schema.optionalKey(Schema.NonEmptyString),
+  source: Schema.NullOr(Schema.Struct({ prd: Sha256Hex })).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(null)),
+  ),
+  clientId: Schema.NonEmptyString,
 });
 export type PlanUpload = typeof PlanUpload.Type;
 export const StoredPlan = Schema.Struct({
