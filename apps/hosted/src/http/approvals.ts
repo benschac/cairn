@@ -1,5 +1,5 @@
 import { D1Client } from "@effect/sql-d1";
-import { HostedApi, NotFound, Forbidden } from "@prddd/contract/hosted";
+import { HostedApi, NotFound } from "@prddd/contract/hosted";
 import { Context, Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedEnv } from "../env.ts";
@@ -15,8 +15,6 @@ export const ApprovalsLive = HttpApiBuilder.group(HostedApi, "approvals", (handl
     return handlers.handle("approve", ({ params, payload }) =>
       Effect.gen(function* () {
         const principal = yield* currentPrincipal;
-        if (principal.kind === "agent")
-          return yield* new Forbidden({ message: "Only a person can approve a gate." });
         const { facts, accessEpoch } = yield* loadFacts(principal, {
           document: params.id,
           workspace: null,

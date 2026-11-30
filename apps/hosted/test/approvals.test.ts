@@ -54,9 +54,21 @@ it.effect(
         gate,
         waiting: true,
       };
+      yield* post(
+        base + "/plan",
+        {
+          clientId: "running",
+          manifestHash: String.repeat(64)("a"),
+          source: null,
+          snapshot: { ...snapshot, tasks: [{ ...task, status: "running" }] },
+        },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(PlanRecord)));
+      expect((yield* approve()).status).toBe(409);
       const plan = yield* post(
         base + "/plan",
         {
+          clientId: "waiting",
           manifestHash: String.repeat(64)("a"),
           source: null,
           snapshot: { ...snapshot, tasks: [task] },
@@ -95,9 +107,13 @@ it.effect(
       ).pipe(Effect.flatMap(answerOf(RevisionBody)))).body;
       expect(edit.id).not.toBe(result.inputs.prdRevision);
       expect((yield* approve().pipe(Effect.flatMap(answerOf(GateApproval)))).body).toEqual(result);
+      const latest = (yield* post(endpoint, { clientId: "after-edit" }, owner.cookie).pipe(
+        Effect.flatMap(answerOf(GateApproval)),
+      )).body;
+      expect(latest.inputs.prdRevision).toBe(edit.id);
       const state = yield* send(base + "/state", { cookie: owner.cookie }).pipe(
         Effect.flatMap(answerOf(RoomSnapshot)),
       );
-      expect(state.body.approvals).toEqual([result]);
+      expect(state.body.approvals).toEqual([latest]);
     }),
 );
