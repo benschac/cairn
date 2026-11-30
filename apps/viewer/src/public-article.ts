@@ -5,6 +5,16 @@ import { parseDocHref } from "@prddd/core/doc-links";
 import { slugOfTitle } from "@prddd/core/document-title";
 import { renderMarkdown } from "./markdown-renderer.ts";
 
+/**
+ * The attribute every screen the hosted viewer draws for a reader carries. The public page hides
+ * its server-rendered article only once such a screen is in `#root`, so a signed-out visitor, who
+ * gets the sign-in card there, keeps the article.
+ */
+export const SCREEN_ATTRIBUTE = "data-screen";
+
+/** The public page's style: the article gives way to the viewer's own screen. */
+export const publicArticleStyle = `<style>body:has(#root [${SCREEN_ATTRIBUTE}]) > .public-prd-reader {display:none}</style>`;
+
 export const publicArticle = Effect.fn("publicArticle")(function* (
   markdown: string,
   threads: readonly ThreadView[],
