@@ -179,6 +179,46 @@ it.effect("concurrent self-demotions preserve a workspace owner", () =>
   }),
 );
 
+it.effect("joining the workspace ends the person's pending guest invitations there", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("joining-owner"));
+    const email = address("joining-guest");
+    const person = yield* signIn(email);
+    const team = yield* post("/api/workspaces", { name: "Joining" }, owner.cookie).pipe(
+      Effect.flatMap(answerOf(MyWorkspace)),
+      Effect.map((r) => r.body),
+    );
+    const base = "/api/workspaces/" + team.id;
+    const doc = yield* post(
+      base + "/documents",
+      { title: "Joining", clientId: "joining" },
+      owner.cookie,
+    ).pipe(Effect.flatMap(answerOf(Document)));
+    const asGuest = yield* post(
+      "/api/documents/" + doc.body.id + "/invitations",
+      { email, access: "comment" },
+      owner.cookie,
+    );
+    expect(asGuest.ok).toBe(true);
+    const guestToken = yield* token;
+    const asMember = yield* post(base + "/invitations", { email, role: "member" }, owner.cookie);
+    expect(asMember.ok).toBe(true);
+    const joined = yield* post("/api/invitations/" + (yield* token) + "/accept", {}, person.cookie);
+    expect(joined.ok).toBe(true);
+    const pendingGuests = yield* Effect.promise(() =>
+      env.DB.prepare(
+        "select count(*) as n from document_invitations where document_id=? and status='pending'",
+      )
+        .bind(doc.body.id)
+        .first<number>("n"),
+    );
+    expect(pendingGuests).toBe(0);
+    const stale = yield* post("/api/invitations/" + guestToken + "/accept", {}, person.cookie);
+    expect(stale.status).toBe(404);
+  }),
+);
+
 // A team whose admin invited a second address of their own, to the workspace and to one document.
 const issuedByAdmin = Effect.fn("issuedByAdmin")(function* (name: string) {
   const owner = yield* signIn(address(name + "-owner"));
