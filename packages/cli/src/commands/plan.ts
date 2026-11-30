@@ -1,6 +1,7 @@
 import {
   PlanningCheckpoint,
   TerminalTaskReview,
+  WrittenFiles,
   pending,
   type PendingPlan,
 } from "../operations/plan-state.ts";
@@ -220,6 +221,8 @@ export const RESPEC_TAKES_NO_IDS = "--respec plans the whole spec from nothing a
 export const DRAFT_QUESTION = "Draft tasks from this spec? [y/N]";
 export const WRITE_QUESTION = "Write manifest.json? [y/N, set <task> <model> [reasoning]]";
 export const EDIT_SPEC = "Edit .cairn/spec.md, then run prd plan again.";
+export const SPEC_CHANGED =
+  "The spec changed while tasks were being drafted. Run prd plan again to use the edited spec.";
 /** How long an interrupted run waits for a fresh spec's index before it exits without one. */
 export const INDEX_GRACE = Duration.seconds(30);
 export const INDEX_NOT_SAVED =
@@ -683,6 +686,12 @@ const writeCairn = Effect.fn("plan.write")(function* (name: string, content: str
   if (!simulating && Option.isSome(log))
     yield* writeFileAtomic(target, content).pipe(Effect.provideService(WriteLog, log.value));
   else yield* replaceFile(target, content);
+  const written = yield* Effect.serviceOption(WrittenFiles);
+  if (Option.isSome(written))
+    yield* Ref.update(
+      written.value,
+      Record.set(name, createHash("sha256").update(content).digest("hex")),
+    );
 });
 
 /**
@@ -2339,7 +2348,8 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   if (options.checkpoints === true && options.dryRun !== true) {
     if ("fresh" in step) yield* durable(step.fresh.checkpoint, step.fresh.indexed);
     const ids = options.spec ? Option.none() : yield* draftable(inputs, manifest);
-    if (Option.isSome(ids)) {
+    // A run that wrote no spec drafts its tasks without asking (step 2 of `spec.planning.cairn-plan`).
+    if (Option.isSome(ids) && specWritten) {
       const markdown = yield* loadSpec;
       const reviewedSections = Array.filterMap(sectionsOf(markdown), (section) =>
         Option.match(Schema.decodeUnknownOption(SpecSectionId)(section.id), {
@@ -2356,18 +2366,21 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
         ),
       });
     }
-    if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
-      yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+    if (Option.isSome(ids)) {
+      proposal = yield* proposeTasks(inputs, kept, false, () => ids.value);
+    } else {
+      if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
+        yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+      }
+      const everything = yield* Ref.get(inputs.judged);
+      return {
+        ...nothingPlanned,
+        flags: flagsOf(everything),
+        sections,
+        sectionIds: step.sectionIds,
+      };
     }
-    const everything = yield* Ref.get(inputs.judged);
-    return {
-      ...nothingPlanned,
-      flags: flagsOf(everything),
-      sections,
-      sectionIds: step.sectionIds,
-    };
-  }
-  if ("fresh" in step) {
+  } else if ("fresh" in step) {
     const { checkpoint, indexed, spec } = step.fresh;
     const automatic = options.yes || options.dryRun === true;
     const output = yield* reviewOutput(automatic);
@@ -2495,15 +2508,17 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions, documents
         });
       }),
     ),
+    Effect.catchTag("PlanningCheckpoint", toldIn(told)),
     RunLog.step("statements"),
   );
   const planned = yield* planSteps(
     { config, documents, judged, options, part, prd, told },
     manifest,
     items,
-  );
+  ).pipe(Effect.catchTag("PlanningCheckpoint", toldIn(told)));
   const drafts = draftCountOf(prd, Option.map(part, idsOfPart), documents.prd);
-  if (drafts > 0 && options.checkpoints !== true) {
+  // A run that ends with a decision's result gets its warnings there; a dry run makes no decision.
+  if (drafts > 0 && (options.checkpoints !== true || options.dryRun === true)) {
     yield* Console.log(draftWarning(drafts, Option.isSome(part)));
   }
   return {
@@ -2520,16 +2535,38 @@ export const planDraftWarnings = Effect.fn("plan.draftWarnings")(function* (opti
   return count === 0 ? [] : [draftWarning(count, Option.isSome(part))];
 });
 
-/** Continue from a durable checkpoint using the reviewed files and prior judgments. */
+/** The checkpoint again, recording whether the run said judging was skipped. */
+const toldIn = (told: Ref.Ref<boolean>) => (request: PlanningCheckpoint) =>
+  Effect.flatMap(Ref.get(told), (said) =>
+    Effect.fail(new PlanningCheckpoint({ state: Struct.assign(request.state, { told: said }) })),
+  );
+
+/**
+ * Continue from a durable checkpoint using the reviewed files and prior judgments. `edited` says a
+ * person edited `spec.md` at the spec review, so its index is built again before the tasks are
+ * drafted (step 6 of `spec.planning.cairn-plan`).
+ */
 export const resumeCheckpoint = Effect.fn("plan.resumeCheckpoint")(function* (
   options: PlanOptions,
   state: PendingPlan,
   answer: ContinueInput,
+  edited: boolean = false,
 ) {
   if (state.review.checkpoint === "tasks") {
-    yield* Effect.forEach(state.writes, ({ file, text }) => writeCairn(file, text), {
-      discard: true,
-    });
+    yield* Effect.forEach(
+      state.writes,
+      ({ file, text }) =>
+        writeCairn(file, text).pipe(
+          Effect.andThen(
+            file === "manifest.json"
+              ? Console.log(`Wrote ${CAIRN_DIRECTORY}/manifest.json`)
+              : file === "spec.md"
+                ? Console.log(`Drew the stack diagram in ${CAIRN_DIRECTORY}/spec.md`)
+                : Effect.void,
+          ),
+        ),
+      { discard: true },
+    );
     return;
   }
   const documents = planDocuments();
@@ -2538,7 +2575,7 @@ export const resumeCheckpoint = Effect.fn("plan.resumeCheckpoint")(function* (
   const assigned = yield* identified(options, original, documents);
   const manifest = yield* optionally(loadManifest);
   const judged = yield* Ref.make(state.judgments);
-  const told = yield* Ref.make(false);
+  const told = yield* Ref.make(state.told);
   const prd =
     state.review.checkpoint === "statements"
       ? Array.reduce(state.review.drafts, original, (text, draft) => {
@@ -2556,14 +2593,38 @@ export const resumeCheckpoint = Effect.fn("plan.resumeCheckpoint")(function* (
   if (prd !== original) yield* savePrd(prd);
   const inputs = { options, documents, config, part: assigned.part, prd, judged, told };
   if (state.review.checkpoint === "statements") {
-    yield* planSteps(inputs, manifest, { mapped: state.mapped, planned: state.items });
+    yield* planSteps(inputs, manifest, { mapped: state.mapped, planned: state.items }).pipe(
+      Effect.catchTag("PlanningCheckpoint", toldIn(told)),
+    );
     return;
   }
   const kept = options.respec ? Option.none<Manifest>() : manifest;
-  const proposed = yield* proposeTasks(inputs, kept, false, () => state.sections);
+  if (edited) {
+    // The sections a person edited keep the record of which were generated.
+    const spec = yield* loadSpec;
+    const previous = yield* loadSpecIndex;
+    yield* writeIndex(
+      prd,
+      kept,
+      {
+        previous,
+        written: [],
+        changed: Option.match(previous, {
+          onNone: () => [],
+          onSome: (index) => editedOf(spec, index),
+        }),
+      },
+      Option.some(spec),
+    );
+  }
+  // The tasks are drafted from spec.md as it is now, which a person may have edited at the review.
+  const toDraft = yield* draftable(inputs, manifest);
+  const sections = Option.getOrElse(toDraft, () => state.sections);
+  const proposed = yield* proposeTasks(inputs, kept, false, () => sections);
   if (Option.isSome(proposed))
     yield* tasksStep(inputs, kept, proposed.value).pipe(
       Effect.ensuring(recordTasksStep(proposed.value.startedAt)),
+      Effect.catchTag("PlanningCheckpoint", toldIn(told)),
     );
 });
 

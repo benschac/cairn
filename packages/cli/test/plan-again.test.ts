@@ -36,15 +36,7 @@ import { DecisionModel } from "effect/ai";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestConsole } from "effect/testing";
 
-import {
-  AcceptRefused,
-  DRAFT_QUESTION,
-  ManifestRefused,
-  needsPlanner,
-  plan,
-  UP_TO_DATE,
-  WRITE_QUESTION,
-} from "../src/commands/plan.ts";
+import { DRAFT_QUESTION, needsPlanner, UP_TO_DATE, WRITE_QUESTION } from "../src/commands/plan.ts";
 import type { PlanOptions } from "../src/commands/plan.ts";
 import * as GitLive from "../src/git-live.ts";
 import { Git } from "../src/git.ts";
@@ -57,6 +49,7 @@ import { mergeSections } from "../src/spec-merge.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { defaults, scriptedJudge } from "./scripted-judge.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { reportedError, terminalPlan } from "./fixtures/plan-terminal.ts";
 
 const PRD = `# Notes {#prd.notes}
 
@@ -252,7 +245,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
     }: Run = {}) =>
       Effect.gen(function* () {
         const before = yield* TestConsole.logLines;
-        const result = yield* Effect.result(plan(optionsOf(given)));
+        const result = yield* Effect.result(terminalPlan(optionsOf(given)));
         const seen = yield* Seen;
         const asked = yield* Ref.get(seen.asked);
         const shown = yield* Ref.get(seen.shown);
@@ -467,9 +460,9 @@ it.effect("a lint error refuses the write and leaves the manifest and the spec a
         drafts: [draft("Add sharing", "spec.nowhere", "prd.share", ["t1"])],
         options: { yes: true },
       });
-      expect(Result.isFailure(result) ? Schema.is(ManifestRefused)(result.failure) : false).toBe(
-        true,
-      );
+      expect(
+        Option.exists(reportedError(result), (error) => error.code === "manifest-refused"),
+      ).toBe(true);
       const now2 = yield* snapshot;
       expect(now2).toEqual(before);
     }),
@@ -619,7 +612,7 @@ it.effect("--accept of a section the index lacks is refused and writes nothing",
       const { run, snapshot } = yield* changed;
       const before = yield* snapshot;
       const { result } = yield* run({ options: { accept: "spec.nowhere" } });
-      expect(Result.isFailure(result) ? Schema.is(AcceptRefused)(result.failure) : false).toBe(
+      expect(Option.exists(reportedError(result), (error) => error.code === "accept-refused")).toBe(
         true,
       );
       const now4 = yield* snapshot;

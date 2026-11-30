@@ -19,7 +19,7 @@ import {
 } from "effect";
 import { TestConsole } from "effect/testing";
 
-import { plan, recorded } from "../src/commands/plan.ts";
+import { recorded } from "../src/commands/plan.ts";
 import { Git } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { Planner, PlannerError } from "../src/planner.ts";
@@ -27,6 +27,7 @@ import { RunLog } from "../src/run-log.ts";
 import { totalsLine } from "../src/print-stack.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { reportedError, terminalPlan } from "./fixtures/plan-terminal.ts";
 
 const PRD = "# Notes\n\n## Capture\n\nKeep a note.\n";
 
@@ -75,7 +76,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
       { discard: true },
     );
     // What a dry run must leave alone: every path under the root, a staging directory included, and the
-    // bytes of each file in .cairn/.
+    // bytes of each file in .cairn/. The operation journal, .cairn/cairn.db, records every prd plan.
     const snapshot = Effect.all({
       contents: Effect.forEach(NAMES, (name) =>
         fs.readFileString(path.join(root, ".cairn", name)).pipe(
@@ -84,16 +85,19 @@ const setup = (files: Readonly<Record<string, string>>) =>
         ),
       ),
       listing: Effect.map(fs.readDirectory(root, { recursive: true }), (names) =>
-        Array.sort(names, String.Order),
+        Array.sort(
+          Array.filter(names, (name) => !String.startsWith(".cairn/cairn.db")(name)),
+          String.Order,
+        ),
       ),
     });
-    const run = (options: Partial<Parameters<typeof plan>[0]> = {}) =>
+    const run = (options: Partial<Parameters<typeof terminalPlan>[0]> = {}) =>
       Effect.gen(function* () {
         const calls = yield* Ref.make(0);
         const asked = yield* Ref.make<ReadonlyArray<string>>([]);
         const before = yield* TestConsole.logLines;
         const result = yield* Effect.result(
-          plan({ respec: false, spec: false, yes: false, ...options, dryRun: true }).pipe(
+          terminalPlan({ respec: false, spec: false, yes: false, ...options, dryRun: true }).pipe(
             Effect.provide(
               Layer.mergeAll(
                 scriptedTerminal([], (line) => Ref.update(asked, Array.append(line))),
@@ -177,12 +181,10 @@ it.effect("--source api without a model fails before any call", () =>
       const { calls, result } = yield* run({
         planner: { model: undefined, provider: undefined, source: "api" },
       });
-      expect(Result.isFailure(result) && Predicate.isTagged(result.failure, "PlannerRefused")).toBe(
-        true,
-      );
-      expect(Result.isFailure(result) && result.failure.message).toContain(
-        "planner.model is required when planner.source is api",
-      );
+      expect(Option.getOrUndefined(reportedError(result))).toMatchObject({
+        code: "planner-refused",
+        message: expect.stringContaining("planner.model is required when planner.source is api"),
+      });
       const after = yield* snapshot;
       expect(calls).toBe(0);
       expect(after).toEqual(before);
@@ -247,7 +249,7 @@ it.effect(
         );
         const options = { dryRun: true, respec: false, spec: false, yes: false };
         const result = yield* Effect.result(
-          recorded(options, defaultConfig, plan(options)).pipe(
+          recorded(options, defaultConfig, terminalPlan(options)).pipe(
             Effect.provide(
               Layer.mergeAll(
                 scriptedTerminal([], () => Effect.void),
@@ -305,7 +307,7 @@ it.effect(
           ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
         );
         yield* Effect.result(
-          recorded(options, defaultConfig, plan(options)).pipe(
+          recorded(options, defaultConfig, terminalPlan(options)).pipe(
             Effect.provide(Layer.merge(services, RunLog.folder(root))),
           ),
         );

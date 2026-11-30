@@ -27,7 +27,7 @@ import {
   draftWarning,
   targetsOf,
 } from "../src/ask-statements.ts";
-import { needsPlanner, plan } from "../src/commands/plan.ts";
+import { needsPlanner } from "../src/commands/plan.ts";
 import type { PlanOptions } from "../src/commands/plan.ts";
 import { Judge } from "../src/judge.ts";
 import { Git } from "../src/git.ts";
@@ -37,6 +37,7 @@ import { RunLog } from "../src/run-log.ts";
 import { Recorder } from "./fixtures/recorder.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { terminalPlan } from "./fixtures/plan-terminal.ts";
 import { defaults, scriptedJudge } from "./scripted-judge.ts";
 
 const PRD = "# Notes\n\n## Capture\n\nKeep a note.\n";
@@ -138,7 +139,7 @@ const setup = (prd: string) =>
       );
       return Effect.gen(function* () {
         const before = yield* TestConsole.logLines;
-        yield* plan(options);
+        yield* terminalPlan(options);
         const after = yield* TestConsole.logLines;
         const events = yield* Events.use((log) => log.seen);
         return {
