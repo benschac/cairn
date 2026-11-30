@@ -19,6 +19,7 @@ import { ThreadView } from "../src/hosted/discussion.ts";
 import { PlanRecord } from "../src/hosted/plan.ts";
 import { RevisionBody, SaveInput } from "../src/hosted/revision.ts";
 import { RoomMessage } from "../src/hosted/room.ts";
+import { OperationError, operations } from "../src/operations.ts";
 import { Manifest } from "../src/manifest.ts";
 
 // A schema a validator can load as it is: the root schema with its `$schema` dialect and `$defs`,
@@ -34,6 +35,13 @@ const standalone = (schema: Schema.Constraint): Record<string, unknown> => {
 
 /** The standalone JSON Schema of each shipped schema, keyed by its file name in `schema/`. */
 export const schemaDocuments = {
+  ...Record.fromEntries(
+    Array.flatMap(Record.values(operations), (op) => [
+      [`operation-${op.name}-input.schema.json`, standalone(op.input)] as const,
+      [`operation-${op.name}-output.schema.json`, standalone(op.output)] as const,
+    ]),
+  ),
+  "operation-error.schema.json": standalone(OperationError),
   "manifest.schema.json": standalone(Manifest),
   "event.schema.json": standalone(Event),
   "config.schema.json": standalone(Config),

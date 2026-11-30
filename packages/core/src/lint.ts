@@ -1,3 +1,5 @@
+import type { Finding, LintFile, LintRule, Severity } from "@prddd/contract";
+export { Finding, LintFile, LintRule, Severity } from "@prddd/contract";
 import { DerivedSection, SectionPrefix, SpecSectionId, ownerOf } from "@prddd/contract";
 import type {
   HumanGate,
@@ -40,56 +42,6 @@ import type { RelationIndex } from "./relation-index.ts";
 import { lineOf, placedOn } from "./stack.ts";
 import { derivedOf } from "./spec-index.ts";
 import { withStackDiagram } from "./stack-diagram.ts";
-
-/** The rules `lint` checks (see `spec.lint`). */
-export const LintRule = Schema.Literals([
-  "unknown-section",
-  "unmapped-section",
-  "unmapped-item",
-  "missing-id",
-  "duplicate-id",
-  "wrong-prefix",
-  "bad-parent",
-  "need-cycle",
-  "parent-mismatch",
-  "bad-ordering",
-  "worktree-clash",
-  "gate-mismatch",
-  "index-drift",
-  "statement-owner",
-  "draft-statement",
-  "unproved-statement",
-  "task-without-statement",
-  "no-commits-landed",
-  "bad-diagram",
-  "diagram-drift",
-  "unclosed-fence",
-  "stale-section",
-  "stale-task",
-  "unknown-category",
-  "missing-category",
-]);
-export type LintRule = typeof LintRule.Type;
-
-export const Severity = Schema.Literals(["error", "warning"]);
-export type Severity = typeof Severity.Type;
-
-/** The file a finding is in, relative to `.cairn/`. */
-export const LintFile = Schema.Literals(["prd.md", "spec.md", "manifest.json", "spec.json"]);
-export type LintFile = typeof LintFile.Type;
-
-/**
- * One thing `lint` found. `line` is 1-based; a finding about a task in `manifest.json` has none,
- * since `lint` reads the decoded manifest, and its message names the task.
- */
-export const Finding = Schema.Struct({
-  file: LintFile,
-  line: Schema.Option(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
-  message: Schema.String,
-  rule: LintRule,
-  severity: Severity,
-});
-export type Finding = typeof Finding.Type;
 
 const isSpecSectionId = Schema.is(SpecSectionId);
 
