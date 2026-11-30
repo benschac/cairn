@@ -1651,7 +1651,7 @@
         {
           "id": "spec.contract.javascript-entry#r2",
           "level": "must",
-          "text": "parseManifest, parseEvent and parseConfig return the decoded value or throw a CairnContractError with path and a message."
+          "text": "parseManifest, parseEvent and parseConfig return the decoded value or throw a PrdddContractError with path and a message."
         },
         {
           "id": "spec.contract.javascript-entry#r3",
@@ -1685,7 +1685,7 @@
           "kind": "function",
           "name": "parseManifest",
           "location": "packages/contract/src/js.ts",
-          "description": "Decodes a manifest or throws CairnContractError.",
+          "description": "Decodes a manifest or throws PrdddContractError.",
           "signature": "parseManifest(input)"
         },
         {
@@ -1693,7 +1693,7 @@
           "kind": "function",
           "name": "parseEvent",
           "location": "packages/contract/src/js.ts",
-          "description": "Decodes an event line or throws CairnContractError.",
+          "description": "Decodes an event line or throws PrdddContractError.",
           "signature": "parseEvent(line)"
         },
         {
@@ -1701,7 +1701,7 @@
           "kind": "function",
           "name": "parseConfig",
           "location": "packages/contract/src/js.ts",
-          "description": "Decodes config or throws CairnContractError.",
+          "description": "Decodes config or throws PrdddContractError.",
           "signature": "parseConfig(input)"
         },
         {
@@ -1739,7 +1739,7 @@
         {
           "id": "spec.contract.javascript-entry#type:cairncontracterror",
           "kind": "type",
-          "name": "CairnContractError",
+          "name": "PrdddContractError",
           "location": "packages/contract/src/js.ts",
           "description": "Error thrown on decode failure, with path (the field path) and a message.",
           "fields": [
@@ -8689,7 +8689,7 @@
       "defers": [],
       "context": [],
       "tasks": ["t263"],
-      "summary": "The claude CLI model reads usage, timings, cost and model from claude's JSON reply and returns them as a finish part with Response.Usage and cairn metadata; codex calls have empty usage.",
+      "summary": "The claude CLI model reads usage, timings, cost and model from claude's JSON reply and returns them as a finish part with Response.Usage and prddd metadata; codex calls have empty usage.",
       "requirements": [
         {
           "id": "spec.planning.telemetry.cli-usage#r1",
@@ -8704,12 +8704,12 @@
         {
           "id": "spec.planning.telemetry.cli-usage#r3",
           "level": "must",
-          "text": "The finish part's cairn metadata holds costUsd, durationMs, apiMs, firstTokenMs, requestMs, speed and the model when modelUsage has exactly one key."
+          "text": "The finish part's prddd metadata holds costUsd, durationMs, apiMs, firstTokenMs, requestMs, speed and the model when modelUsage has exactly one key."
         },
         {
           "id": "spec.planning.telemetry.cli-usage#r4",
           "level": "must",
-          "text": "A codex call's finish part has empty usage and no cairn metadata."
+          "text": "A codex call's finish part has empty usage and no prddd metadata."
         }
       ],
       "artifacts": [
@@ -9004,12 +9004,12 @@
       "defers": [],
       "context": [],
       "tasks": ["t266"],
-      "summary": "When OTEL_EXPORTER_OTLP_ENDPOINT is set, prd exports its Effect spans over OTLP/HTTP, with each model call's numbers as cairn.* attributes and no prompt or reply text.",
+      "summary": "When OTEL_EXPORTER_OTLP_ENDPOINT is set, prd exports its Effect spans over OTLP/HTTP, with each model call's numbers as prddd.* attributes and no prompt or reply text.",
       "requirements": [
         {
           "id": "spec.planning.telemetry.otlp#r1",
           "level": "must",
-          "text": "otlpLayer is OtlpTracer.layer at <endpoint>/v1/traces with serviceName cairn and the headers of OTEL_EXPORTER_OTLP_HEADERS when the endpoint is set, and Layer.empty otherwise."
+          "text": "otlpLayer is OtlpTracer.layer at <endpoint>/v1/traces with serviceName prddd and the headers of OTEL_EXPORTER_OTLP_HEADERS when the endpoint is set, and Layer.empty otherwise."
         },
         {
           "id": "spec.planning.telemetry.otlp#r2",
@@ -9019,7 +9019,7 @@
         {
           "id": "spec.planning.telemetry.otlp#r3",
           "level": "must",
-          "text": "timed annotates its span with the call entry's numbers as cairn.* attributes."
+          "text": "timed annotates its span with the call entry's numbers as prddd.* attributes."
         },
         {
           "id": "spec.planning.telemetry.otlp#r4",
@@ -9052,7 +9052,7 @@
         {
           "id": "spec.planning.telemetry.otlp#t1",
           "kind": "integration",
-          "text": "Each model call's span is a descendant of its step's span and carries its cairn.* attributes.",
+          "text": "Each model call's span is a descendant of its step's span and carries its prddd.* attributes.",
           "proves": ["prd.planning.telemetry#v4"]
         },
         {
@@ -18141,27 +18141,27 @@
       "defers": [],
       "context": [],
       "tasks": ["t164"],
-      "summary": "Lets a docs page embed the live demo viewer: a fenced `cairn-viewer` block holding a link path is rendered as a 640px-high iframe of the demo viewer at that path, showing this repo's own plan.",
+      "summary": "Lets a docs page embed the live demo viewer: a fenced `prddd-viewer` block holding a link path is rendered as a 640px-high iframe of the demo viewer at that path, showing this repo's own plan.",
       "requirements": [
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r1",
           "level": "must",
-          "text": "A fenced code block tagged `cairn-viewer` holds a viewer link path, such as `/section/prd.viewer`."
+          "text": "A fenced code block tagged `prddd-viewer` holds a viewer link path, such as `/section/prd.viewer`."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r2",
           "level": "must",
-          "text": "The docs render a `cairn-viewer` block as an iframe of the demo viewer at the block's link path."
+          "text": "The docs render a `prddd-viewer` block as an iframe of the demo viewer at the block's link path."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r3",
           "level": "must",
-          "text": "The iframe rendered for a `cairn-viewer` block has a title."
+          "text": "The iframe rendered for a `prddd-viewer` block has a title."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r4",
           "level": "must",
-          "text": "The iframe rendered for a `cairn-viewer` block has a fixed height of 640px."
+          "text": "The iframe rendered for a `prddd-viewer` block has a fixed height of 640px."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r5",
@@ -18176,7 +18176,7 @@
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#r7",
           "level": "must",
-          "text": "A `cairn-viewer` block whose path does not decode through `LinkFromPath` fails the docs build, with an error naming the page and the step."
+          "text": "A `prddd-viewer` block whose path does not decode through `LinkFromPath` fails the docs build, with an error naming the page and the step."
         }
       ],
       "artifacts": [
@@ -18185,14 +18185,14 @@
           "kind": "file",
           "name": "apps/docs/src/viewerEmbed.ts",
           "location": "apps/docs/src/viewerEmbed.ts",
-          "description": "Renders `cairn-viewer` fenced blocks in the docs as iframes of the demo viewer."
+          "description": "Renders `prddd-viewer` fenced blocks in the docs as iframes of the demo viewer."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#file:apps-docs-test-viewer-embed-test-ts",
           "kind": "file",
           "name": "apps/docs/test/viewer-embed.test.ts",
           "location": "apps/docs/test/viewer-embed.test.ts",
-          "description": "Tests for rendering `cairn-viewer` blocks as viewer iframes."
+          "description": "Tests for rendering `prddd-viewer` blocks as viewer iframes."
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#config-key:vite-demo-origin",
@@ -18206,20 +18206,20 @@
           "kind": "function",
           "name": "LinkFromPath",
           "location": null,
-          "description": "Decodes a viewer link path; a `cairn-viewer` block's path must decode through it or the build fails."
+          "description": "Decodes a viewer link path; a `prddd-viewer` block's path must decode through it or the build fails."
         }
       ],
       "tests": [
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#t1",
           "kind": "example",
-          "text": "A `cairn-viewer` block renders an iframe whose `src` is the decoded link on the demo origin.",
+          "text": "A `prddd-viewer` block renders an iframe whose `src` is the decoded link on the demo origin.",
           "proves": []
         },
         {
           "id": "spec.cli.documentation.the-viewer-on-a-page#t2",
           "kind": "example",
-          "text": "A `cairn-viewer` block whose path does not decode through `LinkFromPath` fails the build, naming the page and the step.",
+          "text": "A `prddd-viewer` block whose path does not decode through `LinkFromPath` fails the build, naming the page and the step.",
           "proves": []
         }
       ],
@@ -19705,7 +19705,7 @@
         {
           "id": "spec.cli.agent-access.mcp-server#r23",
           "level": "must",
-          "text": "Each tool has `_meta` holding `cairn/effects` and `cairn/command`."
+          "text": "Each tool has `_meta` holding `prddd/effects` and `prddd/command`."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#r24",
@@ -19851,7 +19851,7 @@
         {
           "id": "spec.cli.agent-access.mcp-server#config-key:cairn-effects",
           "kind": "config-key",
-          "name": "cairn/effects",
+          "name": "prddd/effects",
           "location": "packages/cli/src/mcp/tools.ts",
           "description": "Tool _meta key listing the operation's effects.",
           "values": ["read", "local-write", "model-cost", "external-write"]
@@ -19859,7 +19859,7 @@
         {
           "id": "spec.cli.agent-access.mcp-server#config-key:cairn-command",
           "kind": "config-key",
-          "name": "cairn/command",
+          "name": "prddd/command",
           "location": "packages/cli/src/mcp/tools.ts",
           "description": "Tool _meta key naming the CLI command the tool corresponds to."
         },
@@ -37977,7 +37977,7 @@
       "defers": [],
       "context": [],
       "tasks": ["t216"],
-      "summary": "Builds the viewer's build-time data source selection: a `__CAIRN_SOURCE__` set from the Vite mode (demo, local or hosted), one loader per source in `load.ts` with no fallback between them, and bundles in which the demo trace appears only in the demo build.",
+      "summary": "Builds the viewer's build-time data source selection: a `__PRDDD_SOURCE__` set from the Vite mode (demo, local or hosted), one loader per source in `load.ts` with no fallback between them, and bundles in which the demo trace appears only in the demo build.",
       "requirements": [
         {
           "id": "spec.hosted-launch.data-sources#r1",
@@ -37987,7 +37987,7 @@
         {
           "id": "spec.hosted-launch.data-sources#r2",
           "level": "must",
-          "text": "vite.config.ts sets __CAIRN_SOURCE__ from the build mode: --mode demo, local or hosted."
+          "text": "vite.config.ts sets __PRDDD_SOURCE__ from the build mode: --mode demo, local or hosted."
         },
         {
           "id": "spec.hosted-launch.data-sources#r3",
@@ -38032,7 +38032,7 @@
         {
           "id": "spec.hosted-launch.data-sources#r11",
           "level": "must",
-          "text": "demo-trace.json is imported only behind the condition __CAIRN_SOURCE__ === \"demo\", so that the local and hosted bundles do not contain it."
+          "text": "demo-trace.json is imported only behind the condition __PRDDD_SOURCE__ === \"demo\", so that the local and hosted bundles do not contain it."
         },
         {
           "id": "spec.hosted-launch.data-sources#r12",
@@ -38070,7 +38070,7 @@
         {
           "id": "spec.hosted-launch.data-sources#config-key:cairn-source",
           "kind": "config-key",
-          "name": "__CAIRN_SOURCE__",
+          "name": "__PRDDD_SOURCE__",
           "location": "apps/viewer/vite.config.ts",
           "description": "Build-time constant naming the viewer's data source, set from the Vite build mode.",
           "values": ["demo", "local", "hosted"]
@@ -38088,7 +38088,7 @@
           "kind": "file",
           "name": "vite.config.ts",
           "location": "apps/viewer/vite.config.ts",
-          "description": "Viewer build config that sets __CAIRN_SOURCE__ from the build mode and fails without a valid mode."
+          "description": "Viewer build config that sets __PRDDD_SOURCE__ from the build mode and fails without a valid mode."
         },
         {
           "id": "spec.hosted-launch.data-sources#file:load-ts",
@@ -38166,7 +38166,7 @@
         },
         {
           "id": "spec.hosted-launch.data-sources#d3",
-          "text": "demo-trace.json is imported only behind __CAIRN_SOURCE__ === \"demo\".",
+          "text": "demo-trace.json is imported only behind __PRDDD_SOURCE__ === \"demo\".",
           "why": "So that the local and hosted bundles do not contain the demo trace."
         }
       ],
@@ -39319,7 +39319,7 @@
         {
           "id": "spec.hosted-launch.cairn-connect#r10",
           "level": "must",
-          "text": "When `CAIRN_AGENT_TOKEN` is set in the environment, it is used in place of the stored agent token."
+          "text": "When `PRDDD_AGENT_TOKEN` is set in the environment, it is used in place of the stored agent token."
         },
         {
           "id": "spec.hosted-launch.cairn-connect#r11",
@@ -39525,7 +39525,7 @@
         {
           "id": "spec.hosted-launch.cairn-connect#config-key:cairn-agent-token",
           "kind": "config-key",
-          "name": "CAIRN_AGENT_TOKEN",
+          "name": "PRDDD_AGENT_TOKEN",
           "location": null,
           "description": "Environment variable whose value is used in place of the stored agent token."
         },
@@ -40337,27 +40337,27 @@
         {
           "id": "spec.hosted-launch.self-hosting#r3",
           "level": "must",
-          "text": "`CAIRN_DOMAIN` is the site's domain, and the email sender is a subdomain of it."
+          "text": "`PRDDD_DOMAIN` is the site's domain, and the email sender is a subdomain of it."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r4",
           "level": "must",
-          "text": "`CAIRN_STAGE` is a prefix for every Cloudflare resource name."
+          "text": "`PRDDD_STAGE` is a prefix for every Cloudflare resource name."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r5",
           "level": "must",
-          "text": "`CAIRN_AUTH` is a subset of `github`, `google` and `email`, and each enabled method needs its own secrets."
+          "text": "`PRDDD_AUTH` is a subset of `github`, `google` and `email`, and each enabled method needs its own secrets."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r6",
           "level": "must",
-          "text": "`CAIRN_BILLING` is `managed` or `off`; with `off` no Stripe secrets are needed and every workspace is put on the `self-hosted` entitlement."
+          "text": "`PRDDD_BILLING` is `managed` or `off`; with `off` no Stripe secrets are needed and every workspace is put on the `self-hosted` entitlement."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r7",
           "level": "must",
-          "text": "`CAIRN_SOCIAL_IMAGE` sets the `og:image` URL, and `CAIRN_SUPPORT` sets the support address or URL that the site and the docs show."
+          "text": "`PRDDD_SOCIAL_IMAGE` sets the `og:image` URL, and `PRDDD_SUPPORT` sets the support address or URL that the site and the docs show."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r8",
@@ -40417,7 +40417,7 @@
         {
           "id": "spec.hosted-launch.self-hosting#r19",
           "level": "must",
-          "text": "`prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call the backup and restore routes with `CAIRN_OPERATOR_TOKEN` from the environment."
+          "text": "`prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call the backup and restore routes with `PRDDD_OPERATOR_TOKEN` from the environment."
         },
         {
           "id": "spec.hosted-launch.self-hosting#r20",
@@ -40484,37 +40484,37 @@
           "fields": [
             {
               "description": "The site's domain; the email sender is a subdomain of it.",
-              "name": "CAIRN_DOMAIN",
+              "name": "PRDDD_DOMAIN",
               "optional": false,
               "type": "string"
             },
             {
               "description": "A prefix for every Cloudflare resource name.",
-              "name": "CAIRN_STAGE",
+              "name": "PRDDD_STAGE",
               "optional": false,
               "type": "string"
             },
             {
               "description": "The enabled sign-in methods; each needs its own secrets.",
-              "name": "CAIRN_AUTH",
+              "name": "PRDDD_AUTH",
               "optional": false,
               "type": "subset of github | google | email"
             },
             {
               "description": "Billing mode; `off` needs no Stripe secrets and puts every workspace on `self-hosted`.",
-              "name": "CAIRN_BILLING",
+              "name": "PRDDD_BILLING",
               "optional": false,
               "type": "managed | off"
             },
             {
               "description": "The `og:image` URL.",
-              "name": "CAIRN_SOCIAL_IMAGE",
+              "name": "PRDDD_SOCIAL_IMAGE",
               "optional": false,
               "type": "string"
             },
             {
               "description": "The support address or URL shown by the site and the docs.",
-              "name": "CAIRN_SUPPORT",
+              "name": "PRDDD_SUPPORT",
               "optional": false,
               "type": "string"
             },
@@ -40529,21 +40529,21 @@
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-domain",
           "kind": "config-key",
-          "name": "CAIRN_DOMAIN",
+          "name": "PRDDD_DOMAIN",
           "location": "apps/hosted/src/config.ts",
           "description": "The site's domain; the email sender is a subdomain of it."
         },
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-stage",
           "kind": "config-key",
-          "name": "CAIRN_STAGE",
+          "name": "PRDDD_STAGE",
           "location": "apps/hosted/src/config.ts",
           "description": "A prefix for every Cloudflare resource name."
         },
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-auth",
           "kind": "config-key",
-          "name": "CAIRN_AUTH",
+          "name": "PRDDD_AUTH",
           "location": "apps/hosted/src/config.ts",
           "description": "The enabled sign-in methods, a subset of the allowed values, each needing its own secrets.",
           "values": ["github", "google", "email"]
@@ -40551,7 +40551,7 @@
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-billing",
           "kind": "config-key",
-          "name": "CAIRN_BILLING",
+          "name": "PRDDD_BILLING",
           "location": "apps/hosted/src/config.ts",
           "description": "Billing mode; `off` needs no Stripe secrets and puts every workspace on `self-hosted`.",
           "values": ["managed", "off"]
@@ -40559,14 +40559,14 @@
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-social-image",
           "kind": "config-key",
-          "name": "CAIRN_SOCIAL_IMAGE",
+          "name": "PRDDD_SOCIAL_IMAGE",
           "location": "apps/hosted/src/config.ts",
           "description": "The `og:image` URL."
         },
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-support",
           "kind": "config-key",
-          "name": "CAIRN_SUPPORT",
+          "name": "PRDDD_SUPPORT",
           "location": "apps/hosted/src/config.ts",
           "description": "The support address or URL that the site and the docs show."
         },
@@ -40580,7 +40580,7 @@
         {
           "id": "spec.hosted-launch.self-hosting#config-key:cairn-operator-token",
           "kind": "config-key",
-          "name": "CAIRN_OPERATOR_TOKEN",
+          "name": "PRDDD_OPERATOR_TOKEN",
           "location": null,
           "description": "Environment variable from which the `prd admin` commands read the operator token."
         },
@@ -40678,14 +40678,14 @@
           "kind": "command",
           "name": "prd admin backup --origin <url> --out <file>",
           "location": "packages/cli/src/commands/admin.ts",
-          "description": "Calls the backup route at the origin with `CAIRN_OPERATOR_TOKEN` and writes the stream to a file."
+          "description": "Calls the backup route at the origin with `PRDDD_OPERATOR_TOKEN` and writes the stream to a file."
         },
         {
           "id": "spec.hosted-launch.self-hosting#command:cairn-admin-restore",
           "kind": "command",
           "name": "prd admin restore --origin <url> --in <file>",
           "location": "packages/cli/src/commands/admin.ts",
-          "description": "Sends a backup file to the restore route at the origin with `CAIRN_OPERATOR_TOKEN`."
+          "description": "Sends a backup file to the restore route at the origin with `PRDDD_OPERATOR_TOKEN`."
         },
         {
           "id": "spec.hosted-launch.self-hosting#command:alchemy-deploy",
@@ -41219,7 +41219,7 @@
         {
           "id": "spec.hosted-launch.local-development.one-declaration#r10",
           "level": "must",
-          "text": "config.ts must gain CAIRN_ORIGIN, CAIRN_MAIL (send or print) and CAIRN_PAYMENTS (stripe or fixture), each with a default that leaves a deployment as it is: https://<CAIRN_DOMAIN>, send and stripe."
+          "text": "config.ts must gain PRDDD_ORIGIN, PRDDD_MAIL (send or print) and PRDDD_PAYMENTS (stripe or fixture), each with a default that leaves a deployment as it is: https://<PRDDD_DOMAIN>, send and stripe."
         },
         {
           "id": "spec.hosted-launch.local-development.one-declaration#r11",
@@ -41239,12 +41239,12 @@
         {
           "id": "spec.hosted-launch.local-development.one-declaration#r14",
           "level": "must",
-          "text": "config.ts must fail to decode, naming the setting, when CAIRN_MAIL is print, CAIRN_PAYMENTS is fixture, or a secret begins `local-only-`, unless the host of CAIRN_ORIGIN is localhost or 127.0.0.1."
+          "text": "config.ts must fail to decode, naming the setting, when PRDDD_MAIL is print, PRDDD_PAYMENTS is fixture, or a secret begins `local-only-`, unless the host of PRDDD_ORIGIN is localhost or 127.0.0.1."
         },
         {
           "id": "spec.hosted-launch.local-development.one-declaration#r15",
           "level": "must",
-          "text": "With CAIRN_PAYMENTS fixture, billing/fixture.ts must provide the service billing/stripe.ts provides and call nothing outside the machine."
+          "text": "With PRDDD_PAYMENTS fixture, billing/fixture.ts must provide the service billing/stripe.ts provides and call nothing outside the machine."
         },
         {
           "id": "spec.hosted-launch.local-development.one-declaration#r16",
@@ -41294,14 +41294,14 @@
         {
           "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-origin",
           "kind": "config-key",
-          "name": "CAIRN_ORIGIN",
+          "name": "PRDDD_ORIGIN",
           "location": "apps/hosted/src/config.ts",
-          "description": "The origin that links, cookies and redirects use; defaults to https://<CAIRN_DOMAIN>."
+          "description": "The origin that links, cookies and redirects use; defaults to https://<PRDDD_DOMAIN>."
         },
         {
           "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-mail",
           "kind": "config-key",
-          "name": "CAIRN_MAIL",
+          "name": "PRDDD_MAIL",
           "location": "apps/hosted/src/config.ts",
           "description": "Whether mail is sent or printed; defaults to send.",
           "values": ["send", "print"]
@@ -41309,7 +41309,7 @@
         {
           "id": "spec.hosted-launch.local-development.one-declaration#config-key:cairn-payments",
           "kind": "config-key",
-          "name": "CAIRN_PAYMENTS",
+          "name": "PRDDD_PAYMENTS",
           "location": "apps/hosted/src/config.ts",
           "description": "Which payment provider is used; defaults to stripe.",
           "values": ["stripe", "fixture"]
@@ -41358,7 +41358,7 @@
         {
           "id": "spec.hosted-launch.local-development.one-declaration#t4",
           "kind": "example",
-          "text": "Each of CAIRN_MAIL print, CAIRN_PAYMENTS fixture and a local-only- secret fails to decode with CAIRN_ORIGIN https://example.com, naming the setting.",
+          "text": "Each of PRDDD_MAIL print, PRDDD_PAYMENTS fixture and a local-only- secret fails to decode with PRDDD_ORIGIN https://example.com, naming the setting.",
           "proves": []
         },
         {
@@ -41377,7 +41377,7 @@
       "decisions": [
         {
           "id": "spec.hosted-launch.local-development.one-declaration#d1",
-          "text": "The guard that rejects local values (print mail, fixture payments, local-only- secrets) unless CAIRN_ORIGIN's host is localhost or 127.0.0.1 is the author's choice.",
+          "text": "The guard that rejects local values (print mail, fixture payments, local-only- secrets) unless PRDDD_ORIGIN's host is localhost or 127.0.0.1 is the author's choice.",
           "why": null
         },
         {
@@ -41477,7 +41477,7 @@
         {
           "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r7",
           "level": "must",
-          "text": "The command must start Vite's dev server on `apps/viewer` in `hosted` mode on `ports.web`, with `CAIRN_DEV_WORKER` set to the Worker's address."
+          "text": "The command must start Vite's dev server on `apps/viewer` in `hosted` mode on `ports.web`, with `PRDDD_DEV_WORKER` set to the Worker's address."
         },
         {
           "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r8",
@@ -41502,7 +41502,7 @@
         {
           "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r12",
           "level": "must",
-          "text": "In `hosted` mode with `CAIRN_DEV_WORKER` set, `apps/viewer/vite.config.ts` must proxy `/api`, `/sitemap.xml` and `/robots.txt` to the Worker, including WebSocket upgrades; without the variable it must add no proxy."
+          "text": "In `hosted` mode with `PRDDD_DEV_WORKER` set, `apps/viewer/vite.config.ts` must proxy `/api`, `/sitemap.xml` and `/robots.txt` to the Worker, including WebSocket upgrades; without the variable it must add no proxy."
         },
         {
           "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#r13",
@@ -41596,12 +41596,12 @@
           "kind": "file",
           "name": "apps/viewer/vite.config.ts",
           "location": "apps/viewer/vite.config.ts",
-          "description": "Viewer Vite config that proxies to the Worker in hosted mode when CAIRN_DEV_WORKER is set."
+          "description": "Viewer Vite config that proxies to the Worker in hosted mode when PRDDD_DEV_WORKER is set."
         },
         {
           "id": "spec.hosted-launch.local-development.pnpm-dev-hosted#config-key:cairn-dev-worker",
           "kind": "config-key",
-          "name": "CAIRN_DEV_WORKER",
+          "name": "PRDDD_DEV_WORKER",
           "location": "apps/viewer/vite.config.ts",
           "description": "Environment variable holding the Worker's address; enables the viewer proxy."
         },
@@ -41784,7 +41784,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r1",
           "level": "must",
-          "text": "With CAIRN_MAIL set to \"print\", the Mailer must send nothing and never call the mail binding."
+          "text": "With PRDDD_MAIL set to \"print\", the Mailer must send nothing and never call the mail binding."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r2",
@@ -41799,7 +41799,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r4",
           "level": "must",
-          "text": "On an http://localhost origin the session cookie must not be Secure; auth.ts must set the cookie options from the scheme of CAIRN_ORIGIN."
+          "text": "On an http://localhost origin the session cookie must not be Secure; auth.ts must set the cookie options from the scheme of PRDDD_ORIGIN."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r5",
@@ -41814,7 +41814,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r7",
           "level": "must",
-          "text": "A provider must be added to CAIRN_AUTH only when both of its values are set."
+          "text": "A provider must be added to PRDDD_AUTH only when both of its values are set."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r8",
@@ -41824,7 +41824,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r9",
           "level": "must",
-          "text": "With no env file, CAIRN_AUTH must be \"email\" and the sign-in screen must draw email alone."
+          "text": "With no env file, PRDDD_AUTH must be \"email\" and the sign-in screen must draw email alone."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r10",
@@ -41854,7 +41854,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r15",
           "level": "must",
-          "text": "The seed must create owner@cairn.test, who signs up and creates the team workspace \"Acme\", and member@cairn.test, invited by email as a member, who accepts through the printed invitation."
+          "text": "The seed must create owner@prddd.test, who signs up and creates the team workspace \"Acme\", and member@prddd.test, invited by email as a member, who accepts through the printed invitation."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r16",
@@ -41869,7 +41869,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r18",
           "level": "must",
-          "text": "The seed must invite guest@cairn.test as a commenter on \"Roadmap\", who accepts through the printed invitation."
+          "text": "The seed must invite guest@prddd.test as a commenter on \"Roadmap\", who accepts through the printed invitation."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#r19",
@@ -41921,7 +41921,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-mail",
           "kind": "config-key",
-          "name": "CAIRN_MAIL",
+          "name": "PRDDD_MAIL",
           "location": "apps/hosted/src/mailer.ts",
           "description": "Selects the mailer; \"print\" logs mail lines instead of sending.",
           "values": ["print"]
@@ -41936,14 +41936,14 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-origin",
           "kind": "config-key",
-          "name": "CAIRN_ORIGIN",
+          "name": "PRDDD_ORIGIN",
           "location": "apps/hosted/src/auth.ts",
           "description": "Site origin whose scheme decides the session cookie's Secure option."
         },
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#config-key:cairn-auth",
           "kind": "config-key",
-          "name": "CAIRN_AUTH",
+          "name": "PRDDD_AUTH",
           "location": null,
           "description": "Lists the sign-in ways turned on; email by default, with GitHub and Google added when both values are set.",
           "values": ["email"]
@@ -42029,7 +42029,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t1",
           "kind": "integration",
-          "text": "Request a magic link for member@cairn.test as the sign-in screen does; a mail line with a link appears in the command output; following it gives a session whose /api/me holds \"Acme\" and whose document list holds \"Roadmap\" and \"Launch plan\".",
+          "text": "Request a magic link for member@prddd.test as the sign-in screen does; a mail line with a link appears in the command output; following it gives a session whose /api/me holds \"Acme\" and whose document list holds \"Roadmap\" and \"Launch plan\".",
           "proves": ["prd.local-dev.accounts#v1"]
         },
         {
@@ -42053,7 +42053,7 @@
         {
           "id": "spec.hosted-launch.local-development.sign-in-and-seed-data#t5",
           "kind": "integration",
-          "text": "Signed in as guest@cairn.test, \"Roadmap\" is under sharedWithMe and opens, its threads hold the seeded thread with the guest's reply; \"Launch plan\" is not in sharedWithMe and its GET, state and live upgrade each give the 404 an unknown ID gives.",
+          "text": "Signed in as guest@prddd.test, \"Roadmap\" is under sharedWithMe and opens, its threads hold the seeded thread with the guest's reply; \"Launch plan\" is not in sharedWithMe and its GET, state and live upgrade each give the 404 an unknown ID gives.",
           "proves": ["prd.local-dev.accounts#v3"]
         },
         {

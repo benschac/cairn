@@ -55,8 +55,8 @@ export const traceStream = (root: string) =>
           Stream.map(() => undefined),
         );
       // Refs live in git's common directory, which `.git` need not be. Without one, or when git
-      // does not answer in time, the poll still sees what git changes. The lookup runs beside the
-      // first build and the `.cairn` watcher, so a stalled git delays neither.
+      // does not answer in time, the poll still sees what git changes. The lookup starts with the
+      // `.cairn` watcher, once the first trace has been emitted, so a stalled lookup delays neither.
       const refs = Stream.unwrap(
         gitCommonDir(root).pipe(
           Effect.timeout("2 seconds"),
