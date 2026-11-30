@@ -48,7 +48,11 @@ export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
 export const retryRevocations = deliverRevocations(Option.none());
 
 /** The authorized control-plane handler calls this after deciding the mutation on fresh facts. */
-export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
+export const revoke = Effect.fn("revoke")(function* (
+  target: RevokeTarget,
+  actor?: string,
+  epoch?: number,
+) {
   const sql = yield* D1Client.D1Client;
   const operation = yield* Effect.sync(() => randomId("rev"));
   const now = yield* DateTime.now;
@@ -57,7 +61,8 @@ export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
   const affected = Match.value(target).pipe(
     Match.discriminatorsExhaustive("kind")({
       member: ({ workspace }) => sql`workspace_id=${workspace}`,
-      grant: ({ document }) => sql`id=${document}`,
+      grant: ({ document }) =>
+        sql`id=${document} and (${epoch ?? null} is null or access_epoch=${epoch ?? null})`,
       agent: ({ workspace, agent }) =>
         sql`workspace_id=${workspace} and id in (select j.value from agents a,json_each(a.scope,'$.documents') j where a.id=${agent} and a.workspace_id=${workspace})`,
     }),
@@ -74,7 +79,7 @@ export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
         Effect.gen(function* () {
           const organization = sql`(select organization_id from workspaces where id=${workspace})`;
           const member = sql`organizationId=${organization} and userId=${user}`;
-          const removable = sql`exists(select 1 from member where ${member} and
+          const removable = sql`exists(select 1 from member where ${member} and (${actor ?? null} is null or exists(select 1 from member caller where caller.organizationId=${organization} and caller.userId=${actor ?? null} and (caller.role='owner' or (caller.role='admin' and member.role!='owner')))) and
           (role!='owner' or exists(select 1 from member where organizationId=${organization} and role='owner' and userId!=${user})))`;
           // D1 serializes the batch. Keep the membership until its dependent rows are updated so
           // every statement observes the same last-owner decision. Reserve pending invitations' seats.
@@ -93,9 +98,9 @@ export const revoke = Effect.fn("revoke")(function* (target: RevokeTarget) {
         }),
       grant: ({ document, user }) =>
         sql.batch([
-          sql`delete from document_grants where document_id=${document} and user_id=${user}`,
+          sql`delete from document_grants where document_id=${document} and user_id=${user} and exists(select 1 from documents where ${affected})`,
           bumpWhere(affected),
-          enqueueWhere(affected),
+          enqueueWhere(sql`id=${document} and changes()=1`),
         ]),
       agent: ({ agent, workspace }) =>
         sql.batch([

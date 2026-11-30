@@ -1,0 +1,159 @@
+import { env } from "cloudflare:workers";
+import { Document, Invitation, MembersReply, MyWorkspace } from "@prddd/contract/hosted";
+import { it, expect } from "@effect/vitest";
+import { Array, Effect, Ref, Schema, String } from "effect";
+import {
+  address,
+  answerOf,
+  migrate,
+  origin,
+  outbox,
+  post,
+  send,
+  signIn,
+  web,
+} from "./hosted-fixture.ts";
+
+const token = Effect.gen(function* () {
+  const sent = yield* Ref.get(outbox);
+  const mail = yield* Effect.fromOption(Array.last(sent));
+  const matches = yield* Effect.fromOption(String.match(/\/invite\/([a-zA-Z0-9_-]+)/u)(mail.text));
+  return yield* Effect.fromOption(Array.get(matches, 1));
+});
+const remove = (path: string, cookie: string) =>
+  Effect.promise(() =>
+    web.handler(new Request(origin + path, { method: "DELETE", headers: { cookie, origin } })),
+  );
+it.effect(
+  "a confirmed invitee joins only the intended workspace once; removal revokes their access",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("members-owner"));
+      const email = address("members-colleague");
+      const member = yield* signIn(email);
+      const stranger = yield* signIn(address("members-stranger"));
+      const team = yield* post("/api/workspaces", { name: "Test team" }, owner.cookie).pipe(
+        Effect.flatMap(answerOf(MyWorkspace)),
+        Effect.map((r) => r.body),
+      );
+      const base = "/api/workspaces/" + team.id;
+      const invited = yield* post(
+        base + "/invitations",
+        { email, role: "member" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(Invitation)));
+      expect(invited.body.status).toBe("pending");
+      const secret = yield* token;
+      const route = "/api/invitations/" + secret + "/accept";
+      const wrong = yield* post(route, {}, stranger.cookie);
+      expect(wrong.status).toBe(403);
+      const forbidden = yield* Effect.promise(() => wrong.text());
+      expect(forbidden).not.toContain(email);
+      const accepted = yield* post(route, {}, member.cookie);
+      expect(accepted.ok).toBe(true);
+      const twice = yield* post(route, {}, member.cookie);
+      expect(twice.status).toBe(404);
+      const roster = yield* send(base + "/members", { cookie: member.cookie }).pipe(
+        Effect.flatMap(answerOf(MembersReply)),
+      );
+      expect(Array.map(roster.body.members, (m) => m.userId)).toContain(member.userId);
+      expect(roster.body.invitations).toBeUndefined();
+      const doc = yield* post(
+        base + "/documents",
+        { title: "Team only", clientId: "team" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(Document)));
+      const docpath = "/api/documents/" + doc.body.id;
+      const before = yield* send(docpath, { cookie: member.cookie });
+      expect(before.status).toBe(200);
+      const last = yield* remove(base + "/members/" + owner.userId, owner.cookie);
+      expect(last.status).toBe(403);
+      const removed = yield* remove(base + "/members/" + member.userId, owner.cookie);
+      expect(removed.ok).toBe(true);
+      const after = yield* send(docpath, { cookie: member.cookie });
+      expect(after.status).toBe(404);
+      const guest = yield* post(
+        docpath + "/invitations",
+        { email, access: "comment" },
+        owner.cookie,
+      );
+      expect(guest.ok).toBe(true);
+      const guestToken = yield* token;
+      const guestAccepted = yield* post(
+        "/api/invitations/" + guestToken + "/accept",
+        {},
+        member.cookie,
+      );
+      expect(guestAccepted.ok).toBe(true);
+      const granted = yield* send(docpath, { cookie: member.cookie });
+      expect(granted.ok).toBe(true);
+      const hidden = yield* send(base + "/members", { cookie: member.cookie });
+      expect(hidden.status).toBe(404);
+      const expired = yield* post(
+        base + "/invitations",
+        { email: address("expired"), role: "admin" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(Invitation)));
+      const expiredToken = yield* token;
+      yield* Effect.promise(() =>
+        env.DB.prepare(
+          "update workspace_invitations set expires_at='2000-01-01T00:00:00.000Z' where id=?",
+        )
+          .bind(expired.body.id)
+          .run(),
+      );
+      const stale = yield* post("/api/invitations/" + expiredToken + "/accept", {}, member.cookie);
+      expect(stale.status).toBe(404);
+    }),
+);
+
+it.effect("concurrent self-demotions preserve a workspace owner", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const one = yield* signIn(address("first-owner"));
+    const email = address("second-owner");
+    const two = yield* signIn(email);
+    const team = yield* post("/api/workspaces", { name: "Owner race" }, one.cookie).pipe(
+      Effect.flatMap(answerOf(MyWorkspace)),
+      Effect.map((r) => r.body),
+    );
+    const base = "/api/workspaces/" + team.id;
+    const invited = yield* post(base + "/invitations", { email, role: "admin" }, one.cookie);
+    expect(invited.ok).toBe(true);
+    const secret = yield* token;
+    const joined = yield* post("/api/invitations/" + secret + "/accept", {}, two.cookie);
+    expect(joined.ok).toBe(true);
+    const change = (id: string, role: string, cookie: string) =>
+      Schema.encodeEffect(Schema.fromJsonString(Schema.Struct({ role: Schema.String })))({
+        role,
+      }).pipe(
+        Effect.flatMap((body) =>
+          Effect.promise(() =>
+            web.handler(
+              new Request(origin + base + "/members/" + id, {
+                method: "PATCH",
+                headers: { cookie, origin, "content-type": "application/json" },
+                body,
+              }),
+            ),
+          ),
+        ),
+      );
+    const promote = yield* change(two.userId, "owner", one.cookie);
+    expect(promote.ok).toBe(true);
+    const results = yield* Effect.all(
+      [change(one.userId, "member", one.cookie), change(two.userId, "member", two.cookie)],
+      { concurrency: 2 },
+    );
+    expect(Array.filter(results, (r) => r.ok)).toHaveLength(1);
+    const n = yield* Effect.promise(() =>
+      env.DB.prepare(
+        "select count(*) as n from member m join workspaces w on w.organization_id=m.organizationId where w.id=? and m.role='owner'",
+      )
+        .bind(team.id)
+        .first<number>("n"),
+    );
+    expect(n).toBe(1);
+  }),
+);

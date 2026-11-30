@@ -11,6 +11,7 @@ import { NoStore } from "./caching.ts";
 import { DecodeFailuresLive } from "./decode-failures.ts";
 import { EntitlementsLive } from "./entitlements.ts";
 import { RoomSocketLive } from "./live.ts";
+import { MembersLive } from "./members.ts";
 import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
 import { VisibilityLive } from "./visibility.ts";
@@ -49,6 +50,7 @@ export const Routes = routesFor(
       Layer.provide(
         Layer.mergeAll(
           MeLive,
+          MembersLive,
           SignInLive,
           WorkspacesLive,
           EntitlementsLive,
