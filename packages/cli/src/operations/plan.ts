@@ -17,6 +17,11 @@ import {
   String,
 } from "effect";
 import {
+  AcceptRefused,
+  ManifestRefused,
+  PartRefused,
+  PlannerRefused,
+  RespecRefused,
   plan,
   resumeCheckpoint,
   simulatePlan,
@@ -68,7 +73,19 @@ const fail = (code: string, message: string, hint: string, files: ReadonlyArray<
   });
 const staleHint = "Call plan again; it continues from the files as they are.";
 const asFailure = (error: unknown) =>
-  Schema.is(Schema.Union([PlanFailure, MissingFile, MalformedFile, UnreadableFile]))(error)
+  Schema.is(
+    Schema.Union([
+      PlanFailure,
+      MissingFile,
+      MalformedFile,
+      UnreadableFile,
+      ManifestRefused,
+      RespecRefused,
+      PartRefused,
+      AcceptRefused,
+      PlannerRefused,
+    ]),
+  )(error)
     ? error
     : fail(
         "plan-failed",
