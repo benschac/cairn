@@ -41,6 +41,11 @@ const IdempotencyRow = Schema.Struct({
 export class RoomWrites extends Context.Service<
   RoomWrites,
   {
+    /** Persist the new authorization floor and refresh sockets in one serialized turn. */
+    readonly advanceFloor: <A, E, R>(
+      epoch: number,
+      refresh: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E | RoomStateError, R>;
     /** The last `seq` given, 0 before the first write. */
     readonly seq: Effect.Effect<number, RoomStateError>;
     /** Runs `write` as the room's next write, refused when `epoch` is below `min_epoch`. */
@@ -130,17 +135,27 @@ export class RoomWrites extends Context.Service<
 
       return RoomWrites.of({
         seq: counter(SEQ),
+        advanceFloor: (epoch, refresh) =>
+          lock.withPermit(
+            Effect.gen(function* () {
+              const floor = yield* counter(MIN_EPOCH);
+              if (epoch > floor) {
+                const encoded = yield* Schema.encodeEffect(Counter)(epoch);
+                yield* state.set(MIN_EPOCH, encoded);
+              }
+              return yield* refresh;
+            }),
+          ),
         accept: (epoch, write) => turn(Effect.andThen(checked(epoch), write(next))),
         guarded: (epoch, effect) => lock.withPermit(Effect.andThen(checked(epoch), effect)),
         acceptOnce: ({ clientId, epoch, result }, write) => {
           const Stored = Schema.fromJsonString(result);
           return turn(
             Effect.flatMap(
-              findResult(clientId),
+              Effect.andThen(checked(epoch), findResult(clientId)),
               Option.match({
                 onNone: () =>
                   Effect.gen(function* () {
-                    yield* checked(epoch);
                     const accepted = yield* write(next);
                     const now = yield* DateTime.now;
                     const encoded = yield* Schema.encodeEffect(Stored)(accepted.result);
