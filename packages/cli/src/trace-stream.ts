@@ -53,18 +53,25 @@ export const traceStream = (root: string) =>
           Stream.repeat(Schedule.spaced("1 second")),
           Stream.map(() => undefined),
         );
-      // Refs live in git's common directory, which `.git` need not be. Without one, the poll
-      // still sees what git changes.
-      const refs = yield* gitCommonDir(root).pipe(
-        Effect.map((common) =>
-          Array.map(["refs", "HEAD", "packed-refs"], (name) => path.join(common, name)),
+      // Refs live in git's common directory, which `.git` need not be. Without one, or when git
+      // does not answer in time, the poll still sees what git changes. The lookup runs beside the
+      // first build and the `.cairn` watcher, so a stalled git delays neither.
+      const refs = Stream.unwrap(
+        gitCommonDir(root).pipe(
+          Effect.timeout("2 seconds"),
+          Effect.map((common) =>
+            Stream.mergeAll(
+              Array.map(["refs", "HEAD", "packed-refs"], (name) => watch(path.join(common, name))),
+              { concurrency: "unbounded" },
+            ),
+          ),
+          Effect.orElseSucceed(() => Stream.empty),
         ),
-        Effect.orElseSucceed(Array.empty<string>),
       );
-      const triggers = Stream.mergeAll(
-        Array.map(Array.prepend(refs, path.join(root, ".cairn")), watch),
-        { concurrency: "unbounded" },
-      ).pipe(Stream.debounce("100 millis"), Stream.merge(Stream.tick("2 seconds")));
+      const triggers = Stream.merge(watch(path.join(root, ".cairn")), refs).pipe(
+        Stream.debounce("100 millis"),
+        Stream.merge(Stream.tick("2 seconds")),
+      );
       return Stream.concat(Stream.make(undefined), triggers).pipe(
         Stream.mapEffect(() => refresh),
         Stream.flatMap((results: ReadonlyArray<Result.Result<Trace, TraceLoadError>>) =>
