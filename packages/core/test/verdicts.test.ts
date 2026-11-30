@@ -440,3 +440,56 @@ it("recommends only accessible models and keeps an unvalidated choice advisory",
     ),
   ).toMatchObject({ applied: false });
 });
+
+it("accepts a zero-rate API within a ceiling and explains unknown cost and speed", () => {
+  const card = {
+    effective: "2026-01-01",
+    source: "card",
+    inputPerMTok: 0,
+    cachedInputPerMTok: 0,
+    cacheWritePerMTok: 0,
+    outputPerMTok: 0,
+  };
+  const withPrice = (inputPerMTok: number) =>
+    Schema.decodeSync(Config)({
+      routing: {
+        catalog: {
+          version: "v1",
+          models: [
+            {
+              id: "single",
+              name: "single",
+              provider: "p",
+              description: "",
+              routes: ["api"],
+              harnesses: ["codex"],
+              reasoning: ["high"],
+              prices: [{ ...card, inputPerMTok }],
+            },
+          ],
+        },
+        access: [{ provider: "p", route: "api", models: "all" }],
+        harnesses: ["codex"],
+        prefer: { ceilingUsd: 0, faster: true },
+      },
+    });
+  const pick = (inputPerMTok: number) =>
+    recommend(
+      { model: "single", reasoning: "high" },
+      {
+        model: { label: "single", probabilities: { single: 1 } },
+        reasoning: { label: "high", probabilities: { high: 1 } },
+      },
+      withPrice(inputPerMTok),
+      DateTime.makeUnsafe("2026-11-29"),
+      [],
+    );
+  expect(pick(0)).toMatchObject({
+    applied: true,
+    uncertainties: ["no timing evidence to evaluate faster completion"],
+  });
+  expect(pick(1)).toMatchObject({
+    applied: false,
+    uncertainties: expect.arrayContaining([expect.stringContaining("cost cannot be bounded")]),
+  });
+});

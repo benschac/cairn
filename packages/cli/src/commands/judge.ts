@@ -1,7 +1,8 @@
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
+import { routingOf } from "@prddd/core/catalog";
 import { inputsOf } from "@prddd/core/judging/questions";
-import { taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
+import { policyOf, taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
 import { sectionsOf } from "@prddd/core/sections";
 import {
   Array,
@@ -187,11 +188,20 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
       version: 1,
     })),
   );
+  const routing = config.judge.automaticRouting ? config.routing : routingOf(config);
   const at = yield* DateTime.now;
   const byTask = Array.groupBy(judged.judgments, (j) =>
     j.target.kind === "task" ? j.target.id : "",
   );
-  const judgments = Struct.evolve(judged, {
+  const provenance = Array.isReadonlyArrayNonEmpty(routing.catalog.models)
+    ? {
+        provider: "typesafe",
+        policy: policyOf(routing.prefer),
+        catalogVersion: routing.catalog.version,
+      }
+    : {};
+  const attributed = { ...judged, ...provenance };
+  const judgments = Struct.evolve(attributed, {
     judgments: (all) =>
       Array.map(all, (judgment) => {
         if (
@@ -200,7 +210,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
         )
           return reverdicted(judgment, manifest, config.judge);
         const task = Option.getOrUndefined(taskOf(judgment.target, manifest));
-        if (task === undefined || Array.isReadonlyArrayEmpty(config.routing.catalog.models))
+        if (task === undefined || Array.isReadonlyArrayEmpty(routing.catalog.models))
           return reverdicted(
             judgment.recommendation === undefined
               ? judgment
@@ -209,7 +219,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
             config.judge,
           );
         const peers = Array.filter(byTask[task.id] ?? [], (j) => j.round === judgment.round);
-        const current = taskRecommendation(task, peers, config, at);
+        const current = taskRecommendation(task, peers, { judge: config.judge, routing }, at);
         const base = Struct.omit(judgment, ["recommendation"]);
         if (current === undefined)
           return {
