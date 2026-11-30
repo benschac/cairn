@@ -295,7 +295,7 @@ export const derive = (
     );
     const gate = effectiveGate(task, sections, config, ownCommits, items);
     const activity = attemptsFor(
-      byActivity[task.id] ?? [],
+      Option.getOrElse(Record.get(byActivity, task.id), (): ReadonlyArray<Event> => []),
       config.routing?.catalog ?? defaultConfig.routing.catalog,
       config.attempts ?? defaultConfig.attempts,
       task,

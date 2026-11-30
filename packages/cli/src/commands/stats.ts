@@ -201,10 +201,13 @@ export const statsReport = Effect.fn("statsReport")(function* (options: StatsFil
   const reviews = yield* reviewLabels;
   const labels = Array.groupBy(reviews, (row) => row.task as string);
   const tasks = Array.map(manifest.tasks, (t) => ({
-    reviewLabels: Array.map(labels[t.id] ?? [], (row) => row.label.label),
+    reviewLabels: Array.map(
+      Option.getOrElse(Record.get(labels, t.id), () => []),
+      (row) => row.label.label,
+    ),
     ...t,
     ...attemptsFor(
-      byTask[t.id] ?? [],
+      Option.getOrElse(Record.get(byTask, t.id), () => []),
       config.routing.catalog,
       config.attempts,
       t,
