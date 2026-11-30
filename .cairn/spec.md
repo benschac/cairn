@@ -454,7 +454,7 @@ Until the CLI exists, `spec.json` is written by hand in this format, and the lin
 
 `@prddd/contract/js` exports functions that need no Effect:
 
-- `parseManifest(input)`, `parseEvent(line)`, `parseConfig(input)` return the decoded value or throw a `CairnContractError` with `path` (the field path) and a message.
+- `parseManifest(input)`, `parseEvent(line)`, `parseConfig(input)` return the decoded value or throw a `PrdddContractError` with `path` (the field path) and a message.
 - `formatTrailers({ taskId, sections, sessionId })` returns the trailer block. `trailerArgs(...)` returns the same as `--trailer` arguments for `git commit`.
 - `appendEvent(path, event)` validates the event and appends it in a single `O_APPEND` write, so concurrent writers never interleave lines.
 - `cairnDir(cwd)` returns the main checkout's `.cairn/` the same way the CLI finds it, so an orchestrator working in a worktree appends to the shared `events.jsonl`.
@@ -2773,8 +2773,8 @@ Every `prd plan` run, a dry run included, records what each model call cost in t
 `claude -p --output-format json` already prints what a call used beside `result`, and `ClaudeResult` drops it. On claude 2.1.332 the fields are `usage.input_tokens`, `usage.cache_read_input_tokens`, `usage.cache_creation_input_tokens`, `usage.output_tokens`, `usage.output_tokens_details.thinking_tokens`, `total_cost_usd`, `duration_ms`, `duration_api_ms`, `ttft_ms`, `time_to_request_ms`, `speed` and `modelUsage`, an object keyed by the model that ran. `ClaudeResult` reads each of them as optional, so a CLI that stops printing one still answers.
 
 - `generateText` returns a `finish` part after the text part, as a provider layer does: reason `"stop"` and a `Response.Usage` whose `inputTokens` has `uncached`, `cacheRead`, `cacheWrite` and `total` (their sum) and whose `outputTokens` has `total` and `reasoning`, the thinking tokens. A count claude did not print stays `undefined`.
-- The rest goes in the finish part's metadata under the key `cairn`: `costUsd`, `durationMs`, `apiMs`, `firstTokenMs` (`ttft_ms`), `requestMs` (`time_to_request_ms`), `speed`, and `model`, the one key of `modelUsage`, left out when it has none or several.
-- `codex exec` prints no usage, so a codex call's finish part has empty usage and no `cairn` metadata. Reading codex's `--json` events is later work.
+- The rest goes in the finish part's metadata under the key `prddd`: `costUsd`, `durationMs`, `apiMs`, `firstTokenMs` (`ttft_ms`), `requestMs` (`time_to_request_ms`), `speed`, and `model`, the one key of `modelUsage`, left out when it has none or several.
+- `codex exec` prints no usage, so a codex call's finish part has empty usage and no `prddd` metadata. Reading codex's `--json` events is later work.
 
 Tests, with the stub CLIs: a claude stub that prints the 2.1.332 envelope gives a response whose `usage` holds each count and whose finish metadata holds each timing, the cost and the model; a claude stub that prints only `result` still answers, with empty usage; a codex stub's response has empty usage.
 
@@ -2802,7 +2802,7 @@ Tests, with the stub CLIs: a claude stub that prints the 2.1.332 envelope gives 
 | `wait`  | `question`, `startedAt`, `seconds` (see `spec.planning.telemetry.breakdown`)                                                                                                                                                                                                                       |
 | `end`   | `at`, `seconds`, `outcome` (`ok`, `failed` or `interrupted`), and the error's message when it failed                                                                                                                                                                                               |
 
-- `Planner`'s `timed` records a `call` entry for each model call and saves its prompt and reply. It reads the counts from `response.usage` and the timings and cost from the `cairn` finish metadata. An API provider's response has usage but no `cairn` metadata, so its cost and timings are unknown. `model` is `modelNameFor(config, call)` and `effort` is `effortFor(config, call)`; `seconds` is the wall time prddd measured. The log line `timed` writes gains the token counts and the cost.
+- `Planner`'s `timed` records a `call` entry for each model call and saves its prompt and reply. It reads the counts from `response.usage` and the timings and cost from the `prddd` finish metadata. An API provider's response has usage but no `prddd` metadata, so its cost and timings are unknown. `model` is `modelNameFor(config, call)` and `effort` is `effortFor(config, call)`; `seconds` is the wall time prddd measured. The log line `timed` writes gains the token counts and the cost.
 - `outcome` is `ok`, `failed` for a call that did not answer, or `refused` for a reply that did not decode and was sent back. The turn that follows it is its own entry with `attempt` 2.
 - `target` is the section ID of an `index` call and is left out for the other planner calls. `reason` is the `index` call's: `new` for a section with no entry in `spec.json`, `edited` for one in `changed`, `written` for one in `written`. `IndexTarget` gains the reason, which `specIndexOf` fills.
 - `plan.ts` runs each step inside `RunLog.step(name)`, which records a `step` entry with the step's wall time when it ends. `planCommand` records `start` first and `end` on exit, through `Effect.onExit`, so a run that fails or is interrupted still ends its file.
@@ -2828,12 +2828,12 @@ Tests: properties of `breakdownOf` over generated entries: `model` and `local` n
 - Files: `packages/cli/src/observability.ts`, `packages/cli/src/main.ts`, `packages/cli/src/planner.ts`, `packages/cli/test/observability.test.ts`
 - Depends on: `spec.planning.telemetry.run-folder`
 
-- `observability.ts` exports `otlpLayer`, built from `Config`. When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, it is `OtlpTracer.layer` with the URL `<endpoint>/v1/traces`, the resource `serviceName` `cairn` and the CLI's version, and the headers `OTEL_EXPORTER_OTLP_HEADERS` gives as comma-separated `key=value` pairs, over `OtlpSerialization.layerJson` and `FetchHttpClient.layer`. Unset, it is `Layer.empty`, so no request is made. `main.ts` provides it around every command.
-- The spans are the ones Effect already makes: each `Effect.fn` (`plan.specStep`, `Planner.index`, `Judge.ask` and the rest) and the `LanguageModel` spans of `effect/ai`, with their `gen_ai.*` attributes. `timed` annotates the current span with the numbers of its `call` entry as `cairn.*` attributes: the call, target, reason, attempt, tokens, cost and timings.
+- `observability.ts` exports `otlpLayer`, built from `Config`. When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, it is `OtlpTracer.layer` with the URL `<endpoint>/v1/traces`, the resource `serviceName` `prddd` and the CLI's version, and the headers `OTEL_EXPORTER_OTLP_HEADERS` gives as comma-separated `key=value` pairs, over `OtlpSerialization.layerJson` and `FetchHttpClient.layer`. Unset, it is `Layer.empty`, so no request is made. `main.ts` provides it around every command.
+- The spans are the ones Effect already makes: each `Effect.fn` (`plan.specStep`, `Planner.index`, `Judge.ask` and the rest) and the `LanguageModel` spans of `effect/ai`, with their `gen_ai.*` attributes. `timed` annotates the current span with the numbers of its `call` entry as `prddd.*` attributes: the call, target, reason, attempt, tokens, cost and timings.
 - No span attribute holds prompt or reply text, and no event does.
 - An endpoint that cannot be reached does not fail the command.
 
-Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: each model call's span is a descendant of its step's span and carries its `cairn.*` attributes; no attribute value of any span contains a line of the scripted prompts or replies; with `OTEL_EXPORTER_OTLP_HEADERS` set to `a=1,b=2`, the layer's headers are those two; with no endpoint, `otlpLayer` adds no tracer.
+Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: each model call's span is a descendant of its step's span and carries its `prddd.*` attributes; no attribute value of any span contains a line of the scripted prompts or replies; with `OTEL_EXPORTER_OTLP_HEADERS` set to `a=1,b=2`, the layer's headers are those two; with no endpoint, `otlpLayer` adds no tracer.
 
 ## Lint {#spec.lint}
 
@@ -3613,7 +3613,7 @@ Notes are not stored yet. A note in the PRD (`prd.viewer.notes`) has a deep-link
 - Implements: `prd.redaction`
 - Files: `packages/core/src/redact.ts`, `packages/cli/src/redactor.ts`
 
-`redact(jsonl, secrets)` in core parses each line, rewrites every string value, and serializes it again. Working on decoded strings catches secrets that JSON escaping would hide from a regex over raw text. A line that does not parse fails the whole session.
+`redact(jsonl, secrets)` in core parses each line, rewrites every string value, and serializes it again. Working on decoded strings catches secrets that JSON escaping would hide from a regex over raw text. A value from an env file, the credentials or the deny list is also matched in the forms it takes after one or two rounds of JSON escaping by a standard, Go or Python encoder, as when a tool's JSON output is stored in a JSON string, and the whole escaped form is redacted. A token pattern does not start in the middle of a word, except directly after a JSON escape such as `\n`. A line that does not parse fails the whole session.
 
 Secrets come from four places:
 
@@ -4092,13 +4092,13 @@ Tests: the page check from `spec.cli.documentation.reference-from-code` passes o
 - Files: `apps/docs/src/viewerEmbed.ts`, `apps/docs/test/viewer-embed.test.ts`
 - Depends on: `spec.cli.documentation.docs-site`, `spec.viewer.demo-data`, `spec.viewer.deep-links.opening-a-link`
 
-A fenced block tagged `cairn-viewer` holds a link path, such as `/section/prd.viewer`. The docs render it as an `iframe` of the demo viewer at that path, with a title and a fixed height of 640px. The sample plan is the demo trace, which is this repo's own plan, so the reader and the stacks on the page are the real ones and change with each deploy. In dev, the iframe's origin comes from `VITE_DEMO_ORIGIN`, the viewer's dev server. The hosted docs build takes it from `VITE_DEMO_ORIGIN` too, and uses `https://prdtrace.com` when it is unset.
+A fenced block tagged `prddd-viewer` holds a link path, such as `/section/prd.viewer`. The docs render it as an `iframe` of the demo viewer at that path, with a title and a fixed height of 640px. The sample plan is the demo trace, which is this repo's own plan, so the reader and the stacks on the page are the real ones and change with each deploy. In dev, the iframe's origin comes from `VITE_DEMO_ORIGIN`, the viewer's dev server. The hosted docs build takes it from `VITE_DEMO_ORIGIN` too, and uses `https://prdtrace.com` when it is unset.
 
 I chose an iframe over mounting the viewer's update and view inside the docs app. It runs the same build the demo ships, with no second integration to keep in step.
 
 Tests:
 
-- A `cairn-viewer` block renders an iframe whose `src` is the decoded link on the demo origin.
+- A `prddd-viewer` block renders an iframe whose `src` is the decoded link on the demo origin.
 - A block whose path does not decode through `LinkFromPath` fails the build, naming the page and the step.
 
 ### Agent access {#spec.cli.agent-access}
@@ -4171,7 +4171,7 @@ This section adds four operations:
 
 Writes. Every file an operation writes goes through `writeFileAtomic(path, bytes)` in `write-log.ts`. It writes the file with `replaceFile`, which stages it in a scoped directory beside the target and renames it into place, and then records the path in the `WriteLog` (see `spec.refactors.atomic-writes`). The commands in this section stop writing through `FileSystem` directly. A file is therefore never left half written, and an operation that fails or is interrupted reports exactly the files it replaced in `changed`.
 
-Operation log. A new migration adds `operations(id text primary key, name text, started_at text, ended_at text, outcome text, changed text)`. `runOperation` writes a row when it starts and closes the row with `ok`, `failed` or `interrupted`. When the process dies, the row stays open. On the next `status` call from either interface, every row that is open or `interrupted` and has not been reported yet becomes a warning, `interrupted-operation`, that names its files. The row is then marked as reported. This is how a disconnect that left files written still gets reported. `init` writes its row once `cairn.db` exists.
+Operation log. A new migration adds `operations(id text primary key, name text, started_at text, ended_at text, outcome text, changed text)`. `runOperation` writes a row when it starts and closes the row with `ok`, `failed` or `interrupted`. When the process dies, the row stays open. A later migration adds `renewed_at`, a lease the owner renews every 10 seconds while the operation runs. An open row renewed within the last 30 seconds has a live owner, whatever its PID, start time or origin, because PID numbers collide across PID namespaces, such as a container and its host sharing the checkout. Once the lease lapses, or for a row with none, the owner is gone when the row has this process's PID and another origin, when its PID is not visible, or when its PID is visible with another start time. On the next `status` call from either interface, every row that is `interrupted`, or open with its owner gone, and has not been reported yet becomes a warning, `interrupted-operation`, that names its files. The row is then marked as reported. This is how a disconnect that left files written still gets reported. `init` writes its row once `cairn.db` exists.
 
 The commands `prd init`, `prd ids`, `prd lint` and `prd status` become adapters. Each one parses its options, calls `runOperation` and prints the result as it prints today. An `OperationError` prints to stderr as `error <code>: <message>`, followed by the hint, and exits 1.
 
@@ -4253,7 +4253,7 @@ Decisions. A new migration adds the table `plan_decisions(id text primary key, c
   - Tasks, yes: the manifest, the spec, `spec.json` and `judgments.json` are written in the existing order, and lint errors refuse the write as before.
   - Tasks, no: the result is `stopped`, with `The manifest was not written.`. At the terminal the task question is answered before any decision is stored, so a declined review stores no decision and builds no write set, and the terminal prints nothing more: the question it answered says what was not written.
 - A spec review lists only the sections the run will draft tasks for: the whole of a fresh spec, and otherwise the sections planning again wrote or found without a task.
-- A retry of an approval that stopped after publishing some of its files takes over the stopped claim and finishes it. It first settles the renames the stopped claim made but did not commit to the journal, then records the files that claim published as its own. A changed file is accepted only when a claim of this decision published it; any other change is `stale-decision`. Taking over the claim and copying that record are two steps, a known gap (see `prd.known-gaps.interrupted-approval`).
+- A retry of an approval that stopped after publishing some of its files takes over the stopped claim and finishes it. While the claim's operation is still open, the retry is `decision-used` until the claim's owner is gone, which waits for the owner's lease to lapse (see `spec.cli.agent-access.operations`). It first settles the renames the stopped claim made but did not commit to the journal, then records the files that claim published as its own. A changed file is accepted only when a claim of this decision published it; any other change is `stale-decision`. Taking over the claim and copying that record are two steps, a known gap (see `prd.known-gaps.interrupted-approval`).
 - `stopAfter: "spec"` returns `stopped` after the spec is written and makes no spec decision. `dryRun` returns `dry-run` and makes no decision.
 - `plan-accept`, with input `{ section: SpecSectionId }`, is `prd plan --accept` as an operation.
 - Planning's refusals have their own codes and hints: `manifest-refused`, `respec-refused`, `part-refused`, `accept-refused` and `planner-refused`.
@@ -4295,7 +4295,7 @@ Tools come from a registry in `tools.ts`, a list of operations. Each tool has:
 - a description that ends with one sentence for each effect: "Reads only.", "Writes files in .cairn/.", "Calls a model, which can cost money or subscription allowance." or "Writes outside this machine.";
 - `inputSchema` and `outputSchema`, generated from the contract schemas with `Schema.toJsonSchemaDocument`;
 - annotations: `readOnlyHint` when the effects are only `read`, `openWorldHint` with `model-cost` or `external-write`, `destructiveHint: false`, and `idempotentHint` for `read` operations and `ids`;
-- `_meta` with `cairn/effects` and `cairn/command`.
+- `_meta` with `prddd/effects` and `prddd/command`.
 
 The metadata describes the operation. `runOperation` enforces its rules. A command that only starts a transport or a terminal (`mcp`, `watch`, `serve` as a blocking process) is not a tool. Neither is anything in `humanOnly`. The registry holds only operations that exist, so a command still to be built is never advertised.
 
@@ -4460,7 +4460,7 @@ Text is split into graphemes with `Intl.Segmenter`, and each grapheme takes one 
 
 `Screen` in `screen.ts` is `{ draw(frame): Effect<void>; leave: Effect<void> }`, with two layers:
 
-- `MemoryScreen` keeps the last frame for tests.
+- `MemoryScreen` keeps the last frame drawn and provides `LastFrame` beside `Screen`, whose `frame` gives a test that frame, or none before the first draw.
 - `AnsiScreen` in `ansi.ts` writes to a `tty.WriteStream`:
   - On entering, it switches to the alternate screen (`\x1b[?1049h`) and hides the cursor.
   - Drawing compares the new frame with the last one and writes cursor moves, SGR codes and characters only for runs of cells that changed. A change of size redraws everything.
@@ -4482,7 +4482,7 @@ Tests:
 
 Counts, tree order and what ran must have one implementation, so three functions move into `core`:
 
-- `statusTreeOf(trace)` returns the rows `prd status` prints, in its order: `{ task, depth, stack, waitsOn }`. It is built on `stacksOf` in `packages/core/src/stacks.ts`. `prd status` prints from it and no longer orders rows itself.
+- `statusTreeOf(trace)` returns the rows `prd status` prints, in its order: `{ task, depth, stack, waitsOn }`. A row's `stack` is its stack's number in the order printed, counted from 1, the same number the dry run prints. It is built on `stacksOf` in `packages/core/src/stacks.ts`. `prd status` prints from it and no longer orders rows itself.
 - `statusCountsOf(tasks)` returns a `Record<TaskStatus, number>`. The viewer's `planCountsOf` becomes the `done` and `landed` part of it over the total.
 - `ranOf(task)` moves from `apps/viewer/src/reader.ts` to `packages/core/src/ran.ts` unchanged, and the viewer imports it.
 
@@ -4501,17 +4501,17 @@ Tests:
 - Files: `packages/cli/src/trace-stream.ts`, `packages/cli/src/api.ts`, `packages/cli/test/trace-stream.test.ts`
 - Depends on: `spec.server`, `spec.cli.terminal-view.shared-derivations`
 
-`traceStream(root)` is a scoped `Stream<Either<Trace, TraceLoadError>>`. It follows the files the way the server builds `/api/trace`:
+`traceStream(root)` is a scoped `Stream<Result<Trace, TraceLoadError>>`. It follows the files the way the server builds `/api/trace`:
 
-1. `api.ts` exposes the two pieces the route already has: `traceInputsHash(root)`, the hash behind the `ETag`, and `buildTrace(root)`. `traceStream` uses them, and `prd status --json` still builds through the same `buildTrace`.
+1. `api.ts` exposes `traceInputsHash(input)`, the hash behind the `ETag`, and `buildTrace(notes)`, which reads the inputs once and returns their hash and the Trace, built only when a caller asks for it. The route, `traceStream` and `prd status --json` all build through it, and each passes its own notes reader: the route and `prd status --json` read `cairn.db`, as the sessions route does for its notes, and `traceStream` reads its private copy of it. A note row that does not decode is `NoteUnreadable`: the routes answer `500` with it and keep serving, the stream emits it as a `TraceLoadError`, and `prd status --json` exits with it.
 2. Triggers:
    - a `FileSystem.watch` on `.cairn/`;
-   - a `FileSystem.watch` on the git common directory's `refs/`, `packed-refs` and `HEAD`;
+   - a `FileSystem.watch` on the git common directory's `refs/`, `packed-refs` and `HEAD`. The stream asks git for the common directory beside the first build and the `.cairn/` watcher; when git fails or has not answered after two seconds, there is no such watcher and the poll sees what git changes;
    - a poll every two seconds.
 
    The poll catches what a watcher misses: a file replaced by a rewrite, or a laptop waking from sleep. A watcher that fails is re-armed every second, and the poll goes on meanwhile.
 
-3. Triggers are debounced by 100 ms. The input hash is then read, and the trace is built and emitted only when the hash differs from the last one emitted. A burst of events therefore gives one build. A build that fails emits the error, and the next trigger tries again.
+3. The first build runs at once, without waiting for a trigger or for git. Watcher triggers are debounced by 100 ms, and the poll joins them after the debounce. Each build reads the inputs and their hash, and the trace is built and emitted only when the hash differs from the last one emitted. A burst of events therefore gives one build. A build that fails emits the error and forgets the last hash, and the next trigger tries again.
 
 The stream keeps the last hash and nothing else. Every build reads the trace again from the files, and derivation recomputes it from scratch, so after an interruption there is nothing to reconcile. The stream never writes: it does not refresh the manifest snapshot, unlike the `prd status` command.
 
@@ -4687,9 +4687,9 @@ Checks. `doctor.ts` defines `CheckResult = { name: "git" | "config" | "planner";
 
 1. git
    - The check runs `git --version` through `ChildProcess`, with an argument list and a five-second timeout.
-   - It then runs `git rev-parse --path-format=absolute --git-common-dir` to find the main checkout, the way every command does (see `spec.cli`).
+   - It then runs `git rev-parse --path-format=absolute --git-common-dir` to find the main checkout, the way every command does (see `spec.cli`). The probe runs git with `LC_ALL=C`, so git's messages are in English whatever the user's locale.
    - Git not found: `git was not found on PATH. Install git.`
-   - Outside a repository: `Not in a git repository. Run git init, or run prd doctor inside your repo.`
+   - Outside a repository, which git reports as not a git repository: `Not in a git repository. Run git init, or run prd doctor inside your repo.` Any other git failure prints git's own message on one line, with its advice: `git rev-parse failed: <git's message>. Run git rev-parse --git-common-dir and fix the reported error.`
 2. config
    - The check looks for `.cairn/` in the main checkout. Outside a repository, it looks in the current directory.
    - No `.cairn/`: `No .cairn directory in <dir>. Run prd init.`
@@ -4707,7 +4707,7 @@ Checks. `doctor.ts` defines `CheckResult = { name: "git" | "config" | "planner";
 
 The judge is not checked, because the PRD asks only about the planner. `prd plan` already says when judging is skipped.
 
-Wiring. `commands/doctor.ts` runs the three checks and prints `formatChecks(results)`, which is pure and pads the names into columns. It then exits with `exitCodeOf(results)`. The command is in the `commands` list in `commands/index.ts`, so the docs reference picks it up with no page edited (see `spec.cli.documentation.reference-from-code`). Unlike the other commands, `main.ts` runs it without first requiring `.cairn/`. It is not an operation or an MCP tool in this section.
+Wiring. `commands/doctor.ts` runs the three checks and prints `formatChecks(results)`, which is pure and pads the names into columns. When a check fails, the command then fails with `DoctorFailed`, a typed failure the runtime does not log and turns into exit status 1. The command is in the `commands` list in `commands/index.ts`, so the docs reference picks it up with no page edited (see `spec.cli.documentation.reference-from-code`). Unlike the other commands, `main.ts` runs it without first requiring `.cairn/`. It is not an operation or an MCP tool in this section.
 
 Tests, in `doctor.test.ts`:
 
@@ -6874,13 +6874,13 @@ The viewer's data source is chosen once, when it is built, and is never inferred
 Source = { kind: "demo" } | { kind: "local" } | { kind: "hosted" };
 ```
 
-- `vite.config.ts` sets `__CAIRN_SOURCE__` from `--mode demo`, `local` or `hosted`. A build without one of these modes fails. `import.meta.env.PROD` is never read to choose a source.
+- `vite.config.ts` sets `__PRDDD_SOURCE__` from `--mode demo`, `local` or `hosted`. A build without one of these modes fails. `import.meta.env.PROD` is never read to choose a source.
 - Each source has its own loader in `load.ts`:
   - demo loads `demo-trace.json` once;
   - local polls `/api/trace` (see `spec.server`);
   - hosted loads the workspace and document APIs (see `spec.hosted-launch.workspace-screens`).
 - A failed load shows its error above whatever it last loaded, or alone. No loader ever falls back to another source.
-- `demo-trace.json` is imported only behind `__CAIRN_SOURCE__ === "demo"`, so the local and hosted bundles do not contain it.
+- `demo-trace.json` is imported only behind `__PRDDD_SOURCE__ === "demo"`, so the local and hosted bundles do not contain it.
 - `apps/site` builds `demo`. `prd serve` serves the `local` build. The hosted Worker serves `hosted`.
 
 Tests:
@@ -7053,7 +7053,7 @@ Tests:
   - It writes `.cairn/connect.json`: `{ version: 1, origin, workspaceId, documentId, prd: { revision, hash }, spec: { revision, hash } | null, approvalsSeen: Array<string> }`. It does this through the PRD's current revision, then runs a first sync.
   - It records the repo's remote URL, when `git remote get-url origin` has one, in `connections`.
 - `prd connect agent <name> [--actions progress,comment]` creates an agent for this PRD with the person's session and stores its token.
-- Credentials live in `~/.config/cairn/credentials.json`, or `%APPDATA%\cairn\credentials.json` on Windows, with mode 0600. Each origin holds a person's session and agent tokens, kept per PRD and name, so an agent named alike for another PRD on the same origin does not replace one. They are never in the repo. `CAIRN_AGENT_TOKEN` in the environment takes the stored agent's place, and is accepted only with `CAIRN_AGENT_ORIGIN` naming its origin. A process that writes the file holds a lock that records its owner, and a waiting process takes the lock over only when that owner process is gone.
+- Credentials live in `~/.config/cairn/credentials.json`, or `%APPDATA%\cairn\credentials.json` on Windows, with mode 0600. Each origin holds a person's session and agent tokens, kept per PRD and name, so an agent named alike for another PRD on the same origin does not replace one. They are never in the repo. `PRDDD_AGENT_TOKEN` in the environment takes the stored agent's place, and is accepted only with `PRDDD_AGENT_ORIGIN` naming its origin. A process that writes the file holds a lock that records its owner, and a waiting process takes the lock over only when that owner process is gone.
 - `prd connect sync [--watch]` runs four steps. `--watch` runs them again whenever `.cairn/` changes, debounced by one second, and is what an orchestrator leaves running. The watcher is a stream the command's fiber consumes, not a callback, so each sync inherits the command's services; each is scoped on its own, so what one sync acquires is released before the next (see `spec.refactors.carrying-context`).
 
 1. Documents, for `prd.md` and, once it exists, `spec.md`. A file is changed locally when its hash differs from `connect.json`. It is changed remotely when the hosted current revision differs from `connect.json`.
@@ -7177,15 +7177,15 @@ The managed service and a self-hosted team deployment run the same Worker, polic
 
 | Setting              | Values                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------- |
-| `CAIRN_DOMAIN`       | The site's domain; the email sender is a subdomain of it                                    |
-| `CAIRN_STAGE`        | A prefix for every Cloudflare resource name                                                 |
-| `CAIRN_AUTH`         | A subset of `github`, `google`, `email`; each needs its own secrets                         |
-| `CAIRN_BILLING`      | `managed` or `off`. `off` needs no Stripe secrets and puts every workspace on `self-hosted` |
-| `CAIRN_SOCIAL_IMAGE` | The `og:image` URL                                                                          |
-| `CAIRN_SUPPORT`      | The support address or URL that the site and the docs show                                  |
+| `PRDDD_DOMAIN`       | The site's domain; the email sender is a subdomain of it                                    |
+| `PRDDD_STAGE`        | A prefix for every Cloudflare resource name                                                 |
+| `PRDDD_AUTH`         | A subset of `github`, `google`, `email`; each needs its own secrets                         |
+| `PRDDD_BILLING`      | `managed` or `off`. `off` needs no Stripe secrets and puts every workspace on `self-hosted` |
+| `PRDDD_SOCIAL_IMAGE` | The `og:image` URL                                                                          |
+| `PRDDD_SUPPORT`      | The support address or URL that the site and the docs show                                  |
 | `OPERATOR_TOKEN`     | A secret for the admin routes                                                               |
 
-A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `CAIRN_AUTH` must name at least one way in.
+A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `PRDDD_AUTH` must name at least one way in.
 
 An operator runs `alchemy deploy` with these settings in their own Cloudflare account. This needs no subscription to the managed service. A deploy runs the D1 migrations, and each room runs its own migrations when it wakes. Running `prd` locally is not the team offering, and a Docker or VPS build is not promised.
 
@@ -7197,7 +7197,7 @@ Backup and restore:
   3. for each document, the room's revisions (bodies inline, R2 bodies fetched), threads, comments, events, plan records, snapshots and approvals;
   4. a trailer with counts and the SHA-256 of every line before it.
 - `POST /api/admin/restore` takes such a stream into a deployment whose D1 has no user. It refuses any other, and sign-up is locked while a restore holds its claim. It checks the trailer, inserts D1 rows, and loads each room through an `import` RPC. It answers with the counts. IDs are kept, so addresses, links, anchors and approvals still resolve.
-- `prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call these routes with `CAIRN_OPERATOR_TOKEN` from the environment.
+- `prd admin backup --origin <url> --out <file>` and `prd admin restore --origin <url> --in <file>` call these routes with `PRDDD_OPERATOR_TOKEN` from the environment.
 - `prd admin restore` uploads the archive in parts of 32 MiB, each with `PUT /api/admin/restore/:run/:part`, then restores them as one stream with `POST /api/admin/restore/:run?parts=N`, so an archive over Cloudflare's request body limit restores. A restore takes at most 1,000 parts of at most 64 MiB each, and the CLI refuses a larger archive before it sends anything. `POST /api/admin/restore` with the whole stream still works.
 - A restore refuses an archive another app version wrote, naming the version. A room filled by an earlier restore is replaced only while it still holds what that restore wrote, so a room that changed since is never replaced. Restored rows are staged in batches. Restore runs that a stopped Worker left behind are swept by the next restore and by the cron.
 - A backup exports rooms only for the documents its D1 pass wrote, reads each table in pages by rowid, and fails when an R2 revision body no longer matches its hash. `prd admin backup` reads the download through to its trailer before it replaces the previous file.
@@ -7324,26 +7324,26 @@ Settings. `config.ts` gains three settings, each with a default that leaves a de
 
 | Setting          | Values                                                                               | Default                  |
 | ---------------- | ------------------------------------------------------------------------------------ | ------------------------ |
-| `CAIRN_ORIGIN`   | The origin that links, cookies and redirects use                                     | `https://<CAIRN_DOMAIN>` |
-| `CAIRN_MAIL`     | `send` or `print` (see `spec.hosted-launch.local-development.sign-in-and-seed-data`) | `send`                   |
-| `CAIRN_PAYMENTS` | `stripe` or `fixture`                                                                | `stripe`                 |
+| `PRDDD_ORIGIN`   | The origin that links, cookies and redirects use                                     | `https://<PRDDD_DOMAIN>` |
+| `PRDDD_MAIL`     | `send` or `print` (see `spec.hosted-launch.local-development.sign-in-and-seed-data`) | `send`                   |
+| `PRDDD_PAYMENTS` | `stripe` or `fixture`                                                                | `stripe`                 |
 
 `localSettings(origin)` in `local-settings.ts` is pure. It returns every setting and secret the declaration reads, as one record:
 
-- `CAIRN_DOMAIN` is `localhost` and `CAIRN_ORIGIN` is `origin`.
-- `CAIRN_STAGE` is `local`.
-- `CAIRN_AUTH` is `email`.
-- `CAIRN_BILLING` is `managed` and `CAIRN_PAYMENTS` is `fixture`.
-- `CAIRN_MAIL` is `print`.
+- `PRDDD_DOMAIN` is `localhost` and `PRDDD_ORIGIN` is `origin`.
+- `PRDDD_STAGE` is `local`.
+- `PRDDD_AUTH` is `email`.
+- `PRDDD_BILLING` is `managed` and `PRDDD_PAYMENTS` is `fixture`.
+- `PRDDD_MAIL` is `print`.
 - `PLANS` is the fixture of `spec.hosted-launch.entitlements`: its free limits, and one paid plan named `team` with the price ID `price_local_team`.
-- `CAIRN_SOCIAL_IMAGE` and `CAIRN_SUPPORT` are local placeholders.
+- `PRDDD_SOCIAL_IMAGE` and `PRDDD_SUPPORT` are local placeholders.
 - `OPERATOR_TOKEN` and the auth secret are fixed strings that begin `local-only-`. The operator token is at least 32 characters, as every deployment's must be. They are in the repo on purpose and protect nothing.
 
 The command passes this record as the child's environment, so no env file is read to start the stack.
 
-A guard keeps the local values off a real site. `config.ts` fails to decode, naming the setting, when `CAIRN_MAIL` is `print`, `CAIRN_PAYMENTS` is `fixture`, or a secret begins `local-only-`, unless the host of `CAIRN_ORIGIN` is `localhost` or `127.0.0.1`. The guard is my choice.
+A guard keeps the local values off a real site. `config.ts` fails to decode, naming the setting, when `PRDDD_MAIL` is `print`, `PRDDD_PAYMENTS` is `fixture`, or a secret begins `local-only-`, unless the host of `PRDDD_ORIGIN` is `localhost` or `127.0.0.1`. The guard is my choice.
 
-Billing with no payment provider. With `CAIRN_PAYMENTS: "fixture"`, `billing/fixture.ts` provides the service `billing/stripe.ts` provides, and calls nothing outside the machine:
+Billing with no payment provider. With `PRDDD_PAYMENTS: "fixture"`, `billing/fixture.ts` provides the service `billing/stripe.ts` provides, and calls nothing outside the machine:
 
 - `checkout` sets the workspace's `subscriptions` row to the plan and seats asked for, with status `active`, and returns the billing settings address.
 - `portal` returns the billing settings address.
@@ -7355,7 +7355,7 @@ Tests:
 
 - The local runner is started on the fixture declaration in `fixtures/second-bucket/`, which declares one Worker and two buckets. The Worker answers with the keys of its `env`, and both buckets' bindings are among them. The runner's arguments named no bucket. A structural check in the same file finds no `wrangler.toml`, `wrangler.json` or `wrangler.jsonc` in the repo. It finds that the `dev:hosted` command and `apps/hosted`'s deploy script run the same `alchemy.run.ts`. It finds that no file under `scripts/dev-hosted/`, outside `fixtures/`, holds a binding name that `apps/hosted/src/env.ts` declares. (proves prd.local-dev#v2)
 - `localSettings("http://localhost:4460")` decodes through `config.ts` with no other variable set.
-- Each of `CAIRN_MAIL: "print"`, `CAIRN_PAYMENTS: "fixture"` and a `local-only-` secret fails to decode with `CAIRN_ORIGIN` set to `https://example.com`, naming the setting.
+- Each of `PRDDD_MAIL: "print"`, `PRDDD_PAYMENTS: "fixture"` and a `local-only-` secret fails to decode with `PRDDD_ORIGIN` set to `https://example.com`, naming the setting.
 - In the Workers test pool with the fixture payments layer, `checkout` for `team` with five seats gives entitlements of `team` with a members limit of 5, and the webhook route is `404`.
 - The runner's child environment holds no `CLOUDFLARE_API_TOKEN` when the parent's does.
 
@@ -7375,7 +7375,7 @@ What the command does, in order:
 2. Work out the data directory and the ports with `localPlanOf` (see `spec.hosted-launch.local-development.worktrees-and-agents`). The data directory is `<root>/.cairn-dev/hosted/`, and `.gitignore` lists `.cairn-dev/`.
 3. With `--reset`, remove the data directory.
 4. Start `localRunner` on `apps/hosted/alchemy.run.ts` with `localSettings(origin)`, where `origin` is `http://localhost:<ports.web>`.
-5. Start the viewer: Vite's dev server on `apps/viewer` in `hosted` mode, on `ports.web`, with `CAIRN_DEV_WORKER` set to the Worker's address.
+5. Start the viewer: Vite's dev server on `apps/viewer` in `hosted` mode, on `ports.web`, with `PRDDD_DEV_WORKER` set to the Worker's address.
 6. Wait until `GET /api/me` through the viewer's address answers `401`, for at most 60 seconds. On a timeout, print the child's last 40 lines and exit 1.
 7. Seed when the data is new (see `spec.hosted-launch.local-development.sign-in-and-seed-data`).
 8. Print the address and the seeded people.
@@ -7391,15 +7391,15 @@ prddd hosted, running locally
   worker   http://localhost:4461
   data     .cairn-dev/hosted   (pnpm dev:hosted --reset starts from nothing)
   sign in as
-    owner   owner@cairn.test
-    member  member@cairn.test
-    guest   guest@cairn.test
+    owner   owner@prddd.test
+    member  member@prddd.test
+    guest   guest@prddd.test
   Enter an address on the sign-in screen. Its link is printed here.
 ```
 
 The viewer:
 
-- `apps/viewer/vite.config.ts`, in `hosted` mode with `CAIRN_DEV_WORKER` set, proxies `/api`, `/sitemap.xml` and `/robots.txt` to the Worker. WebSocket upgrades are proxied too. Without the variable it adds no proxy.
+- `apps/viewer/vite.config.ts`, in `hosted` mode with `PRDDD_DEV_WORKER` set, proxies `/api`, `/sitemap.xml` and `/robots.txt` to the Worker. WebSocket upgrades are proxied too. Without the variable it adds no proxy.
 - The address to open is Vite's, so a change to the viewer shows in the open page through Vite's hot reload.
 - Server-rendered public pages and their share metadata come from the Worker, so they are read at the `worker` address.
 - If the installed Alchemy already runs Vite in front of the Worker under `alchemy dev`, on one address, use that. The proxy is then not written, and one address is printed. I chose the proxy as the fallback because it needs nothing from Alchemy.
@@ -7436,15 +7436,15 @@ Tests, in `local-stack.test.ts`. Each starts the stack on a temporary data direc
 - Files: `apps/hosted/src/mailer.ts`, `apps/hosted/src/auth.ts`, `scripts/dev-hosted/env-file.ts`, `scripts/dev-hosted/seed.ts`, `scripts/dev-hosted/dev-hosted.ts`, `scripts/dev-hosted/harness.ts`, `scripts/dev-hosted/seed.test.ts`, `scripts/dev-hosted/local-stack.test.ts`, `apps/viewer/src/hosted/update.ts`, `apps/viewer/test/hosted/sign-in.scene.test.ts`, `packages/cli/src/hosted-client.ts`, `packages/cli/test/connect.test.ts`, `.gitignore`
 - Depends on: `spec.hosted-launch.local-development.pnpm-dev-hosted`, `spec.hosted-launch.accounts-and-workspaces`, `spec.hosted-launch.members-and-invitations`, `spec.hosted-launch.visibility`, `spec.hosted-launch.discussion`, `spec.hosted-launch.revisions`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.cairn-connect`
 
-Printed mail. With `CAIRN_MAIL: "print"`, `mailer.ts` provides a `Mailer` that sends nothing and never calls the mail binding. For each message it logs one line:
+Printed mail. With `PRDDD_MAIL: "print"`, `mailer.ts` provides a `Mailer` that sends nothing and never calls the mail binding. For each message it logs one line:
 
 ```text
-mail to member@cairn.test · Sign in to prddd · http://localhost:4460/api/auth/magic-link/verify?token=…
+mail to member@prddd.test · Sign in to prddd · http://localhost:4460/api/auth/magic-link/verify?token=…
 ```
 
 The line has the recipient, the subject and the first link in the body. Sign-in links and invitations both print this way. The link works once and expires after five minutes, as on a deployed site.
 
-On an `http://localhost` origin the session cookie cannot be `Secure`. Read Better Auth's cookie options, and set them from `CAIRN_ORIGIN`'s scheme in `auth.ts`.
+On an `http://localhost` origin the session cookie cannot be `Secure`. Read Better Auth's cookie options, and set them from `PRDDD_ORIGIN`'s scheme in `auth.ts`.
 
 This diagram shows how the seed and the CI check sign in with no mail service:
 
@@ -7463,9 +7463,9 @@ sequenceDiagram
 GitHub and Google. `env-file.ts` reads `apps/hosted/.env.local`, when it exists. `.gitignore` lists the file.
 
 - It takes four names and ignores every other line: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-- A provider is added to `CAIRN_AUTH` only when both of its values are set.
+- A provider is added to `PRDDD_AUTH` only when both of its values are set.
 - The command then prints the callback address to register with that provider, since the port belongs to the worktree.
-- With no file, `CAIRN_AUTH` is `email`, and the sign-in screen draws what the operator turned on, which is email alone.
+- With no file, `PRDDD_AUTH` is `email`, and the sign-in screen draws what the operator turned on, which is email alone.
 
 The seed. `seed.ts` runs when the data directory has no `seeded.json`. That is the case on a first start and after `--reset`. A data directory with data and no `seeded.json` is a seed that was interrupted, so it is wiped first.
 
@@ -7473,11 +7473,11 @@ The seed calls the hosted API over HTTP as the three people would, through the c
 
 | What        | Seeded                                                                                                                                            |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Owner       | `owner@cairn.test`, who signs up and creates the team workspace "Acme"                                                                            |
-| Member      | `member@cairn.test`, invited by email as a member, who accepts through the printed invitation                                                     |
+| Owner       | `owner@prddd.test`, who signs up and creates the team workspace "Acme"                                                                            |
+| Member      | `member@prddd.test`, invited by email as a member, who accepts through the printed invitation                                                     |
 | Public PRD  | "Roadmap": imported, saved twice more for three revisions, then made public with `acknowledged: true`                                             |
 | Private PRD | "Launch plan": created, saved twice more for three revisions, left private                                                                        |
-| Guest       | `guest@cairn.test`, invited as a commenter on "Roadmap", who accepts through the printed invitation                                               |
+| Guest       | `guest@prddd.test`, invited as a commenter on "Roadmap", who accepts through the printed invitation                                               |
 | Threads     | On "Roadmap", a thread by the member on a passage, with a reply by the guest. On "Launch plan", a thread by the owner, with a reply by the member |
 
 The guest is invited to the public PRD. With one public and one private PRD, that is the only choice under which the other PRD is closed to the guest. A team workspace is used because a personal one cannot have members.
@@ -7494,9 +7494,9 @@ Landing after sign-in. `spec.hosted-launch.workspace-screens` sends a signed-in 
 
 Tests, in `local-stack.test.ts` unless another file is named:
 
-- A magic link is requested for `member@cairn.test`, as the sign-in screen requests one. A mail line with a link appears in the command's output. Following the link gives a session whose `/api/me` holds "Acme", and Acme's document list holds "Roadmap" and "Launch plan". In a Scene test, a member with an empty personal workspace and one team workspace lands on the team workspace's list. (proves prd.local-dev.accounts#v1)
+- A magic link is requested for `member@prddd.test`, as the sign-in screen requests one. A mail line with a link appears in the command's output. Following the link gives a session whose `/api/me` holds "Acme", and Acme's document list holds "Roadmap" and "Launch plan". In a Scene test, a member with an empty personal workspace and one team workspace lands on the team workspace's list. (proves prd.local-dev.accounts#v1)
 - With no `apps/hosted/.env.local`, the ways in that the sign-in screen loads hold `email` alone. In `sign-in.scene.test.ts`, the screen drawn from that answer has the email field and no GitHub or Google button. (proves prd.local-dev.accounts#v2)
-- Signed in as `guest@cairn.test`, "Roadmap" is under `sharedWithMe` and opens, and its threads hold the seeded thread with the guest's reply. "Launch plan" is not in `sharedWithMe`. Its `GET`, its `state` and its `live` upgrade each give the `404` an unknown ID gives. (proves prd.local-dev.accounts#v3)
+- Signed in as `guest@prddd.test`, "Roadmap" is under `sharedWithMe` and opens, and its threads hold the seeded thread with the guest's reply. "Launch plan" is not in `sharedWithMe`. Its `GET`, its `state` and its `live` upgrade each give the `404` an unknown ID gives. (proves prd.local-dev.accounts#v3)
 - Each seeded PRD lists three revisions.
 - Signed out, "Roadmap" is in `/api/public/documents` and "Launch plan" is not.
 - A printed link is refused on its second use.
@@ -7612,7 +7612,7 @@ Tests: the refactor changes no behaviour, so the tests it touches pass as they d
 - Implements: `prd.refactors.errors-that-render-themselves`
 - Files: `packages/cli/src/api.ts`, `packages/cli/src/trace-store.ts`, `packages/cli/src/serve.ts`, `packages/cli/test/api.test.ts`, `tsconfig.base.json`, `.agent_sources/effect/errors-that-render-themselves.md`, `.agent_sources/effect/checklist.md`, `.agent_sources/README.md`
 
-The routes in `api.ts` only fail, and each failure a caller can cause renders itself and sets `ErrorReporter.ignore`. `MalformedParams` is the `400` for a path parameter that does not decode, with what did not decode; `paramsOf` decodes each route's parameters into it. `RevisionUnknown` is the `404` for a SHA git does not have, and `SessionNotFound` in `trace-store.ts` the `404` for a session the store does not hold, each with its message. `GitFailed` renders the `500` with git's message that `spec.patch-routes` asks for, and is reported. Every other failure gets the server's empty `500` and is reported: a `.cairn/` file that is missing under `/api/trace`, a store that fails, and a stored row that does not decode, which `sessionResponse` turns into a defect so it is not answered as the `400` of a malformed request.
+The routes in `api.ts` only fail, and each failure a caller can cause renders itself and sets `ErrorReporter.ignore`. `MalformedParams` is the `400` for a path parameter that does not decode, with what did not decode; `paramsOf` decodes each route's parameters into it. `RevisionUnknown` is the `404` for a SHA git does not have, and `SessionNotFound` in `trace-store.ts` the `404` for a session the store does not hold, each with its message. `GitFailed` renders the `500` with git's message that `spec.patch-routes` asks for, and is reported. Every other failure gets the server's empty `500` and is reported: a `.cairn/` file that is missing under `/api/trace`, a store that fails, and a stored session row that does not decode, which `sessionResponse` turns into a defect so it is not answered as the `400` of a malformed request. A note row that does not decode is `NoteUnreadable`, a `500` with the error as its JSON body, under both `/api/trace` and `/api/sessions/:id`.
 
 `ReportedFailures` in `serve.ts` is the server's `ErrorReporter`. It logs each reported cause as an error. The server calls it outside any fiber, so it logs with the context captured where its layer is built, without that layer's `Scope` (see `spec.refactors.carrying-context`).
 
