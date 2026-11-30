@@ -417,13 +417,25 @@ const returningCallback = (node, imports) => {
   return undefined;
 };
 
-const readsParameterValue = (reference, scope) => {
-  if (
-    reference.from.variableScope !== scope ||
-    !reference.isRead() ||
-    reference.resolved?.defs[0]?.type !== "Parameter"
-  )
-    return false;
+// The last argument of an Effect success operator, which this rule checks on its own.
+const isSuccessCallback = (fn, imports) => {
+  let child = fn;
+  while (TRANSPARENT.has(child.parent?.type)) child = child.parent;
+  const call = child.parent;
+  return (
+    call?.type === "CallExpression" &&
+    call.arguments.at(-1) === child &&
+    SUCCESS_CALLBACKS.has(effectOperation(call, imports))
+  );
+};
+
+// A read inside a nested closure counts, unless the closure is an Effect success callback
+// that is checked, and reported, as its own call.
+const readsParameterValue = (reference, scope, imports) => {
+  for (let from = reference.from; from !== scope; from = from.upper) {
+    if (!from || (from.type === "function" && isSuccessCallback(from.block, imports))) return false;
+  }
+  if (!reference.isRead() || reference.resolved?.defs[0]?.type !== "Parameter") return false;
   // Oxlint resolves the operand of a TypeScript type query as a value reference too.
   for (let node = reference.identifier; node !== scope.block; node = node.parent) {
     if (
@@ -453,7 +465,9 @@ const noNestedEffectCallbacks = {
         )
           return;
         const scope = context.sourceCode.getScope(callback);
-        const captured = scope.through.filter((reference) => readsParameterValue(reference, scope));
+        const captured = scope.through.filter((reference) =>
+          readsParameterValue(reference, scope, imports),
+        );
         if (!captured.length) return;
         for (let call = node; call;) {
           const outer = returningCallback(call, imports);
