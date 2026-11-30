@@ -167,6 +167,7 @@
       "defers": [
         "prd.v2-diverging-state",
         "prd.v2-multiplayer-on-cloudflare",
+        "prd.known-gaps",
         "prd.later",
         "prd.refactors.layer-config"
       ],
@@ -37946,7 +37947,7 @@
         }
       ],
       "writtenFrom": {
-        "body": "ed44c94169063c5af3ab7f34d1b9bbe851736da0e97e016f84bf4e452967b804",
+        "body": "bf9a2e9b9365bb78bcf6c02eb5e67415df07ca2ea93c53d76174d97d7647cce5",
         "prd": {
           "prd.launch.discussion": "0053339ab8a2bb9037cc7e0c50bb2b368e4f1b687bc173ba4f7239bf4a347dfd"
         }

@@ -1437,6 +1437,51 @@ Done when:
 - After a room has shown a diff and a session, its Durable Object, its R2 bucket and its D1 database hold no line of either.
 - A query on a workspace-owned D1 table with no workspace filter is refused before it reaches D1, and a query naming a column its table does not have fails `pnpm check`.
 
+## Known gaps {#prd.known-gaps}
+
+Defects found in review and left for later. Each says what goes wrong, why it was left and what fixed looks like.
+
+### Indexing before the first plan question {#prd.known-gaps.index-before-review}
+
+On a fresh plan, `prd plan` finishes indexing the new spec before it asks `Draft tasks from this spec?`, so a slow index keeps the person waiting although `spec.md` is already written. The planning steps allow the index to run while the person reviews. Running the two together was tried and withdrawn: an edit to `spec.md` saved after the answer counted as approved, the index printed over the question, and a declined spec was indexed again. Fixed, the question appears while the index runs, the plan is drafted from the spec as it was when the person answered, and the index's output waits for the answer.
+
+Done when:
+
+- Draft: On a fresh plan, `Draft tasks from this spec?` appears while the new spec is still being indexed. {#prd.known-gaps.index-before-review#v1}
+- Draft: After answering yes, an edit to `spec.md` saved before the tasks are drafted is refused, and the tasks are drafted from the spec as it was when the person answered. {#prd.known-gaps.index-before-review#v2}
+- Draft: Nothing the index prints appears while the question waits for an answer. {#prd.known-gaps.index-before-review#v3}
+- Draft: After a yes, the tasks start being drafted while the index finishes. {#prd.known-gaps.index-before-review#v4}
+- Draft: Answering no while the index runs makes no further model call. {#prd.known-gaps.index-before-review#v5}
+
+### Recovering an interrupted approval {#prd.known-gaps.interrupted-approval}
+
+When an approval that has already published a file stops, the next attempt takes over its claim and then copies the record of the files that claim published. These are two separate steps. A process that exits between them leaves the decision pointing at a claim with no record, and the next retry fails with `stale-decision`, although an earlier attempt of the same approval wrote the file. It needs a process to exit in that narrow window, and closing it changes how the operation journal hands a claim on, so it was left for a change of its own. Fixed, the claim and its record move in one transaction, or the decision keeps a lasting link to the attempt before it.
+
+Done when:
+
+- Draft: An approval whose process exits at any point, including between taking over the earlier claim and copying its record, finishes when it is continued again, and writes the manifest that was reviewed. {#prd.known-gaps.interrupted-approval#v1}
+- Draft: Continuing it after such an exit never fails with `stale-decision` because of a file an earlier attempt of the same approval wrote. {#prd.known-gaps.interrupted-approval#v2}
+
+### Edits made while a planning step rewrites a file {#prd.known-gaps.edits-during-a-step}
+
+A step that replaces one of its own inputs, such as `prd.md` while statements are drafted, saves the whole file as derived from what it read. An edit saved meanwhile is overwritten, and the decision is still issued, because the check for changed files takes the step's own write as its new starting point. It needs an edit saved during the seconds a step runs, and the fix adds a check before every replacement a step makes, so it was left for a change of its own. Fixed, the step compares the file with the revision it read before each replacement, and refuses the run as stale when it changed.
+
+Done when:
+
+- Draft: Editing `prd.md` while `prd plan` drafts statements stops the run as stale, and `prd.md` still holds the edit. {#prd.known-gaps.edits-during-a-step#v1}
+- Draft: No planning step overwrites an edit saved to a file it is about to replace. {#prd.known-gaps.edits-during-a-step#v2}
+
+### Link previews without a bound {#prd.known-gaps.link-previews}
+
+Resolving a PRD's links asks about every distinct target, with an access check, a directory read and two room calls for each, and no limit. A PRD with hundreds of links to other PRDs can need more than one Worker request may do, and its public page fails with it. The fix changes the links route, the reader and the public page together, so it was left for a change of its own. The decided fix is to page the targets: the links route answers a bounded page with a cursor for the next, the reader asks for more as links come into view, and the server-rendered public page resolves the first page only. A target not yet resolved shows the author's link text. A stored excerpt in D1 was considered and rejected: the D1 copy can lag the room, and text from an older revision, possibly from when the PRD was private, could reach a public reader.
+
+Done when:
+
+- Draft: Asking for a PRD's links returns at most one page of targets and a cursor for the next. {#prd.known-gaps.link-previews#v1}
+- Draft: Scrolling a PRD with hundreds of links to other PRDs resolves the links as they come into view. {#prd.known-gaps.link-previews#v2}
+- Draft: A signed-out reader opens a public PRD with hundreds of links to other PRDs, and its page shows the previews of the first page of links. {#prd.known-gaps.link-previews#v3}
+- Draft: A link not yet resolved shows the author's link text, never "No access". {#prd.known-gaps.link-previews#v4}
+
 ## Later {#prd.later}
 
 - Rich editing beyond basic markdown: embeds, simultaneous collaborative text editing and inline visual diffs. Comments, replies and resolution already belong to launch.
