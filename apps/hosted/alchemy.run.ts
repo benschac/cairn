@@ -11,9 +11,10 @@ import * as Option from "effect/Option";
 import { join } from "node:path";
 import { decodePlans } from "./src/plans.ts";
 import {
-  StageName,
   Domain,
+  configuredStage,
   decodeDeployment,
+  deployStage,
   originFor,
   presentSecret,
   resourceNameFor,
@@ -40,16 +41,7 @@ const local = Alchemy.ALCHEMY_DEV;
 const LOCAL_COMPATIBILITY_DATE = "2026-11-01";
 const DEPLOY_COMPATIBILITY_DATE = "2026-11-20";
 
-const configuredStage = Config.option(Config.schema(StageName, "PRDDD_STAGE"));
-const stage = Effect.gen(function* () {
-  const active = yield* Alchemy.Stage;
-  const explicit = yield* configuredStage;
-  if (Option.isSome(explicit) && explicit.value !== active)
-    return yield* Config.fail(
-      new ConfigProvider.SourceError({ message: "PRDDD_STAGE must match the Alchemy --stage." }),
-    );
-  return active;
-});
+const stage = Effect.flatMap(Alchemy.Stage, deployStage);
 
 // Read only this resource's name. An existing stage may have Alchemy-generated names.
 const resourceName = (fqn: string, suffix: string) =>

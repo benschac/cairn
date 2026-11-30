@@ -1,7 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, HashSet, Option, Redacted, Result, Struct } from "effect";
+import { Array, ConfigProvider, Effect, HashSet, Option, Redacted, Result, Struct } from "effect";
 import { supportHref } from "@prddd/contract/hosted";
-import { decodeDeployment, resourceNameFor, type DeploymentInput } from "../src/config.ts";
+import {
+  decodeDeployment,
+  deployStage,
+  resourceNameFor,
+  type DeploymentInput,
+} from "../src/config.ts";
 
 const local = {
   PRDDD_STAGE: "local",
@@ -118,3 +123,24 @@ it("preserves Alchemy's existing name when an operator adds or removes PRDDD_STA
   );
   expect(resourceNameFor(Option.none(), "database", Option.none())).toBeUndefined();
 });
+
+// The package scripts pass `--stage "${PRDDD_STAGE:-prod}"`, so a shell that sets neither variable deploys to prod.
+const scriptStage = (env: Record<string, string>) =>
+  deployStage(env["PRDDD_STAGE"] ?? "prod").parse(ConfigProvider.fromUnknown(env));
+
+it.effect("refuses the retired CAIRN_STAGE before a deploy falls back to prod", () =>
+  Effect.gen(function* () {
+    const stale = yield* Effect.flip(scriptStage({ CAIRN_STAGE: "staging" }));
+    expect(stale.message).toContain("CAIRN_STAGE was renamed PRDDD_STAGE");
+    const unset = yield* scriptStage({});
+    expect(unset).toBe("prod");
+    const named = yield* scriptStage({ PRDDD_STAGE: "staging" });
+    expect(named).toBe("staging");
+    const both = yield* scriptStage({ PRDDD_STAGE: "staging", CAIRN_STAGE: "other" });
+    expect(both).toBe("staging");
+    const mismatch = yield* Effect.flip(
+      deployStage("prod").parse(ConfigProvider.fromUnknown({ PRDDD_STAGE: "staging" })),
+    );
+    expect(mismatch.message).toContain("PRDDD_STAGE must match the Alchemy --stage.");
+  }),
+);
