@@ -23,13 +23,16 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { layer as gitLayer } from "../git-live.ts";
+import { argumentsFor, gitOfCheckout } from "../operations/link.ts";
+import { liveNoteAddOperation, liveNoteResolveOperation } from "../operations/note.ts";
+import { runOperation, errorOf } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
 import { Judge } from "../judge.ts";
 import { LinkArgError, stepsOfArgs } from "../link-args.ts";
-import { MainCheckout } from "../main-checkout.ts";
+
 import { TraceStore } from "../trace-store.ts";
 import { loadConfig, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
-import { DEFAULT_BASE, linkArguments, planOf } from "./link.ts";
+import { DEFAULT_BASE, linkArguments, planOf, withLinkSnapshot } from "./link.ts";
 
 /** The flags that are the note's own, not link arguments. */
 const OWN_FLAGS = ["--author", "--body", "--kind", "--session"];
@@ -156,16 +159,17 @@ const labelOf = Effect.fn("noteAdd.labelOf")(function* (input: NoteInput, judge:
  * own flags too, and prints `<note id> <link to the note>`, `/note/<id>` after `DEFAULT_BASE`. The body is `body`, else standard
  * input. A link argument it refuses, or no link arguments, fails the command, which exits 1.
  */
-export const noteAdd = Effect.fn("noteAdd")(function* (options: {
+interface NoteOptions {
   readonly author: string;
   readonly body: Option.Option<string>;
   readonly kind: NoteKind;
   readonly session: Option.Option<string>;
-  readonly tokens: ReadonlyArray<string>;
-}) {
+}
+export const addAt = Effect.fn("note.addAt")(function* (
+  options: NoteOptions,
+  steps: ReadonlyArray<Step>,
+) {
   const store = yield* TraceStore;
-  const plan = yield* planOf;
-  const steps = yield* Effect.fromResult(stepsOfArgs(withoutOwnFlags(options.tokens), plan));
   if (Array.isReadonlyArrayEmpty(steps)) {
     return yield* new LinkArgError({ reason: "a note needs link arguments to anchor it" });
   }
@@ -203,11 +207,18 @@ export const noteAdd = Effect.fn("noteAdd")(function* (options: {
   });
   // A `note` step ends a link and may not follow code, so the note's link is the note alone.
   const path = yield* Schema.encodeEffect(LinkFromPath)([{ id: note.id, kind: "note" as const }]);
-  yield* Console.log(`${note.id} ${DEFAULT_BASE}${path}`);
+  return { note, link: DEFAULT_BASE + path };
+});
+export const noteAdd = Effect.fn("noteAdd")(function* (
+  options: NoteOptions & { readonly tokens: ReadonlyArray<string> },
+) {
+  const plan = yield* planOf;
+  const steps = yield* Effect.fromResult(stepsOfArgs(withoutOwnFlags(options.tokens), plan));
+  const { note, link } = yield* addAt(options, steps);
+  yield* Console.log(`${note.id} ${link}`);
   return note;
 });
-
-/** `prd note resolve`: marks the note resolved and prints `<id> resolved`. */
+/** Resolve the note ID and print its result on the terminal. */
 export const noteResolve = Effect.fn("noteResolve")(function* (id: string) {
   const store = yield* TraceStore;
   const noteId = yield* Schema.decodeUnknownEffect(NoteId)(id);
@@ -215,14 +226,6 @@ export const noteResolve = Effect.fn("noteResolve")(function* (id: string) {
   yield* Console.log(`${note.id} resolved`);
   return note;
 });
-
-/** The git layer of the main checkout. */
-const gitOfCheckout = Layer.unwrap(
-  Effect.gen(function* () {
-    const root = yield* (yield* MainCheckout).root;
-    return gitLayer(root);
-  }),
-);
 
 /**
  * The judge when `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv` is set, and none otherwise. A judge
@@ -237,8 +240,6 @@ export const judgeFor = (config: Config) =>
       ),
     ),
   );
-
-const judgeOfConfig = Layer.unwrap(Effect.map(loadConfig, judgeFor));
 
 const addCommand = Command.make(
   "add",
@@ -257,18 +258,32 @@ const addCommand = Command.make(
     ),
   }),
   ({ author, body, kind, session }) =>
-    Effect.flatMap(tokensAfterAdd, (tokens) =>
-      noteAdd({ author, body, kind, session, tokens }),
-    ).pipe(
-      Effect.asVoid,
-      Effect.provide(Layer.mergeAll(TraceStore.layer, gitOfCheckout, judgeOfConfig)),
-    ),
+    Effect.gen(function* () {
+      const tokens = yield* tokensAfterAdd;
+      const anchor = yield* argumentsFor(withoutOwnFlags(tokens)).pipe(
+        Effect.mapError((error) => errorOf(error, [])),
+        reportOperationError,
+      );
+      const text = yield* Option.match(body, { onNone: () => readStdin, onSome: Effect.succeed });
+      const note = yield* runOperation(liveNoteAddOperation, {
+        author,
+        kind,
+        session: Option.getOrNull(session),
+        body: text,
+        anchor,
+      }).pipe(reportOperationError);
+      yield* Console.log(`${note.id} ${note.link}`);
+    }).pipe(withLinkSnapshot, Effect.provide(gitOfCheckout)),
 ).pipe(Command.withDescription("Store a note or a review finding anchored at a link"));
 
 const resolveCommand = Command.make(
   "resolve",
   { id: Argument.String("id").pipe(Argument.withDescription("The note to resolve")) },
-  ({ id }) => noteResolve(id).pipe(Effect.asVoid, Effect.provide(TraceStore.layer)),
+  ({ id }) =>
+    runOperation(liveNoteResolveOperation, { id }).pipe(
+      reportOperationError,
+      Effect.flatMap((note) => Console.log(`${note.id} resolved`)),
+    ),
 ).pipe(Command.withDescription("Mark a note resolved"));
 
 export const noteCommand = Command.make("note").pipe(

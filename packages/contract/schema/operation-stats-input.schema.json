@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "category": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+    "since": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+  },
+  "required": ["category", "since"],
+  "additionalProperties": true,
+  "$defs": {}
+}

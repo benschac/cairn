@@ -1,3 +1,6 @@
+import { statsOperation } from "../operations/stats.ts";
+import { runOperation } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
 import { LabelledNote, StatsReport, TaskId, type Judgment } from "@prddd/contract";
 import { metricsOf, type MetricTask } from "@prddd/core/metrics";
 import { activityCostOf, attemptsFor, taskCostOf } from "@prddd/core/attempts";
@@ -229,7 +232,6 @@ export const statsCommand = Command.make(
       Flag.withDescription("Show one category"),
     ),
     since: Flag.String("since").pipe(
-      Flag.withSchema(Schema.DateTimeUtcFromString),
       Flag.optional,
       Flag.withDescription("Count first attempts starting on or after this date"),
     ),
@@ -239,9 +241,17 @@ export const statsCommand = Command.make(
     ),
   },
   ({ category, since, json }) =>
-    stats({
-      ...Option.match(category, { onNone: () => ({}), onSome: (value) => ({ category: value }) }),
-      ...Option.match(since, { onNone: () => ({}), onSome: (value) => ({ since: value }) }),
-      json,
-    }).pipe(Effect.asVoid),
+    runOperation(statsOperation, {
+      category: Option.getOrNull(category),
+      since: Option.getOrNull(since),
+    }).pipe(
+      reportOperationError,
+      Effect.flatMap((report) =>
+        json
+          ? Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
+              Effect.andThen(Console.log),
+            )
+          : Effect.forEach(statsLines(report), Console.log, { discard: true }),
+      ),
+    ),
 ).pipe(Command.withDescription("Report local task outcomes and routing decisions"));

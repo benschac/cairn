@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "pattern": "^n_[a-z0-9]{6,}$" },
+    "link": { "type": "string" }
+  },
+  "required": ["id", "link"],
+  "additionalProperties": true,
+  "$defs": {}
+}

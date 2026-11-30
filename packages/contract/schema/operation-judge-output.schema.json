@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "judgments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "history": {
+            "type": "object",
+            "properties": {
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "model": { "type": "string" },
+                    "reasoning": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "xhigh", "max"]
+                    },
+                    "harness": { "type": "string" },
+                    "tasks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "costPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "firstPass": { "type": "number" },
+                    "leftOut": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "reasoning",
+                    "harness",
+                    "tasks",
+                    "costPerVerified",
+                    "firstPass",
+                    "leftOut"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "constraints": { "type": "array", "items": { "type": "string" } },
+              "explored": { "type": "boolean" }
+            },
+            "required": ["candidates", "constraints", "explored"],
+            "additionalProperties": true
+          },
+          "explanation": { "type": "string" },
+          "recommendation": {
+            "type": "object",
+            "properties": {
+              "model": { "type": "string" },
+              "modelId": { "type": "string" },
+              "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
+              "source": { "type": "string", "enum": ["judge", "history", "planner"] },
+              "applied": { "type": "boolean" },
+              "evidence": { "type": "array", "items": { "type": "string" } },
+              "policy": { "type": "string" },
+              "uncertainties": { "type": "array", "items": { "type": "string" } },
+              "alternative": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": { "type": "string" },
+                      "reasoning": {
+                        "type": "string",
+                        "enum": ["low", "medium", "high", "xhigh", "max"]
+                      }
+                    },
+                    "required": ["model", "reasoning"],
+                    "additionalProperties": true
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": [
+              "model",
+              "modelId",
+              "reasoning",
+              "source",
+              "applied",
+              "evidence",
+              "policy",
+              "uncertainties",
+              "alternative"
+            ],
+            "additionalProperties": true
+          },
+          "action": { "type": "string", "enum": ["none", "split", "routed"] },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "confidence": { "type": "number" },
+                  "label": { "type": "string" },
+                  "probabilities": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number" }
+                  }
+                },
+                "required": ["label", "probabilities"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": { "probability": { "type": "number" } },
+                "required": ["probability"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "description": { "type": "string" },
+                  "unanswered": { "type": "string", "enum": ["Refused", "Missing", "Invalid"] }
+                },
+                "required": ["description", "unanswered"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "at": { "type": "string" },
+          "inputHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "message": { "type": "string" },
+          "question": {
+            "type": "string",
+            "enum": [
+              "size",
+              "faithful",
+              "inScope",
+              "buildable",
+              "matches",
+              "category",
+              "model",
+              "reasoning",
+              "built",
+              "complete",
+              "ordered",
+              "oneFeature",
+              "separable",
+              "risk",
+              "complexity",
+              "history"
+            ]
+          },
+          "round": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  "kind": { "type": "string", "enum": ["section"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                  "kind": { "type": "string", "enum": ["task"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["draft"] },
+                  "title": { "type": "string" }
+                },
+                "required": ["kind", "title"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  "kind": { "type": "string", "enum": ["prd"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+                "required": ["kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["file"] },
+                  "path": { "type": "string" }
+                },
+                "required": ["kind", "path"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "verdict": { "type": "string", "enum": ["pass", "flag", "unsure"] }
+        },
+        "required": [
+          "action",
+          "answer",
+          "at",
+          "inputHash",
+          "message",
+          "question",
+          "round",
+          "target",
+          "verdict"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "flags": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+  },
+  "required": ["judgments", "flags"],
+  "additionalProperties": true,
+  "$defs": {}
+}

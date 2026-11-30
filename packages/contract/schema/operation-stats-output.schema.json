@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category": { "type": "string" },
+          "model": { "type": "string" },
+          "reasoning": { "type": "string" },
+          "harness": { "type": "string" },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "tasks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "verified": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+              "costPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "firstPassRate": { "type": "number" },
+              "medianHoursToDone": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "retryRate": { "type": "number" },
+              "escalationRate": { "type": "number" },
+              "terminalFailureRate": { "type": "number" },
+              "costPerAttempt": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "failedAttemptShare": { "type": "number" },
+              "cacheUtilization": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "reasoningPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "findingsPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "leftOut": {
+                "type": "object",
+                "properties": {
+                  "attempts": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "tasks": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                },
+                "required": ["attempts", "tasks"],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "tasks",
+              "verified",
+              "costPerVerified",
+              "firstPassRate",
+              "medianHoursToDone",
+              "retryRate",
+              "escalationRate",
+              "terminalFailureRate",
+              "costPerAttempt",
+              "failedAttemptShare",
+              "cacheUtilization",
+              "reasoningPerVerified",
+              "findingsPerVerified",
+              "leftOut"
+            ],
+            "additionalProperties": true
+          },
+          "tokens": {
+            "type": "object",
+            "properties": {
+              "input": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "cachedInput": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "cacheWrite": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "output": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+              "reasoning": { "anyOf": [{ "type": "number" }, { "type": "null" }] }
+            },
+            "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+            "additionalProperties": true
+          },
+          "leftOutReasons": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": [
+          "category",
+          "model",
+          "reasoning",
+          "harness",
+          "metrics",
+          "tokens",
+          "leftOutReasons"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "routed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task": { "type": "string" },
+          "from": { "type": "string" },
+          "recommended": { "type": "string" },
+          "ran": { "type": "string" },
+          "estimated": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+          "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+          "attempts": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "verified": { "type": "boolean" }
+        },
+        "required": [
+          "task",
+          "from",
+          "recommended",
+          "ran",
+          "estimated",
+          "cost",
+          "attempts",
+          "verified"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "shadow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task": { "type": "string" },
+          "from": { "type": "string" },
+          "recommended": { "type": "string" },
+          "ran": { "type": "string" },
+          "estimated": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+          "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+          "attempts": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+          "verified": { "type": "boolean" }
+        },
+        "required": [
+          "task",
+          "from",
+          "recommended",
+          "ran",
+          "estimated",
+          "cost",
+          "attempts",
+          "verified"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["groups", "routed", "shadow"],
+  "additionalProperties": true,
+  "$defs": {}
+}

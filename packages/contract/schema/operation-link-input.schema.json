@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "section": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                ]
+              }
+            },
+            "required": ["section"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "passage": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                      { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                    ]
+                  },
+                  "text": { "type": "string" }
+                },
+                "required": ["section", "text"],
+                "additionalProperties": true
+              }
+            },
+            "required": ["passage"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "task": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+            },
+            "required": ["task"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": { "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" } },
+            "required": ["commit"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": { "file": { "type": "string" } },
+            "required": ["file"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "lines": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "end": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "old": { "type": "boolean" }
+                },
+                "required": ["start", "end", "old"],
+                "additionalProperties": true
+              }
+            },
+            "required": ["lines"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "stack": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+            },
+            "required": ["stack"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "segment": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+            },
+            "required": ["segment"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": { "turn": { "type": "string" } },
+            "required": ["turn"],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": { "note": { "type": "string", "pattern": "^n_[a-z0-9]{6,}$" } },
+            "required": ["note"],
+            "additionalProperties": true
+          }
+        ]
+      }
+    },
+    "base": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+  },
+  "required": ["steps", "base"],
+  "additionalProperties": true,
+  "$defs": {}
+}

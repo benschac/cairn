@@ -5,12 +5,14 @@ import { Finding, humanOnly, OperationError, operations } from "../src/operation
 
 it("keeps human-only commands outside the operation registry", () => {
   Array.forEach(Record.values(operations), (op) => {
-    const cliName =
-      op.name === "plan-continue"
-        ? "plan --continue"
-        : op.name === "plan-accept"
-          ? "plan --accept"
-          : op.name;
+    const names: Readonly<Record<string, string>> = {
+      "plan-continue": "plan --continue",
+      "plan-accept": "plan --accept",
+      stats: "stats --json",
+      "note-add": "note add",
+      "note-resolve": "note resolve",
+    };
+    const cliName = Option.getOrElse(Record.get(names, op.name), () => op.name);
     expect(op.command).toBe(`prd ${cliName}`);
     expect(Array.some(humanOnly, (name) => String.startsWith(`prd ${name}`)(op.command))).toBe(
       false,

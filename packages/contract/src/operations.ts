@@ -4,7 +4,11 @@ import type { NonEmptyReadonlyArray } from "effect/Array";
 import { PrdSectionId, SpecSectionId, SectionId, StatementId, TaskId } from "./ids.ts";
 import { GateReason, Slug } from "./manifest.ts";
 import { PlannerProvider } from "./config.ts";
-import { Sha256Hex } from "./judgments.ts";
+import { NoteKind } from "./note.ts";
+import { NoteId } from "./link.ts";
+import { Sha, SessionId } from "./trailers.ts";
+import { StatsReport } from "./stats.ts";
+import { Judgment, Sha256Hex } from "./judgments.ts";
 import { Trace } from "./trace.ts";
 
 /** The rules `lint` checks (see `spec.lint`). */
@@ -175,7 +179,82 @@ export const PlanResult = Schema.Union([
 ]);
 export type PlanResult = typeof PlanResult.Type;
 
+/** Ordered viewer arguments before they are resolved against the repository. */
+export const LinkArg = Schema.Union([
+  Schema.Struct({ section: Schema.Union([PrdSectionId, SpecSectionId]) }),
+  Schema.Struct({
+    passage: Schema.Struct({
+      section: Schema.Union([PrdSectionId, SpecSectionId]),
+      text: Schema.String,
+    }),
+  }),
+  Schema.Struct({ task: TaskId }),
+  Schema.Struct({ commit: Sha }),
+  Schema.Struct({ file: Schema.String }),
+  Schema.Struct({
+    lines: Schema.Struct({ start: Schema.Int, end: Schema.Int, old: Schema.Boolean }),
+  }),
+  Schema.Struct({ stack: TaskId }),
+  Schema.Struct({ segment: TaskId }),
+  Schema.Struct({ turn: Schema.String }),
+  Schema.Struct({ note: NoteId }),
+]);
+export type LinkArg = typeof LinkArg.Type;
 export const operations = {
+  judge: {
+    name: operationName("judge"),
+    command: "prd judge",
+    description: "Judge the current PRD, spec and tasks",
+    effects: ["local-write", "model-cost"],
+    longRunning: true,
+    input: Schema.Struct({ fresh: Schema.Boolean, strict: Schema.Boolean }),
+    output: Schema.Struct({ judgments: Schema.Array(Judgment), flags: Count }),
+  },
+  stats: {
+    name: operationName("stats"),
+    command: "prd stats --json",
+    description: "Read verified task outcomes and routing decisions",
+    effects: ["read"],
+    longRunning: false,
+    input: Schema.Struct({
+      category: Schema.NullOr(Schema.String),
+      since: Schema.NullOr(Schema.String),
+    }),
+    output: StatsReport,
+  },
+  link: {
+    name: operationName("link"),
+    command: "prd link",
+    description: "Resolve an ordered viewer link in this repository",
+    effects: ["read"],
+    longRunning: false,
+    input: Schema.Struct({ steps: Schema.Array(LinkArg), base: Schema.NullOr(Schema.String) }),
+    output: Schema.Struct({ path: Schema.String, url: Schema.String }),
+  },
+  "note-add": {
+    name: operationName("note-add"),
+    command: "prd note add",
+    description: "Store an anchored note or review finding and label it if a judge is configured",
+    effects: ["local-write", "model-cost"],
+    longRunning: false,
+    input: Schema.Struct({
+      kind: NoteKind,
+      author: Schema.NonEmptyString,
+      session: Schema.NullOr(SessionId),
+      body: Schema.String,
+      anchor: Schema.Array(LinkArg),
+    }),
+    output: Schema.Struct({ id: NoteId, link: Schema.String }),
+  },
+  "note-resolve": {
+    name: operationName("note-resolve"),
+    command: "prd note resolve",
+    description: "Mark an existing note resolved",
+    effects: ["local-write"],
+    longRunning: false,
+    input: Schema.Struct({ id: NoteId }),
+    output: Schema.Struct({ id: NoteId }),
+  },
   plan: {
     name: operationName("plan"),
     command: "prd plan",
