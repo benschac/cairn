@@ -51,6 +51,7 @@ import {
   sqliteClient,
 } from "../src/trace-store.ts";
 import { scriptedJudge } from "./scripted-judge.ts";
+import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
 
 const PRD = "# Product {#prd.product}\n\n## Code view {#prd.code-view}\n";
 const SPEC = "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.code-view`\n";
@@ -524,4 +525,31 @@ it.effect("a note_add interrupted after the note is stored names the note in sta
       );
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.live("prd note add with no link arguments fails without waiting for standard input", () =>
+  Effect.gen(function* () {
+    const repo = yield* sandbox;
+    yield* repo.seed("# Store {#prd.store}\n", "# Store {#spec.store}\n", true);
+    const stdio = yield* Stdio.Stdio;
+    const args = ["note", "add", "--author", "human:Ada", "--kind", "note"];
+    const error = yield* Effect.flip(
+      cliLeg(args).pipe(
+        Effect.provide(repo.checkout),
+        Effect.provideService(
+          Stdio.Stdio,
+          Struct.assign(stdio, {
+            args: Effect.succeed(Array.prepend(args, "prd")),
+            // A terminal that is never closed.
+            stdin: Stream.never,
+          }),
+        ),
+        Effect.timeout("5 seconds"),
+      ),
+    );
+    expect(error).toMatchObject({
+      code: "note-failed",
+      message: "a note needs link arguments to anchor it",
+    });
+  }).pipe(Effect.scoped, withPlatform),
 );
