@@ -1,7 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { TaskDraft, type PlanInput, type PlanResult } from "@prddd/contract";
-import { Deferred, Effect, Fiber, FileSystem, Layer, Path, Ref, Schema } from "effect";
+import { PrdSectionId, TaskDraft, type PlanInput, type PlanResult } from "@prddd/contract";
+import { Deferred, Effect, Fiber, FileSystem, Layer, Path, Ref, Schema, String } from "effect";
 import { SqlClient } from "effect/sql";
 import { sqliteClient } from "../src/trace-store.ts";
 import { Git } from "../src/git.ts";
@@ -24,21 +24,23 @@ const prd =
   "# Notes {#prd.notes}\n\n## Capture {#prd.capture}\n\nKeep a note.\n\nDone when:\n\n- Draft: Reloading keeps the note. {#prd.capture#v1}\n";
 const spec =
   "# Spec\n\n## Capture {#spec.capture}\n\n- Implements: `prd.capture`\n- Files: `src/capture.ts`\n\nKeep a note.\n";
-const draft = Schema.decodeSync(TaskDraft)({
-  category: "feature",
-  dependsOn: [],
-  files: ["src/capture.ts"],
-  model: "sonnet",
-  prdSections: ["prd.capture"],
-  reasoning: "high",
-  specSections: ["spec.capture"],
-  title: "Keep a note",
-});
+const draftFor = (specSection: string) =>
+  Schema.decodeSync(TaskDraft)({
+    category: "feature",
+    dependsOn: [],
+    files: ["src/capture.ts"],
+    model: "sonnet",
+    prdSections: ["prd.capture"],
+    reasoning: "high",
+    specSections: [specSection],
+    title: "Keep a note",
+  });
+const draft = draftFor("spec.capture");
 const requireDecision = (result: PlanResult) => {
   if (result.kind !== "needs-decision") throw new Error(`Expected decision, got ${result.kind}`);
   return result;
 };
-const fixture = Effect.gen(function* () {
+const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: TaskDraft) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fs.makeTempDirectoryScoped();
@@ -54,17 +56,20 @@ const fixture = Effect.gen(function* () {
       Planner,
       stubPlanner({
         spec: () => Effect.succeed(spec),
-        tasks: () => Ref.update(taskCalls, (n) => n + 1).pipe(Effect.as([draft])),
+        tasks: () => Ref.update(taskCalls, (n) => n + 1).pipe(Effect.as([drafted])),
       }),
     ),
   );
-  const start = runOperation(planOperation, input).pipe(Effect.provide(services));
+  const startWith = (given: PlanInput) =>
+    runOperation(planOperation, given).pipe(Effect.provide(services));
+  const start = startWith(input);
   const next = (id: string, answer: string | null, answers: Record<string, string> = {}) =>
     runOperation(planContinueOperation, { decision: id, answer, answers }).pipe(
       Effect.provide(services),
     );
-  return { fs, at, start, next, taskCalls };
+  return { fs, at, start, startWith, next, taskCalls };
 });
+const fixture = fixtureWith(draft);
 
 it.effect("plans through statements, spec and tasks once without changing approval events", () =>
   Effect.gen(function* () {
@@ -183,5 +188,45 @@ it.effect("competing task decisions cannot interleave their reviewed files", () 
     yield* Fiber.join(worker);
     const stale = yield* Effect.flip(next(second, "yes"));
     expect(stale.code).toBe("stale-decision");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a refused plan fails with the refusal's own code and hint", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, startWith, next } = yield* fixtureWith(draftFor("spec.missing"));
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null, {}), requireDecision);
+    const lint = yield* Effect.flip(next(reviewed.decision, "yes"));
+    expect(lint).toMatchObject({
+      code: "manifest-refused",
+      message: "manifest.json was not written: lint found 1 error",
+      hint: "Fix what lint found in the spec, then plan again.",
+    });
+    const hasManifest = yield* fs.exists(at("manifest.json"));
+    expect(hasManifest).toBe(false);
+    const part = yield* Effect.flip(
+      startWith({ ...input, part: [Schema.decodeSync(PrdSectionId)("prd.missing")] }),
+    );
+    expect(part).toMatchObject({ code: "part-refused", hint: "Name a PRD heading or list item." });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("--respec on a started stack fails with respec-refused", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, startWith, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null, {}), requireDecision);
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* next(offered.decision, "yes");
+    const manifest = yield* fs.readFileString(at("manifest.json"));
+    yield* fs.writeFileString(
+      at("manifest.json"),
+      String.replace('"status": "pending"', '"status": "running"')(manifest),
+    );
+    const refused = yield* Effect.flip(startWith({ ...input, respec: true }));
+    expect(refused).toMatchObject({
+      code: "respec-refused",
+      message: expect.stringContaining("t1"),
+    });
   }).pipe(Effect.provide(NodeServices.layer)),
 );
