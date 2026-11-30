@@ -1,5 +1,5 @@
 import { Judgment, PlanInput, PlanReview, PrdSectionId, SpecSectionId } from "@prddd/contract";
-import { Schema } from "effect";
+import { Context, Ref, Schema } from "effect";
 
 export const decisionFiles = [
   "prd.md",
@@ -37,3 +37,9 @@ export class PlanningCheckpoint extends Schema.TaggedError<PlanningCheckpoint>()
 ) {}
 export const DecisionPayload = Schema.Struct({ input: PlanInput, state: PendingPlan });
 export type DecisionPayload = typeof DecisionPayload.Type;
+
+/** The terminal can undo a suggested ordering before submitting its final review answer. */
+export class TerminalTaskReview extends Context.Service<
+  TerminalTaskReview,
+  Ref.Ref<"yes" | "no" | null>
+>()("plan/TerminalTaskReview") {}

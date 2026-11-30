@@ -1,4 +1,9 @@
-import { PlanningCheckpoint, pending, type PendingPlan } from "../operations/plan-state.ts";
+import {
+  PlanningCheckpoint,
+  TerminalTaskReview,
+  pending,
+  type PendingPlan,
+} from "../operations/plan-state.ts";
 import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { settle } from "@prddd/core/statements";
 import { pendingOf } from "../ask-statements.ts";
@@ -390,7 +395,7 @@ const featureOf = (sections: ReadonlyArray<Section>): Slug =>
   );
 
 /** The person's answer to `question`, trimmed and in lowercase; the end of input is `""`. `--yes` answers `yes` without asking. */
-const reply = Effect.fn("plan.reply")(function* (question: string, yes: boolean) {
+export const reply = Effect.fn("plan.reply")(function* (question: string, yes: boolean) {
   if (yes) {
     return "yes";
   }
@@ -1883,45 +1888,52 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   if (options.dryRun === true) {
     return planned;
   }
-  if (options.checkpoints === true) {
-    if (errorsOf(first) > 0) return yield* new ManifestRefused({ errors: errorsOf(first) });
-    const previous = yield* loadSpecIndex;
-    const index = yield* specIndexOf({
-      prd,
-      spec: first.drawn,
-      manifest: first.drafted,
-      previous,
-      written: [],
-      changed: Option.match(previous, {
-        onNone: () => [],
-        onSome: (prior) => editedOf(first.drawn, prior),
-      }),
+  const checkpoint = (current: Reviewed) =>
+    Effect.gen(function* () {
+      if (errorsOf(current) > 0) return yield* new ManifestRefused({ errors: errorsOf(current) });
+      const previous = yield* loadSpecIndex;
+      const index = yield* specIndexOf({
+        prd,
+        spec: current.drawn,
+        manifest: current.drafted,
+        previous,
+        written: [],
+        changed: Option.match(previous, {
+          onNone: () => [],
+          onSome: (prior) => editedOf(current.drawn, prior),
+        }),
+      });
+      const indexText = yield* specIndexText(index);
+      const encoded = yield* Schema.encodeEffect(ManifestJson)(current.drafted);
+      const judgmentsFile = yield* judgmentsText(inputs);
+      const writes: Array<PendingPlan["writes"][number]> = [
+        { file: "manifest.json", text: withNewline(encoded) },
+      ];
+      if (current.drawn !== spec) writes.push({ file: "spec.md", text: current.drawn });
+      writes.push({ file: "spec.json", text: indexText });
+      if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
+      return yield* new PlanningCheckpoint({
+        state: pending(
+          {
+            checkpoint: "tasks",
+            stack: Array.join(
+              stackLines(current.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
+              "\n",
+            ),
+            judged: Array.appendAll(changeLines(everything), reportLines(everything)),
+            lint: current.findings,
+            new: Array.map(fresh, (task) => task.id),
+          },
+          { writes, judgments: everything },
+        ),
+      });
     });
-    const indexText = yield* specIndexText(index);
-    const encoded = yield* Schema.encodeEffect(ManifestJson)(first.drafted);
-    const judgmentsFile = yield* judgmentsText(inputs);
-    const writes: Array<PendingPlan["writes"][number]> = [
-      { file: "manifest.json", text: withNewline(encoded) },
-    ];
-    if (first.drawn !== spec) writes.push({ file: "spec.md", text: first.drawn });
-    writes.push({ file: "spec.json", text: indexText });
-    if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
-    return yield* new PlanningCheckpoint({
-      state: pending(
-        {
-          checkpoint: "tasks",
-          stack: Array.join(
-            stackLines(first.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
-            "\n",
-          ),
-          judged: Array.appendAll(changeLines(everything), reportLines(everything)),
-          lint: first.findings,
-          new: Array.map(fresh, (task) => task.id),
-        },
-        { writes, judgments: everything },
-      ),
-    });
-  }
+  const terminalReview = yield* Effect.serviceOption(TerminalTaskReview);
+  if (
+    options.checkpoints === true &&
+    (Option.isNone(terminalReview) || Array.isReadonlyArrayEmpty(orderings.applied))
+  )
+    return yield* checkpoint(first);
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
   let current = first;
@@ -2006,6 +2018,10 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       }
       [review] = transition(manifestReviewMachine, review, { type: "undoFinished" });
     }
+  }
+  if (options.checkpoints === true && Option.isSome(terminalReview)) {
+    yield* Ref.set(terminalReview.value, review.value === "accepted" ? "yes" : "no");
+    return yield* checkpoint(current);
   }
   if (review.value === "accepted") {
     const { drafted, drawn } = current;
@@ -2307,6 +2323,16 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
         ),
       });
     }
+    if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
+      yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
+    }
+    const everything = yield* Ref.get(inputs.judged);
+    return {
+      ...nothingPlanned,
+      flags: flagsOf(everything),
+      sections,
+      sectionIds: step.sectionIds,
+    };
   }
   if ("fresh" in step) {
     const { checkpoint, indexed, spec } = step.fresh;
@@ -2680,9 +2706,74 @@ const unusedPlanner = Layer.succeed(
   }),
 );
 
+/** Build a planning call from its stored per-run overrides, for CLI and MCP alike. */
+export const withLivePlanning = <A, E, R>(
+  options: PlanOptions,
+  action: Effect.Effect<A, E, R>,
+  modelNeeded?: boolean,
+) =>
+  Effect.gen(function* () {
+    const config = yield* configOf(options.planner);
+    // The model is built only for a run that calls it, so an up-to-date plan needs no CLI or key.
+    const documents = planDocuments();
+    const planner = Layer.unwrap(
+      (modelNeeded === undefined
+        ? needsPlanner(options, documents)
+        : Effect.succeed(modelNeeded)
+      ).pipe(
+        Effect.map((needed) =>
+          needed
+            ? Planner.layerWith(config).pipe(Layer.provide(livePlannerModels(config)))
+            : unusedPlanner,
+        ),
+      ),
+    );
+    // A Judge is provided only when a key or a gateway token is configured; without one the
+    // checkpoints find none and are skipped.
+    // Git reads the PRD's history, to compare a changed PRD section with the body it had, and the
+    // base branch's history, which the conflict scores weigh files by.
+    const git = Layer.unwrap(
+      Effect.gen(function* () {
+        const root = yield* (yield* MainCheckout).root;
+        return gitLayer(root);
+      }),
+    );
+    // The run's folder is under the main checkout, so a linked worktree writes to the same place.
+    const runLog = Layer.unwrap(
+      Effect.gen(function* () {
+        const root = yield* (yield* MainCheckout).root;
+        return RunLog.folder(root);
+      }),
+    );
+    // The planner, judge and git layers are built inside the recorded run, so a model that cannot
+    // be built or an ID that cannot be planned still ends the run's file.
+    return yield* recorded(
+      options,
+      config,
+      action.pipe(Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git))),
+    ).pipe(Effect.provide(runLog));
+  });
+
+import { runPlanCli } from "./plan-cli.ts";
 export const planCommand = Command.make(
   "plan",
   {
+    json: Flag.Boolean("json").pipe(
+      Flag.withDescription("Print the next planning decision or result as JSON"),
+      Flag.withDefault(false),
+    ),
+    decision: Flag.String("continue").pipe(
+      Flag.withDescription("Continue a stored planning decision"),
+      Flag.optional,
+    ),
+    answer: Flag.Literals("answer", ["yes", "no"]).pipe(
+      Flag.withDescription("Answer a spec or task review"),
+      Flag.optional,
+    ),
+    answers: Flag.String("answers").pipe(
+      Flag.withDescription("Read statement answers from a JSON file"),
+      Flag.optional,
+    ),
     accept: Flag.String("accept").pipe(
       Flag.withDescription(
         "Accept a spec section as it is after its PRD sections changed, and plan nothing",
@@ -2730,7 +2821,18 @@ export const planCommand = Command.make(
       Flag.withDefault(false),
     ),
   },
-  ({ accept: accepted, ids, model, provider, source, ...flags }) => {
+  ({
+    accept: accepted,
+    ids,
+    model,
+    provider,
+    source,
+    json,
+    decision,
+    answer,
+    answers,
+    ...flags
+  }) => {
     const options: PlanOptions = {
       ...flags,
       accept: Option.getOrUndefined(accepted),
@@ -2741,55 +2843,11 @@ export const planCommand = Command.make(
         source: Option.getOrUndefined(source),
       },
     };
-    return Effect.gen(function* () {
-      const config = yield* configOf(options.planner);
-      // The model is built only for a run that calls it, so an up-to-date plan needs no CLI or key.
-      const documents = planDocuments();
-      const planner = Layer.unwrap(
-        needsPlanner(options, documents).pipe(
-          Effect.map((needed) =>
-            needed
-              ? Planner.layerWith(config).pipe(Layer.provide(livePlannerModels(config)))
-              : unusedPlanner,
-          ),
-        ),
-      );
-      // A Judge is provided only when a key or a gateway token is configured; without one the
-      // checkpoints find none and are skipped.
-      // Git reads the PRD's history, to compare a changed PRD section with the body it had, and the
-      // base branch's history, which the conflict scores weigh files by.
-      const git = Layer.unwrap(
-        Effect.gen(function* () {
-          const root = yield* (yield* MainCheckout).root;
-          return gitLayer(root);
-        }),
-      );
-      // The run's folder is under the main checkout, so a linked worktree writes to the same place.
-      const runLog = Layer.unwrap(
-        Effect.gen(function* () {
-          const root = yield* (yield* MainCheckout).root;
-          return RunLog.folder(root);
-        }),
-      );
-      // The planner, judge and git layers are built inside the recorded run, so a model that cannot
-      // be built or an ID that cannot be planned still ends the run's file.
-      yield* recorded(
-        options,
-        config,
-        plan(options, documents).pipe(
-          Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
-        ),
-      ).pipe(Effect.provide(runLog));
-    }).pipe(
-      // The failures log their own message once; the runtime does not print them again.
-      Effect.tapErrorTag(
-        ["RespecRefused", "ManifestRefused", "AcceptRefused", "PlannerRefused"],
-        (error) => Effect.logError(error.message),
-      ),
-      // One line per ID that cannot be planned.
-      Effect.tapErrorTag("PartRefused", (error) =>
-        Effect.forEach(error.lines, (line) => Console.error(line), { discard: true }),
-      ),
-    );
+    return runPlanCli(options, {
+      json,
+      decision: Option.getOrUndefined(decision),
+      answer: Option.getOrUndefined(answer),
+      answers: Option.getOrUndefined(answers),
+    });
   },
 ).pipe(Command.withDescription("Write spec.md and manifest.json from prd.md, asking after each"));

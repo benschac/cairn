@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { Array, Effect, FileSystem, Path, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Command } from "effect/cli";
+import { planCommand } from "../src/commands/plan.ts";
 import { initCommand } from "../src/commands/init.ts";
 import { idsCommand } from "../src/commands/ids.ts";
 import { lintCommand } from "../src/commands/lint.ts";
@@ -9,7 +10,7 @@ import { statusCommand } from "../src/commands/status.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 
 const cli = Command.make("prd").pipe(
-  Command.withSubcommands([initCommand, idsCommand, lintCommand, statusCommand]),
+  Command.withSubcommands([initCommand, idsCommand, lintCommand, statusCommand, planCommand]),
 );
 export const cliLeg = Command.runWith(cli, { version: "test" });
 

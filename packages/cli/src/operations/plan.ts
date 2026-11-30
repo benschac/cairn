@@ -22,9 +22,11 @@ import {
   simulatePlan,
   EDIT_SPEC,
   planDraftWarnings,
+  withLivePlanning,
   type PlanOptions,
 } from "../commands/plan.ts";
 import { MissingFile, MalformedFile, UnreadableFile } from "../workspace.ts";
+import { PlannerError } from "../planner.ts";
 import { isAbandoned } from "./owner.ts";
 import { checkedEntry } from "./paths.ts";
 import { OperationContext } from "./run.ts";
@@ -70,7 +72,11 @@ const asFailure = (error: unknown) =>
     ? error
     : fail(
         "plan-failed",
-        Predicate.isError(error) ? error.message : "The planning step failed.",
+        Schema.is(PlannerError)(error)
+          ? error.reason
+          : Predicate.isError(error) && error.message !== ""
+            ? error.message
+            : "The planning step failed.",
         "Check the planning inputs and retry.",
       );
 const encodedPayload = Schema.fromJsonString(DecisionPayload);
@@ -292,7 +298,9 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
   if ((current.revision !== row.revision || Array.isReadonlyArrayNonEmpty(changed)) && !recovering)
     return yield* fail(
       "stale-decision",
-      "The plan changed after this review.",
+      row.claim !== null && state.review.checkpoint === "statements"
+        ? "The interrupted review may have saved answers in prd.md. Restart planning to keep those answers."
+        : "The plan changed after this review.",
       staleHint,
       Array.map(changed, (file) => `.cairn/${file}`),
     );
@@ -326,4 +334,44 @@ export const planAcceptOperation = {
       Effect.map((wrote) => ({ wrote })),
       Effect.mapError(asFailure),
     ),
+};
+
+/** Transport adapters share the live planner configuration; fixture callers can supply their own Planner. */
+export const livePlanOperation = {
+  ...operations.plan,
+  run: (input: PlanInput) =>
+    withLivePlanning(optionsFor(input), planOperation.run(input)).pipe(Effect.mapError(asFailure)),
+};
+export const livePlanContinueOperation = {
+  ...operations["plan-continue"],
+  run: (answer: ContinueInput) =>
+    Effect.gen(function* () {
+      const sql = yield* (yield* OperationContext).database;
+      const [row] = yield* sql<{
+        payload: string;
+        checkpoint: string;
+      }>`select payload,checkpoint from plan_decisions where id=${answer.decision}`;
+      if (row === undefined)
+        return yield* fail(
+          "unknown-decision",
+          "Unknown planning decision.",
+          "Call plan to obtain its current decision.",
+        );
+      const stored = yield* Schema.decodeEffect(envelope)(row.payload);
+      const { input } = yield* Schema.decodeEffect(encodedPayload)(stored.payload);
+      return yield* withLivePlanning(
+        optionsFor(input),
+        planContinueOperation.run(answer),
+        answer.answer === "no" || row.checkpoint === "tasks" ? false : undefined,
+      );
+    }).pipe(Effect.mapError(asFailure)),
+};
+export const livePlanAcceptOperation = {
+  ...operations["plan-accept"],
+  run: (input: (typeof operations)["plan-accept"]["input"]["Type"]) =>
+    withLivePlanning(
+      { respec: false, spec: false, yes: false, accept: input.section },
+      planAcceptOperation.run(input),
+      false,
+    ).pipe(Effect.mapError(asFailure)),
 };
