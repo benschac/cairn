@@ -32,6 +32,8 @@ import {
   planOperation,
 } from "../src/operations/plan.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
+import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
+import { reportedError, terminalContinue } from "./fixtures/plan-terminal.ts";
 
 const input: PlanInput = {
   part: [],
@@ -101,7 +103,10 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
     runOperation(livePlanContinueOperation, { decision: id, answer, answers }).pipe(
       Effect.provide(services),
     );
-  return { fs, at, start, startWith, next, nextLive, taskCalls };
+  /** `prd plan --continue <id> --answer <answer>` typed at a terminal. */
+  const continueAtTerminal = (id: string, answer: "yes" | "no") =>
+    terminalContinue(id, answer).pipe(Effect.provide(Layer.merge(services, scriptedTerminal([]))));
+  return { fs, at, start, startWith, next, nextLive, continueAtTerminal, taskCalls };
 });
 const fixture = fixtureWith(draft);
 /** The writes a decision stored for its approval. */
@@ -453,5 +458,21 @@ it.effect("planning again leaves a task waiting on a person as it was, field for
     expect(Array.length(after.tasks)).toBe(2);
     const events = yield* fs.readFileString(at("events.jsonl"));
     expect(events).toBe("");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("an explicit --continue at a terminal refuses a spec.md edited after its decision", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next, continueAtTerminal, taskCalls } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null, {}), requireDecision);
+    yield* fs.writeFileString(at("spec.md"), spec + "\nEdited after the decision.\n");
+    const result = yield* Effect.result(continueAtTerminal(reviewed.decision, "yes"));
+    expect(Option.getOrUndefined(reportedError(result))).toMatchObject({
+      code: "stale-decision",
+      message: expect.stringContaining(".cairn/spec.md"),
+    });
+    const drafted = yield* Ref.get(taskCalls);
+    expect(drafted).toBe(0);
   }).pipe(Effect.provide(NodeServices.layer)),
 );

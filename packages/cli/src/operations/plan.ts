@@ -41,7 +41,7 @@ import {
   DecisionPayload,
   decisionFiles,
   PlanFile,
-  TerminalTaskReview,
+  AskedSpecReview,
   WrittenFiles,
   type PendingPlan,
 } from "./plan-state.ts";
@@ -249,20 +249,23 @@ const stale = (claimed: boolean, checkpoint: string, changed: ReadonlyArray<stri
     Array.map(changed, (file) => `.cairn/${file}`),
   );
 /**
- * The decision files that changed since `stored` was issued. At the terminal's spec review a person
- * may edit `spec.md` before answering: the tasks are drafted from the edited file
- * (step 6 of `spec.planning.cairn-plan`), so that edit alone is not a change. A JSON or MCP caller
- * has no prompt that waits, and such an edit makes its decision stale.
+ * The decision files that changed since `stored` was issued. While the interactive loop's spec
+ * question waits, a person may edit `spec.md`: the tasks are drafted from the edited file
+ * (step 6 of `spec.planning.cairn-plan`), so for the decision that loop asked about
+ * (`AskedSpecReview`) that edit alone is not a change. Any other continuation, JSON, MCP or an
+ * explicit `--continue`, approves the files the decision was issued with, and such an edit makes
+ * it stale.
  */
 const changesSince = Effect.fn("planDecision.changes")(function* (
+  decision: string,
   checkpoint: string,
   stored: typeof envelope.Type,
 ) {
   const current = yield* snapshot(stored.payload);
   const changed = Array.filter(decisionFiles, (file) => stored.files[file] !== current.files[file]);
-  const terminal = yield* Effect.serviceOption(TerminalTaskReview);
+  const asked = yield* Effect.serviceOption(AskedSpecReview);
   const edited =
-    Option.isSome(terminal) &&
+    Option.exists(asked, (id) => id === decision) &&
     checkpoint === "spec" &&
     Array.isReadonlyArrayNonEmpty(changed) &&
     Array.every(changed, (file) => file === "spec.md");
@@ -356,7 +359,11 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
         )
       : used();
   }
-  const { current, changed, edited } = yield* changesSince(state.review.checkpoint, stored);
+  const { current, changed, edited } = yield* changesSince(
+    answer.decision,
+    state.review.checkpoint,
+    stored,
+  );
   // A stopped process may already have published some approved task files. Continue only the same
   // answer and only when each changed file has exactly the bytes in its immutable write set, and
   // the stopped claim published it: another approval with the same writes is not this one's.
@@ -451,7 +458,7 @@ export const livePlanContinueOperation = {
           "Use the next decision, or call plan again.",
         );
       if (row.checkpoint !== "tasks") {
-        const { changed } = yield* changesSince(row.checkpoint, stored);
+        const { changed } = yield* changesSince(answer.decision, row.checkpoint, stored);
         if (Array.isReadonlyArrayNonEmpty(changed))
           return yield* stale(row.claim !== null, row.checkpoint, changed);
       }
