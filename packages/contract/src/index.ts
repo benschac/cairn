@@ -78,3 +78,4 @@ export * from "./judgments.ts";
 export * from "./trace.ts";
 
 export * from "./stats.ts";
+export * from "./connect.ts";

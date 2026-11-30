@@ -533,6 +533,13 @@ export class DiscussionApi extends HttpApiGroup.make("discussion")
     }),
   ) {}
 
+export class ConnectionsApi extends HttpApiGroup.make("connections").add(
+  HttpApiEndpoint.post("record", "/api/documents/:id/connection", {
+    params: { id: DocumentId },
+    payload: Schema.Struct({ remoteUrl: Schema.NullOr(Schema.NonEmptyString) }),
+    error: [NotFound, Forbidden, Unauthenticated, InvalidInput],
+  }),
+) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -546,6 +553,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(DiscussionApi)
   .add(MembersApi)
   .add(DocumentsApi)
+  .add(ConnectionsApi)
   .add(VisibilityApi)
   .add(PublicDocumentsApi)
   .add(DocumentLinksApi)
