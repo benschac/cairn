@@ -72,3 +72,19 @@ it.effect("protects every provider's default key variable set only in the shell"
     expect(result.log).toBe('{"text":"[REDACTED:env] [REDACTED:env]"}');
   }),
 );
+
+it.effect("reads a direnv .envrc's assignments past the shell commands beside them", () =>
+  Effect.gen(function* () {
+    const result = yield* run(
+      { ".envrc": "use flake\nlayout node\nexport DIRENV_KEY=longsecretvalue\ndotenv\n" },
+      '{"text":"longsecretvalue"}',
+      {},
+    );
+    expect(result.log).toBe('{"text":"[REDACTED:env]"}');
+    // A line that assigns but does not parse still fails closed.
+    const failure = yield* Effect.flip(
+      run({ ".envrc": 'use flake\nexport KEY="secret-unclosed\n' }, '{"safe":true}', {}),
+    );
+    expect(failure).toBeInstanceOf(RedactionSourceError);
+  }),
+);
