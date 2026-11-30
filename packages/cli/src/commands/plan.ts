@@ -1809,7 +1809,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const outcomes = Array.map(existing, (task) => ({
     ...task,
     ...attemptsFor(
-      eventsByTask[task.id] ?? [],
+      Option.getOrElse(Record.get(eventsByTask, task.id), () => []),
       historyRouting.catalog,
       config.attempts,
       task,
