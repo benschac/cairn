@@ -23,6 +23,9 @@ it.effect(
       expect(safeRemote("https://name:password@example.com/team/repo.git?token=test")).toBe(
         "https://example.com/team/repo.git",
       );
+      expect(safeRemote("https://example.com/team/repo.git")).toBe(
+        "https://example.com/team/repo.git",
+      );
       expect(safeRemote("/home/private/repo")).toBeNull();
     }),
 );
@@ -47,6 +50,8 @@ it.live(
         expect(Redacted.value(Option.getOrThrow(Record.get(saved.agents, "ci")))).toBe("agent");
         const fromEnv = yield* agentCredential(origin, "ci");
         expect(Redacted.value(Option.getOrThrow(fromEnv))).toBe("override");
+        const other = yield* Effect.result(agentCredential("https://untrusted.example", "ci"));
+        expect(Result.isFailure(other)).toBe(true);
         const stat = yield* fs.stat(path.join(home, ".config", "cairn", "credentials.json"));
         expect(stat.mode & 0o777).toBe(0o600);
       }).pipe(

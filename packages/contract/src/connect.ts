@@ -1,4 +1,4 @@
-import { Array, Schema } from "effect";
+import { Array, Schema, String } from "effect";
 import { WorkspaceId, DocumentId, RevisionId } from "./hosted/ids.ts";
 import { Sha256Hex } from "./judgments.ts";
 
@@ -31,7 +31,7 @@ export const ConnectionJson = Schema.fromJsonString(Connection, { space: 2 });
 /** Only repository locations suitable for sharing. Local filesystem paths never leave the machine. */
 export const safeRemote = (raw: string): string | null => {
   const scp = /^(?:git@)?([a-zA-Z0-9.-]+):([a-zA-Z0-9_./-]+)$/u.exec(raw);
-  if (scp !== null) return "ssh://" + scp[1] + "/" + scp[2];
+  if (scp !== null && !String.includes("://")(raw)) return "ssh://" + scp[1] + "/" + scp[2];
   if (!URL.canParse(raw)) return null;
   const url = new URL(raw);
   if (

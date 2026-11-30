@@ -1,5 +1,6 @@
 import { homedir, platform } from "node:os";
 import {
+  Array,
   Config,
   Effect,
   FileSystem,
@@ -100,9 +101,24 @@ export const agentCredential = Effect.fn("credentials.agent")(function* (
   name: string,
 ) {
   const override = yield* Config.option(Config.Redacted("CAIRN_AGENT_TOKEN"));
-  if (Option.isSome(override)) return override;
-  const credentials = yield* credentialsFor(origin);
-  return Record.get(credentials.agents, name);
+  if (Option.isNone(override)) {
+    const credentials = yield* credentialsFor(origin);
+    return Record.get(credentials.agents, name);
+  }
+  const explicit = yield* Config.option(Config.String("CAIRN_AGENT_ORIGIN"));
+  const file = yield* location;
+  const entries = yield* read(file);
+  const origins = Array.filter(Record.keys(entries), (key) =>
+    Record.has(entries[key]?.agents ?? {}, name),
+  );
+  const bound = Option.getOrElse(explicit, () =>
+    Array.length(origins) === 1 ? Array.getUnsafe(origins, 0) : "",
+  );
+  if (bound !== origin)
+    return yield* new InvalidCredentials({
+      message: "Set CAIRN_AGENT_ORIGIN to the trusted origin for CAIRN_AGENT_TOKEN.",
+    });
+  return override;
 });
 
 export const syncIdentity = Effect.fn("credentials.syncIdentity")(function* (
@@ -110,9 +126,8 @@ export const syncIdentity = Effect.fn("credentials.syncIdentity")(function* (
   document: string,
 ) {
   const credentials = yield* credentialsFor(origin);
-  const override = yield* Config.option(Config.Redacted("CAIRN_AGENT_TOKEN"));
   const agent = Option.getOrElse(Record.get(credentials.active, document), () => "agent");
-  const token = Option.orElse(override, () => Record.get(credentials.agents, agent));
+  const token = yield* agentCredential(origin, agent);
   return Option.isSome(token)
     ? { kind: "agent" as const, name: agent, token: token.value }
     : credentials.session === null
