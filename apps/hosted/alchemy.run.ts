@@ -10,7 +10,14 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { join } from "node:path";
 import { decodePlans } from "./src/plans.ts";
-import { StageName, Domain, decodeDeployment, originFor, resourceNameFor } from "./src/config.ts";
+import {
+  StageName,
+  Domain,
+  decodeDeployment,
+  originFor,
+  presentSecret,
+  resourceNameFor,
+} from "./src/config.ts";
 import * as Redacted from "effect/Redacted";
 
 import type { PrdRoom } from "./src/room/room.ts";
@@ -117,8 +124,9 @@ const secrets = {
 
 /** The secret that signs sessions: the one `AUTH_SECRET` names when it names one, else a random one. */
 const authSecret = Effect.gen(function* () {
-  const configured = yield* Config.option(Config.Redacted("AUTH_SECRET"));
-  if (Option.isSome(configured)) return Output.literal(configured.value);
+  const configured = yield* optionalSecret("AUTH_SECRET");
+  // A blank value is unset, as `AccountSettings` reads it: it would fail at the Worker's first request.
+  if (presentSecret(Redacted.value(configured))) return Output.literal(configured);
   return yield* Alchemy.makeRandom("AuthSecret");
 });
 

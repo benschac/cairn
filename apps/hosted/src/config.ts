@@ -30,17 +30,16 @@ export const MailMode = Schema.Literals(["send", "print"]);
 /** Where payments go: `stripe` is the provider, `fixture` applies a plan at once and calls no one. */
 export const PaymentsMode = Schema.Literals(["stripe", "fixture"]);
 
-/** The origin links, cookies and redirects use: a scheme, a host and a port, with no path. */
+/**
+ * The origin links, cookies and redirects use: `http` or `https`, a host and perhaps a port, and nothing
+ * after them. Its spelling is not canonical: `Example.test` and `localhost:80` are origins too.
+ */
 export const Origin = Schema.String.check(
-  Schema.makeFilter((s: string) =>
-    Option.exists(
-      Schema.decodeOption(Schema.URLFromString)(s),
-      (url) => (url.protocol === "https:" || url.protocol === "http:") && url.origin === s,
-    ),
-  ),
+  Schema.isPattern(/^https?:\/\/[^/?#@\\\s]+$/iu),
+  Schema.makeFilter((s: string) => Option.isSome(Schema.decodeOption(Schema.URLFromString)(s))),
 );
 
-/** The hosts a local run serves from: the only ones on which the local-only settings are allowed. */
+/** The hosts a local run serves from: the only origins on which the local-only settings are allowed. */
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
 
 /** What every local-only secret begins with. Such a secret is in the repo and protects nothing. */
@@ -122,18 +121,23 @@ const SECRET_SETTINGS = [
 
 /**
  * Keeps the local settings off a real site: mail that is printed, payments that are a fixture and a
- * secret that is in the repo all fail unless `origin`'s host is `localhost` or `127.0.0.1`. The error
+ * secret that is in the repo all fail unless the domain is `localhost` and `origin`'s host is
+ * `localhost` or `127.0.0.1`. The error
  * names the setting and never the secret's value.
  */
 const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
+  readonly domain: string;
   readonly origin: string;
   readonly mail: string;
   readonly payments: string;
   readonly secrets: DeploymentInput;
 }) {
-  const local = Option.exists(Schema.decodeOption(Schema.URLFromString)(settings.origin), (url) =>
-    Array.contains(LOCAL_HOSTS, url.hostname),
-  );
+  // A public domain with a loopback origin is not a local run: the origin only says where links point.
+  const local =
+    settings.domain === "localhost" &&
+    Option.exists(Schema.decodeOption(Schema.URLFromString)(settings.origin), (url) =>
+      Array.contains(LOCAL_HOSTS, url.hostname),
+    );
   const localOnly: ReadonlyArray<readonly [boolean, string]> = Array.appendAll(
     [
       [settings.mail === "print", "PRDDD_MAIL is print"],
@@ -155,7 +159,7 @@ const localOnlyGuard = Effect.fn("localOnlyGuard")(function* (settings: {
     onSome: ([, what]) =>
       Effect.fail(
         new SettingsInvalid({
-          message: `${what}, which is for a site on localhost or 127.0.0.1 only; PRDDD_ORIGIN is ${settings.origin}.`,
+          message: `${what}, which is for a site on localhost or 127.0.0.1 only; PRDDD_DOMAIN is ${settings.domain} and PRDDD_ORIGIN is ${settings.origin}.`,
         }),
       ),
   });
@@ -191,7 +195,7 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     Option.fromUndefinedOr(fields.PRDDD_PAYMENTS),
     () => "stripe" as const,
   );
-  yield* localOnlyGuard({ origin, mail, payments, secrets: raw });
+  yield* localOnlyGuard({ domain: fields.PRDDD_DOMAIN, origin, mail, payments, secrets: raw });
   const ways = yield* authWays(fields.PRDDD_AUTH);
   if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });

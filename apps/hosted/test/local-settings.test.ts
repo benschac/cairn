@@ -189,6 +189,7 @@ it.effect.prop(
       const message = yield* failureOf(
         Struct.assign(
           Struct.assign(deployed, {
+            PRDDD_DOMAIN: "localhost",
             PRDDD_ORIGIN: `http://${host}:${port}`,
             PRDDD_MAIL: "print",
             PRDDD_PAYMENTS: "fixture",
@@ -198,6 +199,34 @@ it.effect.prop(
       );
       expect(message).toEqual(Option.none());
     }),
+);
+
+it.effect.prop(
+  "a public PRDDD_DOMAIN with a loopback PRDDD_ORIGIN is not a local run: the local-only settings fail",
+  [LocalHost, Port, SecretName],
+  ([host, port, name]) =>
+    Effect.gen(function* () {
+      const message = yield* failureOf(
+        Struct.assign(
+          Struct.assign(deployed, { PRDDD_ORIGIN: `http://${host}:${port}`, PRDDD_MAIL: "print" }),
+          Record.singleton(name, `${LOCAL_ONLY_PREFIX}a-secret-that-only-a-local-run-has`),
+        ),
+      );
+      expect(Option.isSome(message)).toBe(true);
+    }),
+);
+
+it.effect("an origin is not required to be spelled the way a URL prints it", () =>
+  Effect.gen(function* () {
+    // The default port, which `URL.origin` leaves out.
+    const port80 = yield* decodeDeployment(local("http://localhost:80"));
+    expect(port80.origin).toBe("http://localhost:80");
+    // A mixed-case domain, which `Domain` accepts and the default origin repeats.
+    const mixed = yield* decodeDeployment(
+      Struct.assign(deployed, { PRDDD_DOMAIN: "Prddd.Example.test" }),
+    );
+    expect(mixed.origin).toBe("https://Prddd.Example.test");
+  }),
 );
 
 it.effect("an origin that is not a bare http or https origin is refused", () =>
