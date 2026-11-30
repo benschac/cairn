@@ -12,6 +12,16 @@ const ROOTS = Array.makeBy(1500, (i) => `/Users/dev/work/tree-${i}/repo`);
 const LOWEST = 4400;
 const LAST_PORT = 8399;
 
+// The Fetch standard's bad ports between 4400 and 8399, written out.
+const refused = HashSet.make(5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697);
+const blockOf = (web: number) => Array.makeBy(BLOCK_SIZE, (offset) => web + offset);
+const isRefused = (web: number) => Array.some(blockOf(web), (port) => HashSet.has(refused, port));
+/** The block after `web`'s, wrapping, past any block holding a refused port. */
+const blockAfter = (web: number): number => {
+  const next = web + BLOCK_SIZE > LAST_PORT ? LOWEST : web + BLOCK_SIZE;
+  return isRefused(next) ? blockAfter(next) : next;
+};
+
 const planOf = (root: string, taken: Iterable<number> = []) => {
   const takenPorts = HashSet.fromIterable(taken);
   return Effect.runSync(
@@ -65,7 +75,7 @@ await test("a root whose first block is taken gets the next block, and wraps at 
     const first = planOf(root).ports.web;
     // One port of the block is enough to take it, not only web and worker.
     const next = planOf(root, [first + BLOCK_SIZE - 1]).ports.web;
-    assert.equal(next, first + BLOCK_SIZE > LAST_PORT ? LOWEST : first + BLOCK_SIZE);
+    assert.equal(next, blockAfter(first));
   });
   const edge = Array.findFirst(
     ROOTS,
@@ -80,6 +90,15 @@ await test("the same root and the same free ports give the same plan", () => {
     const taken = Array.makeBy(i % 7, (k) => LOWEST + BLOCK_SIZE * k * 13);
     assert.deepEqual(planOf(root, taken), planOf(root, taken));
   });
+});
+
+await test("no plan's block holds a port that browsers refuse", () => {
+  Array.forEach(ROOTS, (root) => {
+    const web = planOf(root).ports.web;
+    assert.ok(!isRefused(web), `${root}: ${web}`);
+  });
+  // SHA-256("/Users/dev/work/tree-129/repo") names block 160, which starts at 6000, computed apart.
+  assert.equal(planOf("/Users/dev/work/tree-129/repo").ports.web, 6010);
 });
 
 await test("with no free block the plan fails and says so", () => {

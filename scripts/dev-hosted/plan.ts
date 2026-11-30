@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { Array, Boolean, Effect, Number, Option, Schema } from "effect";
+import { Array, Boolean, Effect, HashSet, Number, Option, Schema } from "effect";
 
 /** The first port of the first block. */
 export const FIRST_PORT = 4400;
@@ -16,6 +16,24 @@ export const BLOCK_SIZE = 10;
 
 /** How many blocks there are; the ports end at `FIRST_PORT + BLOCK_SIZE * BLOCKS - 1`. */
 export const BLOCKS = 400;
+
+/**
+ * The ports in the range that browsers and Node's `fetch` refuse to connect to (the Fetch
+ * standard's "bad ports"). A block holding one is skipped, so the printed address always opens.
+ */
+export const REFUSED_PORTS = HashSet.make(
+  5060,
+  5061,
+  6000,
+  6566,
+  6665,
+  6666,
+  6667,
+  6668,
+  6669,
+  6679,
+  6697,
+);
 
 /** The ports of one worktree's stack. `worker` is what `localRunner` takes. */
 export interface LocalPorts {
@@ -56,7 +74,8 @@ const portsOf = (block: number) =>
  * Plans the data directory and ports of the stack for a checkout at `root`, an absolute path.
  *
  * A block counts as taken when any of its ten ports is, not only `web` and `worker`: the other
- * eight belong to the stack's local runtime, and another stack starting there would collide.
+ * eight belong to the stack's local runtime, and another stack starting there would collide. A
+ * block holding a port in `REFUSED_PORTS` counts as taken too.
  */
 export const localPlanOf = (
   root: string,
@@ -66,9 +85,11 @@ export const localPlanOf = (
   const blocks = Array.makeBy(BLOCKS, (step) => Number.remainder(start + step, BLOCKS));
   return Effect.findFirst(blocks, (block) =>
     // Stops at the first taken port, so a taken block costs one probe, not ten.
-    Effect.findFirst(portsOf(block), (port) => Effect.map(isFree(port), Boolean.not)).pipe(
-      Effect.map(Option.isNone),
-    ),
+    Effect.findFirst(portsOf(block), (port) =>
+      Effect.map(isFree(port), (free) =>
+        Boolean.or(Boolean.not(free), HashSet.has(REFUSED_PORTS, port)),
+      ),
+    ).pipe(Effect.map(Option.isNone)),
   ).pipe(
     Effect.flatMap(
       Option.match({
