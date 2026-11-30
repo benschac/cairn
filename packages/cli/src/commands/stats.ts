@@ -120,8 +120,18 @@ export const statsOf = (
       row: {
         task: id,
         from: r.alternative?.model ?? first.model,
+        fromReasoning: r.alternative?.reasoning ?? first.reasoning,
         recommended: r.modelId,
+        recommendedReasoning: r.reasoning,
+        recommendedHarness: Option.getOrNull(
+          Option.orElse(
+            Option.map(chosen, (c) => c.harness),
+            () => Option.fromUndefinedOr(history?.selectedHarness),
+          ),
+        ),
         ran: first.model,
+        ranReasoning: first.reasoning,
+        ranHarness: first.harness?.name ?? null,
         estimated: Option.getOrNull(Option.map(estimated, (x) => x.costPerVerified)),
         cost: total.unknown === 0 ? total.cost : null,
         attempts: Array.length(t.attempts),
@@ -162,7 +172,7 @@ export const statsLines = (report: Report) => {
           Array.map(
             report[name],
             (r) =>
-              `  ${r.task}  ${r.from} → ${r.recommended}  ran ${r.ran}  estimated ${dollars(r.estimated)}  cost ${dollars(r.cost)}  (${r.attempts} attempts, ${r.verified ? "verified" : "unverified"})`,
+              `  ${r.task}  ${r.from} ${r.fromReasoning} → ${r.recommended} ${r.recommendedReasoning} ${r.recommendedHarness ?? "unknown"}  ran ${r.ran} ${r.ranReasoning} ${r.ranHarness ?? "unknown"}  estimated ${dollars(r.estimated)}  cost ${dollars(r.cost)}  (${r.attempts} attempts, ${r.verified ? "verified" : "unverified"})`,
           ),
           name,
         ),
