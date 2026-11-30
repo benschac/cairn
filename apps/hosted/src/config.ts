@@ -26,7 +26,7 @@ export const DeploymentFields = Schema.Struct({
   ),
 });
 export type DeploymentInput = Record<keyof typeof DeploymentFields.Encoded, string> & {
-  OPERATOR_TOKEN: string;
+  OPERATOR_TOKEN: unknown;
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
   GITHUB_CLIENT_ID: string;
@@ -52,6 +52,8 @@ export const authWays = Effect.fn("authWays")(function* (raw: string) {
   return HashSet.fromIterable(ways);
 });
 
+export const presentSecret = Schema.is(Schema.NonEmptyString);
+
 /** Decode the same settings before resource creation and at Worker start. Secret values stay out of diagnostics. */
 export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: DeploymentInput) {
   // Decode public fields individually so an invalid value can never print surrounding secret bindings.
@@ -74,25 +76,25 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
     }),
   );
   const ways = yield* authWays(fields.CAIRN_AUTH);
-  if (String.isEmpty(raw.OPERATOR_TOKEN))
+  if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });
   if (
     HashSet.has(ways, "github") &&
-    (String.isEmpty(raw.GITHUB_CLIENT_ID) || String.isEmpty(raw.GITHUB_CLIENT_SECRET))
+    (!presentSecret(raw.GITHUB_CLIENT_ID) || !presentSecret(raw.GITHUB_CLIENT_SECRET))
   )
     return yield* new SettingsInvalid({
       message: "CAIRN_AUTH turns github on, but its client ID or secret is unset.",
     });
   if (
     HashSet.has(ways, "google") &&
-    (String.isEmpty(raw.GOOGLE_CLIENT_ID) || String.isEmpty(raw.GOOGLE_CLIENT_SECRET))
+    (!presentSecret(raw.GOOGLE_CLIENT_ID) || !presentSecret(raw.GOOGLE_CLIENT_SECRET))
   )
     return yield* new SettingsInvalid({
       message: "CAIRN_AUTH turns google on, but its client ID or secret is unset.",
     });
   if (
     fields.CAIRN_BILLING === "managed" &&
-    (String.isEmpty(raw.STRIPE_SECRET_KEY) || String.isEmpty(raw.STRIPE_WEBHOOK_SECRET))
+    (!presentSecret(raw.STRIPE_SECRET_KEY) || !presentSecret(raw.STRIPE_WEBHOOK_SECRET))
   )
     return yield* new SettingsInvalid({
       message: "Managed billing needs STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",

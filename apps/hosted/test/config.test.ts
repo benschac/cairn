@@ -50,6 +50,7 @@ it.effect(
         { CAIRN_AUTH: "password" },
         { CAIRN_BILLING: "managed" },
         { OPERATOR_TOKEN: "" },
+        { OPERATOR_TOKEN: undefined },
       ];
       yield* Effect.forEach(cases, (override) =>
         Effect.gen(function* () {

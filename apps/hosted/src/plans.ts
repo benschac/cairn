@@ -54,7 +54,16 @@ export const unlimited: Limits = {
 };
 
 const PlansJson = Schema.fromJsonString(Plans);
-
+export const decodePlans = (raw: string) =>
+  String.isEmpty(String.trim(raw))
+    ? Effect.fail(
+        new SettingsInvalid({ message: "PLANS is unset; managed billing needs the plans." }),
+      )
+    : Schema.decodeEffect(PlansJson)(raw).pipe(
+        Effect.mapError(
+          (error) => new SettingsInvalid({ message: `PLANS does not decode: ${error.message}` }),
+        ),
+      );
 export class PlanSettings extends Context.Service<PlanSettings, PlanSettingsShape>()(
   "@prddd/hosted/PlanSettings",
 ) {
@@ -70,19 +79,9 @@ export class PlanSettings extends Context.Service<PlanSettings, PlanSettingsShap
       return yield* Match.value(billing).pipe(
         Match.when("off", () => Effect.succeed(PlanSettings.of({ billing: "off" }))),
         Match.when("managed", () =>
-          String.isEmpty(String.trim(env.PLANS))
-            ? Effect.fail(
-                new SettingsInvalid({
-                  message: "PLANS is unset; managed billing needs the plans.",
-                }),
-              )
-            : Schema.decodeEffect(PlansJson)(env.PLANS).pipe(
-                Effect.map((plans) => PlanSettings.of({ billing: "managed", plans })),
-                Effect.mapError(
-                  (error) =>
-                    new SettingsInvalid({ message: `PLANS does not decode: ${error.message}` }),
-                ),
-              ),
+          decodePlans(env.PLANS).pipe(
+            Effect.map((plans) => PlanSettings.of({ billing: "managed", plans })),
+          ),
         ),
         Match.exhaustive,
       );
