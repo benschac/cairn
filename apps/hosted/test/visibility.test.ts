@@ -1,8 +1,8 @@
 import { backfillPublicSearch, indexBody } from "../src/d1/search.ts";
 import { env } from "cloudflare:workers";
-import { Document, RevisionBody } from "@prddd/contract/hosted";
+import { Comment, Document, RevisionBody } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
-import { Deferred, Effect, Option, Schema, String } from "effect";
+import { Array, Deferred, Effect, Option, Schema, String } from "effect";
 import {
   bindings,
   address,
@@ -32,6 +32,17 @@ const change = (id: string, cookie: string, payload: unknown) =>
     ),
   );
 const bodyOf = (response: Response) => Effect.promise(() => response.text());
+/** A thread on the whole current PRD of `id`, started by the holder of `cookie`. */
+const startThread = (id: string, revision: string, body: string, cookie: string) =>
+  post(
+    `/api/documents/${id}/threads`,
+    {
+      anchor: { document: id, on: "prd", revision, section: null, quote: null },
+      body,
+      clientId: "thread-" + body,
+    },
+    cookie,
+  ).pipe(Effect.flatMap(answerOf(Comment)));
 
 it.effect(
   "public pages expose approved content and disappear from every discovery surface when private",
@@ -59,6 +70,8 @@ it.effect(
       const ownerHtml = yield* send(url, { cookie: owner.cookie }).pipe(Effect.flatMap(bodyOf));
       expect(ownerHtml).toContain("noindex");
       expect(ownerHtml).not.toContain("Kestrel");
+      const thread = yield* startThread(doc.body.id, doc.body.current.prd, "Heron", owner.cookie);
+      expect(thread.status).toBe(200);
       const nope = yield* change(doc.body.id, owner.cookie, { visibility: "public" });
       expect(nope.status).toBe(400);
       const published = yield* change(doc.body.id, owner.cookie, {
@@ -70,6 +83,7 @@ it.effect(
       expect(rendered).toContain("<article");
       expect(rendered).toContain("public-prd-reader");
       expect(rendered).toContain("Milestone Kestrel.");
+      expect(rendered).toContain("Heron");
       expect(rendered).toContain('property="og:title" content="Roadmap"');
       expect(rendered).toContain('rel="canonical"');
       expect(rendered).toContain("/assets/app.js");
@@ -236,6 +250,55 @@ it.effect("publishes the authoritative head and searches terms across D1-safe in
     const crossChunk = yield* search("firsttoken%20lasttoken");
     expect(crossChunk).toContain(doc.id);
   }),
+);
+
+it.effect(
+  "no route of a private document answers a signed-out request with its title, text or comments",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("private-routes"));
+      const doc = (yield* post(
+        `/api/workspaces/${owner.workspaceId}/documents`,
+        { clientId: "private-routes", title: "Osprey", markdown: "# Osprey\n\nQuillwort marsh." },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(Document)))).body;
+      const note = (yield* startThread(doc.id, doc.current.prd, "Bittern", owner.cookie)).body;
+      const base = `/api/documents/${doc.id}`;
+      const page = `/w/${owner.workspaceId}/d/${doc.id}`;
+      const routes = [
+        base,
+        base + "/state",
+        base + "/export",
+        base + "/revisions?kind=prd",
+        base + "/revisions/" + doc.current.prd,
+        base + "/threads",
+        base + "/threads/" + note.id,
+        base + "/comments/" + note.id,
+        base + "/links",
+        base + "/backlinks",
+        base + "/access",
+        page,
+        page + "-osprey/sections",
+      ];
+      yield* Effect.forEach(routes, (route) =>
+        Effect.gen(function* () {
+          const owned = yield* send(route, { cookie: owner.cookie });
+          expect({ route, ok: owned.ok }).toEqual({ route, ok: true });
+          const anonymous = yield* send(route);
+          const text = yield* bodyOf(anonymous);
+          expect({ route, refused: Array.contains([401, 404], anonymous.status) }).toEqual({
+            route,
+            refused: true,
+          });
+          expect(text).not.toContain("Osprey");
+          expect(text).not.toContain("Quillwort");
+          expect(text).not.toContain("Bittern");
+        }),
+      );
+      const live = yield* send(base + "/live", { upgrade: "websocket" });
+      expect(live.status).toBe(404);
+    }),
 );
 
 const search = (q: string) => send("/api/public/documents?q=" + q).pipe(Effect.flatMap(bodyOf));
