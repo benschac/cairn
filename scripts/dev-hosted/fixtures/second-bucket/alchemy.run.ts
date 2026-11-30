@@ -15,6 +15,8 @@ export const Fixture = Cloudflare.Worker("Fixture", {
   env: {
     FIRST: Cloudflare.R2.Bucket("First"),
     SECOND: Cloudflare.R2.Bucket("Second"),
+    // A setting the test leaves out of the environment and writes to a `.env` the runner ignores.
+    SETTING: Config.String("FIXTURE_SETTING").pipe(Config.withDefault("unset")),
   },
 });
 

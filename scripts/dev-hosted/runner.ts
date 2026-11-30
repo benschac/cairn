@@ -36,6 +36,7 @@ import {
   String,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { join } from "node:path";
 
 /** The variable a declaration reads its Worker's local port from. */
 export const PORT_VARIABLE = "PRDDD_DEV_PORT";
@@ -43,10 +44,10 @@ export const PORT_VARIABLE = "PRDDD_DEV_PORT";
 /** The Alchemy stage local runs use, so local state never shares a name with a deployed stage. */
 export const LOCAL_STAGE = "local";
 
-/** The one declaration of the hosted stack, which `alchemy deploy` runs too. */
-export const HOSTED_DECLARATION = "apps/hosted/alchemy.run.ts";
+const REPO = join(import.meta.dirname, "../..");
 
-const REPO = `${import.meta.dirname}/../..`;
+/** The one declaration of the hosted stack, which `alchemy deploy` runs too. An absolute path. */
+export const HOSTED_DECLARATION = join(REPO, "apps/hosted/alchemy.run.ts");
 
 /**
  * What `alchemy dev` prints when it could not plan the stack or could not start a resource. It
@@ -116,10 +117,15 @@ export const childEnvOf = (
     (_value, name) => !isCloudflareName(name),
   );
 
-/** The arguments of `alchemy`: they name the declaration and nothing in it. */
+/**
+ * The arguments of `alchemy`: they name the declaration and nothing in it. Without `--env-file`
+ * Alchemy reads a `.env` in the working directory, so it is pointed at a file with nothing in it.
+ */
 export const runnerArgs = (declaration: string): ReadonlyArray<string> => [
   "dev",
   "--no-input",
+  "--env-file",
+  "/dev/null",
   "--stage",
   LOCAL_STAGE,
   declaration,
@@ -164,7 +170,7 @@ export const localRunner = Effect.fn("localRunner")(function* (options: LocalRun
       Effect.gen(function* () {
         yield* Queue.offer(printed, line);
         yield* Ref.update(seen, (lines) => Array.takeRight(Array.append(lines, line), TAIL));
-        if (String.includes(`ready at ${address}`)(line)) yield* Deferred.succeed(ready, undefined);
+        if (String.endsWith(`ready at ${address}`)(line)) yield* Deferred.succeed(ready, undefined);
         if (Array.some(FAILURES, (failure) => String.includes(failure)(line))) {
           yield* failed("run-failed").pipe(Effect.delay(CAUSE_FOLLOWS), Effect.forkScoped);
         }

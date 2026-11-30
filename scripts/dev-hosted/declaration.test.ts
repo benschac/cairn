@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,9 @@ import {
 
 const REPO = join(import.meta.dirname, "../..");
 const FIXTURE = join(import.meta.dirname, "fixtures/second-bucket/alchemy.run.ts");
+
+/** What the fixture Worker answers. */
+const Answer = Schema.Struct({ bindings: Schema.Array(Schema.String), setting: Schema.String });
 
 /** A port nothing listens on, asked of the system. */
 const freePort = () =>
@@ -48,11 +51,13 @@ const tracked = (...patterns: ReadonlyArray<string>) =>
 
 await test("a bucket added to the declaration is bound locally, with nothing told to the runner", async () => {
   const dataDir = mkdtempSync(join(tmpdir(), "prddd-dev-hosted-"));
+  // A `.env` left in the data directory is not read: its setting never reaches the Worker.
+  writeFileSync(join(dataDir, ".env"), "FIXTURE_SETTING=from-the-env-file\n");
   const port = await freePort();
   try {
-    const { keys, stopped } = await Effect.runPromise(
+    const { answer, stopped } = await Effect.runPromise(
       Effect.gen(function* () {
-        const answer = yield* Effect.scoped(
+        const body = yield* Effect.scoped(
           Effect.gen(function* () {
             const stack = yield* localRunner({
               declaration: FIXTURE,
@@ -68,15 +73,25 @@ await test("a bucket added to the declaration is bound locally, with nothing tol
         // Closing the scope stopped the child: nothing answers at the address any more.
         const after = yield* Effect.isFailure(HttpClient.get(`http://localhost:${port}`));
         return {
-          keys: Schema.decodeUnknownSync(Schema.Array(Schema.String))(answer),
+          answer: Schema.decodeUnknownSync(Answer)(body),
           stopped: after,
         };
       }).pipe(Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
     );
+    const keys = answer.bindings;
     assert.ok(Array.contains(keys, "FIRST"), `FIRST is not among ${Array.join(keys, ", ")}`);
     assert.ok(Array.contains(keys, "SECOND"), `SECOND is not among ${Array.join(keys, ", ")}`);
+    assert.equal(answer.setting, "unset");
     assert.ok(stopped, "the Worker still answers after the runner's scope closed");
-    assert.deepEqual(runnerArgs(FIXTURE), ["dev", "--no-input", "--stage", LOCAL_STAGE, FIXTURE]);
+    assert.deepEqual(runnerArgs(FIXTURE), [
+      "dev",
+      "--no-input",
+      "--env-file",
+      "/dev/null",
+      "--stage",
+      LOCAL_STAGE,
+      FIXTURE,
+    ]);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
@@ -160,15 +175,15 @@ await test("the local runner and the deploy run the same declaration", () => {
   // `alchemy deploy` with no entry runs `alchemy.run.ts` in its own directory, `apps/hosted`.
   assert.match(scripts.deploy, /alchemy deploy --stage prod --yes$/);
   assert.match(scripts.plan, /alchemy plan --stage prod$/);
-  assert.equal(HOSTED_DECLARATION, "apps/hosted/alchemy.run.ts");
-  assert.deepEqual(tracked(HOSTED_DECLARATION), [HOSTED_DECLARATION]);
-  assert.deepEqual(tracked("apps/hosted/*alchemy.run.*"), [HOSTED_DECLARATION]);
+  // The runner's path is absolute, since the child does not start in the checkout.
+  assert.equal(HOSTED_DECLARATION, join(REPO, "apps/hosted/alchemy.run.ts"));
+  assert.deepEqual(tracked("apps/hosted/*alchemy.run.*"), ["apps/hosted/alchemy.run.ts"]);
 });
 
 await test("nothing under scripts/dev-hosted repeats a binding of the hosted declaration", () => {
   // The names bound in the declaration's `env`, which `apps/hosted/src/env.ts` types the Worker by.
   const bindings = pipe(
-    readFileSync(join(REPO, HOSTED_DECLARATION), "utf8"),
+    readFileSync(HOSTED_DECLARATION, "utf8"),
     String.split("\n"),
     // A key of the Worker's `env`, or a binding `WorkerEnv` adds by hand, such as the assets.
     Array.flatMap((line) =>
