@@ -16,12 +16,12 @@ import {
   webWith,
 } from "./hosted-fixture.ts";
 
-const change = (id: string, cookie: string, payload: unknown) =>
+const change = (id: string, cookie: string, payload: unknown, handler = web.handler) =>
   Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(payload).pipe(
     Effect.orDie,
     Effect.flatMap((body) =>
       Effect.promise(() =>
-        web.handler(
+        handler(
           new Request(origin + `/api/documents/${id}/visibility`, {
             method: "PATCH",
             headers: { origin, cookie, "content-type": "application/json" },
@@ -370,4 +370,50 @@ it.effect("public pages and discovery are revalidated by an ETag, never stored",
     const missing = yield* send(url + "x");
     expect(missing.headers.get("cache-control")).toBe("no-store");
   }),
+);
+
+it.effect(
+  "publication that cannot refresh the room's index still answers 204 and leaves cron the index",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("refresh-fails"));
+      const doc = (yield* post(
+        `/api/workspaces/${owner.workspaceId}/documents`,
+        { clientId: "refresh-fails", title: "Refresh", markdown: "# Refresh\n\nKite." },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(Document)))).body;
+      const failing = webWith((stub, input, init) =>
+        new Request(input, init)
+          .text()
+          .then((body) =>
+            String.includes("refreshPublicIndex")(body)
+              ? new Response("unavailable", { status: 503 })
+              : stub.fetch(input, init),
+          ),
+      );
+      const published = yield* change(
+        doc.id,
+        owner.cookie,
+        { visibility: "public", acknowledged: true },
+        failing.handler,
+      );
+      expect(published.status).toBe(204);
+      const rows = yield* Effect.promise(() =>
+        env.DB.batch([
+          env.DB.prepare("select visibility from documents where id=?").bind(doc.id),
+          env.DB.prepare("select document_id from public_search_backfill where document_id=?").bind(
+            doc.id,
+          ),
+          env.DB.prepare(
+            "select id from pending_revocations where json_extract(document_ids,'$[0]')=?",
+          ).bind(doc.id),
+        ]),
+      );
+      expect(Array.map(rows, (each) => each.results)).toEqual([
+        [{ visibility: "public" }],
+        [{ document_id: doc.id }],
+        [],
+      ]);
+    }),
 );
