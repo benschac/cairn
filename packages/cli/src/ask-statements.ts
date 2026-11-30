@@ -543,6 +543,31 @@ const asks = Effect.fn("askStatements.asks")(function* (options: {
   return canPrompt && !options.yes && options.dryRun !== true;
 });
 
+export const readDraftAnswer = Effect.fn("plan.readDraftAnswer")(function* () {
+  const terminal = yield* Terminal.Terminal;
+  /** The next line the person types: none at the end of input. */
+  const line = (question: string) =>
+    terminal.display(`${question} `).pipe(
+      Effect.andThen(terminal.readLine.pipe(RunLog.waited(question))),
+      Effect.map((typed) => Option.some(String.trim(typed))),
+      Effect.catchTag("QuitError", () => Effect.succeed(Option.none<string>())),
+    );
+  let [prompt] = initialTransition(draftPromptMachine);
+  // loop: the question depends on the prompt state and ends on an answer or EOF.
+  while (prompt.value === "choosing" || prompt.value === "rewriting") {
+    const typed = yield* line(prompt.value === "choosing" ? DRAFT_QUESTION : REWRITE_QUESTION);
+    [prompt] = transition(
+      draftPromptMachine,
+      prompt,
+      Option.match(typed, {
+        onNone: () => ({ type: "closed" as const }),
+        onSome: (text) => ({ type: "answer" as const, text }),
+      }),
+    );
+  }
+  return prompt;
+});
+
 /**
  * Asks about each draft of `prd` in document order: its section's title once, then the draft, then
  * whether it is what the person meant. `save` writes the PRD after each answer, so an interrupted
@@ -567,14 +592,6 @@ export const askStatements = Effect.fn("askStatements")(function* <E, R>(
   if (!Array.isReadonlyArrayNonEmpty(pending)) {
     return prd;
   }
-  const terminal = yield* Terminal.Terminal;
-  /** The next line the person types: none at the end of input. */
-  const line = (question: string) =>
-    terminal.display(`${question} `).pipe(
-      Effect.andThen(terminal.readLine.pipe(RunLog.waited(question))),
-      Effect.map((typed) => Option.some(String.trim(typed))),
-      Effect.catchTag("QuitError", () => Effect.succeed(Option.none<string>())),
-    );
   let current = prd;
   let shown = Option.none<string>();
   // loop: end-of-input stops the entire questionnaire, including a pending rewrite.
@@ -588,19 +605,7 @@ export const askStatements = Effect.fn("askStatements")(function* <E, R>(
       onNone: () => Effect.void,
       onSome: (note) => Console.log(note),
     });
-    let [prompt] = initialTransition(draftPromptMachine);
-    // loop: the question depends on the prompt state and ends on an answer or EOF.
-    while (prompt.value === "choosing" || prompt.value === "rewriting") {
-      const typed = yield* line(prompt.value === "choosing" ? DRAFT_QUESTION : REWRITE_QUESTION);
-      [prompt] = transition(
-        draftPromptMachine,
-        prompt,
-        Option.match(typed, {
-          onNone: () => ({ type: "closed" as const }),
-          onSome: (text) => ({ type: "answer" as const, text }),
-        }),
-      );
-    }
+    const prompt = yield* readDraftAnswer();
     if (prompt.value === "closed") {
       return current;
     }

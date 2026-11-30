@@ -1,0 +1,168 @@
+import { TerminalTaskReview } from "../operations/plan-state.ts";
+import { ContinueInput, OperationError, PlanResult, operations } from "@prddd/contract";
+import { Array, Console, Effect, FileSystem, Record, Ref, Schema, Struct } from "effect";
+import { TerminalCapabilities } from "effect/cli";
+import { readDraftAnswer } from "../ask-statements.ts";
+import { reportOperationError } from "../operations/cli.ts";
+import {
+  livePlanAcceptOperation,
+  livePlanContinueOperation,
+  livePlanOperation,
+} from "../operations/plan.ts";
+import { runOperation } from "../operations/run.ts";
+import { DRAFT_QUESTION, WRITE_QUESTION, reply, type PlanOptions } from "./plan.ts";
+
+interface Mode {
+  readonly json: boolean;
+  readonly decision: string | undefined;
+  readonly answer: "yes" | "no" | undefined;
+  readonly answers: string | undefined;
+}
+
+const answersOf = Effect.fn("planCli.answers")(function* (
+  review: Extract<PlanResult, { kind: "needs-decision" }>,
+  yes: boolean,
+) {
+  const answers: Record<string, ContinueInput["answers"][keyof ContinueInput["answers"]]> = {};
+  if (review.review.checkpoint !== "statements") {
+    const word = yield* reply(
+      review.review.checkpoint === "spec" ? DRAFT_QUESTION : WRITE_QUESTION,
+      yes,
+    );
+    return {
+      decision: review.decision,
+      answer: Array.contains(["y", "yes"], word) ? "yes" : "no",
+      answers,
+    };
+  }
+  const { canPrompt } = yield* TerminalCapabilities.TerminalCapabilities;
+  let asking = canPrompt && !yes;
+  let previous = "";
+  // loop: a closed terminal skips all remaining drafts.
+  for (const draft of review.review.drafts) {
+    if (!asking) {
+      answers[draft.id] = "skip";
+      continue;
+    }
+    if (previous !== draft.section) yield* Console.log(draft.section);
+    previous = draft.section;
+    yield* Console.log(`  ${draft.text}`);
+    const prompt = yield* readDraftAnswer();
+    if (prompt.value === "closed") asking = false;
+    const answer = prompt.context.answer;
+    const { _tag: kind } = answer;
+    answers[draft.id] = kind === "rewrite" ? { rewrite: answer.text } : kind;
+  }
+  return { decision: review.decision, answer: null, answers };
+});
+const render = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
+  Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(Effect.andThen(Console.log));
+export const runPlanCli = Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
+  const terminal = yield* Console.Console;
+  const taskAnswer = yield* Ref.make<"yes" | "no" | null>(null);
+  const run = <A, R>(action: Effect.Effect<A, OperationError, R>) =>
+    (mode.json || options.yes
+      ? action
+      : Effect.provideService(action, TerminalTaskReview, taskAnswer)
+    ).pipe(
+      Effect.provideService(
+        Console.Console,
+        mode.json
+          ? Struct.assign(terminal, {
+              log: (...args: ReadonlyArray<unknown>) => terminal.error(...args),
+            })
+          : terminal,
+      ),
+      Effect.tapError((error) =>
+        mode.json ? render(OperationError, error).pipe(Effect.orDie) : Effect.void,
+      ),
+      reportOperationError,
+    );
+  const invalid = (
+    message: string,
+    hint = "Supply --continue and exactly one of --answer or --answers.",
+  ) =>
+    run(
+      Effect.fail({
+        code: "invalid-input",
+        message,
+        hint,
+        field: null,
+        changed: [],
+      }),
+    );
+  if (mode.decision === undefined && (mode.answer !== undefined || mode.answers !== undefined))
+    return yield* invalid("A continuation answer requires --continue.");
+  if (
+    mode.decision !== undefined &&
+    ((mode.answer === undefined) === (mode.answers === undefined) ||
+      options.accept !== undefined ||
+      options.spec ||
+      options.respec ||
+      options.dryRun === true ||
+      options.yes ||
+      Array.isReadonlyArrayNonEmpty(options.part ?? []) ||
+      options.planner?.model !== undefined ||
+      options.planner?.provider !== undefined ||
+      options.planner?.source !== undefined)
+  )
+    return yield* invalid("A continuation uses its stored planning options and one answer.");
+  if (options.accept !== undefined) {
+    if (
+      options.dryRun === true ||
+      options.spec ||
+      options.respec ||
+      Array.isReadonlyArrayNonEmpty(options.part ?? [])
+    )
+      return yield* invalid(
+        "--accept applies only to the selected spec section.",
+        "Run plan --accept <section> on its own.",
+      );
+    const result = yield* run(runOperation(livePlanAcceptOperation, { section: options.accept }));
+    if (mode.json) yield* render(operations["plan-accept"].output, result);
+    return yield* Effect.void;
+  }
+  const raw = {
+    part: options.part ?? [],
+    stopAfter: options.spec ? "spec" : null,
+    dryRun: options.dryRun ?? false,
+    respec: options.respec,
+    model: options.planner?.model ?? null,
+    source: options.planner?.source ?? null,
+    provider: options.planner?.provider ?? null,
+  };
+  const answers =
+    mode.answers === undefined
+      ? {}
+      : yield* (yield* FileSystem.FileSystem).readFileString(mode.answers).pipe(
+          Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(ContinueInput.fields.answers))),
+          Effect.catch(() => invalid("Could not read the statement answers as a JSON object.")),
+        );
+  let result =
+    mode.decision === undefined
+      ? yield* run(runOperation(livePlanOperation, raw))
+      : yield* run(
+          runOperation(livePlanContinueOperation, {
+            decision: mode.decision,
+            answers,
+            answer: mode.answer ?? null,
+          }),
+        );
+  if (mode.json) {
+    yield* render(PlanResult, result);
+    return yield* Effect.void;
+  }
+  // loop: every answer can produce another persisted decision.
+  while (result.kind === "needs-decision") {
+    const task = yield* Ref.getAndSet(taskAnswer, null);
+    const input =
+      task === null
+        ? yield* answersOf(result, options.yes)
+        : { decision: result.decision, answer: task, answers: {} };
+    result = yield* run(runOperation(livePlanContinueOperation, input));
+  }
+  if (result.kind === "stopped") yield* Console.log(result.message);
+  if (result.kind === "done" && Array.contains(result.wrote, ".cairn/manifest.json"))
+    yield* Console.log("Wrote .cairn/manifest.json");
+  return yield* Effect.void;
+});
