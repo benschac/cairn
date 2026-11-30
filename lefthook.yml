@@ -1,5 +1,4 @@
-# Each commit runs the fast checks; each push needs `pnpm check` to have passed at the top of the stack.
-# Do not skip either hook: see AGENTS.md.
+# Run the fast checks on commit. GitHub Actions runs the full suite on each PR.
 pre-commit:
   commands:
     check:
@@ -10,12 +9,6 @@ commit-msg:
   commands:
     trailers:
       run: node scripts/trailers/commit-msg.ts {1}
-
-pre-push:
-  commands:
-    checked:
-      run: node scripts/gate/gate.ts pre-push
-      use_stdin: true
 
 # Pulls that fast-forward or merge run post-merge. A pull that replays commits runs post-rewrite.
 post-merge:

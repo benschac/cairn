@@ -121,6 +121,29 @@ await test("each unmet requirement blocks the pull request", () => {
 const skipping = (extra: Partial<PullRequest>) =>
   blockers(pull(1, "a", "main", extra), { skipCi: true });
 
+const completed = (name: string, conclusion: string) => ({
+  __typename: "CheckRun" as const,
+  name,
+  status: "COMPLETED",
+  conclusion,
+});
+
+await test("the required check must succeed even when optional jobs skip", () => {
+  Array.forEach(["SKIPPED", "NEUTRAL"], (outcome) => {
+    const extra = { statusCheckRollup: [completed(REQUIRED_CHECK, outcome)] };
+    blocks(extra, /CI has not run "check"/);
+    assert.deepEqual(skipping(extra), []);
+    assert.deepEqual(
+      blockers(
+        pull(1, "a", "main", {
+          statusCheckRollup: [completed(REQUIRED_CHECK, "SUCCESS"), completed("deploy", outcome)],
+        }),
+      ),
+      [],
+    );
+  });
+});
+
 await test("--skip-ci lets pending and missing checks through, and still blocks a failed one", () => {
   assert.deepEqual(skipping({ statusCheckRollup: null }), []);
   assert.deepEqual(skipping({ statusCheckRollup: [] }), []);

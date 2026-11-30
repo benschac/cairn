@@ -71,7 +71,7 @@ PushOk ==
   /\ pc' = "landed"
   /\ UNCHANGED <<base, recorded, i>>
 
-\* land.ts:294-297: not a fast-forward, or the pre-push hook refuses the tip
+\* The remote can refuse the push, for example if main has advanced.
 PushRefused ==
   /\ pc = "push"
   /\ pc' = "restore"

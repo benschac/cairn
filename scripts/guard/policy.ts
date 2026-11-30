@@ -1,6 +1,6 @@
 // @effect-diagnostics preferEffectArray:off preferEffectString:off -- the guard runs before every shell command as a plain Node script and does not load Effect.
 export const BYPASS_REASON =
-  "Blocked: this command skips or disables a git hook. Each commit runs the lint, format and type checks, and each push may only send commits that `pnpm check` passed on at the top of the stack. Drop the bypass (--no-verify, git commit -n, gt --no-verify or --verify=false, LEFTHOOK=0, core.hooksPath, lefthook uninstall, or a write under .git/hooks or to the cairn-checked record), run `pnpm check`, and fix what it reports. Ask the owner before changing lefthook.yml.";
+  "Blocked: this command bypasses a git hook or modifies a protected check record. Run the normal command and fix any errors the hook reports. Ask the owner before changing lefthook.yml.";
 
 const BREAKS = new Set([";", "&", "|", "(", ")", "`", "\n"]);
 const SHELLS = new Set(["bash", "dash", "eval", "ksh", "sh", "zsh"]);

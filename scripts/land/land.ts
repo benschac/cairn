@@ -244,7 +244,7 @@ const land = Effect.fn("land")(function* ({
   yield* Console.log(Array.join(report, "\n"));
   if (skipCi) {
     yield* Effect.logWarning(
-      "--skip-ci: pending and missing checks do not block; nothing shows each branch passes CI on its own",
+      "--skip-ci uses a recorded local check for the stack tip. Pending or missing CI checks are waived.",
     );
   }
   if (blocked > 0) {
@@ -255,6 +255,8 @@ const land = Effect.fn("land")(function* ({
     }
     return yield* new StackBlocked({ blocked, total: stack.length });
   }
+
+  if (skipCi) yield* sh(process.execPath, ["scripts/gate/gate.ts", "verify-checked", tip]);
 
   const retarget = Array.filter(stack, (pull) => pull.baseRefName !== TRUNK);
   if (!push) {
@@ -317,7 +319,7 @@ const command = Command.make(
     ),
     skipCi: Flag.Boolean("skip-ci").pipe(
       Flag.withDescription(
-        "Do not wait for CI: pending checks and a check job that has not run do not block; failed checks still do",
+        "Use a recorded local check for the stack tip to waive pending or missing CI checks. Failed checks still block.",
       ),
       Flag.withDefault(false),
     ),

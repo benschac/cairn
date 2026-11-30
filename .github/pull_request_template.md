@@ -4,7 +4,7 @@
 
 ## Checks
 
-- [ ] `pnpm check` passes at the top of the stack.
+<!-- List the focused checks you ran locally. GitHub Actions runs pnpm check on this PR. -->
 
 ## Provenance
 

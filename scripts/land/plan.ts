@@ -95,7 +95,7 @@ const isWaiting = Schema.is(Schema.Literals(["PENDING", "EXPECTED"]));
 // Sorts a pull request's checks into passed, pending and failed names.
 export const checkSummary = (pull: Pick<PullRequest, "statusCheckRollup">): CheckSummary => {
   const checks = Option.getOrElse(Option.fromNullOr(pull.statusCheckRollup), Array.empty);
-  const sorted = Array.map(checks, (check) => {
+  const sorted = Array.flatMap(checks, (check) => {
     const { name, done, outcome } = Check.match(check, {
       CheckRun: (run) => ({
         name: run.name,
@@ -108,8 +108,11 @@ export const checkSummary = (pull: Pick<PullRequest, "statusCheckRollup">): Chec
         outcome: status.state,
       }),
     });
+    // A skipped or neutral required job provides the same evidence as a missing run.
+    if (done && name === REQUIRED_CHECK && (outcome === "SKIPPED" || outcome === "NEUTRAL"))
+      return [];
     const state: keyof CheckSummary = !done ? "pending" : isPassed(outcome) ? "passed" : "failed";
-    return { name, state };
+    return [{ name, state }];
   });
   const named = (state: keyof CheckSummary) =>
     Array.map(

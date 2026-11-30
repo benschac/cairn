@@ -79,8 +79,9 @@ One command runs every check:
 pnpm check
 ```
 
-A stack is checked once, at its top, not on every commit. Two lefthook hooks
-enforce that; `pnpm install` installs them.
+Run the tests relevant to your change while editing. Run the full suite locally
+at the top of a stack whenever the owner requests it. `pnpm install` installs
+the commit hooks.
 
 - `pre-commit` runs the `check:commit` script through `node --run` on every
   commit. It checks types, lint and formatting. Run it manually with
@@ -89,16 +90,10 @@ enforce that; `pnpm install` installs them.
   The hook reuses completed checks whose inputs still match.
 - `commit-msg` refuses a commit on a task's branch without its trailers; see
   "Commit trailers" below.
-- `pre-push` refuses a push that sends a commit `pnpm check` has not covered.
-  When `pnpm check` passes on a clean tree, `scripts/gate/gate.ts` records
-  HEAD as checked, and that covers HEAD and every commit below it. So before
-  you push a stack, check out its top, commit everything and run
-  `pnpm check`; then `gt submit --stack` pushes every branch. A rebase or a
-  new commit makes new commits, so run `pnpm check` at the top again.
 
-The check at the top does not show that each branch below it passes on its
-own. CI does: it runs `pnpm check` on every pull request, and `pnpm land`
-refuses a pull request whose CI `check` job has not passed on its own head.
+Submit the committed stack with `gt submit --stack`. GitHub Actions runs
+`pnpm check` on every pull request. By default, `pnpm land` requires the
+`check` job to pass on each PR.
 
 ## Commit trailers
 
@@ -220,10 +215,9 @@ land on `main` with one fast-forward push, and what blocks each one. Without
 - Do not pass `--push` or add the `reviewed` label unless the owner asks for
   it in the current conversation. The label is the owner's record that they
   reviewed that pull request; GitHub does not let an author approve their own.
-- When the stack does not sit on the current `main`, rebase it, run
-  `pnpm check` at its top, resubmit it and wait for the checks before landing.
-- Every pull request needs CI's `check` job to pass on its own head, so a
-  broken branch below a passing top still blocks the stack.
+- After rebasing the stack onto the current `main`, resubmit it and wait for CI.
+- If the owner explicitly chooses `--skip-ci`, the stack tip must be covered
+  by a recorded local `pnpm check`. Failed CI checks still block landing.
 - Restack by rebasing (`gt restack`), never by merging a base branch or `main`
   into a pull request. Landing fast-forwards `main`, so a merge commit would
   replace the pull request's own commit titles and messages in the history; the
@@ -234,7 +228,7 @@ land on `main` with one fast-forward push, and what blocks each one. Without
 Each pull request in a stack is reviewed by a second model before the owner
 reads it: Codex reviews what Claude built, and Claude reviews what Codex built.
 
-- Once the stack is committed and `pnpm check` passes at its top, run
+- Once the stack is committed, run
   `codex review --base <parent branch>` in each branch's worktree
   (`--base main` for a task that starts from `main`). `codex review` takes no
   prompt with `--base`; it reads this file.

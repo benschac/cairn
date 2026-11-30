@@ -1,14 +1,4 @@
-// Gate pushes on `pnpm check`, so a stack is checked once at its top instead of on every commit.
-//
-//   node scripts/gate/gate.ts check      run the full check (pnpm check); when it passes on a clean tree,
-//                                         record HEAD as checked
-//   node scripts/gate/gate.ts pre-push   lefthook's pre-push hook: refuse a push that sends a commit no
-//                                         checked commit contains
-//
-// A check that passes at the top of a stack covers every branch below it, so `gt submit --stack` pushes them
-// all without running the check again. A rebase rewrites the commits, so the check has to run again after it.
-// The record does not prove each branch below the top passes on its own: CI checks every pull request, and
-// `pnpm land` refuses one whose `check` job has not passed.
+// Run the full local check and record its clean HEAD for the optional --skip-ci landing path.
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -22,15 +12,14 @@ import {
   Path,
   Runtime,
   Schema,
-  Stdio,
   Stream,
   String,
 } from "effect";
-import { Command } from "effect/cli";
+import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { replaceFile } from "../../packages/cli/src/atomic-write.ts";
-import { appendRecord, pushedCommits, RECORD_FILE, recordedCommits } from "./checked.ts";
+import { appendRecord, RECORD_FILE, recordedCommits } from "./checked.ts";
 import { holdCheckLock, LOCK_FILE } from "./lock.ts";
 
 // Each expected failure logs its own message once (see the commands below), so the runtime is told not to print it again.
@@ -43,16 +32,12 @@ class CheckFailed extends Schema.TaggedError<CheckFailed>()("CheckFailed", {
   }
 }
 
-class PushUnchecked extends Schema.TaggedError<PushUnchecked>()("PushUnchecked", {
-  commits: Schema.Array(Schema.String),
+class TipUnchecked extends Schema.TaggedError<TipUnchecked>()("TipUnchecked", {
+  tip: Schema.String,
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    const listed = Array.join(
-      Array.map(this.commits, (sha) => String.takeLeft(sha, 7)),
-      ", ",
-    );
-    return `Push refused: no commit that passed \`pnpm check\` contains ${listed}. Check out the top of the stack, commit everything, run \`pnpm check\` and push again.`;
+    return `No local check covers ${this.tip}. Wait for CI or run pnpm check at the stack tip before landing with --skip-ci.`;
   }
 }
 
@@ -126,15 +111,12 @@ const check = Command.make("check", {}, () =>
     const short = String.takeLeft(after.head, 7);
     if (!(before.clean && after.clean && before.head === after.head)) {
       return yield* Effect.logWarning(
-        `Passed, but ${short} was not recorded as checked: the tree had uncommitted changes or HEAD moved. Commit everything and run pnpm check again before pushing.`,
+        `Passed, but ${short} was not recorded as checked: the tree had uncommitted changes or HEAD moved.`,
       );
     }
     const { file, record } = yield* readRecord;
-    // Replaced whole: pre-push reads this file, and a truncated record would refuse every push.
     yield* replaceFile(file, appendRecord(record, after.head));
-    return yield* Effect.logInfo(
-      `Recorded ${short} as checked: it and every commit below it may be pushed.`,
-    );
+    return yield* Effect.logInfo(`Recorded ${short} as checked.`);
   }).pipe(
     Effect.scoped,
     // Each expected failure logs its own message once; the runtime prints anything else.
@@ -142,38 +124,25 @@ const check = Command.make("check", {}, () =>
   ),
 ).pipe(Command.withDescription("Run pnpm check and record HEAD as checked when it passes"));
 
-const prePush = Command.make("pre-push", {}, () =>
+const verifyChecked = Command.make("verify-checked", { tip: Argument.String("tip") }, ({ tip }) =>
   Effect.gen(function* () {
-    const stdio = yield* Stdio.Stdio;
-    const input = yield* Stream.mkString(Stream.decodeText(stdio.stdin));
-    const pushed = pushedCommits(input);
+    // Resolve the tip first. --ignore-missing below is only for old receipts whose commits were pruned.
+    const commit = yield* git(["rev-parse", "--verify", "--end-of-options", `${tip}^{commit}`]);
     const checked = recordedCommits((yield* readRecord).record);
-    // A pushed commit is covered when nothing in its history lies outside every checked commit's history.
-    const unchecked = yield* Effect.filter(
-      pushed,
-      (sha) =>
-        Effect.map(
-          git(Array.appendAll(["rev-list", "--ignore-missing", "-n", "1", sha, "--not"], checked)),
-          String.isNonEmpty,
-        ),
-      { concurrency: 4 },
+    const uncovered = yield* git(
+      Array.appendAll(["rev-list", "--ignore-missing", "-n", "1", commit, "--not"], checked),
     );
-    if (Array.isReadonlyArrayNonEmpty(unchecked)) {
-      return yield* new PushUnchecked({ commits: unchecked });
-    }
-    return yield* Effect.logInfo(
-      "Push allowed: a commit that passed pnpm check contains every pushed commit.",
-    );
+    if (String.isNonEmpty(uncovered)) return yield* new TipUnchecked({ tip: commit });
+    return yield* Effect.logInfo(`Local check covers ${commit}.`);
   }).pipe(
-    Effect.tapErrorTag(["PushUnchecked", "GitFailed"], (error) => Effect.logError(error.message)),
+    Effect.tapErrorTag(["TipUnchecked", "GitFailed"], (error) => Effect.logError(error.message)),
   ),
-).pipe(Command.withDescription("Refuse a push that sends a commit no checked commit contains"));
+).pipe(Command.withDescription("Verify that a recorded local check covers the stack tip"));
 
-// Logs go to stderr so they show next to the hook's output.
 const logger = Logger.layer([Logger.withConsoleError(Logger.formatSimple)]);
 
 Command.make("gate").pipe(
-  Command.withSubcommands([check, prePush]),
+  Command.withSubcommands([check, verifyChecked]),
   Command.run({ version: "0.0.0" }),
   Effect.provide(Layer.mergeAll(logger, NodeServices.layer)),
   NodeRuntime.runMain,
