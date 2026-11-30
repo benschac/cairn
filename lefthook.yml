@@ -16,3 +16,14 @@ pre-push:
     checked:
       run: node scripts/gate/gate.ts pre-push
       use_stdin: true
+
+# Pulls that fast-forward or merge run post-merge. A pull that replays commits runs post-rewrite.
+post-merge:
+  commands:
+    refresh-manifest:
+      run: node --run prd -- status > /dev/null
+
+post-rewrite:
+  commands:
+    refresh-manifest:
+      run: if [ "{1}" = rebase ]; then node --run prd -- status > /dev/null; fi
