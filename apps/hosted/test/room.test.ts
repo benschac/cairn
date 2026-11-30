@@ -61,6 +61,18 @@ const inRoom = <A, E>(document: DocumentId, effect: Effect.Effect<A, E, RoomServ
 const hibernate = (document: DocumentId) =>
   Effect.promise(() => evictDurableObject(env.ROOMS.getByName(document)));
 
+/** The access of each socket the room of `document` holds whose attachment still grants one. */
+const heldAccess = (document: DocumentId) =>
+  Effect.promise(() =>
+    runInDurableObject(env.ROOMS.getByName(document), (_room: PrdRoom, state) =>
+      Array.getSomes(
+        Array.map(state.getWebSockets(), (socket) =>
+          Option.map(decodeAttachment(socket.deserializeAttachment()), ({ access }) => access),
+        ),
+      ),
+    ),
+  );
+
 /** The Worker's `appendEvents` call into the room of `document`. */
 const append = (document: DocumentId, epoch: number, events: ReadonlyArray<RoomEvent>) =>
   withRoom(env.ROOMS.getByName(document), (room) => room.appendEvents({ epoch, events }));
@@ -93,6 +105,7 @@ interface Client {
 }
 
 const decodeFrame = Schema.decodeUnknownOption(Schema.fromJsonString(RoomMessage));
+const decodeAttachment = Schema.decodeUnknownOption(SocketAttachmentJson);
 const encodeReading = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Struct({ reading: PrdSectionId })),
 );
@@ -503,9 +516,13 @@ it.effect("revoking membership evicts an open socket and persists its authorizat
     ).pipe(Effect.provide(bindings));
     const reader = yield* connect(document, member.cookie);
     yield* nextOf(reader, "reading");
+    const before = yield* heldAccess(document);
     yield* revoke({ kind: "member", workspace: owner.workspaceId, user: member.userId }).pipe(
       Effect.provide(bindings),
     );
+    // The room let go of the socket before the removal returned, not at some later delivery.
+    const after = yield* heldAccess(document);
+    expect([before, after]).toEqual([["edit"], []]);
     const message = yield* nextOf(reader, "access");
     const code = yield* Deferred.await(reader.closed).pipe(Effect.timeout("5 seconds"));
     const state = yield* send(`/api/documents/${document}/state`, { cookie: member.cookie });
@@ -514,6 +531,49 @@ it.effect("revoking membership evicts an open socket and persists its authorizat
     const event = yield* eventOf(0);
     const rejected = yield* Effect.flip(append(document, 0, [event]));
     expect(rejected).toBeInstanceOf(StaleAuthorization);
+  }),
+);
+
+it.effect("removing a member tells the rooms of the workspace's documents at once", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const member = yield* signIn(address("member"));
+    const documents = yield* Effect.forEach(Array.range(1, 3), () =>
+      addDocument(owner.workspaceId, owner.userId),
+    );
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into member(id,userId,organizationId,role,createdAt)
+    select ${randomId("mem")},${member.userId},organization_id,'member',0 from workspaces where id=${owner.workspaceId}`,
+    ).pipe(Effect.provide(bindings));
+    // A room answers only once every room has been called; told one after another, the first ones give up.
+    const arrived = MutableRef.make(0);
+    const allArrived = yield* Deferred.make<void>();
+    const gathering = new Proxy(env.ROOMS, {
+      get: (target, key) =>
+        key === "getByName"
+          ? (name: string) => ({
+              fetch: (input: RequestInfo, init?: RequestInit) => {
+                if (MutableRef.incrementAndGet(arrived) === Array.length(documents))
+                  Deferred.doneUnsafe(allArrived, Effect.void);
+                return Effect.runPromise(
+                  Deferred.await(allArrived).pipe(Effect.timeout("2 seconds")),
+                ).then(() => target.getByName(name).fetch(input, init));
+              },
+            })
+          : Reflect.get(target, key),
+    });
+    yield* revoke({ kind: "member", workspace: owner.workspaceId, user: member.userId }).pipe(
+      Effect.provide(HostedEnv.layer(Struct.assign(env, { ROOMS: gathering }))),
+    );
+    const event = yield* eventOf(0);
+    const refused = yield* Effect.forEach(documents, (document) =>
+      Effect.match(append(document, 0, [event]), {
+        onFailure: Schema.is(StaleAuthorization),
+        onSuccess: () => false,
+      }),
+    );
+    expect(refused).toEqual([true, true, true]);
   }),
 );
 

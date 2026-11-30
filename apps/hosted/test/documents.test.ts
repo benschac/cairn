@@ -62,7 +62,6 @@ it.effect(
         owner.cookie,
       ).pipe(Effect.flatMap(answerOf(RevisionBody)));
       expect(firstEdit.body.number).toBe(2);
-      expect(second.body.current.prd).not.toBe(a.body.current.prd);
       const updated = yield* Effect.promise(() =>
         web.handler(
           new Request(origin + base, {
@@ -110,6 +109,31 @@ it.effect(
       );
       expect(over.body.used).toBe(3);
     }),
+);
+
+it.effect("two documents that both have prd.goal keep their own sections", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("same-section"));
+    const path = `/api/workspaces/${owner.workspaceId}/documents`;
+    const sources = [
+      { clientId: "launch", markdown: "# Goal {#prd.goal}\n\nShip the launch.\n" },
+      {
+        clientId: "billing",
+        markdown: "# Goal {#prd.goal}\n\nCharge for plans.\n",
+        title: "Billing",
+      },
+    ];
+    const kept = yield* Effect.forEach(sources, (input) =>
+      post(path, input, owner.cookie).pipe(
+        Effect.flatMap(answerOf(Document)),
+        Effect.flatMap(({ body }) => send("/api/documents/" + body.id, { cookie: owner.cookie })),
+        Effect.flatMap(answerOf(DocumentView)),
+        Effect.map(({ body }) => body.markdown),
+      ),
+    );
+    expect(kept).toEqual(Array.map(sources, ({ markdown }) => markdown));
+  }),
 );
 
 it.effect(

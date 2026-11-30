@@ -1,5 +1,5 @@
 import { DocumentId, UserId, WorkspaceId, AgentId, type Principal } from "@prddd/contract/hosted";
-import { Schema } from "effect";
+import { Match, Schema } from "effect";
 
 /** The grant withdrawn in the control plane, persisted so cron can retry room notifications. */
 export const RevokeTarget = Schema.Union([
@@ -21,11 +21,23 @@ export const RevocationNotice = Schema.Union([
 ]);
 export type RevocationNotice = typeof RevocationNotice.Type;
 
+/** Whether `principal` is `user` or one of their agents. */
+const actsFor = (user: UserId, principal: Principal) =>
+  Match.value(principal).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      user: ({ userId }) => userId === user,
+      agent: (agent) => agent.for === user,
+      anonymous: () => false,
+    }),
+  );
+
 export const affectedPrincipal = (target: RevocationNotice, principal: Principal) =>
-  target.kind === "visibility" ||
-  target.kind === "access" ||
-  (target.kind === "agent"
-    ? principal.kind === "agent" && principal.agentId === target.agent
-    : principal.kind === "user"
-      ? principal.userId === target.user
-      : principal.kind === "agent" && principal.for === target.user);
+  Match.value(target).pipe(
+    Match.discriminatorsExhaustive("kind")({
+      visibility: () => true,
+      access: () => true,
+      agent: ({ agent }) => principal.kind === "agent" && principal.agentId === agent,
+      member: ({ user }) => actsFor(user, principal),
+      grant: ({ user }) => actsFor(user, principal),
+    }),
+  );
