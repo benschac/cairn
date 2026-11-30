@@ -98,6 +98,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 1, name: "init" },
       { migration_id: 2, name: "notes" },
       { migration_id: 3, name: "note_labels" },
+      { migration_id: 4, name: "operations" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

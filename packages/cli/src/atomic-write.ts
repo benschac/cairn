@@ -6,7 +6,8 @@
 //
 // A script under scripts/ imports this file by relative path, so it imports only from "effect".
 
-import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import type { PlatformError } from "effect/PlatformError";
+import { Effect, FileSystem, Option, Path, Predicate, Schema } from "effect";
 
 /** `createFile` found `path` already there and left it as it was. */
 export class FileAlreadyExists extends Schema.TaggedError<
@@ -25,7 +26,7 @@ const PERMISSIONS = 0o7777;
  * `contents` written to a file of the target's name in a new directory beside `target`, which the scope
  * removes with whatever is left in it.
  */
-const staged = Effect.fnUntraced(function* (target: string, contents: string) {
+const staged = Effect.fnUntraced(function* (target: string, contents: string | Uint8Array) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* fs.makeTempDirectoryScoped({
@@ -33,7 +34,9 @@ const staged = Effect.fnUntraced(function* (target: string, contents: string) {
     prefix: ".write-",
   });
   const file = path.join(directory, path.basename(target));
-  yield* fs.writeFileString(file, contents);
+  yield* Predicate.isString(contents)
+    ? fs.writeFileString(file, contents)
+    : fs.writeFile(file, contents);
   return file;
 });
 
@@ -41,7 +44,14 @@ const staged = Effect.fnUntraced(function* (target: string, contents: string) {
  * Replaces `target` with `contents`, or creates it. A reader sees the old contents or the new ones, never a
  * mix, and a failed or interrupted write leaves the old file. An existing file keeps its mode.
  */
-export const replaceFile = Effect.fn("replaceFile")(function* (target: string, contents: string) {
+export const replaceFile = Effect.fn("replaceFile")(function* (
+  target: string,
+  contents: string | Uint8Array,
+  publish: (
+    staged: string,
+    rename: Effect.Effect<void, PlatformError>,
+  ) => Effect.Effect<void, PlatformError> = (_staged, rename) => rename,
+) {
   const fs = yield* FileSystem.FileSystem;
   const file = yield* staged(target, contents);
   const existing = yield* fs.stat(target).pipe(
@@ -52,7 +62,7 @@ export const replaceFile = Effect.fn("replaceFile")(function* (target: string, c
     onNone: () => Effect.void,
     onSome: (info) => fs.chmod(file, info.mode & PERMISSIONS),
   });
-  yield* fs.rename(file, target);
+  yield* publish(file, fs.rename(file, target));
 }, Effect.scoped);
 
 /**

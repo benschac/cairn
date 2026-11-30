@@ -27,6 +27,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { MainCheckout } from "./main-checkout.ts";
+import { migration as operations } from "./migrations/0004_operations.ts";
 import { migration as init } from "./migrations/0001_init.ts";
 import { migration as notes } from "./migrations/0002_notes.ts";
 import { migration as noteLabels } from "./migrations/0003_note_labels.ts";
@@ -133,11 +134,12 @@ export const readNotes = Effect.gen(function* () {
 });
 
 /** Runs the migrations that have not run yet. Listed here, so a bundled CLI scans no directory. */
-const migrations = SqliteMigrator.layer({
+export const migrations = SqliteMigrator.layer({
   loader: SqliteMigrator.fromRecord({
     "0001_init": init,
     "0002_notes": notes,
     "0003_note_labels": noteLabels,
+    "0004_operations": operations,
   }),
 });
 
