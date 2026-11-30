@@ -97,12 +97,16 @@ const update = Effect.fn("changeVisibility")(function* (
       );
     return yield* new StaleAuthorization({ message: "The document changed. Retry." });
   }
-  if (next === "public") {
-    yield* withRoom(ROOMS.getByName(id), (client) => client.refreshPublicIndex());
-    yield* Effect.promise(() =>
-      DB.prepare("delete from public_search_backfill where document_id=?").bind(id).run(),
+  if (next === "public")
+    // The visibility is committed. A room that cannot index now leaves the backfill row for cron.
+    yield* withRoom(ROOMS.getByName(id), (client) => client.refreshPublicIndex()).pipe(
+      Effect.andThen(
+        Effect.promise(() =>
+          DB.prepare("delete from public_search_backfill where document_id=?").bind(id).run(),
+        ),
+      ),
+      Effect.catchCause((cause) => Effect.logWarning("Deferred public search body", id, cause)),
     );
-  }
   return yield* deliverRevocations(Option.some(operation)).pipe(Effect.orDie);
 });
 export const VisibilityLive = HttpApiBuilder.group(HostedApi, "visibility", (handlers) =>
