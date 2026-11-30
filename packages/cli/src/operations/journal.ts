@@ -1,20 +1,34 @@
 import type { PlatformError } from "effect/PlatformError";
 import { Array, Effect, FileSystem, Option, Path, Schema } from "effect";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlSchema } from "effect/sql";
 
 import { isAbandoned, ownerBirth, runtimeOrigin } from "./owner.ts";
 import { cleanStage } from "./stages.ts";
 
 const pathsJson = Schema.fromJsonString(Schema.Array(Schema.String));
-const decodePaths = Schema.decodeUnknownEffect(pathsJson);
 const encodePaths = Schema.encodeEffect(pathsJson);
 
-interface Replacement {
-  readonly operationId: string;
-  readonly path: string;
-  readonly device: string;
-  readonly inode: string;
-}
+const Replacement = Schema.Struct({
+  operationId: Schema.String,
+  path: Schema.String,
+  device: Schema.String,
+  inode: Schema.String,
+});
+type Replacement = typeof Replacement.Type;
+const Stage = Schema.Struct({ path: Schema.String, stageId: Schema.String });
+/** An operation that may need a warning, with the owner of the operation that reported it, if any. */
+const Unreported = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  outcome: Schema.NullOr(Schema.String),
+  ownerPid: Schema.Int,
+  ownerBirth: Schema.NullOr(Schema.String),
+  ownerOrigin: Schema.NullOr(Schema.String),
+  reporter: Schema.NullOr(Schema.String),
+  reporterPid: Schema.NullOr(Schema.Int),
+  reporterBirth: Schema.NullOr(Schema.String),
+  reporterOrigin: Schema.NullOr(Schema.String),
+});
 
 export const startOperation = Effect.fn("operations.start")(function* (
   id: string,
@@ -44,35 +58,65 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
     sql`UPDATE operations SET changed=json_insert(changed,'$[#]',${file}) WHERE id=${operation}
       AND NOT EXISTS (SELECT 1 FROM json_each(changed) WHERE value=${file})`;
 
+  const replacementsOf = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: Replacement,
+    execute: (operation) =>
+      sql`SELECT * FROM operation_replacements WHERE operation_id=${operation}`,
+  });
+  const replacementsBefore = SqlSchema.findAll({
+    Request: Replacement,
+    Result: Replacement,
+    execute: (own) =>
+      sql`SELECT * FROM operation_replacements WHERE path=${own.path} AND NOT (operation_id=${own.operationId} AND device=${own.device} AND inode=${own.inode})`,
+  });
+  const stagesOf = SqlSchema.findAll({
+    Request: Schema.String,
+    Result: Stage,
+    execute: (operation) =>
+      sql`SELECT path,stage_id FROM operation_stages WHERE operation_id=${operation}`,
+  });
+  const unreported = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Unreported,
+    execute: () => sql`
+        SELECT o.id,o.name,o.outcome,o.owner_pid,o.owner_birth,o.owner_origin,o.reporter,
+          r.owner_pid AS reporter_pid,r.owner_birth AS reporter_birth,r.owner_origin AS reporter_origin
+        FROM operations o LEFT JOIN operations r ON r.id=o.reporter
+        WHERE o.reported=0 AND (o.outcome='interrupted' OR o.outcome IS NULL) AND o.id!=${id} ORDER BY o.started_at,o.id`,
+  });
+  const markInterrupted = SqlSchema.findOne({
+    Request: Schema.String,
+    Result: Schema.Struct({ changed: pathsJson }),
+    execute: (operation) =>
+      sql`UPDATE operations SET reporter=${id},outcome='interrupted',ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=${operation} RETURNING changed`,
+  });
+
   // While holding the database write lock, inspect the target inode before another rename can replace it.
+  // Succeeds with whether it recovered any entry.
   const recover = Effect.fnUntraced(function* (entries: ReadonlyArray<Replacement>) {
-    let recovered = false;
-    yield* Effect.forEach(
-      entries,
-      (entry) =>
-        Effect.gen(function* () {
-          const target = path.resolveWithin(root, entry.path);
-          if (Option.isNone(target)) return;
-          const info = yield* fs.lstat(target.value).pipe(
-            Effect.asSome,
-            Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-          );
-          if (
-            Option.exists(
-              info,
-              (stat) =>
-                stat.dev.toString() === entry.device &&
-                Option.exists(stat.ino, (ino) => ino.toString() === entry.inode),
-            )
-          ) {
-            recovered = true;
-            yield* record(entry.operationId, entry.path);
-            yield* sql`DELETE FROM operation_replacements WHERE operation_id=${entry.operationId} AND path=${entry.path} AND device=${entry.device} AND inode=${entry.inode}`;
-          }
-        }),
-      { discard: true },
+    const recovered = yield* Effect.forEach(entries, (entry) =>
+      Effect.gen(function* () {
+        const target = path.resolveWithin(root, entry.path);
+        if (Option.isNone(target)) return false;
+        const info = yield* fs.lstat(target.value).pipe(
+          Effect.asSome,
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+        );
+        const published = Option.exists(
+          info,
+          (stat) =>
+            stat.dev.toString() === entry.device &&
+            Option.exists(stat.ino, (ino) => ino.toString() === entry.inode),
+        );
+        if (published) {
+          yield* record(entry.operationId, entry.path);
+          yield* sql`DELETE FROM operation_replacements WHERE operation_id=${entry.operationId} AND path=${entry.path} AND device=${entry.device} AND inode=${entry.inode}`;
+        }
+        return published;
+      }),
     );
-    return recovered;
+    return Array.some(recovered, (published) => published);
   });
 
   return {
@@ -92,8 +136,12 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
       sql
         .withTransaction(
           Effect.gen(function* () {
-            const entries =
-              yield* sql<Replacement>`SELECT * FROM operation_replacements WHERE path=${file} AND NOT (operation_id=${id} AND device=${device} AND inode=${inode})`;
+            const entries = yield* replacementsBefore({
+              operationId: id,
+              path: file,
+              device,
+              inode,
+            });
             // Commit evidence of older renames before replacing their inode. The next
             // transaction rechecks under the write lock in case another writer published.
             if (yield* recover(entries)) return false;
@@ -106,7 +154,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
         .pipe(
           Effect.repeat({ until: (published) => published }),
           Effect.asVoid,
-          Effect.catchTag("SqlError", Effect.die),
+          Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
         ),
     finish: (
       outcome: "ok" | "failed" | "interrupted",
@@ -127,32 +175,12 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
     /** Records as published what a stopped operation renamed into place but never committed. */
     reconcile: (operation: string) =>
       sql
-        .withTransaction(
-          Effect.flatMap(
-            sql<Replacement>`SELECT * FROM operation_replacements WHERE operation_id=${operation}`,
-            recover,
-          ),
-        )
+        .withTransaction(Effect.flatMap(replacementsOf(operation), recover))
         .pipe(Effect.asVoid, Effect.orDie),
     warnings: sql
       .withTransaction(
         Effect.gen(function* () {
-          const rows = yield* sql<{
-            id: string;
-            name: string;
-            outcome: string | null;
-            ownerPid: number;
-            ownerBirth: string | null;
-            ownerOrigin: string | null;
-            reporterBirth: string | null;
-            reporterOrigin: string | null;
-            reporterPid: number | null;
-            reporter: string | null;
-          }>`
-        SELECT o.id,o.name,o.outcome,o.owner_pid,o.owner_birth,o.owner_origin,o.reporter,
-          r.owner_pid AS reporter_pid,r.owner_birth AS reporter_birth,r.owner_origin AS reporter_origin
-        FROM operations o LEFT JOIN operations r ON r.id=o.reporter
-        WHERE o.reported=0 AND (o.outcome='interrupted' OR o.outcome IS NULL) AND o.id!=${id} ORDER BY o.started_at,o.id`;
+          const rows = yield* unreported(undefined);
           const warnings = yield* Effect.forEach(rows, (row) =>
             Effect.gen(function* () {
               if (
@@ -166,13 +194,8 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
                 !(yield* isAbandoned(row.reporterPid, row.reporterBirth, row.reporterOrigin))
               )
                 return Option.none<string>();
-              const entries =
-                yield* sql<Replacement>`SELECT * FROM operation_replacements WHERE operation_id=${row.id}`;
-              yield* recover(entries);
-              const stages = yield* sql<{
-                path: string;
-                stageId: string;
-              }>`SELECT path,stage_id FROM operation_stages WHERE operation_id=${row.id}`;
+              yield* Effect.flatMap(replacementsOf(row.id), recover);
+              const stages = yield* stagesOf(row.id);
               yield* Effect.forEach(stages, (stage) => cleanStage(root, stage), {
                 discard: true,
               }).pipe(
@@ -180,10 +203,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
                 Effect.provideService(Path.Path, path),
               );
               yield* sql`DELETE FROM operation_stages WHERE operation_id=${row.id}`;
-              const [updated] = yield* sql<{
-                changed: string;
-              }>`UPDATE operations SET reporter=${id},outcome='interrupted',ended_at=COALESCE(ended_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=${row.id} RETURNING changed`;
-              const changed = yield* decodePaths(updated?.changed);
+              const { changed } = yield* markInterrupted(row.id);
               yield* sql`DELETE FROM operation_replacements WHERE operation_id=${row.id}`;
               return Option.some(
                 `${row.name} was interrupted. Changed files: ${Array.isReadonlyArrayEmpty(changed) ? "none" : Array.join(changed, ", ")}.`,

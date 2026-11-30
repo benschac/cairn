@@ -72,11 +72,14 @@ const safeIssues = SchemaIssue.makeFormatterStandardSchemaV1({
   checkHook: () => "Invalid input.",
 });
 const invalidInput = (schema: Schema.Top, error: Schema.SchemaError) => {
-  const issue = Option.getOrUndefined(Array.head(safeIssues(error.issue).issues));
+  const segments = Array.head(safeIssues(error.issue).issues).pipe(
+    Option.flatMap((issue) => Option.fromUndefinedOr(issue.path)),
+    Option.getOrElse(() => []),
+  );
   let ast = SchemaAST.toEncoded(schema.ast);
   const fields: string[] = [];
   // loop: each component must be declared by the preceding schema node.
-  for (const segment of issue?.path ?? []) {
+  for (const segment of segments) {
     const key = Predicate.isPropertyKey(segment) ? segment : segment.key;
     const property = SchemaAST.isObjects(ast)
       ? Array.findFirst(ast.propertySignatures, (field) => field.name === key)
