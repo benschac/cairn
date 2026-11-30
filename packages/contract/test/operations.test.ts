@@ -5,7 +5,13 @@ import { Finding, humanOnly, OperationError, operations } from "../src/operation
 
 it("keeps human-only commands outside the operation registry", () => {
   Array.forEach(Record.values(operations), (op) => {
-    expect(op.command).toBe(`prd ${op.name}`);
+    const cliName =
+      op.name === "plan-continue"
+        ? "plan --continue"
+        : op.name === "plan-accept"
+          ? "plan --accept"
+          : op.name;
+    expect(op.command).toBe(`prd ${cliName}`);
     expect(Array.some(humanOnly, (name) => String.startsWith(`prd ${name}`)(op.command))).toBe(
       false,
     );

@@ -233,7 +233,7 @@ const titleOf = (
   );
 
 /** The drafts of `prd` that have an ID, in document order; with `owners`, only the ones they own. */
-const pendingOf = (prd: string, owners: Owners): ReadonlyArray<Pending> => {
+export const pendingOf = (prd: string, owners: Owners): ReadonlyArray<Pending> => {
   const { items, sections, statements } = readOf(prd);
   return Array.filterMap(statements, ({ draft, id, owner, text }) =>
     draft && id !== undefined && ownedBy(owners)(owner)

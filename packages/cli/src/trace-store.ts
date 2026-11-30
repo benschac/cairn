@@ -29,6 +29,7 @@ import type { SqlError } from "effect/sql/SqlError";
 import { MainCheckout } from "./main-checkout.ts";
 import { migration as operations } from "./migrations/0004_operations.ts";
 import { migration as usageReports } from "./migrations/0005_usage_reports.ts";
+import { migration as planDecisions } from "./migrations/0006_plan_decisions.ts";
 import { migration as init } from "./migrations/0001_init.ts";
 import { migration as notes } from "./migrations/0002_notes.ts";
 import { migration as noteLabels } from "./migrations/0003_note_labels.ts";
@@ -142,6 +143,7 @@ export const migrations = SqliteMigrator.layer({
     "0003_note_labels": noteLabels,
     "0004_operations": operations,
     "0005_usage_reports": usageReports,
+    "0006_plan_decisions": planDecisions,
   }),
 });
 

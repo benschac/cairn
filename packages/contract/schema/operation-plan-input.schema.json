@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "part": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+    },
+    "stopAfter": { "anyOf": [{ "type": "string", "enum": ["spec"] }, { "type": "null" }] },
+    "dryRun": { "type": "boolean" },
+    "respec": { "type": "boolean" },
+    "source": { "anyOf": [{ "type": "string", "enum": ["cli", "api"] }, { "type": "null" }] },
+    "provider": {
+      "anyOf": [
+        { "type": "string", "enum": ["anthropic", "openai", "openrouter", "openai-compatible"] },
+        { "type": "null" }
+      ]
+    },
+    "model": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+  },
+  "required": ["part", "stopAfter", "dryRun", "respec", "source", "provider", "model"],
+  "additionalProperties": true,
+  "$defs": {}
+}

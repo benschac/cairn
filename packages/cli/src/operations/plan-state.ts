@@ -1,0 +1,39 @@
+import { Judgment, PlanInput, PlanReview, PrdSectionId, SpecSectionId } from "@prddd/contract";
+import { Schema } from "effect";
+
+export const decisionFiles = [
+  "prd.md",
+  "spec.md",
+  "spec.json",
+  "manifest.json",
+  "judgments.json",
+] as const;
+export const PlanFile = Schema.Literals(decisionFiles);
+export const PendingPlan = Schema.Struct({
+  review: PlanReview,
+  mapped: Schema.Boolean,
+  items: Schema.Array(PrdSectionId),
+  sections: Schema.Array(SpecSectionId),
+  judgments: Schema.Array(Judgment),
+  writes: Schema.Array(Schema.Struct({ file: PlanFile, text: Schema.String })),
+});
+export type PendingPlan = typeof PendingPlan.Type;
+export const pending = (
+  review: PlanReview,
+  state: Partial<Omit<PendingPlan, "review">> = {},
+): PendingPlan => ({
+  review,
+  mapped: false,
+  items: [],
+  sections: [],
+  judgments: [],
+  writes: [],
+  ...state,
+});
+/** Returning a review suspends this specific running plan without reading a terminal. */
+export class PlanningCheckpoint extends Schema.TaggedError<PlanningCheckpoint>()(
+  "PlanningCheckpoint",
+  { state: PendingPlan },
+) {}
+export const DecisionPayload = Schema.Struct({ input: PlanInput, state: PendingPlan });
+export type DecisionPayload = typeof DecisionPayload.Type;

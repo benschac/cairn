@@ -76,6 +76,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
   });
 
   return {
+    sql,
     reserve: (file: string, stageId: string) =>
       sql`INSERT INTO operation_stages(operation_id,path,stage_id)
         VALUES (${id},${file},${stageId})`.pipe(Effect.asVoid, Effect.orDie),
