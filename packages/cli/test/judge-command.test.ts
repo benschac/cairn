@@ -11,6 +11,7 @@ import {
   Array,
   FileSystem,
   Effect,
+  Exit,
   HashMap,
   Layer,
   Match,
@@ -557,5 +558,73 @@ it.effect("legacy model disagreements remain advisory under strict judging", () 
       action: "none",
       recommendation: { applied: false },
     });
+  }),
+);
+
+/** A history judgment as `prd plan` records it for task `id`. */
+const historyOf = (id: string) => ({
+  question: "history",
+  target: { kind: "task", id },
+  answer: { unanswered: "Missing", description: "History is derived from recorded outcomes." },
+  at: "2026-01-01T00:00:00.000Z",
+  inputHash: String.repeat(64)("0"),
+  verdict: "pass",
+  message: "no history in uncategorised",
+  action: "none",
+  round: 1,
+});
+
+it.effect("keeps the history judgments prd plan recorded for tasks still in the manifest", () =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const files = {
+      "manifest.json": manifestOf(FIRST_MODEL),
+      "prd.md": PRD,
+      "spec.md": SPEC,
+      "judgments.json": encodeJson({
+        version: 1,
+        model: "an older judge",
+        judgments: [historyOf("t1"), historyOf("gone")],
+      }),
+    };
+    const { after } = yield* inCheckout(
+      files,
+      Effect.gen(function* () {
+        yield* judgePlan(both);
+        yield* judgePlan({ fresh: true, strict: false });
+      }).pipe(Effect.provide(judging(calls, 1))),
+    );
+    const kept = Array.filter(
+      decodeJudgments(textOf(after, "judgments.json")).judgments,
+      ({ question }) => question === "history",
+    );
+    expect(Array.map(kept, ({ target }) => (target.kind === "task" ? target.id : ""))).toEqual([
+      "t1",
+    ]);
+  }),
+);
+
+it.effect("--fresh replaces a judgments.json that does not decode; without it the run fails", () =>
+  Effect.gen(function* () {
+    const calls = yield* Ref.make(0);
+    const files = {
+      "manifest.json": manifestOf(FIRST_MODEL),
+      "prd.md": PRD,
+      "spec.md": SPEC,
+      "judgments.json": '{"version": 1, "judgments": [',
+    };
+    const fresh = yield* inCheckout(
+      files,
+      judgePlan({ fresh: true, strict: false }).pipe(Effect.provide(judging(calls, 1))),
+    );
+    expect(
+      Array.length(decodeJudgments(textOf(fresh.after, "judgments.json")).judgments),
+    ).toBeGreaterThan(0);
+    const reused = yield* inCheckout(
+      files,
+      Effect.exit(judgePlan(both)).pipe(Effect.provide(judging(calls, 1))),
+    );
+    expect(Exit.isFailure(reused.result)).toBe(true);
+    expect(textOf(reused.after, "judgments.json")).toBe(files["judgments.json"]);
   }),
 );
