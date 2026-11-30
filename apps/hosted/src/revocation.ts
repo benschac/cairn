@@ -48,7 +48,8 @@ export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
           onSuccess: () => sql`delete from pending_revocations where id=${id}`,
         }),
       ),
-    { discard: true },
+    // Rooms are independent; a removal across many documents should not wait on each in turn.
+    { concurrency: 8, discard: true },
   );
 });
 

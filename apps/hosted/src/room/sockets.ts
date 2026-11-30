@@ -7,6 +7,7 @@ import {
   DateTime,
   Effect,
   Layer,
+  Match,
   Option,
   Predicate,
   Record,
@@ -270,20 +271,21 @@ export class Sockets extends Context.Service<
               ({ socket }) => close(socket, SESSION_ENDED, "Your session ended."),
               { discard: true },
             );
-            const grouped = Array.groupBy(live, ({ attachment }): string => {
-              const principal = attachment.author.principal;
-              return principal.kind === "user"
-                ? principal.userId
-                : principal.kind === "agent"
-                  ? principal.agentId
-                  : "anonymous";
-            });
+            const grouped = Array.groupBy(live, ({ attachment }): string =>
+              Match.value(attachment.author.principal).pipe(
+                Match.discriminatorsExhaustive("kind")({
+                  user: ({ userId }) => userId,
+                  agent: ({ agentId }) => agentId,
+                  anonymous: () => "anonymous",
+                }),
+              ),
+            );
             yield* Effect.forEach(
               Record.values(grouped),
               (group) =>
                 Effect.gen(function* () {
                   const { access, publicOnly } = yield* accessOf(
-                    group[0].attachment.author.principal,
+                    Array.headNonEmpty(group).attachment.author.principal,
                   );
                   const frame = yield* encodeMessage({ type: "access", access }).pipe(Effect.orDie);
                   yield* Effect.forEach(
