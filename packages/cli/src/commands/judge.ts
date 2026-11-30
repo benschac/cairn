@@ -167,7 +167,17 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   const spec = yield* loadSpec;
   const manifest = yield* loadManifest;
   const config = yield* loadConfig;
-  const previous = options.fresh ? Option.none<Judgments>() : yield* loadJudgments();
+  // A fresh run asks everything again, so an old file that no longer decodes only loses its history.
+  const saved = yield* options.fresh
+    ? loadJudgments().pipe(Effect.catchTag("SchemaError", () => Effect.succeedNone))
+    : loadJudgments();
+  const previous = options.fresh ? Option.none<Judgments>() : saved;
+  // The judge never asks `history`: `prd plan` records it, so the file keeps it for current tasks.
+  const history = Array.filter(
+    Option.match(saved, { onNone: () => [], onSome: Struct.get("judgments") }),
+    (judgment) =>
+      judgment.question === "history" && Option.isSome(taskOf(judgment.target, manifest)),
+  );
   const index = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
     ? yield* loadSpecIndex
     : Option.none();
@@ -239,7 +249,8 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
 
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
-  const text = yield* judgmentsText(judgments);
+  const written = Struct.evolve(judgments, { judgments: Array.appendAll(history) });
+  const text = yield* judgmentsText(written);
   const target = path.join(root, CAIRN_DIRECTORY, "judgments.json");
   const recorder = yield* Effect.serviceOption(WriteLog);
   yield* Option.isSome(recorder)
@@ -264,7 +275,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   );
 
   const flags = Array.length(Array.filter(reported, ({ verdict }) => verdict === "flag"));
-  return options.strict && flags > 0 ? yield* new JudgeFlagged({ flags }) : judgments;
+  return options.strict && flags > 0 ? yield* new JudgeFlagged({ flags }) : written;
 });
 
 export const judgeCommand = Command.make(
