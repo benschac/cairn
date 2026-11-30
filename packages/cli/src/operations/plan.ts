@@ -237,6 +237,16 @@ const runStep = Effect.fn("planDecision.step")(function* (
     ),
   );
 });
+/** A decision whose files changed since it was issued. A claimed statements review may have saved its answers. */
+const stale = (claimed: boolean, checkpoint: string, changed: ReadonlyArray<string>) =>
+  fail(
+    "stale-decision",
+    claimed && checkpoint === "statements"
+      ? "The interrupted review may have saved answers in prd.md. Restart planning to keep those answers."
+      : "The plan changed after this review.",
+    staleHint,
+    Array.map(changed, (file) => `.cairn/${file}`),
+  );
 /**
  * The decision files that changed since `stored` was issued. At the terminal's spec review a person
  * may edit `spec.md` before answering: the tasks are drafted from the edited file
@@ -364,14 +374,7 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
     ((current.revision !== row.revision && !edited) || Array.isReadonlyArrayNonEmpty(changed)) &&
     !recovering
   )
-    return yield* fail(
-      "stale-decision",
-      row.claim !== null && state.review.checkpoint === "statements"
-        ? "The interrupted review may have saved answers in prd.md. Restart planning to keep those answers."
-        : "The plan changed after this review.",
-      staleHint,
-      Array.map(changed, (file) => `.cairn/${file}`),
-    );
+    return yield* stale(row.claim !== null, state.review.checkpoint, changed);
   const result =
     answer.answer === "no"
       ? {
@@ -419,7 +422,8 @@ export const livePlanContinueOperation = {
         payload: string;
         checkpoint: string;
         usedAt: string | null;
-      }>`select payload,checkpoint,used_at from plan_decisions where id=${answer.decision}`;
+        claim: string | null;
+      }>`select payload,checkpoint,used_at,claim from plan_decisions where id=${answer.decision}`;
       if (row === undefined)
         return yield* fail(
           "unknown-decision",
@@ -436,12 +440,7 @@ export const livePlanContinueOperation = {
       if (row.checkpoint !== "tasks") {
         const { changed } = yield* changesSince(row.checkpoint, stored);
         if (Array.isReadonlyArrayNonEmpty(changed))
-          return yield* fail(
-            "stale-decision",
-            "The plan changed after this review.",
-            staleHint,
-            Array.map(changed, (file) => ".cairn/" + file),
-          );
+          return yield* stale(row.claim !== null, row.checkpoint, changed);
       }
       const { input } = yield* Schema.decodeEffect(encodedPayload)(stored.payload);
       return yield* withLivePlanning(
