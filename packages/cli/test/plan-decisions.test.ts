@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
+  type ContinueInput,
   Manifest,
   PrdSectionId,
   TaskDraft,
@@ -19,6 +20,7 @@ import {
   Ref,
   Schema,
   String,
+  Struct,
 } from "effect";
 import { SqlClient } from "effect/sql";
 import { sqliteClient } from "../src/trace-store.ts";
@@ -28,9 +30,11 @@ import { Planner, PlannerError } from "../src/planner.ts";
 import { runOperation } from "../src/operations/run.ts";
 import {
   livePlanContinueOperation,
+  planAcceptOperation,
   planContinueOperation,
   planOperation,
 } from "../src/operations/plan.ts";
+import { planLoop } from "../src/commands/plan-cli.ts";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { reportedError, terminalContinue } from "./fixtures/plan-terminal.ts";
@@ -106,7 +110,30 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
   /** `prd plan --continue <id> --answer <answer>` typed at a terminal. */
   const continueAtTerminal = (id: string, answer: "yes" | "no") =>
     terminalContinue(id, answer).pipe(Effect.provide(Layer.merge(services, scriptedTerminal([]))));
-  return { fs, at, start, startWith, next, nextLive, continueAtTerminal, taskCalls };
+  /** The interactive `prd plan` answering `answers`, whose process stops at its first "no" continuation. */
+  const stoppingAtNo = (answers: ReadonlyArray<string>) =>
+    planLoop({
+      plan: planOperation,
+      continue: Struct.assign(planContinueOperation, {
+        run: (given: ContinueInput) =>
+          given.answer === "no" ? Effect.interrupt : planContinueOperation.run(given),
+      }),
+      accept: planAcceptOperation,
+    })(
+      { respec: false, spec: false, yes: false },
+      { json: false, decision: undefined, answer: undefined, answers: undefined },
+    ).pipe(Effect.provide(Layer.merge(services, scriptedTerminal(answers))));
+  return {
+    fs,
+    at,
+    start,
+    startWith,
+    next,
+    nextLive,
+    continueAtTerminal,
+    stoppingAtNo,
+    taskCalls,
+  };
 });
 const fixture = fixtureWith(draft);
 /** The writes a decision stored for its approval. */
@@ -475,4 +502,22 @@ it.effect("an explicit --continue at a terminal refuses a spec.md edited after i
     const drafted = yield* Ref.get(taskCalls);
     expect(drafted).toBe(0);
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "a task review declined at the terminal leaves no decision a later yes could approve",
+  () =>
+    Effect.gen(function* () {
+      const { fs, at, stoppingAtNo } = yield* fixture;
+      yield* Effect.exit(stoppingAtNo(["y", "n"]));
+      const open = yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        return yield* sql<{
+          checkpoint: string;
+        }>`select checkpoint from plan_decisions where used_at is null and checkpoint != 'statements'`;
+      }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+      expect(open).toEqual([]);
+      const hasManifest = yield* fs.exists(at("manifest.json"));
+      expect(hasManifest).toBe(false);
+    }).pipe(Effect.provide(NodeServices.layer)),
 );
