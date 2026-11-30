@@ -150,6 +150,26 @@ describe("shapeOf", () => {
     ["const A=1; enum E { B=A }", "E", ["A"]],
     ["const x=1; namespace N { export const x=2; } namespace N { export const y=x; }", "N", []],
     ["const x=1; namespace N { const x=2; } namespace N { export const y=x; }", "N", ["x"]],
+    [
+      "const x=1; namespace Api { export const x=2; } namespace Api.V1 { export const y=x; }",
+      "Api",
+      [],
+    ],
+    [
+      "const x=1; namespace Api.V1 { export const x=2; } namespace Api.V1 { export const y=x; }",
+      "Api",
+      [],
+    ],
+    [
+      "const x=1; namespace Api { const x=2; } namespace Api.V1 { export const y=x; }",
+      "Api",
+      ["x"],
+    ],
+    [
+      "const x=1; namespace Api.V1 { export const x=2; } namespace Api { export const y=x; }",
+      "Api",
+      ["x"],
+    ],
     ["function deco(){} function make(deco){ @deco class Inner {} }", "make", []],
     ["function deco(){} function make(){ @deco class Inner {} }", "make", ["deco"]],
     ["function deco(){} function make(deco){ class Inner { @deco method(){} } }", "make", []],

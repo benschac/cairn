@@ -30,13 +30,17 @@ const boundBy = (
           ? boundBy(pattern.left)
           : boundBy(pattern.argument);
 
-/** The root a namespace name declares: `A` for `namespace A.B`. */
-const rootOf = (name: BindingIdentifier | TSTypeName): ReadonlyArray<string> =>
+/** The names a namespace name nests: `["A", "B"]` for `namespace A.B`. */
+const pathOf = (name: BindingIdentifier | TSTypeName): ReadonlyArray<string> =>
   name.type === "TSQualifiedName"
-    ? rootOf(name.left)
+    ? Array.append(pathOf(name.left), name.right.name)
     : name.type === "Identifier"
       ? [name.name]
       : [];
+
+/** The root a namespace name declares: `A` for `namespace A.B`. */
+const rootOf = (name: BindingIdentifier | TSTypeName): ReadonlyArray<string> =>
+  Array.take(pathOf(name), 1);
 
 /** The names a declaration declares. An import alias or `declare global` declares none. */
 const declaredBy = (node: Statement | ExportDefaultDeclarationKind): ReadonlyArray<string> =>
@@ -295,11 +299,11 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
       const declaration = declarationOf(s);
       return Predicate.isNotNull(declaration) &&
         declaration.type === "TSModuleDeclaration" &&
-        declaration.id.type === "Identifier" &&
+        declaration.id.type !== "Literal" &&
         Predicate.isNotNull(declaration.body)
         ? [
             {
-              name: declaration.id.name,
+              name: Array.join(pathOf(declaration.id), "."),
               statements: Array.filter(
                 declaration.body.body,
                 (member) => member.type === "ExportNamedDeclaration",
@@ -319,18 +323,22 @@ export const shapeOf = (path: string, source: string): ReadonlyArray<Declaration
         : [{ node: statement, owned: topLevelOf(statement) }];
     return Array.flatMap(units, ({ node, owned }) => {
       if (Array.isReadonlyArrayEmpty(owned)) return [];
-      const shared =
+      // A bare name in `namespace A.B` resolves against the exports of `A` and of `A.B` first.
+      const nesting =
         Predicate.isNotNull(declaration) &&
         declaration.type === "TSModuleDeclaration" &&
-        declaration.id.type === "Identifier"
-          ? Array.flatMap(
-              Option.getOrElse(
-                Option.fromUndefinedOr(namespaceExports[declaration.id.name]),
-                () => [],
-              ),
-              (ns) => ns.statements,
-            )
+        declaration.id.type !== "Literal"
+          ? pathOf(declaration.id)
           : [];
+      const shared = Array.flatMap(nesting, (_, i) =>
+        Array.flatMap(
+          Option.getOrElse(
+            Option.fromUndefinedOr(namespaceExports[Array.join(Array.take(nesting, i + 1), ".")]),
+            () => [],
+          ),
+          (ns) => ns.statements,
+        ),
+      );
       const references = Array.dedupe(
         referencesOf(node, {
           values: without(visible.values, bindingsOf(shared, false)),
