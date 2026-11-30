@@ -1,6 +1,8 @@
-import { Session, SessionId, Sha, Trace } from "@prddd/contract";
+import { createHash } from "node:crypto";
+
+import { type Note, Session, SessionId, Sha, Trace } from "@prddd/contract";
 import { sessionOf } from "@prddd/core/session";
-import { traceOf } from "@prddd/core/trace";
+import { type TraceInput, traceOf } from "@prddd/core/trace";
 import {
   Array,
   Context,
@@ -11,11 +13,12 @@ import {
   Schema,
   Stream,
   String,
+  Struct,
 } from "effect";
 import { HttpRouter, HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { inputsHashOf, loadServedTraceInput } from "./load-trace.ts";
+import { loadInputWithNotes, storedNotes } from "./load-trace.ts";
 import { TraceStore } from "./trace-store.ts";
 
 /** The repository the patch routes read. A directory other than the server's own lets a test use a temporary repository. */
@@ -160,17 +163,45 @@ const matches = (header: string, etag: string): boolean =>
     (tag) => tag === "*" || tag === etag,
   );
 
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+/**
+ * The hash behind `/api/trace`'s `ETag`: the SHA-256, in hex, of the inputs the Trace is a function
+ * of. It changes when any of them does.
+ */
+export const traceInputsHash = (input: TraceInput): string =>
+  createHash("sha256")
+    .update(encodeJson(Struct.omit(input, ["rollup"])))
+    .digest("hex");
+
+/**
+ * Reads the Trace's inputs once, from the main checkout's `.cairn/` files, git and the notes
+ * `notes` reads, and gives back their hash and the Trace built from them. The route, the trace
+ * stream and `prd status --json` all build through it; `trace` runs only when a caller wants the
+ * Trace, so a request the `ETag` answers, or a hash the stream has already emitted, builds none.
+ * The caller chooses where notes come from: the server reads `cairn.db`, the stream a private copy
+ * of it. A note row that does not decode fails as `NoteUnreadable` when `notes` is
+ * `storedNotes` or passed through `readableNotes`.
+ */
+export const buildTrace = <E, R>(notes: Effect.Effect<ReadonlyArray<Note>, E, R>) =>
+  Effect.map(loadInputWithNotes(notes), (input) => ({
+    hash: traceInputsHash(input),
+    input,
+    trace: () => traceOf(input),
+  }));
+
 const encodeTrace = HttpServerResponse.schemaJson(Trace);
 
 /**
- * `GET /api/trace` (see `spec.server`): the Trace as JSON with an `ETag` from a hash of its inputs.
+ * `GET /api/trace` (see `spec.server`): the Trace as JSON with an `ETag` from `traceInputsHash`.
  * A request whose `If-None-Match` names that tag gets `304` without the Trace being built. A
- * `.cairn/` file or git that fails is a `500` the server reports.
+ * `.cairn/` file or git that fails is a `500` the server reports, and so is a note row that does
+ * not decode, whose `NoteUnreadable` is the body.
  */
 export const TraceRoute = HttpRouter.add("GET", "/api/trace", (request) =>
   Effect.gen(function* () {
-    const input = yield* loadServedTraceInput;
-    const etag = `"${inputsHashOf(input)}"`;
+    const { hash, trace } = yield* buildTrace(storedNotes);
+    const etag = `"${hash}"`;
     const headers = { "cache-control": "no-cache", etag };
     const fresh = Option.exists(
       Option.fromUndefinedOr(request.headers["if-none-match"]),
@@ -178,7 +209,7 @@ export const TraceRoute = HttpRouter.add("GET", "/api/trace", (request) =>
     );
     return fresh
       ? HttpServerResponse.empty({ headers, status: 304 })
-      : yield* encodeTrace(traceOf(input), { headers });
+      : yield* encodeTrace(trace(), { headers });
   }),
 );
 
@@ -187,15 +218,17 @@ const SessionParams = Schema.Struct({ id: SessionId });
 const encodeSession = HttpServerResponse.schemaJson(Session);
 
 /**
- * The stored session read by `sessionOf`, with the notes that hang off it. A stored row that does
- * not decode is a defect here: left a `SchemaError`, it would render as the `400` of a malformed
- * request.
+ * The stored session read by `sessionOf`, with the notes that hang off it. A note row that does not
+ * decode fails as `NoteUnreadable`, the `500` the trace route answers with. A session row that
+ * does not decode is a defect here: left a `SchemaError`, it would render as the `400` of a
+ * malformed request.
  */
 const sessionResponse = Effect.fn("sessionResponse")(function* (id: SessionId) {
   const store = yield* TraceStore;
-  const [{ log, redactions, taskId }, notes] = yield* Effect.all([store.get(id), store.notes]).pipe(
-    Effect.catchTag("SchemaError", (error) => Effect.die(error)),
-  );
+  const [{ log, redactions, taskId }, notes] = yield* Effect.all([
+    store.get(id).pipe(Effect.catchTag("SchemaError", (error) => Effect.die(error))),
+    storedNotes,
+  ]);
   const own = Array.filter(notes, (note) => note.session === id);
   return yield* encodeSession(sessionOf(log, { id, notes: own, redactions, taskId }));
 });
@@ -203,7 +236,8 @@ const sessionResponse = Effect.fn("sessionResponse")(function* (id: SessionId) {
 /**
  * `GET /api/sessions/:id` (see `spec.server`): the `Session` as JSON. An id that is not a
  * `SessionId` is `MalformedParams` and never reaches the store, `SessionNotFound` renders its
- * `404`, and a store that cannot answer is a `500` the server reports.
+ * `404`, a note row that does not decode is `NoteUnreadable`'s `500`, and a store that cannot
+ * answer is a `500` the server reports.
  */
 export const SessionRoute = HttpRouter.add("GET", "/api/sessions/:id", () =>
   paramsOf(SessionParams).pipe(Effect.flatMap(({ id }) => sessionResponse(id))),

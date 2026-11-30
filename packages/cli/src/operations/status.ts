@@ -1,7 +1,7 @@
-import { operations, TaskId } from "@prddd/contract";
-import { traceOf } from "@prddd/core/trace";
+import { type Note, operations, TaskId } from "@prddd/contract";
 import { Array, Effect, Schema, Struct } from "effect";
-import { loadServedTraceInput, loadTraceInput } from "../load-trace.ts";
+import { buildTrace } from "../api.ts";
+import { storedNotes } from "../load-trace.ts";
 import { TraceStore } from "../trace-store.ts";
 import { OperationContext } from "./run.ts";
 
@@ -23,14 +23,13 @@ export const statusOperationFor = (includeNotes: boolean) => {
     task,
   }: typeof operations.status.input.Type) {
     const messages = yield* (yield* OperationContext).interruptedWarnings;
-    const input = yield* (
+    const built = yield* buildTrace(
       includeNotes
-        ? loadServedTraceInput.pipe(
+        ? storedNotes.pipe(
             Effect.provide(TraceStore.layer),
-            Effect.catchTag("SqlError", Effect.die),
-            Effect.catchTag("MigrationError", Effect.die),
+            Effect.catchTags({ SqlError: Effect.die, MigrationError: Effect.die }),
           )
-        : loadTraceInput
+        : Effect.succeed<ReadonlyArray<Note>>([]),
     ).pipe(
       Effect.mapError((error) =>
         Array.isReadonlyArrayEmpty(messages)
@@ -42,7 +41,7 @@ export const statusOperationFor = (includeNotes: boolean) => {
             },
       ),
     );
-    const trace = traceOf(input);
+    const trace = built.trace();
     const selected =
       task === null ? trace.tasks : Array.filter(trace.tasks, (item) => item.id === task);
     if (task !== null && Array.isReadonlyArrayEmpty(selected))

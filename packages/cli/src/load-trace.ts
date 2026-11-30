@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
-
+import type { Note } from "@prddd/contract";
 import { rollupOf } from "@prddd/core/rollup";
 import { traceOf } from "@prddd/core/trace";
 import type { TraceInput } from "@prddd/core/trace";
 import { Effect, Option, Schema, Struct } from "effect";
+import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
 import { Git } from "./git.ts";
 import { TraceStore } from "./trace-store.ts";
@@ -16,13 +16,11 @@ import {
   loadSpecIndex,
 } from "./workspace.ts";
 
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-
 /**
  * Everything `traceOf` reads, from the main checkout's `.cairn/` files and from git: the PRD and
  * spec, the manifest, the spec index and events and config when present, and the commits `Git.log`
  * reads for the manifest. No judgments yet, so the Trace has none. Notes are in `cairn.db`, which
- * `loadServedTraceInput` adds, so these have none.
+ * `loadInputWithNotes` adds, so these have none.
  */
 export const loadTraceInput = Effect.gen(function* () {
   const git = yield* Git;
@@ -50,28 +48,51 @@ export const loadTraceInput = Effect.gen(function* () {
 });
 
 /**
- * What the server and `prd status --json` build the Trace from: `loadTraceInput` and the notes in
- * `cairn.db`. A stored note that does not decode is a defect, as a session's row is in the server.
+ * A note row in `cairn.db` that does not decode. The Trace is not built, and the caller reports it
+ * and carries on: the server answers `500` with this error as JSON and goes on serving, the trace
+ * stream emits it, and `prd status --json` fails with it.
  */
-export const loadInputWithNotes = <E, R>(
-  notesEffect: Effect.Effect<ReadonlyArray<import("@prddd/contract").Note>, E, R>,
-) =>
-  Effect.gen(function* () {
-    const [input, notes] = yield* Effect.all([loadTraceInput, notesEffect]);
-    return Struct.assign(input, { notes });
-  });
+export class NoteUnreadable
+  extends Schema.TaggedError<NoteUnreadable, { readonly brand: unique symbol }>()(
+    "NoteUnreadable",
+    { issue: Schema.String },
+  )
+  implements HttpServerRespondable.Respondable
+{
+  override get message() {
+    return `A note in cairn.db does not decode: ${this.issue}`;
+  }
 
-export const loadServedTraceInput = Effect.flatMap(TraceStore, (store) =>
-  loadInputWithNotes(
-    store.notes.pipe(Effect.catchTag("SchemaError", (error) => Effect.die(error))),
-  ),
-);
+  operationError() {
+    return {
+      code: "note-unreadable",
+      hint: "Correct or remove the note row in .cairn/cairn.db and retry.",
+      field: null,
+    };
+  }
+
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(NoteUnreadable)(this, { status: 500 });
+  }
+}
+
+/** `notes` with a row that does not decode failing as `NoteUnreadable` instead of a `SchemaError`. */
+export const readableNotes = <E, R>(
+  notes: Effect.Effect<ReadonlyArray<Note>, E | Schema.SchemaError, R>,
+) =>
+  Effect.catchIf(notes, Schema.isSchemaError, (error) =>
+    Effect.fail(new NoteUnreadable({ issue: error.message })),
+  );
+
+/** The notes in the main checkout's `cairn.db`, as the server and `prd status --json` read them. */
+export const storedNotes = readableNotes(TraceStore.use((store) => store.notes));
+
+/** `loadTraceInput` with the notes `notes` reads. */
+export const loadInputWithNotes = <E, R>(notes: Effect.Effect<ReadonlyArray<Note>, E, R>) =>
+  Effect.gen(function* () {
+    const [input, read] = yield* Effect.all([loadTraceInput, notes]);
+    return Struct.assign(input, { notes: read });
+  });
 
 /** The `Trace` of the repository (see `spec.server`). */
 export const loadTrace = Effect.map(loadTraceInput, traceOf);
-
-/** The SHA-256, in hex, of the inputs the Trace is a function of; it changes when any of them does. */
-export const inputsHashOf = (input: TraceInput): string =>
-  createHash("sha256")
-    .update(encodeJson(Struct.omit(input, ["rollup"])))
-    .digest("hex");

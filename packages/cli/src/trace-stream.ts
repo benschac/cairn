@@ -1,5 +1,4 @@
 import type { Trace } from "@prddd/contract";
-import { traceOf } from "@prddd/core/trace";
 import {
   Array,
   Effect,
@@ -12,7 +11,8 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { inputsHashOf, loadInputWithNotes } from "./load-trace.ts";
+import { buildTrace } from "./api.ts";
+import { readableNotes } from "./load-trace.ts";
 import { gitCommonDir, MainCheckout } from "./main-checkout.ts";
 import { watchNotes } from "./notes-snapshot.ts";
 
@@ -31,15 +31,15 @@ export const traceStream = (root: string) =>
       const last = yield* Ref.make(Option.none<string>());
       const database = path.join(root, ".cairn", "cairn.db");
       const notes = yield* watchNotes(database);
-      const load = loadInputWithNotes(notes).pipe(Effect.provide(MainCheckout.fixed(root)));
+      // The notes come from a private copy of cairn.db, so the live database gets no sidecar files.
+      const build = buildTrace(readableNotes(notes)).pipe(Effect.provide(MainCheckout.fixed(root)));
       const refresh = Effect.gen(function* () {
-        const input = yield* load;
-        const hash = inputsHashOf(input);
+        const { hash, trace } = yield* build;
         const previous = yield* Ref.get(last);
         if (Option.contains(previous, hash)) return [];
-        const trace = traceOf(input);
+        const built = trace();
         yield* Ref.set(last, Option.some(hash));
-        return [Result.succeed(trace)];
+        return [Result.succeed(built)];
       }).pipe(
         Effect.catch((error) =>
           Effect.as(Ref.set(last, Option.none()), [
