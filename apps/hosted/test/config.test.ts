@@ -50,6 +50,13 @@ it.effect(
         { CAIRN_AUTH: "password" },
         { CAIRN_BILLING: "managed" },
         { OPERATOR_TOKEN: "" },
+        { OPERATOR_TOKEN: "   " },
+        {
+          CAIRN_BILLING: "managed",
+          STRIPE_SECRET_KEY: " ",
+          STRIPE_WEBHOOK_SECRET: "whsec_fixture",
+        },
+        { CAIRN_AUTH: "github", GITHUB_CLIENT_ID: "fixture", GITHUB_CLIENT_SECRET: "\t" },
         { OPERATOR_TOKEN: undefined },
       ];
       yield* Effect.forEach(cases, (override) =>
