@@ -1,3 +1,4 @@
+import { publicThreadOf } from "./public-thread.ts";
 import { ClientFrameJson, PrdSectionId } from "@prddd/contract";
 import { Access, Principal, RoomMessage, atLeast } from "@prddd/contract/hosted";
 import {
@@ -210,6 +211,12 @@ export class Sockets extends Context.Service<
       const sendAll = (message: RoomMessage, except: Option.Option<WebSocket>) =>
         Effect.gen(function* () {
           const frame = yield* encodeMessage(message).pipe(Effect.orDie);
+          const publicFrame =
+            message.type === "thread"
+              ? yield* encodeMessage({ ...message, thread: publicThreadOf(message.thread) }).pipe(
+                  Effect.orDie,
+                )
+              : frame;
           const now = yield* DateTime.now;
           const sockets = yield* openBut(except);
           yield* Effect.forEach(
@@ -218,7 +225,7 @@ export class Sockets extends Context.Service<
               hasEnded(attachment, now)
                 ? close(socket, SESSION_ENDED, "Your session ended.")
                 : isVisibleTo(attachment, message)
-                  ? send(socket, frame)
+                  ? send(socket, attachment.publicOnly ? publicFrame : frame)
                   : Effect.void,
             { discard: true },
           );
