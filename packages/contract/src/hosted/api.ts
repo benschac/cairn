@@ -1,4 +1,7 @@
 import { ProgressEvent } from "./room.ts";
+import { NoteId } from "../link.ts";
+import { Anchor, Comment, CommentCreate, CommentEdit, ThreadView } from "./discussion.ts";
+import { StaleComment } from "./errors.ts";
 import { PlanUpload } from "./plan-upload.ts";
 import { TaskId } from "../ids.ts";
 import { Conflict } from "./errors.ts";
@@ -456,6 +459,80 @@ export class ApprovalsApi extends HttpApiGroup.make("approvals").add(
     error: [Conflict, Forbidden, NotFound, Unauthenticated, StaleAuthorization],
   }),
 ) {}
+const id = { id: DocumentId },
+  root = { ...id, root: NoteId },
+  note = { ...id, note: NoteId };
+const writeErrors = [
+  Forbidden,
+  InvalidInput,
+  NotFound,
+  StaleAuthorization,
+  Unauthenticated,
+] as const;
+const readErrors = [NotFound, Unauthenticated] as const;
+const create = CommentCreate.pipe(Schema.fieldsAssign({ clientId: Schema.NonEmptyString }));
+export const StartThread = create.pipe(Schema.fieldsAssign({ anchor: Anchor }));
+export class DiscussionApi extends HttpApiGroup.make("discussion")
+  .add(
+    HttpApiEndpoint.get("list", "/api/documents/:id/threads", {
+      params: id,
+      success: Schema.Array(ThreadView),
+      error: readErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("thread", "/api/documents/:id/threads/:root", {
+      params: root,
+      success: ThreadView,
+      error: readErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("comment", "/api/documents/:id/comments/:note", {
+      params: note,
+      success: Comment,
+      error: readErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("start", "/api/documents/:id/threads", {
+      params: id,
+      payload: StartThread,
+      success: Comment,
+      error: writeErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("reply", "/api/documents/:id/threads/:root/replies", {
+      params: root,
+      payload: create,
+      success: Comment,
+      error: writeErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("edit", "/api/documents/:id/comments/:note", {
+      params: note,
+      payload: CommentEdit,
+      success: Comment,
+      error: [Forbidden, InvalidInput, NotFound, StaleAuthorization, Unauthenticated, StaleComment],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("resolve", "/api/documents/:id/threads/:root/resolve", {
+      params: root,
+      success: ThreadView,
+      error: writeErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("reopen", "/api/documents/:id/threads/:root/reopen", {
+      params: root,
+      success: ThreadView,
+      error: writeErrors,
+    }),
+  ) {}
+
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -466,6 +543,7 @@ export const HostedApi = HttpApi.make("hosted")
   .add(AgentsApi)
   .add(PlansApi)
   .add(ApprovalsApi)
+  .add(DiscussionApi)
   .add(MembersApi)
   .add(DocumentsApi)
   .add(VisibilityApi)

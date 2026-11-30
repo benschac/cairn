@@ -1,7 +1,8 @@
 import { PlanRecord, PlanUpload, StoredPlan } from "@prddd/contract/hosted";
 import { RevocationNotice } from "../revocation-target.ts";
 import { Conflict, Forbidden, GateApproval, ProgressEvent } from "@prddd/contract/hosted";
-import { TaskId } from "@prddd/contract";
+import { Anchor, Comment, CommentEdit, StaleComment, ThreadView } from "@prddd/contract/hosted";
+import { NoteId, TaskId } from "@prddd/contract";
 import {
   Author,
   DocumentId,
@@ -50,6 +51,44 @@ export const RoomRpcs = RpcGroup.make(
   AppendEvents,
   ReadState,
   Rpc.make("refreshPublicIndex", { success: Schema.Void }),
+  Rpc.make("stateWithHistory", { success: RoomSnapshot }),
+  Rpc.make("discussionList", {
+    payload: { history: Schema.Boolean },
+    success: Schema.Array(ThreadView),
+    error: NotFound,
+  }),
+  Rpc.make("discussionThread", {
+    payload: { root: NoteId, history: Schema.Boolean },
+    success: ThreadView,
+    error: NotFound,
+  }),
+  Rpc.make("discussionComment", {
+    payload: { note: NoteId, history: Schema.Boolean },
+    success: Comment,
+    error: NotFound,
+  }),
+  Rpc.make("discussionInsert", {
+    payload: {
+      ...writer,
+      history: Schema.Boolean,
+      root: Schema.optionalKey(NoteId),
+      anchor: Schema.optionalKey(Anchor),
+      body: Comment.fields.body,
+      clientId: Schema.NonEmptyString,
+    },
+    success: Comment,
+    error: Schema.Union([InvalidInput, NotFound, StaleAuthorization]),
+  }),
+  Rpc.make("discussionEdit", {
+    payload: CommentEdit.pipe(Schema.fieldsAssign({ ...writer, note: NoteId })),
+    success: Comment,
+    error: Schema.Union([Forbidden, NotFound, StaleComment, StaleAuthorization]),
+  }),
+  Rpc.make("discussionStatus", {
+    payload: { ...writer, root: NoteId, resolved: Schema.Boolean, history: Schema.Boolean },
+    success: ThreadView,
+    error: Schema.Union([Forbidden, NotFound, StaleAuthorization]),
+  }),
   Rpc.make("approveGate", {
     payload: { task: TaskId, author: Author, epoch: Epoch, clientId: Schema.NonEmptyString },
     success: GateApproval,

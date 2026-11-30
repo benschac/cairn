@@ -1,3 +1,5 @@
+import { makeDiscussion } from "./discussion.ts";
+import { migration as roomDiscussion } from "./migrations/0006_room_discussion.ts";
 import { makeApprovals } from "./approvals.ts";
 import { migration as roomApprovals } from "./migrations/0005_room_approvals.ts";
 import { makePlans } from "./plan.ts";
@@ -77,6 +79,7 @@ const migrations = SqliteMigrator.layer({
     "0003_room_revisions": roomRevisions,
     "0004_room_plans": roomPlans,
     "0005_room_approvals": roomApprovals,
+    "0006_room_discussion": roomDiscussion,
   }),
 });
 
@@ -200,12 +203,41 @@ const handlers = RoomRpcs.toLayer(
     const mirror = yield* RevisionMirror;
     const plans = yield* makePlans;
     const gates = yield* makeApprovals;
+    const discussion = yield* makeDiscussion;
     const sockets = yield* Sockets;
     const d1 = yield* D1Client.D1Client;
+    const snapshot = (history: boolean) =>
+      Effect.all({
+        threads: discussion.list(history),
+        approvals: gates.list,
+        seq: writes.seq,
+        traceHash: plans.hash,
+        heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
+      }).pipe(
+        sql.withTransaction,
+        Effect.map(({ seq, heads, traceHash, approvals, threads }): RoomSnapshot => ({
+          approvals,
+          revisions: Array.getSomes(heads),
+          seq,
+          threads,
+          traceHash,
+        })),
+        Effect.orDie,
+      );
     return RoomRpcs.of({
       refreshPublicIndex: () => mirror.repair,
       uploadPlan: plans.upload,
       approveGate: gates.approve,
+      discussionList: ({ history }) =>
+        discussion.list(history).pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die)),
+      discussionThread: ({ root, history }) =>
+        discussion
+          .view(root, history)
+          .pipe(sql.withTransaction, Effect.catchTag("SqlError", Effect.die)),
+      discussionComment: ({ note, history }) => discussion.comment(note, history),
+      discussionInsert: discussion.inserted,
+      discussionEdit: discussion.edit,
+      discussionStatus: discussion.setStatus,
       readPlan: () => plans.read,
       repairIndexes: () => mirror.repair,
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
@@ -265,24 +297,8 @@ const handlers = RoomRpcs.toLayer(
           // Storage that fails or does not decode is a defect, never an answer to the Worker.
           Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
         ),
-      // The reconnect snapshot carries each current revision, never its historical bodies.
-      state: () =>
-        Effect.all({
-          approvals: gates.list,
-          seq: writes.seq,
-          traceHash: plans.hash,
-          heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
-        }).pipe(
-          sql.withTransaction,
-          Effect.map(({ seq, heads, traceHash, approvals }): RoomSnapshot => ({
-            approvals,
-            revisions: Array.getSomes(heads),
-            seq,
-            threads: [],
-            traceHash,
-          })),
-          Effect.orDie,
-        ),
+      state: () => snapshot(false),
+      stateWithHistory: () => snapshot(true),
     });
   }),
 );

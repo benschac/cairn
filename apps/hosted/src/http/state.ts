@@ -30,7 +30,10 @@ export const RoomStateLive = HttpApiBuilder.group(HostedApi, "roomState", (handl
         const { facts, accessEpoch } = yield* check;
         yield* authorizeRead(facts, { _tag: "document.read" });
         const { ROOMS } = yield* HostedEnv;
-        const state = yield* withRoom(ROOMS.getByName(params.id), (room) => room.state());
+        const history = decide(facts, { _tag: "document.history" }).allowed;
+        const state = yield* withRoom(ROOMS.getByName(params.id), (room) =>
+          history ? room.stateWithHistory() : room.state(),
+        );
         const confirmed = yield* check;
         if (!Equal.equals(confirmed.accessEpoch, accessEpoch))
           return yield* new NotFound({ message: "Not found." });
