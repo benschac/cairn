@@ -51,6 +51,27 @@ const lintCases = [
     "no-nested-effect-callbacks",
   ],
   [
+    "a closure inside the nested callback reads the earlier result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed([1]), list => Array.map(list, x => x + first)))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "a helper inside the nested callback reads the earlier result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed(2), second => {
+        const add = () => first + second
+        return add()
+      }))`,
+    "no-nested-effect-callbacks",
+  ],
+  [
+    "a closure inside the nested callback reads only that callback's result",
+    `${effect}export const f = Effect.flatMap(Effect.succeed(1), first =>
+      Effect.map(Effect.succeed([first]), list => Array.map(list, x => x + list.length)))`,
+    null,
+  ],
+  [
     "nested map still runs when mapError follows it",
     `import { Effect, pipe } from 'effect'
      declare const read: Effect.Effect<number, string>
