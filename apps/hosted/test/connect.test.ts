@@ -1,3 +1,5 @@
+import { env } from "cloudflare:workers";
+import { Document } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { address, answerOf, migrate, post, send, signIn } from "./hosted-fixture.ts";
@@ -37,4 +39,35 @@ it.effect(
       }).pipe(Effect.flatMap(answerOf(Schema.Struct({ access_token: Schema.NonEmptyString }))));
       expect(session.access_token.length).toBeGreaterThan(0);
     }),
+);
+
+it.effect("records only a signed-in editor's credential-free repository location", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("connecting-owner"));
+    const visitor = yield* signIn(address("connecting-visitor"));
+    const { body: doc } = yield* post(
+      "/api/workspaces/" + owner.workspaceId + "/documents",
+      { clientId: "connection-test", markdown: "# Document" },
+      owner.cookie,
+    ).pipe(Effect.flatMap(answerOf(Document)));
+    const path = "/api/documents/" + doc.id + "/connection";
+    const remoteUrl = "https://example.test/team/project.git";
+    const denied = yield* post(path, { remoteUrl }, visitor.cookie);
+    expect([403, 404]).toContain(denied.status);
+    const unsafe = yield* post(
+      path,
+      { remoteUrl: "https://person:private@example.test/team/project.git" },
+      owner.cookie,
+    );
+    expect(unsafe.status).toBe(400);
+    const response = yield* post(path, { remoteUrl }, owner.cookie);
+    expect(response.ok).toBe(true);
+    const row = yield* Effect.promise(() =>
+      env.DB.prepare("select remote_url,connected_by from connections where document_id=?")
+        .bind(doc.id)
+        .first(),
+    );
+    expect(row).toEqual({ remote_url: remoteUrl, connected_by: owner.userId });
+  }),
 );
