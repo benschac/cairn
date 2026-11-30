@@ -8,7 +8,12 @@
         "type": "object",
         "properties": {
           "file": { "type": "string" },
-          "id": { "type": "string", "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+          "id": {
+            "anyOf": [
+              { "type": "string", "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+              { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$" }
+            ]
+          },
           "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
         },
         "required": ["file", "id", "line"],

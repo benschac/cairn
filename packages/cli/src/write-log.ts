@@ -10,6 +10,12 @@ export class WriteLog extends Context.Service<
   {
     readonly root: string;
     readonly changed: Ref.Ref<ReadonlyArray<string>>;
+    /** Publish a fully prepared workspace directory, including the operation record for crash recovery. */
+    readonly bootstrap: (
+      draft: string,
+      files: ReadonlyArray<string>,
+      rename: Effect.Effect<void, PlatformError>,
+    ) => Effect.Effect<void, PlatformError>;
     readonly reserve: (file: string, stageId: string) => Effect.Effect<void>;
     readonly staged: (file: string, device: string, inode: string) => Effect.Effect<void>;
     readonly publish: (

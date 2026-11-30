@@ -1,17 +1,13 @@
-import { Array, Console, Effect, Option, Runtime, Schema } from "effect";
+import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Command } from "effect/cli";
 
-import { lint } from "@prddd/core/lint";
+import { lintOperation } from "../operations/lint.ts";
+import { runOperation } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
 import type { Finding } from "@prddd/core/lint";
+import type { operations } from "@prddd/contract";
 
-import {
-  CAIRN_DIRECTORY,
-  loadConfig,
-  loadManifest,
-  loadPrd,
-  loadSpec,
-  loadSpecIndex,
-} from "../workspace.ts";
+import { CAIRN_DIRECTORY } from "../workspace.ts";
 
 /** `prd lint` found errors. Warnings alone do not fail it. */
 export class LintErrors extends Schema.TaggedError<LintErrors, { readonly brand: unique symbol }>()(
@@ -36,28 +32,25 @@ export const formatFinding = (finding: Finding): string =>
  * `manifest.json` yet, and a missing `config.json` is the defaults. Fails with `LintErrors` when
  * any finding is an error; otherwise returns the findings, warnings included.
  */
-export const lintPlan = Effect.fn("lintPlan")(function* () {
-  const prd = yield* loadPrd;
-  const spec = yield* loadSpec;
-  const manifest = yield* loadManifest.pipe(
-    Effect.asSome,
-    Effect.catchTag("MissingFile", () => Effect.succeedNone),
-  );
-  const config = yield* loadConfig;
-  const index = yield* loadSpecIndex;
-  const findings = lint(prd, spec, manifest, config, index);
+const printLint = Effect.fn("printLint")(function* ({
+  findings,
+  errors,
+}: typeof operations.lint.output.Type) {
   yield* Effect.forEach(findings, (finding) => Console.log(formatFinding(finding)), {
     discard: true,
   });
-  const errors = Array.filter(findings, (finding) => finding.severity === "error");
-  if (Array.isReadonlyArrayNonEmpty(errors)) {
-    return yield* new LintErrors({ errors: Array.length(errors) });
+  if (errors > 0) {
+    return yield* new LintErrors({ errors });
   }
   return findings;
 });
 
+export const lintPlan = () => lintOperation.run().pipe(Effect.flatMap(printLint));
+
 export const lintCommand = Command.make("lint", {}, () =>
-  lintPlan().pipe(
+  runOperation(lintOperation, {}).pipe(
+    reportOperationError,
+    Effect.flatMap(printLint),
     // The failure logs its own message once; the runtime does not print it again.
     Effect.tapErrorTag("LintErrors", (error) => Effect.logError(error.message)),
   ),

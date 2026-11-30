@@ -24,7 +24,7 @@ import { MainCheckout } from "../main-checkout.ts";
 import { migrations, sqliteClient } from "../trace-store.ts";
 import { WriteLog } from "../write-log.ts";
 import { checkedEntry, checkDatabasePaths } from "./paths.ts";
-import { makeJournal } from "./journal.ts";
+import { makeJournal, startOperation } from "./journal.ts";
 
 type Progress = (message: string, done?: number, total?: number) => Effect.Effect<void>;
 
@@ -144,6 +144,20 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
           );
         }).pipe(Effect.orDie),
       );
+      const bootstrap: (typeof WriteLog)["Service"]["bootstrap"] = (draft, files, rename) =>
+        Effect.gen(function* () {
+          // Put the open operation record in the prepared directory before publishing it. A process
+          // killed immediately after rename leaves both the files and their recovery record in place.
+          yield* startOperation(id, op.name, started, files).pipe(
+            Effect.provide(
+              migrations.pipe(Layer.provideMerge(sqliteClient(path.join(draft, "cairn.db")))),
+            ),
+            Effect.provideService(FileSystem.FileSystem, fs),
+            Effect.provideService(Path.Path, path),
+            Effect.orDie,
+          );
+          yield* Effect.uninterruptible(rename.pipe(Effect.andThen(Ref.set(changed, files))));
+        });
       const reserve = (file: string, stageId: string) =>
         Effect.flatMap(open, (journal) => journal.reserve(file, stageId));
       const staged = (file: string, device: string, inode: string) =>
@@ -173,7 +187,7 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
               ).pipe(
                 Effect.provideService(
                   WriteLog,
-                  WriteLog.of({ root, changed, reserve, staged, publish }),
+                  WriteLog.of({ root, changed, reserve, staged, publish, bootstrap }),
                 ),
                 Effect.provideService(
                   OperationContext,

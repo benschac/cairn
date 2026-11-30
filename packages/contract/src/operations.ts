@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 
-import { SectionId, TaskId } from "./ids.ts";
+import { SectionId, StatementId, TaskId } from "./ids.ts";
 import { GateReason, Slug } from "./manifest.ts";
 import { Trace } from "./trace.ts";
 
@@ -115,7 +115,7 @@ export const operations = {
       added: Schema.Array(
         Schema.Struct({
           file: Schema.String,
-          id: SectionId,
+          id: Schema.Union([SectionId, StatementId]),
           line: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
         }),
       ),

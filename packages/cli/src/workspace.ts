@@ -32,6 +32,13 @@ export class MissingFile extends Schema.TaggedError<
 >()("MissingFile", {
   file: Schema.String,
 }) {
+  operationError() {
+    return {
+      code: "missing-file",
+      hint: "Create the missing workspace file and retry.",
+      field: null,
+    };
+  }
   override get message() {
     return `${this.file} does not exist`;
   }
@@ -45,6 +52,13 @@ export class UnreadableFile extends Schema.TaggedError<
   file: Schema.String,
   reason: Schema.String,
 }) {
+  operationError() {
+    return {
+      code: "unreadable-file",
+      hint: "Check the workspace file permissions and retry.",
+      field: null,
+    };
+  }
   override get message() {
     return `${this.file} could not be read: ${this.reason}`;
   }
@@ -64,6 +78,13 @@ export class MalformedFile extends Schema.TaggedError<
   path: Schema.String,
   detail: Schema.String,
 }) {
+  operationError() {
+    return {
+      code: "malformed-file",
+      hint: "Correct the reported field and retry.",
+      field: this.path || null,
+    };
+  }
   override get message() {
     const where = Option.match(this.line, {
       onNone: () => this.file,

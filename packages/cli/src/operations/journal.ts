@@ -16,6 +16,19 @@ interface Replacement {
   readonly inode: string;
 }
 
+export const startOperation = Effect.fn("operations.start")(function* (
+  id: string,
+  name: string,
+  started: string,
+  files: ReadonlyArray<string> = [],
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const birth = yield* ownerBirth;
+  const changed = yield* encodePaths(files).pipe(Effect.orDie);
+  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid,owner_birth,owner_origin,changed)
+    VALUES (${id},${name},${started},${process.pid},${birth},${runtimeOrigin},${changed}) ON CONFLICT(id) DO NOTHING`;
+});
+
 export const makeJournal = Effect.fn("operations.journal")(function* (
   id: string,
   name: string,
@@ -25,9 +38,7 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const sql = yield* SqlClient.SqlClient;
-  const birth = yield* ownerBirth;
-  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid,owner_birth,owner_origin)
-    VALUES (${id},${name},${started},${process.pid},${birth},${runtimeOrigin})`;
+  yield* startOperation(id, name, started);
 
   const record = (operation: string, file: string) =>
     sql`UPDATE operations SET changed=json_insert(changed,'$[#]',${file}) WHERE id=${operation}
