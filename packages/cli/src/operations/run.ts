@@ -37,6 +37,8 @@ export class OperationContext extends Context.Service<
     readonly id: string;
     readonly database: Effect.Effect<SqlClient.SqlClient>;
     readonly interruptedWarnings: Effect.Effect<ReadonlyArray<string>>;
+    /** Records what a stopped operation published but never committed, as `status` does. */
+    readonly reconcile: (operation: string) => Effect.Effect<void>;
   }
 >()("@prddd/cli/OperationContext") {}
 
@@ -203,6 +205,7 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
                       op.name === "status"
                         ? Effect.flatMap(open, (j) => j.warnings)
                         : Effect.succeed([]),
+                    reconcile: (operation) => Effect.flatMap(open, (j) => j.reconcile(operation)),
                   }),
                 ),
               ),
