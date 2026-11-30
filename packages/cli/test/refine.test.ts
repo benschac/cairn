@@ -1025,3 +1025,83 @@ it("records the history sample, costs and fallback choice in shadow mode", () =>
   expect(history.history?.candidates).toMatchObject([{ tasks: 1, costPerVerified: 0.5 }]);
   expect(historyRoute(task, config.routing, [], 0, at, hash).message).toBe("no history in feature");
 });
+
+it("labels a subscription candidate's cost per verified task as API-equivalent", () => {
+  const config = configOf({
+    routing: {
+      minTasks: 1,
+      access: [{ route: "subscription", provider: "p", models: "all" }],
+      harnesses: ["codex"],
+      catalog: {
+        version: "v1",
+        models: [
+          {
+            name: "other",
+            id: "other-v2",
+            description: "",
+            reasoning: ["high"],
+            provider: "p",
+            harnesses: ["codex"],
+            routes: ["subscription"],
+            prices: [
+              {
+                effective: "2025-01-01",
+                source: "fixture",
+                inputPerMTok: 1,
+                cachedInputPerMTok: 0.5,
+                outputPerMTok: 2,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const task = {
+    model: "planner",
+    reasoning: "low" as const,
+    category: "feature",
+    id: TaskId.make("t2"),
+    humanGate: { required: false, reasons: [] },
+  };
+  const attempt = Schema.decodeSync(Attempt)({
+    task: "t1",
+    n: 1,
+    session: null,
+    kind: "first",
+    model: "other-v2",
+    modelId: "other-v2",
+    reasoning: "high",
+    harness: { name: "codex", version: "1" },
+    startedAt: "2026-01-01T00:00:00Z",
+    endedAt: "2026-01-01T01:00:00Z",
+    usage: { input: 100000, output: 50000, cachedInput: 0, cacheWrite: null, reasoning: null },
+    cost: null,
+    costSource: "unknown",
+    outcome: "verified",
+    route: "subscription",
+    failure: null,
+  });
+  const hash = Sha256Hex.make(String.repeat(64)("a"));
+  const at = DateTime.makeUnsafe(0);
+  const history = historyRoute(
+    task,
+    config.routing,
+    [
+      {
+        id: attempt.task,
+        category: "feature",
+        attempts: [attempt],
+        usageEvents: [],
+        terminal: false,
+      },
+    ],
+    0,
+    at,
+    hash,
+  );
+  // 100k input at $1 and 50k output at $2 per million: what the API would have charged, not a bill.
+  expect(history.recommendation?.evidence).toEqual([
+    "other (other-v2, high, codex): 1 tasks, 100% first pass, $0.20 API-equivalent per verified, 1 left out",
+  ]);
+});
