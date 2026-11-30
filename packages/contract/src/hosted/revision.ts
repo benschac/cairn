@@ -47,3 +47,11 @@ export type RevisionBody = typeof RevisionBody.Type;
 
 export const SaveInput = RevisionVariants.extract(RevisionFields, "save");
 export type SaveInput = typeof SaveInput.Type;
+
+/** Restore a historical body as a new edit against the caller's current base. */
+export const RestoreInput = Schema.Struct({
+  revision: RevisionId,
+  base: Schema.NullOr(RevisionId),
+  clientId: Schema.NonEmptyString,
+});
+export type RestoreInput = typeof RestoreInput.Type;

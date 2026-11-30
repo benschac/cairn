@@ -116,7 +116,12 @@ const readingOf = (frame: unknown) =>
   );
 
 /** The kinds a public-only reader never gets: an event's `actor` and `detail` and an approver are not public. */
-const PRIVATE_KINDS: ReadonlyArray<RoomMessage["type"]> = ["approval", "event", "reading"];
+const PRIVATE_KINDS: ReadonlyArray<RoomMessage["type"]> = [
+  "approval",
+  "event",
+  "reading",
+  "revision",
+];
 
 /** Whether a socket sends and receives presence: at least `comment` access, never public-only. */
 const isPresent = (attachment: SocketAttachment) =>

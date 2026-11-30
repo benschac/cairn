@@ -1,11 +1,19 @@
+import { RestoreInput, Revision, RevisionBody, RevisionKind, SaveInput } from "./revision.ts";
 import { Context, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 
 import { Slug } from "../manifest.ts";
 import { Access } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
-import { InvalidInput, NotFound, StaleAuthorization, Unauthenticated } from "./errors.ts";
-import { DocumentId, UserId, WorkspaceId } from "./ids.ts";
+import {
+  Forbidden,
+  StaleRevision,
+  InvalidInput,
+  NotFound,
+  StaleAuthorization,
+  Unauthenticated,
+} from "./errors.ts";
+import { RevisionId, DocumentId, UserId, WorkspaceId } from "./ids.ts";
 import { RoomSnapshot } from "./room.ts";
 import { Role, Workspace } from "./workspace.ts";
 
@@ -138,11 +146,55 @@ export class RoomSocketApi extends HttpApiGroup.make("roomSocket").add(
  * The hosted Worker's API. Each group joins with `.add` before `.middleware(DecodeFailures)`: a middleware
  * reaches only the endpoints already in the API.
  */
+const revisionReadErrors = [NotFound, Unauthenticated] as const;
+const revisionWriteErrors = [
+  NotFound,
+  Forbidden,
+  Unauthenticated,
+  StaleAuthorization,
+  StaleRevision,
+  InvalidInput,
+] as const;
+const created = RevisionBody.pipe(Schema.annotate({ httpApiStatus: 201 }));
+export class RevisionsApi extends HttpApiGroup.make("revisions")
+  .add(
+    HttpApiEndpoint.post("save", "/api/documents/:id/revisions", {
+      params: { id: DocumentId },
+      payload: SaveInput,
+      success: created,
+      error: revisionWriteErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("list", "/api/documents/:id/revisions", {
+      params: { id: DocumentId },
+      query: { kind: RevisionKind },
+      success: Schema.Array(Revision),
+      error: revisionReadErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("read", "/api/documents/:id/revisions/:rev", {
+      params: { id: DocumentId, rev: RevisionId },
+      success: RevisionBody,
+      error: revisionReadErrors,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("restore", "/api/documents/:id/restore", {
+      params: { id: DocumentId },
+      payload: RestoreInput,
+      success: created,
+      error: revisionWriteErrors,
+    }),
+  ) {}
+
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
   .add(WorkspacesApi)
   .add(EntitlementsApi)
   .add(RoomStateApi)
+  .add(RevisionsApi)
   .add(RoomSocketApi)
   .middleware(DecodeFailures);

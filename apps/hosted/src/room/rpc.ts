@@ -1,5 +1,20 @@
 import { Event } from "@prddd/contract";
-import { EventId, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
+import {
+  Author,
+  DocumentId,
+  InvalidInput,
+  NotFound,
+  RestoreInput,
+  Revision,
+  RevisionBody,
+  RevisionId,
+  RevisionKind,
+  SaveInput,
+  StaleRevision,
+  EventId,
+  RoomSnapshot,
+  StaleAuthorization,
+} from "@prddd/contract/hosted";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcSerialization } from "effect/rpc";
@@ -26,7 +41,24 @@ export const AppendEvents = Rpc.make("appendEvents", {
 /** What the room holds now, for `GET /api/documents/:id/state`. */
 export const ReadState = Rpc.make("state", { success: RoomSnapshot });
 
-export const RoomRpcs = RpcGroup.make(AppendEvents, ReadState);
+const writer = { author: Author, documentId: DocumentId, epoch: Epoch };
+const refusal = Schema.Union([InvalidInput, NotFound, StaleAuthorization, StaleRevision]);
+export const RoomRpcs = RpcGroup.make(
+  AppendEvents,
+  ReadState,
+  Rpc.make("save", {
+    payload: SaveInput.pipe(Schema.fieldsAssign(writer)),
+    success: RevisionBody,
+    error: refusal,
+  }),
+  Rpc.make("restore", {
+    payload: RestoreInput.pipe(Schema.fieldsAssign(writer)),
+    success: RevisionBody,
+    error: refusal,
+  }),
+  Rpc.make("listRevisions", { payload: { kind: RevisionKind }, success: Schema.Array(Revision) }),
+  Rpc.make("readRevision", { payload: { id: RevisionId }, success: RevisionBody, error: NotFound }),
+);
 
 /** The URL the Worker's RPCs go to. Its host is never looked up: the stub's `fetch` takes them. */
 const ROOM_RPC_URL = "https://room/rpc";
