@@ -1,5 +1,5 @@
 import { RevocationNotice } from "../revocation-target.ts";
-import { Event } from "@prddd/contract";
+import { ProgressEvent } from "@prddd/contract/hosted";
 import {
   Author,
   DocumentId,
@@ -29,7 +29,7 @@ import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcSerialization } from "effe
 export const Epoch = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 /** A progress event and its ID, the SHA-256 of its `events.jsonl` line. */
-export const RoomEvent = Schema.Struct({ event: Event, id: EventId });
+export const RoomEvent = Schema.Struct({ event: ProgressEvent, id: EventId });
 export type RoomEvent = typeof RoomEvent.Type;
 
 /** Stores the events the room does not have yet, each with the next `seq`, and answers how many. */

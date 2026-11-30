@@ -58,13 +58,15 @@ export const revoke = Effect.fn("revoke")(function* (
   const now = yield* DateTime.now;
   const at = DateTime.formatIso(now);
   const encoded = yield* Schema.encodeEffect(TargetJson)(target);
+  const agentManager = (workspace: string, agent: string) =>
+    sql`(${actor ?? null} is null or exists(select 1 from agents a join workspaces w on w.id=a.workspace_id join member m on m.organizationId=w.organization_id where a.workspace_id=${workspace} and a.id=${agent} and m.userId=${actor ?? null} and (a.for_user=m.userId or m.role in ('admin','owner'))))`;
   const affected = Match.value(target).pipe(
     Match.discriminatorsExhaustive("kind")({
       member: ({ workspace }) => sql`workspace_id=${workspace}`,
       grant: ({ document }) =>
         sql`id=${document} and (${epoch ?? null} is null or access_epoch=${epoch ?? null})`,
       agent: ({ workspace, agent }) =>
-        sql`workspace_id=${workspace} and id in (select j.value from agents a,json_each(a.scope,'$.documents') j where a.id=${agent} and a.workspace_id=${workspace})`,
+        sql`workspace_id=${workspace} and id in (select j.value from agents a,json_each(a.scope,'$.documents') j where a.id=${agent} and a.workspace_id=${workspace}) and ${agentManager(workspace, agent)}`,
     }),
   );
   const bumpWhere = (condition: typeof affected) =>
@@ -104,7 +106,7 @@ export const revoke = Effect.fn("revoke")(function* (
         ]),
       agent: ({ agent, workspace }) =>
         sql.batch([
-          sql`update agents set revoked_at=coalesce(revoked_at,${at}) where id=${agent} and workspace_id=${workspace}`,
+          sql`update agents set revoked_at=coalesce(revoked_at,${at}) where id=${agent} and workspace_id=${workspace} and ${agentManager(workspace, agent)}`,
           bumpWhere(affected),
           enqueueWhere(affected),
         ]),
