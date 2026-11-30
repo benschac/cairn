@@ -5,9 +5,10 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "deploy": "pnpm --filter @prddd/viewer run demo-patches && CAIRN_SOURCE=demo alchemy deploy --stage prod --yes",
-    "plan": "pnpm --filter @prddd/viewer run demo-patches && CAIRN_SOURCE=demo alchemy plan --stage prod",
-    "typecheck": "effect-tsgo tsc --noEmit"
+    "deploy": "pnpm run prepare-demo && CAIRN_SOURCE=demo alchemy deploy --stage prod --yes",
+    "plan": "pnpm run prepare-demo && CAIRN_SOURCE=demo alchemy plan --stage prod",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "prepare-demo": "pnpm --filter @prddd/viewer run demo-patches && pnpm --filter @prddd/docs run build && node stage-docs.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.87",

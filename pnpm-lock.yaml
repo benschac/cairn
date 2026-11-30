@@ -81,9 +81,15 @@ importers:
       '@effect/platform-node':
         specifier: 4.1.6
         version: 4.1.6(effect@4.1.6)(redis@6.3.1)
+      '@effect/ui':
+        specifier: catalog:effect-ui
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@87a704b(effect@4.1.6)
       '@prddd/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@prddd/viewer':
+        specifier: workspace:*
+        version: link:../viewer
       effect:
         specifier: 'catalog:'
         version: 4.1.6
@@ -91,6 +97,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.6(effect@4.1.6)(vitest@5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1)))
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
