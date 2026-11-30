@@ -5,10 +5,11 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "deploy": "pnpm --filter @prddd/viewer run build:hosted && alchemy deploy --stage \"${CAIRN_STAGE:-prod}\" --yes",
-    "plan": "pnpm --filter @prddd/viewer run build:hosted && alchemy plan --stage \"${CAIRN_STAGE:-prod}\"",
+    "deploy": "pnpm run prepare-site && alchemy deploy --stage \"${CAIRN_STAGE:-prod}\" --yes",
+    "plan": "pnpm run prepare-site && alchemy plan --stage \"${CAIRN_STAGE:-prod}\"",
     "test": "vitest run",
-    "typecheck": "effect-tsgo tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "prepare-site": "pnpm --filter @prddd/viewer run build:hosted && pnpm --filter @prddd/docs run build:hosted && node ../site/stage-docs.ts --hosted"
   },
   "dependencies": {
     "@alchemy.run/better-auth": "2.0.0-beta.87",

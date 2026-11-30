@@ -1,12 +1,15 @@
 import { cp, mkdir, rename, rm, mkdtemp } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-/** Vite serves the viewer's public directory in the demo build. Replace only the generated docs. */
-const viewerPublic = new URL("../viewer/public/", import.meta.url);
+/** Stage the demo before Vite builds it. For self-hosting, stage into its finished asset bundle. */
+const viewerDirectory = new URL(
+  process.argv.includes("--hosted") ? "../viewer/dist-hosted/" : "../viewer/public/",
+  import.meta.url,
+);
 const source = new URL("../docs/dist/", import.meta.url);
-const target = new URL("docs", viewerPublic);
-await mkdir(viewerPublic, { recursive: true });
-const staging = await mkdtemp(fileURLToPath(new URL(".stage-docs-", viewerPublic)));
+const target = new URL("docs", viewerDirectory);
+await mkdir(viewerDirectory, { recursive: true });
+const staging = await mkdtemp(fileURLToPath(new URL(".stage-docs-", viewerDirectory)));
 try {
   await cp(source, staging, { recursive: true });
   await rm(target, { recursive: true, force: true });

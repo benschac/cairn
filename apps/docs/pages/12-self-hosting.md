@@ -1,0 +1,28 @@
+# Self-host a team workspace
+
+The hosted app runs in your Cloudflare account. Its Worker serves the site, D1 stores workspace records, and each PRD has a Durable Object with its own SQLite history. Large revision bodies live in R2. Use a domain in that Cloudflare account and configure the sender `sign-in@mail.<your-domain>` for sign-in links and invitations.
+
+Install the repository's locked dependencies with `pnpm install --frozen-lockfile`. Authenticate Alchemy to the intended Cloudflare account. Set these values in the environment of the plan and deploy commands, or in `apps/hosted/.env`. Values exported by the shell take precedence. Keep secrets out of version control.
+
+| Setting              | What to supply                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| `CAIRN_DOMAIN`       | Your site domain. Configure the sender on a subdomain.                                            |
+| `CAIRN_STAGE`        | The stage prefix for this deployment's resources. Keep it stable across upgrades.                 |
+| `CAIRN_AUTH`         | A comma-separated list of sign-in methods, such as `email` or `github,email`.                     |
+| `CAIRN_BILLING`      | Use `off` for a self-hosted team. Every workspace then has self-hosted entitlements.              |
+| `CAIRN_SOCIAL_IMAGE` | A required, publicly accessible HTTPS image URL without credentials.                              |
+| `CAIRN_SUPPORT`      | The email address or absolute HTTPS URL where your users can reach the operator.                  |
+| `OPERATOR_TOKEN`     | A deployment secret used to authorize backup and restore. Keep it in the operator's secret store. |
+
+If you enable GitHub or Google, supply the matching OAuth credentials through Alchemy: `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, or `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Email-only sign-in with billing off needs neither OAuth nor Stripe credentials.
+
+From the repository root, inspect the Alchemy plan. The deploy command builds the hosted viewer and applies that plan using the configured stage. Confirm that the account, domain and stage identify the intended deployment before applying it.
+
+```sh
+pnpm --filter @prddd/hosted run plan
+pnpm --filter @prddd/hosted run deploy
+```
+
+Open `/docs/support/` on the configured domain to verify that users can reach your support contact. Sign in at the site root. On a fresh deployment, your personal workspace starts empty.
+
+Before upgrading, [take a backup](/docs/backup-and-restore/). Keep the source revision with your backup so you can restore to the same database schema. Build the new revision and deploy to the same stage. Deploy applies outstanding D1 migrations. Each room applies its outstanding migrations when it next opens.
