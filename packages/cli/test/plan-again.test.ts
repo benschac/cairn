@@ -189,6 +189,8 @@ const scriptedPlanner = ({ drafts, sections, spec, statements }: Script) =>
 
 interface Run {
   readonly answers?: ReadonlyArray<string>;
+  /** Runs as each question is shown, before it is answered. */
+  readonly atQuestion?: (question: string) => Effect.Effect<void>;
   readonly drafts?: ReadonlyArray<TaskDraft>;
   /** The git the run reads the PRD's history from: none provides no `Git`. */
   readonly git?:
@@ -242,6 +244,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
       options: given = {},
       sections = SHARING,
       statements = [],
+      atQuestion = () => Effect.void,
     }: Run = {}) =>
       Effect.gen(function* () {
         const before = yield* TestConsole.logLines;
@@ -260,7 +263,9 @@ const setup = (files: Readonly<Record<string, string>>) =>
         Effect.provide(
           Layer.mergeAll(
             scriptedTerminal(answers, (line) =>
-              Seen.use((seen) => Ref.update(seen.shown, Array.append(line))),
+              Seen.use((seen) => Ref.update(seen.shown, Array.append(line))).pipe(
+                Effect.andThen(atQuestion(line)),
+              ),
             ).pipe(
               Layer.provideMerge(scriptedPlanner({ drafts, sections, spec: SPEC, statements })),
             ),
@@ -1427,4 +1432,35 @@ it.effect("a human item is reported and never mapped, even when the judge says y
       expect(unmapped).toHaveLength(1);
     }),
   ),
+);
+
+it.effect(
+  "an edit at the spec question that removes the only section to draft drafts nothing",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { manifestOf, run, text, write } = yield* planned;
+        const before = yield* manifestOf;
+        const { asked, lines, result, shown } = yield* run({
+          answers: ["y"],
+          drafts: SECOND,
+          atQuestion: (question) =>
+            question === `${DRAFT_QUESTION} `
+              ? text("spec.md").pipe(
+                  Effect.map(
+                    String.replace(/### Sharing \{#spec\.capture\.sharing\}[\s\S]*?(?=\n## )/u, ""),
+                  ),
+                  Effect.flatMap((spec) => write("spec.md", spec)),
+                  Effect.orDie,
+                )
+              : Effect.void,
+        });
+        expect(asked.tasks).toEqual([]);
+        expect(Option.getOrUndefined(reportedError(result))).toBeUndefined();
+        expect(shown).toEqual([`${DRAFT_QUESTION} `]);
+        expect(lines).toContain(UP_TO_DATE);
+        const after = yield* manifestOf;
+        expect(after).toEqual(before);
+      }),
+    ),
 );
