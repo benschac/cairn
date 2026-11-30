@@ -1,14 +1,27 @@
 import { env } from "cloudflare:workers";
 import {
   Document,
+  DocumentId,
   DocumentView,
   LimitReached,
   RevisionBody,
   Revision,
+  randomId,
 } from "@prddd/contract/hosted";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, Schema, Struct } from "effect";
-import { address, answerOf, migrate, origin, post, send, signIn, web } from "./hosted-fixture.ts";
+import { Array, Deferred, Effect, Schema, String, Struct } from "effect";
+import { withRoom } from "../src/room/rpc.ts";
+import {
+  address,
+  answerOf,
+  migrate,
+  origin,
+  post,
+  send,
+  signIn,
+  web,
+  webWith,
+} from "./hosted-fixture.ts";
 
 it.effect(
   "imports, finds, renames and exports independent workspace PRDs through the directory",
@@ -134,4 +147,156 @@ it.effect(
       const after = yield* Effect.promise(usage);
       expect(after).toBe(1);
     }),
+);
+
+/** `body` as a `Request` the Worker takes, for a handler a test built itself. */
+const creation = (workspace: string, cookie: string, body: string) =>
+  new Request(`${origin}/api/workspaces/${workspace}/documents`, {
+    method: "POST",
+    headers: { origin, cookie, "content-type": "application/json" },
+    body,
+  });
+const statusOf = (response: Response) => response.status;
+const usageOf = (workspace: string) =>
+  Effect.promise(() =>
+    env.DB.prepare("select prds,private_prds as private from usage where workspace_id=?")
+      .bind(workspace)
+      .first(),
+  );
+const documentsIn = (workspace: string) =>
+  Effect.promise(() =>
+    env.DB.prepare("select id from documents where workspace_id=?").bind(workspace).all(),
+  ).pipe(Effect.map((rows) => Array.length(rows.results)));
+
+it.effect(
+  "concurrent creates at the free plan's three PRDs make three, refuse the rest and save no other room",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("concurrent-creates"));
+      const responses = yield* Effect.all(
+        Array.makeBy(6, (n) =>
+          post(
+            `/api/workspaces/${owner.workspaceId}/documents`,
+            { clientId: "many-" + n, markdown: "# Many " + n },
+            owner.cookie,
+          ),
+        ),
+        { concurrency: "unbounded" },
+      );
+      const statuses = Array.map(responses, statusOf);
+      expect(Array.length(Array.filter(statuses, (s) => s === 201))).toBe(3);
+      const refused = yield* Effect.forEach(
+        Array.filter(responses, (r) => r.status !== 201),
+        answerOf(LimitReached),
+      );
+      expect(Array.map(refused, (r) => r.body.dimension)).toEqual(["prds", "prds", "prds"]);
+      const usage = yield* usageOf(owner.workspaceId);
+      const published = yield* documentsIn(owner.workspaceId);
+      expect([usage, published]).toEqual([{ prds: 3, private: 3 }, 3]);
+      // A refused creation was refused before its room saved anything.
+      const unpublished = yield* Effect.promise(() =>
+        env.DB.prepare(
+          "select document_id as id from document_creations c where workspace_id=? and not exists(select 1 from documents d where d.id=c.document_id)",
+        )
+          .bind(owner.workspaceId)
+          .all<{ id: DocumentId }>(),
+      );
+      const heads = yield* Effect.forEach(unpublished.results, ({ id }) =>
+        withRoom(env.ROOMS.getByName(id), (room) => room.documentHeads()),
+      );
+      expect(Array.flatMap(heads, (h) => h.revisions)).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a person removed while their PRD's room saves gets 404, and nothing is published or counted",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("removed-owner"));
+      const member = yield* signIn(address("removed-member"));
+      yield* Effect.promise(() =>
+        env.DB.prepare(
+          "insert into member(id,userId,organizationId,role,createdAt) select ?,?,organization_id,'member',0 from workspaces where id=?",
+        )
+          .bind(randomId("mem"), member.userId, owner.workspaceId)
+          .run(),
+      );
+      const removing = webWith((stub, input, init) =>
+        env.DB.prepare("delete from member where userId=?")
+          .bind(member.userId)
+          .run()
+          .then(() => stub.fetch(input, init)),
+      );
+      const response = yield* Effect.promise(() =>
+        removing.handler(
+          creation(
+            owner.workspaceId,
+            member.cookie,
+            '{"clientId":"removed","markdown":"# Removed"}',
+          ),
+        ),
+      );
+      expect(response.status).toBe(404);
+      const usage = yield* usageOf(owner.workspaceId);
+      const published = yield* documentsIn(owner.workspaceId);
+      expect([usage, published]).toEqual([{ prds: 0, private: 0 }, 0]);
+    }),
+);
+
+it.effect("a creation whose lease ran out cannot take the slot of one saving under its lease", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("expired-lease"));
+    // Two PRDs already count against the free plan's three.
+    yield* Effect.promise(() =>
+      env.DB.prepare("update usage set prds=2,private_prds=2 where workspace_id=?")
+        .bind(owner.workspaceId)
+        .run(),
+    );
+    const request = (clientId: string) =>
+      creation(
+        owner.workspaceId,
+        owner.cookie,
+        `{"clientId":"${clientId}","markdown":"# ${clientId}"}`,
+      );
+    const saved = yield* Deferred.make<void>();
+    const stalledFinished = yield* Deferred.make<void>();
+    const leased = yield* Deferred.make<Response>();
+    const racing = webWith((stub, input, init) =>
+      new Request(input, init).text().then((body) => {
+        if (String.includes('"clientId":"stalled"')(body))
+          // The stalled creation outlives its lease; another one leases the slot and saves meanwhile.
+          return env.DB.prepare(
+            "update document_creations set reserved_until=0 where client_id='stalled'",
+          )
+            .run()
+            .then(() => stub.fetch(input, init))
+            .then((answer) => {
+              Effect.runFork(
+                Deferred.complete(
+                  leased,
+                  Effect.promise(() => racing.handler(request("leased"))),
+                ),
+              );
+              return Effect.runPromise(Deferred.await(saved)).then(() => answer);
+            });
+        if (String.includes('"clientId":"leased"')(body))
+          return stub.fetch(input, init).then((answer) => {
+            Deferred.doneUnsafe(saved, Effect.void);
+            return Effect.runPromise(Deferred.await(stalledFinished)).then(() => answer);
+          });
+        return stub.fetch(input, init);
+      }),
+    );
+    const stalled = yield* Effect.promise(() => racing.handler(request("stalled")));
+    yield* Deferred.succeed(stalledFinished, undefined);
+    const second = yield* Deferred.await(leased);
+    expect([stalled.status, second.status]).toEqual([403, 201]);
+    const refusal = yield* answerOf(LimitReached)(stalled);
+    expect(refusal.body.dimension).toBe("prds");
+    const usage = yield* usageOf(owner.workspaceId);
+    expect(usage).toEqual({ prds: 3, private: 3 });
+  }),
 );
