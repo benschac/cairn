@@ -35,7 +35,11 @@ const version = Effect.fn("doctor.version")(function* (command: string) {
   return yield* Effect.scoped(
     Effect.gen(function* () {
       const child = yield* spawner.spawn(
-        ChildProcess.make(command, ["--version"], { stdin: "ignore", stderr: "ignore" }),
+        ChildProcess.make(command, ["--version"], {
+          stdin: "ignore",
+          stderr: "ignore",
+          forceKillAfter: "250 millis",
+        }),
       );
       const output = yield* Stream.mkString(Stream.decodeText(child.stdout));
       const code = yield* child.exitCode;
