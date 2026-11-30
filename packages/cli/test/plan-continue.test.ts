@@ -1,4 +1,5 @@
 import { TerminalCapabilities } from "effect/cli";
+import { draftWarning } from "../src/ask-statements.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { delimiter } from "node:path";
 import { expect, it } from "@effect/vitest";
@@ -84,7 +85,9 @@ it.effect.each([false, true])(
       );
       if (stale) {
         yield* Effect.forEach([cli, api], (repo) =>
-          fs.writeFileString(at(repo, "spec.md"), "# Edited\n"),
+          fs
+            .writeFileString(at(repo, "spec.md"), "# Edited\n")
+            .pipe(Effect.andThen(fs.writeFileString(at(repo, "manifest.json"), "malformed"))),
         );
         const error = yield* Effect.flip(next(apiSpec, "yes"));
         yield* Effect.flip(args(["--continue", cliSpec, "--answer", "yes"]));
@@ -93,7 +96,11 @@ it.effect.each([false, true])(
           Option.getOrThrow(Array.last(lines)),
         );
         expect(actual).toEqual(error);
-        expect(error).toMatchObject({ code: "stale-decision", changed: [".cairn/spec.md"] });
+        expect(error).toMatchObject({
+          code: "stale-decision",
+          changed: [],
+          message: expect.stringContaining(".cairn/spec.md"),
+        });
         return;
       }
       const cliTasks = yield* call(["--continue", cliSpec, "--answer", "yes"]).pipe(
@@ -159,6 +166,12 @@ it.effect.each([true, false])(
               "Write manifest.json? [y/N, set <task> <model> [reasoning]] ",
             ],
       );
+      const runs = yield* fs.readDirectory(at("runs"));
+      expect(Array.filter(runs, (name) => name !== ".gitignore")).toEqual([
+        expect.stringMatching(/^\d/u),
+      ]);
+      const lines = yield* TestConsole.logLines;
+      expect(Array.contains(lines, draftWarning(1))).toBe(automatic);
       const accepted = yield* fs.readFileString(at("prd.md"));
       expect(String.includes("Draft:")(accepted)).toBe(automatic);
       const saved = yield* fs.readFileString(at("manifest.json"));
@@ -167,6 +180,38 @@ it.effect.each([true, false])(
         title: "Keep a note",
         model: automatic ? "sonnet" : "opus",
       });
+    }).pipe(withPlatform),
+  60_000,
+);
+
+it.effect(
+  "the first terminal answer survives interruption at the next statement",
+  () =>
+    Effect.gen(function* () {
+      yield* fixturePath;
+      const repo = yield* sandbox;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = path.join(repo.root, ".cairn", "prd.md");
+      yield* cliLeg(["init"]).pipe(Effect.provide(repo.checkout));
+      yield* fs.writeFileString(file, prd + "- Draft: A second behavior. {#prd.capture#v2}\n");
+      let prompts = 0;
+      const terminal = scriptedTerminal(["accept"], () =>
+        ++prompts === 2 ? Effect.interrupt : Effect.void,
+      );
+      yield* cliLeg(["plan", "--source", "cli"]).pipe(
+        Effect.provide(Layer.merge(repo.checkout, terminal)),
+        Effect.provideService(TerminalCapabilities.TerminalCapabilities, {
+          canAnimate: false,
+          canColor: false,
+          canPrompt: true,
+        }),
+        Effect.exit,
+      );
+      expect(prompts).toBe(2);
+      const kept = yield* fs.readFileString(file);
+      expect(kept).toContain("- Reloading keeps the note.");
+      expect(kept).toContain("- Draft: A second behavior.");
     }).pipe(withPlatform),
   60_000,
 );

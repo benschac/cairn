@@ -1,16 +1,30 @@
 import { TerminalTaskReview } from "../operations/plan-state.ts";
-import { ContinueInput, OperationError, PlanResult, operations } from "@prddd/contract";
+import {
+  ContinueInput,
+  OperationError,
+  PlanResult,
+  PrdSectionId,
+  operations,
+} from "@prddd/contract";
 import { Array, Console, Effect, FileSystem, Record, Ref, Schema, Struct } from "effect";
 import { TerminalCapabilities } from "effect/cli";
 import { readDraftAnswer } from "../ask-statements.ts";
 import { reportOperationError } from "../operations/cli.ts";
 import {
+  PlanTerminalOutput,
   livePlanAcceptOperation,
   livePlanContinueOperation,
   livePlanOperation,
 } from "../operations/plan.ts";
 import { runOperation } from "../operations/run.ts";
-import { DRAFT_QUESTION, WRITE_QUESTION, reply, type PlanOptions } from "./plan.ts";
+import {
+  DRAFT_QUESTION,
+  WRITE_QUESTION,
+  checkPlanTargets,
+  recordTerminalPlanning,
+  reply,
+  type PlanOptions,
+} from "./plan.ts";
 
 interface Mode {
   readonly json: boolean;
@@ -57,14 +71,15 @@ const answersOf = Effect.fn("planCli.answers")(function* (
 });
 const render = <S extends Schema.Top>(schema: S, value: S["Type"]) =>
   Schema.encodeEffect(Schema.fromJsonString(schema))(value).pipe(Effect.andThen(Console.log));
-export const runPlanCli = Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
+const runPlanCliSteps = Effect.fn("planCli")(function* (options: PlanOptions, mode: Mode) {
   const terminal = yield* Console.Console;
-  const taskAnswer = yield* Ref.make<"yes" | "no" | null>(null);
+  const taskAnswer = yield* Ref.make<"yes" | "no" | "statements" | null>(null);
   const run = <A, R>(action: Effect.Effect<A, OperationError, R>) =>
     (mode.json || options.yes
       ? action
       : Effect.provideService(action, TerminalTaskReview, taskAnswer)
     ).pipe(
+      (step) => (mode.json ? step : Effect.provideService(step, PlanTerminalOutput, terminal)),
       Effect.provideService(
         Console.Console,
         mode.json
@@ -122,6 +137,11 @@ export const runPlanCli = Effect.fn("planCli")(function* (options: PlanOptions, 
     if (mode.json) yield* render(operations["plan-accept"].output, result);
     return yield* Effect.void;
   }
+  if (Array.some(options.part ?? [], (id) => !Schema.is(PrdSectionId)(id))) {
+    yield* checkPlanTargets(options).pipe(
+      Effect.catch((error) => invalid(error.message, "Name a PRD heading or list item.")),
+    );
+  }
   const raw = {
     part: options.part ?? [],
     stopAfter: options.spec ? "spec" : null,
@@ -158,11 +178,18 @@ export const runPlanCli = Effect.fn("planCli")(function* (options: PlanOptions, 
     const input =
       task === null
         ? yield* answersOf(result, options.yes)
-        : { decision: result.decision, answer: task, answers: {} };
+        : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
     result = yield* run(runOperation(livePlanContinueOperation, input));
   }
+  if (result.kind === "done")
+    yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
   if (result.kind === "stopped") yield* Console.log(result.message);
   if (result.kind === "done" && Array.contains(result.wrote, ".cairn/manifest.json"))
     yield* Console.log("Wrote .cairn/manifest.json");
   return yield* Effect.void;
 });
+
+export const runPlanCli = (options: PlanOptions, mode: Mode) => {
+  const steps = runPlanCliSteps(options, mode);
+  return mode.json || mode.decision !== undefined ? steps : recordTerminalPlanning(options, steps);
+};
