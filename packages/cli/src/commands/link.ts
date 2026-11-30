@@ -1,4 +1,6 @@
 import type { Manifest, Sha } from "@prddd/contract";
+import { commitsByTaskOf } from "@prddd/core/derive";
+import type { GitCommit } from "@prddd/core/derive";
 import { sectionIdsOf } from "@prddd/core/section-ids";
 import { Array, Console, Context, Effect, Option, Record, Stdio, Struct, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
@@ -21,6 +23,8 @@ const readPlan = Effect.gen(function* () {
   const git = yield* Git;
   const [prd, spec, manifest] = yield* Effect.all([loadPrd, loadSpec, loadManifest]);
   const commits = yield* git.log(manifest);
+  // The same commits the trace gives each task, newest first as `Git.log` lists them.
+  const byTask = commitsByTaskOf(manifest, commits);
   return {
     commits: Record.fromIterableWith(commits, ({ sha, taskId }) => [sha, taskId] as const),
     sections: Array.appendAll(sectionIdsOf(prd), sectionIdsOf(spec)),
@@ -28,7 +32,7 @@ const readPlan = Effect.gen(function* () {
       task.id,
       {
         commits: Array.map(
-          Array.filter(commits, ({ taskId }) => taskId === task.id),
+          Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<GitCommit> => []),
           ({ sha }): Sha => sha,
         ),
         parent: task.parent,

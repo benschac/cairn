@@ -71,7 +71,7 @@ const inCheckout = <A, E>(
     readonly first: Sha;
     readonly newest: Sha;
     readonly other: Sha;
-  }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Git | MainCheckout>,
+  }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Git | GitHistory | MainCheckout>,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -111,6 +111,41 @@ const inCheckout = <A, E>(
       );
     }),
   ).pipe(Effect.provide(NodeServices.layer));
+
+it.effect(
+  "a task whose only commit predates the trailers diffs at the commit the manifest records",
+  () =>
+    inCheckout(() =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const history = yield* GitHistory;
+        const recorded = yield* history.commit("main", {
+          files: ["src/store.ts"],
+          sections: [],
+          session: null,
+          subject: "Before trailers",
+          taskId: null,
+        });
+        const root = yield* MainCheckout.use((checkout) => checkout.root);
+        yield* fs.writeFileString(
+          path.join(root, ".cairn", "manifest.json"),
+          encodeJson({
+            ...MANIFEST,
+            tasks: [
+              taskOf("t74", null),
+              taskOf("t75", "t74"),
+              { ...taskOf("t76", null), commits: [recorded] },
+            ],
+          }),
+        );
+        const line = yield* printed(["t76", "--file", "src/store.ts"], "");
+        expect(Option.map(line, (value) => decodePath(value))).toStrictEqual(
+          Option.some(decodePath(`/task/t76/diff/${recorded}/file/src%2Fstore.ts`)),
+        );
+      }),
+    ),
+);
 
 /** A sha no commit has. */
 const UNKNOWN = String.repeat(40)("0");

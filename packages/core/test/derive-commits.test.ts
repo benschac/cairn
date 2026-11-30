@@ -282,6 +282,21 @@ it.prop(
   },
 );
 
+it("a recorded commit with no trailer on the base does not land a task while its trailered commit waits on its branch", () => {
+  const older = commitOf(
+    { branch: null, file: PLAIN, onBase: true, sections: false, session: false, taskId: null },
+    1,
+  );
+  const newer = committed("t1", 2);
+  const waiting = run([], [newer, older], recording([older.sha]));
+  expect(taskOf(waiting, "t1").status).toBe("pending");
+  expect(shasOf(taskOf(waiting, "t1").commits)).toStrictEqual([older.sha, newer.sha]);
+  const merged = run([], [Struct.assign(newer, { onBase: true }), older], recording([older.sha]));
+  expect(taskOf(merged, "t1").status).toBe("landed");
+  const onlyRecorded = run([], [older], recording([older.sha]));
+  expect(taskOf(onlyRecorded, "t1").status).toBe("landed");
+});
+
 /** The manifest task whose branch it is, or null for any other branch. */
 const ownerOf = (branch: string): string | null =>
   Option.getOrNull(Array.findFirst(IDS, (id) => branchOf(id) === branch));
