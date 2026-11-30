@@ -40,6 +40,8 @@ const requireDecision = (result: PlanResult) => {
   if (result.kind !== "needs-decision") throw new Error(`Expected decision, got ${result.kind}`);
   return result;
 };
+const sharing =
+  "### Sharing {#spec.capture.sharing}\n\n- Under: `spec.capture`\n- Implements: `prd.share`\n- Files: `src/share.ts`\n\nShare a note.\n";
 const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: TaskDraft) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -56,6 +58,7 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (drafted: T
       Planner,
       stubPlanner({
         spec: () => Effect.succeed(spec),
+        sections: () => Effect.succeed(sharing),
         tasks: () => Ref.update(taskCalls, (n) => n + 1).pipe(Effect.as([drafted])),
       }),
     ),
@@ -227,6 +230,37 @@ it.effect("--respec on a started stack fails with respec-refused", () =>
     expect(refused).toMatchObject({
       code: "respec-refused",
       message: expect.stringContaining("t1"),
+    });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a spec review lists the sections this run will draft tasks for, and no other", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(
+      next(statements.decision, null, { "prd.capture#v1": "accept" }),
+      requireDecision,
+    );
+    // A fresh spec is reviewed whole.
+    expect(reviewed.review).toMatchObject({
+      checkpoint: "spec",
+      sections: [{ id: "spec.spec" }, { id: "spec.capture" }],
+    });
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* next(offered.decision, "yes");
+    const planned = yield* fs.readFileString(at("prd.md"));
+    yield* fs.writeFileString(at("prd.md"), planned + "\n## Share {#prd.share}\n\nShare a note.\n");
+    const again = yield* Effect.map(start, requireDecision);
+    expect(again.review).toEqual({
+      checkpoint: "spec",
+      sections: [
+        {
+          id: "spec.capture.sharing",
+          line: expect.any(Number),
+          implements: expect.arrayContaining(["prd.share"]),
+        },
+      ],
     });
   }).pipe(Effect.provide(NodeServices.layer)),
 );
