@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { NodeServices } from "@effect/platform-node";
 import { Attempt, Config, Judgment, TaskId, UsageEvent } from "@prddd/contract";
 import { Array, DateTime, Effect, FileSystem, Path, Schema, String } from "effect";
+import { TestConsole } from "effect/testing";
 import { stats, statsOf, statsLines, StatsReport } from "../src/commands/stats.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 
@@ -80,6 +81,21 @@ it.effect(
       const files = yield* fs.readDirectory(directory);
       expect(files).toEqual(["events.jsonl", "manifest.json"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("prints each line of the table as it is, with nothing after it", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem,
+      path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(root, ".cairn");
+    yield* fs.makeDirectory(directory);
+    yield* fs.writeFileString(path.join(directory, "manifest.json"), encode(manifest));
+    yield* fs.writeFileString(path.join(directory, "events.jsonl"), Array.join(events, "\n"));
+    const report = yield* stats({ json: false }).pipe(Effect.provide(MainCheckout.fixed(root)));
+    const printed = yield* TestConsole.logLines;
+    expect(printed).toEqual(statsLines(report));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it("uses the selected harness estimate and the catalog-resolved charge for an unreported usage-event cost", () => {

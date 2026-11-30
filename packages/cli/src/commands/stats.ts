@@ -221,7 +221,7 @@ export const stats = Effect.fn("stats")(function* (
     yield* Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
       Effect.andThen(Console.log),
     );
-  else yield* Effect.forEach(statsLines(report), Console.log, { discard: true });
+  else yield* Effect.forEach(statsLines(report), (line) => Console.log(line), { discard: true });
   return report;
 });
 export const statsCommand = Command.make(
@@ -251,7 +251,7 @@ export const statsCommand = Command.make(
           ? Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
               Effect.andThen(Console.log),
             )
-          : Effect.forEach(statsLines(report), Console.log, { discard: true }),
+          : Effect.forEach(statsLines(report), (line) => Console.log(line), { discard: true }),
       ),
     ),
 ).pipe(Command.withDescription("Report local task outcomes and routing decisions"));
