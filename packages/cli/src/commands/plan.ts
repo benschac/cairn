@@ -829,6 +829,38 @@ const restamped = Effect.fn("plan.restamped")(function* (
 });
 
 /** Adds `judgments` to what this run has judged. */
+/**
+ * The judgments with one applied model choice per task: where history routing applied its choice
+ * (`routing.adaptive`), it replaced the judge's, which is recorded as not applied.
+ */
+export const appliedOnce = (judgments: ReadonlyArray<Judgment>): ReadonlyArray<Judgment> => {
+  const byHistory = HashMap.fromIterable(
+    Array.filterMap(judgments, (judgment) =>
+      judgment.recommendation?.source === "history" && judgment.recommendation.applied
+        ? Result.succeed([targetName(judgment.target), judgment.recommendation] as const)
+        : Result.failVoid,
+    ),
+  );
+  return Array.map(judgments, (judgment) => {
+    const { recommendation } = judgment;
+    if (
+      recommendation === undefined ||
+      !recommendation.applied ||
+      recommendation.source === "history"
+    )
+      return judgment;
+    return Option.match(HashMap.get(byHistory, targetName(judgment.target)), {
+      onNone: () => judgment,
+      onSome: (history) =>
+        Struct.assign(judgment, {
+          action: "none" as const,
+          recommendation: Struct.assign(recommendation, { applied: false }),
+          message: `${judgment.message}; history routing applied ${history.model} ${history.reasoning} instead`,
+        }),
+    });
+  });
+};
+
 const record = ({ judged }: Inputs, judgments: ReadonlyArray<Judgment>) =>
   Ref.update(judged, Array.appendAll(judgments));
 
@@ -1852,7 +1884,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     ),
     stack,
   );
-  const judgments = yield* restamped(inputs, addedInputs, retargeted).pipe(
+  const judgments = yield* restamped(inputs, addedInputs, appliedOnce(retargeted)).pipe(
     Effect.catchTag("JudgeError", failedAs(retargeted)),
   );
   yield* record(inputs, judgments);
