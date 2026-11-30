@@ -1,0 +1,141 @@
+import { ConnectionJson, safeRemote, type Connection } from "@prddd/contract";
+import { AgentScope, NotFound } from "@prddd/contract/hosted";
+import {
+  Array,
+  Console,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Redacted,
+  Schema,
+  Stream,
+  String,
+} from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import { FetchHttpClient } from "effect/http";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { createFile } from "../atomic-write.ts";
+import { credentialsFor, saveCredential } from "../credentials.ts";
+import { apiFor, ConnectError, documentAddress, signInDevice } from "../hosted-client.ts";
+import { connectedRepo } from "../connect-files.ts";
+
+const remoteAt = Effect.fn("connect.remoteAt")(function* (root: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const child = yield* spawner.spawn(
+    ChildProcess.make("git", ["remote", "get-url", "origin"], { cwd: root }),
+  );
+  const [code, remote] = yield* Effect.all(
+    [child.exitCode, Stream.mkString(Stream.decodeText(child.stdout))],
+    { concurrency: "unbounded" },
+  );
+  return code === 0 ? safeRemote(String.trim(remote)) : null;
+}, Effect.scoped);
+const personAt = Effect.fn("connect.person")(function* (origin: string) {
+  const credentials = yield* credentialsFor(origin);
+  if (credentials.session !== null) return credentials.session;
+  const token = yield* signInDevice(origin);
+  yield* saveCredential(origin, token);
+  return token;
+});
+
+/** Publish a local mapping only after the hosted revision and workspace have been verified. */
+export const connect = Effect.fn("connect")(function* (address: string) {
+  const { origin, workspaceId, documentId } = yield* documentAddress(address);
+  const { root, directory, file, existing } = yield* connectedRepo;
+  if (
+    Option.exists(
+      existing,
+      (c) => c.origin !== origin || c.documentId !== documentId || c.workspaceId !== workspaceId,
+    )
+  )
+    return yield* new ConnectError({ message: "This repository is connected to a different PRD." });
+  const token = yield* personAt(origin);
+  const api = yield* apiFor(origin, token);
+  const params = { id: documentId };
+  const doc = yield* api.documents.read({ params });
+  if (doc.workspaceId !== workspaceId)
+    return yield* new NotFound({ message: "This PRD is not available to you." });
+  const remoteUrl = yield* remoteAt(root);
+  yield* api.connections.record({ params, payload: { remoteUrl } });
+  if (Option.isSome(existing)) return existing.value;
+  const prd = yield* api.revisions.read({ params: { ...params, rev: doc.current.prd } });
+  const spec =
+    doc.current.spec === null
+      ? null
+      : yield* api.revisions.read({ params: { ...params, rev: doc.current.spec } });
+  const manifest: Connection = {
+    version: 1,
+    origin,
+    workspaceId,
+    documentId,
+    prd: { revision: prd.id, hash: prd.hash },
+    spec: spec === null ? null : { revision: spec.id, hash: spec.hash },
+    approvalsSeen: [],
+  };
+  const fs = yield* FileSystem.FileSystem,
+    path = yield* Path.Path;
+  yield* fs.makeDirectory(directory, { recursive: true });
+  const seed = (name: string, markdown: string) =>
+    createFile(path.join(directory, name), markdown).pipe(
+      Effect.catchTag("FileAlreadyExists", () => Effect.void),
+    );
+  yield* seed("prd.md", prd.markdown);
+  if (spec !== null) yield* seed("spec.md", spec.markdown);
+  const text = yield* Schema.encodeEffect(ConnectionJson)(manifest);
+  yield* createFile(file, text + "\n");
+  return manifest;
+});
+export const connectAgent = Effect.fn("connect.agent")(function* (name: string, actions: string) {
+  const { existing } = yield* connectedRepo;
+  if (Option.isNone(existing))
+    return yield* new ConnectError({
+      message: "Run prd connect <address> in this repository first.",
+    });
+  const { origin, workspaceId, documentId } = existing.value;
+  const requested = yield* Schema.decodeUnknownEffect(AgentScope.fields.actions)(
+    Array.dedupe(String.split(actions, ",")),
+  );
+  const person = yield* personAt(origin);
+  const api = yield* apiFor(origin, person);
+  const result = yield* api.agents.create({
+    params: { id: workspaceId },
+    payload: { name, scope: { actions: requested, documents: [documentId] } },
+  });
+  yield* saveCredential(origin, Redacted.make(result.token), name, documentId);
+  return yield* Console.log(`Stored agent ${name} for ${documentId}.`);
+});
+export const hostedTransport = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.provide(FetchHttpClient.layer),
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.catchIf(Schema.is(NotFound), () =>
+      Effect.fail(new ConnectError({ message: "This PRD is not available to you." })),
+    ),
+  );
+const agentCommand = Command.make(
+  "agent",
+  {
+    name: Argument.String("name"),
+    actions: Flag.String("actions").pipe(Flag.withDefault("progress,comment")),
+  },
+  ({ name, actions }) => hostedTransport(connectAgent(name, actions)),
+).pipe(Command.withDescription("Create and store a scoped agent credential"));
+export const connectCommand = Command.make(
+  "connect",
+  { address: Argument.String("address").pipe(Argument.optional) },
+  ({ address }) =>
+    hostedTransport(
+      Option.match(address, {
+        onNone: () =>
+          Effect.fail(
+            new ConnectError({ message: "Copy the PRD address from the hosted viewer." }),
+          ),
+        onSome: (value) =>
+          connect(value).pipe(Effect.andThen((c) => Console.log(`Connected to ${c.documentId}.`))),
+      }),
+    ),
+).pipe(
+  Command.withSubcommands([agentCommand]),
+  Command.withDescription("Connect this repository to a hosted PRD"),
+);

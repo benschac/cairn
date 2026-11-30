@@ -16,6 +16,8 @@ import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
 import { VisibilityLive } from "./visibility.ts";
 import { PublicDocumentsLive, PublicRoutes } from "./public.ts";
+import { DeviceRoutes } from "./device.ts";
+import { ConnectionsLive } from "./connections.ts";
 import { DocumentLinksLive } from "./links.ts";
 import { DiscussionLive } from "./discussion.ts";
 import { ApprovalsLive } from "./approvals.ts";
@@ -65,6 +67,7 @@ export const Routes = routesFor(
           PlansLive,
           ApprovalsLive,
           DiscussionLive,
+          ConnectionsLive,
           VisibilityLive,
           PublicDocumentsLive,
           DocumentLinksLive,
@@ -74,6 +77,7 @@ export const Routes = routesFor(
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,
+    DeviceRoutes,
     PublicRoutes.pipe(Layer.provide(Principals.layer)),
     ViewerAssetsRoute,
   ),
