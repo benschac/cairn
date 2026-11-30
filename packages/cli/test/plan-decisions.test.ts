@@ -521,3 +521,32 @@ it.effect(
       expect(hasManifest).toBe(false);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "a retry recovers files an earlier claim published even after another retry stopped",
+  () =>
+    Effect.gen(function* () {
+      const { fs, at, start, next, taskCalls } = yield* fixture;
+      const statements = yield* Effect.map(start, requireDecision);
+      const reviewed = yield* Effect.map(next(statements.decision, null), requireDecision);
+      const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+      const stoppingAt = (name: string) =>
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            to === at(name) ? Effect.die("simulated stop") : fs.rename(from, to),
+        });
+      // The first approval publishes the manifest, then stops.
+      const first = yield* Effect.flip(next(offered.decision, "yes").pipe(stoppingAt("spec.md")));
+      expect(first.changed).toContain(".cairn/manifest.json");
+      // A retry recovers from it, then stops before it publishes anything itself.
+      const second = yield* Effect.flip(
+        next(offered.decision, "yes").pipe(stoppingAt("manifest.json")),
+      );
+      expect(second.code).toBe("internal");
+      const third = yield* next(offered.decision, "yes");
+      expect(third.kind).toBe("done");
+      const drafted = yield* Ref.get(taskCalls);
+      expect(drafted).toBe(1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+);

@@ -399,6 +399,20 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
     !recovering
   )
     return yield* stale(row.claim !== null, state.review.checkpoint, changed);
+  if (recovering) {
+    // This claim takes over what the stopped one published, so a retry after this one stops can
+    // still recover those files before this claim publishes them again.
+    const carried = Array.map(published, ({ value }) => value);
+    const log = yield* WriteLog;
+    yield* Ref.update(log.changed, (files) => Array.dedupe(Array.appendAll(files, carried)));
+    yield* Effect.forEach(
+      carried,
+      (file) =>
+        sql`update operations set changed=json_insert(changed,'$[#]',${file}) where id=${context.id}
+          and not exists (select 1 from json_each(changed) where value=${file})`,
+      { discard: true },
+    );
+  }
   const result =
     answer.answer === "no"
       ? {
