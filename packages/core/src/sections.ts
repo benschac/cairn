@@ -108,12 +108,20 @@ const markersInHtml = (html: string, start: number): readonly number[] =>
     ),
   );
 
+// A lint pass alternates between the PRD and spec. Keep only their marker lines, never the AST.
+interface MarkerEntry {
+  readonly markdown: string;
+  readonly lines: readonly number[];
+}
+let latestMarkers: MarkerEntry | undefined;
+let previousMarkers: MarkerEntry | undefined;
+
 /**
  * The 1-based lines of every marker in `markdown`. A marker counts only where a Markdown parser
  * reads it as HTML, so one quoted in a code span of any length, in a fence or in indented code is
  * not a tag.
  */
-export const markerLinesOf = (markdown: string): readonly number[] => {
+const parseMarkerLines = (markdown: string): readonly number[] => {
   if (!String.includes("<!--")(markdown) || !String.includes("human")(markdown)) return [];
   const walk = (node: Nodes): readonly number[] =>
     Array.appendAll(
@@ -126,6 +134,15 @@ export const markerLinesOf = (markdown: string): readonly number[] => {
       Predicate.hasProperty(node, "children") ? Array.flatMap(node.children, walk) : [],
     );
   return walk(fromMarkdown(markdown));
+};
+
+export const markerLinesOf = (markdown: string): readonly number[] => {
+  if (latestMarkers?.markdown === markdown) return latestMarkers.lines;
+  if (previousMarkers?.markdown === markdown) return previousMarkers.lines;
+  const lines = Object.freeze(parseMarkerLines(markdown));
+  previousMarkers = latestMarkers;
+  latestMarkers = { markdown, lines };
+  return lines;
 };
 
 const decodeSectionId = Schema.decodeUnknownOption(SectionId);
