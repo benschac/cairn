@@ -251,34 +251,36 @@ const freshPlan = (
     ),
   );
 
-it.effect("the index is saved before the spec review, and the manifest review sees it", () =>
-  inRepository(
-    Effect.gen(function* () {
-      const { read, root, text } = yield* setup({ "prd.md": PRD });
-      const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
-      const calls = {
-        index: () => Effect.succeed(INDEXED),
-        tasks: () =>
+it.effect(
+  "at the terminal the spec is asked about while its index is saved, and the manifest review sees it",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { read, root, text } = yield* setup({ "prd.md": PRD });
+        const prompts = yield* Ref.make<ReadonlyArray<string>>([]);
+        const asked = yield* Deferred.make<void>();
+        const calls = {
+          // The index answers only once the spec question is on screen, so the two overlap.
+          index: () => Deferred.await(asked).pipe(Effect.as(INDEXED)),
+          tasks: () => Effect.succeed(DRAFTS),
+        };
+        const terminal = scriptedTerminal(["y", "n"], (question) =>
           Effect.gen(function* () {
-            const shown = yield* Ref.get(prompts);
-            expect(shown).toEqual([`${DRAFT_QUESTION} `]);
-            return DRAFTS;
+            yield* Ref.update(prompts, Array.append(question));
+            if (question === `${DRAFT_QUESTION} `) yield* Deferred.succeed(asked, undefined);
+            else {
+              const index = yield* text("spec.json");
+              expect(index).toContain("spec.capture");
+            }
           }),
-      };
-      const terminal = scriptedTerminal(["y", "n"], (question) =>
-        Effect.gen(function* () {
-          yield* Ref.update(prompts, Array.append(question));
-          const index = yield* text("spec.json");
-          expect(index).toContain("spec.capture");
-        }),
-      );
-      yield* freshPlan(root, calls, false, terminal);
-      const shown = yield* Ref.get(prompts);
-      expect(shown).toEqual([`${DRAFT_QUESTION} `, `${WRITE_QUESTION} `]);
-      const manifest = yield* read("manifest.json");
-      expect(manifest).toEqual(Option.none());
-    }),
-  ),
+        );
+        yield* freshPlan(root, calls, false, terminal);
+        const shown = yield* Ref.get(prompts);
+        expect(shown).toEqual([`${DRAFT_QUESTION} `, `${WRITE_QUESTION} `]);
+        const manifest = yield* read("manifest.json");
+        expect(manifest).toEqual(Option.none());
+      }),
+    ),
 );
 it.effect("interrupting the first prompt preserves the generated sections' provenance", () =>
   inRepository(

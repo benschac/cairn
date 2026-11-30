@@ -683,13 +683,19 @@ const writeCairn = Effect.fn("plan.write")(function* (name: string, content: str
   if (!simulating && Option.isSome(log))
     yield* writeFileAtomic(target, content).pipe(Effect.provideService(WriteLog, log.value));
   else yield* replaceFile(target, content);
-  const written = yield* Effect.serviceOption(WrittenFiles);
-  if (Option.isSome(written))
-    yield* Ref.update(
-      written.value,
-      Record.set(name, createHash("sha256").update(content).digest("hex")),
-    );
+  yield* adopted(name, content);
 });
+
+/** Counts `content` as what this step left in `name`, so the decision it returns expects it. */
+const adopted = (name: string, content: string) =>
+  Effect.flatMap(Effect.serviceOption(WrittenFiles), (written) =>
+    Option.isSome(written)
+      ? Ref.update(
+          written.value,
+          Record.set(name, createHash("sha256").update(content).digest("hex")),
+        )
+      : Effect.void,
+  );
 
 /**
  * The sections and task checkpoints (`spec.judging.checkpoints`) over `input`, or `input` as it
@@ -1469,7 +1475,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
         sections,
         sectionIds: ids,
         wrote: true,
-        fresh: { checkpoint, indexed: Deferred.isDone(indexed) },
+        fresh: { checkpoint, indexed: Deferred.isDone(indexed), spec },
       };
     }
     yield* checkpoint;
@@ -2355,12 +2361,43 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   const step = yield* specStep(inputs, manifest, items).pipe(RunLog.step("spec"));
   const { sections, wrote: specWritten } = step;
   const kept = options.respec ? Option.none<Manifest>() : manifest;
-  // A fresh spec's index is saved before its review. A dry run writes to memory, so its index would
-  // be lost either way and an interrupt cancels it.
-  if ("fresh" in step)
-    yield* options.dryRun === true
-      ? step.fresh.checkpoint
-      : durable(step.fresh.checkpoint, step.fresh.indexed);
+  if ("fresh" in step) {
+    // A dry run writes to memory, so its index would be lost either way and an interrupt cancels it.
+    const save =
+      options.dryRun === true
+        ? step.fresh.checkpoint
+        : durable(step.fresh.checkpoint, step.fresh.indexed);
+    const terminal = yield* Effect.serviceOption(TerminalTaskReview);
+    if (Option.isSome(terminal) && options.dryRun !== true) {
+      // At the terminal the spec is asked about while its index is saved (step 5 of
+      // `spec.planning.cairn-plan`); the decision follows once both are done, and the loop
+      // continues it with this answer. Other callers get the decision after the index.
+      const [, answer] = yield* Effect.all([save, reply(DRAFT_QUESTION, false)], {
+        concurrency: 2,
+      });
+      yield* Ref.set(terminal.value, isYes(answer) ? "yes" : "no");
+      // A person who edited spec.md at the prompt reviewed the edit: it is indexed again, keeping
+      // the record of which sections were generated, and the decision expects it.
+      const reviewed = yield* loadSpec;
+      if (reviewed !== step.fresh.spec) {
+        const previous = yield* loadSpecIndex;
+        yield* writeIndex(
+          inputs.prd,
+          kept,
+          {
+            previous,
+            written: [],
+            changed: Option.match(previous, {
+              onNone: () => [],
+              onSome: (index) => editedOf(reviewed, index),
+            }),
+          },
+          Option.some(reviewed),
+        );
+        yield* adopted("spec.md", reviewed);
+      }
+    } else yield* save;
+  }
   const ids = options.spec ? Option.none() : yield* draftable(inputs, manifest);
   if (Option.isNone(ids)) {
     if (!specWritten && !(yield* redraw(inputs.prd, manifest))) {
