@@ -100,3 +100,28 @@ it.prop(
     );
   },
 );
+
+const withWrites = (row: string, writes: number) =>
+  String.replace('"cache_write_input_tokens":0', `"cache_write_input_tokens":${writes}`)(row);
+
+it("reports cache-write deltas only when both counter readings are available", () => {
+  const without = String.replace('"cache_write_input_tokens":0,', "")(first);
+  const calls = codexUsageOf(
+    Array.join(
+      [
+        context,
+        withWrites(first, 4),
+        without,
+        withWrites(second, 11),
+        without,
+        withWrites(second, 17),
+      ],
+      "\n",
+    ),
+  );
+  expect(calls[0]).toMatchObject({ cacheWrite: 4 });
+  expect(calls[1]).toMatchObject({ cacheWrite: 7 });
+  expect(calls[2]).not.toHaveProperty("cacheWrite");
+  expect(calls[3]).not.toHaveProperty("cacheWrite");
+  expect(codexUsageOf(first)[0]).toMatchObject({ cacheWrite: 0 });
+});

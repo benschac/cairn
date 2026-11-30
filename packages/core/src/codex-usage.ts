@@ -1,8 +1,9 @@
-import { Array, Option, Schema, String, Struct } from "effect";
+import { Array, Option, Predicate, Schema, String, Struct } from "effect";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Totals = Schema.Struct({
   cached_input_tokens: Count,
+  cache_write_input_tokens: Schema.optionalKey(Count),
   input_tokens: Count,
   output_tokens: Count,
   reasoning_output_tokens: Count,
@@ -38,7 +39,8 @@ const zero = {
 
 /** Read cumulative Codex usage in rollout order. Resumed counters start a new segment. */
 export const codexUsageOf = (log: string) => {
-  let previous: typeof Totals.Type = zero;
+  const start = Struct.assign(zero, { cache_write_input_tokens: 0 });
+  let previous: typeof Totals.Type = start;
   let model: string | null = null;
   let reasoning: string | null = null;
   return Array.getSomes(
@@ -50,13 +52,23 @@ export const codexUsageOf = (log: string) => {
           return Option.none();
         }
         const totals = line.payload.info.total_token_usage;
-        const restarted = Array.some(Struct.keys(zero), (key) => totals[key] < previous[key]);
-        const base = restarted ? zero : previous;
-        previous = totals;
+        const writes = totals.cache_write_input_tokens;
+        const lastWrites = previous.cache_write_input_tokens;
+        const restarted =
+          Array.some(Struct.keys(zero), (key) => totals[key] < previous[key]) ||
+          (Predicate.isNotUndefined(writes) &&
+            Predicate.isNotUndefined(lastWrites) &&
+            writes < lastWrites);
+        const base = restarted ? start : previous;
         if (totals.total_tokens === base.total_tokens) {
+          previous =
+            Predicate.isUndefined(writes) && Predicate.isNotUndefined(base.cache_write_input_tokens)
+              ? Struct.assign(totals, { cache_write_input_tokens: base.cache_write_input_tokens })
+              : totals;
           return Option.none();
         }
-        return Option.some({
+        previous = totals;
+        const call = {
           at: line.timestamp,
           cachedInput: totals.cached_input_tokens - base.cached_input_tokens,
           callKey: `${line.timestamp}:${totals.total_tokens}`,
@@ -65,7 +77,14 @@ export const codexUsageOf = (log: string) => {
           output: totals.output_tokens - base.output_tokens,
           reasoning,
           reasoningTokens: totals.reasoning_output_tokens - base.reasoning_output_tokens,
-        });
+        };
+        // A missing baseline cannot attribute cumulative writes to this particular call.
+        const baseline = base.cache_write_input_tokens;
+        return Option.some<typeof call & { readonly cacheWrite?: number }>(
+          Predicate.isNotUndefined(writes) && Predicate.isNotUndefined(baseline)
+            ? Struct.assign(call, { cacheWrite: writes - baseline })
+            : call,
+        );
       }),
     ),
   );
