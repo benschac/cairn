@@ -243,7 +243,20 @@ const Routing = Schema.Struct({
  * `.cairn/config.json`. Every field has a default, so `{}` decodes to the defaults, and a
  * missing file is read as `{}`.
  */
+const attemptLimit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+const overrides = Schema.Struct({
+  maxAttempts: Schema.optionalKey(attemptLimit),
+  maxCostUsd: Schema.optionalKey(rate),
+});
+const AttemptLimits = Schema.Struct({
+  maxAttempts: attemptLimit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(3))),
+  maxCostUsd: Schema.optionalKey(rate),
+  tasks: Schema.Record(Schema.String, overrides).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({})),
+  ),
+});
 export const Config = Schema.Struct({
+  attempts: AttemptLimits.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   routing: Routing.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   categories: Schema.Array(Category).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(CATEGORIES)),

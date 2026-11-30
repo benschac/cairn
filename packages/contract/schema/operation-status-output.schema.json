@@ -646,6 +646,202 @@
                 "description": "A short imperative title, unique among the tasks in this plan."
               },
               "worktree": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "attempts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "task": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                    "n": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                    "session": {
+                      "anyOf": [
+                        { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                        { "type": "null" }
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": ["first", "retry", "escalation", "repair"]
+                    },
+                    "model": { "type": "string" },
+                    "reasoning": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "xhigh", "max"]
+                    },
+                    "harness": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "name": { "type": "string", "minLength": 1 },
+                            "version": { "type": "string" }
+                          },
+                          "required": ["name", "version"],
+                          "additionalProperties": true
+                        },
+                        { "type": "null" }
+                      ]
+                    },
+                    "startedAt": { "type": "string" },
+                    "endedAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cachedInput": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cacheWrite": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "output": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "reasoning": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        }
+                      },
+                      "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                      "additionalProperties": true
+                    },
+                    "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "costSource": { "type": "string", "enum": ["reported", "priced", "unknown"] },
+                    "route": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] },
+                        { "type": "null" }
+                      ]
+                    },
+                    "outcome": { "type": "string", "enum": ["verified", "failed", "open"] },
+                    "failure": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["checks", "agent", "infra", "upstream"] },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "task",
+                    "n",
+                    "session",
+                    "kind",
+                    "model",
+                    "reasoning",
+                    "harness",
+                    "startedAt",
+                    "endedAt",
+                    "usage",
+                    "cost",
+                    "costSource",
+                    "route",
+                    "outcome",
+                    "failure"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "usageEvents": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": { "type": "string", "enum": ["usage"] },
+                    "ts": { "type": "string" },
+                    "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                    "v": { "type": "number", "enum": [1] },
+                    "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                    "purpose": { "type": "string", "enum": ["review", "conflict"] },
+                    "model": { "type": "string" },
+                    "reasoning": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "xhigh", "max"]
+                    },
+                    "harness": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1 },
+                        "version": { "type": "string" }
+                      },
+                      "required": ["name", "version"],
+                      "additionalProperties": true
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "input": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cachedInput": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "cacheWrite": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "output": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        },
+                        "reasoning": {
+                          "anyOf": [
+                            { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                            { "type": "null" }
+                          ]
+                        }
+                      },
+                      "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                      "additionalProperties": true
+                    },
+                    "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "route": {
+                      "type": "string",
+                      "enum": ["subscription", "api", "gateway", "unified"]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "ts",
+                    "taskId",
+                    "session",
+                    "purpose",
+                    "model",
+                    "reasoning",
+                    "harness",
+                    "usage",
+                    "cost",
+                    "route"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "terminal": { "type": "boolean" },
               "events": {
                 "type": "array",
                 "items": {
@@ -815,6 +1011,7 @@
               "kind": {
                 "type": "string",
                 "enum": [
+                  "past-limit",
                   "illegal-transition",
                   "non-human-approval",
                   "unknown-task",

@@ -1,4 +1,4 @@
-import { EventJson, TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
+import { defaultConfig, type Config, TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
   Actor,
   Event,
@@ -18,7 +18,6 @@ import {
   HashSet,
   Match,
   Option,
-  Order,
   Predicate,
   Record,
   Schema,
@@ -29,6 +28,9 @@ import {
 import { initialTransition, transition } from "xstate";
 import type { SnapshotFrom } from "xstate";
 
+import { EventOrder } from "./event-order.ts";
+export { EventOrder } from "./event-order.ts";
+import { attemptsFor } from "./attempts.ts";
 import { gateOf } from "./gates.ts";
 import { indexOf } from "./relation-index.ts";
 import type { GateConfig, GateItem } from "./gates.ts";
@@ -64,28 +66,6 @@ export interface Derived {
 }
 
 type Snapshot = SnapshotFrom<typeof taskMachine>;
-
-const statusRank = (status: TaskStatus): number =>
-  Option.getOrElse(
-    Array.findFirstIndex(TaskStatus.literals, (literal) => literal === status),
-    () => 0,
-  );
-
-const encodedLine = Schema.encodeSync(EventJson);
-
-/** Status ties use lifecycle order and actor first. The canonical wire representation breaks metadata ties. */
-export const EventOrder: Order.Order<Event> = Order.combineAll([
-  Order.mapInput(DateTime.Order, (event: Event) => event.ts),
-  Order.mapInput(Order.Number, (event: Event) =>
-    event.kind === "usage" ? Array.length(TaskStatus.literals) : statusRank(event.status),
-  ),
-  Order.mapInput(Order.String, (event: Event) => (event.kind === "usage" ? "" : event.actor)),
-  Order.mapInput(Order.String, (event: Event) => event.taskId),
-  Order.mapInput(Option.makeOrder(Order.String), (event: Event) =>
-    Option.fromUndefinedOr(event.kind === "usage" ? undefined : event.detail),
-  ),
-  Order.mapInput(Order.String, encodedLine),
-]);
 
 const isHuman = (actor: Actor): boolean => String.startsWith("human:")(actor);
 
@@ -323,7 +303,7 @@ const below = (
 export const derive = (
   manifest: Manifest,
   sections: ReadonlyArray<Section>,
-  config: GateConfig,
+  config: GateConfig & Partial<Pick<Config, "attempts" | "routing">>,
   events: ReadonlyArray<Event>,
   commits: ReadonlyArray<GitCommit>,
   items: ReadonlyArray<GateItem> = [],
@@ -333,6 +313,7 @@ export const derive = (
     Array.filter(sorted, (event) => event.kind !== "usage"),
     (event) => event.taskId,
   );
+  const byActivity = Array.groupBy(events, (event) => event.taskId);
   const commitsByTask = Array.groupBy(
     Array.filter(commits, (commit): commit is GitCommit & { taskId: TaskId } =>
       Predicate.isNotNull(commit.taskId),
@@ -346,18 +327,31 @@ export const derive = (
       (): ReadonlyArray<GitCommit> => [],
     );
     const gate = effectiveGate(task, sections, config, ownCommits, items);
+    const activity = attemptsFor(
+      byActivity[task.id] ?? [],
+      config.routing?.catalog ?? defaultConfig.routing.catalog,
+      config.attempts ?? defaultConfig.attempts,
+      task,
+      gate.required,
+    );
     const result = landOn(
       Array.reduce(
-        own,
+        Array.sort(activity.accepted, EventOrder),
         {
           snapshot: initialTransition(taskMachine, { gated: gate.required, task })[0],
-          warnings: [],
+          warnings: Array.map(activity.pastLimit, (event) =>
+            warning(
+              "past-limit",
+              task.id,
+              `A running event at ${at(event)} exceeded the task attempt limit.`,
+            ),
+          ),
         },
         step,
       ),
       ownCommits,
     );
-    return { commits: ownCommits, events: own, gate, task, result };
+    return { commits: ownCommits, events: own, gate, task, result, activity };
   });
   const statuses = Record.fromIterableWith(folded, ({ result, task }) => [
     task.id,
@@ -372,11 +366,14 @@ export const derive = (
     Option.getOrElse(Record.get(statuses, id), (): TaskStatus => "pending");
   const tasks = Array.map(
     folded,
-    ({ commits: own, events: lines, gate, result, task }): DerivedTask => {
+    ({ commits: own, events: lines, gate, result, task, activity }): DerivedTask => {
       const status = statusOf(result.snapshot);
       return Struct.assign(task, {
         commits: Array.map(own, (commit) => Struct.omit(commit, ["branch", "onBase", "taskId"])),
         events: lines,
+        attempts: activity.attempts,
+        usageEvents: activity.usageEvents,
+        terminal: activity.terminal && status === "failed",
         gate,
         statements: [],
         status,

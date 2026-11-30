@@ -326,6 +326,9 @@ it("keeps key order and prints arrays that fit on one line, wrapping the ones th
   const text = snapshotText(raw, [
     {
       ...task,
+      attempts: [],
+      usageEvents: [],
+      terminal: false,
       commits: [{ files: [], parents: [], sections: [], session: null, sha, subject: "s" }],
       events: [],
       gate: { reasons: [], required: false },

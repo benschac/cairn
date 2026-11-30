@@ -1,20 +1,17 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { SessionId } from "@prddd/contract";
-import { Effect, FileSystem, Path, Stdio, Stream } from "effect";
+import { Array, Effect, FileSystem, Path, Stdio, Stream } from "effect";
 import { Command } from "effect/cli";
 import { sessionCommand } from "../src/commands/session.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
-import { TraceStore } from "../src/trace-store.ts";
+import { SqlClient } from "effect/sql";
+import { sqliteClient, TraceStore } from "../src/trace-store.ts";
 
-const put = (input: Uint8Array) =>
-  Command.runWith(sessionCommand, { version: "test", renderErrors: false })([
-    "put",
-    "--task",
-    "t7",
-    "--id",
-    "s_abc123",
-  ]).pipe(Effect.provide(Stdio.layerTest({ stdin: Stream.make(input) })));
+const put = (input: Uint8Array, flags: ReadonlyArray<string> = []) =>
+  Command.runWith(sessionCommand, { version: "test", renderErrors: false })(
+    Array.appendAll(["put", "--task", "t7", "--id", "s_abc123"], flags),
+  ).pipe(Effect.provide(Stdio.layerTest({ stdin: Stream.make(input) })));
 
 it.effect("session put stores only the redacted JSONL with the requested task and ID", () =>
   Effect.scoped(
@@ -54,6 +51,29 @@ it.effect("malformed JSONL and invalid UTF-8 both fail before opening the databa
       );
       const exists = yield* fs.exists(path.join(root, ".cairn", "cairn.db"));
       expect(exists).toBe(false);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("redacts a multiline raw usage report and stores its original JSON formatting", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(path.join(root, ".cairn"));
+      yield* fs.writeFileString(path.join(root, ".env"), "PRIVATE=long-secret-value");
+      const file = path.join(root, "usage.json");
+      yield* fs.writeFileString(file, '{\n  "usage": "long-secret-value",\n  "tokens": 7\n}');
+      yield* put(new TextEncoder().encode('{"safe":true}'), ["--usage", file]).pipe(
+        Effect.provide(MainCheckout.fixed(root)),
+      );
+      const reports = yield* SqlClient.SqlClient.use(
+        (sql) => sql`select session_id as id, report from usage_reports`,
+      ).pipe(Effect.provide(sqliteClient(path.join(root, ".cairn", "cairn.db"))));
+      expect(reports).toEqual([
+        { id: "s_abc123", report: '{\n  "usage": "[REDACTED:env]",\n  "tokens": 7\n}' },
+      ]);
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
