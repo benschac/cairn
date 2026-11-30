@@ -1,5 +1,7 @@
 import { type TaskStatus, type TaskId, type Trace } from "@prddd/contract";
-import { Array, Option, Order, Record } from "effect";
+import { Array, Option, Record } from "effect";
+
+import { stacksOf, type StackTask } from "./stacks.ts";
 
 export const statusCountsOf = (tasks: ReadonlyArray<{ readonly status: TaskStatus }>) => {
   const counts: Record<TaskStatus, number> = {
@@ -16,52 +18,42 @@ export const statusCountsOf = (tasks: ReadonlyArray<{ readonly status: TaskStatu
   });
 };
 
-/** A task and every task below it through parent links. It stops at a task it does not know or one it has seen. */
-const lineOf = (
-  parents: Record.ReadonlyRecord<string, TaskId | null>,
-  id: TaskId,
-): ReadonlyArray<TaskId> =>
-  Array.unfold({ next: Option.some(id), seen: Array.empty<TaskId>() }, ({ next, seen }) =>
-    Option.filter(next, (at) => !Array.contains(seen, at)).pipe(
-      Option.map(
-        (at) =>
-          [
-            at,
-            {
-              next: Option.flatMap(Record.get(parents, at), (parent) => Option.fromNullOr(parent)),
-              seen: Array.append(seen, at),
-            },
-          ] as const,
+/** Stack identity comes from the plan diagram. Display stacks by their first manifest member,
+ * and place siblings in manifest order directly below their parent. */
+export const stackRowsOf = <T extends StackTask>(tasks: ReadonlyArray<T>) => {
+  const stacks = stacksOf(tasks);
+  const places = Record.fromEntries(
+    Array.flatMap(stacks, (stack) =>
+      Array.map(
+        Record.toEntries(stack.cells),
+        ([id, cell]) =>
+          [id, { stack: stack.number, root: stack.root, depth: cell.row - 1 }] as const,
       ),
     ),
   );
-
-export const stackRowsOf = <T extends { readonly id: TaskId; readonly parent: TaskId | null }>(
-  tasks: ReadonlyArray<T>,
-) => {
-  const parents = Record.fromIterableWith(tasks, (task) => [task.id, task.parent] as const);
-  const positions = Record.fromEntries(Array.map(tasks, (task, at) => [task.id, at] as const));
-  const placed = Array.map(tasks, (task) => {
-    const line = lineOf(parents, task.id);
-    return {
-      depth: Array.length(line) - 1,
-      // Where each task from the root down to this one sits in the manifest: sorting by it lists a
-      // task's children right after it, whatever order `stackOf` placed them in.
-      path: Array.map(Array.reverse(line), (id) =>
-        Option.getOrElse(Record.get(positions, id), () => -1),
+  const byId = Record.fromIterableBy(tasks, (task) => task.id);
+  const parents = Array.groupBy(tasks, (task): string =>
+    Option.getOrElse(Option.fromNullOr(task.parent), () => ""),
+  );
+  const rowsFrom = (id: TaskId): ReadonlyArray<{ task: T; depth: number; stack: number }> => {
+    const place = places[id];
+    const task = byId[id];
+    if (place === undefined || task === undefined) return [];
+    const children = Option.getOrElse(Record.get(parents, id), () => []);
+    return Array.prepend(
+      Array.flatMap(children, (child) =>
+        places[child.id]?.depth === place.depth + 1 ? rowsFrom(child.id) : [],
       ),
-      root: Option.getOrElse(Array.last(line), () => task.id),
-      task,
-    };
-  });
-  const stackOf = (root: TaskId) =>
-    Array.sortWith(
-      Array.filter(placed, (candidate) => candidate.root === root),
-      (candidate: (typeof placed)[number]) => candidate.path,
-      Order.Array(Order.Number),
+      { task, depth: place.depth, stack: place.stack },
     );
-  return Array.flatMap(Array.dedupe(Array.map(placed, ({ root }) => root)), (root, at) =>
-    Array.map(stackOf(root), ({ depth, task }) => ({ task, depth, stack: at + 1 })),
+  };
+  return Array.flatMap(
+    Array.dedupe(
+      Array.getSomes(
+        Array.map(tasks, (task) => Option.map(Record.get(places, task.id), (place) => place.root)),
+      ),
+    ),
+    rowsFrom,
   );
 };
 

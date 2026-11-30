@@ -1,5 +1,6 @@
 import { TaskId, Trace } from "@prddd/contract";
 import type { Manifest, TraceTask } from "@prddd/contract";
+import { statusTreeOf } from "@prddd/core/status-tree";
 import { traceOf } from "@prddd/core/trace";
 import {
   Array,
@@ -23,7 +24,7 @@ import { replaceFile } from "../atomic-write.ts";
 import { loadServedTraceInput, loadTraceInput } from "../load-trace.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { stackLines } from "../print-stack.ts";
+import { lineOfTask } from "../print-stack.ts";
 import { TraceStore } from "../trace-store.ts";
 import { CAIRN_DIRECTORY } from "../workspace.ts";
 
@@ -163,15 +164,15 @@ const encodeTrace = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 })
 
 /** The text of `prd status`: each stack as a tree, then one line per warning. */
 export const statusLines = (trace: Trace): ReadonlyArray<string> => {
-  const traced = Record.fromIterableBy(trace.tasks, (task) => task.id);
-  const tasks = Array.map(trace.tasks, (task) =>
-    // The effective gate: `derive` finds gates a manifest's `humanGate` does not have.
-    Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate }),
-  );
+  const rows = statusTreeOf(trace);
   return Array.appendAll(
-    stackLines(tasks, {
-      branch: true,
-      note: (task) => Option.flatMap(Record.get(traced, task.id), readinessOf),
+    Array.flatMap(rows, ({ task, depth, stack }, at) => {
+      const line = lineOfTask(
+        Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate }),
+        depth,
+        { branch: true, note: () => readinessOf(task) },
+      );
+      return at === 0 || rows[at - 1]?.stack !== stack ? [`Stack ${stack}`, line] : [line];
     }),
     Array.map(trace.warnings, (warning) => `warning: ${warning.message}`),
   );
