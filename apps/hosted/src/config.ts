@@ -49,6 +49,8 @@ export const authWays = Effect.fn("authWays")(function* (raw: string) {
       ),
     ),
   );
+  if (Array.isReadonlyArrayEmpty(ways))
+    return yield* new SettingsInvalid({ message: "CAIRN_AUTH names no way in." });
   return HashSet.fromIterable(ways);
 });
 
