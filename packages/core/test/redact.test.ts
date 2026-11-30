@@ -208,3 +208,53 @@ it.effect.prop(
       expect(String.startsWith("[REDACTED:")(clean.inner)).toBe(true);
     }),
 );
+
+const credentials: ReadonlyArray<readonly [string, string]> = [
+  ["anthropic", "sk-ant-abc123"],
+  ["openai", "sk-proj-abc123"],
+  ["github", "ghp_abc123"],
+  ["github", "github_pat_abc123"],
+  ["aws", "AKIA1234567890123456"],
+  ["slack", "xoxb-abc123"],
+  ["bearer", "Bearer abc.def"],
+  ["jwt", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig"],
+];
+/** Characters a JSON encoder writes as an escape that ends in a letter or a hex digit. */
+const separators = ["\n", "\r", "\t", "\b", "\f", "\u{1}", "<"];
+const levels: ReadonlyArray<ReadonlyArray<Encoder>> = [
+  ["json"],
+  ["json", "json"],
+  ["go"],
+  ["go", "json"],
+];
+
+it.effect("redacts a credential that follows an escape in a nested document", () =>
+  Effect.gen(function* () {
+    const cases = Array.flatMap(credentials, ([kind, credential]) =>
+      Array.flatMap(separators, (separator) =>
+        Array.map(levels, (inner) => ({
+          text: "line one" + separator + credential,
+          expected: "line one" + separator + `[REDACTED:${kind}]`,
+          inner,
+        })),
+      ),
+    );
+    const results = yield* Effect.forEach(cases, ({ text, inner }) =>
+      Effect.map(redact(nest(text, inner), none), ({ log }) => unnest(log, inner)),
+    );
+    expect(results).toEqual(Array.map(cases, ({ expected }) => expected));
+  }),
+);
+
+it.effect("keeps a literal backslash before a secret that starts with an escaped character", () =>
+  Effect.gen(function* () {
+    const secret = "\nsecretvalue";
+    const results = yield* Effect.forEach(levels, (inner) =>
+      Effect.map(
+        redact(nest("\\" + secret, inner), { env: [secret], credentials: [], deny: [] }),
+        ({ log }) => unnest(log, inner),
+      ),
+    );
+    expect(results).toEqual(Array.map(levels, () => "\\[REDACTED:env]"));
+  }),
+);
