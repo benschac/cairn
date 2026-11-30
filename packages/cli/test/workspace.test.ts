@@ -1,4 +1,4 @@
-import { Event, EventJson, Manifest } from "@prddd/contract";
+import { Event, EventJson, Manifest, StatusEvent } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Option, Path, Record, Schema, String } from "effect";
@@ -78,7 +78,7 @@ it.effect.prop(
 
 it.effect.prop(
   "a malformed event names events.jsonl, its line and the field path",
-  [Schema.Array(Event), Event],
+  [Schema.Array(Event), StatusEvent],
   ([events, event]) =>
     Effect.gen(function* () {
       const bad = String.replace('"status":"', '"status":"not-a-status-')(encodeEvent(event));
