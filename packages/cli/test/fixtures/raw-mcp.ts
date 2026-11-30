@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { expect } from "@effect/vitest";
-import { Array, Effect, Path, Schema } from "effect";
+import { Array, Effect, Path, Record, Schema } from "effect";
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const message = Schema.fromJsonString(
@@ -17,6 +17,8 @@ export const rawMcp = Effect.fn("test.rawMcp")(function* (
   root: string,
   env: Record<string, string> = {},
   globalFlags: ReadonlyArray<string> = [],
+  /** Variables of this process left out of the server's environment. */
+  unset: ReadonlyArray<string> = [],
 ) {
   const path = yield* Path.Path;
   const executable = yield* path.fromFileUrl(new URL("../../src/main.ts", import.meta.url));
@@ -26,7 +28,10 @@ export const rawMcp = Effect.fn("test.rawMcp")(function* (
         process.execPath,
         Array.appendAll(Array.prepend(globalFlags, executable), ["mcp", "--repo", root]),
         {
-          env: { ...process.env, ...env },
+          env: Record.filter(
+            { ...process.env, ...env },
+            (_value, name) => !Array.contains(unset, name),
+          ),
           stdio: ["pipe", "pipe", "inherit"],
         },
       ),
