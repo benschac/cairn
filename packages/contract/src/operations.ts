@@ -91,7 +91,7 @@ export interface Operational {
 export const humanOnly = ["approve"] as const;
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-const Empty = Schema.Struct({});
+const Empty = Schema.Record(Schema.String, Schema.Never);
 const operationName = Schema.decodeSync(Slug);
 
 export const operations = {
