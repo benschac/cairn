@@ -29,11 +29,15 @@ const preview = Effect.fn("linkPreview")(function* (principal: Principal, id: Do
   if (!decide(facts, { _tag: "document.read" }).allowed) return Option.none();
   const { get } = yield* directory;
   const record = yield* get(id);
-  if (Option.isNone(record) || record.value.current.prd === null) return Option.none();
+  if (Option.isNone(record)) return Option.none();
   const { ROOMS } = yield* HostedEnv;
-  const revision = record.value.current.prd;
+  // The room's head, not the directory's mirror of it, which can lag behind a save.
   const body = yield* withRoom(ROOMS.getByName(id), (client) =>
-    client.readRevision({ id: revision }),
+    Effect.gen(function* () {
+      const { revisions } = yield* client.documentHeads();
+      const head = yield* Effect.fromOption(Array.findFirst(revisions, (r) => r.kind === "prd"));
+      return yield* client.readRevision({ id: head.id });
+    }),
   ).pipe(Effect.option);
   if (Option.isNone(body)) return Option.none();
   const markdown = body.value.markdown;

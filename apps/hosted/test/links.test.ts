@@ -130,7 +130,8 @@ it.effect("a target revoked while another target is loading cannot contribute a 
     let reads = 0;
     const race = webWith((stub, input, init) => {
       reads++;
-      if (reads !== 2) return stub.fetch(input, init);
+      // The third room call is the second target's first, after the first target has been read.
+      if (reads !== 3) return stub.fetch(input, init);
       return env.DB.prepare(
         "update documents set visibility='private',access_epoch=access_epoch+1 where id=?",
       )
@@ -143,5 +144,48 @@ it.effect("a target revoked while another target is loading cannot contribute a 
     ).pipe(Effect.flatMap(answerOf(Schema.Array(ResolvedLink))));
     expect(parsed.status).toBe(200);
     expect(parsed.body).toContainEqual({ href: "doc:" + first, state: "unavailable" });
+  }),
+);
+
+it.effect("a link preview shows the target's head even while the directory mirror lags", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("links-lagging-mirror"));
+    const create = (name: string, markdown: string) =>
+      post(
+        `/api/workspaces/${owner.workspaceId}/documents`,
+        { title: name, clientId: name, markdown },
+        owner.cookie,
+      ).pipe(
+        Effect.flatMap(answerOf(Document)),
+        Effect.map((r) => r.body),
+      );
+    const target = yield* create("Target", "# Target\n\nOldsecret plans.");
+    const cleaned = yield* post(
+      endpoint(target.id, "revisions"),
+      {
+        kind: "prd",
+        base: target.current.prd,
+        clientId: "clean",
+        markdown: "# Target\n\nCleaned.",
+      },
+      owner.cookie,
+    );
+    expect(cleaned.status).toBe(201);
+    // The mirror of the cleaned save never reached D1.
+    yield* Effect.promise(() =>
+      env.DB.prepare("update documents set current_prd=? where id=?")
+        .bind(target.current.prd, target.id)
+        .run(),
+    );
+    const source = yield* create("Pointer", `# Pointer\n\n[T](doc:${target.id})`);
+    yield* Effect.forEach([target, source], (d) => visible(d.id, "public"));
+    const previews = yield* send(endpoint(source.id, "links")).pipe(
+      Effect.flatMap(answerOf(Schema.Array(ResolvedLink))),
+      Effect.map((r) => r.body),
+    );
+    expect(previews).toMatchObject([
+      { state: "readable", excerpt: expect.stringContaining("Cleaned.") },
+    ]);
   }),
 );
