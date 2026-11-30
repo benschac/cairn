@@ -66,24 +66,29 @@ export const activityCostOf = (activity: Attempt | UsageEvent, catalog: Catalog)
         .cost
     : activity.cost;
 
-/** Count cost-bearing activities without turning an unknown charge into a known zero. */
+/**
+ * Count cost-bearing activities without turning an unknown charge into a known zero. The sum is
+ * taken in integer micro-dollars, so costs that add up to a limit reach it.
+ */
 export const taskCostOf = (
   task: {
     readonly attempts: ReadonlyArray<Attempt>;
     readonly usageEvents: ReadonlyArray<UsageEvent>;
   },
   catalog: Catalog = defaultConfig.routing.catalog,
-) =>
-  Array.reduce(
+) => {
+  const total = Array.reduce(
     Array.map(Array.appendAll(task.attempts, task.usageEvents), (activity) =>
       activityCostOf(activity, catalog),
     ),
-    { cost: 0, unknown: 0 },
-    (total, cost) =>
+    { micros: 0, unknown: 0 },
+    (sum, cost) =>
       cost === null
-        ? { ...total, unknown: total.unknown + 1 }
-        : { ...total, cost: total.cost + cost },
+        ? { ...sum, unknown: sum.unknown + 1 }
+        : { ...sum, micros: sum.micros + Math.round(cost * 1_000_000) },
   );
+  return { cost: total.micros / 1_000_000, unknown: total.unknown };
+};
 
 /** Derive one task's chronological attempts and preserve the first terminal failure as the cutoff. */
 export const attemptsFor = (
