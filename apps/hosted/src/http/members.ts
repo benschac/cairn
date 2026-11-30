@@ -89,14 +89,29 @@ const change = Effect.fn("changeWorkspaceMember")(function* (
     );
     return member;
   }
-  const result = yield* Effect.promise(() =>
-    DB.prepare(`update member set role=? where organizationId=(select organization_id from workspaces where id=?) and userId=? and role=? and ${managerExists}
+  const [changed] = yield* Effect.promise(() =>
+    DB.batch([
+      DB.prepare(`update member set role=? where organizationId=(select organization_id from workspaces where id=?) and userId=? and role=? and ${managerExists}
  and ((role!='owner' and ?!='owner') or exists(select 1 from member actor where actor.organizationId=member.organizationId and actor.userId=? and actor.role='owner'))
- and (role!='owner' or ?='owner' or exists(select 1 from member other where other.organizationId=member.organizationId and other.userId!=member.userId and other.role='owner')) returning userId`)
-      .bind(to, workspace, user, member.role, workspace, principal.userId, to, principal.userId, to)
-      .first(),
+ and (role!='owner' or ?='owner' or exists(select 1 from member other where other.organizationId=member.organizationId and other.userId!=member.userId and other.role='owner')) returning userId`).bind(
+        to,
+        workspace,
+        user,
+        member.role,
+        workspace,
+        principal.userId,
+        to,
+        principal.userId,
+        to,
+      ),
+      // Invitations the person sent carry authority a member no longer has. Revoking them, once the
+      // role above is in place, frees each one's seat through release_invitation_seat.
+      DB.prepare(
+        "update workspace_invitations set status='revoked' where workspace_id=? and invited_by=? and status='pending' and exists(select 1 from member m join workspaces w on w.organization_id=m.organizationId where w.id=? and m.userId=? and m.role not in ('owner','admin'))",
+      ).bind(workspace, user, workspace, user),
+    ]),
   );
-  if (result === null)
+  if (changed === undefined || Array.isReadonlyArrayEmpty(changed.results))
     return yield* new Forbidden({
       message: "The last owner cannot be demoted and only an owner may change an owner.",
     });

@@ -92,12 +92,15 @@ export const revoke = Effect.fn("revoke")(function* (
           (role!='owner' or exists(select 1 from member where organizationId=${organization} and role='owner' and userId!=${user})))`;
           // D1 serializes the batch. Keep the membership until its dependent rows are updated so
           // every statement observes the same last-owner decision. Reserve pending invitations' seats.
-          const [, , , , , , , refused] = yield* sql.batch([
+          const [, , , , , , , , , refused] = yield* sql.batch([
             bumpWhere(sql`${affected} and ${removable}`),
             enqueueWhere(sql`${affected} and ${removable}`),
             sql`update document_invitations set status='revoked' where workspace_id=${workspace} and status='pending' and lower(email)=(select lower(email) from user where id=${user}) and ${removable}`,
             sql`delete from document_grants where user_id=${user} and document_id in (select id from documents where workspace_id=${workspace}) and ${removable}`,
             sql`update agents set revoked_at=coalesce(revoked_at,${at}) where workspace_id=${workspace} and for_user=${user} and ${removable}`,
+            // An invitation the person sent carries their authority, which ends here.
+            sql`update workspace_invitations set status='revoked' where workspace_id=${workspace} and invited_by=${user} and status='pending' and ${removable}`,
+            sql`update document_invitations set status='revoked' where workspace_id=${workspace} and invited_by=${user} and status='pending' and ${removable}`,
             sql`delete from member where ${member} and ${removable}`,
             sql`update usage set members=max(members-1,0) where workspace_id=${workspace} and changes()=1`,
             sql`select 1 from member where ${member}`,

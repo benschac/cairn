@@ -178,3 +178,106 @@ it.effect("concurrent self-demotions preserve a workspace owner", () =>
     expect(n).toBe(1);
   }),
 );
+
+// A team whose admin invited a second address of their own, to the workspace and to one document.
+const issuedByAdmin = Effect.fn("issuedByAdmin")(function* (name: string) {
+  const owner = yield* signIn(address(name + "-owner"));
+  const team = yield* post("/api/workspaces", { name }, owner.cookie).pipe(
+    Effect.flatMap(answerOf(MyWorkspace)),
+    Effect.map((r) => r.body),
+  );
+  const base = "/api/workspaces/" + team.id;
+  const doc = yield* post(base + "/documents", { title: name, clientId: name }, owner.cookie).pipe(
+    Effect.flatMap(answerOf(Document)),
+  );
+  const adminEmail = address(name + "-admin");
+  const admin = yield* signIn(adminEmail);
+  const invited = yield* post(
+    base + "/invitations",
+    { email: adminEmail, role: "admin" },
+    owner.cookie,
+  );
+  expect(invited.ok).toBe(true);
+  const joined = yield* post("/api/invitations/" + (yield* token) + "/accept", {}, admin.cookie);
+  expect(joined.ok).toBe(true);
+  const aliasEmail = address(name + "-alias");
+  const alias = yield* signIn(aliasEmail);
+  const toTeam = yield* post(
+    base + "/invitations",
+    { email: aliasEmail, role: "admin" },
+    admin.cookie,
+  );
+  expect(toTeam.ok).toBe(true);
+  const workspaceToken = yield* token;
+  const toDocument = yield* post(
+    "/api/documents/" + doc.body.id + "/invitations",
+    { email: aliasEmail, access: "comment" },
+    admin.cookie,
+  );
+  expect(toDocument.ok).toBe(true);
+  const documentToken = yield* token;
+  const accept = (secret: string) =>
+    Effect.map(post("/api/invitations/" + secret + "/accept", {}, alias.cookie), (r) => r.status);
+  return {
+    owner,
+    admin,
+    base,
+    workspace: team.id,
+    aliasEmail,
+    workspaceToken,
+    documentToken,
+    accept,
+  };
+});
+
+it.effect("a removed admin's pending invitations no longer admit anyone", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const team = yield* issuedByAdmin("removed-issuer");
+    const removed = yield* remove(team.base + "/members/" + team.admin.userId, team.owner.cookie);
+    expect(removed.ok).toBe(true);
+    const toWorkspace = yield* team.accept(team.workspaceToken);
+    const toDocument = yield* team.accept(team.documentToken);
+    expect([toWorkspace, toDocument]).toEqual([404, 404]);
+  }),
+);
+
+it.effect("a demoted admin's pending invitations no longer admit anyone or hold a seat", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const team = yield* issuedByAdmin("demoted-issuer");
+    const seats = Effect.promise(() =>
+      env.DB.prepare("select members from usage where workspace_id=?")
+        .bind(team.workspace)
+        .first<number>("members"),
+    );
+    const before = yield* seats;
+    const demoted = yield* Schema.encodeEffect(
+      Schema.fromJsonString(Schema.Struct({ role: Schema.String })),
+    )({ role: "member" }).pipe(
+      Effect.flatMap((body) =>
+        Effect.promise(() =>
+          web.handler(
+            new Request(origin + team.base + "/members/" + team.admin.userId, {
+              method: "PATCH",
+              headers: { cookie: team.owner.cookie, origin, "content-type": "application/json" },
+              body,
+            }),
+          ),
+        ),
+      ),
+    );
+    expect(demoted.ok).toBe(true);
+    const after = yield* seats;
+    expect([before, after]).toEqual([3, 2]);
+    const toWorkspace = yield* team.accept(team.workspaceToken);
+    const toDocument = yield* team.accept(team.documentToken);
+    expect([toWorkspace, toDocument]).toEqual([404, 404]);
+    const again = yield* post(
+      team.base + "/invitations",
+      { email: team.aliasEmail, role: "member" },
+      team.owner.cookie,
+    );
+    expect(again.status).toBe(200);
+  }),
+);

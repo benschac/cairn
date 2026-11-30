@@ -10,6 +10,7 @@ import {
   newId,
   randomId,
   type DocumentId,
+  type UserId,
   type WorkspaceId,
   type InviteRole,
   type GuestAccess,
@@ -250,8 +251,26 @@ const lookup = Effect.fn("invitationLookup")(function* (token: string) {
 export const offer = Effect.fn("invitationOffer")(function* (token: string) {
   return (yield* lookup(token)).offer;
 });
+/**
+ * The access epoch of the document a guest invitation names, while its inviter may still manage
+ * that document under the policy the invite route applies. Otherwise the invitation admits no one.
+ */
+const issuerEpoch = Effect.fn("invitationIssuerEpoch")(function* (
+  invitedBy: UserId,
+  document: DocumentId,
+) {
+  const { facts, accessEpoch } = yield* loadFacts(
+    { kind: "user", userId: invitedBy },
+    { document, workspace: null, thread: null },
+  );
+  yield* authorize(facts, { _tag: "document.manage" }).pipe(Effect.mapError(() => missing()));
+  return yield* Effect.fromOption(accessEpoch).pipe(Effect.mapError(() => missing()));
+});
 export const accept = Effect.fn("acceptInvitation")(function* (token: string) {
   const { record, signer } = yield* lookup(token);
+  // The grant is written only if the document's access has not changed since this check.
+  const epoch =
+    record.kind === "document" ? yield* issuerEpoch(record.invitedBy, record.documentId) : -1;
   const { DB } = yield* HostedEnv;
   const now = yield* DateTime.now;
   const at = DateTime.formatIso(now);
@@ -264,11 +283,20 @@ export const accept = Effect.fn("acceptInvitation")(function* (token: string) {
     DB.batch([
       record.kind === "workspace"
         ? DB.prepare(
-            `insert into member(id,organizationId,userId,role,createdAt) select ?,w.organization_id,?,i.role,? from workspace_invitations i join workspaces w on w.id=i.workspace_id where i.id=? and i.status='pending' and i.expires_at>? and exists(select 1 from user where id=? and emailVerified=1 and lower(email)=lower(i.email)) and not exists(select 1 from member where organizationId=w.organization_id and userId=?)`,
+            `insert into member(id,organizationId,userId,role,createdAt) select ?,w.organization_id,?,i.role,? from workspace_invitations i join workspaces w on w.id=i.workspace_id where i.id=? and i.status='pending' and i.expires_at>? and exists(select 1 from user where id=? and emailVerified=1 and lower(email)=lower(i.email)) and not exists(select 1 from member where organizationId=w.organization_id and userId=?) and exists(select 1 from member inviter where inviter.organizationId=w.organization_id and inviter.userId=i.invited_by and inviter.role in ('owner','admin'))`,
           ).bind(randomId("mem"), signer.userId, at, record.id, at, signer.userId, signer.userId)
         : DB.prepare(
-            `insert into document_grants(document_id,user_id,access,granted_by,at) select document_id,?,access,invited_by,? from document_invitations where id=? and ${valid} and not ${memberExists} on conflict(document_id,user_id) do nothing`,
-          ).bind(signer.userId, at, record.id, at, signer.userId, record.workspaceId, record.email),
+            `insert into document_grants(document_id,user_id,access,granted_by,at) select document_id,?,access,invited_by,? from document_invitations where id=? and ${valid} and not ${memberExists} and exists(select 1 from documents d where d.id=document_invitations.document_id and d.access_epoch=?) on conflict(document_id,user_id) do nothing`,
+          ).bind(
+            signer.userId,
+            at,
+            record.id,
+            at,
+            signer.userId,
+            record.workspaceId,
+            record.email,
+            epoch,
+          ),
       DB.prepare(
         "update " +
           table +
