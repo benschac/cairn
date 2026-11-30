@@ -2,7 +2,7 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { Document, Invitation, MembersReply, MyWorkspace } from "@prddd/contract/hosted";
 import { it, expect } from "@effect/vitest";
-import { Array, Effect, Ref, Schema, String } from "effect";
+import { Array, Deferred, Effect, Option, Ref, Schema, String } from "effect";
 import {
   address,
   answerOf,
@@ -24,6 +24,21 @@ const token = Effect.gen(function* () {
 const remove = (path: string, cookie: string) =>
   Effect.promise(() =>
     web.handler(new Request(origin + path, { method: "DELETE", headers: { cookie, origin } })),
+  );
+const put = (path: string, body: unknown, cookie: string) =>
+  Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(body).pipe(
+    Effect.orDie,
+    Effect.flatMap((text) =>
+      Effect.promise(() =>
+        web.handler(
+          new Request(origin + path, {
+            method: "PUT",
+            headers: { cookie, origin, "content-type": "application/json" },
+            body: text,
+          }),
+        ),
+      ),
+    ),
   );
 it.effect(
   "a confirmed invitee joins only the intended workspace once; removal revokes their access",
@@ -334,5 +349,50 @@ it.effect("a demoted admin's pending invitations no longer admit anyone or hold 
       team.owner.cookie,
     );
     expect(guestAgain.status).toBe(200);
+  }),
+);
+
+it.effect("a guest's grant stays at comment or below and removing it closes their socket", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("grant-owner"));
+    const email = address("grant-guest");
+    const guest = yield* signIn(email);
+    const doc = yield* post(
+      "/api/workspaces/" + owner.workspaceId + "/documents",
+      { title: "Shared", clientId: "shared" },
+      owner.cookie,
+    ).pipe(Effect.flatMap(answerOf(Document)));
+    const docpath = "/api/documents/" + doc.body.id;
+    const invited = yield* post(
+      docpath + "/invitations",
+      { email, access: "comment" },
+      owner.cookie,
+    );
+    expect(invited.ok).toBe(true);
+    const secret = yield* token;
+    const accepted = yield* post("/api/invitations/" + secret + "/accept", {}, guest.cookie);
+    expect(accepted.ok).toBe(true);
+    const grant = docpath + "/grants/" + guest.userId;
+    const raised = yield* put(grant, { access: "edit" }, owner.cookie);
+    expect(raised.status).toBe(400);
+    const lowered = yield* put(grant, { access: "read" }, owner.cookie);
+    expect(lowered.status).toBe(204);
+    const narrowed = yield* put(docpath + "/member-access", { memberAccess: "read" }, owner.cookie);
+    expect(narrowed.status).toBe(204);
+    const live = yield* send(docpath + "/live", { cookie: guest.cookie, upgrade: "websocket" });
+    expect(live.status).toBe(101);
+    const socket = yield* Effect.fromOption(Option.fromNullOr(live.webSocket));
+    const closed = yield* Deferred.make<number>();
+    socket.addEventListener("close", ({ code }) => {
+      Deferred.doneUnsafe(closed, Effect.succeed(code));
+    });
+    socket.accept();
+    const removed = yield* remove(grant, owner.cookie);
+    expect(removed.ok).toBe(true);
+    const code = yield* Deferred.await(closed).pipe(Effect.timeout("5 seconds"));
+    expect(code).toBe(4403);
+    const after = yield* send(docpath, { cookie: guest.cookie });
+    expect(after.status).toBe(404);
   }),
 );
