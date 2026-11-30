@@ -52,7 +52,8 @@ const DONE_WHEN_PATTERN = /^\s*Done when:\s*$/u;
 /** "Key: " with nothing after it but whitespace; the IDs follow as inline code. */
 const KEY_LINE_PATTERN = /^([^:]*): \s*$/u;
 
-const SAFE_HREF_PATTERN = /^(?:https?:|mailto:|[#/.?]|[^:]*$)/iu;
+/** A web link, a mail link or a relative one; not a protocol-relative `//host`, which leaves the site. */
+const SAFE_HREF_PATTERN = /^(?![/\\]{2})(?:https?:|mailto:|[#/.?]|[^:]*$)/iu;
 
 /** Rendered markdown: elements and bare text. */
 export type Rendered<Message> = View.Children<Message, never>;

@@ -202,12 +202,16 @@ it("no element carries innerHTML or an event handler from the markdown", () => {
   assert(unsafeMarkupIn(elements)).toEqual(Option.none());
 });
 
-it.each(["javascript:alert(1)", "JaVaScRiPt:alert(1)", "data:text/html,x", "vbscript:x"])(
-  "a link to %s gets no href",
-  (url) => {
-    assert(attr(firstTag(render(`[x](${url})`), "a"), "href")).toBeUndefined();
-  },
-);
+it.each([
+  "javascript:alert(1)",
+  "JaVaScRiPt:alert(1)",
+  "data:text/html,x",
+  "vbscript:x",
+  "//evil.example/a",
+  "/\\evil.example/a",
+])("a link to %s gets no href", (url) => {
+  assert(attr(firstTag(render(`[x](${url})`), "a"), "href")).toBeUndefined();
+});
 
 it.each(["https://example.com/a", "mailto:a@b.c", "/relative", "#spec.x", "./x.md"])(
   "a link to %s keeps its href",
