@@ -631,3 +631,56 @@ it.effect("member removal preserves the final owner and releases exactly one sea
     expect(counts).toEqual({ members: 2, access_epoch: 1 });
   }),
 );
+
+it.effect(
+  "a publication notice delivered after the PRD went private closes anonymous sockets with 4410",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("owner"));
+      const document = yield* addDocument(owner.workspaceId, owner.userId, "public");
+      const reader = yield* connect(document);
+      // Published at epoch 1, then made private at epoch 2 with a delivery that failed.
+      yield* Effect.promise(() =>
+        env.DB.prepare("update documents set visibility='private',access_epoch=2 where id=?")
+          .bind(document)
+          .run(),
+      );
+      yield* withRoom(env.ROOMS.getByName(document), (room) =>
+        room.revoked({
+          document,
+          epoch: 1,
+          target: { kind: "visibility", document, visibility: "public" },
+        }),
+      );
+      const code = yield* Deferred.await(reader.closed).pipe(Effect.timeout("5 seconds"));
+      expect(code).toBe(4410);
+    }),
+);
+
+it.effect(
+  "a publication notice delivered after a later epoch still tells readers the PRD is public",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("owner"));
+      const document = yield* addDocument(owner.workspaceId, owner.userId);
+      const reader = yield* connect(document, owner.cookie);
+      yield* nextOf(reader, "reading");
+      // Published at epoch 1, and a grant withdrawn at epoch 2 before the publication was delivered.
+      yield* Effect.promise(() =>
+        env.DB.prepare("update documents set visibility='public',access_epoch=2 where id=?")
+          .bind(document)
+          .run(),
+      );
+      yield* withRoom(env.ROOMS.getByName(document), (room) =>
+        room.revoked({
+          document,
+          epoch: 1,
+          target: { kind: "visibility", document, visibility: "public" },
+        }),
+      );
+      const message = yield* nextOf(reader, "visibility");
+      expect(message.visibility).toBe("public");
+    }),
+);
