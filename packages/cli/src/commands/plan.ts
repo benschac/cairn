@@ -2331,12 +2331,19 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   // and a dry run asks nothing.
   if (specWritten && options.dryRun !== true) {
     const markdown = yield* loadSpec;
+    // The review lists what the tasks will be drafted for: the whole of a fresh spec, and otherwise
+    // the sections planning again wrote or found without a task.
     const reviewedSections = Array.filterMap(sectionsOf(markdown), (section) =>
-      Option.match(Schema.decodeUnknownOption(SpecSectionId)(section.id), {
-        onSome: (id) =>
-          Result.succeed({ id, line: section.line, implements: section.keys.implements }),
-        onNone: () => Result.failVoid,
-      }),
+      Option.match(
+        Option.filter(Schema.decodeUnknownOption(SpecSectionId)(section.id), (id) =>
+          Array.contains(ids.value, id),
+        ),
+        {
+          onSome: (id) =>
+            Result.succeed({ id, line: section.line, implements: section.keys.implements }),
+          onNone: () => Result.failVoid,
+        },
+      ),
     );
     const judgments = yield* Ref.get(inputs.judged);
     return yield* new PlanningCheckpoint({
