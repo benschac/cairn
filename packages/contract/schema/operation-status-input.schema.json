@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "task": {
+      "anyOf": [{ "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }, { "type": "null" }]
+    }
+  },
+  "required": ["task"],
+  "additionalProperties": true,
+  "$defs": {}
+}
