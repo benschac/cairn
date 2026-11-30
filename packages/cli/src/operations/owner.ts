@@ -1,5 +1,5 @@
 import { NodeChildProcessSpawner, NodeFileSystem, NodePath } from "@effect/platform-node";
-import { Effect, Layer, Option, Predicate, String } from "effect";
+import { Cause, Effect, Layer, Option, Predicate, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 // Every Node worker in this process shares this high-resolution origin, even when its PID is reused.
@@ -44,7 +44,10 @@ const birthOf = (pid: number) =>
     Effect.timeout("3 seconds"),
     Effect.map(String.trim),
     Effect.map(Option.liftPredicate(String.isNonEmpty)),
-    Effect.catch(() => Effect.succeedNone),
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterrupts(cause),
+      () => Effect.succeedNone,
+    ),
   );
 
 const ownBirth = Effect.runSync(Effect.cached(birthOf(process.pid)));

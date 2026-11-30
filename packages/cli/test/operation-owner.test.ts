@@ -29,6 +29,16 @@ const answering = (birth: string) =>
     return { asked: Ref.get(asked), spawner };
   });
 
+it.effect("a probe that cannot start leaves the owner's birth unknown and the owner alive", () =>
+  Effect.gen(function* () {
+    const spawner = ChildProcessSpawner.make(() => Effect.die("spawn EPERM"));
+    const abandoned = yield* isAbandoned(process.pid, "Mon Nov 30 12:00:00 2026", null).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    );
+    expect(abandoned).toBe(false);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("a live owner's start time is read through the ChildProcessSpawner service", () =>
   Effect.gen(function* () {
     const { asked, spawner } = yield* answering("Mon Nov 30 12:00:00 2026\n");
