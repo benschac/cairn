@@ -294,6 +294,39 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+it.effect("closes a failed publication with its renamed paths or retains recovery evidence", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const directory = path.join(root, ".cairn");
+    yield* fs.makeDirectory(directory);
+    const checkout = MainCheckout.fixed(root);
+    yield* runOperation(warnings, { task: null }).pipe(Effect.provide(checkout));
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`CREATE TRIGGER fail_record BEFORE UPDATE OF changed ON operations
+        WHEN NEW.outcome IS NULL BEGIN SELECT RAISE(ABORT, 'fixture'); END`;
+      const invoke = runOperation(ids, { check: false }).pipe(
+        Effect.result,
+        Effect.provide(checkout),
+      );
+      const failed = yield* invoke;
+      expect(Result.getFailure(failed)).toMatchObject({ value: { changed: [".cairn/prd.md"] } });
+      const closed = yield* sql`SELECT outcome,changed FROM operations WHERE name='ids'`;
+      expect(closed).toEqual([{ outcome: "failed", changed: '[".cairn/prd.md"]' }]);
+
+      yield* sql`CREATE TRIGGER fail_finish BEFORE UPDATE OF outcome ON operations
+        BEGIN SELECT RAISE(ABORT, 'fixture'); END`;
+      const unclosed = yield* invoke;
+      expect(Result.getFailure(unclosed)).toMatchObject({ value: { changed: [".cairn/prd.md"] } });
+      const pending = yield* sql`SELECT path FROM operation_replacements JOIN operations
+        ON operations.id=operation_replacements.operation_id WHERE outcome IS NULL`;
+      expect(pending).toEqual([{ path: ".cairn/prd.md" }]);
+    }).pipe(Effect.provide(sqliteClient(path.join(directory, "cairn.db"))));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
 it.effect("only a successful status acknowledges its warnings across overlapping readers", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
