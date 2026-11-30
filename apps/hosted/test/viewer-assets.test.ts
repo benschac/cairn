@@ -17,7 +17,7 @@ const text = (response: Response) => Effect.promise(() => response.text());
 
 it.effect.prop(
   "a client route answers the viewer's page",
-  [Schema.String.check(Schema.isPattern(/^\/(w\/[a-z]{1,12}|shared|explore)$/u))],
+  [Schema.String.check(Schema.isPattern(/^\/(w\/[a-z]{1,12}|shared)$/u))],
   ([path]) =>
     Effect.gen(function* () {
       const response = yield* get(path);
@@ -110,9 +110,9 @@ it.effect("only a GET gets the page", () =>
 
 // The one setting the pool cannot exercise (see the note at the top): this holds the value that both
 // `alchemy.run.ts` and the pool's config read, not the declaration that uses it.
-it("the shared asset settings send /api/ to the Worker first and fall back to the page", () => {
+it("the shared asset settings send API and public discovery routes to the Worker first and fall back to the page", () => {
   expect(viewerAssets).toEqual({
     notFoundHandling: "single-page-application",
-    runWorkerFirst: ["/api/*"],
+    runWorkerFirst: ["/api/*", "/w/*", "/explore", "/sitemap.xml", "/robots.txt"],
   });
 });
