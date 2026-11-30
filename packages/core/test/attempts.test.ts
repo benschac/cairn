@@ -1,6 +1,6 @@
 import { Catalog, Config, StatusEvent, defaultConfig } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, Schema } from "effect";
+import { Array, Option, Schema } from "effect";
 import { attemptsFor, attemptsOf, taskCostOf } from "../src/attempts.ts";
 
 const status = (
@@ -50,10 +50,15 @@ it.prop(
     ]);
     const derived = attemptsOf(Array.reverse(events), catalog, config);
     const attempts = derived.t1 ?? [];
-    expect(Array.map(attempts, (a) => a.outcome)).toEqual(
-      Array.map(outcomes, (ok) => (ok ? "verified" : "failed")),
+    // The task machine starts a task again only after a failure, so a run after `done` is ignored.
+    const started = Option.match(
+      Array.findFirstIndex(outcomes, (ok) => ok),
+      { onNone: () => outcomes, onSome: (i) => Array.take(outcomes, i + 1) },
     );
-    expect(Array.map(attempts, (a) => a.n)).toEqual(Array.map(outcomes, (_, i) => i + 1));
+    expect(Array.map(attempts, (a) => a.outcome)).toEqual(
+      Array.map(started, (ok) => (ok ? "verified" : "failed")),
+    );
+    expect(Array.map(attempts, (a) => a.n)).toEqual(Array.map(started, (_, i) => i + 1));
   },
 );
 
@@ -104,4 +109,47 @@ it("applies a task cost override and verifies the gated hand-off without chargin
     true,
   );
   expect(Array.map(gated.attempts, (a) => a.outcome)).toEqual(["verified"]);
+});
+
+it("opens an attempt only on a running event the task machine accepts", () => {
+  const worker = { model: "worker", reasoning: "high" };
+  const restarted = attemptsFor(
+    [status(0, "running", worker), status(1, "running", worker), status(2, "done")],
+    catalog,
+    defaultConfig.attempts,
+  );
+  expect(Array.map(restarted.attempts, ({ n, kind, outcome }) => ({ n, kind, outcome }))).toEqual([
+    { n: 1, kind: "first", outcome: "verified" },
+  ]);
+  const stray = attemptsFor(
+    [status(0, "running", worker), status(1, "done"), status(2, "running", worker)],
+    catalog,
+    defaultConfig.attempts,
+  );
+  expect(Array.map(stray.attempts, ({ n, outcome }) => ({ n, outcome }))).toEqual([
+    { n: 1, outcome: "verified" },
+  ]);
+  // The stray start still reaches the task machine, which reports it as an illegal transition.
+  expect(Array.length(stray.accepted)).toBe(3);
+});
+
+it("ignores every status event after landed, as the task machine does", () => {
+  const worker = { model: "worker", reasoning: "high" };
+  const landed = attemptsFor(
+    [
+      status(0, "running", worker),
+      status(1, "landed"),
+      status(2, "failed"),
+      status(3, "running", worker),
+      status(4, "done"),
+    ],
+    catalog,
+    defaultConfig.attempts,
+  );
+  // Landing leaves the attempt open, as it did before; nothing after it closes or opens one.
+  expect(Array.map(landed.attempts, ({ n, outcome }) => ({ n, outcome }))).toEqual([
+    { n: 1, outcome: "open" },
+  ]);
+  // The ignored events still reach the task machine, which reports them as illegal transitions.
+  expect(Array.length(landed.accepted)).toBe(5);
 });
