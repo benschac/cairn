@@ -13,6 +13,7 @@ import { EntitlementsLive } from "./entitlements.ts";
 import { RoomSocketLive } from "./live.ts";
 import { MeLive } from "./me.ts";
 import { SignInLive } from "./sign-in.ts";
+import { DocumentsLive } from "./documents.ts";
 import { RevisionsLive } from "./revisions.ts";
 import { RoomStateLive } from "./state.ts";
 import { WorkspacesLive } from "./workspaces.ts";
@@ -50,6 +51,7 @@ export const Routes = routesFor(
           EntitlementsLive,
           RoomStateLive,
           RevisionsLive,
+          DocumentsLive,
           RoomSocketLive,
         ),
       ),

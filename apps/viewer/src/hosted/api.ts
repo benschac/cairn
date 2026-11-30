@@ -1,4 +1,6 @@
 import {
+  CreateDocumentInput,
+  RenameDocumentInput,
   Document,
   DocumentView,
   Entitlements,
@@ -259,14 +261,6 @@ const answeredAs =
       ),
     );
 
-const NewDocumentBody = Schema.Struct({
-  clientId: Schema.NonEmptyString,
-  markdown: Schema.optionalKey(Schema.String),
-  title: Schema.optionalKey(Schema.String),
-});
-
-const RenameBody = Schema.Struct({ title: Document.fields.title });
-
 /**
  * `GET /api/workspaces/:id/documents`: the workspace's documents, newest change first, whose title
  * holds `filter` when it is not empty.
@@ -296,7 +290,7 @@ export const createDocument = Effect.fn("createDocument")(function* (
   draft: { readonly markdown?: string; readonly title?: string },
 ) {
   const request = yield* HttpClientRequest.post(`/api/workspaces/${workspace}/documents`).pipe(
-    HttpClientRequest.schemaBodyJson(NewDocumentBody)(
+    HttpClientRequest.schemaBodyJson(CreateDocumentInput)(
       Struct.assign(draft, { clientId: randomId("cl") }),
     ),
     Effect.mapError(messageOf),
@@ -307,7 +301,7 @@ export const createDocument = Effect.fn("createDocument")(function* (
 /** `PATCH /api/documents/:id`: renames the PRD in the directory; its markdown is not touched. */
 export const renameDocument = Effect.fn("renameDocument")(function* (id: string, title: string) {
   const request = yield* HttpClientRequest.patch(`/api/documents/${id}`).pipe(
-    HttpClientRequest.schemaBodyJson(RenameBody)({ title }),
+    HttpClientRequest.schemaBodyJson(RenameDocumentInput)({ title }),
     Effect.mapError(messageOf),
   );
   return yield* answeredAs(Document)(request);

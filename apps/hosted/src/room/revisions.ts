@@ -1,8 +1,7 @@
-import { Sha256Hex, WellFormedText } from "@prddd/contract";
+import { prepareMarkdown, markdownHash } from "../revision-markdown.ts";
 import {
   Author,
   DocumentId,
-  InvalidInput,
   NotFound,
   Revision,
   RevisionId,
@@ -12,9 +11,7 @@ import {
   type RevisionKind,
   type SaveInput,
 } from "@prddd/contract/hosted";
-import { assignSectionIds } from "@prddd/core/section-ids";
-import { Array, DateTime, Effect, Option, Schema, Struct } from "effect";
-import { Hex } from "effect/encoding";
+import { Array, DateTime, Effect, Option, Result, Schema, Struct } from "effect";
 import { SqlClient } from "effect/sql";
 import { Blobs, StoredBody, INLINE_LIMIT_BYTES, blobKey } from "../blobs.ts";
 import { RoomWrites } from "./writes.ts";
@@ -27,9 +24,6 @@ export interface Writer {
 const Row = Revision.pipe(Schema.fieldsAssign({ author: Schema.fromJsonString(Author) }));
 const metadata =
   "id, document_id, kind, number, parent_id as parent, author, at, hash, restored_from, bytes";
-const cap = 5 * 1024 * 1024;
-const invalid = (message: string) => new InvalidInput({ message, field: "markdown" });
-
 export const makeRevisions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const writes = yield* RoomWrites;
@@ -74,11 +68,8 @@ export const makeRevisions = Effect.gen(function* () {
         input.clientId,
       ]).pipe(Effect.orDie);
       const revision = RevisionId.make(randomId("rev"));
-      const sourceBytes = new TextEncoder().encode(input.markdown).byteLength;
-      const markdown =
-        sourceBytes > cap ? input.markdown : assignSectionIds(input.markdown, input.kind).markdown;
-      const bytes = new TextEncoder().encode(markdown);
-      if (bytes.byteLength > INLINE_LIMIT_BYTES && bytes.byteLength <= cap)
+      const prepared = prepareMarkdown(input.markdown, input.kind);
+      if (Result.isSuccess(prepared) && prepared.success.bytes.byteLength > INLINE_LIMIT_BYTES)
         yield* sql`insert into pending_blobs(revision,body_key) values (${revision},${blobKey(input.documentId, revision)})`.pipe(
           Effect.orDie,
         );
@@ -99,12 +90,8 @@ export const makeRevisions = Effect.gen(function* () {
                 current: body,
               });
             }
-            if (!Schema.is(WellFormedText)(input.markdown) || sourceBytes > cap)
-              return yield* invalid("Markdown must be well-formed UTF-8 and at most 5 MiB.");
-            if (bytes.byteLength > cap)
-              return yield* invalid("Markdown with section IDs exceeds 5 MiB.");
-            const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes));
-            const hash = Sha256Hex.make(Hex.encode(new Uint8Array(digest)));
+            const { bytes, markdown } = yield* Effect.fromResult(prepared);
+            const hash = yield* markdownHash(bytes);
             if (restoredFrom === null && Option.isSome(head) && head.value.hash === hash)
               return { messages: [], result: head.value.id };
             const stored = yield* blobs

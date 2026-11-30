@@ -1,3 +1,4 @@
+import { slugOfTitle } from "@prddd/core/document-title";
 import type { Section, Trace, TraceSection } from "@prddd/contract";
 import { Slug } from "@prddd/contract";
 import { assignSectionIds } from "@prddd/core/section-ids";
@@ -9,16 +10,7 @@ import { Array, Option, Schema, String, pipe } from "effect";
 
 const decodeSlug = Schema.decodeUnknownOption(Slug);
 
-/** The kebab-case name of `title`, for the address and the file name: its letters and digits, in lowercase. */
-export const slugOfTitle = (title: string): string =>
-  pipe(
-    title,
-    String.toLowerCase,
-    String.replaceAll(/[^a-z0-9]+/gu, "-"),
-    String.replaceAll(/^-|-$/gu, ""),
-    Option.liftPredicate(String.isNonEmpty),
-    Option.getOrElse(() => "prd"),
-  );
+export { slugOfTitle };
 
 /** A heading with an ID as the Trace lists it; a heading with none is not a section. */
 const traceSectionOf = (section: Section): Option.Option<TraceSection> =>
