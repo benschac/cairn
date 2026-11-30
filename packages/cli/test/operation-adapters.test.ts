@@ -38,6 +38,13 @@ const sameWorkspace = Effect.fn("sameWorkspace")(function* (
   expect(actual).toEqual(expected);
 });
 
+/** The text of `.cairn/prd.md` in a sandbox. */
+const prdOf = (box: Effect.Success<typeof sandbox>) =>
+  Effect.map(
+    box.snapshot,
+    (files) => Option.getOrThrow(Array.findFirst(files, ([name]) => name === "prd.md"))[1],
+  );
+
 it.effect("init through CLI and JSON writes the same files and refuses a repeat", () =>
   Effect.gen(function* () {
     const cli = yield* sandbox;
@@ -73,9 +80,14 @@ it.effect(
       ]);
       expect(check.missing).toBe(2);
       yield* sameWorkspace(cli, api);
+      const checked = yield* prdOf(api);
+      expect(checked).toBe(seed);
       yield* cliLeg(["ids"]).pipe(Effect.provide(cli.checkout));
       yield* runOperation(idsOperation, json('{"check":false}')).pipe(Effect.provide(api.checkout));
       yield* sameWorkspace(cli, api);
+      const written = yield* prdOf(api);
+      expect(written).toContain("# Store {#prd.store}");
+      expect(written).toContain("{#prd.store#v1}");
     }).pipe(withPlatform),
 );
 
