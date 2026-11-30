@@ -79,7 +79,10 @@ export const rangesOf = (
 /**
  * One entry per sha. A commit read from a task branch keeps the first branch it was read from; a
  * commit only `baseBranch` shows (a squash merge, or a branch merged and deleted) is listed only when
- * it carries a `Cairn-Task` trailer, with no branch.
+ * it carries a `Cairn-Task` trailer, with no branch. The commits come newest first, in the order of
+ * `newestFirst`: one walk over `baseBranch` and every task branch that lists a commit before its
+ * parents. A task's commits can sit on several branches, so the order each range was read in is not
+ * enough.
  */
 export const assemble = (
   onBase: HashSet.HashSet<Sha>,
@@ -88,21 +91,28 @@ export const assemble = (
     readonly commits: ReadonlyArray<Logged>;
   }>,
   fromBase: ReadonlyArray<Logged>,
-): ReadonlyArray<GitCommit> =>
-  Array.dedupeWith(
-    Array.appendAll(
-      Array.flatMap(fromBranches, ({ branch, commits }) =>
-        Array.map(commits, (commit) =>
-          Struct.assign(commit, { branch, onBase: HashSet.has(onBase, commit.sha) }),
+  newestFirst: ReadonlyArray<Sha>,
+): ReadonlyArray<GitCommit> => {
+  const place = HashMap.fromIterable(Array.map(newestFirst, (sha, n) => [sha, n] as const));
+  return Array.sortWith(
+    Array.dedupeWith(
+      Array.appendAll(
+        Array.flatMap(fromBranches, ({ branch, commits }) =>
+          Array.map(commits, (commit) =>
+            Struct.assign(commit, { branch, onBase: HashSet.has(onBase, commit.sha) }),
+          ),
+        ),
+        Array.map(
+          Array.filter(fromBase, ({ taskId }) => Predicate.isNotNull(taskId)),
+          (commit) => Struct.assign(commit, { branch: null, onBase: true }),
         ),
       ),
-      Array.map(
-        Array.filter(fromBase, ({ taskId }) => Predicate.isNotNull(taskId)),
-        (commit) => Struct.assign(commit, { branch: null, onBase: true }),
-      ),
+      (a, b) => a.sha === b.sha,
     ),
-    (a, b) => a.sha === b.sha,
+    ({ sha }) => Option.getOrElse(HashMap.get(place, sha), () => Array.length(newestFirst)),
+    Order.Number,
   );
+};
 
 /**
  * Git as derivation reads it (see `spec.status.cairn-status-and-cairn-approve`). `log` reads every
@@ -113,6 +123,7 @@ export const assemble = (
 export class Git extends Context.Service<
   Git,
   {
+    /** Newest first: a commit comes before its parents, whichever branch each was read from. */
     readonly log: (manifest: Manifest) => Effect.Effect<ReadonlyArray<GitCommit>, GitError>;
     /**
      * The files of the last `n` commits `baseBranch` reaches, newest first, for the conflict scores
@@ -270,6 +281,11 @@ export class Git extends Context.Service<
                     }),
                   ),
                   listed(onBase),
+                  // Synthetic shas increase in commit order, so descending order lists a commit before its parents.
+                  Array.sort(
+                    Array.fromIterable(HashMap.keys(repo.nodes)),
+                    Order.flip(Order.String),
+                  ),
                 ),
               );
             }),

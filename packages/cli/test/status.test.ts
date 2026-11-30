@@ -246,6 +246,26 @@ it.effect(
     ),
 );
 
+it.effect("writes a task's commits to manifest.json oldest first", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      const history = yield* GitHistory;
+      const older = yield* commitT1;
+      const newer = yield* history.commit("plan/01-task", {
+        files: ["src/store.ts"],
+        sections: [section],
+        session: null,
+        subject: "Index the store",
+        taskId: taskId("t1"),
+      });
+      yield* status({ json: false });
+      const text = yield* manifestFile(root);
+      const [first] = decodeManifest(text).tasks;
+      expect(first.commits).toEqual([older, newer]);
+    }),
+  ),
+);
+
 it.effect("does not write status derived from a manifest that has changed since", () =>
   inCheckout(encodeJson(MANIFEST), {}, (root) =>
     Effect.gen(function* () {

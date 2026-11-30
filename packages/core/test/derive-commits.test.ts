@@ -225,15 +225,15 @@ it.prop(
 );
 
 it.prop(
-  "each task's commits are the commits with its trailer, in git's order, as the trace shows them",
+  "each task's commits are the commits with its trailer, oldest first, from the newest-first log git gives",
   [Commits],
   ([written]) => {
-    const commits = commitsOf(written);
-    const derived = run([], commits);
+    const oldestFirst = commitsOf(written);
+    const derived = run([], Array.reverse(oldestFirst));
     expect(Array.map(IDS, (id) => taskOf(derived, id).commits)).toStrictEqual(
       Array.map(IDS, (id) =>
         pipe(
-          Array.filter(commits, ({ taskId }) => taskId === id),
+          Array.filter(oldestFirst, ({ taskId }) => taskId === id),
           Array.map(Struct.pick(["files", "parents", "sections", "session", "sha", "subject"])),
         ),
       ),

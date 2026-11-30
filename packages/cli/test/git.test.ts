@@ -302,6 +302,50 @@ const commitOn = (task: Task, files: Commit["files"], trailered: boolean): Op =>
   trailered,
 });
 
+/** What `Git.log` lists after `ops`, in the order it lists them. */
+const logged = Effect.fn("logged")(function* (ops: ReadonlyArray<Op>) {
+  yield* perform(ops);
+  return yield* Git.use((reader) => reader.log(manifest));
+});
+
+/** The subjects of the commits `log` lists after one of their own parents. */
+const afterAParent = (log: ReadonlyArray<GitCommit>): ReadonlyArray<string> =>
+  Array.map(
+    Array.filter(log, (commit, n) =>
+      Array.some(Array.take(log, n), (earlier) => Array.contains(commit.parents, earlier.sha)),
+    ),
+    ({ subject }) => subject,
+  );
+
+it.effect(
+  "log lists a task's commit before the commit below it on its parent's branch, in both layers",
+  () =>
+    Effect.gen(function* () {
+      const ops = [commitOn("t1", ["a.txt"], true), commitOn("t2", ["src/b.ts"], true)];
+      const fromGit = yield* logged(ops).pipe(Effect.provide(live));
+      const fromMemory = yield* logged(ops).pipe(Effect.provide(Git.memory()));
+      expect(Array.map(fromGit, ({ subject }) => subject)).toStrictEqual(["Commit 1", "Commit 0"]);
+      expect(Array.map(fromMemory, ({ subject }) => subject)).toStrictEqual([
+        "Commit 1",
+        "Commit 0",
+      ]);
+    }),
+  60_000,
+);
+
+it.effect.prop(
+  "log lists every commit before its parents, in both layers",
+  [Schema.Array(Op).check(Schema.isMaxLength(8))],
+  ([ops]) =>
+    Effect.gen(function* () {
+      const fromGit = yield* logged(ops).pipe(Effect.provide(live));
+      const fromMemory = yield* logged(ops).pipe(Effect.provide(Git.memory()));
+      expect(afterAParent(fromGit)).toStrictEqual([]);
+      expect(afterAParent(fromMemory)).toStrictEqual([]);
+    }),
+  { arbitrary: { runs: 12 }, timeout: 60_000 },
+);
+
 /** What each layer reads after `ops`: git's first, then the in-memory layer's. */
 const inBoth = (ops: ReadonlyArray<Op>) =>
   Effect.all([play(ops).pipe(Effect.provide(live)), play(ops).pipe(Effect.provide(Git.memory()))]);

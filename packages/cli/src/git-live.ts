@@ -129,16 +129,32 @@ export const layer = (directory = ".") =>
           { concurrency: "unbounded" },
         );
         const branches = HashSet.fromIterable(linesOf(heads));
-        const fromBranches = yield* Effect.forEach(
-          rangesOf(manifest, (branch) => HashSet.has(branches, branch)),
-          ({ branch, from }) =>
-            Effect.map(read([`${from}..${branch}`]), (commits) => ({ branch, commits })),
-          { concurrency: 4 },
+        const ranges = rangesOf(manifest, (branch) => HashSet.has(branches, branch));
+        const [fromBranches, walked] = yield* Effect.all(
+          [
+            Effect.forEach(
+              ranges,
+              ({ branch, from }) =>
+                Effect.map(read([`${from}..${branch}`]), (commits) => ({ branch, commits })),
+              { concurrency: 4 },
+            ),
+            // One walk over the base and every task branch: no parent before all of its children.
+            run(
+              Array.flatten([
+                ["rev-list", "--topo-order", base],
+                Array.map(ranges, ({ branch }) => branch),
+                ["--"],
+              ]),
+            ),
+          ],
+          { concurrency: "unbounded" },
         );
+        const shasOf = (stdout: string) => Array.map(linesOf(stdout), (sha) => Sha.make(sha));
         return assemble(
-          HashSet.fromIterable(Array.map(linesOf(reachable), (sha) => Sha.make(sha))),
+          HashSet.fromIterable(shasOf(reachable)),
           fromBranches,
           fromBase,
+          shasOf(walked),
         );
       });
 

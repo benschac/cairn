@@ -65,7 +65,8 @@ export const makeApprovals = Effect.gen(function* () {
               plan: latest.record.id,
               prdRevision,
               specRevision: revision("spec"),
-              head: Option.getOrNull(Array.head(task.value.commits).pipe(Option.map((c) => c.sha))),
+              // A snapshot lists a task's commits oldest first, so the newest is the last.
+              head: Option.getOrNull(Array.last(task.value.commits).pipe(Option.map((c) => c.sha))),
             },
           };
           const body = yield* Schema.encodeEffect(encoded)(approval).pipe(Effect.orDie);

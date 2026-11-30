@@ -122,10 +122,12 @@ const build = Effect.fn("demo-trace.build")(function* () {
 
   const everyTime = Array.map(Record.values(shown), ({ ts }) => ts);
   const fallback = yield* Effect.fromOption(Array.head(everyTime)).pipe(Effect.orDie);
+  // The manifest lists a task's commits oldest first. The derivation takes them newest first, as
+  // `Git.log` lists them, and hands them on oldest first again.
   const commits = yield* decodeCommits(
     Array.flatMap(manifest.tasks, (task) =>
       Array.getSomes(
-        Array.map(task.commits, (sha) =>
+        Array.map(Array.reverse(task.commits), (sha) =>
           Option.map(Record.get(shown, sha), ({ ts: _ts, ...commit }) => ({
             ...commit,
             branch: null,

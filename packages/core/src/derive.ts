@@ -51,8 +51,8 @@ export type GitCommit = typeof GitCommit.Type;
 /**
  * A manifest task as `derive` recomputes it: `status` is derived from the events and git, not the
  * manifest snapshot, `gate` is its effective gate, `commits` are the commits that carry its
- * trailer, `events` are its events in the order they were folded, and `waiting` says a task below
- * it is `blocked_on_human`.
+ * trailer, oldest first, `events` are its events in the order they were folded, and `waiting`
+ * says a task below it is `blocked_on_human`.
  */
 export type DerivedTask = TraceTask;
 
@@ -289,9 +289,10 @@ export const derive = (
   );
   const folded = Array.map(manifest.tasks, (task) => {
     const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);
-    const ownCommits = Option.getOrElse(
-      Record.get(commitsByTask, task.id),
-      (): ReadonlyArray<GitCommit> => [],
+    // `Git.log` lists commits newest first. A task's own go on oldest first: the code view's range
+    // runs from the first one's parent to the last one, and the manifest snapshot keeps that order.
+    const ownCommits = Array.reverse(
+      Option.getOrElse(Record.get(commitsByTask, task.id), (): ReadonlyArray<GitCommit> => []),
     );
     const gate = effectiveGate(task, sections, config, ownCommits, items);
     const activity = attemptsFor(
