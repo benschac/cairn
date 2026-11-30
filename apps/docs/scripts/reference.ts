@@ -2,6 +2,7 @@ import { Array, Effect, Option, Predicate, Record, Match, Schema, String } from 
 import { Command, CommandSpec } from "effect/cli";
 import { defaultConfig } from "../../../packages/contract/src/config.ts";
 import { schemaDocuments } from "../../../packages/contract/scripts/generate-schema.ts";
+import { tools } from "../../../packages/cli/src/mcp/tools.ts";
 import { prd } from "../../../packages/cli/src/commands/index.ts";
 
 export interface ReferencePage {
@@ -210,6 +211,26 @@ const files = [
   ["trace", "trace.json", "trace.schema.json"],
 ] as const;
 
+/** The same registry the MCP server advertises supplies both copies of the tool table. */
+export const agentToolsTable = () =>
+  Array.join(
+    Array.appendAll(
+      ["| Tool | CLI command | Effects | Description |", "| --- | --- | --- | --- |"],
+      Array.map(
+        tools,
+        ({ descriptor, command, effects }) =>
+          `| \`${descriptor.name}\` | \`${cell(command)}\` | ${Array.join(effects, ", ")} | ${cell(metadataOr(descriptor.description, ""))} |`,
+      ),
+    ),
+    "\n",
+  );
+
+export const agentToolsPage = (): ReferencePage => ({
+  slug: "agents/tools",
+  title: "MCP tools",
+  markdown: `# MCP tools\n\n${agentToolsTable()}\n`,
+});
+
 export const referencePages = () =>
   Effect.gen(function* () {
     const cli = yield* commandPages(prd);
@@ -225,5 +246,5 @@ export const referencePages = () =>
         return page;
       }),
     );
-    return Array.appendAll(cli, pages);
+    return Array.append(Array.appendAll(cli, pages), agentToolsPage());
   });
