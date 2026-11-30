@@ -449,34 +449,48 @@ const Probability = Schema.Finite.check(Schema.isBetween({ maximum: 1, minimum: 
 const judgeLines = (lines: ReadonlyArray<string>) =>
   Array.filter(lines, String.startsWith("  judge:"));
 
+/**
+ * Plans a PRD whose one new draft the judge says names its implementation with `probability`, and
+ * checks the draft is sent back at most once.
+ */
+const draftedAgainOnce = (probability: number) =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run, text } = yield* setup(PRD);
+      // The judge says the same of the replacement, so a second pass would send it back again.
+      const { events } = yield* run({
+        again: { "prd.capture": [REPLACED] },
+        drafts: { "prd.capture": [NAMED] },
+        judge: answering({ namesImplementation: probability }),
+        yes: true,
+      });
+      const prd = yield* text("prd.md");
+      const sentBack = probability >= defaults.judge.pass;
+      expect(Array.filter(events, String.startsWith("again"))).toEqual(
+        sentBack ? [`again prd.capture: ${NAMED}`] : [],
+      );
+      expect(String.includes(`- Draft: ${REPLACED} {#prd.capture#v1}`)(prd)).toBe(sentBack);
+      expect(String.includes(NAMED)(prd)).toBe(!sentBack);
+      expect(
+        Array.length(Array.filter(String.split("\n")(prd), String.startsWith("Done when:"))),
+      ).toBe(1);
+    }),
+  );
+
+it.effect.each([defaults.judge.pass, defaults.judge.pass - 0.01])(
+  "a new draft answered namesImplementation %s is drafted again once at judge.pass and not below",
+  draftedAgainOnce,
+);
+
+// Each case runs the whole `prd plan`: two operations, each opening the operation journal in a new
+// repository. The answer matters only against judge.pass, which the cases above pin, so a few
+// generated cases cover the rest.
 it.effect.prop(
   "a new draft answered namesImplementation yes is drafted again once, and the replacement is not sent back (spec.planning.done-when.judging-drafts)",
   [Probability],
-  ([probability]) =>
-    inRepository(
-      Effect.gen(function* () {
-        const { run, text } = yield* setup(PRD);
-        // The judge says the same of the replacement, so a second pass would send it back again.
-        const { events } = yield* run({
-          again: { "prd.capture": [REPLACED] },
-          drafts: { "prd.capture": [NAMED] },
-          judge: answering({ namesImplementation: probability }),
-          yes: true,
-        });
-        const prd = yield* text("prd.md");
-        const sentBack = probability >= defaults.judge.pass;
-        expect(Array.filter(events, String.startsWith("again"))).toEqual(
-          sentBack ? [`again prd.capture: ${NAMED}`] : [],
-        );
-        expect(String.includes(`- Draft: ${REPLACED} {#prd.capture#v1}`)(prd)).toBe(sentBack);
-        expect(String.includes(NAMED)(prd)).toBe(!sentBack);
-        expect(
-          Array.length(Array.filter(String.split("\n")(prd), String.startsWith("Done when:"))),
-        ).toBe(1);
-      }),
-    ),
+  ([probability]) => draftedAgainOnce(probability),
+  { arbitrary: { runs: 20 } },
 );
-
 it.effect("a draft the planner does not write again is left as it was", () =>
   inRepository(
     Effect.gen(function* () {
