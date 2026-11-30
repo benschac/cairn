@@ -1,0 +1,271 @@
+import { createHash, randomUUID } from "node:crypto";
+import { ContinueInput, DecisionId, PlanInput, Sha256Hex, operations } from "@prddd/contract";
+import {
+  Array,
+  DateTime,
+  Effect,
+  FileSystem,
+  Path,
+  Predicate,
+  Record,
+  Ref,
+  Schema,
+  String,
+} from "effect";
+import {
+  plan,
+  resumeCheckpoint,
+  simulatePlan,
+  EDIT_SPEC,
+  type PlanOptions,
+} from "../commands/plan.ts";
+import { isAbandoned } from "./owner.ts";
+import { checkedEntry } from "./paths.ts";
+import { OperationContext } from "./run.ts";
+import { WriteLog } from "../write-log.ts";
+import { DecisionPayload, decisionFiles, PlanFile, type PendingPlan } from "./plan-state.ts";
+
+const hash = (value: string | Uint8Array) =>
+  Sha256Hex.make(createHash("sha256").update(value).digest("hex"));
+const optionsFor = (input: PlanInput): PlanOptions => ({
+  checkpoints: true,
+  part: input.part,
+  respec: input.respec,
+  spec: input.stopAfter === "spec",
+  yes: false,
+  dryRun: input.dryRun,
+  planner: {
+    source: input.source ?? undefined,
+    provider: input.provider ?? undefined,
+    model: input.model ?? undefined,
+  },
+});
+
+class PlanFailure extends Schema.TaggedError<PlanFailure>()("PlanFailure", {
+  code: Schema.String,
+  message: Schema.String,
+  hint: Schema.String,
+  files: Schema.Array(Schema.String),
+}) {
+  operationError() {
+    return { code: this.code, hint: this.hint, field: null, changed: this.files };
+  }
+}
+const fail = (code: string, message: string, hint: string, files: ReadonlyArray<string> = []) =>
+  new PlanFailure({ code, message, hint, files });
+const staleHint = "Call plan again; it continues from the files as they are.";
+const asFailure = (error: unknown) =>
+  Schema.is(PlanFailure)(error)
+    ? error
+    : fail(
+        "plan-failed",
+        Predicate.isError(error) ? error.message : "The planning step failed.",
+        "Check the planning inputs and retry.",
+      );
+const encodedPayload = Schema.fromJsonString(DecisionPayload);
+const fileHashes = Schema.Record(PlanFile, Sha256Hex);
+const envelope = Schema.fromJsonString(
+  Schema.Struct({ payload: Schema.String, files: fileHashes }),
+);
+const snapshot = Effect.fn("planDecision.snapshot")(function* (payload: string) {
+  const { root } = yield* WriteLog;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = createHash("sha256");
+  const entries = yield* Effect.forEach(decisionFiles, (file) =>
+    Effect.gen(function* () {
+      const exists = yield* checkedEntry(root, path.join(".cairn", file), "File", true);
+      const bytes = exists ? yield* fs.readFile(path.join(root, ".cairn", file)) : new Uint8Array();
+      digest.update(bytes);
+      return [file, hash(bytes)] as const;
+    }),
+  );
+  digest.update(hash(payload));
+  return {
+    revision: Sha256Hex.make(digest.digest("hex")),
+    files: yield* Schema.decodeUnknownEffect(fileHashes)(Record.fromEntries(entries)),
+  };
+});
+const issue = Effect.fn("planDecision.issue")(function* (
+  input: PlanInput,
+  state: PendingPlan,
+  expected?: Readonly<Record<string, string>>,
+) {
+  const payload = yield* Schema.encodeEffect(encodedPayload)({ input, state });
+  const { revision, files } = yield* snapshot(payload);
+  if (expected !== undefined) {
+    const changed = Array.filter(decisionFiles, (file) => expected[file] !== files[file]);
+    if (Array.isReadonlyArrayNonEmpty(changed))
+      return yield* fail(
+        "stale-decision",
+        "The plan changed while tasks were being drafted.",
+        staleHint,
+        Array.map(changed, (file) => `.cairn/${file}`),
+      );
+  }
+  const text = yield* Schema.encodeEffect(envelope)({ payload, files });
+  const id = DecisionId.make(`d_${String.replaceAll("-", "")(randomUUID())}`);
+  const { checkpoint } = state.review;
+  const now = yield* DateTime.now;
+  const context = yield* OperationContext;
+  const sql = yield* context.database;
+  yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) values(${id},${checkpoint},${revision},${text},${DateTime.formatIso(now)})`;
+  const flag = checkpoint === "statements" ? "--answers <file.json>" : "--answer yes";
+  return {
+    kind: "needs-decision" as const,
+    decision: id,
+    checkpoint,
+    revision,
+    review: state.review,
+    continueWith: `Ask the person, then call plan_continue with decision ${id} (CLI: prd plan --continue ${id} ${flag}).`,
+  };
+});
+const written = Effect.gen(function* () {
+  const log = yield* WriteLog;
+  return yield* Ref.get(log.changed);
+});
+const runStep = Effect.fn("planDecision.step")(function* (
+  input: PlanInput,
+  resume?: { state: PendingPlan; answer: ContinueInput; files: Readonly<Record<string, string>> },
+) {
+  const options = optionsFor(input);
+  if (input.dryRun) {
+    const report = yield* simulatePlan(options);
+    if (report === undefined)
+      return yield* fail("plan-failed", "No dry-run report.", "Check the planning input.");
+    return report;
+  }
+  const action =
+    resume === undefined ? plan(options) : resumeCheckpoint(options, resume.state, resume.answer);
+  return yield* action.pipe(
+    Effect.andThen(
+      Effect.gen(function* () {
+        const wrote = yield* written;
+        return input.stopAfter === "spec"
+          ? { kind: "stopped" as const, wrote, message: EDIT_SPEC }
+          : { kind: "done" as const, wrote, warnings: [] };
+      }),
+    ),
+    Effect.catchTag("PlanningCheckpoint", (request) =>
+      issue(
+        input,
+        request.state,
+        resume?.state.review.checkpoint === "spec" ? resume.files : undefined,
+      ),
+    ),
+  );
+});
+const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInput) {
+  const context = yield* OperationContext;
+  const sql = yield* context.database;
+  const [row] = yield* sql<{
+    checkpoint: string;
+    usedAt: string | null;
+    payload: string;
+    revision: string;
+    claim: string | null;
+    answerHash: string | null;
+    ownerPid: number | null;
+    ownerBirth: string | null;
+    ownerOrigin: string | null;
+    outcome: string | null;
+  }>`select d.checkpoint,d.used_at,d.payload,d.revision,d.claim,d.answer_hash,o.owner_pid,o.owner_birth,o.owner_origin,o.outcome
+    from plan_decisions d left join operations o on o.id=d.claim where d.id=${answer.decision}`;
+  if (row === undefined)
+    return yield* fail(
+      "unknown-decision",
+      "Unknown planning decision.",
+      "Call plan to obtain its current decision.",
+    );
+  const used = () =>
+    fail(
+      "decision-used",
+      "This planning decision has already been used.",
+      "Use the next decision, or call plan again.",
+    );
+  if (row.usedAt !== null) return yield* used();
+  if (
+    row.claim !== null &&
+    row.outcome === null &&
+    (row.ownerPid === null || !(yield* isAbandoned(row.ownerPid, row.ownerBirth, row.ownerOrigin)))
+  )
+    return yield* used();
+  const responseText = yield* Schema.encodeEffect(Schema.fromJsonString(ContinueInput))(answer);
+  const responseHash = hash(responseText);
+  const stored = yield* Schema.decodeEffect(envelope)(row.payload);
+  const current = yield* snapshot(stored.payload);
+  const changed = Array.filter(decisionFiles, (file) => stored.files[file] !== current.files[file]);
+  const { input, state } = yield* Schema.decodeEffect(encodedPayload)(stored.payload);
+  // A stopped process may already have published some approved task files. Continue only the same
+  // answer and only when each changed file has exactly the bytes in its immutable write set.
+  const recovering =
+    row.claim !== null &&
+    row.answerHash === responseHash &&
+    state.review.checkpoint === "tasks" &&
+    answer.answer === "yes" &&
+    Array.isReadonlyArrayNonEmpty(changed) &&
+    Array.every(changed, (file) =>
+      Array.some(
+        state.writes,
+        (write) => write.file === file && hash(write.text) === current.files[file],
+      ),
+    );
+  if ((current.revision !== row.revision || Array.isReadonlyArrayNonEmpty(changed)) && !recovering)
+    return yield* fail(
+      "stale-decision",
+      "The plan changed after this review.",
+      staleHint,
+      Array.map(changed, (file) => `.cairn/${file}`),
+    );
+  if (state.review.checkpoint === "statements") {
+    const allowed = Array.map(state.review.drafts, (draft) => draft.id);
+    if (
+      answer.answer !== null ||
+      Array.some(Record.keys(answer.answers), (key) => !Array.contains(allowed, key))
+    )
+      return yield* fail(
+        "invalid-input",
+        "These answers do not match the pending statements.",
+        "Answer only the statements in this review.",
+      );
+  } else if (answer.answer === null || !Record.isEmptyRecord(answer.answers))
+    return yield* fail(
+      "invalid-input",
+      "This checkpoint needs a yes or no answer.",
+      "Supply answer and an empty answers object.",
+    );
+  const now = yield* DateTime.now;
+  const claimed =
+    yield* sql`update plan_decisions set claim=${context.id},answer_hash=${responseHash} where id=${answer.decision} and claim is ${row.claim} and used_at is null returning id`;
+  if (Array.isReadonlyArrayEmpty(claimed)) return yield* used();
+  const result =
+    answer.answer === "no"
+      ? {
+          kind: "stopped" as const,
+          wrote: [],
+          message: state.review.checkpoint === "spec" ? EDIT_SPEC : "The manifest was not written.",
+        }
+      : yield* runStep(input, { state, answer, files: current.files });
+  yield* sql`update plan_decisions set used_at=${DateTime.formatIso(now)} where id=${answer.decision} and claim=${context.id}`;
+  return result;
+});
+export const planOperation = {
+  ...operations.plan,
+  run: (input: PlanInput) =>
+    snapshot("")
+      .pipe(Effect.andThen(runStep(input)))
+      .pipe(Effect.mapError(asFailure)),
+};
+export const planContinueOperation = {
+  ...operations["plan-continue"],
+  run: (input: ContinueInput) => decide(input).pipe(Effect.mapError(asFailure)),
+};
+export const planAcceptOperation = {
+  ...operations["plan-accept"],
+  run: ({ section }: (typeof operations)["plan-accept"]["input"]["Type"]) =>
+    plan({ accept: section, respec: false, spec: false, yes: false }).pipe(
+      Effect.andThen(written),
+      Effect.map((wrote) => ({ wrote })),
+      Effect.mapError(asFailure),
+    ),
+};

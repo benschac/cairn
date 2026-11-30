@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["needs-decision"] },
+        "decision": { "type": "string", "pattern": "^d_[a-z0-9]{6,}$" },
+        "checkpoint": { "type": "string", "enum": ["statements", "spec", "tasks"] },
+        "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "review": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "checkpoint": { "type": "string", "enum": ["statements"] },
+                "drafts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
+                      },
+                      "section": { "type": "string" },
+                      "text": { "type": "string" }
+                    },
+                    "required": ["id", "section", "text"],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": ["checkpoint", "drafts"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "checkpoint": { "type": "string", "enum": ["spec"] },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                      },
+                      "line": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "implements": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                        }
+                      }
+                    },
+                    "required": ["id", "line", "implements"],
+                    "additionalProperties": true
+                  }
+                }
+              },
+              "required": ["checkpoint", "sections"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "checkpoint": { "type": "string", "enum": ["tasks"] },
+                "stack": { "type": "string" },
+                "judged": { "type": "array", "items": { "type": "string" } },
+                "lint": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "enum": ["prd.md", "spec.md", "manifest.json", "spec.json"]
+                      },
+                      "line": {
+                        "anyOf": [
+                          { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                          { "type": "null" }
+                        ]
+                      },
+                      "message": { "type": "string" },
+                      "rule": {
+                        "type": "string",
+                        "enum": [
+                          "unknown-section",
+                          "unmapped-section",
+                          "unmapped-item",
+                          "missing-id",
+                          "duplicate-id",
+                          "wrong-prefix",
+                          "bad-parent",
+                          "need-cycle",
+                          "parent-mismatch",
+                          "bad-ordering",
+                          "worktree-clash",
+                          "gate-mismatch",
+                          "index-drift",
+                          "statement-owner",
+                          "draft-statement",
+                          "unproved-statement",
+                          "task-without-statement",
+                          "no-commits-landed",
+                          "bad-diagram",
+                          "diagram-drift",
+                          "unclosed-fence",
+                          "stale-section",
+                          "stale-task",
+                          "unknown-category",
+                          "missing-category"
+                        ]
+                      },
+                      "severity": { "type": "string", "enum": ["error", "warning"] }
+                    },
+                    "required": ["file", "line", "message", "rule", "severity"],
+                    "additionalProperties": true
+                  }
+                },
+                "new": {
+                  "type": "array",
+                  "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+                }
+              },
+              "required": ["checkpoint", "stack", "judged", "lint", "new"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "continueWith": { "type": "string" }
+      },
+      "required": ["kind", "decision", "checkpoint", "revision", "review", "continueWith"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["done"] },
+        "wrote": { "type": "array", "items": { "type": "string" } },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["kind", "wrote", "warnings"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["stopped"] },
+        "wrote": { "type": "array", "items": { "type": "string" } },
+        "message": { "type": "string" }
+      },
+      "required": ["kind", "wrote", "message"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["dry-run"] },
+        "totals": { "type": "string" },
+        "sections": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+        },
+        "tasks": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+        }
+      },
+      "required": ["kind", "totals", "sections", "tasks"],
+      "additionalProperties": true
+    }
+  ],
+  "$defs": {}
+}

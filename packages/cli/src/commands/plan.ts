@@ -1,3 +1,8 @@
+import { PlanningCheckpoint, pending, type PendingPlan } from "../operations/plan-state.ts";
+import { WriteLog, writeFileAtomic } from "../write-log.ts";
+import { settle } from "@prddd/core/statements";
+import { pendingOf } from "../ask-statements.ts";
+import type { ContinueInput } from "@prddd/contract";
 import { createHash } from "node:crypto";
 
 import {
@@ -67,6 +72,7 @@ import {
   ByteSize,
   Cause,
   Console,
+  Context,
   DateTime,
   Deferred,
   Duration,
@@ -216,6 +222,7 @@ export interface PlannerChoice {
 
 /** What `prd plan` was asked: `--spec`, `--yes`, `--respec`, `--accept`, `--dry-run` and the planner flags. */
 export interface PlanOptions {
+  readonly checkpoints?: boolean;
   /** A spec section whose PRD sections are accepted as they are now (`spec.planning.again`). It plans nothing. */
   readonly accept?: string | undefined;
   /** Run both steps in memory: ask nothing, write nothing, and print totals (`spec.planning.dry-run`). */
@@ -259,6 +266,9 @@ export const configOf = Effect.fn("plan.configOf")(function* (
  * nothing, and `rename` and `link` move what the run wrote. Asked to move or chmod a file the run
  * did not write, it dies rather than touch the disk.
  */
+const simulated = Context.Reference<boolean>("@prddd/cli/plan/simulated", {
+  defaultValue: () => false,
+});
 const inMemory = Layer.effect(
   FileSystem.FileSystem,
   Effect.gen(function* () {
@@ -354,6 +364,8 @@ const inMemory = Layer.effect(
 
 /** What a run planned, for the totals line of a dry run. */
 interface Planned {
+  readonly sectionIds?: ReadonlyArray<SpecSectionId>;
+  readonly taskIds?: ReadonlyArray<ManifestTask["id"]>;
   readonly errors: number;
   readonly flags: number;
   /** The IDs a part run named, in document order; none for a run of the whole PRD. */
@@ -633,7 +645,12 @@ const notPlannedYet = (part: HashSet.HashSet<string>, finding: Finding) =>
 const writeCairn = Effect.fn("plan.write")(function* (name: string, content: string) {
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
-  yield* replaceFile(path.join(root, CAIRN_DIRECTORY, name), content);
+  const target = path.join(root, CAIRN_DIRECTORY, name);
+  const log = yield* Effect.serviceOption(WriteLog);
+  const simulating = yield* simulated;
+  if (!simulating && Option.isSome(log))
+    yield* writeFileAtomic(target, content).pipe(Effect.provideService(WriteLog, log.value));
+  else yield* replaceFile(target, content);
 });
 
 /**
@@ -782,10 +799,10 @@ const record = ({ judged }: Inputs, judgments: ReadonlyArray<Judgment>) =>
  * else, when the same model gave it. A judgment of this run replaces the file's for the same target
  * and question. A run that judged nothing leaves the file alone.
  */
-const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, judged }: Inputs) {
+const judgmentsText = Effect.fn("plan.judgmentsText")(function* ({ config, judged }: Inputs) {
   const current = yield* Ref.get(judged);
   if (Array.isReadonlyArrayEmpty(current)) {
-    return;
+    return undefined;
   }
   const previous = yield* loadJudgments;
   const asked = HashSet.fromIterable(
@@ -815,7 +832,12 @@ const writeJudgments = Effect.fn("plan.writeJudgments")(function* ({ config, jud
     model: config.judge.model,
     version: 1,
   });
-  yield* writeCairn("judgments.json", withNewline(text));
+  return withNewline(text);
+});
+
+const writeJudgments = Effect.fn("plan.writeJudgments")(function* (inputs: Inputs) {
+  const text = yield* judgmentsText(inputs);
+  if (text !== undefined) yield* writeCairn("judgments.json", text);
 });
 
 /** Each section of the spec as it was written: its ID, its line and the PRD sections it implements. */
@@ -1375,12 +1397,13 @@ const specStep = Effect.fn("plan.specStep")(function* (
     if (fresh) {
       return {
         sections,
+        sectionIds: ids,
         wrote: true,
         fresh: { checkpoint, indexed: Deferred.isDone(indexed), spec },
       };
     }
     yield* checkpoint;
-    return { sections, wrote: true };
+    return { sections, sectionIds: ids, wrote: true };
   }
   // Planning again (`spec.planning.again`): the spec exists, so it is added to, never written from
   // nothing. A part run with no spec starts one with a heading, because writing the whole spec would
@@ -1412,7 +1435,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
     Array.isReadonlyArrayEmpty(replan.uncovered) &&
     Array.isReadonlyArrayEmpty(replan.rewritable)
   ) {
-    return { sections: 0, wrote: items.mapped };
+    return { sections: 0, sectionIds: [], wrote: items.mapped };
   }
   const rewriting = Array.filter(index.sections, (entry) =>
     Array.contains(replan.rewritable, entry.id),
@@ -1479,7 +1502,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
     written: started ? specIdsOf(next) : written,
   });
   yield* writeJudgments(inputs);
-  return { sections: Array.length(printed), wrote: true };
+  return { sections: Array.length(printed), sectionIds: written, wrote: true };
 });
 
 /**
@@ -1855,9 +1878,49 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     flags: flagsOf(everything),
     sections: 0,
     tasks: added,
+    taskIds: Array.map(fresh, (task) => task.id),
   };
   if (options.dryRun === true) {
     return planned;
+  }
+  if (options.checkpoints === true) {
+    if (errorsOf(first) > 0) return yield* new ManifestRefused({ errors: errorsOf(first) });
+    const previous = yield* loadSpecIndex;
+    const index = yield* specIndexOf({
+      prd,
+      spec: first.drawn,
+      manifest: first.drafted,
+      previous,
+      written: [],
+      changed: Option.match(previous, {
+        onNone: () => [],
+        onSome: (prior) => editedOf(first.drawn, prior),
+      }),
+    });
+    const indexText = yield* specIndexText(index);
+    const encoded = yield* Schema.encodeEffect(ManifestJson)(first.drafted);
+    const judgmentsFile = yield* judgmentsText(inputs);
+    const writes: Array<PendingPlan["writes"][number]> = [
+      { file: "manifest.json", text: withNewline(encoded) },
+    ];
+    if (first.drawn !== spec) writes.push({ file: "spec.md", text: first.drawn });
+    writes.push({ file: "spec.json", text: indexText });
+    if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
+    return yield* new PlanningCheckpoint({
+      state: pending(
+        {
+          checkpoint: "tasks",
+          stack: Array.join(
+            stackLines(first.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
+            "\n",
+          ),
+          judged: reportLines(judgments),
+          lint: first.findings,
+          new: Array.map(fresh, (task) => task.id),
+        },
+        { writes, judgments: everything },
+      ),
+    });
   }
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
@@ -2087,7 +2150,7 @@ export const needsPlanner = Effect.fn("plan.needsPlanner")(function* (
  * of date. Nothing else changes: not the body hash, which stays what prddd wrote or null for a
  * person's section, and not another section.
  */
-const accept = Effect.fn("plan.accept")(function* (section: string) {
+export const accept = Effect.fn("plan.accept")(function* (section: string) {
   const refuse = (reason: string) => new AcceptRefused({ reason, section });
   const prdText = yield* loadPrd;
   const prd = assignSectionIds(prdText, "prd").markdown;
@@ -2170,6 +2233,18 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
   const judged = yield* judgeDrafts(drafted, options, savePrd, owners, config.judge).pipe(
     RunLog.step("judge"),
   );
+  if (options.checkpoints === true && options.dryRun !== true) {
+    const drafts = Array.map(pendingOf(judged.prd, owners), (draft) => ({
+      id: draft.id,
+      section: draft.title,
+      text: draft.words,
+    }));
+    if (Array.isReadonlyArrayNonEmpty(drafts))
+      return yield* new PlanningCheckpoint({
+        state: pending({ checkpoint: "statements", drafts }),
+      });
+    return judged.prd;
+  }
   return yield* askStatements(judged.prd, options, savePrd, owners, judged.notes);
 });
 
@@ -2212,6 +2287,27 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
   const { sections, wrote: specWritten } = step;
   const kept = options.respec ? Option.none<Manifest>() : manifest;
   let proposal: Option.Option<TaskProposal>;
+  if (options.checkpoints === true && options.dryRun !== true) {
+    if ("fresh" in step) yield* durable(step.fresh.checkpoint, step.fresh.indexed);
+    const ids = options.spec ? Option.none() : yield* draftable(inputs, manifest);
+    if (Option.isSome(ids)) {
+      const markdown = yield* loadSpec;
+      const reviewedSections = Array.filterMap(sectionsOf(markdown), (section) =>
+        Option.match(Schema.decodeUnknownOption(SpecSectionId)(section.id), {
+          onSome: (id) =>
+            Result.succeed({ id, line: section.line, implements: section.keys.implements }),
+          onNone: () => Result.failVoid,
+        }),
+      );
+      const judgments = yield* Ref.get(inputs.judged);
+      return yield* new PlanningCheckpoint({
+        state: pending(
+          { checkpoint: "spec", sections: reviewedSections },
+          { sections: ids.value, judgments },
+        ),
+      });
+    }
+  }
   if ("fresh" in step) {
     const { checkpoint, indexed, spec } = step.fresh;
     const automatic = options.yes || options.dryRun === true;
@@ -2271,7 +2367,12 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
         yield* Console.log(Option.isSome(inputs.part) ? PART_UP_TO_DATE : UP_TO_DATE);
       }
       const everything = yield* Ref.get(inputs.judged);
-      return { ...nothingPlanned, flags: flagsOf(everything), sections };
+      return {
+        ...nothingPlanned,
+        flags: flagsOf(everything),
+        sections,
+        sectionIds: step.sectionIds,
+      };
     }
     proposal = yield* proposeTasks(inputs, kept, specWritten, () => toDraft.value);
   }
@@ -2280,11 +2381,11 @@ const planSteps = Effect.fn("plan.planSteps")(function* (
     const planned = yield* tasksStep(inputs, kept, proposal.value).pipe(
       Effect.onExit(() => recordTasksStep(startedAt)),
     );
-    return { ...planned, sections };
+    return { ...planned, sections, sectionIds: step.sectionIds };
   }
   yield* Console.log(EDIT_SPEC);
   const everything = yield* Ref.get(inputs.judged);
-  return { ...nothingPlanned, flags: flagsOf(everything), sections };
+  return { ...nothingPlanned, flags: flagsOf(everything), sections, sectionIds: step.sectionIds };
 });
 
 /**
@@ -2326,7 +2427,17 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions, documents
     manifest,
     part,
     items.planned,
-  ).pipe(RunLog.step("statements"));
+  ).pipe(
+    Effect.catchTag("PlanningCheckpoint", (request) =>
+      Effect.gen(function* () {
+        const judgments = yield* Ref.get(judged);
+        return yield* new PlanningCheckpoint({
+          state: { ...request.state, items: items.planned, mapped: items.mapped, judgments },
+        });
+      }),
+    ),
+    RunLog.step("statements"),
+  );
   const planned = yield* planSteps(
     { config, documents, judged, options, part, prd, told },
     manifest,
@@ -2342,24 +2453,84 @@ const steps = Effect.fn("plan.steps")(function* (options: PlanOptions, documents
   };
 });
 
-/** A dry run: both steps over an in-memory copy of `.cairn/`, then one line of totals. */
-const dryRun = Effect.fn("plan.dryRun")(function* (options: PlanOptions, documents: PlanDocuments) {
-  const [elapsed, planned] = yield* Effect.timed(steps(options, documents));
-  if (Predicate.isNotUndefined(options.accept)) {
+/** Continue from a durable checkpoint using the reviewed files and prior judgments. */
+export const resumeCheckpoint = Effect.fn("plan.resumeCheckpoint")(function* (
+  options: PlanOptions,
+  state: PendingPlan,
+  answer: ContinueInput,
+) {
+  if (state.review.checkpoint === "tasks") {
+    yield* Effect.forEach(state.writes, ({ file, text }) => writeCairn(file, text), {
+      discard: true,
+    });
     return;
   }
-  const { planner } = yield* configOf(options.planner);
-  yield* Console.log(
-    totalsLine({
-      ...planned,
-      agent: planner.source === "api" ? planner.provider : planner.cli,
-      model: Option.getOrElse(Option.fromUndefinedOr(planner.model), () => "default"),
-      seconds: Number.round(Duration.toSeconds(elapsed), 1),
-      source: planner.source,
-    }),
-  );
+  const documents = planDocuments();
+  const config = yield* configOf(options.planner);
+  const original = yield* loadPrd;
+  const assigned = yield* identified(options, original, documents);
+  const manifest = yield* optionally(loadManifest);
+  const judged = yield* Ref.make(state.judgments);
+  const told = yield* Ref.make(false);
+  const prd =
+    state.review.checkpoint === "statements"
+      ? Array.reduce(state.review.drafts, original, (text, draft) => {
+          const response = answer.answers[draft.id];
+          if (response === undefined || response === "skip") return text;
+          return settle(
+            text,
+            draft.id,
+            Predicate.isString(response)
+              ? { _tag: response }
+              : { _tag: "rewrite", text: response.rewrite },
+          );
+        })
+      : original;
+  if (prd !== original) yield* savePrd(prd);
+  const inputs = { options, documents, config, part: assigned.part, prd, judged, told };
+  if (state.review.checkpoint === "statements") {
+    yield* planSteps(inputs, manifest, { mapped: state.mapped, planned: state.items });
+    return;
+  }
+  const kept = options.respec ? Option.none<Manifest>() : manifest;
+  const proposed = yield* proposeTasks(inputs, kept, false, () => state.sections);
+  if (Option.isSome(proposed))
+    yield* tasksStep(inputs, kept, proposed.value).pipe(
+      Effect.ensuring(recordTasksStep(proposed.value.startedAt)),
+    );
 });
 
+/** A dry run: both steps over an in-memory copy of `.cairn/`, then one line of totals. */
+export const dryRunReport = Effect.fn("plan.dryRun")(function* (
+  options: PlanOptions,
+  documents: PlanDocuments,
+) {
+  const [elapsed, planned] = yield* Effect.timed(steps(options, documents));
+  if (Predicate.isNotUndefined(options.accept)) {
+    return undefined;
+  }
+  const { planner } = yield* configOf(options.planner);
+  const totals = totalsLine({
+    ...planned,
+    agent: planner.source === "api" ? planner.provider : planner.cli,
+    model: Option.getOrElse(Option.fromUndefinedOr(planner.model), () => "default"),
+    seconds: Number.round(Duration.toSeconds(elapsed), 1),
+    source: planner.source,
+  });
+  yield* Console.log(totals);
+  return {
+    kind: "dry-run" as const,
+    totals,
+    sections: planned.sectionIds ?? [],
+    tasks: planned.taskIds ?? [],
+  };
+});
+
+export const simulatePlan = (options: PlanOptions, documents = planDocuments()) =>
+  dryRunReport(options, documents).pipe(
+    Effect.provide(inMemory),
+    Effect.provideService(simulated, true),
+  );
 /** Prints the run's breakdown to stderr, and the folder it was written to. A run with no log prints nothing. */
 const printBreakdown = (log: Option.Option<{ readonly directory: string }>) =>
   Effect.flatMap(RunLog.entries, (entries) =>
@@ -2468,7 +2639,7 @@ export const plan = Effect.fn("plan")(function* (
   documents = planDocuments(),
 ) {
   if (options.dryRun === true) {
-    yield* dryRun(options, documents).pipe(Effect.provide(inMemory));
+    yield* simulatePlan(options, documents);
   } else {
     yield* steps(options, documents);
   }

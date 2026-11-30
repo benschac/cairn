@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "decision": { "type": "string", "pattern": "^d_[a-z0-9]{6,}$" },
+    "answer": { "anyOf": [{ "type": "string", "enum": ["yes", "no"] }, { "type": "null" }] },
+    "answers": {
+      "type": "object",
+      "patternProperties": {
+        "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$": {
+          "anyOf": [
+            { "type": "string", "enum": ["accept", "delete", "skip"] },
+            {
+              "type": "object",
+              "properties": { "rewrite": { "type": "string", "minLength": 1 } },
+              "required": ["rewrite"],
+              "additionalProperties": true
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "required": ["decision", "answer", "answers"],
+  "additionalProperties": true,
+  "$defs": {}
+}

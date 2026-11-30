@@ -26,12 +26,16 @@ import { WriteLog } from "../write-log.ts";
 import { checkedEntry, checkDatabasePaths } from "./paths.ts";
 import { makeJournal, startOperation } from "./journal.ts";
 
+import type { SqlClient } from "effect/sql";
+
 type Progress = (message: string, done?: number, total?: number) => Effect.Effect<void>;
 
 export class OperationContext extends Context.Service<
   OperationContext,
   {
     readonly progress: Progress;
+    readonly id: string;
+    readonly database: Effect.Effect<SqlClient.SqlClient>;
     readonly interruptedWarnings: Effect.Effect<ReadonlyArray<string>>;
   }
 >()("@prddd/cli/OperationContext") {}
@@ -47,7 +51,7 @@ const internal = () =>
 export const errorOf = (error: Operational, changed: ReadonlyArray<string>): OperationError => ({
   ...error.operationError(),
   message: error.message,
-  changed,
+  changed: Array.dedupe(Array.appendAll(error.operationError().changed ?? [], changed)),
 });
 
 // Concurrent operations in this process must share the driver's transaction semaphore.
@@ -193,6 +197,8 @@ export const runOperation = <I extends Schema.Top, O extends Schema.Top, R>(
                   OperationContext,
                   OperationContext.of({
                     progress,
+                    id,
+                    database: Effect.map(open, (j) => j.sql),
                     interruptedWarnings:
                       op.name === "status"
                         ? Effect.flatMap(open, (j) => j.warnings)

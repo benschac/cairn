@@ -1,8 +1,10 @@
 import { Schema } from "effect";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 
-import { SectionId, StatementId, TaskId } from "./ids.ts";
+import { PrdSectionId, SpecSectionId, SectionId, StatementId, TaskId } from "./ids.ts";
 import { GateReason, Slug } from "./manifest.ts";
+import { PlannerProvider } from "./config.ts";
+import { Sha256Hex } from "./judgments.ts";
 import { Trace } from "./trace.ts";
 
 /** The rules `lint` checks (see `spec.lint`). */
@@ -85,7 +87,8 @@ export type OperationError = typeof OperationError.Type;
 /** Command errors supply actionable details to both the CLI and MCP adapters. */
 export interface Operational {
   readonly message: string;
-  readonly operationError: () => Pick<OperationError, "code" | "hint" | "field">;
+  readonly operationError: () => Pick<OperationError, "code" | "hint" | "field"> &
+    Partial<Pick<OperationError, "changed">>;
 }
 
 export const humanOnly = ["approve"] as const;
@@ -94,7 +97,112 @@ const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Empty = Schema.Record(Schema.String, Schema.Never);
 const operationName = Schema.decodeSync(Slug);
 
+export const DecisionId = Schema.String.check(Schema.isPattern(/^d_[a-z0-9]{6,}$/u)).pipe(
+  Schema.brand("DecisionId"),
+);
+export type DecisionId = typeof DecisionId.Type;
+export const PlanInput = Schema.Struct({
+  part: Schema.Array(PrdSectionId),
+  stopAfter: Schema.NullOr(Schema.Literal("spec")),
+  dryRun: Schema.Boolean,
+  respec: Schema.Boolean,
+  source: Schema.NullOr(Schema.Literals(["cli", "api"])),
+  provider: Schema.NullOr(PlannerProvider),
+  model: Schema.NullOr(Schema.String),
+});
+export type PlanInput = typeof PlanInput.Type;
+export const StatementAnswer = Schema.Union([
+  Schema.Literals(["accept", "delete", "skip"]),
+  Schema.Struct({ rewrite: Schema.NonEmptyString }),
+]);
+export const ContinueInput = Schema.Struct({
+  decision: DecisionId,
+  answer: Schema.NullOr(Schema.Literals(["yes", "no"])),
+  answers: Schema.Record(StatementId, StatementAnswer),
+});
+export type ContinueInput = typeof ContinueInput.Type;
+export const PlanReview = Schema.Union([
+  Schema.Struct({
+    checkpoint: Schema.Literal("statements"),
+    drafts: Schema.Array(
+      Schema.Struct({ id: StatementId, section: Schema.String, text: Schema.String }),
+    ),
+  }),
+  Schema.Struct({
+    checkpoint: Schema.Literal("spec"),
+    sections: Schema.Array(
+      Schema.Struct({
+        id: SpecSectionId,
+        line: Schema.Int,
+        implements: Schema.Array(PrdSectionId),
+      }),
+    ),
+  }),
+  Schema.Struct({
+    checkpoint: Schema.Literal("tasks"),
+    stack: Schema.String,
+    judged: Schema.Array(Schema.String),
+    lint: Schema.Array(Finding),
+    new: Schema.Array(TaskId),
+  }),
+]);
+export type PlanReview = typeof PlanReview.Type;
+export const PlanResult = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("needs-decision"),
+    decision: DecisionId,
+    checkpoint: Schema.Literals(["statements", "spec", "tasks"]),
+    revision: Sha256Hex,
+    review: PlanReview,
+    continueWith: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("done"),
+    wrote: Schema.Array(Schema.String),
+    warnings: Schema.Array(Schema.String),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("stopped"),
+    wrote: Schema.Array(Schema.String),
+    message: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("dry-run"),
+    totals: Schema.String,
+    sections: Schema.Array(SpecSectionId),
+    tasks: Schema.Array(TaskId),
+  }),
+]);
+export type PlanResult = typeof PlanResult.Type;
+
 export const operations = {
+  plan: {
+    name: operationName("plan"),
+    command: "prd plan",
+    description: "Prepare a plan and return its next review decision",
+    input: PlanInput,
+    output: PlanResult,
+    effects: ["local-write", "model-cost"],
+    longRunning: true,
+  },
+  "plan-continue": {
+    name: operationName("plan-continue"),
+    command: "prd plan --continue",
+    description: "Apply the answer to a pending planning decision",
+    input: ContinueInput,
+    output: PlanResult,
+    effects: ["local-write", "model-cost"],
+    longRunning: true,
+  },
+  "plan-accept": {
+    name: operationName("plan-accept"),
+    command: "prd plan --accept",
+    description: "Accept a spec section’s current PRD inputs",
+    input: Schema.Struct({ section: SpecSectionId }),
+    output: Schema.Struct({ wrote: Schema.Array(Schema.String) }),
+    effects: ["local-write"],
+    longRunning: false,
+  },
   init: {
     name: operationName("init"),
     command: "prd init",

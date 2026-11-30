@@ -79,6 +79,12 @@ const JUDGE_MODELS = {
  * thinks when it writes spec sections (`spec`) and when it drafts tasks (`tasks`); the claude CLI
  * reads it, and a call with none runs at the CLI's own level.
  */
+export const PlannerProvider = Schema.Literals([
+  "anthropic",
+  "openai",
+  "openrouter",
+  "openai-compatible",
+]);
 const PlannerFields = Schema.Struct({
   baseUrl: Schema.optionalKey(Schema.String),
   cli: Schema.Literals(["claude", "codex"]).pipe(
@@ -93,7 +99,7 @@ const PlannerFields = Schema.Struct({
   gatewayTokenEnv: Schema.optionalKey(Schema.String),
   keyEnv: Schema.optionalKey(Schema.String),
   model: Schema.optionalKey(Schema.String),
-  provider: Schema.Literals(["anthropic", "openai", "openrouter", "openai-compatible"]).pipe(
+  provider: PlannerProvider.pipe(
     Schema.withDecodingDefaultKey(Effect.succeed("anthropic" as const)),
   ),
   small: Schema.optionalKey(Schema.String),
