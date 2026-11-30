@@ -292,6 +292,8 @@ export interface SectionHooks<Message> {
    * What a `mermaid` fence renders as, given its source, such as a placeholder a Mount draws into.
    * Without it a diagram is a code block of its source.
    */
+  /** Custom fenced blocks supplied by the host, keyed by their language. */
+  readonly fenceViews?: Record.ReadonlyRecord<string, (source: string) => View.Content<Message>>;
   readonly diagramView?: (source: string, key: string) => View.Content<Message>;
   /**
    * What a link whose href starts with `doc:` renders as, given the href and the link's text; none
@@ -323,6 +325,7 @@ interface RenderContext<Message> {
   readonly itemAnnotation: (sectionId: SectionId) => Rendered<Message>;
   readonly chipMessageOf: (key: string, id: string) => Option.Option<Message>;
   readonly headingOffset: number;
+  readonly fenceViews: NonNullable<SectionHooks<Message>["fenceViews"]>;
   readonly diagramView: (source: string, key: string) => View.Content<Message>;
   readonly docLink: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
   readonly marks: Marks;
@@ -634,7 +637,15 @@ const render = <Message>(
       code: (node) => [
         node.lang === DIAGRAM_LANGUAGE
           ? context.diagramView(node.value, diagramKeyOf(node))
-          : codeBlockView(h, node.value, node.lang, context.textView),
+          : Option.match(
+              Option.flatMap(Option.fromNullishOr(node.lang), (lang) =>
+                Record.get(context.fenceViews, lang),
+              ),
+              {
+                onSome: (fence) => fence(node.value),
+                onNone: () => codeBlockView(h, node.value, node.lang, context.textView),
+              },
+            ),
       ],
       delete: (node) => [h.del.children(renderInline(context, node.children, at))],
       emphasis: (node) => [h.em.children(renderInline(context, node.children, at))],
@@ -835,6 +846,7 @@ const contextOf = <Message>(
     decorate = () => [],
     itemAnnotation = () => [],
     itemAttributesOf = () => ({}),
+    fenceViews = {},
     diagramView = (source, _key) => codeBlockView(h, source, DIAGRAM_LANGUAGE),
     docLink = () => Option.none(),
     blockAttributesOf = () => ({}),
@@ -851,6 +863,7 @@ const contextOf = <Message>(
   chipMessageOf,
   decorate,
   diagramView,
+  fenceViews,
   docLink,
   h,
   headingOffset,
