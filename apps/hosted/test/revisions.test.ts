@@ -111,8 +111,17 @@ it.effect(
           "CREATE TRIGGER break_mirror BEFORE UPDATE OF current_prd ON documents BEGIN SELECT RAISE(ABORT, 'temporary outage'); END",
         ),
       );
-      const failed = yield* save(large.body.id, "# Next", "interrupted");
-      expect(failed.status).toBeGreaterThanOrEqual(500);
+      // The room committed the revision, so the save answers as saved; the alarm copies it later.
+      const failed = yield* save(large.body.id, "# Next", "interrupted").pipe(
+        Effect.flatMap(answerOf(RevisionBody)),
+      );
+      expect(failed.status).toBe(201);
+      const unmirrored = yield* Effect.promise(() =>
+        env.DB.prepare("select current_prd from documents where id=?")
+          .bind(doc)
+          .first<string>("current_prd"),
+      );
+      expect(unmirrored).toBe(large.body.id);
       yield* Effect.promise(() => env.DB.exec("DROP TRIGGER break_mirror"));
       const ranMirror = yield* Effect.promise(() => runDurableObjectAlarm(stub));
       expect(ranMirror).toBe(true);
@@ -120,6 +129,7 @@ it.effect(
         Effect.flatMap(answerOf(Schema.Array(Revision))),
       );
       const latest = yield* Effect.fromOption(Array.head(repaired.body));
+      expect(latest.id).toBe(failed.body.id);
       const repairedPointer = yield* Effect.promise(() =>
         env.DB.prepare("select current_prd from documents where id=?")
           .bind(doc)

@@ -99,7 +99,7 @@ class RevisionMirror extends Context.Service<
     readonly afterSave: <E>(
       epoch: number,
       save: Effect.Effect<RevisionBody, E>,
-    ) => Effect.Effect<RevisionBody, E | StaleAuthorization>;
+    ) => Effect.Effect<RevisionBody, E>;
     readonly repair: Effect.Effect<void>;
   }
 >()("@prddd/hosted/RevisionMirror") {}
@@ -190,9 +190,15 @@ const mirrorLayer = (db: D1Database, storage: DurableObjectStorage, bucket: R2Bu
             Effect.gen(function* () {
               yield* arm;
               const saved = yield* save;
+              // The revision has committed, so the save answers as saved whatever the copy does: a
+              // directory it could not reach is repaired by the alarm armed above.
               yield* writes
                 .guarded(epoch, copyHeads)
-                .pipe(Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }));
+                .pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("Directory copy left to the alarm", cause),
+                  ),
+                );
               return saved;
             }),
           ),
