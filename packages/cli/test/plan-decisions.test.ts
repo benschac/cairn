@@ -10,7 +10,9 @@ import {
 } from "@prddd/contract";
 import {
   Array,
+  Clock,
   Deferred,
+  Duration,
   Effect,
   Fiber,
   FileSystem,
@@ -36,7 +38,7 @@ import {
 } from "../src/operations/plan.ts";
 import { planLoop } from "../src/commands/plan-cli.ts";
 import { DRAFT_QUESTION, WRITE_QUESTION } from "../src/commands/plan.ts";
-import { TestConsole } from "effect/testing";
+import { TestClock, TestConsole } from "effect/testing";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { reportedError, terminalContinue } from "./fixtures/plan-terminal.ts";
@@ -592,6 +594,40 @@ it.effect("a retry recovers a file whose publication the stopped claim never com
       yield* sql`update operations set changed='[]',outcome=null,ended_at=null,owner_pid=999999,owner_birth=null where id=${claim}`;
       yield* sql`insert into operation_replacements(operation_id,path,device,inode) values(${claim},'.cairn/manifest.json',${manifest.dev},${Option.getOrElse(manifest.ino, () => 0)})`;
     }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+    // The killed process renews its lease no more; its claim is taken once the lease lapses.
+    yield* TestClock.adjust(Duration.seconds(31));
+    const resumed = yield* next(offered.decision, "yes");
+    expect(resumed.kind).toBe("done");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a claim whose owner this process cannot see is not taken while its lease is fresh", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixture;
+    const statements = yield* Effect.map(start, requireDecision);
+    const reviewed = yield* Effect.map(next(statements.decision, null), requireDecision);
+    const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
+    yield* Effect.flip(
+      next(offered.decision, "yes").pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: (from, to) =>
+            to === at("spec.md") ? Effect.die("simulated stop") : fs.rename(from, to),
+        }),
+      ),
+    );
+    // As the claim looks from a container while the host's process still holds it: its PID is
+    // not visible here, it has no outcome, and its owner renewed the lease just now.
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* Clock.currentTimeMillis;
+      yield* sql`update operations set outcome=null,ended_at=null,owner_pid=2147483647,owner_birth=null,renewed_at=${now}
+        where id=(select claim from plan_decisions where id=${offered.decision})`;
+    }).pipe(Effect.provide(sqliteClient(at("cairn.db"))));
+    yield* TestClock.adjust(Duration.seconds(30));
+    const held = yield* Effect.flip(next(offered.decision, "yes"));
+    expect(held.code).toBe("decision-used");
+    yield* TestClock.adjust(Duration.seconds(1));
     const resumed = yield* next(offered.decision, "yes");
     expect(resumed.kind).toBe("done");
   }).pipe(Effect.provide(NodeServices.layer)),

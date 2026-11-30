@@ -31,6 +31,7 @@ import {
   withLivePlanning,
   type PlanOptions,
 } from "../commands/plan.ts";
+import { SqlSchema } from "effect/sql";
 import { MissingFile, MalformedFile, UnreadableFile } from "../workspace.ts";
 import { PlannerError } from "../planner.ts";
 import { isAbandoned } from "./owner.ts";
@@ -277,28 +278,44 @@ const changesSince = Effect.fn("planDecision.changes")(function* (
     Array.every(changed, (file) => file === "spec.md");
   return { current, changed: edited ? [] : changed, edited };
 });
+/** The owner of an operation that claimed a decision, with when it last renewed its lease. */
+const ClaimOwner = {
+  ownerBirth: Schema.NullOr(Schema.String),
+  ownerOrigin: Schema.NullOr(Schema.String),
+  ownerRenewed: Schema.NullOr(Schema.Int),
+};
+/** A decision with the operation that claimed it, if any. */
+const ClaimedDecision = Schema.Struct({
+  checkpoint: Schema.String,
+  usedAt: Schema.NullOr(Schema.String),
+  payload: Schema.String,
+  revision: Schema.String,
+  claim: Schema.NullOr(Schema.String),
+  answerHash: Schema.NullOr(Schema.String),
+  ownerPid: Schema.NullOr(Schema.Int),
+  ...ClaimOwner,
+  outcome: Schema.NullOr(Schema.String),
+});
+/** An open operation that claimed another task decision. */
+const OtherClaim = Schema.Struct({ id: Schema.String, ownerPid: Schema.Int, ...ClaimOwner });
 const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInput) {
   const context = yield* OperationContext;
   const sql = yield* context.database;
-  const [row] = yield* sql<{
-    checkpoint: string;
-    usedAt: string | null;
-    payload: string;
-    revision: string;
-    claim: string | null;
-    answerHash: string | null;
-    ownerPid: number | null;
-    ownerBirth: string | null;
-    ownerOrigin: string | null;
-    outcome: string | null;
-  }>`select d.checkpoint,d.used_at,d.payload,d.revision,d.claim,d.answer_hash,o.owner_pid,o.owner_birth,o.owner_origin,o.outcome
-    from plan_decisions d left join operations o on o.id=d.claim where d.id=${answer.decision}`;
-  if (row === undefined)
+  const decisionRow = SqlSchema.findOneOption({
+    Request: Schema.String,
+    Result: ClaimedDecision,
+    execute: (decision) =>
+      sql`select d.checkpoint,d.used_at,d.payload,d.revision,d.claim,d.answer_hash,o.owner_pid,o.owner_birth,o.owner_origin,o.renewed_at as owner_renewed,o.outcome
+        from plan_decisions d left join operations o on o.id=d.claim where d.id=${decision}`,
+  });
+  const found = yield* decisionRow(answer.decision);
+  if (Option.isNone(found))
     return yield* fail(
       "unknown-decision",
       "Unknown planning decision.",
       "Call plan to obtain its current decision.",
     );
+  const row = found.value;
   const used = () =>
     fail(
       "decision-used",
@@ -309,7 +326,8 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
   if (
     row.claim !== null &&
     row.outcome === null &&
-    (row.ownerPid === null || !(yield* isAbandoned(row.ownerPid, row.ownerBirth, row.ownerOrigin)))
+    (row.ownerPid === null ||
+      !(yield* isAbandoned(row.ownerPid, row.ownerBirth, row.ownerOrigin, row.ownerRenewed)))
   )
     return yield* used();
   const responseText = yield* Schema.encodeEffect(Schema.fromJsonString(ContinueInput))(answer);
@@ -335,15 +353,16 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
     );
   const approving = state.review.checkpoint === "tasks" && answer.answer === "yes";
   if (approving) {
-    const others = yield* sql<{
-      id: string;
-      ownerPid: number;
-      ownerBirth: string | null;
-      ownerOrigin: string | null;
-    }>`select o.id,o.owner_pid,o.owner_birth,o.owner_origin from plan_decisions d join operations o on o.id=d.claim where d.id!=${answer.decision} and d.checkpoint='tasks' and d.used_at is null and o.outcome is null`;
+    const otherClaims = SqlSchema.findAll({
+      Request: Schema.String,
+      Result: OtherClaim,
+      execute: (decision) =>
+        sql`select o.id,o.owner_pid,o.owner_birth,o.owner_origin,o.renewed_at as owner_renewed from plan_decisions d join operations o on o.id=d.claim where d.id!=${decision} and d.checkpoint='tasks' and d.used_at is null and o.outcome is null`,
+    });
+    const others = yield* otherClaims(answer.decision);
     yield* Effect.forEach(others, (o) =>
       Effect.gen(function* () {
-        if (yield* isAbandoned(o.ownerPid, o.ownerBirth, o.ownerOrigin))
+        if (yield* isAbandoned(o.ownerPid, o.ownerBirth, o.ownerOrigin, o.ownerRenewed))
           yield* sql`update operations set outcome='interrupted',ended_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=${o.id} and outcome is null`;
       }),
     );

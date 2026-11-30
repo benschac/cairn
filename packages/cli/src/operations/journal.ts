@@ -1,8 +1,8 @@
 import type { PlatformError } from "effect/PlatformError";
-import { Array, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Array, Clock, Effect, FileSystem, Option, Path, Schedule, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
-import { isAbandoned, ownerBirth, runtimeOrigin } from "./owner.ts";
+import { isAbandoned, leaseRenewal, ownerBirth, runtimeOrigin } from "./owner.ts";
 import { cleanStage } from "./stages.ts";
 
 const pathsJson = Schema.fromJsonString(Schema.Array(Schema.String));
@@ -24,10 +24,12 @@ const Unreported = Schema.Struct({
   ownerPid: Schema.Int,
   ownerBirth: Schema.NullOr(Schema.String),
   ownerOrigin: Schema.NullOr(Schema.String),
+  ownerRenewed: Schema.NullOr(Schema.Int),
   reporter: Schema.NullOr(Schema.String),
   reporterPid: Schema.NullOr(Schema.Int),
   reporterBirth: Schema.NullOr(Schema.String),
   reporterOrigin: Schema.NullOr(Schema.String),
+  reporterRenewed: Schema.NullOr(Schema.Int),
 });
 
 export const startOperation = Effect.fn("operations.start")(function* (
@@ -39,8 +41,9 @@ export const startOperation = Effect.fn("operations.start")(function* (
   const sql = yield* SqlClient.SqlClient;
   const birth = yield* ownerBirth;
   const changed = yield* encodePaths(files).pipe(Effect.orDie);
-  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid,owner_birth,owner_origin,changed)
-    VALUES (${id},${name},${started},${process.pid},${birth},${runtimeOrigin},${changed}) ON CONFLICT(id) DO NOTHING`;
+  const renewed = yield* Clock.currentTimeMillis;
+  yield* sql`INSERT INTO operations (id,name,started_at,owner_pid,owner_birth,owner_origin,renewed_at,changed)
+    VALUES (${id},${name},${started},${process.pid},${birth},${runtimeOrigin},${renewed},${changed}) ON CONFLICT(id) DO NOTHING`;
 });
 
 export const makeJournal = Effect.fn("operations.journal")(function* (
@@ -80,8 +83,9 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
     Request: Schema.Void,
     Result: Unreported,
     execute: () => sql`
-        SELECT o.id,o.name,o.outcome,o.owner_pid,o.owner_birth,o.owner_origin,o.reporter,
-          r.owner_pid AS reporter_pid,r.owner_birth AS reporter_birth,r.owner_origin AS reporter_origin
+        SELECT o.id,o.name,o.outcome,o.owner_pid,o.owner_birth,o.owner_origin,o.renewed_at AS owner_renewed,o.reporter,
+          r.owner_pid AS reporter_pid,r.owner_birth AS reporter_birth,r.owner_origin AS reporter_origin,
+          r.renewed_at AS reporter_renewed
         FROM operations o LEFT JOIN operations r ON r.id=o.reporter
         WHERE o.reported=0 AND (o.outcome='interrupted' OR o.outcome IS NULL) AND o.id!=${id} ORDER BY o.started_at,o.id`,
   });
@@ -121,6 +125,16 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
 
   return {
     sql,
+    /**
+     * Renews this operation's lease every `leaseRenewal` until interrupted, so a process that cannot
+     * see this PID leaves the operation alone. A renewal that fails is logged and tried again at the next.
+     */
+    heartbeat: Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) => sql`UPDATE operations SET renewed_at=${now} WHERE id=${id}`),
+      Effect.ignore({ log: "Warn", message: "Could not renew the operation's lease." }),
+      Effect.schedule(Schedule.spaced(leaseRenewal)),
+      Effect.asVoid,
+    ),
     reserve: (file: string, stageId: string) =>
       sql`INSERT INTO operation_stages(operation_id,path,stage_id)
         VALUES (${id},${file},${stageId})`.pipe(Effect.asVoid, Effect.orDie),
@@ -185,13 +199,23 @@ export const makeJournal = Effect.fn("operations.journal")(function* (
             Effect.gen(function* () {
               if (
                 row.outcome === null &&
-                !(yield* isAbandoned(row.ownerPid, row.ownerBirth, row.ownerOrigin))
+                !(yield* isAbandoned(
+                  row.ownerPid,
+                  row.ownerBirth,
+                  row.ownerOrigin,
+                  row.ownerRenewed,
+                ))
               )
                 return Option.none<string>();
               if (
                 row.reporter !== id &&
                 row.reporterPid !== null &&
-                !(yield* isAbandoned(row.reporterPid, row.reporterBirth, row.reporterOrigin))
+                !(yield* isAbandoned(
+                  row.reporterPid,
+                  row.reporterBirth,
+                  row.reporterOrigin,
+                  row.reporterRenewed,
+                ))
               )
                 return Option.none<string>();
               yield* Effect.flatMap(replacementsOf(row.id), recover);
