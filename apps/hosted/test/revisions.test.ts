@@ -1,3 +1,4 @@
+import { runInDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { WellFormedText } from "@prddd/contract";
 import { RevisionBody, Revision, StaleRevision } from "@prddd/contract/hosted";
@@ -15,12 +16,19 @@ it.effect(
       const path = `/api/documents/${doc}/revisions`;
       const save = (base: RevisionBody["id"] | null, markdown: string, clientId: string) =>
         post(path, { kind: "prd", base, markdown, clientId }, owner.cookie);
-      const first = yield* save(null, "# First", "one").pipe(
+      const empty = yield* post(
+        path,
+        { kind: "spec", base: "rev_aaaaaaaaaaaa", markdown: "x", clientId: "empty" },
+        owner.cookie,
+      ).pipe(Effect.flatMap(answerOf(StaleRevision)));
+      expect(empty.status).toBe(409);
+      expect(empty.body.current).toBeNull();
+      const first = yield* save(null, "# First\r\nbody\r\n", "one").pipe(
         Effect.flatMap(answerOf(RevisionBody)),
       );
       expect(first.status).toBe(201);
       expect(first.body.number).toBe(1);
-      expect(first.body.markdown).toContain("{#prd.first}");
+      expect(first.body.markdown).toBe("# First {#prd.first}\r\nbody\r\n");
       expect(first.body.author.name).toBe(owner.name);
       const same = yield* save(first.body.id, first.body.markdown, "same").pipe(
         Effect.flatMap(answerOf(RevisionBody)),
@@ -96,7 +104,44 @@ it.effect(
         env.BLOBS.head(`revisions/${doc}/${large.body.id}.md`),
       );
       expect(object?.size).toBe(large.body.bytes);
-      const huge = yield* save(large.body.id, String.repeat(5 * 1024 * 1024 + 1)("a"), "oversize");
+      const stub = env.ROOMS.getByName(doc);
+      // A failed directory delivery leaves the durable alarm responsible for the committed revision.
+      yield* Effect.promise(() =>
+        env.DB.exec(
+          "CREATE TRIGGER break_mirror BEFORE UPDATE OF current_prd ON documents BEGIN SELECT RAISE(ABORT, 'temporary outage'); END",
+        ),
+      );
+      const failed = yield* save(large.body.id, "# Next", "interrupted");
+      expect(failed.status).toBeGreaterThanOrEqual(500);
+      yield* Effect.promise(() => env.DB.exec("DROP TRIGGER break_mirror"));
+      const ranMirror = yield* Effect.promise(() => runDurableObjectAlarm(stub));
+      expect(ranMirror).toBe(true);
+      const repaired = yield* send(path + "?kind=prd", { cookie: owner.cookie }).pipe(
+        Effect.flatMap(answerOf(Schema.Array(Revision))),
+      );
+      const latest = yield* Effect.fromOption(Array.head(repaired.body));
+      const repairedPointer = yield* Effect.promise(() =>
+        env.DB.prepare("select current_prd from documents where id=?")
+          .bind(doc)
+          .first<string>("current_prd"),
+      );
+      expect(repairedPointer).toBe(latest.id);
+      // Reject the SQL insert after a large body was written to R2.
+      yield* Effect.promise(() =>
+        runInDurableObject(stub, (_room, state) => {
+          state.storage.sql.exec(
+            "create trigger abort_revision before insert on revisions begin select raise(abort, 'failed commit'); end",
+          );
+        }),
+      );
+      const interruptedBlob = yield* save(latest.id, blob + "b", "orphan");
+      expect(interruptedBlob.status).toBeGreaterThanOrEqual(500);
+      const objects = () => env.BLOBS.list({ prefix: `revisions/${doc}/` });
+      expect((yield* Effect.promise(objects)).objects).toHaveLength(2);
+      const removedOrphan = yield* Effect.promise(() => runDurableObjectAlarm(stub));
+      expect(removedOrphan).toBe(true);
+      expect((yield* Effect.promise(objects)).objects).toHaveLength(1);
+      const huge = yield* save(latest.id, String.repeat(5 * 1024 * 1024 + 1)("a"), "oversize");
       expect(huge.status).toBe(400);
     }),
 );

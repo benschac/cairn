@@ -294,7 +294,9 @@ export const assignSectionIds = (
   markdown: string,
   prefix: SectionPrefix,
 ): { readonly added: readonly string[]; readonly markdown: string } => {
-  const lines = linesOf(markdown);
+  const original = linesOf(markdown);
+  // Match Markdown syntax independently of the source line endings, then preserve them on output.
+  const lines = Array.map(original, (line) => String.replace(/\r$/u, "")(line));
   const headings = headingsOf(lines);
   const initial: Assigned = {
     added: [],
@@ -330,7 +332,15 @@ export const assignSectionIds = (
     initial,
     (state, [line, found]) => assign(state, line, found),
   );
-  return { added, markdown: Array.join(result, "\n") };
+  return {
+    added,
+    markdown: Array.join(
+      Array.zipWith(result, original, (line, source) =>
+        String.endsWith("\r")(source) ? line + "\r" : line,
+      ),
+      "\n",
+    ),
+  };
 };
 
 export const sectionIdsOf = (markdown: string): readonly string[] =>

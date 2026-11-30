@@ -643,7 +643,8 @@ const saveFailureOf = (response: HttpClientResponse.HttpClientResponse) =>
               onSome: messageOf,
             }),
           }),
-        onSome: ({ current }) => SaveFailure.Stale({ current }),
+        onSome: ({ current, message }) =>
+          current === null ? SaveFailure.Refused({ message }) : SaveFailure.Stale({ current }),
       }),
     ),
   );

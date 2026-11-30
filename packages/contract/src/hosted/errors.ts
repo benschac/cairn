@@ -83,7 +83,7 @@ export class StaleRevision extends Schema.Error<StaleRevision, { readonly brand:
   {
     code: Schema.tag("stale-revision"),
     message: Schema.String,
-    current: RevisionBody,
+    current: Schema.NullOr(RevisionBody),
   },
   { httpApiStatus: 409 },
 ) {
