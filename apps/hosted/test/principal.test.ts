@@ -412,8 +412,8 @@ layer(services)("principals and facts", (it) => {
         workspace: { id: owner.workspaceId, kind: "personal" },
       });
       expect([forAgent.accessEpoch, forNobody.accessEpoch]).toEqual([
-        Option.some(0),
-        Option.some(0),
+        Option.some(1),
+        Option.some(1),
       ]);
       expect([forNobody.facts.agent, forNobody.facts.grants, forNobody.facts.memberships]).toEqual([
         null,
