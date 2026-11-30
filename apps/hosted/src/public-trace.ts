@@ -1,3 +1,4 @@
+import type { SharedTrace } from "@prddd/contract/hosted";
 import { StatusEvent, HumanGate, Trace, TraceTask, type GateReason } from "@prddd/contract";
 import { Array, Effect, Schema, Struct } from "effect";
 
@@ -67,7 +68,9 @@ const encodePublicTrace = Schema.encodeEffect(PublicTrace);
  * The public form of `trace`, encoded through `PublicTrace`, which leaves out every key it does not
  * declare. A trace that decoded as a `Trace` always encodes, so a failure here is a defect.
  */
-export const publicTraceOf = (trace: Trace): Effect.Effect<typeof PublicTrace.Encoded> =>
+export const publicTraceOf = (
+  trace: Trace | typeof SharedTrace.Type,
+): Effect.Effect<typeof PublicTrace.Encoded> =>
   encodePublicTrace(
     Struct.evolve(trace, {
       tasks: Array.map((traced) =>

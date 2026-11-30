@@ -1,3 +1,5 @@
+import { makePlans } from "./plan.ts";
+import { migration as roomPlans } from "./migrations/0004_room_plans.ts";
 import { type RevisionBody, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { decide } from "@prddd/core/policy";
@@ -71,6 +73,7 @@ const migrations = SqliteMigrator.layer({
     "0001_room_state": roomState,
     "0002_room_writes": roomWrites,
     "0003_room_revisions": roomRevisions,
+    "0004_room_plans": roomPlans,
   }),
 });
 
@@ -192,10 +195,13 @@ const handlers = RoomRpcs.toLayer(
     const writes = yield* RoomWrites;
     const revisions = yield* makeRevisions;
     const mirror = yield* RevisionMirror;
+    const plans = yield* makePlans;
     const sockets = yield* Sockets;
     const d1 = yield* D1Client.D1Client;
     return RoomRpcs.of({
       refreshPublicIndex: () => mirror.repair,
+      uploadPlan: plans.upload,
+      readPlan: () => plans.read,
       repairIndexes: () => mirror.repair,
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
       restore: (input) => mirror.afterSave(input.epoch, revisions.restore(input)),
@@ -258,15 +264,16 @@ const handlers = RoomRpcs.toLayer(
       state: () =>
         Effect.all({
           seq: writes.seq,
+          traceHash: plans.hash,
           heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
         }).pipe(
           sql.withTransaction,
-          Effect.map(({ seq, heads }): RoomSnapshot => ({
+          Effect.map(({ seq, heads, traceHash }): RoomSnapshot => ({
             approvals: [],
             revisions: Array.getSomes(heads),
             seq,
             threads: [],
-            traceHash: null,
+            traceHash,
           })),
           Effect.orDie,
         ),

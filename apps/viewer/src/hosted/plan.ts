@@ -1,4 +1,4 @@
-import { GateApproval, PlanRecord } from "@prddd/contract/hosted";
+import { GateApproval, PlanViewRecord } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
@@ -14,7 +14,7 @@ export const PlanFacts = Schema.Struct({
   approvals: Schema.Array(Schema.toType(GateApproval)),
   /** Each revision of the PRD and the spec by its ID, to its number. A reader who may not see history has none. */
   numbers: Schema.Record(Schema.String, Schema.Int),
-  record: Schema.toType(PlanRecord),
+  record: Schema.toType(PlanViewRecord),
 });
 export type PlanFacts = typeof PlanFacts.Type;
 
