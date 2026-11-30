@@ -1,3 +1,4 @@
+import { Trace } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Layer, Option, Result, Schema } from "effect";
 import { TestConsole } from "effect/testing";
@@ -45,7 +46,7 @@ it.effect(
     Effect.gen(function* () {
       const cli = yield* sandbox;
       const api = yield* sandbox;
-      const seed = "# Store\n\nDone when:\n\n- It persists.\n";
+      const seed = "# Store\n\nDone when:\n\n- It persists.\n\nSee {#prd.store}\n";
       yield* cli.seed(seed, clean[1]);
       yield* api.seed(seed, clean[1]);
       yield* Effect.flip(cliLeg(["ids", "--check"]).pipe(Effect.provide(cli.checkout)));
@@ -100,7 +101,7 @@ it.effect("status shares its trace and unknown-task error across CLI and JSON", 
     const result = yield* invoke('{"task":null}');
     const lines = yield* TestConsole.logLines;
     const printed = Option.getOrThrow(Array.last(lines));
-    expect(json(printed)).toMatchObject({ tasks: [{ id: result.trace.tasks[0]?.id }] });
+    expect(json(printed)).toEqual(Schema.encodeSync(Trace)(result.trace));
     const cliError = yield* Effect.flip(
       cliLeg(["status", "unknown"]).pipe(Effect.provide(cli.checkout)),
     );

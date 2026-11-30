@@ -21,6 +21,7 @@ import {
   String,
 } from "effect";
 
+import { checkedEntry } from "./operations/paths.ts";
 import { MainCheckout, type NotARepository } from "./main-checkout.ts";
 
 export const CAIRN_DIRECTORY = ".cairn";
@@ -131,7 +132,10 @@ const readText = Effect.fn("workspace.readText")(function* (name: string) {
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
   const file = path.join(root, CAIRN_DIRECTORY, name);
-  return yield* fs.exists(file).pipe(
+  return yield* checkedEntry(root, path.join(CAIRN_DIRECTORY, name), "File").pipe(
+    Effect.catchDefect(() =>
+      Effect.fail(new UnreadableFile({ file, reason: "expected a regular workspace file" })),
+    ),
     Effect.flatMap((present) =>
       present ? Effect.asSome(fs.readFileString(file)) : Effect.succeedNone,
     ),

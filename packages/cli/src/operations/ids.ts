@@ -1,9 +1,9 @@
 import { operations, SectionId, StatementId } from "@prddd/contract";
 import type { SectionPrefix } from "@prddd/contract";
-import { assignItemIds, assignSectionIds, fencedOf, linesOf } from "@prddd/core/section-ids";
+import { assignItemIds, assignSectionIds, linesOf } from "@prddd/core/section-ids";
 import { numberStatements } from "@prddd/core/statements";
-import { Array, Effect, HashMap, Schema, Struct } from "effect";
-import { loadPrd, loadSpec } from "../workspace.ts";
+import { Array, Effect, HashMap, Option, Schema, Struct } from "effect";
+import { loadPrd, loadSpec, MalformedFile } from "../workspace.ts";
 import { writeFileAtomic } from "../write-log.ts";
 import { OperationContext } from "./run.ts";
 import { fileFailure } from "./io.ts";
@@ -26,6 +26,7 @@ export const idChanges = Effect.forEach(documents, ({ load, name, prefix }) =>
       return {
         added: Array.flatten([headings.added, items.added, statements.added]),
         markdown: statements.markdown,
+        original: linesOf(markdown),
         name,
         unplaced: Array.map(
           items.unplaced,
@@ -49,18 +50,27 @@ const run = Effect.fn("idsOperation")(function* ({ check }: typeof operations.id
     Effect.gen(function* () {
       const file = `.cairn/${change.name}`;
       const lines = linesOf(change.markdown);
-      const fenced = fencedOf(lines);
       const positions = HashMap.fromIterable(
         Array.flatMap(lines, (line, index) => {
           const attribute =
-            fenced[index] === true ? undefined : /\{#([^}\s]+)\}\s*$/u.exec(line)?.[1];
+            line === change.original[index] ? undefined : /\{#([^}\s]+)\}\s*$/u.exec(line)?.[1];
           return attribute === undefined ? [] : [[attribute, index + 1] as const];
         }),
       );
       const entries = yield* Effect.forEach(change.added, (name) =>
         Effect.gen(function* () {
-          const id = yield* Schema.decodeEffect(AddedId)(name).pipe(Effect.orDie);
-          const line = yield* HashMap.get(positions, id).pipe(Effect.fromOption, Effect.orDie);
+          const line = yield* HashMap.get(positions, name).pipe(Effect.fromOption, Effect.orDie);
+          const id = yield* Schema.decodeEffect(AddedId)(name).pipe(
+            Effect.mapError(
+              () =>
+                new MalformedFile({
+                  file,
+                  line: Option.some(line),
+                  path: "",
+                  detail: "A parent heading has an invalid ID. Correct its PRD or spec prefix.",
+                }),
+            ),
+          );
           return { file, id, line };
         }),
       );
