@@ -752,6 +752,12 @@ const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<OwnedBlock> 
     Option.isSome(keyRowsAfterHeading(nodes, index)) ? [] : blocksOf(node),
   );
 
+/** Searchable fields for standalone Markdown pages whose headings do not carry section IDs. */
+export const pageSearchText = (tree: Root) =>
+  Array.flatMap(tree.children, (node) =>
+    node.type === "heading" ? [textOf(node)] : Array.map(blocksOf(node), (block) => block.text),
+  );
+
 /** What search reads of a document, found in the same pass as its parse. */
 export interface MarkdownDocument {
   /** The blocks under each section's heading, by section ID; a nested section's are its own. */

@@ -1,5 +1,5 @@
 import { TaskId } from "@prddd/contract";
-import { documentOf } from "@prddd/viewer/markdown";
+import { documentOf, pageSearchText } from "@prddd/viewer/markdown";
 import { buildIndex, fieldOf, search } from "@prddd/viewer/search";
 import { Array, Predicate, Schema, String } from "effect";
 
@@ -20,18 +20,11 @@ export type SearchPages = typeof SearchPages.Type;
 type MarkdownNode =
   | ReturnType<typeof documentOf>["tree"]
   | ReturnType<typeof documentOf>["tree"]["children"][number];
-const textOf = (node: MarkdownNode): string =>
-  Predicate.hasProperty(node, "value") && Predicate.isString(node.value)
-    ? node.value
-    : Predicate.hasProperty(node, "children")
-      ? Array.join(Array.map(node.children, textOf), "")
-      : "";
-
 export const searchPagesOf = (pages: ReadonlyArray<Page>): SearchPages =>
   Array.map(pages, ({ slug, title, markdown }) => ({
     slug,
     title,
-    blocks: Array.filter(Array.map(documentOf(markdown).tree.children, textOf), String.isNonEmpty),
+    blocks: pageSearchText(documentOf(markdown).tree),
   }));
 
 export const matcherOf = (pages: SearchPages) => {

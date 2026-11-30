@@ -5,16 +5,19 @@ import { Array, Effect, HashMap, Predicate, Result, Schema, String } from "effec
 import type { Page } from "./content.ts";
 
 type Tree = ReturnType<typeof documentOf>["tree"];
-const fences = (node: Tree | Tree["children"][number]): ReadonlyArray<string> =>
-  node.type === "code" && node.lang === "cairn-viewer"
+const fences = (node: Tree | Tree["children"][number], language: string): ReadonlyArray<string> =>
+  node.type === "code" && node.lang === language
     ? [node.value]
     : Predicate.hasProperty(node, "children")
-      ? Array.flatMap(node.children, fences)
+      ? Array.flatMap(node.children, (child) => fences(child, language))
       : [];
+
+export const pageFences = (page: Page, language: string) =>
+  fences(documentOf(page.markdown).tree, language);
 
 /** Resolve embeds before rendering: an Effect UI view boundary recovers from exceptions. */
 export const viewerEmbeds = Effect.fn("viewerEmbeds")(function* (page: Page, origin: string) {
-  const sources = fences(documentOf(page.markdown).tree);
+  const sources = pageFences(page, "cairn-viewer");
   let base = "";
   if (String.isNonEmpty(origin)) {
     const url = URL.parse(origin);

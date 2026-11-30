@@ -8,8 +8,9 @@ prd init
 
 Open `.cairn/prd.md`. Replace the template with a goal, the requirements someone can verify, and any explicit exclusions. Give the planner one small feature first. In this repository you can run the local CLI as `pnpm prd`.
 
+The default planner uses the Claude CLI. Sign in to that CLI first, or configure the Codex CLI or an API provider as described in [Planning](/docs/planning/). The first plan assigns heading IDs and writes the spec.
+
 ```sh
-prd ids
 prd plan
 ```
 
