@@ -24,11 +24,11 @@ import { type RoomClient, withRoom } from "../room/rpc.ts";
 import { authorOf } from "./live.ts";
 import { slugOfTitle } from "@prddd/core/document-title";
 
-const headOf = (state: RoomSnapshot, kind: RevisionKind) =>
+const headOf = (state: Pick<RoomSnapshot, "revisions">, kind: RevisionKind) =>
   Array.findFirst(state.revisions, (r) => r.kind === kind).pipe(Option.map((r) => r.id));
 
 const currentBody = Effect.fn("currentBody")(function* (client: RoomClient, kind: RevisionKind) {
-  const state = yield* client.state();
+  const state = yield* client.documentHeads();
   const id = yield* Effect.fromOption(headOf(state, kind)).pipe(Effect.mapError(missing));
   const body = yield* client.readRevision({ id });
   return { body, state };
