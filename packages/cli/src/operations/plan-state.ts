@@ -41,5 +41,5 @@ export type DecisionPayload = typeof DecisionPayload.Type;
 /** The terminal can undo a suggested ordering before submitting its final review answer. */
 export class TerminalTaskReview extends Context.Service<
   TerminalTaskReview,
-  Ref.Ref<"yes" | "no" | null>
+  Ref.Ref<"yes" | "no" | "statements" | null>
 >()("plan/TerminalTaskReview") {}

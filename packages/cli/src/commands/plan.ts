@@ -1921,7 +1921,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
               stackLines(current.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
               "\n",
             ),
-            judged: Array.appendAll(changeLines(everything), reportLines(everything)),
+            judged: Array.appendAll(changeLines(reviewedJudgments), reportLines(reviewedJudgments)),
             lint: current.findings,
             new: Array.map(fresh, (task) => task.id),
           },
@@ -2255,10 +2255,16 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
       section: draft.title,
       text: draft.words,
     }));
-    if (Array.isReadonlyArrayNonEmpty(drafts))
+    if (Array.isReadonlyArrayNonEmpty(drafts)) {
+      const terminal = yield* Effect.serviceOption(TerminalTaskReview);
+      if (Option.isSome(terminal)) {
+        yield* askStatements(judged.prd, options, savePrd, owners, judged.notes);
+        yield* Ref.set(terminal.value, "statements");
+      }
       return yield* new PlanningCheckpoint({
         state: pending({ checkpoint: "statements", drafts }),
       });
+    }
     return judged.prd;
   }
   return yield* askStatements(judged.prd, options, savePrd, owners, judged.notes);
@@ -2706,6 +2712,27 @@ const unusedPlanner = Layer.succeed(
   }),
 );
 
+const runFolder = Layer.unwrap(
+  Effect.gen(function* () {
+    const root = yield* (yield* MainCheckout).root;
+    return RunLog.folder(root);
+  }),
+);
+
+export const recordTerminalPlanning = <A, E, R>(
+  options: PlanOptions,
+  action: Effect.Effect<A, E, R>,
+) =>
+  Effect.flatMap(configOf(options.planner), (config) =>
+    recorded(options, config, action).pipe(Effect.provide(runFolder)),
+  );
+
+export const checkPlanTargets = (options: PlanOptions) =>
+  loadPrd.pipe(
+    Effect.flatMap((prd) => identified(options, prd, planDocuments())),
+    Effect.asVoid,
+  );
+
 /** Build a planning call from its stored per-run overrides, for CLI and MCP alike. */
 export const withLivePlanning = <A, E, R>(
   options: PlanOptions,
@@ -2738,20 +2765,12 @@ export const withLivePlanning = <A, E, R>(
         return gitLayer(root);
       }),
     );
-    // The run's folder is under the main checkout, so a linked worktree writes to the same place.
-    const runLog = Layer.unwrap(
-      Effect.gen(function* () {
-        const root = yield* (yield* MainCheckout).root;
-        return RunLog.folder(root);
-      }),
+    const live = action.pipe(
+      Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
     );
-    // The planner, judge and git layers are built inside the recorded run, so a model that cannot
-    // be built or an ID that cannot be planned still ends the run's file.
-    return yield* recorded(
-      options,
-      config,
-      action.pipe(Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git))),
-    ).pipe(Effect.provide(runLog));
+    const activeLog = yield* Effect.serviceOption(RunLog);
+    if (Option.isSome(activeLog)) return yield* live;
+    return yield* recorded(options, config, live).pipe(Effect.provide(runFolder));
   });
 
 import { runPlanCli } from "./plan-cli.ts";

@@ -350,7 +350,8 @@ export const livePlanContinueOperation = {
       const [row] = yield* sql<{
         payload: string;
         checkpoint: string;
-      }>`select payload,checkpoint from plan_decisions where id=${answer.decision}`;
+        usedAt: string | null;
+      }>`select payload,checkpoint,used_at from plan_decisions where id=${answer.decision}`;
       if (row === undefined)
         return yield* fail(
           "unknown-decision",
@@ -358,6 +359,26 @@ export const livePlanContinueOperation = {
           "Call plan to obtain its current decision.",
         );
       const stored = yield* Schema.decodeEffect(envelope)(row.payload);
+      if (row.usedAt !== null)
+        return yield* fail(
+          "decision-used",
+          "This planning decision has already been used.",
+          "Use the next decision, or call plan again.",
+        );
+      if (row.checkpoint !== "tasks") {
+        const current = yield* snapshot(stored.payload);
+        const changed = Array.filter(
+          decisionFiles,
+          (file) => current.files[file] !== stored.files[file],
+        );
+        if (Array.isReadonlyArrayNonEmpty(changed))
+          return yield* fail(
+            "stale-decision",
+            "The plan changed after this review.",
+            staleHint,
+            Array.map(changed, (file) => ".cairn/" + file),
+          );
+      }
       const { input } = yield* Schema.decodeEffect(encodedPayload)(stored.payload);
       return yield* withLivePlanning(
         optionsFor(input),
