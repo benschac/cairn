@@ -48,6 +48,8 @@ it.effect(
         { CAIRN_SOCIAL_IMAGE: "http://example.test/img" },
         { CAIRN_AUTH: "google" },
         { CAIRN_AUTH: "password" },
+        { CAIRN_AUTH: "" },
+        { CAIRN_AUTH: " , " },
         { CAIRN_BILLING: "managed" },
         { OPERATOR_TOKEN: "" },
         { OPERATOR_TOKEN: "   " },

@@ -708,7 +708,6 @@ layer(services)("accounts and workspaces", (it) => {
           { auth: "google,github", answered: ["github", "google"] },
           { auth: "email,google", answered: ["google", "email"] },
           { auth: "email", answered: ["email"] },
-          { auth: "", answered: [] },
         ];
         yield* Effect.forEach(cases, ({ answered, auth }) =>
           Effect.acquireUseRelease(
