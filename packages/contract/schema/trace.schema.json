@@ -687,6 +687,7 @@
                 },
                 "kind": { "type": "string", "enum": ["first", "retry", "escalation", "repair"] },
                 "model": { "type": "string" },
+                "modelId": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
                 "reasoning": {
                   "type": "string",
                   "enum": ["low", "medium", "high", "xhigh", "max"]
@@ -766,6 +767,7 @@
                 "session",
                 "kind",
                 "model",
+                "modelId",
                 "reasoning",
                 "harness",
                 "startedAt",
@@ -932,6 +934,7 @@
                 },
                 "detail": { "type": "string" },
                 "model": { "type": "string", "minLength": 1 },
+                "modelId": { "type": "string", "minLength": 1 },
                 "reasoning": {
                   "type": "string",
                   "enum": ["low", "medium", "high", "xhigh", "max"]

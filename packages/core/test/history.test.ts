@@ -19,7 +19,8 @@ const outcomes = (count: number) =>
         n: 1,
         session: null,
         kind: "first",
-        model: candidate.modelId,
+        model: candidate.model,
+        modelId: candidate.modelId,
         reasoning: candidate.reasoning,
         harness: { name: "codex", version: "1" },
         startedAt: "2026-01-01T00:00:00Z",
@@ -62,3 +63,17 @@ it.prop(
     expect(Option.getOrThrow(historyChoice(ranked, false, sample, 0)).explored).toBe(false);
   },
 );
+it("ranks only on the concrete model ID an attempt recorded", () => {
+  // The same tasks without a recorded ID: the manifest's name alone does not say which version ran.
+  const unrecorded = Array.map(outcomes(5), (task) => ({
+    ...task,
+    attempts: Array.map(task.attempts, (attempt) => ({ ...attempt, modelId: null })),
+  }));
+  expect(rankOf("feature", candidates, unrecorded, defaultConfig.routing)).toEqual([]);
+  // A new version of the same name has no history.
+  const newer = Array.map(candidates, (candidate) => ({
+    ...candidate,
+    modelId: candidate.model + "-v2",
+  }));
+  expect(rankOf("feature", newer, outcomes(5), defaultConfig.routing)).toEqual([]);
+});
