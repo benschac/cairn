@@ -1969,11 +1969,11 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
       return writes;
     });
-  /** The task decision; one the terminal declined writes nothing, so its index is not built. */
-  const checkpoint = (current: Reviewed, declined: boolean) =>
+  /** The task decision, holding what approving `current` writes. */
+  const checkpoint = (current: Reviewed) =>
     Effect.gen(function* () {
       if (errorsOf(current) > 0) return yield* new ManifestRefused({ errors: errorsOf(current) });
-      const writes = declined ? [] : yield* writesOf(current);
+      const writes = yield* writesOf(current);
       const reviewedJudgments = yield* Ref.get(judged);
       return yield* new PlanningCheckpoint({
         state: pending(
@@ -1994,7 +1994,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   // Without a terminal the review is the decision itself; the terminal shows the stack, takes its
   // undo and set answers, then hands its final answer to the loop with the decision.
   const terminalReview = yield* Effect.serviceOption(TerminalTaskReview);
-  if (Option.isNone(terminalReview)) return yield* checkpoint(first, false);
+  if (Option.isNone(terminalReview)) return yield* checkpoint(first);
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
   let current = first;
@@ -2113,7 +2113,10 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
     );
   }
   yield* Ref.set(terminalReview.value, review.value === "accepted" ? "yes" : "no");
-  return yield* checkpoint(current, review.value !== "accepted");
+  // A review declined at the terminal ends the run: it stores no decision that a later yes could
+  // approve, and builds no write set, so no index either.
+  if (review.value !== "accepted") return planned;
+  return yield* checkpoint(current);
 });
 
 /** The IDs of the tasks that have left `pending`. */
