@@ -27,10 +27,7 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
   const path = yield* Path.Path;
   const configured = yield* Config.option(Config.String("CAIRN_SUPPORT"));
   const operator = yield* Option.match(configured, {
-    onNone: () =>
-      Effect.succeed(
-        "The default self-hosted support destination is the [prddd issue tracker](https://github.com/benschac/prddd/issues).",
-      ),
+    onNone: () => Effect.succeed("Self-hosted deployments use the same issue tracker by default."),
     onSome: (value) =>
       Option.match(supportHref(value), {
         onNone: () => Effect.fail("CAIRN_SUPPORT must be an email address or HTTPS URL."),
