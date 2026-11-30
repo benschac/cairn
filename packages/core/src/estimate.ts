@@ -1,5 +1,5 @@
 import type { Catalog } from "@prddd/contract";
-import { Array, BigDecimal, DateTime, Option, Predicate, Struct } from "effect";
+import { Array, BigDecimal, DateTime, Option, Predicate } from "effect";
 import { priceOf } from "./catalog.ts";
 
 /** Token counts from one provider call. Cache writes and service tier are optional provider metadata. */
@@ -35,16 +35,18 @@ const validTokens = (count: number) => Number.isSafeInteger(count) && count >= 0
 const estimateCall = (call: CallUsage, catalog: Catalog) =>
   Option.gen(function* () {
     const id = yield* Option.fromNullOr(call.model);
-    const model = yield* Array.findFirst(catalog.models, (m) => m.id === id).pipe(
-      Option.orElse(() => Array.findFirst(catalog.models, (m) => m.name === id)),
-    );
+    const ids = Array.filter(catalog.models, (m) => m.id === id);
+    const matches = Array.isReadonlyArrayNonEmpty(ids)
+      ? ids
+      : Array.filter(catalog.models, (m) => m.name === id);
+    if (Array.length(matches) !== 1) return yield* Option.none();
+    const model = yield* Array.head(matches);
     const at = yield* DateTime.make(call.at);
-    const prices = Array.filter(model.prices, (p) => p.tier === call.tier);
-    const price = yield* priceOf(Struct.assign(model, { prices }), at);
+    const price = yield* priceOf(model, at, call.tier);
     const writes = Option.getOrElse(Option.fromNullishOr(call.cacheWrite), () => 0);
     if (
       !Array.every([call.input, call.cachedInput, call.output, writes], validTokens) ||
-      call.cachedInput > call.input ||
+      call.cachedInput > call.input - writes ||
       (writes > 0 && Predicate.isUndefined(price.cacheWritePerMTok))
     )
       return yield* Option.none();
@@ -53,7 +55,7 @@ const estimateCall = (call: CallUsage, catalog: Catalog) =>
         ? price.longContext
         : price;
     const total = BigDecimal.sumAll([
-      microDollars(call.input - call.cachedInput, rates.inputPerMTok),
+      microDollars(call.input - call.cachedInput - writes, rates.inputPerMTok),
       microDollars(call.cachedInput, rates.cachedInputPerMTok),
       microDollars(call.output, rates.outputPerMTok),
       microDollars(
