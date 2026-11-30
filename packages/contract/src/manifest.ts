@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import { VariantSchema } from "effect/schema";
 
+import { Reasoning } from "./reasoning.ts";
 import { KEBAB, PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
 import { Sha256Hex } from "./judgments.ts";
 import { SessionId, Sha } from "./trailers.ts";
@@ -36,8 +37,7 @@ export const Slug = Schema.String.check(Schema.isPattern(new RegExp(`^${KEBAB}$`
 );
 export type Slug = typeof Slug.Type;
 
-export const Reasoning = Schema.Literals(["low", "medium", "high", "xhigh", "max"]);
-export type Reasoning = typeof Reasoning.Type;
+export { Reasoning } from "./reasoning.ts";
 
 /** Why a task needs a human: a `human` tag, or a path glob it touches. */
 export const GateReason = Schema.Union([

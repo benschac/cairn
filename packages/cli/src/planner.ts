@@ -7,6 +7,7 @@ import type {
   SectionKeys,
   SpecSectionId,
 } from "@prddd/contract";
+import { eligibleOf } from "@prddd/core/catalog";
 import { drawsOf, mermaidBlocksOf, withoutMermaidBlocks } from "@prddd/core/diagrams";
 import { sectionsOf } from "@prddd/core/sections";
 import type { Drafted } from "@prddd/core/statements";
@@ -411,7 +412,7 @@ const partRule = (prompt: string, template: string, part: PartIds | undefined) =
 
 /**
  * Reads the prompt files and the worked example once, then makes the prompts. `models` is the
- * config's `judge.models` table and `categories` its `categories` list, which the `tasks` and
+ * runner's model table and `categories` its category list, which the `tasks` and
  * `splitTask` prompts show the model.
  */
 export const loadPrompts = Effect.fn("loadPrompts")(function* (
@@ -845,10 +846,12 @@ export class Planner extends Context.Service<
 >()("@prddd/cli/Planner") {
   /**
    * Plans with whichever `LanguageModel` the environment provides, and prompts that show the
-   * model `config.judge.models`. It reads the prompt files when it is built, so a missing or
+   * model the runner's eligible choices. It reads the prompt files when it is built, so a missing or
    * broken file fails there, before any call.
    */
-  static readonly layerWith = (config: Pick<Config, "categories" | "judge" | "planner">) =>
+  static readonly layerWith = (
+    config: Pick<Config, "categories" | "judge" | "planner"> & Partial<Pick<Config, "routing">>,
+  ) =>
     Layer.effect(
       Planner,
       Effect.gen(function* () {
@@ -865,7 +868,53 @@ export class Planner extends Context.Service<
             Effect.provideService(Effort, effortFor(config, call)),
           );
         const timed = timedFor(config);
-        const prompts = yield* loadPrompts(config.judge.models, config.categories);
+        const routing = config.routing;
+        const explicit =
+          Predicate.isNotUndefined(routing) &&
+          Array.isReadonlyArrayNonEmpty(routing.catalog.models);
+        const eligible = explicit
+          ? Array.filter(
+              eligibleOf(routing.catalog, routing.access, routing.harnesses),
+              (candidate) => Array.isReadonlyArrayNonEmpty(candidate.reasoning),
+            )
+          : [];
+        const models = explicit
+          ? Record.fromIterableWith(eligible, (candidate) => [
+              candidate.name,
+              `${candidate.description}. Supported reasoning: ${Array.join(candidate.reasoning, ", ")}`,
+            ])
+          : config.judge.models;
+        const prompts = yield* loadPrompts(models, config.categories);
+        const checkRoute = Schema.makeFilter<{ readonly drafts: ReadonlyArray<TaskDraft> }>(
+          ({ drafts }) => {
+            if (!explicit) return undefined;
+            const invalid = Array.findFirst(
+              drafts,
+              (draft) =>
+                !Array.some(
+                  eligible,
+                  (candidate) =>
+                    candidate.name === draft.model &&
+                    Array.contains(candidate.reasoning, draft.reasoning),
+                ),
+            );
+            return Option.match(invalid, {
+              onNone: () => undefined,
+              onSome: (draft) =>
+                `The task "${draft.title}" selected unavailable model or reasoning: ${draft.model} ${draft.reasoning}. Choose a supported pair from the model table.`,
+            });
+          },
+        );
+        const requireModels = (call: "tasks" | "splitTask") =>
+          explicit && Array.isReadonlyArrayEmpty(eligible)
+            ? Effect.fail(
+                new PlannerError({
+                  call,
+                  reason:
+                    "No eligible task model. Check routing.catalog, routing.access, routing.harnesses and supported reasoning settings.",
+                }),
+              )
+            : Effect.void;
         const knownCategories = inCategories(config.categories);
 
         /** One turn of `chat` that asks for text. The turn and the reply join the chat's history. */
@@ -967,14 +1016,16 @@ export class Planner extends Context.Service<
             part?: PartIds,
           ) {
             const chat = yield* Chat.empty;
+            yield* requireModels("tasks");
             const prompt = yield* prompts.tasks(prd, specText, specSections, existing, part);
             return yield* withRetry(
               chat,
               prompt,
               draftsFor(
                 Option.match(Option.fromUndefinedOr(part), {
-                  onNone: () => TaskDrafts.check(knownCategories),
-                  onSome: (ids) => draftsInPart(ids, specSections).check(knownCategories),
+                  onNone: () => TaskDrafts.check(knownCategories, checkRoute),
+                  onSome: (ids) =>
+                    draftsInPart(ids, specSections).check(knownCategories, checkRoute),
                 }),
               ),
             );
@@ -1006,7 +1057,7 @@ export class Planner extends Context.Service<
               .generateObject({
                 objectName: "SplitDrafts",
                 prompt,
-                schema: SplitDrafts.check(knownCategories),
+                schema: SplitDrafts.check(knownCategories, checkRoute),
               })
               .pipe(using("splitTask")),
           ).pipe(Effect.map((response) => response.value.drafts));
@@ -1014,6 +1065,7 @@ export class Planner extends Context.Service<
         const splitTask = Effect.fn("Planner.splitTask")(
           function* (draft: TaskDraft, reason: string) {
             const chat = yield* Chat.Chat;
+            yield* requireModels("splitTask");
             const draftJson = yield* Schema.encodeEffect(DraftJson)(draft);
             const prompt = yield* prompts.splitTask(draftJson, reason);
             return yield* withRetry(chat, prompt, splitDraftsFor);

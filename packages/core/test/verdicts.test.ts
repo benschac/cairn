@@ -1,9 +1,20 @@
 import { Config, ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@prddd/contract";
 import type { Verdict } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, Number, Option, Order, Record, Result, Schema, String, pipe } from "effect";
+import {
+  Array,
+  DateTime,
+  Number,
+  Option,
+  Order,
+  Record,
+  Result,
+  Schema,
+  String,
+  pipe,
+} from "effect";
 
-import { routeOf, verdictOf, yesNoOf } from "../src/judging/verdicts.ts";
+import { recommend, routeOf, verdictOf, yesNoOf } from "../src/judging/verdicts.ts";
 
 /** Thresholds as config decodes them: `pass` above `flag`, every number in [0, 1]. */
 const Judge = Config.fields.judge;
@@ -369,4 +380,63 @@ it("separable reports splitting at a yes, reordering at a no and the hotspot alo
   const between = (thresholds.flag + thresholds.pass) / 2;
   expect(verdict(between)).toMatchObject({ verdict: "unsure" });
   expect(String.startsWith("a hotspot")(verdict(between).message)).toBe(true);
+});
+
+it("recommends only accessible models and keeps an unvalidated choice advisory", () => {
+  const config = Schema.decodeSync(Config)({
+    judge: { automaticRouting: false },
+    routing: {
+      catalog: {
+        version: "2026-11",
+        models: [
+          {
+            name: "available",
+            id: "model-1",
+            provider: "p",
+            routes: ["api"],
+            harnesses: ["codex"],
+            reasoning: ["high"],
+            description: "available",
+            prices: [],
+          },
+          {
+            name: "missing",
+            id: "model-2",
+            provider: "p",
+            routes: ["subscription"],
+            harnesses: ["codex"],
+            reasoning: ["high"],
+            description: "unavailable",
+            prices: [],
+          },
+        ],
+      },
+      access: [{ provider: "p", route: "api", models: "all" }],
+      harnesses: ["codex"],
+    },
+  });
+  const answers = {
+    model: { label: "missing", probabilities: { missing: 1 } },
+    reasoning: { label: "high", probabilities: { high: 1 } },
+  };
+  const draft = { model: "planner", reasoning: "low" as const };
+  const at = DateTime.makeUnsafe("2026-11-29");
+  expect(recommend(draft, answers, config, at, [])).toMatchObject({
+    model: "available",
+    applied: false,
+  });
+  const validated = { ...config, judge: { ...config.judge, automaticRouting: true } };
+  expect(recommend(draft, answers, validated, at, [])).toMatchObject({
+    model: "available",
+    applied: true,
+  });
+  expect(
+    recommend(
+      draft,
+      { ...answers, reasoning: { label: "low", probabilities: { low: 1 } } },
+      validated,
+      at,
+      [],
+    ),
+  ).toMatchObject({ applied: false });
 });

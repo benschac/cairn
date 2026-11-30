@@ -143,6 +143,7 @@ const Planner = PlannerFields.pipe(
  * Cloudflare AI Gateway token, never the token itself.
  */
 const JudgeFields = Schema.Struct({
+  automaticRouting: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
   baseUrl: Schema.optionalKey(Schema.String),
   flag: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
   maxRounds: MaxRefinementRounds.pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),

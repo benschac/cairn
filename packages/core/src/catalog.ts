@@ -40,6 +40,7 @@ export const eligibleOf = (
   Array.filter(
     catalog.models,
     (model) =>
+      Array.isReadonlyArrayNonEmpty(model.reasoning) &&
       Array.some(model.harnesses, (harness) => Array.contains(harnesses, harness)) &&
       Array.some(
         access,

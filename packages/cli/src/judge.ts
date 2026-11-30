@@ -3,13 +3,15 @@ import { createHash } from "node:crypto";
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
 import type { Config, Judgment, Judgments } from "@prddd/contract";
 import {
+  catalogTaskQuestions,
   TaskJudgingInput,
   prdSectionQuestions,
   sectionQuestions,
   stackQuestions,
   taskQuestionsFor,
 } from "@prddd/core/judging/questions";
-import { verdictOf } from "@prddd/core/judging/verdicts";
+import { eligibleOf } from "@prddd/core/catalog";
+import { policyOf, verdictOf } from "@prddd/core/judging/verdicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
 import type { Answer } from "@prddd/core/judging/verdicts";
 import {
@@ -222,10 +224,23 @@ const requestsOf = (
   models: Models,
   categories: Categories,
   asks: Predicate.Predicate<JudgmentQuestion> = Function.constTrue,
+  routing?: Config["routing"],
 ) => {
+  const explicit = routing !== undefined && Array.isReadonlyArrayNonEmpty(routing.catalog.models);
+  const descriptions = explicit
+    ? Record.fromIterableWith(
+        eligibleOf(routing.catalog, routing.access, routing.harnesses),
+        (model) => [
+          model.name,
+          `${model.description}. Supported reasoning: ${Array.join(model.reasoning, ", ")}`,
+        ],
+      )
+    : models;
   const categoryRecord = categoryRecordOf(categories);
-  const tasks = taskQuestionsFor(models, categoryRecord);
-  const catalog = catalogOf(models);
+  const tasks = explicit
+    ? catalogTaskQuestions(descriptions, categoryRecord)
+    : taskQuestionsFor(models, categoryRecord);
+  const catalog = catalogOf(descriptions);
   const categoryCatalog = catalogOf(categoryRecord);
   return Effect.all(
     Array.flatten([
@@ -292,13 +307,17 @@ const requestsOf = (
  */
 export const inputHashesOf = (
   inputs: JudgingInputs,
-  config: { readonly categories: Categories; readonly judge: Pick<Config["judge"], "models"> },
+  config: {
+    readonly categories: Categories;
+    readonly routing?: Config["routing"];
+    readonly judge: Pick<Config["judge"], "models">;
+  },
 ): Effect.Effect<
   ReadonlyArray<{ readonly hash: Sha256Hex; readonly target: JudgmentTarget }>,
   JudgeError
 > =>
   Effect.map(
-    requestsOf(inputs, config.judge.models, config.categories),
+    requestsOf(inputs, config.judge.models, config.categories, undefined, config.routing),
     Array.map(({ hash, target }) => ({ hash, target })),
   );
 
@@ -367,7 +386,9 @@ export class Judge extends Context.Service<
    * - A new judgment is round 1 with action `none`; its verdict and message are `verdictOf`'s,
    *   with no task to compare a `model` or `reasoning` answer with.
    */
-  static readonly layerWith = (config: Pick<Config, "categories" | "judge">) =>
+  static readonly layerWith = (
+    config: Pick<Config, "categories" | "judge"> & Partial<Pick<Config, "routing">>,
+  ) =>
     Layer.effect(
       Judge,
       Effect.gen(function* () {
@@ -432,7 +453,13 @@ export class Judge extends Context.Service<
           { asks = Function.constTrue }: JudgeOptions = {},
         ) {
           const reusable = previous.model === config.judge.model ? previous.judgments : [];
-          const requests = yield* requestsOf(inputs, config.judge.models, config.categories, asks);
+          const requests = yield* requestsOf(
+            inputs,
+            config.judge.models,
+            config.categories,
+            asks,
+            config.routing,
+          );
           const judgments = yield* Effect.forEach(
             requests,
             (request) => {
@@ -451,6 +478,14 @@ export class Judge extends Context.Service<
             { concurrency: CONCURRENT_REQUESTS },
           );
           return {
+            ...(config.routing !== undefined &&
+            Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
+              ? {
+                  provider: "typesafe",
+                  policy: policyOf(config.routing.prefer),
+                  catalogVersion: config.routing.catalog.version,
+                }
+              : {}),
             judgments: Array.flatten(judgments),
             model: config.judge.model,
             version: 1,

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { Reasoning } from "./reasoning.ts";
 import { PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
 
 /** A SHA-256 digest: 64 lowercase hex characters. */
@@ -52,13 +53,30 @@ export const JudgmentQuestion = Schema.Literals([
   "ordered",
   "oneFeature",
   "separable",
+  "risk",
+  "complexity",
 ]);
 export type JudgmentQuestion = typeof JudgmentQuestion.Type;
 
 export const Verdict = Schema.Literals(["pass", "flag", "unsure"]);
 export type Verdict = typeof Verdict.Type;
 
+const ModelChoice = Schema.Struct({ model: Schema.String, reasoning: Reasoning });
+export const Recommendation = Schema.Struct({
+  model: Schema.String,
+  modelId: Schema.String,
+  reasoning: Reasoning,
+  source: Schema.Literals(["judge", "history", "planner"]),
+  applied: Schema.Boolean,
+  evidence: Schema.Array(Schema.String),
+  policy: Schema.String,
+  uncertainties: Schema.Array(Schema.String),
+  alternative: Schema.NullOr(ModelChoice),
+});
+export type Recommendation = typeof Recommendation.Type;
 export const Judgment = Schema.Struct({
+  explanation: Schema.optionalKey(Schema.String),
+  recommendation: Schema.optionalKey(Recommendation),
   action: Schema.Literals(["none", "split", "routed"]),
   answer: Schema.Union([RateAnswer, ProbabilityAnswer, Unanswered]),
   at: Schema.DateTimeUtcFromString,
@@ -76,6 +94,9 @@ export type Judgment = typeof Judgment.Type;
  * every judgment it gave, one per target and question and round.
  */
 export const Judgments = Schema.Struct({
+  provider: Schema.optionalKey(Schema.String),
+  policy: Schema.optionalKey(Schema.String),
+  catalogVersion: Schema.optionalKey(Schema.String),
   judgments: Schema.Array(Judgment),
   model: Schema.String,
   version: Schema.Literal(1),

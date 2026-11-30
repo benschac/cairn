@@ -1,6 +1,26 @@
 import { ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@prddd/contract";
-import type { Config, Judgment, JudgmentQuestion, ManifestTask, Verdict } from "@prddd/contract";
-import { Match, Number, Option, Record, Result, Schema, pipe } from "effect";
+import { eligibleOf, priceOf } from "../catalog.ts";
+import type {
+  CatalogModel,
+  Recommendation,
+  Config,
+  Judgment,
+  JudgmentQuestion,
+  ManifestTask,
+  Verdict,
+} from "@prddd/contract";
+import {
+  Array,
+  type DateTime,
+  Order,
+  Match,
+  Number,
+  Option,
+  Record,
+  Result,
+  Schema,
+  pipe,
+} from "effect";
 import type { Decision } from "effect/ai";
 
 /** What the decision model answered to one question, as `judgments.json` stores it. */
@@ -33,6 +53,8 @@ const unsure = (message: string): Verdicted => ({ message, verdict: "unsure" });
  * that is judged, or a choice.
  */
 const KIND = {
+  risk: "evidence",
+  complexity: "evidence",
   buildable: "probability",
   built: "probability",
   category: "choice",
@@ -47,7 +69,7 @@ const KIND = {
   size: "size",
   separable: "separable",
 } as const satisfies {
-  readonly [Q in JudgmentQuestion]: "choice" | "probability" | "separable" | "size";
+  readonly [Q in JudgmentQuestion]: "choice" | "probability" | "separable" | "size" | "evidence";
 };
 
 const probabilityVerdict = (answer: ProbabilityAnswer, { flag, pass }: Thresholds): Verdicted =>
@@ -173,6 +195,15 @@ export const verdictOf = (
     ),
     Match.when(isRate, (answer) =>
       Match.value(KIND[question]).pipe(
+        Match.when("evidence", () =>
+          Option.match(probabilityOf(answer, thresholds), {
+            onNone: () => lowProbability(answer, thresholds),
+            onSome: (p): Verdicted => ({
+              verdict: "pass",
+              message: `${question} ${answer.label}, ${p}`,
+            }),
+          }),
+        ),
         Match.when("size", () => sizeVerdict(answer, thresholds)),
         Match.when("choice", () =>
           choiceVerdict(
@@ -295,3 +326,136 @@ export const yesNoOf = (
           ? "no"
           : "unsure",
   });
+
+export const policyOf = ({ subscriptionsFirst, ceilingUsd, faster }: Config["routing"]["prefer"]) =>
+  Array.join(
+    Array.getSomes([
+      Option.some(subscriptionsFirst ? "subscriptions first" : "all routes"),
+      Option.some(ceilingUsd === undefined ? "no ceiling" : `ceiling $${ceilingUsd}`),
+      faster ? Option.some("prefer faster completion") : Option.none(),
+    ]),
+    ", ",
+  );
+
+/** Rank only executable choices. Unit prices cannot establish an upper bound on unknown token usage. */
+export const recommend = (
+  draft: Pick<RoutedTask, "model" | "reasoning">,
+  answers: { readonly model: Answer; readonly reasoning: Answer },
+  config: Pick<Config, "routing" | "judge">,
+  at: DateTime.Utc,
+  evidence: ReadonlyArray<string>,
+): Recommendation | undefined => {
+  const { routing, judge } = config;
+  const models = eligibleOf(routing.catalog, routing.access, routing.harnesses);
+  const answer = answers.model;
+  const rating = answers.reasoning;
+  const only = Array.length(models) === 1;
+  const label = isRate(answer) ? answer.label : draft.model;
+  const reasoning = isRate(rating) && isReasoning(rating.label) ? rating.label : draft.reasoning;
+  const probabilities = isRate(answer) ? answer.probabilities : {};
+  const score = (model: CatalogModel) =>
+    Option.getOrElse(Record.get(probabilities, model.name), () => 0);
+  const subscription = (model: CatalogModel) =>
+    Array.some(
+      routing.access,
+      (grant) =>
+        grant.route === "subscription" &&
+        Array.isReadonlyArrayNonEmpty(
+          eligibleOf(
+            { version: routing.catalog.version, models: [model] },
+            [grant],
+            routing.harnesses,
+          ),
+        ),
+    );
+  const ordered = Array.sortWith(models, score, Order.flip(Order.Number));
+  const suitable = Array.filter(
+    ordered,
+    (model) =>
+      Array.contains(model.reasoning, reasoning) &&
+      (routing.prefer.ceilingUsd === undefined || subscription(model)),
+  );
+  const confident = Array.filter(suitable, (model) => only || score(model) >= judge.minProbability);
+  const viable = Array.isReadonlyArrayNonEmpty(confident) ? confident : suitable;
+  const candidates = routing.prefer.subscriptionsFirst
+    ? Array.sortWith(viable, subscription, Order.flip(Order.Boolean))
+    : viable;
+  const choice = Option.getOrUndefined(Array.head(candidates));
+  const model = choice ?? Option.getOrUndefined(Array.head(ordered));
+  if (model === undefined) return undefined;
+  const supportedReasoning = Array.contains(model.reasoning, reasoning)
+    ? reasoning
+    : Option.getOrUndefined(Array.head(model.reasoning));
+  if (supportedReasoning === undefined) return undefined;
+  const confidence = only || (isRate(answer) && score(model) >= judge.minProbability);
+  const reasonConfident =
+    isRate(rating) && isReasoning(rating.label) && Option.isSome(probabilityOf(rating, judge));
+  const applied = choice !== undefined && confidence && reasonConfident && judge.automaticRouting;
+  const alternative = Option.getOrUndefined(
+    Array.findFirst(candidates, (item) => item.name !== model.name),
+  );
+  const price = priceOf(model, at);
+  const uncertainties = Array.getSomes([
+    Option.isNone(price) ? Option.some(`no price for ${model.name}`) : Option.none(),
+    !judge.automaticRouting
+      ? Option.some("automatic routing has not been validated")
+      : Option.none(),
+    choice === undefined
+      ? Option.some("no eligible model supports the requested reasoning within the ceiling")
+      : Option.none(),
+    !confidence || !reasonConfident
+      ? Option.some("routing confidence below threshold")
+      : Option.none(),
+  ]);
+  return {
+    model: model.name,
+    modelId: model.id,
+    reasoning: supportedReasoning,
+    applied,
+    source: "judge",
+    policy: policyOf(routing.prefer),
+    evidence: Array.appendAll(
+      evidence,
+      Array.getSomes([
+        Option.some(`model choice ${label}; candidate ${model.name} (${score(model)})`),
+        Option.map(
+          price,
+          (p) => `price $${p.inputPerMTok}/$${p.outputPerMTok} per MTok (${p.effective})`,
+        ),
+      ]),
+    ),
+    uncertainties,
+    alternative: alternative === undefined ? null : { model: alternative.name, reasoning },
+  };
+};
+
+/** Re-evaluate the paired routing answers against the current catalog, access and policy. */
+export const taskRecommendation = (
+  task: Pick<ManifestTask, "files" | "model" | "reasoning">,
+  judgments: ReadonlyArray<Judgment>,
+  config: Pick<Config, "routing" | "judge">,
+  at: DateTime.Utc,
+) => {
+  const answer = (question: "model" | "reasoning"): Answer =>
+    Option.match(
+      Array.findFirst(judgments, (j) => j.question === question),
+      {
+        onNone: () => ({ description: "question was not asked", unanswered: "Missing" as const }),
+        onSome: (j) => j.answer,
+      },
+    );
+  return recommend(
+    task,
+    { model: answer("model"), reasoning: answer("reasoning") },
+    config,
+    at,
+    Array.prepend(
+      Array.filterMap(judgments, (j) =>
+        j.question === "risk" || j.question === "complexity"
+          ? Result.succeed(j.message)
+          : Result.failVoid,
+      ),
+      `${Array.length(task.files)} files`,
+    ),
+  );
+};
