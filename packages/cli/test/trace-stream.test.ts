@@ -8,11 +8,14 @@ import { expect, it } from "@effect/vitest";
 import {
   Array,
   Clock,
+  Deferred,
   Effect,
   FileSystem,
   Layer,
+  Number,
   Option,
   Path,
+  Queue,
   Ref,
   Result,
   Schedule,
@@ -238,31 +241,77 @@ const follow = Effect.fn(function* (root: string) {
 });
 
 it.live(
-  "appending 3,000 lines within 100 ms gives at most two builds",
+  "a burst of watcher notifications within 100 ms gives at most two builds",
   () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
       const { root, file } = yield* repository;
-      const { emitted, until } = yield* follow(root);
+      const dir = path.join(root, ".cairn");
+      // The test drives the watcher on `.cairn` and counts how often the stream reads the manifest,
+      // once per build, so neither real filesystem events nor the poll decide the count.
+      const notifications = yield* Queue.unbounded<FileSystem.WatchEvent>();
+      const watching = yield* Deferred.make<void>();
+      const builds = yield* Ref.make(0);
+      const observed = Struct.assign(fs, {
+        watch: (target: string) =>
+          target === dir
+            ? Stream.unwrap(
+                Effect.as(Deferred.succeed(watching, undefined), Stream.fromQueue(notifications)),
+              )
+            : Stream.never,
+        readFileString: (target: string, encoding?: string) =>
+          Effect.andThen(
+            target === file("manifest.json") ? Ref.update(builds, Number.increment) : Effect.void,
+            fs.readFileString(target, encoding),
+          ),
+      });
+      const { emitted, until } = yield* follow(root).pipe(
+        Effect.provideService(FileSystem.FileSystem, observed),
+      );
       yield* until(1);
-      // A burst of appends, each a few milliseconds after the last, as an agent writes events.
+      yield* Deferred.await(watching);
+      // Let the first poll's build finish before counting.
+      yield* Effect.sleep("300 millis");
+      const before = yield* Ref.get(builds);
+      // A burst of appends, each a few milliseconds after the last and each reported by the watcher.
       yield* Effect.forEach(
         Array.range(1, 30),
         () =>
           fs
             .writeFileString(file("events.jsonl"), String.repeat(100)(runningLine), { flag: "a" })
-            .pipe(Effect.andThen(Effect.sleep("3 millis"))),
+            .pipe(
+              Effect.andThen(Queue.offer(notifications, { _tag: "Update", path: "events.jsonl" })),
+              Effect.andThen(Effect.sleep("3 millis")),
+            ),
         { discard: true },
       );
       yield* until(2);
       yield* Effect.sleep("500 millis");
+      const after = yield* Ref.get(builds);
+      expect(after - before).toBeGreaterThanOrEqual(1);
+      expect(after - before).toBeLessThanOrEqual(2);
       const results = yield* emitted;
-      const builds = Array.drop(results, 1);
-      expect(Array.length(builds)).toBeLessThanOrEqual(2);
-      const last = Option.getOrThrow(Array.last(builds));
+      const last = Option.getOrThrow(Array.last(results));
       expect(
         Result.isSuccess(last) && Option.getOrThrow(Array.head(last.success.tasks)).status,
       ).toBe("running");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  30_000,
+);
+
+it.live(
+  "emits the first trace while git discovery never returns",
+  () =>
+    Effect.gen(function* () {
+      const { root } = yield* repository;
+      const hanging = ChildProcessSpawner.make(() => Effect.never);
+      const { emitted, until } = yield* follow(root).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, hanging),
+      );
+      yield* until(1).pipe(Effect.timeout("1 second"), Effect.ignore);
+      const results = yield* emitted;
+      expect(Array.length(results)).toBe(1);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30_000,
 );
