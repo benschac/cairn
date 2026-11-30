@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { NodeServices } from "@effect/platform-node";
-import { TaskId } from "@prddd/contract";
-import { Array, DateTime, Effect, FileSystem, Path, Schema } from "effect";
-import { stats, statsLines, StatsReport } from "../src/commands/stats.ts";
+import { Attempt, Config, Judgment, TaskId, UsageEvent } from "@prddd/contract";
+import { Array, DateTime, Effect, FileSystem, Path, Schema, String } from "effect";
+import { stats, statsOf, statsLines, StatsReport } from "../src/commands/stats.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -81,3 +81,110 @@ it.effect(
       expect(files).toEqual(["events.jsonl", "manifest.json"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it("uses the selected harness estimate and the catalog-resolved charge for an unreported usage-event cost", () => {
+  const at = "2026-01-01T00:00:00Z";
+  const usage = { input: 100, cachedInput: 0, cacheWrite: 0, output: 10, reasoning: null };
+  const attempt = Schema.decodeSync(Attempt)({
+    task: id,
+    n: 1,
+    kind: "first",
+    session: null,
+    model: "worker-v1",
+    reasoning: "high",
+    harness: { name: "second", version: "1" },
+    startedAt: at,
+    endedAt: at,
+    usage,
+    cost: 1,
+    costSource: "reported",
+    route: "api",
+    outcome: "verified",
+    failure: null,
+  });
+  const review = Schema.decodeSync(UsageEvent)({
+    v: 1,
+    kind: "usage",
+    ts: at,
+    taskId: id,
+    session: "s_abcdef",
+    purpose: "review",
+    model: "worker-v1",
+    reasoning: "high",
+    harness: { name: "second", version: "1" },
+    route: "api",
+    usage,
+    cost: null,
+  });
+  const config = Schema.decodeUnknownSync(Config)({
+    routing: {
+      catalog: {
+        version: "test",
+        models: [
+          {
+            name: "worker",
+            id: "worker-v1",
+            description: "fixture",
+            provider: "openai",
+            reasoning: ["high"],
+            harnesses: ["second"],
+            routes: ["api"],
+            prices: [
+              {
+                effective: "2025-01-01",
+                source: "fixture",
+                inputPerMTok: 1,
+                cachedInputPerMTok: 0.5,
+                outputPerMTok: 2,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const candidate = { model: "worker-v1", reasoning: "high", tasks: 20, firstPass: 1, leftOut: 0 };
+  const history = {
+    constraints: [],
+    explored: true,
+    candidates: [
+      { ...candidate, harness: "first", costPerVerified: 1 },
+      { ...candidate, harness: "second", costPerVerified: 2 },
+    ],
+  };
+  const row = {
+    at,
+    inputHash: String.repeat(64)("b"),
+    target: { kind: "task", id },
+    question: "history",
+    round: 1,
+    verdict: "pass",
+    action: "none",
+    message: "choice",
+    answer: { unanswered: "Missing", description: "test" },
+    recommendation: {
+      model: "worker",
+      modelId: "worker-v1",
+      reasoning: "high",
+      source: "history",
+      applied: true,
+      evidence: [],
+      policy: "test",
+      uncertainties: [],
+      alternative: null,
+    },
+  };
+  const judgments = Array.map(
+    [history, { ...history, explored: false, selectedHarness: "second" }],
+    (j) => Schema.decodeUnknownSync(Judgment)({ ...row, history: j }),
+  );
+  const report = statsOf(
+    [{ id, attempts: [attempt], usageEvents: [review], terminal: false }],
+    judgments,
+    config,
+    {},
+  );
+  expect(Array.map(report.routed, (r) => r.estimated)).toEqual([2, 2]);
+  expect(report.groups[0]?.metrics.leftOut.tasks).toBe(0);
+  expect(report.groups[0]?.leftOutReasons).toEqual([]);
+});
