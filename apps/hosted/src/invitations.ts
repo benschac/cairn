@@ -303,6 +303,11 @@ export const accept = Effect.fn("acceptInvitation")(function* (token: string) {
           " set status='accepted',accepted_by=? where id=? and changes()=1 and " +
           valid,
       ).bind(signer.userId, record.id, at, signer.userId),
+      // A member is no guest: their pending guest invitations in the workspace end once they join,
+      // so they stop counting toward a document's guests and holding their address.
+      DB.prepare(
+        `update document_invitations set status='revoked' where workspace_id=? and status='pending' and lower(email)=lower(?) and ${memberExists}`,
+      ).bind(record.workspaceId, record.email, record.workspaceId, record.email),
     ]),
   );
   if (rows[1]?.meta.changes !== 1) return yield* missing();
