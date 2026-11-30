@@ -9,6 +9,7 @@ const input = Schema.decodeUnknownSync(Attempt)({
   session: null,
   kind: "first",
   model: "worker",
+  modelId: "worker-v1",
   reasoning: "high",
   harness: { name: "codex", version: "1" },
   startedAt: "2026-01-01T00:00:00Z",

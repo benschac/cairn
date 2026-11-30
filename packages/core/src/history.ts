@@ -54,7 +54,7 @@ export const rankOf = (
       const last = Array.lastNonEmpty(task.attempts);
       if (
         (!task.terminal && last.outcome !== "verified") ||
-        first.model !== candidate.modelId ||
+        first.modelId !== candidate.modelId ||
         first.reasoning !== candidate.reasoning ||
         first.harness?.name !== candidate.harness
       )
