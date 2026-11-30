@@ -53,14 +53,19 @@ export const loadTraceInput = Effect.gen(function* () {
  * What the server and `prd status --json` build the Trace from: `loadTraceInput` and the notes in
  * `cairn.db`. A stored note that does not decode is a defect, as a session's row is in the server.
  */
-export const loadServedTraceInput = Effect.gen(function* () {
-  const store = yield* TraceStore;
-  const [input, notes] = yield* Effect.all([
-    loadTraceInput,
+export const loadInputWithNotes = <E, R>(
+  notesEffect: Effect.Effect<ReadonlyArray<import("@prddd/contract").Note>, E, R>,
+) =>
+  Effect.gen(function* () {
+    const [input, notes] = yield* Effect.all([loadTraceInput, notesEffect]);
+    return Struct.assign(input, { notes });
+  });
+
+export const loadServedTraceInput = Effect.flatMap(TraceStore, (store) =>
+  loadInputWithNotes(
     store.notes.pipe(Effect.catchTag("SchemaError", (error) => Effect.die(error))),
-  ]);
-  return Struct.assign(input, { notes });
-});
+  ),
+);
 
 /** The `Trace` of the repository (see `spec.server`). */
 export const loadTrace = Effect.map(loadTraceInput, traceOf);

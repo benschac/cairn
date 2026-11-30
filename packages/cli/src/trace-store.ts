@@ -115,12 +115,22 @@ export type TraceStoreError = SqlError | Schema.SchemaError;
  * The SQLite client the store runs on. Columns are snake_case in SQL and camelCase in rows. WAL
  * and a five-second busy timeout are the client's defaults, so parallel tasks can store at once.
  */
-export const sqliteClient = (filename: string) =>
+export const sqliteClient = (filename: string, readonly = false) =>
   SqliteClient.layer({
     filename,
+    readonly,
     transformQueryNames: String.camelToSnake,
     transformResultNames: String.snakeToCamel,
   });
+
+export const readNotes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: NoteRow,
+    execute: () => sql`select * from notes order by at, id`,
+  })(undefined);
+});
 
 /** Runs the migrations that have not run yet. Listed here, so a bundled CLI scans no directory. */
 const migrations = SqliteMigrator.layer({
@@ -198,12 +208,6 @@ export class TraceStore extends Context.Service<
         execute: (id) => sql`select * from notes where id = ${id}`,
       });
 
-      const selectNotes = SqlSchema.findAll({
-        Request: Schema.Void,
-        Result: NoteRow,
-        execute: () => sql`select * from notes order by at, id`,
-      });
-
       const addNote = Effect.fn("TraceStore.addNote")(function* (note: NoteRecord) {
         const [id, at] = yield* Effect.all([newNoteId, DateTime.now]);
         const stored: Note = Struct.assign(note, { at, id });
@@ -232,7 +236,7 @@ export class TraceStore extends Context.Service<
       return TraceStore.of({
         addNote,
         get,
-        notes: selectNotes(undefined),
+        notes: readNotes.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
         put,
         resolveNote,
       });
