@@ -22,6 +22,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
 
+import { linkStatements } from "../d1/links.ts";
 import { indexBody, publicText } from "../d1/search.ts";
 import { Blobs } from "../blobs.ts";
 import { RoomEvents } from "./events.ts";
@@ -130,35 +131,22 @@ const mirrorLayer = (db: D1Database, storage: DurableObjectStorage, bucket: R2Bu
               .prepare(`update documents set ${column}=?,updated_at=max(updated_at,?) where id=?`)
               .bind(current.id, DateTime.formatIso(current.at), current.documentId);
             if (current.kind === "prd") {
-              // A visibility change can race this delivery. The private fast path updates only if it
-              // is still private; a newly public document gets its new revision and search row together.
-              const privateUpdate = yield* Effect.promise(() =>
-                db
-                  .prepare(
-                    "update documents set current_prd=?,updated_at=max(updated_at,?) where id=? and visibility='private'",
-                  )
-                  .bind(current.id, DateTime.formatIso(current.at), current.documentId)
-                  .run(),
+              const body = yield* revisions.read(current.id).pipe(Effect.orDie);
+              const links = yield* linkStatements(db, current.documentId, body.markdown).pipe(
+                Effect.orDie,
               );
-              if (privateUpdate.meta.changes === 1) return;
-              const exists = yield* Effect.promise(() =>
-                db
-                  .prepare("select id from documents where id=?")
-                  .bind(current.documentId)
-                  .first<string>("id"),
-              );
-              if (exists !== null) {
-                const body = yield* revisions.read(current.id).pipe(Effect.orDie);
-                yield* Effect.promise(() =>
-                  db.batch(
-                    Array.prepend(
+              yield* Effect.promise(() =>
+                db.batch(
+                  Array.prepend(
+                    Array.appendAll(
                       indexBody(db, current.documentId, current.id, publicText(body.markdown).body),
-                      update,
+                      links,
                     ),
+                    update,
                   ),
-                );
-                return;
-              }
+                ),
+              );
+              return;
             }
             yield* Effect.promise(() => update.run());
           });
@@ -195,6 +183,7 @@ const handlers = RoomRpcs.toLayer(
     const d1 = yield* D1Client.D1Client;
     return RoomRpcs.of({
       refreshPublicIndex: () => mirror.repair,
+      repairIndexes: () => mirror.repair,
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
       restore: (input) => mirror.afterSave(input.epoch, revisions.restore(input)),
       readRevision: ({ id }) => revisions.read(id),

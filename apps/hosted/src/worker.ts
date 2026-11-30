@@ -7,6 +7,7 @@ import { AccountSettings } from "./auth.ts";
 import { HostedEnv } from "./env.ts";
 import { ReportedFailures } from "./http/reported-failures.ts";
 import { Routes } from "./http/routes.ts";
+import { backfillDocumentLinks } from "./d1/links.ts";
 import { backfillPublicSearch } from "./d1/search.ts";
 import { retryRevocations } from "./revocation.ts";
 import { Mailer } from "./mailer.ts";
@@ -35,7 +36,11 @@ export default {
   scheduled: (_controller, _env, context) => {
     context.waitUntil(
       runtime.runPromise(
-        Effect.scoped(Effect.all([retryRevocations, backfillPublicSearch], { discard: true })),
+        Effect.scoped(
+          Effect.all([retryRevocations, backfillPublicSearch, backfillDocumentLinks], {
+            discard: true,
+          }),
+        ),
       ),
     );
   },

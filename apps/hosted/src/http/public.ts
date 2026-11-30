@@ -1,4 +1,5 @@
 import { HttpApiBuilder } from "effect/http-api";
+import { links } from "./links.ts";
 import { publicArticle } from "@prddd/viewer/public-article";
 import { HostedApi, DocumentId, WorkspaceId } from "@prddd/contract/hosted";
 import { decide } from "@prddd/core/policy";
@@ -87,6 +88,7 @@ const page = Effect.gen(function* () {
       return { state, body };
     }),
   );
+  const outgoing = yield* links({ kind: "anonymous" }, id.value);
   const latest = yield* requestFacts;
   if (
     latest.facts.document?.visibility !== "public" ||
@@ -94,7 +96,7 @@ const page = Effect.gen(function* () {
   )
     return html(unavailable, 404);
   const title = record.value.title;
-  const article = yield* publicArticle(snapshot.body.markdown, snapshot.state.threads);
+  const article = yield* publicArticle(snapshot.body.markdown, snapshot.state.threads, outgoing);
   const head = publicHead(
     title,
     publicText(snapshot.body.markdown).description,

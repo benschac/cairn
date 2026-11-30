@@ -9,3 +9,5 @@ export * from "./plan.ts";
 export * from "./revision.ts";
 export * from "./room.ts";
 export * from "./workspace.ts";
+
+export * from "./document-link.ts";
