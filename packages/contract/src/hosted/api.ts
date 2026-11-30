@@ -125,17 +125,23 @@ export class WorkspacesApi extends HttpApiGroup.make("workspaces")
   )
   .middleware(Authentication) {}
 
+export const CheckoutBody = Schema.Struct({
+  plan: Slug,
+  seats: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+export const RedirectReply = Schema.Struct({ url: Schema.NonEmptyString });
+
 export class BillingApi extends HttpApiGroup.make("billing").add(
   HttpApiEndpoint.post("checkout", "/api/workspaces/:id/billing/checkout", {
     params: { id: WorkspaceId },
-    payload: Schema.Struct({ plan: Slug, seats: Schema.Int.check(Schema.isGreaterThan(0)) }),
+    payload: CheckoutBody,
     error: [NotFound, Unauthenticated, Forbidden, InvalidInput],
-    success: Schema.Struct({ url: Schema.String }),
+    success: RedirectReply,
   }),
   HttpApiEndpoint.post("portal", "/api/workspaces/:id/billing/portal", {
     params: { id: WorkspaceId },
     error: [NotFound, Unauthenticated, Forbidden, InvalidInput],
-    success: Schema.Struct({ url: Schema.String }),
+    success: RedirectReply,
   }),
 ) {}
 

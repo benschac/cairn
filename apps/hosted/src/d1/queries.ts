@@ -26,6 +26,11 @@ export const MembershipRow = Schema.Struct({
   kind: Workspace.fields.kind,
   name: Workspace.fields.name,
   role: Role,
+  plan: Schema.NullOr(Schema.String),
+  status: Schema.NullOr(Schema.String),
+  grace_ends_at: Schema.NullOr(Schema.String),
+  cancel_at_period_end: Schema.NullOr(Schema.Int),
+  seats: Schema.NullOr(Schema.Int),
 });
 
 /** A document a person holds a grant on, with the name of the workspace it is in. */
@@ -43,8 +48,9 @@ export const membershipsOf = Effect.fn("membershipsOf")(function* (user: UserId)
     Request: UserId,
     Result: MembershipRow,
     execute: (id) => sql`
-      select w.id, w.kind, w.name, w.created_at, m.role
+      select w.id, w.kind, w.name, w.created_at, m.role,s.plan,s.status,s.grace_ends_at,s.cancel_at_period_end,s.seats
       from member m join workspaces w on w.organization_id = m.organizationId
+      left join subscriptions s on s.workspace_id=w.id
       where m.userId = ${id}
       order by w.created_at, w.id`,
   })(user);

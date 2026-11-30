@@ -2,7 +2,7 @@ import { Stripe } from "stripe";
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer, Schema, Struct } from "effect";
+import { Option, Array, Effect, Layer, Schema, Struct } from "effect";
 import { HttpRouter } from "effect/http";
 import { WebhookRoute } from "../src/http/billing.ts";
 import { routesFor } from "../src/http/routes.ts";
@@ -128,7 +128,25 @@ it.effect(
       ]);
       const afterGrace = yield* Effect.promise(() => privatePrd.first());
       expect(afterGrace).toEqual(original);
-      latest = Struct.assign(subscription, { status: "canceled" });
+      latest = Struct.assign(subscription, {
+        status: "past_due",
+        latest_invoice: "in_new_delinquency",
+      });
+      const nextInvoice = yield* signed("evt_next_delinquency", 501);
+      yield* synchronize(nextInvoice).pipe(Effect.provide(services));
+      const renewed = yield* planOfWorkspace(workspace).pipe(Effect.provide(services));
+      expect(renewed.status).toBe("past_due");
+      latest = Struct.assign(subscription, {
+        status: "canceled",
+        items: {
+          data: [
+            {
+              ...Option.getOrThrow(Array.head(subscription.items.data)),
+              price: { id: "price_retired" },
+            },
+          ],
+        },
+      });
       const ended = yield* signed("evt_ended", 550);
       yield* synchronize(ended).pipe(Effect.provide(services));
       latest = Struct.assign(subscription, { id: "sub_replacement" });

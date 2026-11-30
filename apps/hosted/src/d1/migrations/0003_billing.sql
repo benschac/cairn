@@ -8,6 +8,7 @@ create table subscriptions (
   period_end text not null,
   cancel_at_period_end integer not null default 0,
   grace_ends_at text,
+  grace_invoice text,
   stripe_created integer not null,
   stripe_updated integer not null,
   revision integer not null,

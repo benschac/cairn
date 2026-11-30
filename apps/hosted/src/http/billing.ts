@@ -1,3 +1,4 @@
+import { Stripe } from "stripe";
 import {
   HostedApi,
   InvalidInput,
@@ -97,7 +98,7 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
           const sessionId = pending.session;
           const session =
             sessionId === null
-              ? yield* Effect.promise(() =>
+              ? yield* Effect.tryPromise(() =>
                   stripe.checkout.sessions.create(
                     {
                       mode: "subscription",
@@ -110,6 +111,26 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
                     },
                     { idempotencyKey: pending.attempt },
                   ),
+                ).pipe(
+                  Effect.catch(({ cause }) => {
+                    if (
+                      !(cause instanceof Stripe.errors.StripeInvalidRequestError) ||
+                      (cause.statusCode !== 400 && cause.statusCode !== 404)
+                    )
+                      return Effect.die(cause);
+                    // Stripe refused the parameters before creating a session. A new request may select another active price.
+                    return sql`delete from billing_checkouts where workspace_id=${id} and attempt=${pending.attempt} and session is null`.pipe(
+                      Effect.orDie,
+                      Effect.andThen(
+                        Effect.fail(
+                          new InvalidInput({
+                            message:
+                              "Stripe refused the checkout parameters. Check the price and seat count before retrying.",
+                          }),
+                        ),
+                      ),
+                    );
+                  }),
                 )
               : yield* Effect.promise(() => stripe.checkout.sessions.retrieve(sessionId));
           if (pending.session === null)
@@ -135,12 +156,16 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
                 message: "Checkout is complete. Waiting for subscription confirmation.",
               }),
             );
-          if (pending.price !== plan.value.priceId || pending.seats !== payload.seats)
-            return yield* Effect.fail(
-              new InvalidInput({
-                message: "Another checkout with different seats or plan is open.",
-              }),
+          if (pending.price !== plan.value.priceId || pending.seats !== payload.seats) {
+            // A returned checkout page can still be paid. Expire it before allowing a replacement.
+            yield* Effect.promise(() => stripe.checkout.sessions.expire(session.id));
+            yield* sql`delete from billing_checkouts where workspace_id=${id} and attempt=${pending.attempt}`.pipe(
+              Effect.orDie,
             );
+            return yield* new InvalidInput({
+              message: "The prior checkout was closed. Retry with the new seats or plan.",
+            });
+          }
           return { url: session.url };
         }).pipe(Effect.provideContext(ctx)),
       )
