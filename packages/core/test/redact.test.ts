@@ -100,3 +100,14 @@ it.effect("a long plain run stays unchanged without searching every suffix", () 
     expect(clean.log).toEqual(input);
   }),
 );
+
+it.effect("ends a signed JWT at its signature when dotted words follow it", () =>
+  Effect.gen(function* () {
+    const clean = yield* redact('"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig.example.com"', {
+      env: [],
+      credentials: [],
+      deny: [],
+    });
+    expect(clean.log).toBe('"[REDACTED:jwt].example.com"');
+  }),
+);
