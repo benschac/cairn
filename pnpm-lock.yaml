@@ -76,6 +76,25 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  apps/docs:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.1.6
+        version: 4.1.6(effect@4.1.6)(redis@6.3.1)
+      '@prddd/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.6
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.6(effect@4.1.6)(vitest@5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1)))
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@types/node@24.19.2)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2)(yaml@2.9.1))
+
   apps/hosted:
     dependencies:
       '@alchemy.run/better-auth':

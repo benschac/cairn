@@ -20,6 +20,9 @@ import { PlanRecord } from "../src/hosted/plan.ts";
 import { RevisionBody, SaveInput } from "../src/hosted/revision.ts";
 import { RoomMessage } from "../src/hosted/room.ts";
 import { OperationError, operations } from "../src/operations.ts";
+import { Judgments } from "../src/judgments.ts";
+import { SpecIndex } from "../src/spec-index.ts";
+import { Trace } from "../src/trace.ts";
 import { Manifest } from "../src/manifest.ts";
 
 // A schema a validator can load as it is: the root schema with its `$schema` dialect and `$defs`,
@@ -42,6 +45,9 @@ export const schemaDocuments = {
     ]),
   ),
   "operation-error.schema.json": standalone(OperationError),
+  "judgments.schema.json": standalone(Judgments),
+  "spec-index.schema.json": standalone(SpecIndex),
+  "trace.schema.json": standalone(Trace),
   "manifest.schema.json": standalone(Manifest),
   "event.schema.json": standalone(Event),
   "config.schema.json": standalone(Config),

@@ -1,0 +1,1061 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "baseBranch": { "type": "string", "minLength": 1 },
+    "feature": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "judgments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "history": {
+            "type": "object",
+            "properties": {
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "model": { "type": "string" },
+                    "reasoning": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "xhigh", "max"]
+                    },
+                    "harness": { "type": "string" },
+                    "tasks": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "costPerVerified": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "firstPass": { "type": "number" },
+                    "leftOut": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "model",
+                    "reasoning",
+                    "harness",
+                    "tasks",
+                    "costPerVerified",
+                    "firstPass",
+                    "leftOut"
+                  ],
+                  "additionalProperties": true
+                }
+              },
+              "constraints": { "type": "array", "items": { "type": "string" } },
+              "selectedHarness": { "type": "string" },
+              "explored": { "type": "boolean" }
+            },
+            "required": ["candidates", "constraints", "explored"],
+            "additionalProperties": true
+          },
+          "explanation": { "type": "string" },
+          "recommendation": {
+            "type": "object",
+            "properties": {
+              "model": { "type": "string" },
+              "modelId": { "type": "string" },
+              "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
+              "source": { "type": "string", "enum": ["judge", "history", "planner"] },
+              "applied": { "type": "boolean" },
+              "evidence": { "type": "array", "items": { "type": "string" } },
+              "policy": { "type": "string" },
+              "uncertainties": { "type": "array", "items": { "type": "string" } },
+              "alternative": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "model": { "type": "string" },
+                      "reasoning": {
+                        "type": "string",
+                        "enum": ["low", "medium", "high", "xhigh", "max"]
+                      }
+                    },
+                    "required": ["model", "reasoning"],
+                    "additionalProperties": true
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": [
+              "model",
+              "modelId",
+              "reasoning",
+              "source",
+              "applied",
+              "evidence",
+              "policy",
+              "uncertainties",
+              "alternative"
+            ],
+            "additionalProperties": true
+          },
+          "action": { "type": "string", "enum": ["none", "split", "routed"] },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "confidence": { "type": "number" },
+                  "label": { "type": "string" },
+                  "probabilities": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number" }
+                  }
+                },
+                "required": ["label", "probabilities"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": { "probability": { "type": "number" } },
+                "required": ["probability"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "description": { "type": "string" },
+                  "unanswered": { "type": "string", "enum": ["Refused", "Missing", "Invalid"] }
+                },
+                "required": ["description", "unanswered"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "at": { "type": "string" },
+          "inputHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "message": { "type": "string" },
+          "question": {
+            "type": "string",
+            "enum": [
+              "size",
+              "faithful",
+              "inScope",
+              "buildable",
+              "matches",
+              "category",
+              "model",
+              "reasoning",
+              "built",
+              "complete",
+              "ordered",
+              "oneFeature",
+              "separable",
+              "risk",
+              "complexity",
+              "history"
+            ]
+          },
+          "round": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "target": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  "kind": { "type": "string", "enum": ["section"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                  "kind": { "type": "string", "enum": ["task"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["draft"] },
+                  "title": { "type": "string" }
+                },
+                "required": ["kind", "title"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  "kind": { "type": "string", "enum": ["prd"] }
+                },
+                "required": ["id", "kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+                "required": ["kind"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": { "type": "string", "enum": ["file"] },
+                  "path": { "type": "string" }
+                },
+                "required": ["kind", "path"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "verdict": { "type": "string", "enum": ["pass", "flag", "unsure"] },
+          "stale": { "type": "boolean" }
+        },
+        "required": [
+          "action",
+          "answer",
+          "at",
+          "inputHash",
+          "message",
+          "question",
+          "round",
+          "target",
+          "verdict",
+          "stale"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "anchor": { "type": "string" },
+          "at": { "type": "string" },
+          "author": { "type": "string" },
+          "body": { "type": "string" },
+          "id": { "type": "string", "pattern": "^n_[a-z0-9]{6,}$" },
+          "kind": { "type": "string", "enum": ["note", "review"] },
+          "label": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "enum": ["question", "blocker", "bug", "breaks_spec", "nit"]
+                  },
+                  "probability": { "type": "number" }
+                },
+                "required": ["label", "probability"],
+                "additionalProperties": true
+              },
+              { "type": "null" }
+            ]
+          },
+          "resolvedAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "session": {
+            "anyOf": [{ "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }, { "type": "null" }]
+          },
+          "status": { "type": "string", "enum": ["open", "resolved"] },
+          "task": {
+            "anyOf": [
+              { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": [
+          "anchor",
+          "at",
+          "author",
+          "body",
+          "id",
+          "kind",
+          "label",
+          "resolvedAt",
+          "session",
+          "status",
+          "task"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "prd": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "parent": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "section": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "text": { "type": "string" }
+            },
+            "required": ["human", "id", "line", "parent", "section", "text"],
+            "additionalProperties": true
+          }
+        },
+        "markdown": { "type": "string" },
+        "path": { "type": "string" },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "keys": {
+                "type": "object",
+                "properties": {
+                  "context": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "defers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "dependsOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "files": { "type": "array", "items": { "type": "string" } },
+                  "implements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  }
+                },
+                "required": ["context", "defers", "dependsOn", "files", "implements"],
+                "additionalProperties": true
+              },
+              "level": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "parent": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  { "type": "null" }
+                ]
+              },
+              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "title": { "type": "string" }
+            },
+            "required": ["human", "id", "keys", "level", "line", "parent", "title"],
+            "additionalProperties": true
+          }
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "draft": { "type": "boolean" },
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
+              },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "owner": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+              "provedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#t[1-9]\\d*$"
+                }
+              },
+              "text": { "type": "string" }
+            },
+            "required": ["draft", "human", "id", "line", "owner", "provedBy", "text"],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": ["markdown", "path", "sections"],
+      "additionalProperties": true
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "deferred",
+              "context",
+              "unmapped",
+              "blocked_on_human",
+              "failed",
+              "running",
+              "landed",
+              "done",
+              "pending",
+              "in_progress"
+            ]
+          }
+        },
+        "required": ["id", "status"],
+        "additionalProperties": true
+      }
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "parent": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "section": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "text": { "type": "string" }
+            },
+            "required": ["human", "id", "line", "parent", "section", "text"],
+            "additionalProperties": true
+          }
+        },
+        "markdown": { "type": "string" },
+        "path": { "type": "string" },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+              },
+              "keys": {
+                "type": "object",
+                "properties": {
+                  "context": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "defers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "dependsOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  },
+                  "files": { "type": "array", "items": { "type": "string" } },
+                  "implements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$"
+                    }
+                  }
+                },
+                "required": ["context", "defers", "dependsOn", "files", "implements"],
+                "additionalProperties": true
+              },
+              "level": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "parent": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^(?:prd|spec)(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                  { "type": "null" }
+                ]
+              },
+              "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "title": { "type": "string" }
+            },
+            "required": ["human", "id", "keys", "level", "line", "parent", "title"],
+            "additionalProperties": true
+          }
+        },
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "draft": { "type": "boolean" },
+              "human": { "type": "boolean" },
+              "id": {
+                "type": "string",
+                "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
+              },
+              "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+              "owner": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+              "provedBy": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#t[1-9]\\d*$"
+                }
+              },
+              "text": { "type": "string" }
+            },
+            "required": ["draft", "human", "id", "line", "owner", "provedBy", "text"],
+            "additionalProperties": true
+          }
+        }
+      },
+      "required": ["markdown", "path", "sections"],
+      "additionalProperties": true
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\/\\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "category": { "type": "string", "minLength": 1 },
+          "commits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "files": { "type": "array", "items": { "type": "string" } },
+                "parents": {
+                  "type": "array",
+                  "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                      { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                    ]
+                  }
+                },
+                "session": {
+                  "anyOf": [{ "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }, { "type": "null" }]
+                },
+                "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                "subject": { "type": "string" }
+              },
+              "required": ["files", "parents", "sections", "session", "sha", "subject"],
+              "additionalProperties": true
+            }
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+          },
+          "files": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The files the task creates or changes."
+          },
+          "humanGate": {
+            "type": "object",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["tag:human"] },
+                    { "type": "string", "pattern": "^path:[\\s\\S]*?$" }
+                  ]
+                }
+              },
+              "required": { "type": "boolean" }
+            },
+            "required": ["reasons", "required"],
+            "additionalProperties": true
+          },
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+          "model": { "type": "string", "minLength": 1 },
+          "orderedAfter": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reason": { "type": "string" },
+                "task": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+              },
+              "required": ["reason", "task"],
+              "additionalProperties": true
+            }
+          },
+          "parent": {
+            "anyOf": [
+              { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+              { "type": "null" }
+            ]
+          },
+          "prdSections": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+            ],
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
+          "sessions": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
+          },
+          "specSections": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+            ],
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A short imperative title, unique among the tasks in this plan."
+          },
+          "worktree": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "n": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                "session": {
+                  "anyOf": [{ "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }, { "type": "null" }]
+                },
+                "kind": { "type": "string", "enum": ["first", "retry", "escalation", "repair"] },
+                "model": { "type": "string" },
+                "reasoning": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "xhigh", "max"]
+                },
+                "harness": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "minLength": 1 },
+                        "version": { "type": "string" }
+                      },
+                      "required": ["name", "version"],
+                      "additionalProperties": true
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "startedAt": { "type": "string" },
+                "endedAt": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cachedInput": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cacheWrite": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "output": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "reasoning": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                  "additionalProperties": true
+                },
+                "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                "costSource": { "type": "string", "enum": ["reported", "priced", "unknown"] },
+                "route": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] },
+                    { "type": "null" }
+                  ]
+                },
+                "outcome": { "type": "string", "enum": ["verified", "failed", "open"] },
+                "failure": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["checks", "agent", "infra", "upstream"] },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "required": [
+                "task",
+                "n",
+                "session",
+                "kind",
+                "model",
+                "reasoning",
+                "harness",
+                "startedAt",
+                "endedAt",
+                "usage",
+                "cost",
+                "costSource",
+                "route",
+                "outcome",
+                "failure"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "usageEvents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["usage"] },
+                "ts": { "type": "string" },
+                "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "v": { "type": "number", "enum": [1] },
+                "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                "purpose": { "type": "string", "enum": ["review", "conflict"] },
+                "model": { "type": "string" },
+                "reasoning": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "xhigh", "max"]
+                },
+                "harness": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "version": { "type": "string" }
+                  },
+                  "required": ["name", "version"],
+                  "additionalProperties": true
+                },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cachedInput": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cacheWrite": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "output": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "reasoning": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                  "additionalProperties": true
+                },
+                "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                "route": { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] }
+              },
+              "required": [
+                "kind",
+                "ts",
+                "taskId",
+                "session",
+                "purpose",
+                "model",
+                "reasoning",
+                "harness",
+                "usage",
+                "cost",
+                "route"
+              ],
+              "additionalProperties": true
+            }
+          },
+          "terminal": { "type": "boolean" },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["status"] },
+                "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                "harness": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "version": { "type": "string" }
+                  },
+                  "required": ["name", "version"],
+                  "additionalProperties": true
+                },
+                "attempt": { "type": "string", "enum": ["first", "retry", "escalation", "repair"] },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "input": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cachedInput": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "cacheWrite": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "output": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    },
+                    "reasoning": {
+                      "anyOf": [
+                        { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": ["input", "cachedInput", "cacheWrite", "output", "reasoning"],
+                  "additionalProperties": true
+                },
+                "cost": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                "route": {
+                  "type": "string",
+                  "enum": ["subscription", "api", "gateway", "unified"]
+                },
+                "failure": { "type": "string", "enum": ["checks", "agent", "infra", "upstream"] },
+                "actor": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["orchestrator"] },
+                    { "type": "string", "pattern": "^human:[\\s\\S]*?$" },
+                    { "type": "string", "pattern": "^agent:[\\s\\S]*?$" }
+                  ]
+                },
+                "detail": { "type": "string" },
+                "model": { "type": "string", "minLength": 1 },
+                "reasoning": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "xhigh", "max"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+                },
+                "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "ts": { "type": "string" },
+                "v": { "type": "number", "enum": [1] }
+              },
+              "required": ["status", "taskId", "ts"],
+              "additionalProperties": true,
+              "allOf": [
+                {
+                  "not": {
+                    "required": ["route", "cost"],
+                    "properties": {
+                      "route": { "const": "subscription" },
+                      "cost": { "type": "number" }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "gate": {
+            "type": "object",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    { "type": "string", "enum": ["tag:human"] },
+                    { "type": "string", "pattern": "^path:[\\s\\S]*?$" }
+                  ]
+                }
+              },
+              "required": { "type": "boolean" }
+            },
+            "required": ["reasons", "required"],
+            "additionalProperties": true
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9]\\d*$"
+            }
+          },
+          "waiting": { "type": "boolean" },
+          "canStart": { "type": "boolean" },
+          "waitsOn": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+          },
+          "waitedOnBy": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+          }
+        },
+        "required": [
+          "branch",
+          "commits",
+          "dependsOn",
+          "files",
+          "humanGate",
+          "id",
+          "model",
+          "parent",
+          "prdSections",
+          "reasoning",
+          "sessions",
+          "specSections",
+          "status",
+          "title",
+          "worktree",
+          "events",
+          "gate",
+          "waiting"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "version": { "type": "number", "enum": [1] },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "past-limit",
+              "illegal-transition",
+              "interrupted-operation",
+              "non-human-approval",
+              "unknown-task",
+              "missing-trailers",
+              "landed-without-approval",
+              "missing-session"
+            ]
+          },
+          "message": { "type": "string" },
+          "sha": {
+            "anyOf": [{ "type": "string", "pattern": "^[0-9a-f]{40}$" }, { "type": "null" }]
+          },
+          "taskId": {
+            "anyOf": [
+              { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["kind", "message", "sha", "taskId"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": [
+    "baseBranch",
+    "feature",
+    "judgments",
+    "prd",
+    "sections",
+    "spec",
+    "tasks",
+    "version",
+    "warnings"
+  ],
+  "additionalProperties": true,
+  "$defs": {}
+}
