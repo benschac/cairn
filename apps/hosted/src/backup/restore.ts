@@ -68,7 +68,9 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
     const db = env.DB;
     yield* sweepRestores(env);
     const occupied = () =>
-      stored(() => db.prepare("select 1 from workspaces limit 1").first<number>());
+      stored(() =>
+        db.prepare("select 1 from workspaces union all select 1 from user limit 1").first<number>(),
+      );
     if ((yield* occupied()) !== null) return yield* new Occupied({});
     const run = randomUUID();
     yield* stored(() =>
@@ -214,7 +216,7 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
       const sha = digest.digest("hex");
       const claim = db
         .prepare(
-          "insert into admin_restore_claim(singleton,digest,owner,expires,fresh) values(1,?,?,unixepoch()+600,not exists(select 1 from workspaces)) on conflict(singleton) do update set owner=excluded.owner,digest=excluded.digest,expires=excluded.expires,fresh=(admin_restore_claim.expires<=unixepoch() and not exists(select 1 from workspaces))",
+          "insert into admin_restore_claim(singleton,digest,owner,expires,fresh) values(1,?,?,unixepoch()+600,not exists(select 1 from workspaces) and not exists(select 1 from user)) on conflict(singleton) do update set owner=excluded.owner,digest=excluded.digest,expires=excluded.expires,fresh=(admin_restore_claim.expires<=unixepoch() and not exists(select 1 from workspaces) and not exists(select 1 from user))",
         )
         .bind(sha, run);
       yield* Effect.tryPromise({ try: () => claim.run(), catch: () => new Occupied({}) });
@@ -260,7 +262,7 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
             ),
             db
               .prepare(
-                "insert into admin_restore_claim(singleton,digest,owner,expires,fresh,publishing) values(1,?,?,0,(exists(select 1 from admin_restore_claim where owner=? and digest=?) and not exists(select 1 from workspaces)),1) on conflict(singleton) do update set publishing=1,fresh=(admin_restore_claim.owner=excluded.owner and not exists(select 1 from workspaces))",
+                "insert into admin_restore_claim(singleton,digest,owner,expires,fresh,publishing) values(1,?,?,0,(exists(select 1 from admin_restore_claim where owner=? and digest=?) and not exists(select 1 from workspaces) and not exists(select 1 from user)),1) on conflict(singleton) do update set publishing=1,fresh=(admin_restore_claim.owner=excluded.owner and not exists(select 1 from workspaces) and not exists(select 1 from user))",
               )
               .bind(sha, run, run, sha),
           ),
