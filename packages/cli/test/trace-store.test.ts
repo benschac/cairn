@@ -21,6 +21,7 @@ import { SqlError } from "effect/sql/SqlError";
 import { TestClock } from "effect/testing";
 
 import {
+  migrations as migrate,
   NoteNotFound,
   SessionNotFound,
   SessionRecord,
@@ -337,8 +338,8 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
       expect(decisions).toEqual([{ id: "review" }]);
       expect(usage).toEqual([]);
       expect(history).toEqual([
-        { name: "usage_reports" },
         { name: "operations" },
+        { name: "usage_reports" },
         { name: "plan_decisions" },
       ]);
     }).pipe(Effect.provide(connection));
