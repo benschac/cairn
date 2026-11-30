@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, Schema, String } from "effect";
 import { redact } from "../src/redact.ts";
+import encoderFixtures from "./fixtures/redact-encoders.json" with { type: "json" };
 
 const secrets = {
   env: ["very-secret", "3000"],
@@ -153,12 +154,6 @@ it.effect("redacts the whole of a span that lies inside an earlier one", () =>
 );
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-/** Go's encoder also writes the ampersand and angle brackets as escapes. */
-const encodeGo = (value: unknown) =>
-  String.replace(
-    />/gu,
-    "\\u003e",
-  )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(encodeJson(value))));
 /** Each UTF-16 code unit of a character as a backslash, `u` and four lowercase hex digits. */
 const unitEscapes = (char: string) =>
   Array.join(
@@ -168,14 +163,16 @@ const unitEscapes = (char: string) =>
     ),
     "",
   );
-/** Python's encoder, by default, writes every non-ASCII code unit as an escape. */
-const encodePython = (value: unknown) =>
+/** Rewrite each character of a JSON text that matches the pattern as its code unit escapes. */
+const escapeMatching = (pattern: RegExp) => (json: string) =>
   Array.join(
-    Array.map(Array.fromIterable(encodeJson(value)), (char) =>
-      /\p{ASCII}/u.test(char) ? char : unitEscapes(char),
-    ),
+    Array.map(Array.fromIterable(json), (char) => (pattern.test(char) ? unitEscapes(char) : char)),
     "",
   );
+/** Go's encoder also writes the ampersand, the angle brackets and U+2028 and U+2029 as escapes. */
+const encodeGo = (value: unknown) => escapeMatching(/[&<>\u{2028}\u{2029}]/u)(encodeJson(value));
+/** Python's encoder writes every character outside printable ASCII as code unit escapes. */
+const encodePython = (value: unknown) => escapeMatching(/[^\x20-\x7e]/u)(encodeJson(value));
 const encoders = { json: encodeJson, go: encodeGo, python: encodePython };
 type Encoder = keyof typeof encoders;
 const readOutput = Schema.decodeSync(
@@ -299,5 +296,64 @@ it.effect("keeps a literal backslash before a secret that starts with an escaped
       ),
     );
     expect(results).toEqual(Array.map(levels, () => "\\[REDACTED:env]"));
+  }),
+);
+
+/**
+ * fixtures/redact-encoders.json was written by the real encoders, Python 3.14's json.dumps and Go
+ * 1.25's json.Marshal, both with their defaults. For each secret, `strings` holds json.dumps(s) and
+ * json.Marshal(s); `nested` holds the secret wrapped innermost first by each layer of `inner`, a
+ * Python layer being json.dumps({"output": text}) and a Go layer json.Marshal(map[string]string{
+ * "output": text}) run on the text piped through stdin, for the nestings python, python python, go,
+ * go go, go python and python go. Python's json.dump(..., indent=2) wrote the file, then oxfmt.
+ */
+const Fixtures = Schema.Struct({
+  strings: Schema.Array(
+    Schema.Struct({ text: Schema.String, python: Schema.String, go: Schema.String }),
+  ),
+  nested: Schema.Array(
+    Schema.Struct({
+      secret: Schema.String,
+      inner: Schema.Array(Schema.Literals(["python", "go"])),
+      document: Schema.String,
+    }),
+  ),
+});
+const fixtures = Schema.decodeUnknownSync(Fixtures)(encoderFixtures);
+
+it("writes each fixture string exactly as Python's and Go's encoders wrote it", () => {
+  expect(
+    Array.map(fixtures.strings, ({ text }) => ({
+      text,
+      python: encodePython(text),
+      go: encodeGo(text),
+    })),
+  ).toEqual(fixtures.strings);
+});
+
+it.effect("redacts a secret from a document written by Python's or Go's own encoder", () =>
+  Effect.gen(function* () {
+    const results = yield* Effect.forEach(fixtures.nested, ({ secret, inner, document }) => {
+      const line = encodeJson({ output: document });
+      return Effect.map(
+        redact(line, { env: [secret], credentials: [], deny: [] }),
+        ({ log, redactions }) => ({
+          secret,
+          inner,
+          read: unnest(line, inner),
+          redacted: unnest(log, inner),
+          redactions,
+        }),
+      );
+    });
+    expect(results).toEqual(
+      Array.map(fixtures.nested, ({ secret, inner }) => ({
+        secret,
+        inner,
+        read: secret,
+        redacted: "[REDACTED:env]",
+        redactions: { env: 1 },
+      })),
+    );
   }),
 );

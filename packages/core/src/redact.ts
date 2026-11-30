@@ -115,12 +115,6 @@ const jwtSpans = (value: string): ReadonlyArray<Span> => {
 
 /** A string's text after JSON escaping, without its quotes. */
 const escapeJson = (text: string) => String.slice(1, -1)(encodeString(text));
-/** Go's encoder, by default, also writes the ampersand and angle brackets as escapes. */
-const escapeGo = (text: string) =>
-  String.replace(
-    />/gu,
-    "\\u003e",
-  )(String.replace(/</gu, "\\u003c")(String.replace(/&/gu, "\\u0026")(escapeJson(text))));
 /** Each UTF-16 code unit of a character as a backslash, `u` and four lowercase hex digits. */
 const unitEscapes = (char: string) =>
   Array.join(
@@ -131,21 +125,33 @@ const unitEscapes = (char: string) =>
     "",
   );
 /**
- * Python's encoder, by default, also writes every non-ASCII character as the escapes of its UTF-16
- * code units, a pair of surrogates outside the basic plane. An ASCII text escapes as JSON does.
+ * Escape as JSON does, then write each character the pattern matches as the escapes of its code
+ * units. No escape JSON writes contains such a character, so none is escaped twice.
  */
-const escapePython = (text: string) =>
+const escapeMatching = (pattern: RegExp) => (text: string) =>
   Array.join(
     Array.map(Array.fromIterable(escapeJson(text)), (char) =>
-      /\p{ASCII}/u.test(char) ? char : unitEscapes(char),
+      pattern.test(char) ? unitEscapes(char) : char,
     ),
     "",
   );
+/**
+ * Go's encoder, by default, also writes the ampersand, the angle brackets, the line separator
+ * U+2028 and the paragraph separator U+2029 as escapes. Since Go 1.22 it writes backspace and form
+ * feed as `\b` and `\f`, as JSON does.
+ */
+const escapeGo = escapeMatching(/[&<>\u{2028}\u{2029}]/u);
+/**
+ * Python's encoder, by default, also writes every character outside printable ASCII, DEL and
+ * non-ASCII alike, as the escapes of its UTF-16 code units, a pair of surrogates outside the basic
+ * plane. A text of printable ASCII escapes as JSON does.
+ */
+const escapePython = escapeMatching(/[^\x20-\x7e]/u);
 const escapes = [escapeJson, escapeGo, escapePython];
 /**
  * The forms a literal takes in a decoded string: as written, and escaped once or twice by a JSON
  * encoder, as when a tool's JSON output is stored in a JSON string. A plain literal has one form,
- * and an ASCII literal gains none from Python's encoder.
+ * and a printable ASCII literal gains none from Python's encoder.
  */
 const formsOf = (secret: string) =>
   Array.dedupe(
