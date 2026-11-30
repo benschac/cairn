@@ -1912,6 +1912,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       if (current.drawn !== spec) writes.push({ file: "spec.md", text: current.drawn });
       writes.push({ file: "spec.json", text: indexText });
       if (judgmentsFile !== undefined) writes.push({ file: "judgments.json", text: judgmentsFile });
+      const reviewedJudgments = yield* Ref.get(judged);
       return yield* new PlanningCheckpoint({
         state: pending(
           {
@@ -1924,15 +1925,12 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
             lint: current.findings,
             new: Array.map(fresh, (task) => task.id),
           },
-          { writes, judgments: everything },
+          { writes, judgments: reviewedJudgments },
         ),
       });
     });
   const terminalReview = yield* Effect.serviceOption(TerminalTaskReview);
-  if (
-    options.checkpoints === true &&
-    (Option.isNone(terminalReview) || Array.isReadonlyArrayEmpty(orderings.applied))
-  )
+  if (options.checkpoints === true && Option.isNone(terminalReview))
     return yield* checkpoint(first);
   let [review] = initialTransition(manifestReviewMachine);
   let stacked = orderings.applied;
@@ -2019,12 +2017,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       [review] = transition(manifestReviewMachine, review, { type: "undoFinished" });
     }
   }
-  if (options.checkpoints === true && Option.isSome(terminalReview)) {
-    yield* Ref.set(terminalReview.value, review.value === "accepted" ? "yes" : "no");
-    return yield* checkpoint(current);
-  }
   if (review.value === "accepted") {
-    const { drafted, drawn } = current;
     yield* Ref.update(
       judged,
       Array.map((j) => {
@@ -2055,6 +2048,13 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
         };
       }),
     );
+  }
+  if (options.checkpoints === true && Option.isSome(terminalReview)) {
+    yield* Ref.set(terminalReview.value, review.value === "accepted" ? "yes" : "no");
+    return yield* checkpoint(current);
+  }
+  if (review.value === "accepted") {
+    const { drafted, drawn } = current;
     const encoded = yield* Schema.encodeEffect(ManifestJson)(drafted);
     yield* writeCairn("manifest.json", withNewline(encoded));
     yield* Console.log(`Wrote ${CAIRN_DIRECTORY}/manifest.json`);

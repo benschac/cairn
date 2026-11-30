@@ -2,7 +2,7 @@ import { TerminalCapabilities } from "effect/cli";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { delimiter } from "node:path";
 import { expect, it } from "@effect/vitest";
-import { OperationError, PlanResult } from "@prddd/contract";
+import { Manifest, OperationError, PlanResult } from "@prddd/contract";
 import { Array, Config, Effect, FileSystem, Layer, Option, Path, Schema, String } from "effect";
 import { TestConsole } from "effect/testing";
 import { vi } from "vitest";
@@ -136,7 +136,7 @@ it.effect.each([true, false])(
         Effect.provide(
           Layer.merge(
             repo.checkout,
-            scriptedTerminal(["accept", "yes", "yes"], (line) =>
+            scriptedTerminal(["accept", "yes", "set t1 opus high", "yes"], (line) =>
               Effect.sync(() => {
                 prompts.push(line);
               }),
@@ -155,13 +155,18 @@ it.effect.each([true, false])(
           : [
               "Is this what you meant? [a]ccept, [r]ewrite, [d]elete, [s]kip: ",
               "Draft tasks from this spec? [y/N] ",
-              "Write manifest.json? [y/N] ",
+              "Write manifest.json? [y/N, set <task> <model> [reasoning]] ",
+              "Write manifest.json? [y/N, set <task> <model> [reasoning]] ",
             ],
       );
       const accepted = yield* fs.readFileString(at("prd.md"));
       expect(String.includes("Draft:")(accepted)).toBe(automatic);
       const saved = yield* fs.readFileString(at("manifest.json"));
-      expect(saved).toContain("Keep a note");
+      const manifest = yield* Schema.decodeEffect(Schema.fromJsonString(Manifest))(saved);
+      expect(manifest.tasks[0]).toMatchObject({
+        title: "Keep a note",
+        model: automatic ? "sonnet" : "opus",
+      });
     }).pipe(withPlatform),
   60_000,
 );
