@@ -48,7 +48,9 @@ const sharing =
   "### Sharing {#spec.capture.sharing}\n\n- Under: `spec.capture`\n- Implements: `prd.share`\n- Files: `src/share.ts`\n\nShare a note.\n";
 const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
   drafted: TaskDraft,
-  specReply: Effect.Effect<string, PlannerError> = Effect.succeed(spec),
+  specReply: (
+    at: (name: string) => string,
+  ) => Effect.Effect<string, PlannerError, FileSystem.FileSystem> = () => Effect.succeed(spec),
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -64,7 +66,7 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
     Layer.succeed(
       Planner,
       stubPlanner({
-        spec: () => specReply,
+        spec: () => specReply(at).pipe(Effect.provideService(FileSystem.FileSystem, fs)),
         sections: () => Effect.succeed(sharing),
         tasks: () => Ref.update(taskCalls, (n) => n + 1).pipe(Effect.as([drafted])),
       }),
@@ -278,8 +280,7 @@ it.effect("a spec review lists the sections this run will draft tasks for, and n
 
 it.effect("retrying a statements review whose answers were saved says to restart planning", () =>
   Effect.gen(function* () {
-    const { fs, at, start, next, nextLive } = yield* fixtureWith(
-      draft,
+    const { fs, at, start, next, nextLive } = yield* fixtureWith(draft, () =>
       Effect.fail(new PlannerError({ call: "spec", reason: "unavailable" })),
     );
     const statements = yield* Effect.map(start, requireDecision);
@@ -293,5 +294,28 @@ it.effect("retrying a statements review whose answers were saved says to restart
       code: "stale-decision",
       message: expect.stringContaining("Restart planning to keep those answers."),
     });
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("an edit to prd.md while the planner writes the spec makes its decision stale", () =>
+  Effect.gen(function* () {
+    const { fs, at, start, next } = yield* fixtureWith(draft, (path) =>
+      Effect.gen(function* () {
+        const files = yield* FileSystem.FileSystem;
+        const prdNow = yield* files.readFileString(path("prd.md")).pipe(Effect.orDie);
+        yield* files
+          .writeFileString(path("prd.md"), prdNow + "\nEdited while drafting.\n")
+          .pipe(Effect.orDie);
+        return spec;
+      }),
+    );
+    const statements = yield* Effect.map(start, requireDecision);
+    const refused = yield* Effect.flip(next(statements.decision, null, {}));
+    expect(refused).toMatchObject({
+      code: "stale-decision",
+      message: expect.stringContaining(".cairn/prd.md"),
+    });
+    const kept = yield* fs.readFileString(at("prd.md"));
+    expect(kept).toContain("Edited while drafting.");
   }).pipe(Effect.provide(NodeServices.layer)),
 );
