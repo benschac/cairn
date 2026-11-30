@@ -1,6 +1,8 @@
 import { Way, httpsHref, supportHref } from "@prddd/contract/hosted";
 import {
   Array,
+  Config,
+  ConfigProvider,
   Effect,
   HashSet,
   Option,
@@ -22,6 +24,43 @@ export const Domain = Schema.Union([
 export const StageName = Schema.String.check(
   Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/u),
 );
+
+/**
+ * The stage an operator names with PRDDD_STAGE, if any. CAIRN_STAGE was its old name: a shell that still sets only
+ * that one would get the package scripts' default stage, prod, so it fails before anything is planned or deployed.
+ */
+export const configuredStage = Config.flatMap(
+  Config.all({
+    stage: Config.option(Config.schema(StageName, "PRDDD_STAGE")),
+    retired: Config.option(Config.String("CAIRN_STAGE")),
+  }),
+  ({ stage, retired }) =>
+    Option.isNone(stage) && Option.isSome(retired)
+      ? Config.fail(
+          new ConfigProvider.SourceError({
+            message: "CAIRN_STAGE was renamed PRDDD_STAGE. Set PRDDD_STAGE and unset CAIRN_STAGE.",
+          }),
+        )
+      : Config.succeed(stage),
+);
+
+/** The stage being deployed: Alchemy's `--stage`, which PRDDD_STAGE must match when it is set. */
+export const deployStage = (active: string) =>
+  Config.flatMap(
+    configuredStage,
+    Option.match({
+      onNone: () => Config.succeed(active),
+      onSome: (explicit) =>
+        explicit === active
+          ? Config.succeed(active)
+          : Config.fail(
+              new ConfigProvider.SourceError({
+                message: "PRDDD_STAGE must match the Alchemy --stage.",
+              }),
+            ),
+    }),
+  );
+
 export const BillingMode = Schema.Literals(["managed", "off"]);
 
 /** How sign-in links and invitations leave: `send` mails them, `print` writes them to the log. */
