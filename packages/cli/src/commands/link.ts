@@ -1,20 +1,21 @@
 import type { Manifest, Sha } from "@prddd/contract";
 import { sectionIdsOf } from "@prddd/core/section-ids";
-import { Array, Console, Effect, Layer, Option, Record, Stdio, Struct, pipe } from "effect";
+import { Array, Console, Context, Effect, Option, Record, Stdio, Struct, pipe } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
-import { layer as gitLayer } from "../git-live.ts";
+import { argumentsFor, gitOfCheckout, linkError, linkOperation } from "../operations/link.ts";
+import { errorOf, runOperation } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
 import { Git } from "../git.ts";
 import { pathOfArgs } from "../link-args.ts";
 import type { LinkPlan } from "../link-args.ts";
-import { MainCheckout } from "../main-checkout.ts";
 import { loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 
 /** The port `prd serve` uses. */
 export const DEFAULT_BASE = "http://localhost:4310";
 
 /** What `prd link` and `prd note add` check their arguments against, read from the repository. */
-export const planOf = Effect.gen(function* () {
+const readPlan = Effect.gen(function* () {
   const git = yield* Git;
   const [prd, spec, manifest] = yield* Effect.all([loadPrd, loadSpec, loadManifest]);
   const commits = yield* git.log(manifest);
@@ -34,6 +35,16 @@ export const planOf = Effect.gen(function* () {
   } satisfies LinkPlan;
 });
 
+class LinkSnapshot extends Context.Service<LinkSnapshot, LinkPlan>()("cli/LinkSnapshot") {}
+export const planOf = Effect.serviceOption(LinkSnapshot).pipe(
+  Effect.flatMap(Option.match({ onNone: () => readPlan, onSome: Effect.succeed })),
+);
+/** Keep the head used to interpret CLI arguments through the entire operation. */
+export const withLinkSnapshot = <A, E, R>(action: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(
+    readPlan.pipe(Effect.mapError((error) => errorOf(linkError(error), []))),
+    (snapshot) => Effect.provideService(action, LinkSnapshot, snapshot),
+  );
 /** The arguments after the `link` subcommand, in the order they were typed. */
 const tokensAfterLink = Effect.map(
   Effect.flatMap(Stdio.Stdio, ({ args }) => args),
@@ -111,15 +122,18 @@ export const linkCommand = Command.make(
   }),
 
   ({ base }) =>
-    Effect.flatMap(tokensAfterLink, (tokens) => link({ base, tokens })).pipe(
-      Effect.provide(
-        Layer.unwrap(
-          Effect.gen(function* () {
-            const root = yield* (yield* MainCheckout).root;
-            return gitLayer(root);
-          }),
-        ),
-      ),
+    Effect.gen(function* () {
+      const tokens = yield* tokensAfterLink;
+      const steps = yield* argumentsFor(tokens).pipe(
+        Effect.mapError((error) => errorOf(error, [])),
+      );
+      const { url } = yield* runOperation(linkOperation, { base, steps });
+      yield* Console.log(url);
+    }).pipe(
+      withLinkSnapshot,
+      Effect.provide(gitOfCheckout),
+      Effect.catchTag("NotARepository", (error) => Effect.fail(errorOf(error, []))),
+      reportOperationError,
     ),
 ).pipe(
   Command.withDescription("Print a link into the viewer to a section, task, commit, file or line"),

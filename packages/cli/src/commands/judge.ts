@@ -1,3 +1,4 @@
+import { JudgeFlagged } from "../operations/tool-error.ts";
 import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
 import { routingOf } from "@prddd/core/catalog";
@@ -14,13 +15,16 @@ import {
   HashMap,
   Option,
   Path,
-  Runtime,
   Schema,
   String,
   Struct,
 } from "effect";
 import { Command, Flag } from "effect/cli";
 
+import { liveJudgeOperation } from "../operations/judge.ts";
+import { runOperation } from "../operations/run.ts";
+import { reportOperationError } from "../operations/cli.ts";
+import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { replaceFile } from "../atomic-write.ts";
 import { Judge } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
@@ -33,17 +37,7 @@ import {
   loadSpecIndex,
 } from "../workspace.ts";
 
-/** `prd judge --strict` found a `flag`. */
-export class JudgeFlagged extends Schema.TaggedError<
-  JudgeFlagged,
-  { readonly brand: unique symbol }
->()("JudgeFlagged", { flags: Schema.Int }) {
-  override readonly [Runtime.errorReported] = false;
-  override get message() {
-    return `prd judge found ${this.flags} ${this.flags === 1 ? "flag" : "flags"}`;
-  }
-}
-
+export { JudgeFlagged } from "../operations/tool-error.ts";
 /** What `judgePlan` takes: the two flags of `prd judge`. */
 export interface JudgeOptions {
   /** Ignore previous judgments and ask again. */
@@ -246,7 +240,11 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
   const text = yield* judgmentsText(judgments);
-  yield* replaceFile(path.join(root, CAIRN_DIRECTORY, "judgments.json"), text);
+  const target = path.join(root, CAIRN_DIRECTORY, "judgments.json");
+  const recorder = yield* Effect.serviceOption(WriteLog);
+  yield* Option.isSome(recorder)
+    ? writeFileAtomic(target, text).pipe(Effect.provideService(WriteLog, recorder.value))
+    : replaceFile(target, text);
 
   // Spec and PRD IDs have different prefixes, so one map holds the lines of both files.
   const lines = HashMap.fromIterable(
@@ -282,11 +280,7 @@ export const judgeCommand = Command.make(
     ),
   },
   (options) =>
-    Effect.gen(function* () {
-      const config = yield* loadConfig;
-      yield* judgePlan(options).pipe(Effect.provide(Judge.live(config)));
-    }).pipe(
-      // The failure logs its own message once; the runtime does not print it again.
-      Effect.tapErrorTag("JudgeFlagged", (error) => Effect.logError(error.message)),
+    runOperation(liveJudgeOperation, options, (message) => Console.log(message)).pipe(
+      reportOperationError,
     ),
 ).pipe(Command.withDescription("Judge the spec and manifest again and write judgments.json"));

@@ -1,3 +1,8 @@
+import { JUDGING_SKIPPED } from "../commands/plan.ts";
+import { liveJudgeOperation } from "../operations/judge.ts";
+import { statsOperation } from "../operations/stats.ts";
+import { liveLinkOperation } from "../operations/link.ts";
+import { liveNoteAddOperation, liveNoteResolveOperation } from "../operations/note.ts";
 import { OperationError } from "@prddd/contract";
 import type { Operation, Operational, OperationEffect } from "@prddd/contract";
 import { Array, Effect, Schema, String } from "effect";
@@ -63,7 +68,11 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
     legacy = false,
   ) =>
     Effect.gen(function* () {
-      const value = yield* runOperation(operation, payload, progress);
+      let skipped = false;
+      const value = yield* runOperation(operation, payload, (message, done, total) => {
+        if (name === "judge" && message === JUDGING_SKIPPED) skipped = true;
+        return progress(message, done, total);
+      });
       const structuredContent = yield* Schema.encodeEffect(output)(value).pipe(Effect.orDie);
       const text =
         !legacy && summary !== undefined
@@ -73,7 +82,10 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
             ).pipe(Effect.orDie);
       return new McpSchema.CallToolResult({
         structuredContent,
-        content: [McpSchema.TextContent.make({ text })],
+        content: Array.prepend(
+          skipped ? [McpSchema.TextContent.make({ text: JUDGING_SKIPPED })] : [],
+          McpSchema.TextContent.make({ text }),
+        ),
       });
     }).pipe(
       Effect.catch((error) =>
@@ -114,4 +126,9 @@ export const tools = [
       "\n",
     ),
   ),
+  tool(liveJudgeOperation),
+  tool(statsOperation),
+  tool(liveLinkOperation),
+  tool(liveNoteAddOperation),
+  tool(liveNoteResolveOperation),
 ];

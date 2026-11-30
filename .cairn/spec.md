@@ -4327,11 +4327,12 @@ As each of these commands ships, it gets its operation and its tool. They are in
 | `judge`        | `prd judge`            | `{ fresh: boolean; strict: boolean }`                     | `{ judgments: Array<Judgment>; flags: number }` | `local-write`, `model-cost` |
 | `stats`        | `prd stats --json`     | `{ category: string \| null; since: string \| null }`     | the `--json` shape of `spec.status.cairn-stats` | `read`                      |
 | `link`         | `prd link`             | `{ steps: Array<LinkArg>; base: string \| null }`         | `{ path: string; url: string }`                 | `read`                      |
-| `note-add`     | `prd note add`         | `{ kind; author; session; body; anchor: Array<LinkArg> }` | `{ id: NoteId; link: string }`                  | `local-write`               |
+| `note-add`     | `prd note add`         | `{ kind; author; session; body; anchor: Array<LinkArg> }` | `{ id: NoteId; link: string }`                  | `local-write`, `model-cost` |
 | `note-resolve` | `prd note resolve`     | `{ id: NoteId }`                                          | `{ id: NoteId }`                                | `local-write`               |
 | `serve-start`  | `prd serve`            | `{}`                                                      | `{ url: string; alreadyRunning: boolean }`      | `read`                      |
 | `serve-stop`   | (stopping `prd serve`) | `{}`                                                      | `{ stopped: boolean }`                          | `read`                      |
 
+- `note-add` calls a model to label the note only when a judge is configured. Without a judge it stores the note without a label.
 - `judge` with `strict: true` and flags present returns `judge-flagged`, the error the CLI's exit 1 stands for.
 - `LinkArg` is the structured form of `prd link`'s tokens: one of `{ section }`, `{ passage: { section, text } }`, `{ task }`, `{ commit }`, `{ file }`, `{ lines: { start, end, old } }`, `{ stack }`, `{ segment }`, `{ turn }` or `{ note }`. The operation turns the list into tokens and runs `stepsOfArgs`, so both interfaces validate one way and fail with the same messages.
 - `serve-start` runs the server layer of `serve.ts` in a fiber forked into the MCP server's root scope. It returns once the port is listening, without holding the call open. A second call while the server runs returns the same URL with `alreadyRunning: true`. A port that is taken fails with `port-in-use`. `serve-stop` interrupts the fiber. Closing the MCP server stops it as well. The CLI's `prd serve` still blocks until Ctrl-C, so the CLI does not start these two through `runOperation`. They share the layer.
