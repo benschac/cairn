@@ -158,15 +158,14 @@ type Loaded<A> = Effect.Effect<
 >;
 
 /** A required file: absent is `MissingFile`. */
-const required = <A>(
+const required = Effect.fnUntraced(function* <A>(
   name: string,
   decode: (file: string, text: string) => Effect.Effect<A, MalformedFile>,
-): Loaded<A> =>
-  Effect.gen(function* () {
-    const { file, text } = yield* readText(name);
-    const content = yield* Effect.fromOption(text, () => new MissingFile({ file }));
-    return yield* decode(file, content);
-  });
+) {
+  const { file, text } = yield* readText(name);
+  const content = yield* Effect.fromOption(text, () => new MissingFile({ file }));
+  return yield* decode(file, content);
+});
 
 /** An optional file: absent is none. */
 const optional = <A>(
