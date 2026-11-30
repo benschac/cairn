@@ -27,6 +27,8 @@ import {
   withIgnoredLine,
 } from "../src/commands/init.ts";
 import { MainCheckout, NotARepository } from "../src/main-checkout.ts";
+import { initOperation } from "../src/operations/init.ts";
+import { runOperation } from "../src/operations/run.ts";
 
 const directoryOf = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -248,6 +250,30 @@ it.effect("init that cannot read .gitignore fails before it makes .cairn/", () =
       expect(Exit.isFailure(exit)).toBe(true);
       expect(made).toBe(false);
       expect(names).toEqual([".gitignore"]);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("init with a .gitignore that is a symbolic link fails with file-error", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* directoryOf;
+      const shared = yield* directoryOf;
+      const target = path.join(shared, "gitignore");
+      yield* fs.writeFileString(target, "node_modules\n");
+      yield* fs.symlink(target, path.join(root, ".gitignore"));
+      const error = yield* Effect.flip(
+        runOperation(initOperation, {}).pipe(Effect.provide(MainCheckout.fixed(root))),
+      );
+      expect(error).toMatchObject({
+        code: "file-error",
+        message: ".gitignore is not a regular file",
+      });
+      const kept = yield* fs.readFileString(target);
+      const made = yield* fs.exists(path.join(root, ".cairn"));
+      expect([kept, made]).toEqual(["node_modules\n", false]);
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
