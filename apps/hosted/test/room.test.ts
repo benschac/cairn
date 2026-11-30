@@ -2,6 +2,7 @@ import { Event, PrdSectionId } from "@prddd/contract";
 import {
   DocumentId,
   EventId,
+  Forbidden,
   NotFound,
   InvalidInput,
   StaleAuthorization,
@@ -602,8 +603,13 @@ it.effect("withdrawing a guest grant narrows a public socket to read", () =>
     expect(updated.access).toEqual("read");
     const event = yield* eventOf(0);
     yield* append(document, 1, [event]);
-    const remaining = yield* Queue.poll(reader.messages);
-    expect(remaining).toEqual(Option.none());
+    const visible: RoomMessage = { seq: 2, type: "visibility", visibility: "public" };
+    yield* inRoom(
+      document,
+      Sockets.use((sockets) => sockets.broadcast(visible)),
+    );
+    const frame = yield* next(reader);
+    expect(frame).toEqual(visible);
   }),
 );
 
@@ -625,5 +631,34 @@ it.effect("revoking an agent advances the epoch only for its scoped documents", 
     const stale = yield* Effect.flip(append(scoped, 0, [event]));
     expect(stale).toBeInstanceOf(StaleAuthorization);
     yield* append(other, 0, [event]);
+  }),
+);
+
+it.effect("member removal preserves the final owner and releases exactly one seat", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const second = yield* signIn(address("second-owner"));
+    const doc = yield* addDocument(owner.workspaceId, owner.userId);
+    const member = (user: UserId) =>
+      revoke({ kind: "member", workspace: owner.workspaceId, user }).pipe(Effect.provide(bindings));
+    yield* SqlClient.SqlClient.use((sql) =>
+      Effect.all([
+        sql`insert into member(id,userId,organizationId,role,createdAt) select ${randomId("mem")},${second.userId},organization_id,'owner',0 from workspaces where id=${owner.workspaceId}`,
+        sql`update usage set members=3 where workspace_id=${owner.workspaceId}`,
+      ]),
+    ).pipe(Effect.provide(bindings));
+    yield* member(second.userId);
+    yield* member(second.userId);
+    const denied = yield* Effect.flip(member(owner.userId));
+    const counts = yield* Effect.promise(() =>
+      env.DB.prepare(
+        "select u.members,d.access_epoch from usage u join documents d on d.workspace_id=u.workspace_id where d.id=?",
+      )
+        .bind(doc)
+        .first(),
+    );
+    expect(denied).toBeInstanceOf(Forbidden);
+    expect(counts).toEqual({ members: 2, access_epoch: 1 });
   }),
 );
