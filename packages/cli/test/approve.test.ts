@@ -16,6 +16,7 @@ import {
   Struct,
 } from "effect";
 
+import { readFileSync } from "node:fs";
 import { vi } from "vitest";
 
 import { approve, ApprovalRefused } from "../src/commands/approve.ts";
@@ -232,13 +233,20 @@ it.live("prints the reviewer checklist before reporting approval", () =>
         "\nDone when:\n\n- Rows persist. {#prd.store#v1}\n- The display reads well. <!-- human --> {#prd.store#v2}\n",
     },
     ada,
-    () =>
+    (root) =>
       Effect.gen(function* () {
-        const printed = vi.fn<(...args: ReadonlyArray<unknown>) => void>();
+        const before = yield* eventsFile(root);
+        const path = yield* Path.Path;
+        const file = path.join(root, ".cairn", "events.jsonl");
+        const printed = vi.fn<(...args: ReadonlyArray<unknown>) => void>((...args) => {
+          if (args[0] !== "t1 done") expect(readFileSync(file, "utf8")).toBe(before);
+        });
         const base = yield* Console.Console;
         yield* approve("t1").pipe(
           Effect.provideService(Console.Console, Struct.assign(base, { log: printed })),
         );
+        const after = yield* eventsFile(root);
+        expect(after).toContain("human:Ada");
         expect(printed.mock.calls).toEqual([
           ["Done when:\n- [ ] A person judges this: The display reads well.\n- [ ] Rows persist."],
           ["t1 done"],
