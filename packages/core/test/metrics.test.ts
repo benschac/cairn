@@ -104,3 +104,13 @@ it("groups by the first attempt and attributes the PRD's three-model costs to ve
     ["uncategorised", "C", "0.86", 100],
   ]);
 });
+
+it("reports unknown cache utilization when an attempt lacks a cache count", () => {
+  const missing = Struct.assign(input, {
+    usage: Struct.assign(input.usage, { cachedInput: null }),
+  });
+  expect(metric([task([missing])]).cacheUtilization).toBeNull();
+  expect(metric([task([input, missing])]).cacheUtilization).toBeNull();
+  const zero = Struct.assign(input, { usage: Struct.assign(input.usage, { cachedInput: 0 }) });
+  expect(metric([task([zero])]).cacheUtilization).toBe(0);
+});

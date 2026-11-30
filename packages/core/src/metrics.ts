@@ -95,6 +95,7 @@ export const metricsOf = (
       terminals = 0;
     let input = 0,
       cached = 0,
+      cacheReported = true,
       reasoning = 0,
       reasoningReported = false,
       findings = 0,
@@ -139,9 +140,11 @@ export const metricsOf = (
           knownAttemptCost += attempt.cost;
           pricedAttempts++;
         }
-        if (attempt.usage.input !== null) {
+        if (attempt.usage.input === null || attempt.usage.cachedInput === null)
+          cacheReported = false;
+        else {
           input += attempt.usage.input;
-          cached += attempt.usage.cachedInput ?? 0;
+          cached += attempt.usage.cachedInput;
         }
         if (attempt.usage.reasoning !== null) {
           reasoningReported = true;
@@ -165,7 +168,7 @@ export const metricsOf = (
       terminalFailureRate: terminals / n,
       costPerAttempt: ratio(knownAttemptCost, pricedAttempts),
       failedAttemptShare: ratio(failed, evaluatedAttempts) ?? 0,
-      cacheUtilization: ratio(cached, input),
+      cacheUtilization: cacheReported ? ratio(cached, input) : null,
       reasoningPerVerified: reasoningReported ? ratio(reasoning, verified) : null,
       findingsPerVerified: hasLabels ? ratio(findings, verified) : null,
       leftOut: { attempts: leftOut, tasks: leftOutTasks },
