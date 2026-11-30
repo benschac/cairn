@@ -1,4 +1,4 @@
-import { Attempt, TaskId } from "@prddd/contract";
+import { Attempt, TaskId, UsageEvent } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, Struct } from "effect";
 import { metricsOf, type MetricTask } from "../src/metrics.ts";
@@ -114,4 +114,26 @@ it("reports unknown cache utilization when an attempt lacks a cache count", () =
   expect(metric([task([input, missing])]).cacheUtilization).toBeNull();
   const zero = Struct.assign(input, { usage: Struct.assign(input.usage, { cachedInput: 0 }) });
   expect(metric([task([zero])]).cacheUtilization).toBe(0);
+});
+
+it("counts a review session's input in cache utilization and its unknown cost in no attempt", () => {
+  const review = Schema.decodeUnknownSync(UsageEvent)({
+    kind: "usage",
+    ts: "2026-01-01T01:00:00Z",
+    taskId: "t1",
+    session: "s_abcdef",
+    purpose: "review",
+    model: "worker",
+    reasoning: "high",
+    harness: { name: "codex", version: "1" },
+    usage: { input: 100, cachedInput: 80, cacheWrite: null, output: 10, reasoning: null },
+    cost: null,
+    route: "subscription",
+  });
+  expect(metric([task([input], { usageEvents: [review] })])).toMatchObject({
+    // (40 + 80) cached of (100 + 100) input
+    cacheUtilization: 0.6,
+    // The task is left out for the review's unknown cost; its one attempt has a known cost.
+    leftOut: { tasks: 1, attempts: 0 },
+  });
 });
