@@ -16,7 +16,7 @@ import { assignSectionIds } from "@prddd/core/section-ids";
 import { Array, DateTime, Effect, Option, Schema, Struct } from "effect";
 import { Hex } from "effect/encoding";
 import { SqlClient } from "effect/sql";
-import { Blobs, StoredBody } from "../blobs.ts";
+import { Blobs, StoredBody, INLINE_LIMIT_BYTES, blobKey } from "../blobs.ts";
 import { RoomWrites } from "./writes.ts";
 
 export interface Writer {
@@ -73,6 +73,15 @@ export const makeRevisions = Effect.gen(function* () {
         input.author.principal,
         input.clientId,
       ]).pipe(Effect.orDie);
+      const revision = RevisionId.make(randomId("rev"));
+      const sourceBytes = new TextEncoder().encode(input.markdown).byteLength;
+      const markdown =
+        sourceBytes > cap ? input.markdown : assignSectionIds(input.markdown, input.kind).markdown;
+      const bytes = new TextEncoder().encode(markdown);
+      if (bytes.byteLength > INLINE_LIMIT_BYTES && bytes.byteLength <= cap)
+        yield* sql`insert into pending_blobs(revision,body_key) values (${revision},${blobKey(input.documentId, revision)})`.pipe(
+          Effect.orDie,
+        );
       const id = yield* writes
         .acceptOnce({ clientId: key, epoch: input.epoch, result: RevisionId }, (next) =>
           Effect.gen(function* () {
@@ -80,27 +89,24 @@ export const makeRevisions = Effect.gen(function* () {
             const parent = Option.getOrNull(Option.map(head, (value) => value.id));
             if (input.base !== parent) {
               if (Option.isNone(head))
-                return yield* new NotFound({ message: "Revision not found." });
+                return yield* new StaleRevision({
+                  message: "There is no current revision of this kind.",
+                  current: null,
+                });
               const body = yield* read(head.value.id);
               return yield* new StaleRevision({
                 message: "The document has changed.",
                 current: body,
               });
             }
-            if (
-              !Schema.is(WellFormedText)(input.markdown) ||
-              new TextEncoder().encode(input.markdown).byteLength > cap
-            )
+            if (!Schema.is(WellFormedText)(input.markdown) || sourceBytes > cap)
               return yield* invalid("Markdown must be well-formed UTF-8 and at most 5 MiB.");
-            const { markdown } = assignSectionIds(input.markdown, input.kind);
-            const bytes = new TextEncoder().encode(markdown);
             if (bytes.byteLength > cap)
               return yield* invalid("Markdown with section IDs exceeds 5 MiB.");
             const digest = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", bytes));
             const hash = Sha256Hex.make(Hex.encode(new Uint8Array(digest)));
             if (restoredFrom === null && Option.isSome(head) && head.value.hash === hash)
               return { messages: [], result: head.value.id };
-            const revision = RevisionId.make(randomId("rev"));
             const stored = yield* blobs
               .store(input.documentId, revision, markdown)
               .pipe(Effect.orDie);

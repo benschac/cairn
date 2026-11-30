@@ -9,6 +9,7 @@ import {
   ManagedRuntime,
   Option,
   Schema,
+  Semaphore,
   String,
 } from "effect";
 import type { Scope } from "effect";
@@ -52,7 +53,8 @@ export type RoomServices =
   | Sockets
   | RoomWrites
   | RoomEvents
-  | RoomRpcHttp;
+  | RoomRpcHttp
+  | RevisionMirror;
 
 /**
  * The room's migrations, by `<number>_<name>`. A migration is never edited once it lands: a change is
@@ -66,78 +68,135 @@ const migrations = SqliteMigrator.layer({
   }),
 });
 
-/** The room's answers to the Worker's RPCs. */
-const handlers = (db: D1Database) =>
-  RoomRpcs.toLayer(
+/** A save spanning room storage and D1 arms a durable repair before it can commit. */
+class RevisionMirror extends Context.Service<
+  RevisionMirror,
+  {
+    readonly afterSave: <E>(
+      epoch: number,
+      save: Effect.Effect<RevisionBody, E>,
+    ) => Effect.Effect<RevisionBody, E | StaleAuthorization>;
+    readonly repair: Effect.Effect<void>;
+  }
+>()("@prddd/hosted/RevisionMirror") {}
+
+const mirrorLayer = (db: D1Database, storage: DurableObjectStorage, bucket: R2Bucket) =>
+  Layer.effect(
+    RevisionMirror,
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const events = yield* RoomEvents;
-      const writes = yield* RoomWrites;
       const revisions = yield* makeRevisions;
-      // Repair the directory pointer on retries, using the latest head while writes are serialized.
-      const sync = (epoch: number) => (saved: RevisionBody) =>
-        writes
-          .guarded(
-            epoch,
-            Effect.gen(function* () {
-              const current = yield* revisions
-                .current(saved.kind)
-                .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie);
-              const column = saved.kind === "prd" ? "current_prd" : "current_spec";
-              const at = DateTime.formatIso(current.at);
-              yield* Effect.promise(() =>
-                db
-                  .prepare(
-                    `update documents set ${column}=?, updated_at=max(updated_at, ?) where id=?`,
-                  )
-                  .bind(current.id, at, current.documentId)
-                  .run(),
-              );
-            }),
-          )
-          .pipe(Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }));
-      return RoomRpcs.of({
-        save: (input) => revisions.save(input).pipe(Effect.tap(sync(input.epoch))),
-        restore: (input) => revisions.restore(input).pipe(Effect.tap(sync(input.epoch))),
-        readRevision: ({ id }) => revisions.read(id),
-        listRevisions: ({ kind }) => revisions.list(kind),
-        appendEvents: ({ epoch, events: sent }) =>
-          events.append(epoch, sent).pipe(
-            Effect.map((stored) => ({ stored })),
-            // Storage that fails or does not decode is a defect, never an answer to the Worker.
-            Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
-          ),
-        // The reconnect snapshot carries each current revision, never its historical bodies.
-        state: () =>
-          Effect.all({
-            seq: writes.seq,
-            heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
-          }).pipe(
-            sql.withTransaction,
-            Effect.map(({ seq, heads }): RoomSnapshot => ({
-              approvals: [],
-              revisions: Array.getSomes(heads),
-              seq,
-              threads: [],
-              traceHash: null,
-            })),
+      const writes = yield* RoomWrites;
+      const lock = yield* Semaphore.make(1);
+      const arm = Effect.gen(function* () {
+        const now = yield* DateTime.now;
+        yield* Effect.promise(() => storage.setAlarm(DateTime.toEpochMillis(now) + 60_000));
+      });
+      const sql = yield* SqlClient.SqlClient;
+      const copyHeads = Effect.gen(function* () {
+        // Uploads cannot participate in the room transaction. Keep an object only when its revision committed.
+        const pending =
+          yield* sql`select p.revision,p.body_key, r.id as committed from pending_blobs p left join revisions r on r.id=p.revision`.pipe(
+            Effect.flatMap(
+              Schema.decodeUnknownEffect(
+                Schema.Array(
+                  Schema.Struct({
+                    revision: Schema.String,
+                    bodyKey: Schema.String,
+                    committed: Schema.NullOr(Schema.String),
+                  }),
+                ),
+              ),
+            ),
             Effect.orDie,
+          );
+        yield* Effect.forEach(pending, (row) =>
+          Effect.gen(function* () {
+            if (row.committed === null) yield* Effect.promise(() => bucket.delete(row.bodyKey));
+            yield* sql`delete from pending_blobs where revision=${row.revision}`.pipe(Effect.orDie);
+          }),
+        );
+        const heads = yield* Effect.forEach(["prd", "spec"] as const, revisions.current).pipe(
+          Effect.map(Array.getSomes),
+        );
+        yield* Effect.forEach(heads, (current) => {
+          const column = current.kind === "prd" ? "current_prd" : "current_spec";
+          return Effect.promise(() =>
+            db
+              .prepare(`update documents set ${column}=?, updated_at=max(updated_at, ?) where id=?`)
+              .bind(current.id, DateTime.formatIso(current.at), current.documentId)
+              .run(),
+          );
+        });
+        yield* Effect.promise(() => storage.deleteAlarm());
+      });
+      return RevisionMirror.of({
+        afterSave: (epoch, save) =>
+          lock.withPermit(
+            Effect.gen(function* () {
+              yield* arm;
+              const saved = yield* save;
+              yield* writes
+                .guarded(epoch, copyHeads)
+                .pipe(Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }));
+              return saved;
+            }),
           ),
+        // Rearm before attempting delivery so a persistent outage survives the platform retry window.
+        repair: lock.withPermit(arm.pipe(Effect.andThen(copyHeads))),
       });
     }),
   );
 
-const rpcHttp = (db: D1Database) =>
-  Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe(
-    Layer.provide(Layer.merge(handlers(db), RpcSerialization.layerJson)),
-  );
+/** The room's answers to the Worker's RPCs. */
+const handlers = RoomRpcs.toLayer(
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const events = yield* RoomEvents;
+    const writes = yield* RoomWrites;
+    const revisions = yield* makeRevisions;
+    const mirror = yield* RevisionMirror;
+    return RoomRpcs.of({
+      save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
+      restore: (input) => mirror.afterSave(input.epoch, revisions.restore(input)),
+      readRevision: ({ id }) => revisions.read(id),
+      listRevisions: ({ kind }) => revisions.list(kind),
+      appendEvents: ({ epoch, events: sent }) =>
+        events.append(epoch, sent).pipe(
+          Effect.map((stored) => ({ stored })),
+          // Storage that fails or does not decode is a defect, never an answer to the Worker.
+          Effect.catchTags({ SchemaError: Effect.die, SqlError: Effect.die }),
+        ),
+      // The reconnect snapshot carries each current revision, never its historical bodies.
+      state: () =>
+        Effect.all({
+          seq: writes.seq,
+          heads: Effect.forEach(["prd", "spec"] as const, revisions.current),
+        }).pipe(
+          sql.withTransaction,
+          Effect.map(({ seq, heads }): RoomSnapshot => ({
+            approvals: [],
+            revisions: Array.getSomes(heads),
+            seq,
+            threads: [],
+            traceHash: null,
+          })),
+          Effect.orDie,
+        ),
+    });
+  }),
+);
+
+const rpcHttp = Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe(
+  Layer.provide(Layer.merge(handlers, RpcSerialization.layerJson)),
+);
 
 /**
  * The room's services, built from its storage and bindings: its SQLite as the `SqlClient`, with the
  * migrations run before anything else can use it.
  */
 const services = (ctx: DurableObjectState, env: RoomEnv) =>
-  rpcHttp(env.DB).pipe(
+  rpcHttp.pipe(
+    Layer.provideMerge(mirrorLayer(env.DB, ctx.storage, env.BLOBS)),
     Layer.provideMerge(RoomEvents.layer),
     Layer.provideMerge(RoomWrites.layer),
     Layer.provideMerge(Layer.mergeAll(RoomState.layer, Blobs.layer(env.BLOBS), Sockets.layer(ctx))),
@@ -216,6 +275,10 @@ export class PrdRoom extends DurableObject<RoomEnv> {
   /** The Worker's RPCs, and the sockets it has decided to open. */
   override fetch(request: Request): Promise<Response> {
     return this.run(fetched(request));
+  }
+
+  override alarm(): Promise<void> {
+    return this.run(RevisionMirror.use((mirror) => mirror.repair));
   }
 
   override webSocketMessage(socket: WebSocket, frame: string | ArrayBuffer): Promise<void> {

@@ -59,7 +59,7 @@ export const authorOf = Effect.fn("authorOf")(function* (principal: Principal) {
     // The principal was just resolved from these rows, so a missing one is a defect.
     Effect.orDie,
   );
-  return { name: socketNameOf(name), principal } satisfies Author;
+  return { name, principal } satisfies Author;
 });
 
 const isStale = Schema.is(StaleAuthorization);
@@ -92,7 +92,7 @@ const opened = Effect.fn("opened")(function* (
   const request = yield* socketHeaderOf({
     attachment: {
       access,
-      author,
+      author: { principal, name: socketNameOf(author.name) },
       expiresAt: Option.getOrNull(expiresAt),
       // History needs access without the public floor, which is what private messages need too.
       publicOnly: !decide(facts, { _tag: "document.history" }).allowed,
