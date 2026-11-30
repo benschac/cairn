@@ -6,6 +6,8 @@ build. Read [VISION.md](VISION.md) before deciding what to build, and
 with prddd: [.cairn/spec.md](.cairn/spec.md) is the technical spec, written by
 hand in the format `prd plan` will produce.
 
+For MCP setup, planning checkpoints and operation recovery, read the [agent guide](apps/docs/pages/10-agents.md) or the [CLI skill](packages/cli/skill/cairn/SKILL.md).
+
 ## Before building anything
 
 Ratstack is the reference for this stack: Cloudflare, Alchemy, Effect UI and

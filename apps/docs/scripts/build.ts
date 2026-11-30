@@ -9,7 +9,7 @@ import {
 } from "../src/content.ts";
 import { renderPage } from "../src/page.ts";
 import { checkPages } from "./check-pages.ts";
-import { referencePages } from "./reference.ts";
+import { agentToolsTable, referencePages } from "./reference.ts";
 
 export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
   const fs = yield* FileSystem.FileSystem;
@@ -23,7 +23,11 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
     Array.sort(Array.filter(names, String.endsWith(".md")), String.Order),
     (file) =>
       Effect.gen(function* () {
-        const markdown = yield* fs.readFileString(path.join(directory, file));
+        const source = yield* fs.readFileString(path.join(directory, file));
+        const markdown =
+          file === "10-agents.md"
+            ? Array.join(String.split("<!-- agent-tools -->")(source), agentToolsTable())
+            : source;
         const title = /^#\s+(.+?)\s*$/mu.exec(markdown)?.[1];
         if (title === undefined) return yield* Effect.fail(`${file} needs a page title`);
         return {
@@ -60,6 +64,8 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
         return yield* Effect.fail(`Invalid page slug ${page.slug}`);
       const target = path.join(output, page.slug);
       yield* fs.makeDirectory(target, { recursive: true });
+      if (page.slug === "agents/tools")
+        yield* fs.writeFileString(path.join(output, "agents/tools.md"), page.markdown);
       const html = yield* renderPage(page, pages, demoOrigin);
       yield* fs.writeFileString(path.join(target, "index.html"), html);
       if (page.slug === home.slug) {

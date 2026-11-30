@@ -6,6 +6,11 @@
   "bin": {
     "prd": "src/main.ts"
   },
+  "files": [
+    "src",
+    "prompts",
+    "skill/cairn/SKILL.md"
+  ],
   "type": "module",
   "scripts": {
     "prd": "node src/main.ts",
