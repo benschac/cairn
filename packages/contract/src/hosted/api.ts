@@ -1,3 +1,4 @@
+import { Backlink, ResolvedLink } from "./document-link.ts";
 import { Document, DocumentView } from "./document.ts";
 import { RestoreInput, Revision, RevisionBody, RevisionKind, SaveInput } from "./revision.ts";
 import { Context, Schema } from "effect";
@@ -272,6 +273,21 @@ export class PublicDocumentsApi extends HttpApiGroup.make("publicDocuments").add
     success: Schema.Array(PublicEntry),
   }),
 ) {}
+export class DocumentLinksApi extends HttpApiGroup.make("documentLinks")
+  .add(
+    HttpApiEndpoint.get("links", "/api/documents/:id/links", {
+      params: { id: DocumentId },
+      success: Schema.Array(ResolvedLink),
+      error: [NotFound, Unauthenticated],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("backlinks", "/api/documents/:id/backlinks", {
+      params: { id: DocumentId },
+      success: Schema.Array(Backlink),
+      error: [NotFound, Unauthenticated],
+    }),
+  ) {}
 export const HostedApi = HttpApi.make("hosted")
   .add(MeApi)
   .add(SignInApi)
@@ -282,5 +298,6 @@ export const HostedApi = HttpApi.make("hosted")
   .add(DocumentsApi)
   .add(VisibilityApi)
   .add(PublicDocumentsApi)
+  .add(DocumentLinksApi)
   .add(RoomSocketApi)
   .middleware(DecodeFailures);
