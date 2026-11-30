@@ -1,6 +1,8 @@
 import { Event, PrdSectionId } from "@prddd/contract";
 import {
   DocumentId,
+  randomId,
+  type UserId,
   EventId,
   Forbidden,
   NotFound,

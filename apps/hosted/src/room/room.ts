@@ -37,7 +37,6 @@ import { RoomWrites } from "./writes.ts";
 export interface RoomEnv {
   readonly DB: D1Database;
   readonly BLOBS: R2Bucket;
-  readonly DB: D1Database;
 }
 
 /** The HTTP side of the room's RPC server, which its `fetch` hands each RPC request to. */
