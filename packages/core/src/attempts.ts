@@ -10,8 +10,10 @@ import {
   type UsageEvent,
 } from "@prddd/contract";
 import { Array, DateTime, Option, Record, Struct } from "effect";
+import { initialTransition } from "xstate";
 import { EventOrder } from "./event-order.ts";
 import { priceOf } from "./catalog.ts";
+import { statusOf, stepOf, taskMachine, type TaskSnapshot } from "./task-machine.ts";
 
 const emptyUsage: Usage = {
   input: null,
@@ -98,10 +100,7 @@ export const attemptsFor = (
   const pastLimit: Array<StatusEvent> = [];
   let terminal = false;
   let open: Attempt | undefined;
-  // The task machine accepts `start` only from `pending` and `failed`, so only those open an attempt.
-  let startable = true;
-  // `landed` is final: the machine ignores every event after it, so none closes or opens an attempt.
-  let landed = false;
+  let snapshot: TaskSnapshot | undefined;
   const reachedLimit = (attempt: Attempt) => {
     if (attempt.outcome !== "failed") return false;
     const specified = limits.tasks[attempt.task];
@@ -114,13 +113,9 @@ export const attemptsFor = (
       (maxCost !== undefined && taskCostOf({ attempts, usageEvents }, catalog).cost >= maxCost)
     );
   };
-  const update = (event: StatusEvent) => {
+  /** Ends the open attempt with the event that took the task out of `running`. */
+  const close = (event: StatusEvent, failed: boolean) => {
     if (open === undefined) return;
-    const closing =
-      event.status === "failed" ||
-      event.status === "done" ||
-      (gated && event.status === "blocked_on_human");
-    if (!closing) return;
     const usage = event.usage ?? open.usage;
     const route = event.route ?? open.route;
     const reported =
@@ -136,34 +131,14 @@ export const attemptsFor = (
       harness: event.harness ?? open.harness,
       ...costOf(reported, route, usage, open.model, open.startedAt, catalog),
       endedAt: event.ts,
-      outcome: event.status === "failed" ? ("failed" as const) : ("verified" as const),
-      failure: event.status === "failed" ? (event.failure ?? null) : null,
+      outcome: failed ? ("failed" as const) : ("verified" as const),
+      failure: failed ? (event.failure ?? null) : null,
     });
     attempts[attempts.length - 1] = attempt;
     open = undefined;
-    startable = attempt.outcome === "failed";
     terminal = reachedLimit(attempt);
   };
-  // loop: closing an attempt or reaching a terminal limit changes how later events are interpreted.
-  for (const event of Array.sort(events, EventOrder)) {
-    if (event.kind === "usage") {
-      usageEvents.push(event);
-      terminal = terminal || Option.exists(Array.last(attempts), reachedLimit);
-      continue;
-    }
-    if (terminal) {
-      if (event.status === "running") pastLimit.push(event);
-      continue;
-    }
-    accepted.push(event);
-    if (landed) continue;
-    if (event.status !== "running") {
-      update(event);
-      landed = event.status === "landed";
-      continue;
-    }
-    if (!startable) continue;
-    startable = false;
+  const start = (event: StatusEvent) => {
     const previous = Array.last(attempts);
     const model = event.model ?? task?.model ?? "unknown";
     const reasoning = event.reasoning ?? task?.reasoning ?? "medium";
@@ -195,6 +170,29 @@ export const attemptsFor = (
       failure: null,
     };
     attempts.push(open);
+  };
+  // loop: closing an attempt or reaching a terminal limit changes how later events are interpreted.
+  for (const event of Array.sort(events, EventOrder)) {
+    if (event.kind === "usage") {
+      usageEvents.push(event);
+      terminal = terminal || Option.exists(Array.last(attempts), reachedLimit);
+      continue;
+    }
+    if (terminal) {
+      if (event.status === "running") pastLimit.push(event);
+      continue;
+    }
+    accepted.push(event);
+    // The task machine decides every transition: an attempt opens when it enters `running` and
+    // ends when it leaves for `failed`, `done` or `blocked_on_human`. Landing leaves it open.
+    const before =
+      snapshot ?? initialTransition(taskMachine, { gated, task: { id: event.taskId } })[0];
+    const after = Option.getOrElse(stepOf(before, event), () => before);
+    snapshot = after;
+    if (statusOf(after) === statusOf(before)) continue;
+    if (statusOf(after) === "running") start(event);
+    else if (statusOf(before) === "running" && statusOf(after) !== "landed")
+      close(event, statusOf(after) === "failed");
   }
   return { attempts, usageEvents, accepted, pastLimit, terminal };
 };
