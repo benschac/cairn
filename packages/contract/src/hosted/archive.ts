@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Sha256Hex } from "../judgments.ts";
 import { DocumentId } from "./ids.ts";
-import { DateTime, Effect, Schema, Stream, String } from "effect";
+import { DateTime, Effect, Predicate, Schema, Stream, String } from "effect";
 
 /**
  * The backup archive: a header, one line per row and a trailer with the counts and the SHA-256 of
@@ -73,10 +73,14 @@ export const archive = <E, R>(version: string, entries: Stream.Stream<Entry, E, 
     }),
   );
 
-/** A consumer may stage entries as they arrive. Publish them only once this returns the verified counts. */
+/**
+ * A consumer may stage entries as they arrive. Publish them only once this returns the verified counts.
+ * With `appVersion`, an archive another version of the app wrote is refused at its header.
+ */
 export const readArchive = <E, R, E2, R2>(
   bytes: Stream.Stream<Uint8Array, E, R>,
   stage: (entry: Entry) => Effect.Effect<void, E2, R2>,
+  appVersion?: string,
 ) =>
   Effect.gen(function* () {
     const digest = createHash("sha256");
@@ -128,6 +132,10 @@ export const readArchive = <E, R, E2, R2>(
           digest.update(line + "\n");
           if (value.type === "header") {
             if (started) return yield* invalid("Duplicate backup header.");
+            if (Predicate.isString(appVersion) && value.appVersion !== appVersion)
+              return yield* invalid(
+                `This backup was made by version ${value.appVersion} and this deployment runs ${appVersion}. Restore it into a deployment of version ${value.appVersion}.`,
+              );
             started = true;
           } else {
             counts[value.type]++;
