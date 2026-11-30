@@ -141,6 +141,8 @@ in `.cairn/prd.md` where it applies.
 | File | Pattern | Credit |
 | --- | --- | --- |
 | [patterns/shared-config.md](patterns/shared-config.md) | The environment as a service, built from a shared base that each package extends, which the Alchemy deploy and the Worker both read | Harry Solovay, [Advanced Effect Design Patterns, Effect Miami 3](https://youtu.be/_tSGby_q890?t=1772), from 29:32 |
+| [patterns/layers-that-register.md](patterns/layers-that-register.md) | A layer that provides no service but adds an entry to a `Context.Reference`-backed registry, looked up by name when it is needed: Effect's own `HttpRouter.add`, `ErrorReporter.layer` and `McpServer.toolkit`, the MCP tools and the session readers still to come | Harry Solovay, [Advanced Effect Design Patterns, Effect Miami 3](https://youtu.be/_tSGby_q890?t=3018) |
+| [patterns/traits.md](patterns/traits.md) | A correction given once becomes a trait, a versioned rule a decision model checks each later edit against: the checklist's unchecked rows, repeated review findings and review notes | Harry Solovay, [Advanced Effect Design Patterns, Effect Miami 3](https://youtu.be/_tSGby_q890?t=3079); [traits.sh](https://traits.sh) |
 
 ## Ratstack
 

@@ -26,6 +26,8 @@ and docs under `node_modules` instead of trusting memory.
 | Comparing AI models         | `.agent_sources/effect/compare-models.md`: one `effect/ai` effect, a layer per model, a `DecisionModel` to pick the winner        |
 | A native pattern            | `.agent_sources/effect/native-to-effect.md`: the Effect replacement for a loop, comparator, `Set`, `JSON`, `Date`, ...            |
 | Environment and secrets     | `.agent_sources/patterns/shared-config.md`: the environment as a service, shared by the deploy and the runtime                    |
+| Handlers found by name      | `.agent_sources/patterns/layers-that-register.md`: a layer adds an entry to a registry; look it up when needed                    |
+| A correction given twice    | `.agent_sources/patterns/traits.md`: make it a checklist row a decision model can check a diff against                            |
 | GitHub App on Workers       | `.agent_sources/github.com/Effect-TS/janitor/`: App tokens, webhook signatures, rate budget; no license, read and never copy      |
 | Durable Object sync, outbox | `.agent_sources/github.com/MapleTechLabs/hazel/infra/durable-object-sync-plan.md`, then `packages/sync-do`; FSL, read, never copy |
 | Effect idioms               | `node_modules/effect/AGENTS.md` and `node_modules/effect/ai-docs/src/`                                                            |
