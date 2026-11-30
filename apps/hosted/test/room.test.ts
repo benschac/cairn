@@ -527,6 +527,42 @@ it.effect("a socket the room refuses once as stale is decided again on fresh fac
   }),
 );
 
+it.effect(
+  "an anonymous socket retry returns not-found when a public document becomes private",
+  () =>
+    Effect.gen(function* () {
+      yield* migrate;
+      const owner = yield* signIn(address("owner"));
+      const document = yield* addDocument(owner.workspaceId, owner.userId, "public");
+      const floor = yield* Schema.encodeEffect(Counter)(1);
+      yield* inRoom(
+        document,
+        RoomState.use((state) => state.set(MIN_EPOCH, floor)),
+      );
+      const attempts = MutableRef.make(0);
+      const racing = webWith((stub, input, init) => {
+        MutableRef.increment(attempts);
+        expect(MutableRef.get(attempts)).toBe(1);
+        return env.DB.prepare(
+          "update documents set visibility = 'private', access_epoch = 1 where id = ?",
+        )
+          .bind(document)
+          .run()
+          .then(() => stub.fetch(input, init));
+      });
+      const response = yield* Effect.promise(() =>
+        racing.handler(
+          new Request(`${origin}/api/documents/${document}/live`, {
+            headers: { upgrade: "websocket" },
+          }),
+        ),
+      );
+      expect(MutableRef.get(attempts)).toBe(1);
+      const { status, body } = yield* answerOf(NotFound)(response);
+      expect([status, body.code]).toEqual([404, "not-found"]);
+    }),
+);
+
 it.effect("a socket whose session has ended is closed with 4401 at the next broadcast", () =>
   Effect.gen(function* () {
     yield* migrate;
