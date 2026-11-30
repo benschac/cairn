@@ -101,3 +101,41 @@ it.effect("a backup that ends without its trailer fails and leaves the previous 
     ),
   ),
 );
+
+it.effect("a restore over the most parts the Worker accepts fails before sending anything", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = yield* fs.makeTempDirectoryScoped();
+    const file = path.join(dir, "archive.ndjson");
+    yield* fs.writeFileString(
+      file,
+      Array.join(
+        Array.makeBy(1001, () => "x"),
+        "",
+      ),
+    );
+    let requests = 0;
+    const fetch: typeof globalThis.fetch = async () => {
+      requests++;
+      return new Response("{}");
+    };
+    const refused = yield* Effect.flip(
+      transfer("https://operator.test", "restore", file, 1).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      ),
+    );
+    expect(refused.message).toContain("at most 1000 bytes");
+    expect(requests).toBe(0);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.merge(
+        NodeServices.layer,
+        ConfigProvider.layer(
+          ConfigProvider.fromEnvRecord({ CAIRN_OPERATOR_TOKEN: "operator-test" }),
+        ),
+      ),
+    ),
+  ),
+);
