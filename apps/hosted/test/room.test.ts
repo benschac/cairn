@@ -37,6 +37,7 @@ import { Mailer } from "../src/mailer.ts";
 import type { PrdRoom, RoomServices } from "../src/room/room.ts";
 import { withRoom, type RoomEvent } from "../src/room/rpc.ts";
 import { SocketAttachmentJson, Sockets } from "../src/room/sockets.ts";
+import { revoke, retryRevocations } from "../src/revocation.ts";
 import { RoomState } from "../src/room/store.ts";
 import { Counter, MIN_EPOCH, RoomWrites } from "../src/room/writes.ts";
 
@@ -517,5 +518,112 @@ it.effect("a write retried with its clientId gets its first result and is stored
       RoomWrites.use((writes) => writes.seq),
     );
     expect([results, seq]).toEqual([[1, 1, 1], 1]);
+    yield* inRoom(
+      document,
+      RoomWrites.use((writes) => writes.advanceFloor(1, Effect.void)),
+    );
+    const stale = yield* inRoom(document, Effect.flip(write));
+    expect(stale).toBeInstanceOf(StaleAuthorization);
+  }),
+);
+
+it.effect("revoking membership evicts an open socket and persists its authorization floor", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const member = yield* signIn(address("member"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into member(id,userId,organizationId,role,createdAt)
+    select ${randomId("mem")},${member.userId},organization_id,'member',0 from workspaces where id=${owner.workspaceId}`,
+    ).pipe(Effect.provide(bindings));
+    const reader = yield* connect(document, member.cookie);
+    yield* nextOf(reader, "reading");
+    yield* revoke({ kind: "member", workspace: owner.workspaceId, user: member.userId }).pipe(
+      Effect.provide(bindings),
+    );
+    const message = yield* nextOf(reader, "access");
+    const code = yield* Deferred.await(reader.closed).pipe(Effect.timeout("5 seconds"));
+    const state = yield* send(`/api/documents/${document}/state`, { cookie: member.cookie });
+    expect([message.access, code, state.status]).toEqual(["none", 4403, 404]);
+    yield* hibernate(document);
+    const event = yield* eventOf(0);
+    const rejected = yield* Effect.flip(append(document, 0, [event]));
+    expect(rejected).toBeInstanceOf(StaleAuthorization);
+  }),
+);
+
+it.effect("cron acknowledges durable revocations after a failed room delivery", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId);
+    const unavailable = new Proxy(env.ROOMS, {
+      get: (target, key) =>
+        key === "getByName"
+          ? () => ({ fetch: () => Promise.reject(new Error("Room unavailable")) })
+          : Reflect.get(target, key),
+    });
+    yield* revoke({ kind: "grant", document, user: owner.userId }).pipe(
+      Effect.provide(HostedEnv.layer(Struct.assign(env, { ROOMS: unavailable }))),
+    );
+    const pending = Effect.promise(() =>
+      env.DB.prepare(
+        "select attempts from pending_revocations where json_extract(document_ids,'$[0]')=?",
+      )
+        .bind(document)
+        .first<number>("attempts"),
+    );
+    const attempts = yield* pending;
+    expect(attempts).toBe(1);
+    yield* retryRevocations.pipe(Effect.provide(bindings));
+    const after = yield* pending;
+    expect(after).toBeNull();
+    const event = yield* eventOf(0);
+    const stale = yield* Effect.flip(append(document, 0, [event]));
+    expect(stale).toBeInstanceOf(StaleAuthorization);
+  }),
+);
+
+it.effect("withdrawing a guest grant narrows a public socket to read", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const guest = yield* signIn(address("guest"));
+    const document = yield* addDocument(owner.workspaceId, owner.userId, "public");
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into document_grants(document_id,user_id,access,granted_by,at)
+      values (${document},${guest.userId},'edit',${owner.userId},${at})`,
+    ).pipe(Effect.provide(bindings));
+    const reader = yield* connect(document, guest.cookie);
+    yield* nextOf(reader, "reading");
+    yield* revoke({ kind: "grant", document, user: guest.userId }).pipe(Effect.provide(bindings));
+    const updated = yield* nextOf(reader, "access");
+    expect(updated.access).toEqual("read");
+    const event = yield* eventOf(0);
+    yield* append(document, 1, [event]);
+    const remaining = yield* Queue.poll(reader.messages);
+    expect(remaining).toEqual(Option.none());
+  }),
+);
+
+it.effect("revoking an agent advances the epoch only for its scoped documents", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("owner"));
+    const scoped = yield* addDocument(owner.workspaceId, owner.userId);
+    const other = yield* addDocument(owner.workspaceId, owner.userId);
+    const agent = yield* newId.agent;
+    yield* SqlClient.SqlClient.use(
+      (sql) => sql`insert into agents(id,workspace_id,name,for_user,scope,token_hash,created_at)
+      values (${agent},${owner.workspaceId},'Worker',${owner.userId},json_object('documents',json_array(${scoped}),'actions',json_array('read')),${agent},${at})`,
+    ).pipe(Effect.provide(bindings));
+    yield* revoke({ kind: "agent", workspace: owner.workspaceId, agent }).pipe(
+      Effect.provide(bindings),
+    );
+    const event = yield* eventOf(0);
+    const stale = yield* Effect.flip(append(scoped, 0, [event]));
+    expect(stale).toBeInstanceOf(StaleAuthorization);
+    yield* append(other, 0, [event]);
   }),
 );

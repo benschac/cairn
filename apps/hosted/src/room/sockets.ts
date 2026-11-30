@@ -163,6 +163,13 @@ export class Sockets extends Context.Service<
     readonly broadcast: (message: RoomMessage) => Effect.Effect<void>;
     /** Handles a frame from `socket`: a reading from someone who may share presence. */
     readonly received: (socket: WebSocket, frame: string | ArrayBuffer) => Effect.Effect<void>;
+    /** Recompute matching sockets on fresh authorization facts. */
+    readonly refresh: <E, R>(
+      matches: (principal: Principal) => boolean,
+      accessOf: (
+        principal: Principal,
+      ) => Effect.Effect<{ access: Access | "none"; publicOnly: boolean }, E, R>,
+    ) => Effect.Effect<void, E, R>;
     /** Tells the others that `socket` closed. */
     readonly closed: (socket: WebSocket) => Effect.Effect<void>;
   }
@@ -238,6 +245,34 @@ export class Sockets extends Context.Service<
           if (isPresent(attachment)) yield* sendReading(Option.none());
           return new Response(null, { status: 101, webSocket: client });
         }),
+        refresh: (matches, accessOf) =>
+          Effect.gen(function* () {
+            const sockets = yield* open;
+            yield* Effect.forEach(
+              sockets,
+              ({ socket, attachment }) =>
+                Effect.gen(function* () {
+                  const principal = attachment.author.principal;
+                  if (!matches(principal)) return;
+                  const { access, publicOnly } = yield* accessOf(principal);
+                  const frame = yield* encodeMessage({ type: "access", access }).pipe(Effect.orDie);
+                  if (access === "none") {
+                    // A closing socket can still appear in the room until its close event arrives.
+                    socket.serializeAttachment(null);
+                    yield* send(socket, frame);
+                    yield* close(socket, 4403, "Access revoked.");
+                  } else {
+                    const encoded = yield* encodeAttachment(
+                      Struct.assign(attachment, { access, publicOnly }),
+                    ).pipe(Effect.orDie);
+                    socket.serializeAttachment(encoded);
+                    yield* send(socket, frame);
+                  }
+                }),
+              { discard: true },
+            );
+            yield* sendReading(Option.none());
+          }),
         broadcast: (message) => sendAll(message, Option.none()),
         received: Effect.fn("Sockets.received")(function* (socket, frame) {
           const reading = Option.flatMap(

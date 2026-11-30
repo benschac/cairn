@@ -1,4 +1,8 @@
 import { type RevisionBody, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
+import { D1Client } from "@effect/sql-d1";
+import { decide } from "@prddd/core/policy";
+import { loadFacts } from "../facts.ts";
+import { affectedPrincipal } from "../revocation-target.ts";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-do";
 import {
   Array,
@@ -31,6 +35,7 @@ import { RoomWrites } from "./writes.ts";
 
 /** What the room needs of the Worker's bindings. Declared here so the Worker's env can name the room. */
 export interface RoomEnv {
+  readonly DB: D1Database;
   readonly BLOBS: R2Bucket;
   readonly DB: D1Database;
 }
@@ -155,11 +160,33 @@ const handlers = RoomRpcs.toLayer(
     const writes = yield* RoomWrites;
     const revisions = yield* makeRevisions;
     const mirror = yield* RevisionMirror;
+    const sockets = yield* Sockets;
+    const d1 = yield* D1Client.D1Client;
     return RoomRpcs.of({
       save: (input) => mirror.afterSave(input.epoch, revisions.save(input)),
       restore: (input) => mirror.afterSave(input.epoch, revisions.restore(input)),
       readRevision: ({ id }) => revisions.read(id),
       listRevisions: ({ kind }) => revisions.list(kind),
+      revoked: ({ document, epoch, target }) =>
+        writes
+          .advanceFloor(
+            epoch,
+            sockets.refresh(
+              (principal) => affectedPrincipal(target, principal),
+              (principal) =>
+                loadFacts(principal, { document, thread: null, workspace: null }).pipe(
+                  Effect.map(({ facts }) => {
+                    const read = decide(facts, { _tag: "document.read" });
+                    return {
+                      access: read.allowed ? read.access : ("none" as const),
+                      publicOnly: !decide(facts, { _tag: "document.history" }).allowed,
+                    };
+                  }),
+                  Effect.provideService(D1Client.D1Client, d1),
+                ),
+            ),
+          )
+          .pipe(Effect.orDie),
       appendEvents: ({ epoch, events: sent }) =>
         events.append(epoch, sent).pipe(
           Effect.map((stored) => ({ stored })),
@@ -197,6 +224,7 @@ const rpcHttp = Layer.effect(RoomRpcHttp, RpcServer.toHttpEffect(RoomRpcs)).pipe
 const services = (ctx: DurableObjectState, env: RoomEnv) =>
   rpcHttp.pipe(
     Layer.provideMerge(mirrorLayer(env.DB, ctx.storage, env.BLOBS)),
+    Layer.provide(D1Client.layer({ db: env.DB })),
     Layer.provideMerge(RoomEvents.layer),
     Layer.provideMerge(RoomWrites.layer),
     Layer.provideMerge(Layer.mergeAll(RoomState.layer, Blobs.layer(env.BLOBS), Sockets.layer(ctx))),

@@ -7,6 +7,7 @@ import { AccountSettings } from "./auth.ts";
 import { HostedEnv } from "./env.ts";
 import { ReportedFailures } from "./http/reported-failures.ts";
 import { Routes } from "./http/routes.ts";
+import { retryRevocations } from "./revocation.ts";
 import { Mailer } from "./mailer.ts";
 
 // The runtime calls `fetch` and `scheduled` outside any fiber. Their services are built once per
@@ -28,12 +29,9 @@ const runtime = ManagedRuntime.make(services, { memoMap });
 // The Durable Object class the Worker hosts: `alchemy.run.ts` binds it as `ROOMS`.
 export { PrdRoom } from "./room/room.ts";
 
-/** What the cron trigger runs every minute. The retry of failed room calls joins it (spec.hosted-launch.room). */
-const tick = Effect.void;
-
 export default {
   fetch: (request) => web.handler(request),
   scheduled: (_controller, _env, context) => {
-    context.waitUntil(runtime.runPromise(Effect.scoped(tick)));
+    context.waitUntil(runtime.runPromise(Effect.scoped(retryRevocations)));
   },
 } satisfies ExportedHandler<WorkerEnv>;

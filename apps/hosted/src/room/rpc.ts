@@ -1,3 +1,4 @@
+import { RevokeTarget } from "../revocation-target.ts";
 import { Event } from "@prddd/contract";
 import {
   Author,
@@ -58,6 +59,10 @@ export const RoomRpcs = RpcGroup.make(
   }),
   Rpc.make("listRevisions", { payload: { kind: RevisionKind }, success: Schema.Array(Revision) }),
   Rpc.make("readRevision", { payload: { id: RevisionId }, success: RevisionBody, error: NotFound }),
+  Rpc.make("revoked", {
+    payload: { document: DocumentId, epoch: Epoch, target: RevokeTarget },
+    success: Schema.Void,
+  }),
 );
 
 /** The URL the Worker's RPCs go to. Its host is never looked up: the stub's `fetch` takes them. */
