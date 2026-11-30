@@ -24,7 +24,7 @@
     "test:guard": "node --test scripts/guard/policy.test.ts",
     "test:demo-patches": "node --test scripts/demo-patches/demo-patches.test.ts",
     "test:demo-trace": "node --test scripts/demo-trace/plan.test.ts",
-    "test:dev-hosted": "node --test scripts/dev-hosted/declaration.test.ts",
+    "test:dev-hosted": "node --test scripts/dev-hosted/declaration.test.ts scripts/dev-hosted/plan.test.ts",
     "test:land": "node --test scripts/land/plan.test.ts",
     "test:lint": "node --test lint/effect-core-plugin.test.mjs",
     "test:tasks": "node --test scripts/tasks/report.test.ts scripts/tasks/reply-questions.test.ts",
