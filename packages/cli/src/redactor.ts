@@ -30,7 +30,7 @@ const assignments = (text: string) =>
   Effect.gen(function* () {
     const source = String.replace(/\r\n?/g, "\n")(text);
     const line =
-      /(?:[ \t]*(?:#[^\n]*)?(?:\n|$)|[ \t]*(?:export[ \t]+)?(?<name>[\w.-]+)[ \t]*=[ \t]*(?:"(?:(?:\\[\s\S]|[^"\\])*)"|'(?:(?:\\[\s\S]|[^'\\])*)'|`(?:(?:\\[\s\S]|[^`\\])*)`|(?:[^\s'"`#\n][^#\n]*|))[ \t]*(?:#[^\n]*)?(?:\n|$))/gy;
+      /(?:[ \t]*(?:#[^\n]*)?(?:\n|$)|[ \t]*(?:export[ \t]+)?(?<name>[\w.-]+)(?:[ \t]*=[ \t]*|:[ \t]+)(?:"(?:(?:\\[\s\S]|[^"\\])*)"|'(?:(?:\\[\s\S]|[^'\\])*)'|`(?:(?:\\[\s\S]|[^`\\])*)`|(?:[^\s'"`#\n][^#\n]*|))[ \t]*(?:#[^\n]*)?(?:\n|$))/gy;
     const values: Array<string> = [];
     // loop: a sticky match must consume each source character, including quoted multiline values.
     while (line.lastIndex < String.length(source)) {
@@ -84,7 +84,28 @@ export class Redactor extends Context.Service<
               return yield* assignments(text);
             }),
         );
-        return { env: Array.flatten(values), deny: config.redact.deny };
+        const credentials = Array.dedupe(
+          Array.appendAll(
+            ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "TYPESAFE_API_KEY"],
+            Array.getSomes(
+              Array.map(
+                [
+                  config.planner.keyEnv,
+                  config.planner.gatewayTokenEnv,
+                  config.judge.gatewayTokenEnv,
+                ],
+                Option.fromUndefinedOr,
+              ),
+            ),
+          ),
+        );
+        const fromEnvironment = yield* Effect.forEach(credentials, (name) =>
+          Config.option(Config.String(name)),
+        );
+        return {
+          env: Array.appendAll(Array.flatten(values), Array.getSomes(fromEnvironment)),
+          deny: config.redact.deny,
+        };
       }).pipe(
         Effect.provideService(MainCheckout, checkout),
         Effect.provideService(FileSystem.FileSystem, fs),
