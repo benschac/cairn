@@ -54,6 +54,9 @@ export const authWays = Effect.fn("authWays")(function* (raw: string) {
   return HashSet.fromIterable(ways);
 });
 
+/** The shortest OPERATOR_TOKEN a deployment accepts; `openssl rand -base64 32` prints 44 characters. */
+export const OPERATOR_TOKEN_MIN_LENGTH = 32;
+
 /** A secret is set when it has something other than whitespace: a blank one would fail at its first use. */
 export const presentSecret = Schema.is(
   Schema.String.check(Schema.makeFilter((s: string) => String.isNonEmpty(String.trim(s)))),
@@ -83,6 +86,11 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (raw: De
   const ways = yield* authWays(fields.CAIRN_AUTH);
   if (!presentSecret(raw.OPERATOR_TOKEN))
     return yield* new SettingsInvalid({ message: "OPERATOR_TOKEN is required." });
+  // The token unlocks a full export of the deployment, so a short, guessable one is refused.
+  if (String.length(raw.OPERATOR_TOKEN) < OPERATOR_TOKEN_MIN_LENGTH)
+    return yield* new SettingsInvalid({
+      message: `OPERATOR_TOKEN must be at least ${OPERATOR_TOKEN_MIN_LENGTH} characters. Generate one with openssl rand -base64 32.`,
+    });
   if (
     HashSet.has(ways, "github") &&
     (!presentSecret(raw.GITHUB_CLIENT_ID) || !presentSecret(raw.GITHUB_CLIENT_SECRET))

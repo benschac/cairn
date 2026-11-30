@@ -32,7 +32,7 @@ export default defineConfig(async () => ({
           CAIRN_STAGE: "test",
           CAIRN_SOCIAL_IMAGE: "https://hosted.test/social.png",
           CAIRN_SUPPORT: "local@example.test",
-          OPERATOR_TOKEN: "operator-test-only",
+          OPERATOR_TOKEN: "operator-test-only-and-long-enough-to-decode",
           CAIRN_DOMAIN: "hosted.test",
           CAIRN_AUTH: "email",
           CAIRN_BILLING: "managed",

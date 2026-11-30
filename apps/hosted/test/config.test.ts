@@ -10,7 +10,7 @@ const local = {
   CAIRN_AUTH: "email",
   CAIRN_SOCIAL_IMAGE: "https://docs.example.test/social.png",
   CAIRN_SUPPORT: "ops@example.test",
-  OPERATOR_TOKEN: "local-only-token",
+  OPERATOR_TOKEN: "local-only-operator-token-for-config-tests",
   STRIPE_SECRET_KEY: "",
   STRIPE_WEBHOOK_SECRET: "",
   GITHUB_CLIENT_ID: "",
@@ -44,7 +44,10 @@ it.effect(
         { CAIRN_DOMAIN: "example.test/path" },
         { CAIRN_STAGE: "prod/other" },
         { CAIRN_SUPPORT: "javascript:alert(1)" },
-        { CAIRN_SUPPORT: "https://operator:local-only-token@example.test/" },
+        {
+          CAIRN_SUPPORT:
+            "https://operator:local-only-operator-token-for-config-tests@example.test/",
+        },
         { CAIRN_SOCIAL_IMAGE: "http://example.test/img" },
         { CAIRN_AUTH: "google" },
         { CAIRN_AUTH: "password" },
@@ -53,6 +56,8 @@ it.effect(
         { CAIRN_BILLING: "managed" },
         { OPERATOR_TOKEN: "" },
         { OPERATOR_TOKEN: "   " },
+        { OPERATOR_TOKEN: "changeme" },
+        { OPERATOR_TOKEN: "a-guessable-token-of-31-letters" },
         {
           CAIRN_BILLING: "managed",
           STRIPE_SECRET_KEY: " ",
