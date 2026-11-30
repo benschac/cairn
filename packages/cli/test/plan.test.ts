@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@prddd/contract";
-import type { Judgment } from "@prddd/contract";
+import { Judgment } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -39,6 +39,7 @@ import {
   RespecRefused,
   SPEC_CHANGED,
   UP_TO_DATE,
+  appliedOnce,
   WRITE_QUESTION,
 } from "../src/commands/plan.ts";
 import { inputsOf } from "@prddd/core/judging/questions";
@@ -1274,3 +1275,42 @@ it.effect(
       }),
     ),
 );
+
+/** A model choice recorded for task `id`, applied, from `source`. */
+const judgment = (id: string, source: "judge" | "history", model: string) =>
+  Schema.decodeUnknownSync(Judgment)({
+    action: "routed",
+    answer: { label: model, probabilities: {} },
+    at: "2026-11-30T00:00:00.000Z",
+    inputHash: String.repeat(64)("0"),
+    message: `${source} applied ${model}`,
+    question: source === "judge" ? "model" : "history",
+    recommendation: {
+      alternative: null,
+      applied: true,
+      evidence: [],
+      model,
+      modelId: model,
+      policy: "test",
+      reasoning: "high",
+      source,
+      uncertainties: [],
+    },
+    round: 1,
+    target: { id, kind: "task" },
+    verdict: "pass",
+  });
+
+it("history routing that applies its choice leaves the judge's choice for that task unapplied", () => {
+  const settled = appliedOnce([
+    judgment("t1", "judge", "opus"),
+    judgment("t1", "history", "sonnet"),
+    judgment("t2", "judge", "opus"),
+  ]);
+  const applied = Array.filter(settled, (j) => j.recommendation?.applied === true);
+  expect(Array.map(applied, (j) => [targetName(j.target), j.recommendation?.model])).toEqual([
+    ["t1", "sonnet"],
+    ["t2", "opus"],
+  ]);
+  expect(Array.map(settled, ({ action }) => action)).toEqual(["none", "routed", "routed"]);
+});
