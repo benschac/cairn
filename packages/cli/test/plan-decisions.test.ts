@@ -35,6 +35,8 @@ import {
   planOperation,
 } from "../src/operations/plan.ts";
 import { planLoop } from "../src/commands/plan-cli.ts";
+import { DRAFT_QUESTION, WRITE_QUESTION } from "../src/commands/plan.ts";
+import { TestConsole } from "effect/testing";
 import { stubPlanner } from "./fixtures/stub-planner.ts";
 import { scriptedTerminal } from "./fixtures/scripted-terminal.ts";
 import { reportedError, terminalContinue } from "./fixtures/plan-terminal.ts";
@@ -111,7 +113,10 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
   const continueAtTerminal = (id: string, answer: "yes" | "no") =>
     terminalContinue(id, answer).pipe(Effect.provide(Layer.merge(services, scriptedTerminal([]))));
   /** The interactive `prd plan` answering `answers`, whose process stops at its first "no" continuation. */
-  const stoppingAtNo = (answers: ReadonlyArray<string>) =>
+  const stoppingAtNo = (
+    answers: ReadonlyArray<string>,
+    shown: (question: string) => Effect.Effect<void> = () => Effect.void,
+  ) =>
     planLoop({
       plan: planOperation,
       continue: Struct.assign(planContinueOperation, {
@@ -122,7 +127,7 @@ const fixtureWith = Effect.fn("planDecisionsTest.fixture")(function* (
     })(
       { respec: false, spec: false, yes: false },
       { json: false, decision: undefined, answer: undefined, answers: undefined },
-    ).pipe(Effect.provide(Layer.merge(services, scriptedTerminal(answers))));
+    ).pipe(Effect.provide(Layer.merge(services, scriptedTerminal(answers, shown))));
   return {
     fs,
     at,
@@ -509,7 +514,16 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { fs, at, stoppingAtNo } = yield* fixture;
-      yield* Effect.exit(stoppingAtNo(["y", "n"]));
+      const questions = yield* Ref.make<ReadonlyArray<string>>([]);
+      const before = yield* TestConsole.logLines;
+      // The decline is handled: the run ends without the stopped continuation, and says nothing.
+      yield* stoppingAtNo(["y", "n"], (question) => Ref.update(questions, Array.append(question)));
+      const shown = yield* Ref.get(questions);
+      expect(shown).toEqual([`${DRAFT_QUESTION} `, `${WRITE_QUESTION} `]);
+      const after = yield* TestConsole.logLines;
+      expect(Array.drop(after, Array.length(before))).not.toContain(
+        "The manifest was not written.",
+      );
       const open = yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         return yield* sql<{
