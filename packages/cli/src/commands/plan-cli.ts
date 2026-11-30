@@ -1,4 +1,4 @@
-import { TerminalTaskReview } from "../operations/plan-state.ts";
+import { AskedSpecReview, TerminalTaskReview } from "../operations/plan-state.ts";
 import {
   ContinueInput,
   OperationError,
@@ -203,7 +203,13 @@ export const planLoop = <Services>(ops: PlanOperations<Services>) =>
           ? yield* answersOf(result, options.yes)
           : { decision: result.decision, answer: task === "statements" ? null : task, answers: {} };
       declinedTasks = result.checkpoint === "tasks" && input.answer === "no";
-      result = yield* run(runOperation(ops.continue, input, progress));
+      const continued = runOperation(ops.continue, input, progress);
+      // Only a spec question this loop showed a person can have waited while they edited spec.md.
+      result = yield* run(
+        result.checkpoint === "spec" && task === null && !options.yes
+          ? Effect.provideService(continued, AskedSpecReview, result.decision)
+          : continued,
+      );
     }
     if (result.kind === "done")
       yield* Effect.forEach(result.warnings, (warning) => Console.log(warning), { discard: true });
