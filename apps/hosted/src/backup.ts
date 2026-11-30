@@ -53,6 +53,41 @@ const entriesOf = (db: D1Database, table: string, reservations = false) =>
       ] as const;
     }),
   );
+/** Cloudflare refuses a request body over 100 MB, so the CLI sends an archive in parts of 32 MiB. */
+const partLimit = 64 * 1024 * 1024;
+const maxParts = 1000;
+const uploadKey = (run: string, part: number) => `admin-upload/${run}/${part}`;
+const Run = Schema.String.check(Schema.isUUID());
+const Upload = Schema.Struct({
+  run: Run,
+  part: Schema.NumberFromString.check(
+    Schema.isInt(),
+    Schema.isBetween({ minimum: 0, maximum: maxParts - 1 }),
+  ),
+});
+const Finish = Schema.Struct({
+  run: Run,
+  parts: Schema.NumberFromString.check(
+    Schema.isInt(),
+    Schema.isBetween({ minimum: 1, maximum: maxParts }),
+  ),
+});
+const missingPart = new InvalidArchive({ message: "An uploaded archive part is missing." });
+/** The counts, or why the archive was refused. */
+const answer = <E>(restored: Effect.Effect<{ readonly d1: number; readonly room: number }, E>) =>
+  restored.pipe(
+    Effect.flatMap((counts) => HttpServerResponse.json(counts)),
+    Effect.catch((error) =>
+      Effect.succeed(
+        HttpServerResponse.text(
+          Predicate.isTagged(error, "Occupied")
+            ? "Restore requires an empty deployment."
+            : "The archive could not be restored.",
+          { status: Predicate.isTagged(error, "Occupied") ? 409 : 400 },
+        ),
+      ),
+    ),
+  );
 const hash = (value: string) => createHash("sha256").update(value).digest();
 const authorized = (env: typeof HostedEnv.Service) =>
   Effect.gen(function* () {
@@ -130,20 +165,69 @@ export const BackupRoute = HttpRouter.use((router) =>
       Effect.gen(function* () {
         const bindings = yield* authorized(env);
         const request = yield* HttpServerRequest.HttpServerRequest;
-        return yield* restore(bindings, request.stream).pipe(
-          Effect.flatMap((counts) => HttpServerResponse.json(counts)),
-          Effect.catch((error) =>
-            Effect.succeed(
-              HttpServerResponse.text(
-                error instanceof Error && error.name === "Occupied"
-                  ? "Restore requires an empty deployment."
-                  : "The archive could not be restored.",
-                { status: Predicate.isTagged(error, "Occupied") ? 409 : 400 },
-              ),
+        return yield* answer(restore(bindings, request.stream));
+      }),
+    );
+    // An archive larger than one request body arrives in numbered parts, then restores as one stream.
+    yield* router.add(
+      "PUT",
+      "/api/admin/restore/:run/:part",
+      Effect.gen(function* () {
+        const { BLOBS } = yield* authorized(env);
+        const { run, part } = yield* HttpRouter.schemaPathParams(Upload);
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const body = yield* request.arrayBuffer;
+        if (body.byteLength > partLimit)
+          return HttpServerResponse.text("An archive part may hold at most 64 MiB.", {
+            status: 413,
+          });
+        yield* Effect.tryPromise(() => BLOBS.put(uploadKey(run, part), body));
+        return HttpServerResponse.empty({ status: 204 });
+      }).pipe(
+        Effect.catchTags({
+          SchemaError: () =>
+            Effect.succeed(HttpServerResponse.text("Invalid archive part.", { status: 400 })),
+          HttpServerError: () =>
+            Effect.succeed(HttpServerResponse.text("Invalid archive part.", { status: 400 })),
+        }),
+      ),
+    );
+    yield* router.add(
+      "POST",
+      "/api/admin/restore/:run",
+      Effect.gen(function* () {
+        const bindings = yield* authorized(env);
+        const { run, parts } = yield* HttpRouter.schemaParams(Finish).pipe(
+          Effect.mapError(() => new InvalidArchive({ message: "Invalid archive part count." })),
+        );
+        const keys = Array.makeBy(parts, (part) => uploadKey(run, part));
+        const input = Stream.fromIterable(keys).pipe(
+          Stream.flatMap((key) =>
+            Stream.unwrap(
+              Effect.gen(function* () {
+                const object = yield* Effect.tryPromise({
+                  try: () => bindings.BLOBS.get(key),
+                  catch: () => missingPart,
+                });
+                if (object === null) return yield* missingPart;
+                return Stream.fromReadableStream({
+                  evaluate: () => object.body,
+                  onError: () => missingPart,
+                });
+              }),
             ),
           ),
         );
-      }),
+        return yield* answer(
+          restore(bindings, input).pipe(
+            Effect.ensuring(Effect.ignore(Effect.tryPromise(() => bindings.BLOBS.delete(keys)))),
+          ),
+        );
+      }).pipe(
+        Effect.catchTag("InvalidArchive", (error) =>
+          Effect.succeed(HttpServerResponse.text(error.message, { status: 400 })),
+        ),
+      ),
     );
   }),
 );
