@@ -3,14 +3,25 @@ import type { SectionPrefix } from "@prddd/contract";
 import { assignItemIds, assignSectionIds, linesOf } from "@prddd/core/section-ids";
 import { numberStatements } from "@prddd/core/statements";
 import { Array, Effect, HashMap, Option, Schema, Struct } from "effect";
-import { loadPrd, loadSpec, MalformedFile } from "../workspace.ts";
+import { loadManifest, loadPrd, loadSpec, MalformedFile } from "../workspace.ts";
 import { writeFileAtomic } from "../write-log.ts";
 import { OperationContext } from "./run.ts";
 import { fileFailure } from "./io.ts";
 
+// Before the first plan, init has created the PRD and there is no spec yet.
+const specForIds = loadSpec.pipe(
+  Effect.catchTag("MissingFile", (missing) =>
+    loadManifest.pipe(
+      Effect.as(true),
+      Effect.catchTag("MissingFile", () => Effect.succeed(false)),
+      Effect.flatMap((planned) => (planned ? Effect.fail(missing) : Effect.succeed(""))),
+    ),
+  ),
+);
+
 const documents = [
   { name: "prd.md", prefix: "prd", load: loadPrd },
-  { name: "spec.md", prefix: "spec", load: loadSpec },
+  { name: "spec.md", prefix: "spec", load: specForIds },
 ] as const satisfies ReadonlyArray<{
   readonly name: string;
   readonly prefix: SectionPrefix;

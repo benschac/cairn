@@ -6,6 +6,7 @@ import { idsCommand } from "./ids.ts";
 import { initCommand } from "./init.ts";
 import { linkCommand } from "./link.ts";
 import { judgeCommand } from "./judge.ts";
+import { mcpCommand } from "./mcp.ts";
 import { lintCommand } from "./lint.ts";
 import { noteCommand } from "./note.ts";
 import { planCommand } from "./plan.ts";
@@ -25,6 +26,7 @@ export const commands = [
   Command.provide(judgeCommand, runtime),
   Command.provide(linkCommand, runtime),
   Command.provide(lintCommand, runtime),
+  Command.provide(mcpCommand, runtime),
   Command.provide(noteCommand, runtime),
   Command.provide(planCommand, runtime),
   Command.provide(sessionCommand, runtime),
