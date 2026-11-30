@@ -1,4 +1,4 @@
-import { Event, Manifest, Section, TaskStatus, UsageEvent } from "@prddd/contract";
+import { Config, Event, Manifest, Section, TaskStatus, UsageEvent } from "@prddd/contract";
 import type { Actor, TaskId, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Schema, String, Struct, pipe } from "effect";
@@ -106,7 +106,15 @@ it.prop(
   [UsageEvent],
   ([usage]) => {
     const started = line("t2", "running", 1);
-    expect(run([started, { ...usage, taskId: started.taskId }])).toEqual(run([started]));
+    const withUsage = run([started, Struct.assign(usage, { taskId: started.taskId })]);
+    const withoutUsage = run([started]);
+    expect(withUsage.warnings).toEqual(withoutUsage.warnings);
+    expect(Array.map(withUsage.tasks, (item) => Struct.omit(item, ["usageEvents"]))).toEqual(
+      Array.map(withoutUsage.tasks, (item) => Struct.omit(item, ["usageEvents"])),
+    );
+    expect(Array.flatMap(withUsage.tasks, (item) => item.usageEvents)).toEqual([
+      Struct.assign(usage, { taskId: started.taskId }),
+    ]);
   },
 );
 
@@ -395,4 +403,20 @@ it("the stack above a gated task waits until a human approves it", () => {
   expect(waitingIn(run(blocked))).toStrictEqual(["t2", "t3"]);
   expect(waitingIn(run(Array.append(blocked, line("t2", "running", 3))))).toStrictEqual(["t3"]);
   expect(waitingIn(run(Array.append(blocked, line(GATED, "done", 3, HUMAN))))).toStrictEqual([]);
+});
+
+it("keeps a terminal task failed and warns when a later start exceeds its limit", () => {
+  const config = Schema.decodeUnknownSync(Config)({ attempts: { maxAttempts: 1 } });
+  const result = run(
+    [line("t2", "running", 1), line("t2", "failed", 2), line("t2", "running", 3)],
+    [],
+    config,
+  );
+  const cutoff = Option.getOrThrow(Array.findFirst(result.tasks, (item) => item.id === "t2"));
+  expect([
+    cutoff.status,
+    cutoff.terminal,
+    Array.length(cutoff.attempts),
+    Array.map(result.warnings, (w) => w.kind),
+  ]).toEqual(["failed", true, 1, ["past-limit"]]);
 });

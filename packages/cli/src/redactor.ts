@@ -53,6 +53,7 @@ export class Redactor extends Context.Service<
   {
     readonly redact: (
       jsonl: string,
+      format?: "jsonl" | "json",
     ) => Effect.Effect<
       Effect.Success<ReturnType<typeof redact>>,
       RedactionSourceError | RedactionError
@@ -113,7 +114,8 @@ export class Redactor extends Context.Service<
         Effect.mapError(() => new RedactionSourceError()),
       );
       return Redactor.of({
-        redact: (jsonl) => Effect.flatMap(readSources, (secrets) => redact(jsonl, secrets)),
+        redact: (jsonl, format) =>
+          Effect.flatMap(readSources, (secrets) => redact(jsonl, secrets, format)),
       });
     }),
   );

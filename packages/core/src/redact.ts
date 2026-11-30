@@ -86,7 +86,11 @@ const literalMatcher = (secret: string, kind: string) => {
 };
 
 /** Return the whole redacted session or one location-only error. No input or secret is attached to errors. */
-export const redact = (jsonl: string, secrets: RedactionSecrets) =>
+export const redact = (
+  jsonl: string,
+  secrets: RedactionSecrets,
+  format: "jsonl" | "json" = "jsonl",
+) =>
   Effect.suspend(() => {
     const env = Array.dedupe(Array.filter(secrets.env, (value) => value.length >= 8));
     const deny = Array.dedupe(Array.filter(secrets.deny, String.isNonEmpty));
@@ -95,11 +99,12 @@ export const redact = (jsonl: string, secrets: RedactionSecrets) =>
       Array.map(deny, (s) => literalMatcher(s, "deny")),
     );
     let redactions: Readonly<Record<string, number>> = {};
-    const lines = String.split("\n")(jsonl);
+    const lines = format === "json" ? [jsonl] : String.split("\n")(jsonl);
     return Effect.forEach(lines, (line, index) =>
       Effect.try({
         try: () => {
-          if (String.isEmpty(line) && index === Array.length(lines) - 1) return line;
+          if (format === "jsonl" && String.isEmpty(line) && index === Array.length(lines) - 1)
+            return line;
           decodeLine(line);
           // Work on each decoded JSON string while preserving numbers and other JSON lexemes.
           return /("(?:[^"\\]|\\[\s\S])*")(\s*:)?|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/gu[

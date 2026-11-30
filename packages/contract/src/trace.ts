@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 
-import { StatusEvent } from "./events.ts";
+import { Attempt } from "./attempts.ts";
+import { UsageEvent, StatusEvent } from "./events.ts";
 import { PrdSectionId, SectionId, SpecSectionId, StatementId, TaskId, TestId } from "./ids.ts";
 import { Judgment } from "./judgments.ts";
 import { HumanGate, ManifestTask, SectionStatus, Slug } from "./manifest.ts";
@@ -79,6 +80,9 @@ export type TraceCommit = typeof TraceCommit.Type;
 /** A manifest task as derived state: its status, gate and commits are computed, not snapshotted. */
 export const TraceTask = ManifestTask.pipe(
   Schema.fieldsAssign({
+    attempts: Schema.Array(Attempt).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+    usageEvents: Schema.Array(UsageEvent).pipe(Schema.withDecodingDefaultKey(emptyArray)),
+    terminal: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
     commits: Schema.Array(TraceCommit),
     events: Schema.Array(StatusEvent),
     gate: HumanGate,
@@ -99,6 +103,7 @@ export const TraceTask = ManifestTask.pipe(
 export type TraceTask = typeof TraceTask.Type;
 
 export const TraceWarningKind = Schema.Literals([
+  "past-limit",
   "illegal-transition",
   "non-human-approval",
   "unknown-task",
