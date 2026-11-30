@@ -13,6 +13,7 @@ import {
   Number,
   Option,
   Record,
+  Ref,
   Result,
   Schema,
   Stdio,
@@ -31,6 +32,7 @@ import { Judge } from "../judge.ts";
 import { LinkArgError, stepsOfArgs } from "../link-args.ts";
 
 import { TraceStore } from "../trace-store.ts";
+import { WriteLog } from "../write-log.ts";
 import { loadConfig, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 import { DEFAULT_BASE, linkArguments, planOf, withLinkSnapshot } from "./link.ts";
 
@@ -194,17 +196,32 @@ export const addAt = Effect.fn("note.addAt")(function* (
     Effect.all([loadConfig, titleOf(steps, anchor)]),
     ([config, title]) => labelOf({ body, kind: options.kind, title }, config.judge),
   );
-  const note = yield* store.addNote({
-    anchor,
-    author: options.author,
-    body,
-    kind: options.kind,
-    label,
-    resolvedAt: null,
-    session: Option.getOrNull(session),
-    status: "open",
-    task,
-  });
+  // The note and its entry in the operation's changes are stored together, so an operation
+  // interrupted after the insert reports the note it stored, and a retry does not add it again.
+  const log = yield* Effect.serviceOption(WriteLog);
+  const note = yield* Effect.uninterruptible(
+    store
+      .addNote({
+        anchor,
+        author: options.author,
+        body,
+        kind: options.kind,
+        label,
+        resolvedAt: null,
+        session: Option.getOrNull(session),
+        status: "open",
+        task,
+      })
+      .pipe(
+        Effect.tap((added) =>
+          Option.match(log, {
+            onNone: () => Effect.void,
+            onSome: ({ changed }) =>
+              Ref.update(changed, Array.append(`.cairn/cairn.db#notes/${added.id}`)),
+          }),
+        ),
+      ),
+  );
   // A `note` step ends a link and may not follow code, so the note's link is the note alone.
   const path = yield* Schema.encodeEffect(LinkFromPath)([{ id: note.id, kind: "note" as const }]);
   return { note, link: DEFAULT_BASE + path };
