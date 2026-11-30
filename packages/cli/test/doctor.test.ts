@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { ConfigProvider, Effect, FileSystem, Layer, Path, Struct } from "effect";
+import { Array, ConfigProvider, Effect, FileSystem, Layer, Path, Struct } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
 
@@ -72,9 +72,10 @@ it.effect(
         expect(missing.out).toMatch(/fail +config +No .cairn directory.*Run prd init/);
         yield* fs.makeDirectory(directory);
         expect((yield* run()).out).toContain("no config.json; using the defaults");
-        yield* fs.writeFileString(file, '{"planner":{"cli":"unsupported"}}');
+        yield* fs.writeFileString(file, '{"planner":{"cli":"synthetic-private-value"}}');
         const invalid = yield* run();
         expect(invalid.code).toBe(1);
+        expect(invalid.out).not.toContain("synthetic-private-value");
         expect(invalid.out).toMatch(
           /fail +config +.*planner.cli.*Fix .cairn\/config.json.*\nfail +planner +Cannot check/,
         );
@@ -119,4 +120,27 @@ it.effect(
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   30000,
+);
+
+it.live(
+  "interrupts a planner version probe even when the subprocess ignores SIGTERM",
+  () =>
+    Effect.gen(function* () {
+      const { run, fs, directory } = yield* fixture();
+      const path = yield* Path.Path;
+      yield* fs.makeDirectory(directory);
+      const cli = path.join(directory, "claude");
+      const marker = path.join(directory, "expired");
+      yield* fs.writeFileString(
+        cli,
+        Array.join(["#!/bin/sh", "trap '' TERM", "/bin/sleep 10", 'touch "${0%/*}/expired"'], "\n"),
+      );
+      yield* fs.chmod(cli, 0o755);
+      const report = yield* run({ PATH: `${directory}:/usr/bin:/bin` });
+      const expired = yield* fs.exists(marker);
+      expect(report.code).toBe(1);
+      expect(report.out).toMatch(/fail +planner/);
+      expect(expired).toBe(false);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  20_000,
 );

@@ -35,7 +35,7 @@ export class MainCheckout extends Context.Service<
               ChildProcess.make(
                 "git",
                 ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-                { cwd: directory },
+                { cwd: directory, forceKillAfter: "250 millis" },
               ),
             );
             const stdout = yield* Stream.mkString(Stream.decodeText(handle.stdout));
