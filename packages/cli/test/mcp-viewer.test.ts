@@ -4,11 +4,12 @@ import { rawMcp } from "./fixtures/raw-mcp.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Result, Schedule, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { operations } from "@prddd/contract";
 import { sandbox, withPlatform } from "./equivalence.ts";
 import { clientFor } from "./fixtures/mcp-client.ts";
 
 const StructuredError = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-const started = Schema.Struct({ url: Schema.String, alreadyRunning: Schema.Boolean });
+const started = operations["serve-start"].output;
 const probe = (url: string) => HttpClient.get(new URL("/api/trace", url)).pipe(Effect.result);
 
 const viewerClient = Effect.gen(function* () {
