@@ -10,7 +10,7 @@ The NDJSON file holds D1 records and room data, including revision bodies, threa
 
 ## Restore into an empty deployment
 
-Deploy the same application revision used for the backup into a destination with no workspaces. Restore expects matching D1 and room table columns. To upgrade, restore first, then deploy the newer revision. Signing in creates a personal workspace, so perform the restore before the first sign-in. Set `CAIRN_OPERATOR_TOKEN` to the **destination's** secret and double-check the origin.
+Deploy the same application version used for the backup into a destination with no workspaces: a restore refuses an archive that another version wrote and names the version it needs. Restore expects matching D1 and room table columns. To upgrade, restore first, then deploy the newer revision. Signing in creates a personal workspace, so perform the restore before the first sign-in. Set `CAIRN_OPERATOR_TOKEN` to the **destination's** secret and double-check the origin.
 
 ```sh
 prd admin restore --origin https://restore.example.org --in workspace.ndjson

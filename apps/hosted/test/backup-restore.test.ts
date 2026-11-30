@@ -5,7 +5,7 @@ import { restoredBlobKey } from "../src/room/backup.ts";
 import { type DocumentId, newId, randomId } from "@prddd/contract/hosted";
 import { applyD1Migrations, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { Array, Effect, Exit, Layer, Predicate, Schema, String, Struct } from "effect";
+import { Array, Effect, Exit, Layer, Option, Predicate, Schema, String, Struct } from "effect";
 import { HttpRouter } from "effect/http";
 import { BackupRoute } from "../src/backup.ts";
 import { HostedEnv } from "../src/env.ts";
@@ -653,5 +653,35 @@ it.effect("a restore refuses a destination where someone has already signed in",
       ),
     );
     expect(Exit.isFailure(signUp)).toBe(true);
+  }),
+);
+
+/** The archive with its header's app version changed and its trailer recomputed to match. */
+const withAppVersion = (archive: string, version: string) => {
+  const lines = Array.filter(String.split(archive, "\n"), String.isNonEmpty);
+  const body = Array.map(Array.dropRight(lines, 1), (line, index) =>
+    index === 0
+      ? String.replace(/"appVersion":"[^"]*"/, '"appVersion":"' + version + '"')(line)
+      : line,
+  );
+  const sha = createHash("sha256")
+    .update(Array.join(body, "\n") + "\n")
+    .digest("hex");
+  const trailer = String.replace(
+    /"sha256":"[0-9a-f]+"/,
+    '"sha256":"' + sha + '"',
+  )(Option.getOrElse(Array.last(lines), () => ""));
+  return Array.join(Array.append(body, trailer), "\n") + "\n";
+};
+it.effect("a restore refuses an archive from another app version and says which", () =>
+  Effect.gen(function* () {
+    yield* reset;
+    yield* seedSource;
+    const archive = yield* backupOf(make(env.DRILL_SOURCE, false));
+    const other = withAppVersion(archive, "0.0.0-other");
+    const response = yield* call(make(env.DRILL_TARGET, true), "restore", other);
+    const message = yield* Effect.promise(() => response.text());
+    expect(response.status).toBe(400);
+    expect(message).toContain("0.0.0-other");
   }),
 );
