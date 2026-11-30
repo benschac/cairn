@@ -41,6 +41,41 @@ it.effect(
     }),
 );
 
+it.effect("the token endpoint answers pending before a decision and denied after a deny", () =>
+  Effect.gen(function* () {
+    yield* migrate;
+    const owner = yield* signIn(address("device-pending"));
+    const TokenError = Schema.Struct({ error: Schema.String });
+    const code = post("/api/auth/device/code", { client_id: "cairn-cli" }).pipe(
+      Effect.flatMap(answerOf(Grant)),
+      Effect.map((r) => r.body),
+    );
+    const poll = (grant: typeof Grant.Type) =>
+      post("/api/auth/device/token", {
+        client_id: "cairn-cli",
+        device_code: grant.device_code,
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      }).pipe(Effect.flatMap(answerOf(TokenError)));
+    const waiting = yield* code;
+    const pending = yield* poll(waiting);
+    expect([pending.status, pending.body.error]).toEqual([400, "authorization_pending"]);
+    const refused = yield* code;
+    const claimed = yield* send(
+      "/api/auth/device?user_code=" + encodeURIComponent(refused.user_code),
+      { cookie: owner.cookie },
+    );
+    expect(claimed.status).toBe(200);
+    const denied = yield* post(
+      "/api/auth/device/deny",
+      { userCode: refused.user_code },
+      owner.cookie,
+    );
+    expect(denied.status).toBe(200);
+    const answer = yield* poll(refused);
+    expect([answer.status, answer.body.error]).toEqual([400, "access_denied"]);
+  }),
+);
+
 it.effect(
   "the consent page leaves the code for the person to type, whatever its address says",
   () =>
