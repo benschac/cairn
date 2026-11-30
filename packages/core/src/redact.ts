@@ -48,12 +48,29 @@ const textCodec = Schema.fromJsonString(Schema.String);
 const decodeString = Schema.decodeSync(textCodec);
 const encodeString = Schema.encodeSync(textCodec);
 
-const literalSpans = (value: string, secret: string, kind: string) => {
-  const pattern = new RegExp(`(?=${Rx.escape(secret)})`, "gu");
-  return Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (match) => {
-    const start = Option.getOrThrow(Option.fromUndefinedOr(match.index));
-    return { start, end: start + secret.length, kind };
+const decodeHeaderText = Schema.decodeOption(Schema.StringFromBase64Url);
+const decodeHeader = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ alg: Schema.String })),
+);
+const jwtSpans = (value: string): ReadonlyArray<Span> =>
+  Array.flatMap(Array.fromIterable(String.matchAll(/[A-Za-z0-9_-]+(?=\.)/gu)(value)), (m) => {
+    if (Option.isNone(Option.flatMap(decodeHeaderText(m[0]), decodeHeader))) return [];
+    const start = Option.getOrThrow(Option.fromUndefinedOr(m.index));
+    const suffix = /^\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/u.exec(
+      String.slice(start + m[0].length)(value),
+    );
+    return Predicate.isNull(suffix)
+      ? []
+      : [{ start, end: start + m[0].length + suffix[0].length, kind: "jwt" }];
   });
+
+const literalMatcher = (secret: string, kind: string) => {
+  const pattern = new RegExp(`(?=${Rx.escape(secret)})`, "gu");
+  return (value: string) =>
+    Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (match) => {
+      const start = Option.getOrThrow(Option.fromUndefinedOr(match.index));
+      return { start, end: start + secret.length, kind };
+    });
 };
 
 /** Return the whole redacted session or one location-only error. No input or secret is attached to errors. */
@@ -61,6 +78,10 @@ export const redact = (jsonl: string, secrets: RedactionSecrets) =>
   Effect.suspend(() => {
     const env = Array.dedupe(Array.filter(secrets.env, (value) => value.length >= 8));
     const deny = Array.dedupe(Array.filter(secrets.deny, String.isNonEmpty));
+    const literals = Array.appendAll(
+      Array.map(env, (s) => literalMatcher(s, "env")),
+      Array.map(deny, (s) => literalMatcher(s, "deny")),
+    );
     let redactions: Readonly<Record<string, number>> = {};
     const lines = String.split("\n")(jsonl);
     return Effect.forEach(lines, (line, index) =>
@@ -69,52 +90,61 @@ export const redact = (jsonl: string, secrets: RedactionSecrets) =>
           if (String.isEmpty(line) && index === Array.length(lines) - 1) return line;
           decodeLine(line);
           // Work on each decoded JSON string while preserving numbers and other JSON lexemes.
-          return /("(?:[^"\\]|\\[\s\S])*")(\s*:)?/gu[Symbol.replace](
-            line,
-            (raw: string, quoted: string, colon?: string) => {
-              const value = decodeString(quoted);
-              const spans = Array.sortWith(
-                Array.appendAll(
-                  Array.flatMap(patterns, ([kind, pattern]) =>
-                    Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (m) => ({
+          return /("(?:[^"\\]|\\[\s\S])*")(\s*:)?|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/gu[
+            Symbol.replace
+          ](line, (raw: string, quoted?: string, colon?: string) => {
+            if (Predicate.isUndefined(quoted)) {
+              if (Array.some(literals, (match) => Array.isArrayNonEmpty(match(raw))))
+                throw new Error("secret in scalar");
+              return raw;
+            }
+            const value = decodeString(quoted);
+            const spans = Array.sortWith(
+              Array.appendAll(
+                Array.flatMap(patterns, ([kind, pattern]) =>
+                  Array.map(Array.fromIterable(String.matchAll(pattern)(value)), (m) => {
+                    if (kind === "pem" && !String.endsWith(`-----END ${m[1]}-----`)(m[0]))
+                      throw new Error("unterminated private key");
+                    return {
                       start: Option.getOrThrow(Option.fromUndefinedOr(m.index)),
                       end: Option.getOrThrow(Option.fromUndefinedOr(m.index)) + m[0].length,
                       kind,
-                    })),
-                  ),
-                  Array.appendAll(
-                    Array.flatMap(env, (s) => literalSpans(value, s, "env")),
-                    Array.flatMap(deny, (s) => literalSpans(value, s, "deny")),
-                  ),
+                    };
+                  }),
                 ),
-                (s: Span) => s.start,
-                Order.Number,
+                Array.appendAll(
+                  jwtSpans(value),
+                  Array.flatMap(literals, (match) => match(value)),
+                ),
+              ),
+              (s: Span) => s.start,
+              Order.Number,
+            );
+            if (Array.isArrayEmpty(spans)) return raw;
+            // Rewriting secret-bearing object keys could silently collapse distinct fields.
+            if (colon !== undefined) throw new Error("secret in key");
+            const merged: Array<Span> = [];
+            // Equal starts prefer credential patterns, then environment values, then the deny list.
+            // loop: coalesce overlapping matches before emitting markers, never rescan a replacement.
+            for (const span of spans) {
+              const previous = Option.getOrUndefined(Array.last(merged));
+              if (Predicate.isNotUndefined(previous) && span.start < previous.end)
+                previous.end = Math.max(previous.end, span.end);
+              else merged.push(span);
+            }
+            let pos = 0;
+            const parts = Array.map(merged, (span) => {
+              const prefix = String.slice(pos, span.start)(value);
+              pos = span.end;
+              redactions = Record.set(
+                redactions,
+                span.kind,
+                Option.getOrElse(Record.get(redactions, span.kind), () => 0) + 1,
               );
-              if (Array.isArrayEmpty(spans)) return raw;
-              // Rewriting secret-bearing object keys could silently collapse distinct fields.
-              if (colon !== undefined) throw new Error("secret in key");
-              const merged: Array<Span> = [];
-              // loop: coalesce overlapping matches before emitting markers, never rescan a replacement.
-              for (const span of spans) {
-                const previous = Option.getOrUndefined(Array.last(merged));
-                if (Predicate.isNotUndefined(previous) && span.start < previous.end)
-                  previous.end = Math.max(previous.end, span.end);
-                else merged.push(span);
-              }
-              let pos = 0;
-              const parts = Array.map(merged, (span) => {
-                const prefix = String.slice(pos, span.start)(value);
-                pos = span.end;
-                redactions = Record.set(
-                  redactions,
-                  span.kind,
-                  Option.getOrElse(Record.get(redactions, span.kind), () => 0) + 1,
-                );
-                return prefix + `[REDACTED:${span.kind}]`;
-              });
-              return encodeString(Array.join(parts, "") + String.slice(pos)(value));
-            },
-          );
+              return prefix + `[REDACTED:${span.kind}]`;
+            });
+            return encodeString(Array.join(parts, "") + String.slice(pos)(value));
+          });
         },
         catch: () => new RedactionError({ line: index + 1 }),
       }),
