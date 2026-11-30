@@ -56,11 +56,7 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
     },
     _meta: { "cairn/effects": effects, "cairn/command": command },
   });
-  const call = (
-    payload: unknown,
-    progress: NonNullable<Parameters<typeof runOperation>[2]>,
-    textOnly = false,
-  ) =>
+  const call = (payload: unknown, progress: NonNullable<Parameters<typeof runOperation>[2]>) =>
     runOperation(operation, payload, progress).pipe(
       Effect.flatMap((value) => Schema.encodeEffect(output)(value).pipe(Effect.orDie)),
       Effect.match({
@@ -69,9 +65,7 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
             structuredContent,
             content: [
               McpSchema.TextContent.make({
-                text: textOnly
-                  ? Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(structuredContent)
-                  : `${command} completed.`,
+                text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(structuredContent),
               }),
             ],
           }),

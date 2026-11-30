@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { expect } from "@effect/vitest";
-import { Effect, Path, Schema } from "effect";
+import { Array, Effect, Path, Schema } from "effect";
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const message = Schema.fromJsonString(
@@ -16,15 +16,20 @@ const message = Schema.fromJsonString(
 export const rawMcp = Effect.fn("test.rawMcp")(function* (
   root: string,
   env: Record<string, string> = {},
+  globalFlags: ReadonlyArray<string> = [],
 ) {
   const path = yield* Path.Path;
   const executable = yield* path.fromFileUrl(new URL("../../src/main.ts", import.meta.url));
   const child = yield* Effect.acquireRelease(
     Effect.sync(() =>
-      spawn(process.execPath, [executable, "mcp", "--repo", root], {
-        env: { ...process.env, ...env },
-        stdio: ["pipe", "pipe", "inherit"],
-      }),
+      spawn(
+        process.execPath,
+        Array.appendAll(Array.prepend(globalFlags, executable), ["mcp", "--repo", root]),
+        {
+          env: { ...process.env, ...env },
+          stdio: ["pipe", "pipe", "inherit"],
+        },
+      ),
     ),
     (proc) =>
       Effect.sync(() => {

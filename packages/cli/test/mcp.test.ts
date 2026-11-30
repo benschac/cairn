@@ -178,6 +178,14 @@ it.effect(
             decision: Schema.String,
           }),
         )(response.structuredContent);
+        expect(response.content).toEqual([
+          {
+            type: "text",
+            text: Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(
+              response.structuredContent,
+            ),
+          },
+        ]);
         expect(result.checkpoint).toBe(checkpoint);
         return result.decision;
       });
@@ -242,14 +250,35 @@ Array.forEach(["cancel", "eof"] as const, (end) =>
           PRD_TEST_PLANNER_PID: marker,
         });
         yield* Effect.promise(() => client.callTool({ name: "init", arguments: {} }));
+        const prd = path.join(repo.root, ".cairn/prd.md");
         yield* fs.writeFileString(
-          path.join(repo.root, ".cairn/prd.md"),
-          "# Capture {#prd.capture}\n\nKeep a note.\n",
+          prd,
+          end === "cancel" ? reviewedPrd : "# Capture {#prd.capture}\n\nKeep a note.\n",
         );
+        const name = end === "cancel" ? "plan_continue" : "plan";
+        let args: Record<string, unknown> = planInput;
+        if (end === "cancel") {
+          const setup = yield* clientFor(repo.root, { PATH: `${bin}${delimiter}${searchPath}` });
+          const review = yield* Effect.promise(() =>
+            setup.callTool({ name: "plan", arguments: planInput }),
+          );
+          const pending = yield* Schema.decodeUnknownEffect(
+            Schema.Struct({
+              checkpoint: Schema.Literal("statements"),
+              decision: Schema.String,
+            }),
+          )(review.structuredContent);
+          yield* Effect.promise(() => setup.close());
+          args = {
+            decision: pending.decision,
+            answer: null,
+            answers: { "prd.capture#v1": "accept" },
+          };
+        }
         const progress: string[] = [];
         const pending = yield* Effect.forkScoped(
           Effect.tryPromise((signal) =>
-            client.callTool({ name: "plan", arguments: planInput }, undefined, {
+            client.callTool({ name, arguments: args }, undefined, {
               signal,
               onprogress: (event) => {
                 if (event.message !== undefined) progress.push(event.message);
@@ -262,7 +291,14 @@ Array.forEach(["cancel", "eof"] as const, (end) =>
           .exists(marker)
           .pipe(Effect.repeat({ until: Boolean, schedule: wait, times: 150 }));
         expect(started).toBe(true);
-        expect(progress).toContain("Starting plan");
+        expect(progress).toContain(
+          end === "cancel" ? "Continuing after statements review" : "Starting plan",
+        );
+        if (end === "cancel") {
+          const saved = yield* fs.readFileString(prd);
+          expect(saved).toContain("Reloading keeps the note.");
+          expect(saved).not.toContain("Draft:");
+        }
         const text = yield* fs.readFileString(marker);
         const pid = yield* Schema.decodeEffect(plannerPid)(text);
         if (end === "cancel") yield* Fiber.interrupt(pending);
@@ -281,7 +317,11 @@ Array.forEach(["cancel", "eof"] as const, (end) =>
         expect(status.content).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              text: expect.stringContaining("plan was interrupted. Changed files: none."),
+              text: expect.stringContaining(
+                end === "cancel"
+                  ? "plan-continue was interrupted. Changed files: .cairn/prd.md"
+                  : "plan was interrupted. Changed files: none.",
+              ),
             }),
           ]),
         );
