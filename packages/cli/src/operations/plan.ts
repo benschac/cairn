@@ -131,6 +131,7 @@ const issue = Effect.fn("planDecision.issue")(function* (
   input: PlanInput,
   state: PendingPlan,
   expected: Readonly<Record<string, string>>,
+  parent?: string,
 ) {
   const payload = yield* Schema.encodeEffect(encodedPayload)({ input, state });
   const { revision, files } = yield* snapshot(payload);
@@ -150,7 +151,13 @@ const issue = Effect.fn("planDecision.issue")(function* (
   const now = yield* DateTime.now;
   const context = yield* OperationContext;
   const sql = yield* context.database;
-  yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) values(${id},${checkpoint},${revision},${text},${DateTime.formatIso(now)})`;
+  // The decision continued is used once its successor exists, and not before: a process that stops
+  // between the two must not leave both open.
+  yield* Effect.gen(function* () {
+    yield* sql`insert into plan_decisions(id,checkpoint,revision,payload,created_at) values(${id},${checkpoint},${revision},${text},${DateTime.formatIso(now)})`;
+    if (parent !== undefined)
+      yield* sql`update plan_decisions set used_at=${DateTime.formatIso(now)} where id=${parent} and claim=${context.id}`;
+  }).pipe(sql.withTransaction);
   const flag = checkpoint === "statements" ? "--answers <file.json>" : "--answer yes";
   return {
     kind: "needs-decision" as const,
@@ -226,7 +233,7 @@ const runStep = Effect.fn("planDecision.step")(function* (
     ),
     Effect.catchTag("PlanningCheckpoint", (request) =>
       Effect.flatMap(Ref.get(wroteFiles), (wrote) =>
-        issue(input, request.state, Struct.assign(baseline, wrote)),
+        issue(input, request.state, Struct.assign(baseline, wrote), resume?.answer.decision),
       ),
     ),
   );
@@ -377,7 +384,9 @@ const decide = Effect.fn("planDecision.continue")(function* (answer: ContinueInp
           message: state.review.checkpoint === "spec" ? EDIT_SPEC : "The manifest was not written.",
         }
       : yield* runStep(input, { state, answer, files: current.files, edited });
-  yield* sql`update plan_decisions set used_at=${DateTime.formatIso(now)} where id=${answer.decision} and claim=${context.id}`;
+  // A successor decision marked this one used when it was stored.
+  if (result.kind !== "needs-decision")
+    yield* sql`update plan_decisions set used_at=${DateTime.formatIso(now)} where id=${answer.decision} and claim=${context.id}`;
   return result;
 });
 export const planOperation = {
