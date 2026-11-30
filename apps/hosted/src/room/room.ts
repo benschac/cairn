@@ -4,7 +4,12 @@ import { makeApprovals } from "./approvals.ts";
 import { migration as roomApprovals } from "./migrations/0005_room_approvals.ts";
 import { makePlans } from "./plan.ts";
 import { migration as roomPlans } from "./migrations/0004_room_plans.ts";
-import { type RevisionBody, RoomSnapshot, StaleAuthorization } from "@prddd/contract/hosted";
+import {
+  type DocumentId,
+  type RevisionBody,
+  RoomSnapshot,
+  StaleAuthorization,
+} from "@prddd/contract/hosted";
 import { D1Client } from "@effect/sql-d1";
 import { decide } from "@prddd/core/policy";
 import { loadFacts } from "../facts.ts";
@@ -28,6 +33,9 @@ import { RpcSerialization, RpcServer } from "effect/rpc";
 import { SqlClient } from "effect/sql";
 import { DurableObject } from "cloudflare:workers";
 
+import { exportRoom, importRoom } from "./backup.ts";
+import { Entry } from "../backup/archive.ts";
+import { Stream } from "effect";
 import { linkStatements } from "../d1/links.ts";
 import { indexBody, publicText } from "../d1/search.ts";
 import { Blobs } from "../blobs.ts";
@@ -43,6 +51,7 @@ import { RoomWrites } from "./writes.ts";
 
 /** What the room needs of the Worker's bindings. Declared here so the Worker's env can name the room. */
 export interface RoomEnv {
+  readonly ROOMS: DurableObjectNamespace;
   readonly DB: D1Database;
   readonly BLOBS: R2Bucket;
 }
@@ -379,6 +388,7 @@ const fetched = (request: Request) =>
  * them again before it handles that message.
  */
 export class PrdRoom extends DurableObject<RoomEnv> {
+  readonly #restore = Semaphore.makeUnsafe(1);
   readonly #runtime: ManagedRuntime.ManagedRuntime<RoomServices, unknown>;
 
   constructor(ctx: DurableObjectState, env: RoomEnv) {
@@ -398,6 +408,25 @@ export class PrdRoom extends DurableObject<RoomEnv> {
   /** The Worker's RPCs, and the sockets it has decided to open. */
   override fetch(request: Request): Promise<Response> {
     return this.run(fetched(request));
+  }
+
+  /** Worker-only RPC. The room ID is derived from the named Durable Object by the caller. */
+  backup(document: DocumentId): ReadableStream<Uint8Array> {
+    const entries = exportRoom(this.ctx.storage.sql, document, this.env.BLOBS);
+    const encoded = entries.pipe(
+      Stream.mapEffect((entry) => Schema.encodeEffect(Schema.fromJsonString(Entry))(entry)),
+      Stream.map((line) => line + "\n"),
+      Stream.encodeText,
+    );
+    return Stream.toReadableStream(encoded);
+  }
+
+  import(document: DocumentId, run: string, digest: string): Promise<void> {
+    if (!this.ctx.id.equals(this.env.ROOMS.idFromName(document)))
+      return Promise.reject(new Error("Wrong destination room."));
+    return Effect.runPromise(
+      this.#restore.withPermits(1)(importRoom(this.ctx.storage, this.env, document, run, digest)),
+    );
   }
 
   override alarm(): Promise<void> {
