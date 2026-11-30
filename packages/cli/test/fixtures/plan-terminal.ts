@@ -18,6 +18,13 @@ export const terminalPlan = (options: PlanOptions) =>
     { json: false, decision: undefined, answer: undefined, answers: undefined },
   );
 
+/** `prd plan --continue <decision> --answer <answer>` without `--json`, over the same operations. */
+export const terminalContinue = (decision: string, answer: "yes" | "no") =>
+  planLoop({ plan: planOperation, continue: planContinueOperation, accept: planAcceptOperation })(
+    { respec: false, spec: false, yes: false },
+    { json: false, decision, answer, answers: undefined },
+  );
+
 /** The error a failed `terminalPlan` reported, with the code and message `prd plan` prints. */
 export const reportedError = (result: Result.Result<unknown, unknown>) =>
   Option.filter(Result.getFailure(result), Schema.is(OperationError));
