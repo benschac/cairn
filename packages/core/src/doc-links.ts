@@ -16,6 +16,14 @@ export const parseDocHref = (href: string) =>
     }),
   );
 
+const entriesOf = (node: Nodes): readonly (readonly [string, string])[] =>
+  node.type === "definition"
+    ? [[node.identifier, node.url]]
+    : "children" in node
+      ? Array.flatMap(node.children, entriesOf)
+      : [];
+/** CommonMark definitions are global, including nested definitions. The earliest match wins. */
+export const definitionsOf = (tree: Nodes) => Record.fromEntries(Array.reverse(entriesOf(tree)));
 const urls = (node: Nodes, definitions: Readonly<Record<string, string>>): readonly string[] => {
   if (node.type === "link") return [node.url];
   if (node.type === "linkReference")
@@ -33,11 +41,7 @@ const text = (node: Nodes): string =>
 /** Each distinct destination and the source heading under which the ordinary Markdown link occurs. */
 export const locatedDocLinks = (markdown: string) => {
   const tree = fromMarkdown(markdown);
-  const definitions = Record.fromEntries(
-    Array.flatMap(tree.children, (node) =>
-      node.type === "definition" ? [[node.identifier, node.url] as const] : [],
-    ),
-  );
+  const definitions = definitionsOf(tree);
   const [, groups] = Array.mapAccum(tree.children, null as SectionId | null, (previous, node) => {
     const section =
       node.type === "heading"
@@ -54,13 +58,17 @@ export const locatedDocLinks = (markdown: string) => {
       })),
     ] as const;
   });
-  return Array.dedupeWith(
-    Array.flatten(groups),
-    (a, b) => docHref(a.link) === docHref(b.link) && a.sourceSection === b.sourceSection,
+  return Record.values(
+    Record.fromIterableBy(
+      Array.flatten(groups),
+      (row) => docHref(row.link) + "|" + (row.sourceSection ?? ""),
+    ),
   );
 };
 export const docLinksOf = (markdown: string) =>
-  Array.dedupeWith(
-    Array.map(locatedDocLinks(markdown), (row) => row.link),
-    (a: Destination, b: Destination) => docHref(a) === docHref(b),
+  Record.values(
+    Record.fromIterableBy(
+      Array.map(locatedDocLinks(markdown), (row) => row.link),
+      docHref,
+    ),
   );
