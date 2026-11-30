@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { DocumentId } from "@prddd/contract/hosted";
-import { Array, Effect, Predicate, Schema, Stream } from "effect";
+import { Array, Effect, Option, Schema, Stream } from "effect";
 import type { HostedEnv } from "../env.ts";
 import { Entry, InvalidArchive, readArchive } from "@prddd/contract/hosted/archive";
 import {
@@ -21,6 +21,11 @@ const invalid = (message: string) => new InvalidArchive({ message });
 const stored = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: () => invalid("Restore storage rejected a record.") });
 const EntryJson = Schema.fromJsonString(Entry);
+/** One D1 batch of staged rows, and one staged object of a room's rows. */
+const batchRows = 50;
+const batchBytes = 2 * 1024 * 1024;
+const chunkRows = 500;
+const chunkBytes = 4 * 1024 * 1024;
 
 export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<Uint8Array, E>) =>
   Effect.gen(function* () {
@@ -60,12 +65,51 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
         db.prepare("delete from admin_restore_entries where run=?").bind(run).run(),
       );
     });
+    // Rows are staged in batches, so a restore makes a few storage calls per thousand rows, not one per row.
+    let statements: ReadonlyArray<D1PreparedStatement> = [];
+    let statementBytes = 0;
+    let chunk = Option.none<{
+      readonly document: string;
+      readonly first: number;
+      readonly lines: ReadonlyArray<string>;
+      readonly bytes: number;
+    }>();
+    const flushRows = Effect.suspend(() => {
+      const batch = statements;
+      statements = [];
+      statementBytes = 0;
+      return Array.isReadonlyArrayNonEmpty(batch)
+        ? stored(() => db.batch(Array.fromIterable(batch))).pipe(Effect.asVoid)
+        : Effect.void;
+    });
+    // The index row is written before the object, so the clean-up always finds what was put.
+    const flushChunk = Effect.suspend(() =>
+      Option.match(chunk, {
+        onNone: () => Effect.void,
+        onSome: ({ document, first, lines }) => {
+          chunk = Option.none();
+          statements = Array.append(
+            statements,
+            db
+              .prepare("insert into admin_restore_entries values (?,?,?,'room',null)")
+              .bind(run, first, document),
+          );
+          return flushRows.pipe(
+            Effect.andThen(
+              stored(() => env.BLOBS.put(stageKey(run, first), Array.join(lines, "\n"))).pipe(
+                Effect.asVoid,
+              ),
+            ),
+          );
+        },
+      }),
+    );
     return yield* Effect.gen(function* () {
       const counts = yield* readArchive(
         input.pipe(
-          Stream.tap((chunk) =>
+          Stream.tap((bytes) =>
             Effect.sync(() => {
-              digest.update(chunk);
+              digest.update(bytes);
             }),
           ),
         ),
@@ -86,28 +130,52 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
                 Array.some(accountSecrets, (name) => entry.row[name] !== null)
               )
                 return yield* invalid("An account includes a transient credential.");
-              yield* stored(() =>
+              statements = Array.append(
+                statements,
                 db
                   .prepare(
                     "insert into admin_restore_entries values (?,?,null,?,json_extract(?, '$.row'))",
                   )
-                  .bind(run, position, entry.table, encoded)
-                  .run(),
+                  .bind(run, position, entry.table, encoded),
               );
+              statementBytes += encoded.length;
+              if (statements.length >= batchRows || statementBytes >= batchBytes) yield* flushRows;
             } else {
               if (!Array.some(roomTables, (name) => name === entry.table))
                 return yield* invalid("Unknown room table.");
-              yield* stored(() =>
-                db
-                  .prepare("insert into admin_restore_entries values (?,?,?,?,null)")
-                  .bind(run, position, entry.document, entry.table)
-                  .run(),
+              const document = entry.document;
+              if (
+                Option.exists(
+                  chunk,
+                  (open) =>
+                    open.document !== document ||
+                    open.lines.length >= chunkRows ||
+                    open.bytes + encoded.length > chunkBytes,
+                )
+              )
+                yield* flushChunk;
+              chunk = Option.some(
+                Option.match(chunk, {
+                  onNone: () => ({
+                    document,
+                    first: position,
+                    lines: [encoded],
+                    bytes: encoded.length,
+                  }),
+                  onSome: (open) => ({
+                    document,
+                    first: open.first,
+                    lines: Array.append(open.lines, encoded),
+                    bytes: open.bytes + encoded.length,
+                  }),
+                }),
               );
-              yield* stored(() => env.BLOBS.put(stageKey(run, position), encoded));
             }
             return undefined;
           }),
       );
+      yield* flushChunk;
+      yield* flushRows;
       const unbound = yield* stored(() =>
         db
           .prepare(
@@ -127,18 +195,21 @@ export const restore = <E>(env: typeof HostedEnv.Service, input: Stream.Stream<U
       let cursor = "";
       // loop: each room reads its independently staged records from private storage.
       while (true) {
-        const next = yield* stored(() =>
+        const { results } = yield* stored(() =>
           db
             .prepare(
-              "select document from admin_restore_entries where run=? and document>? order by document limit 1",
+              "select distinct document from admin_restore_entries where run=? and document>? order by document limit 100",
             )
             .bind(run, cursor)
-            .first<string>("document"),
+            .all<{ document: string }>(),
         );
-        if (!Predicate.isString(next)) break;
-        const doc = yield* Schema.decodeEffect(DocumentId)(next);
-        yield* stored(() => env.ROOMS.getByName(doc).import(doc, run, sha));
-        cursor = next;
+        if (!Array.isReadonlyArrayNonEmpty(results)) break;
+        yield* Effect.forEach(results, ({ document }) =>
+          Schema.decodeEffect(DocumentId)(document).pipe(
+            Effect.flatMap((doc) => stored(() => env.ROOMS.getByName(doc).import(doc, run, sha))),
+          ),
+        );
+        cursor = Array.lastNonEmpty(results).document;
       }
       const inserts = Array.map(columns, ([name, fields]) => {
         const names = Array.join(Array.map(fields, identifier), ",");
