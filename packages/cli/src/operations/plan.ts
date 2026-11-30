@@ -49,7 +49,6 @@ import {
 const hash = (value: string | Uint8Array) =>
   Sha256Hex.make(createHash("sha256").update(value).digest("hex"));
 const optionsFor = (input: PlanInput): PlanOptions => ({
-  checkpoints: true,
   part: input.part,
   respec: input.respec,
   spec: input.stopAfter === "spec",
