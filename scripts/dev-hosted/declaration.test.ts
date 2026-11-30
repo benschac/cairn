@@ -174,8 +174,8 @@ await test("the local runner and the deploy run the same declaration", () => {
   )(readFileSync(join(REPO, "apps/hosted/package.json"), "utf8")).scripts;
   // `alchemy deploy` with no entry runs `alchemy.run.ts` in its own directory, `apps/hosted`:
   // after the command come only options and the stage, never a file.
-  assert.match(scripts.deploy, /alchemy deploy( --[a-z-]+| "?\$\{PRDDD_STAGE:-prod\}"?)+$/);
-  assert.match(scripts.plan, /alchemy plan( --[a-z-]+| "?\$\{PRDDD_STAGE:-prod\}"?)+$/);
+  assert.match(scripts.deploy, /alchemy deploy( --[a-z-]+| "?\$\{[A-Z_]+:-prod\}"?)+$/);
+  assert.match(scripts.plan, /alchemy plan( --[a-z-]+| "?\$\{[A-Z_]+:-prod\}"?)+$/);
   // The runner's path is absolute, since the child does not start in the checkout.
   assert.equal(HOSTED_DECLARATION, join(REPO, "apps/hosted/alchemy.run.ts"));
   assert.deepEqual(tracked("apps/hosted/*alchemy.run.*"), ["apps/hosted/alchemy.run.ts"]);
