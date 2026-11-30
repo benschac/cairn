@@ -58,6 +58,7 @@ it.effect(
         id: string,
         created: number,
         failed: boolean = false,
+        subscriptionId: string = subscription.id,
       ) {
         const body = encode({
           object: "event",
@@ -68,9 +69,9 @@ it.effect(
             object: failed
               ? {
                   id: "in_fixture",
-                  parent: { subscription_details: { subscription: subscription.id } },
+                  parent: { subscription_details: { subscription: subscriptionId } },
                 }
-              : { subscription: subscription.id },
+              : { subscription: subscriptionId },
           },
         });
         const header = yield* Effect.promise(() =>
@@ -127,6 +128,21 @@ it.effect(
       ]);
       const afterGrace = yield* Effect.promise(() => privatePrd.first());
       expect(afterGrace).toEqual(original);
+      latest = Struct.assign(subscription, { status: "canceled" });
+      const ended = yield* signed("evt_ended", 550);
+      yield* synchronize(ended).pipe(Effect.provide(services));
+      latest = Struct.assign(subscription, { id: "sub_replacement" });
+      const replacement = yield* signed("evt_replacement", 600, false, latest.id);
+      yield* synchronize(replacement).pipe(Effect.provide(services));
+      latest = Struct.assign(subscription, { status: "canceled" });
+      const replay = yield* signed("evt_old_subscription", 700);
+      yield* synchronize(replay).pipe(Effect.provide(services));
+      const replaced = yield* planOfWorkspace(workspace).pipe(Effect.provide(services));
+      expect([replaced.status, replaced.plan, replaced.limits.members]).toEqual([
+        "active",
+        "team",
+        5,
+      ]);
     }),
 );
 
