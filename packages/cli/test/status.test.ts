@@ -212,6 +212,51 @@ it.effect(
     ),
 );
 
+it.effect("does not write status derived from a manifest that has changed since", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* landT1;
+      const inputs = yield* loadTraceInput;
+      const tasks = traceOf(inputs).tasks;
+      // Another writer, such as a newer refresh or a plan, published its manifest since.
+      const newer = encodeJson(Struct.assign(MANIFEST, { feature: "newer" }));
+      yield* fs.writeFileString(path.join(root, ".cairn", "manifest.json"), newer);
+      const wrote = yield* refreshSnapshot(inputs.manifest, tasks);
+      expect(wrote).toBe(false);
+      const after = yield* manifestFile(root);
+      expect(after).toBe(newer);
+    }),
+  ),
+);
+
+it.effect("keeps a manifest.json published between the refresh's read and its rename", () =>
+  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const file = path.join(root, ".cairn", "manifest.json");
+      const newer = encodeJson(Struct.assign(MANIFEST, { feature: "newer" }));
+      yield* landT1;
+      const inputs = yield* loadTraceInput;
+      const tasks = traceOf(inputs).tasks;
+      // The other writer lands after the refresh read the manifest and staged its own copy.
+      const racing = Struct.assign(fs, {
+        stat: (at: string) =>
+          at === file
+            ? fs.writeFileString(file, newer).pipe(Effect.andThen(fs.stat(at)))
+            : fs.stat(at),
+      });
+      yield* refreshSnapshot(inputs.manifest, tasks).pipe(
+        Effect.provideService(FileSystem.FileSystem, racing),
+      );
+      const after = yield* manifestFile(root);
+      expect(after).toBe(newer);
+    }),
+  ),
+);
+
 it.effect("refreshes the status when only an event changed it", () =>
   inCheckout(
     encodeJson(MANIFEST),
