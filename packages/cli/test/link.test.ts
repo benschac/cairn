@@ -12,7 +12,9 @@ import {
   Record,
   Result,
   Schema,
+  Stdio,
   String,
+  Struct,
 } from "effect";
 import { TestConsole } from "effect/testing";
 
@@ -21,6 +23,7 @@ import { Git, GitHistory } from "../src/git.ts";
 import { LinkArgError, pathOfArgs, stepsOfArgs } from "../src/link-args.ts";
 import type { LinkPlan } from "../src/link-args.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
+import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
 
 const PRD = "# Product {#prd.product}\n\n## Code view {#prd.code-view}\n\n## Store {#prd.store}\n";
 const SPEC = "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n";
@@ -286,3 +289,34 @@ it("a step the schema refuses is an error, not an invalid path or a throw", () =
   });
   expect(decodeManifest(MANIFEST).tasks).toHaveLength(3);
 });
+
+it.effect("prd link and prd note add in a repository without .cairn ask for init first", () =>
+  Effect.gen(function* () {
+    const repo = yield* sandbox;
+    const stdio = yield* Stdio.Stdio;
+    const cli = (args: ReadonlyArray<string>) =>
+      Effect.flip(
+        cliLeg(args).pipe(
+          Effect.provide(repo.checkout),
+          Effect.provideService(
+            Stdio.Stdio,
+            Struct.assign(stdio, { args: Effect.succeed(Array.prepend(args, "prd")) }),
+          ),
+        ),
+      );
+    const linked = yield* cli(["link", "t1"]);
+    const noted = yield* cli([
+      "note",
+      "add",
+      "--author",
+      "human:Ada",
+      "--body",
+      "lost",
+      "--kind",
+      "note",
+      "t1",
+    ]);
+    const asked = { code: "not-initialized", hint: "Call init first." };
+    expect([linked, noted]).toMatchObject([asked, asked]);
+  }).pipe(Effect.scoped, withPlatform),
+);
