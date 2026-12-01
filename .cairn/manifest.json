@@ -8352,19 +8352,17 @@
       "id": "t306",
       "title": "Sign in with Cloudflare and confirm its first sign-in by magic link",
       "prdSections": ["prd.v2-multiplayer-on-cloudflare.accounts"],
-      "specSections": [
-        "spec.hosted-launch.accounts-and-workspaces",
-        "spec.hosted-launch.workspace-screens",
-        "spec.hosted-launch.self-hosting"
-      ],
+      "specSections": ["spec.hosted-launch.cloudflare-sign-in"],
       "files": [
         "packages/contract/src/hosted/api.ts",
         "apps/hosted/src/auth.ts",
+        "apps/hosted/src/http/cloudflare-sign-in.ts",
         "apps/hosted/src/config.ts",
         "apps/hosted/alchemy.run.ts",
+        "apps/viewer/src/hosted/model.ts",
         "apps/viewer/src/hosted/update.ts",
         "apps/viewer/src/hosted/view/signInView.ts",
-        "apps/hosted/test/accounts.test.ts",
+        "apps/hosted/test/cloudflare-sign-in.test.ts",
         "apps/hosted/test/config.test.ts",
         "apps/viewer/test/hosted/shell.scene.test.ts",
         "apps/docs/pages/12-self-hosting.md"
