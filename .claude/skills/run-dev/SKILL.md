@@ -1,13 +1,20 @@
 ---
 name: run-dev
-description: Start prddd locally (presence server and viewer) to see a change working in a browser, including two cursors and an agent participant.
+description: Start prddd locally and test checkout presence or the hosted Cloudflare app in a browser.
 ---
 
 # Running prddd locally
 
-`pnpm dev` starts the presence server on port 4310 and the viewer on Vite's
-port, which proxies `/presence` to the server. Open the viewer in two windows
-to see two cursors. `pnpm dev` runs the viewer in its `serve` mode, the local source that polls
-`prd serve`; the viewer has no default mode, so any other Vite command on it names one with
-`--mode demo`, `serve` or `hosted`. `?name=Ada` sets a name, and a client that connects with
-`?kind=agent` is shown as an agent.
+`pnpm dev` starts the checkout viewer, the presence server on port 4310, and
+the hosted viewer with its local Cloudflare Worker. Open the address on the
+hosted task's `open` line to test hosted routes, sign-in, and rooms. Email
+sign-in links appear in the terminal. Use separate browser profiles to test
+two signed-in users.
+
+Run `pnpm dev:hosted` for the hosted stack on its own. Ctrl-C preserves this
+worktree's hosted data. To wipe that data, stop the stack and run
+`pnpm dev:hosted --reset`.
+
+Open the checkout viewer in two windows to see two cursors. `?name=Ada` sets
+a name, and `?kind=agent` shows the client as an agent. For a direct Vite
+command, select `--mode demo`, `--mode serve`, or `--mode hosted`.

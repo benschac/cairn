@@ -5,6 +5,7 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
+    "dev": "node ../../scripts/dev-hosted/dev-hosted.ts",
     "deploy": "pnpm run prepare-site && alchemy deploy --stage \"${PRDDD_STAGE:-prod}\" --yes",
     "plan": "pnpm run prepare-site && alchemy plan --stage \"${PRDDD_STAGE:-prod}\"",
     "test": "vitest run",

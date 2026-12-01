@@ -45,10 +45,8 @@ export default defineConfig(({ mode }) => {
         `The viewer needs a data source: build it with --mode demo, serve or hosted (got "${mode}")`,
       ),
   );
-  // The local source has a `prd serve` behind it. The hosted source has a Worker behind it only under
-  // `pnpm dev:hosted`, which names its address in `PRDDD_DEV_WORKER`: the API, the sitemap and
-  // robots.txt are the Worker's, and its WebSocket upgrades go along. A hosted build with no such
-  // variable adds no proxy, and neither does any other mode.
+  // `prd serve` backs the local viewer. The hosted launcher sets `PRDDD_DEV_WORKER` so Vite can
+  // proxy the Worker's API, WebSocket upgrades, sitemap and robots.txt.
   const worker = Option.filter(Record.get(env, "PRDDD_DEV_WORKER"), String.isNonEmpty);
   const proxied = Match.value(source.kind).pipe(
     Match.when("local", () => ({
@@ -70,6 +68,8 @@ export default defineConfig(({ mode }) => {
   );
   return {
     define: { __PRDDD_SOURCE__: `"${source.kind}"` },
+    // Both viewers run under `pnpm dev` and optimize dependencies independently.
+    cacheDir: source.kind === "hosted" ? "node_modules/.vite-hosted" : "node_modules/.vite",
     // The demo's patches and prototypes are static files only the demo serves.
     publicDir: source.kind === "demo" ? "public" : false,
     preview: { proxy: proxied },
