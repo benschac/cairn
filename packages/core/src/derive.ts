@@ -198,11 +198,9 @@ const landOn = (folded: Folded, commits: ReadonlyArray<GitCommit>): Folded =>
     }),
   );
 
-/** The trailers `spec.contract.trailers` requires: a task, a session and at least one section. */
+/** The trailers `spec.contract.trailers` requires: a task and at least one section. The session is optional. */
 const hasTrailers = (commit: GitCommit): boolean =>
-  Predicate.isNotNull(commit.taskId) &&
-  Predicate.isNotNull(commit.session) &&
-  Array.isReadonlyArrayNonEmpty(commit.sections);
+  Predicate.isNotNull(commit.taskId) && Array.isReadonlyArrayNonEmpty(commit.sections);
 
 /**
  * What the commits say that the machine cannot: a commit on a task branch without its trailers, and
@@ -221,7 +219,7 @@ const commitWarnings = (
         warning(
           "missing-trailers",
           Option.getOrNull(Option.map(Record.get(byBranch, branch), ({ id }) => id)),
-          `${short(commit.sha)} on ${branch} is missing Cairn-Task, Cairn-Session or Cairn-Section trailers`,
+          `${short(commit.sha)} on ${branch} is missing Cairn-Task or Cairn-Section trailers`,
           commit.sha,
         ),
       ),

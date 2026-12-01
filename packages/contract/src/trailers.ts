@@ -16,7 +16,8 @@ export type Sha = typeof Sha.Type;
 export const Trailers = Schema.Struct({
   /** The sections or PRD items the commit builds. */
   sections: Schema.NonEmptyArray(Schema.Union([PrdSectionId, SpecSectionId])),
-  sessionId: SessionId,
+  /** The agent session that made the commit, when its trailer names one. */
+  sessionId: Schema.optionalKey(SessionId),
   taskId: TaskId,
 });
 export type Trailers = typeof Trailers.Type;
@@ -24,7 +25,6 @@ export type Trailers = typeof Trailers.Type;
 export const TrailerFailure = Schema.Literals([
   "missing-task",
   "duplicate-task",
-  "missing-session",
   "duplicate-session",
   "missing-section",
   "invalid",
@@ -44,7 +44,9 @@ export const formatTrailers = (trailers: Trailers): string =>
   pipe(
     Array.map(trailers.sections, (section) => `Cairn-Section: ${section}`),
     Array.prepend(`Cairn-Task: ${trailers.taskId}`),
-    Array.append(`Cairn-Session: ${trailers.sessionId}`),
+    Array.appendAll(
+      trailers.sessionId === undefined ? [] : [`Cairn-Session: ${trailers.sessionId}`],
+    ),
     Array.join("\n"),
   );
 
@@ -66,6 +68,20 @@ const readTrailer = (line: string): Result.Result<{ key: TrailerKey; value: stri
 
 const refuse = (reason: TrailerFailure, detail: string) => new TrailerError({ detail, reason });
 
+/** The value of a trailer that appears at most once: `None` when it is absent. */
+const atMostOne = (
+  values: ReadonlyArray<string>,
+  key: TrailerKey,
+  duplicate: TrailerFailure,
+): Result.Result<Option.Option<string>, TrailerError> =>
+  Array.match(values, {
+    onEmpty: () => Result.succeed(Option.none()),
+    onNonEmpty: ([value, ...rest]) =>
+      Array.isReadonlyArrayNonEmpty(rest)
+        ? Result.fail(refuse(duplicate, `more than one Cairn-${key} trailer`))
+        : Result.succeed(Option.some(value)),
+  });
+
 /** The value of a trailer that has to appear exactly once. */
 const single = (
   values: ReadonlyArray<string>,
@@ -73,13 +89,12 @@ const single = (
   missing: TrailerFailure,
   duplicate: TrailerFailure,
 ): Result.Result<string, TrailerError> =>
-  Array.match(values, {
-    onEmpty: () => Result.fail(refuse(missing, `no Cairn-${key} trailer`)),
-    onNonEmpty: ([value, ...rest]) =>
-      Array.isReadonlyArrayNonEmpty(rest)
-        ? Result.fail(refuse(duplicate, `more than one Cairn-${key} trailer`))
-        : Result.succeed(value),
-  });
+  Result.flatMap(atMostOne(values, key, duplicate), (value) =>
+    Option.match(value, {
+      onNone: () => Result.fail(refuse(missing, `no Cairn-${key} trailer`)),
+      onSome: Result.succeed,
+    }),
+  );
 
 const decodeTrailers = Schema.decodeUnknownResult(Trailers);
 
@@ -93,17 +108,16 @@ export const parseTrailers = (message: string): Result.Result<Trailers, TrailerE
         ({ value }) => value,
       );
     const taskId = yield* single(values("Task"), "Task", "missing-task", "duplicate-task");
-    const sessionId = yield* single(
-      values("Session"),
-      "Session",
-      "missing-session",
-      "duplicate-session",
-    );
+    const session = yield* atMostOne(values("Session"), "Session", "duplicate-session");
     const sections = values("Section");
     if (!Array.isReadonlyArrayNonEmpty(sections)) {
       return yield* Result.fail(refuse("missing-section", "no Cairn-Section trailer"));
     }
-    return yield* Result.mapError(decodeTrailers({ sections, sessionId, taskId }), (error) =>
+    const sessionId = Option.match(session, {
+      onNone: () => ({}),
+      onSome: (id) => ({ sessionId: id }),
+    });
+    return yield* Result.mapError(decodeTrailers({ sections, taskId, ...sessionId }), (error) =>
       refuse("invalid", error.message),
     );
   });
