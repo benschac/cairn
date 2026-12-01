@@ -410,6 +410,14 @@ A PRD holds more than one feature, and a person usually wants one of them built 
 - It plans exactly what is named. When the part needs something outside it that is not planned yet, the spec section says what it assumes, and the other part is left for its own run.
 - Sections outside the part stay as they are. `prd lint` still reports any that nothing covers: nothing is deferred to make a run smaller.
 - Stale sections and tasks are reported across the whole plan, as on any run. The questions about done-when statements, and the spec sections planning again writes again, stay inside the part.
+- A part run reads again only the spec sections its part covers. A spec section outside the part that was edited since it was last read keeps its entry in `spec.json`, so planning one part costs the same however much of the rest of the spec has changed. The run says how many it left, `prd lint` names each spec section whose entry was read from an older version of its text, and a run of the whole PRD reads them again. {#prd.planning.part.reading}
+
+  Done when:
+
+  - Draft: After a spec section outside the part is edited by hand, `prd plan <id>` makes no model call to read that section, and `prd lint` then names it as read from an older version. {#prd.planning.part.reading#v1}
+  - Draft: A part run whose part has nothing to write, with edited spec sections only outside it, makes no model call and prints `This part is up to date.` {#prd.planning.part.reading#v2}
+  - Draft: A run of the whole PRD afterwards reads that section once, and `prd lint` no longer names it. {#prd.planning.part.reading#v3}
+
 - An ID that no heading or list item in `prd.md` has is refused before anything is planned, and the refusal names it.
 
 ### Measuring a run {#prd.planning.telemetry}
