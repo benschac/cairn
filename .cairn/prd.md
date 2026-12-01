@@ -1646,10 +1646,15 @@ A person signs in to the application and owns or joins workspaces. The room rece
 - Four ways in, none with a password: [GitHub](https://www.better-auth.com/docs/authentication/github), [Google](https://www.better-auth.com/docs/authentication/google), [Cloudflare](https://www.better-auth.com/docs/authentication/cloudflare), and a [magic link](https://www.better-auth.com/docs/plugins/magic-link) sent by email. A link works once and expires after five minutes.
 - Signing in with Cloudflare asks only to read the person's user details. It gives prddd no access to their Cloudflare account; connecting an account to hold a workspace's data is a separate grant (see Later). prddd's Cloudflare OAuth client is public, which Cloudflare allows once the client's domain is verified.
 - Magic links are sent with [Cloudflare Email Service](https://developers.cloudflare.com/email-service/), from a sending subdomain of the site's domain, through Alchemy's `Cloudflare.Email.Send` binding. Email Service is in beta; if it cannot send to any address, a transactional email provider takes its place behind the same service.
-- One person is one user. A sign-in joins the user that already has its email when the provider has confirmed that email ([account linking](https://www.better-auth.com/docs/concepts/users-accounts)), so GitHub, Google, Cloudflare and a magic link to the same address reach the same user. No provider is trusted to link an email it has not confirmed.
+- One person is one user. A sign-in joins the user that already has its email when the provider has confirmed that email ([account linking](https://www.better-auth.com/docs/concepts/users-accounts)), so GitHub, Google, Cloudflare and a magic link to the same address reach the same user. No provider is trusted to link an email it has not confirmed. Cloudflare does not say whether it has confirmed an email, so the first sign-in with a Cloudflare account sends a magic link to its address and signs no one in; following the link signs the person in and joins the Cloudflare account to that address's user, or makes one.
 - A profile is the name, email and picture the first sign-in brings. There is no profile page. A person's cursor color comes from their user ID.
 - `prd connect` signs in once through the browser with [device authorization](https://www.better-auth.com/docs/plugins/device-authorization) and keeps the session on the person's machine.
 - The OAuth client secrets are Alchemy config bindings. None is in the repo.
+
+Done when:
+
+- Draft: Signing in with Cloudflare for the first time, with the address of someone who signed up through GitHub, signs no one in and sends a link to that address; following the link opens that person's workspaces, and their next Cloudflare sign-in goes straight in. {#prd.v2-multiplayer-on-cloudflare.accounts#v1}
+- Draft: Signing in with Cloudflare, the consent screen asks only to read the person's user details and for no access to their Cloudflare accounts. {#prd.v2-multiplayer-on-cloudflare.accounts#v2}
 
 ### Permissions {#prd.v2-multiplayer-on-cloudflare.permissions}
 
