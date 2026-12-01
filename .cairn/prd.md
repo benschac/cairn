@@ -287,6 +287,14 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 - `prd lint` checks that every task references real section IDs, every PRD section and every list item with an ID maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on. It warns about done-when statements nobody confirmed or no test proves (see done when). {#prd.cli.lint}
 - `prd judge` judges the current spec and manifest again and writes `judgments.json`. {#prd.cli.judge}
 - `prd status` prints the manifest as a tree with status. {#prd.cli.status}
+- `prd brief` prints the prompt an agent starts from. Given task IDs, or one task that starts a stack, it lists those tasks, or the whole stack, in build order, leaving out tasks that have landed. For each it gives the branch and its parent, the model and reasoning level, the done-when statements with drafts marked, the spec sections with their line ranges in `spec.md`, the files the plan expects it to touch, the trailer lines its commits end with, and its link into the viewer. A repo's own steps, such as how work is claimed and reviewed, come from `.cairn/brief.md` and follow the plan's part; prddd adds no steps of its own. The same brief is an MCP tool, so an agent can ask for it without a terminal. {#prd.cli.brief}
+
+  Done when:
+
+  - Draft: Running `prd brief t283` on this repo, before any of the three has landed, prints t283, t284 and t285 in build order, each with its branch, its done-when statements, its spec line ranges and the trailer lines for its commits, followed by the steps in `.cairn/brief.md`. {#prd.cli.brief#v1}
+  - Draft: An agent started with the output of `prd brief` for a pending task, and nothing else, creates that task's branch under the name the manifest gives and ends its first commit with the trailers the commit-msg hook asks for. <!-- human --> {#prd.cli.brief#v2}
+  - Draft: In a repo with no `.cairn/brief.md`, `prd brief` prints the plan's part alone, and naming a task the manifest lacks prints that ID and exits non-zero. {#prd.cli.brief#v3}
+
 - `prd approve` records a person's approval of a task waiting at a human gate (see human gates).
 - `prd stats` prints cost per verified task and the other outcome metrics per category and model (see cost per verified task). {#prd.cli.stats}
 - `prd serve` starts the local viewer. {#prd.cli.serve}
