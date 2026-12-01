@@ -2,6 +2,7 @@
   "name": "@prddd/contract",
   "version": "0.0.0",
   "private": true,
+  "homepage": "https://prdtrace.com",
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "exports": {
@@ -15,15 +16,18 @@
     "build": "effect-tsgo tsc -p tsconfig.build.json",
     "generate-schema": "node scripts/generate-schema.ts",
     "test": "vitest run",
-    "typecheck": "effect-tsgo tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "docgen": "docgen --run-examples"
   },
   "dependencies": {
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/docgen": "4.1.5",
     "@effect/platform-node": "4.1.6",
     "@effect/vitest": "catalog:",
     "fast-check": "catalog:",
+    "tsx": "^4.23.15",
     "vitest": "catalog:"
   }
 }

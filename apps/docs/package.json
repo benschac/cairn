@@ -5,9 +5,9 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "build": "vite build && node scripts/build.ts",
-    "build:hosted": "vite build && node scripts/build.ts --hosted",
-    "build:dev": "vite build --mode development && node scripts/build.ts --development",
+    "build": "pnpm --dir ../../packages/contract run docgen && vite build && node scripts/build.ts",
+    "build:hosted": "pnpm --dir ../../packages/contract run docgen && vite build && node scripts/build.ts --hosted",
+    "build:dev": "pnpm --dir ../../packages/contract run docgen && vite build --mode development && node scripts/build.ts --development",
     "test": "vitest run",
     "typecheck": "effect-tsgo tsc --noEmit"
   },

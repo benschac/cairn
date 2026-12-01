@@ -72,6 +72,10 @@ export const renderPage = Effect.fn("renderPage")(function* (
                 "File reference",
                 Array.filter(pages, (p) => String.startsWith("reference/files/")(p.slug)),
               ),
+              section(
+                "JavaScript API",
+                Array.filter(pages, (p) => String.startsWith("reference/js")(p.slug)),
+              ),
             ),
           ),
           h.main

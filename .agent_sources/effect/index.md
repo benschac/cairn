@@ -18,6 +18,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/ai-openai-compat | 4.1.6 | 6 | 64 | `packages/cli/node_modules/@effect/ai-openai-compat/dist` |
 | @effect/ai-openrouter | 4.1.6 | 8 | 4915 | `packages/cli/node_modules/@effect/ai-openrouter/dist` |
 | @effect/ai-typesafe | 4.1.6 | 4 | 27 | `packages/cli/node_modules/@effect/ai-typesafe/dist` |
+| @effect/docgen | 4.1.5 | 8 | 45 | `packages/contract/node_modules/@effect/docgen/dist` |
 | @effect/platform-browser | 4.1.6 | 17 | 95 | `apps/viewer/node_modules/@effect/platform-browser/dist` |
 | @effect/platform-node | 4.1.6 | 30 | 69 | `node_modules/@effect/platform-node/dist` |
 | @effect/sql-d1 | 4.1.6 | 1 | 8 | `apps/hosted/node_modules/@effect/sql-d1/dist` |
@@ -542,6 +543,21 @@ Declarations: `packages/cli/node_modules/@effect/ai-typesafe/dist/<module>.d.ts`
 | @effect/ai-typesafe/TypeSafeConfig | 3 | 74 | Scoped HTTP client customization for TypeSafe requests. |
 | @effect/ai-typesafe/TypeSafeDecisionModel | 4 | 59 | TypeSafe's System One implementation of DecisionModel. |
 | @effect/ai-typesafe/TypeSafeSchema | 14 | 273 | Codecs for the TypeSafe System One API. |
+
+## @effect/docgen@4.1.5
+
+Declarations: `packages/contract/node_modules/@effect/docgen/dist/<module>.d.ts`. Guides: `packages/contract/node_modules/@effect/docgen/AGENTS.md`, `packages/contract/node_modules/@effect/docgen/ai-docs`, `packages/contract/node_modules/@effect/docgen/README.md`.
+
+| Module | Exports | Lines | Summary |
+| --- | ---: | ---: | --- |
+| @effect/docgen/CLI | 1 | 13 |  |
+| @effect/docgen/Checker | 9 | 68 | Validates parsed documentation against the configured requirements. |
+| @effect/docgen/Configuration | 4 | 71 | Loads and provides configuration for documentation generation. |
+| @effect/docgen/Core | 1 | 13 | Coordinates source parsing, validation, example checking, and Markdown generation. |
+| @effect/docgen/Domain | 17 | 212 | Data models shared by the docgen parser, checker, and printer. |
+| @effect/docgen/Parser | 10 | 80 | Parses TypeScript declarations and JSDoc into docgen models. |
+| @effect/docgen/Printer | 3 | 25 | Renders parsed documentation models as Markdown. |
+| @effect/docgen/bin | 0 | 3 |  |
 
 ## @effect/platform-browser@4.1.6
 
