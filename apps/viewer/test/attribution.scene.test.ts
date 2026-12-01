@@ -91,7 +91,8 @@ it.effect(
         .resolve(PushUrl, Message.CompletedNavigation())
         .check(({ model }) => {
           assert(model.maybeHighlightedTurn).toEqual(Option.some({ from: "diff", id: "c1" }));
-          assert(model.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "c1" }));
+          assert(model.maybeTurnScroll).toEqual(Option.some("c1"));
+          assert(model.turnScrollRequest).toBe(1);
           assert(Record.get(model.openedTurns, "c1")).toEqual(Option.some(true));
         });
     }),

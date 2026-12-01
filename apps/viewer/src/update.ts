@@ -11,7 +11,7 @@ import {
   type TraceTask,
 } from "@prddd/contract";
 import { Command, UiStruct } from "@effect/ui";
-import { Array, Boolean, Effect, Option, Record, Result, Schema, String } from "effect";
+import { Array, Boolean, Effect, Number, Option, Record, Result, Schema, String } from "effect";
 
 import {
   codeScreenOf,
@@ -54,7 +54,6 @@ import { keptReaders, readersOf } from "./readers.ts";
 import { LoadUrl, PushUrl, ReplaceUrl, linkRoute } from "./route.ts";
 import {
   HighlightedTurn,
-  TurnScroll,
   LinkNavigation,
   LinkResource,
   PatchData,
@@ -195,7 +194,11 @@ const codeOn = (model: Model, id: TaskId, maybeSha: Option.Option<Sha>): Return 
     {
       onNone: () => ({ model }),
       onSome: (screen) => {
-        const requested = withCodeRequested(UiStruct.evolve(model, { screen: () => screen }));
+        // An ask to bring a turn into view belongs to the code view it was made in, so a code view
+        // opened again does not scroll to it.
+        const requested = withCodeRequested(
+          UiStruct.evolve(model, { maybeTurnScroll: () => Option.none(), screen: () => screen }),
+        );
         return Array.isReadonlyArrayEmpty(requested.commands)
           ? { model: requested.model }
           : requested;
@@ -307,23 +310,13 @@ const specPassageOpened = (trace: Trace, model: Model, passage: typeof PassageSt
   });
 };
 
-/** The next ask to bring the turn `id` into view. */
-const turnScrolledTo =
-  (id: string) =>
-  (current: Option.Option<TurnScroll>): Option.Option<TurnScroll> =>
-    Option.some(
-      TurnScroll.make({
-        request: Option.match(current, { onNone: () => 1, onSome: ({ request }) => request + 1 }),
-        turn: id,
-      }),
-    );
-
 /** A turn is highlighted as `ClickedTurn` opening it does, and the session pane scrolls to it. */
 const turnHighlighted = (model: Model, id: string): Model =>
   UiStruct.evolve(model, {
     maybeHighlightedTurn: () => Option.some(HighlightedTurn.make({ from: "session", id })),
-    maybeTurnScroll: turnScrolledTo(id),
+    maybeTurnScroll: () => Option.some(id),
     openedTurns: Record.set(id, true),
+    turnScrollRequest: Number.increment,
   });
 
 /** Applies one step of a link the way the click it stands for does. */
@@ -1017,8 +1010,9 @@ const updated = (model: Model, message: Message) =>
     ClickedHunkMark: ({ id }) => ({
       model: UiStruct.evolve(model, {
         maybeHighlightedTurn: () => Option.some(HighlightedTurn.make({ from: "diff", id })),
-        maybeTurnScroll: turnScrolledTo(id),
+        maybeTurnScroll: () => Option.some(id),
         openedTurns: Record.set(id, true),
+        turnScrollRequest: Number.increment,
       }),
     }),
     ClickedMoreOfTurn: ({ id }) => ({

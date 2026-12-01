@@ -79,19 +79,24 @@ export const eventsView = (h: Html.H<Message>, task: TraceTask) =>
       key: `events-${task.id}`,
       props: { count: Array.length(task.events), itemSize: EVENT_SIZE, scrollContainer: "nearest" },
       view: (virtualList) =>
-        virtualList
-          .list(h.ol)
-          .children(
-            Array.getSomes(
-              Array.map(virtualList.items, (index) =>
-                Option.map(Array.get(task.events, index), (event) =>
-                  virtualList
-                    .item({ element: h.li.key(`${index}`).attr("data-event", event.status), index })
-                    .children(`${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`),
-                ),
+        virtualList.list(h.ol).children(
+          Array.getSomes(
+            Array.map(virtualList.items, (index) =>
+              Option.map(Array.get(task.events, index), (event) =>
+                virtualList
+                  .item({
+                    element: h.li
+                      .key(`${index}`)
+                      .attr("data-event", event.status)
+                      // The number stays the event's place in the task's events as rows leave the page.
+                      .attr("value", `${index + 1}`),
+                    index,
+                  })
+                  .children(`${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`),
               ),
             ),
           ),
+        ),
     }),
   );
 

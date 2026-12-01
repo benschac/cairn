@@ -262,7 +262,16 @@ it("a turn that waited for its session asks the session's turn list to scroll to
   expect(arrived.model.navigation).toEqual(LinkNavigation.Idle());
   // The list renders the turn and scrolls to it, so no command looks for its element.
   expect(argsOf(arrived, "ScrollLinkTargets")).toEqual([]);
-  expect(arrived.model.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "c1" }));
+  expect(arrived.model.maybeTurnScroll).toEqual(Option.some("c1"));
+  expect(arrived.model.turnScrollRequest).toBeGreaterThan(0);
+});
+
+it("a second link to the same turn is a new scroll request, though the first link's was cleared", () => {
+  const step = decodeStep({ kind: "turn", session: turnSession, turn: "c1" });
+  const first = openLink(loaded, [step]);
+  const second = openLink(first.model, [step]);
+  expect(second.model.maybeTurnScroll).toEqual(Option.some("c1"));
+  expect(second.model.turnScrollRequest).toBe(2);
 });
 
 /** A demo commit with a session, and another session than its. */

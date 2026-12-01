@@ -8,7 +8,7 @@ import type { CopyLinks } from "../links.ts";
 import { isDemoBuild } from "../load.ts";
 import { renderMarkdown } from "../markdown.ts";
 import type { Message } from "../message.ts";
-import { SessionData, type HighlightedTurn, type TurnScroll } from "../model.ts";
+import { SessionData, type HighlightedTurn } from "../model.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 
 /** The message constructors the session pane needs. */
@@ -27,7 +27,9 @@ export interface SessionState {
   /** The turn whose hunks the diff marks; its line in the pane is marked active too. */
   readonly maybeHighlightedTurn: Option.Option<HighlightedTurn>;
   /** The turn a hunk's mark or a link last asked the pane to bring into view. */
-  readonly maybeTurnScroll: Option.Option<TurnScroll>;
+  readonly maybeTurnScroll: Option.Option<string>;
+  /** How many times a turn was asked into view, which tells two asks for one turn apart. */
+  readonly turnScrollRequest: number;
 }
 
 /** The session with this ID, once it has loaded. */
@@ -162,6 +164,7 @@ const toolView = (
   const isFull = Option.getOrElse(Record.get(state.fullTurns, turn.id), () => false);
   const isActive = Option.exists(state.maybeHighlightedTurn, ({ id }) => id === turn.id);
   return h.li
+    .key(turn.id)
     .id(turnElementIdOf(turn.id))
     .attr("data-turn", turn.id)
     .attr("data-kind", "tool")
@@ -195,6 +198,7 @@ const proseView = (
   turn: Extract<Turn, { readonly kind: "prompt" | "reply" }>,
 ) =>
   h.li
+    .key(turn.id)
     .id(turnElementIdOf(turn.id))
     .attr("data-turn", turn.id)
     .attr("data-kind", turn.kind)
@@ -239,9 +243,9 @@ const turnsView = (
       keys: Array.map(session.turns, (turn) => turn.id),
       scrollContainer: "nearest",
       scrollTo: Option.getOrUndefined(
-        Option.map(state.maybeTurnScroll, ({ request, turn }) => ({
+        Option.map(state.maybeTurnScroll, (turn) => ({
           align: "nearest" as const,
-          id: request,
+          id: state.turnScrollRequest,
           target: VirtualListScrollTarget.Key({ key: turn }),
         })),
       ),
