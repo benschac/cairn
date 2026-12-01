@@ -1,7 +1,8 @@
 /**
  * What a JavaScript runner needs to read and write a prddd workspace without Effect: find the shared
- * `.cairn/` directory, decode its files, append events and format commit trailers. Every function
- * throws a `PrdddContractError` when its input does not match the contract.
+ * `.cairn/` directory, decode its files, append events and format commit trailers. The parse
+ * functions and `appendEvent` throw a `PrdddContractError` when their input does not match the
+ * contract; `cairnDir` throws git's error outside a checkout.
  */
 import { execFileSync } from "node:child_process";
 import { closeSync, constants, fstatSync, openSync, readSync, writeSync } from "node:fs";
@@ -13,7 +14,7 @@ import { PrdddContractError, encodeEventLine } from "./js-values.ts";
 
 export {
   /**
-   * Thrown by every function here when its input does not match the contract. `path` names the
+   * Thrown when an input does not match the contract. `path` names the
    * refused field, empty when the whole input is refused, and `message` says why.
    *
    * @category errors
@@ -40,7 +41,8 @@ export {
    */
   migrateManifest,
   /**
-   * Decodes `.cairn/config.json`, filling in a default for every setting it leaves out.
+   * Decodes `.cairn/config.json`, filling in the defaults the contract gives. A setting with no
+   * default, such as `attempts.maxCostUsd`, stays absent when the file leaves it out.
    *
    * **Example** (Reading the defaults)
    *
@@ -56,8 +58,8 @@ export {
    */
   parseConfig,
   /**
-   * Decodes one line of `events.jsonl`. A line written without `v` or `actor` gets `1` and
-   * `"orchestrator"`.
+   * Decodes one line of `events.jsonl`: a status event or a usage event. A line without `v` gets
+   * `1`, and a status line without `actor` gets `"orchestrator"`.
    *
    * **Example** (Decoding a status line)
    *
@@ -160,10 +162,16 @@ export const appendEvent = (path: string, event: unknown): void => {
  * ```ts
  * import { cairnDir } from "@prddd/contract/js"
  * import * as assert from "node:assert"
- * import { join } from "node:path"
+ * import { execFileSync } from "node:child_process"
+ * import { mkdtempSync } from "node:fs"
+ * import { tmpdir } from "node:os"
+ * import { basename, dirname, join } from "node:path"
  *
- * const manifest = join(cairnDir(process.cwd()), "manifest.json")
- * assert.ok(manifest.endsWith(".cairn/manifest.json"))
+ * const repo = mkdtempSync(join(tmpdir(), "prddd-"))
+ * execFileSync("git", ["init", "-q"], { cwd: repo })
+ * // A runner passes process.cwd(), from the main checkout or any of its worktrees.
+ * const manifest = join(cairnDir(repo), "manifest.json")
+ * assert.strictEqual(basename(dirname(manifest)), ".cairn")
  * ```
  *
  * @category workspace

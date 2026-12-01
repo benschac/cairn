@@ -18,6 +18,8 @@ export const apiMarkdown = (title: string, generated: string): string => {
       const fenced = fence ? !state.fenced : state.fenced;
       if (state.fenced || fence) return { fenced, lines: Array.append(state.lines, line) };
       if (line === "---") return state;
+      // Blank lines collapse to one outside code; inside a fence they are part of the example.
+      if (line === "" && Option.contains(Array.last(state.lines), "")) return state;
       if (String.endsWith(" overview")(line) && String.startsWith("## ")(line))
         return { fenced, lines: Array.append(state.lines, "# " + title) };
       if (String.startsWith("#")(line))
@@ -25,7 +27,7 @@ export const apiMarkdown = (title: string, generated: string): string => {
       return { fenced, lines: Array.append(state.lines, line) };
     },
   ).lines;
-  return String.trim(String.replace(/\n{3,}/gu, "\n\n")(Array.join(lines, "\n"))) + "\n";
+  return String.trim(Array.join(lines, "\n")) + "\n";
 };
 
 /**
