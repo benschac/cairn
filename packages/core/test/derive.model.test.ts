@@ -6,6 +6,7 @@ import {
   SpecSectionId,
   TaskId,
   TaskStatus,
+  emptyBackfill,
 } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { setupEffect } from "@xstate/effect";
@@ -253,8 +254,8 @@ const makeSession = Effect.gen(function* () {
       Effect.flatMap(Random.shuffle),
       Random.withSeed(seed),
     );
-    const commits = yield* git.log(manifest);
-    const derived = derive(manifest, [], config, shuffled, commits);
+    const commits = yield* git.log(manifest, emptyBackfill);
+    const derived = derive(manifest, [], config, shuffled, commits, emptyBackfill);
     return {
       status: Option.match(Array.head(derived.tasks), {
         onNone: () => "pending" as const,

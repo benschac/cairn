@@ -267,7 +267,7 @@ it.effect("writes a task's commits to manifest.json oldest first", () =>
 );
 
 it.effect(
-  "keeps a recorded commit with no trailer while main reaches it, and drops one git does not have",
+  "records a backfilled commit with no trailer while main reaches it, and not one git does not have",
   () =>
     inCheckout(encodeJson(MANIFEST), {}, (root) =>
       Effect.gen(function* () {
@@ -283,15 +283,8 @@ it.effect(
         });
         const gone = String.repeat(40)("f");
         yield* fs.writeFileString(
-          path.join(root, ".cairn", "manifest.json"),
-          encodeJson({
-            ...MANIFEST,
-            tasks: [
-              taskOf(1, null, []),
-              taskOf(2, "t1", ["t1"]),
-              { ...taskOf(3, null, ["t2"]), commits: [sha, gone] },
-            ],
-          }),
+          path.join(root, ".cairn", "backfill.json"),
+          encodeJson({ commits: { [gone]: "t3", [sha]: "t3" }, version: 1 }),
         );
         yield* status({ json: false });
         const text = yield* manifestFile(root);

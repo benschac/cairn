@@ -10,6 +10,7 @@ import { Git } from "./git.ts";
 import { inputHashesOf } from "./judge.ts";
 import { TraceStore } from "./trace-store.ts";
 import {
+  loadBackfill,
   loadConfig,
   loadEvents,
   loadJudgments,
@@ -52,14 +53,14 @@ const staleMarked = Effect.fn("staleMarked")(function* (
 
 /**
  * Everything `traceOf` reads, from the main checkout's `.cairn/` files and from git: the PRD and
- * spec, the manifest, the spec index and events and config when present, and the commits `Git.log`
- * reads for the manifest. The judgments are `judgments.json`'s, each marked stale when its
+ * spec, the manifest, the spec index, events, config and backfill when present, and the commits
+ * `Git.log` reads for the backfill. The judgments are `judgments.json`'s, each marked stale when its
  * `inputHash` is no longer the one `inputHashesOf` gives its target. Notes are in `cairn.db`,
  * which `loadInputWithNotes` adds, so these have none.
  */
 export const loadTraceInput = Effect.gen(function* () {
   const git = yield* Git;
-  const [prd, spec, manifest, specIndex, events, config, saved] = yield* Effect.all([
+  const [prd, spec, manifest, specIndex, events, config, saved, backfill] = yield* Effect.all([
     loadPrd,
     loadSpec,
     loadManifest,
@@ -68,14 +69,16 @@ export const loadTraceInput = Effect.gen(function* () {
     loadConfig,
     // An unreadable judgments.json must not stop `prd approve` or `prd status`: show none.
     Effect.orElseSucceed(loadJudgments, () => Option.none<Judgments>()),
+    loadBackfill,
   ]);
-  const commits = yield* git.log(manifest);
+  const commits = yield* git.log(manifest, backfill);
   const index = Option.match(specIndex, { onNone: () => [], onSome: Struct.get("sections") });
   const judgments = yield* staleMarked(
     Option.match(saved, { onNone: () => [], onSome: Struct.get("judgments") }),
     { config, manifest, prd, spec, specIndex: index },
   );
   return {
+    backfill,
     commits,
     config,
     events,

@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 
-import { Event, Manifest, SpecIndex, SpecSectionId, PrdSectionId, TaskId } from "@prddd/contract";
+import {
+  Event,
+  Manifest,
+  SpecIndex,
+  SpecSectionId,
+  PrdSectionId,
+  TaskId,
+  emptyBackfill,
+} from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Record, Schema, String, Struct } from "effect";
@@ -91,6 +99,7 @@ const eventsOf = (plan: Plan): ReadonlyArray<Event> =>
 
 const traceFor = (plan: Plan) =>
   traceOf({
+    backfill: emptyBackfill,
     commits: [],
     config: { humanPaths: [] },
     events: eventsOf(plan),

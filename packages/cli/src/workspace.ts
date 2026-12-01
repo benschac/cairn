@@ -1,6 +1,8 @@
 import {
+  BackfillJson,
   ConfigJson,
   defaultConfig,
+  emptyBackfill,
   Event,
   EventJson,
   JudgmentsJson,
@@ -8,7 +10,7 @@ import {
   SpecIndex,
   SpecIndexJson,
 } from "@prddd/contract";
-import type { Config, Judgments } from "@prddd/contract";
+import type { Backfill, Config, Judgments } from "@prddd/contract";
 import {
   Array,
   Effect,
@@ -197,6 +199,15 @@ export const loadManifest: Loaded<Manifest> = required(
 export const loadConfig: Loaded<Config> = optional("config.json", decodeDocument(ConfigJson)).pipe(
   Effect.map(Option.getOrElse(() => defaultConfig)),
 );
+
+/**
+ * `.cairn/backfill.json`, the task of each base-branch commit from before the trailers. Absent is
+ * an empty backfill; a wrong field is `MalformedFile` with its path.
+ */
+export const loadBackfill: Loaded<Backfill> = optional(
+  "backfill.json",
+  decodeDocument(BackfillJson),
+).pipe(Effect.map(Option.getOrElse(() => emptyBackfill)));
 
 /** `.cairn/spec.json`, the spec index. Absent is none: it is derived and `prd plan` writes it. */
 export const loadSpecIndex: Loaded<Option.Option<SpecIndex>> = optional(

@@ -1,4 +1,4 @@
-import { Event, Manifest, Sha, TaskStatus } from "@prddd/contract";
+import { Backfill, Event, Manifest, Sha, TaskStatus, emptyBackfill } from "@prddd/contract";
 import type { Actor, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Predicate, Record, Schema, String, Struct, pipe } from "effect";
@@ -60,7 +60,8 @@ const run = (
   events: ReadonlyArray<Event>,
   commits: ReadonlyArray<GitCommit>,
   plan: Manifest = manifest,
-): Derived => derive(plan, [], config, events, commits);
+  backfill: Backfill = emptyBackfill,
+): Derived => derive(plan, [], config, events, commits, backfill);
 
 const taskOf = (derived: Derived, id: string): DerivedTask =>
   Option.getOrThrow(Array.findFirst(derived.tasks, (derivedTask) => derivedTask.id === id));
@@ -113,16 +114,16 @@ const committed = (taskId: string, n: number, file: string = PLAIN, onBase = fal
 const squashed = (taskId: string, n: number): GitCommit =>
   commitOf({ branch: null, file: PLAIN, onBase: true, sections: true, session: true, taskId }, n);
 
-const Commits = Schema.Array(
-  Schema.Struct({
-    branch: Schema.NullOr(Schema.Literals([branchOf("t1"), branchOf("t4"), "cairn-mvp/99-other"])),
-    file: Schema.Literals([PLAIN, MIGRATION, INFRA]),
-    onBase: Schema.Boolean,
-    sections: Schema.Boolean,
-    session: Schema.Boolean,
-    taskId: Schema.NullOr(Schema.Literals(["t1", "t2", "t3", "t4", UNKNOWN])),
-  }),
-).check(Schema.isMaxLength(12));
+const Committed = Schema.Struct({
+  branch: Schema.NullOr(Schema.Literals([branchOf("t1"), branchOf("t4"), "cairn-mvp/99-other"])),
+  file: Schema.Literals([PLAIN, MIGRATION, INFRA]),
+  onBase: Schema.Boolean,
+  sections: Schema.Boolean,
+  session: Schema.Boolean,
+  taskId: Schema.NullOr(Schema.Literals(["t1", "t2", "t3", "t4", UNKNOWN])),
+});
+
+const Commits = Schema.Array(Committed).check(Schema.isMaxLength(12));
 
 const commitsOf = (written: ReadonlyArray<Written>): ReadonlyArray<GitCommit> =>
   Array.map(written, commitOf);
@@ -244,6 +245,104 @@ it.prop(
 const shasOf = (commits: ReadonlyArray<{ readonly sha: Sha }>) =>
   Array.map(commits, ({ sha }) => sha);
 
+/** The backfill that names `entries`' tasks for their shas. */
+const backfillOf = (entries: ReadonlyArray<readonly [Sha, string]>): Backfill =>
+  Schema.decodeUnknownSync(Backfill)({ commits: Record.fromEntries(entries), version: 1 });
+
+/** Commits as `Commits` writes them, each with the task a backfill entry names for it, if any. */
+const Backfilled = Schema.Array(
+  Schema.Struct({
+    backfilled: Schema.NullOr(Schema.Literals(["t1", "t2", "t3", "t4", UNKNOWN])),
+    written: Committed,
+  }),
+).check(Schema.isMaxLength(12));
+
+it.prop(
+  "a commit with no task trailer goes to the task the backfill names while the base reaches it, and a trailer still decides",
+  [Backfilled],
+  ([entries]) => {
+    const pairs = Array.map(entries, ({ backfilled, written }, n) => ({
+      backfilled,
+      commit: commitOf(written, n),
+    }));
+    const oldestFirst = Array.map(pairs, ({ commit }) => commit);
+    const backfill = backfillOf(
+      Array.getSomes(
+        Array.map(pairs, ({ backfilled, commit }) =>
+          Option.map(Option.fromNullOr(backfilled), (id) => [commit.sha, id] as const),
+        ),
+      ),
+    );
+    const derived = run([], Array.reverse(oldestFirst), manifest, backfill);
+    /** The task a commit goes to: its trailer's, else the backfill's when the base reaches it. */
+    const ownerOf = ({ backfilled, commit }: (typeof pairs)[number]): string | null =>
+      Predicate.isNotNull(commit.taskId) ? commit.taskId : commit.onBase ? backfilled : null;
+    const ownedBy = (id: string) => Array.filter(pairs, (pair) => ownerOf(pair) === id);
+    expect(Array.map(IDS, (id) => shasOf(taskOf(derived, id).commits))).toStrictEqual(
+      Array.map(IDS, (id) => shasOf(Array.map(ownedBy(id), ({ commit }) => commit))),
+    );
+    expect(Array.map(IDS, (id) => taskOf(derived, id).status === "landed")).toStrictEqual(
+      Array.map(IDS, (id) => Array.some(ownedBy(id), ({ commit }) => commit.onBase)),
+    );
+    expect(
+      Array.map(
+        Array.filter(
+          derived.warnings,
+          ({ kind, message }) => kind === "unknown-task" && String.includes("backfill")(message),
+        ),
+        ({ sha }) => sha,
+      ),
+    ).toStrictEqual(
+      // The warnings follow the log, newest first.
+      Array.reverse(
+        Array.map(
+          Array.filter(
+            pairs,
+            ({ backfilled, commit }) =>
+              Predicate.isNull(commit.taskId) && commit.onBase && backfilled === UNKNOWN,
+          ),
+          ({ commit }) => commit.sha,
+        ),
+      ),
+    );
+  },
+);
+
+/** A commit from before the trailers: no trailer, read from the base branch alone when `onBase`. */
+const untrailered = (n: number, onBase: boolean): GitCommit =>
+  commitOf({ branch: null, file: PLAIN, onBase, sections: false, session: false, taskId: null }, n);
+
+it.prop(
+  "a backfilled commit the base reaches lands its task whatever its status, and one it does not reach lands nothing",
+  [Lines(Schema.Literals(["orchestrator", HUMAN, AGENT])), Schema.Boolean],
+  ([lines, onBase]) => {
+    const older = untrailered(1, onBase);
+    const derived = run(linesFor("t4", lines), [older], manifest, backfillOf([[older.sha, "t4"]]));
+    const unbackfilled = run(linesFor("t4", lines), [older]);
+    expect(taskOf(derived, "t4").status === "landed").toBe(
+      onBase || taskOf(unbackfilled, "t4").status === "landed",
+    );
+    expect(shasOf(taskOf(derived, "t4").commits)).toStrictEqual(onBase ? [older.sha] : []);
+  },
+);
+
+it("a backfilled commit on the base lands its task while a trailered commit waits on its branch", () => {
+  const older = untrailered(1, true);
+  const newer = committed("t1", 2);
+  const derived = run([], [newer, older], manifest, backfillOf([[older.sha, "t1"]]));
+  expect(taskOf(derived, "t1").status).toBe("landed");
+  expect(shasOf(taskOf(derived, "t1").commits)).toStrictEqual([older.sha, newer.sha]);
+});
+
+it("a trailer wins over a backfill entry for the same sha", () => {
+  const commit = squashed("t4", 0);
+  const derived = run([], [commit], manifest, backfillOf([[commit.sha, "t1"]]));
+  expect(taskOf(derived, "t4").status).toBe("landed");
+  expect(shasOf(taskOf(derived, "t4").commits)).toStrictEqual([commit.sha]);
+  expect(taskOf(derived, "t1").status).toBe("pending");
+  expect(taskOf(derived, "t1").commits).toStrictEqual([]);
+});
+
 /** The plan with `commits` recorded for t1, as a snapshot or a person wrote them. */
 const recording = (commits: ReadonlyArray<Sha>) =>
   Schema.decodeUnknownSync(Manifest)({
@@ -258,43 +357,9 @@ const recording = (commits: ReadonlyArray<Sha>) =>
     version: 1,
   });
 
-it.prop(
-  "a commit with no task trailer stays with the task that records it while the base reaches it, and a trailer still decides",
-  [Commits],
-  ([written]) => {
-    const oldestFirst = commitsOf(written);
-    const derived = run(
-      [],
-      Array.reverse(oldestFirst),
-      recording(Array.map(oldestFirst, ({ sha }) => sha)),
-    );
-    expect(Array.map(IDS, (id) => shasOf(taskOf(derived, id).commits))).toStrictEqual(
-      Array.map(IDS, (id) =>
-        shasOf(
-          Array.filter(
-            oldestFirst,
-            ({ onBase, taskId }) =>
-              taskId === id || (id === "t1" && Predicate.isNull(taskId) && onBase),
-          ),
-        ),
-      ),
-    );
-  },
-);
-
-it("a recorded commit with no trailer on the base does not land a task while its trailered commit waits on its branch", () => {
-  const older = commitOf(
-    { branch: null, file: PLAIN, onBase: true, sections: false, session: false, taskId: null },
-    1,
-  );
-  const newer = committed("t1", 2);
-  const waiting = run([], [newer, older], recording([older.sha]));
-  expect(taskOf(waiting, "t1").status).toBe("pending");
-  expect(shasOf(taskOf(waiting, "t1").commits)).toStrictEqual([older.sha, newer.sha]);
-  const merged = run([], [Struct.assign(newer, { onBase: true }), older], recording([older.sha]));
-  expect(taskOf(merged, "t1").status).toBe("landed");
-  const onlyRecorded = run([], [older], recording([older.sha]));
-  expect(taskOf(onlyRecorded, "t1").status).toBe("landed");
+it.prop("the commits a manifest records for a task change nothing", [Commits], ([written]) => {
+  const newestFirst = Array.reverse(commitsOf(written));
+  expect(run([], newestFirst, recording(shasOf(newestFirst)))).toStrictEqual(run([], newestFirst));
 });
 
 /** The manifest task whose branch it is, or null for any other branch. */

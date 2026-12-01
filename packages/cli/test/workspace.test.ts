@@ -1,10 +1,19 @@
-import { Event, EventJson, Manifest, StatusEvent } from "@prddd/contract";
+import {
+  Backfill,
+  BackfillJson,
+  Event,
+  EventJson,
+  Manifest,
+  StatusEvent,
+  emptyBackfill,
+} from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { Array, Effect, FileSystem, Option, Path, Record, Schema, String } from "effect";
 
 import { MainCheckout } from "../src/main-checkout.ts";
 import {
+  loadBackfill,
   loadEvents,
   loadManifest,
   loadPrd,
@@ -143,15 +152,42 @@ it.effect("prd.md and spec.md load as text", () =>
   }),
 );
 
-it.effect("this repo's own manifest.json and spec.json load", () =>
+it.effect("this repo's own manifest.json, spec.json and backfill.json load", () =>
   Effect.gen(function* () {
     const files = {
+      "backfill.json": yield* repoFile("backfill.json"),
       "manifest.json": yield* repoFile("manifest.json"),
       "spec.json": yield* repoFile("spec.json"),
     };
     const manifest = yield* inWorkspace(files, loadManifest);
     const index = yield* inWorkspace(files, loadSpecIndex);
+    const backfill = yield* inWorkspace(files, loadBackfill);
     expect(manifest.feature).toBe("cairn-mvp");
     expect(Option.isSome(index)).toBe(true);
+    expect(Record.isEmptyRecord(backfill.commits)).toBe(false);
+  }),
+);
+
+it.effect.prop("a backfill written to disk loads back equal", [Backfill], ([backfill]) =>
+  Effect.gen(function* () {
+    const text = yield* Schema.encodeEffect(BackfillJson)(backfill);
+    const loaded = yield* inWorkspace({ "backfill.json": text }, loadBackfill);
+    expect(loaded).toEqual(backfill);
+  }),
+);
+
+it.effect("an absent backfill is empty, and a wrong task id names backfill.json and the sha", () =>
+  Effect.gen(function* () {
+    const absent = yield* inWorkspace({}, loadBackfill);
+    expect(absent).toEqual(emptyBackfill);
+    const sha = String.repeat(40)("a");
+    const malformed = yield* malformedOf(
+      inWorkspace(
+        { "backfill.json": encodeJson({ commits: { [sha]: "not a task" }, version: 1 }) },
+        loadBackfill,
+      ),
+    );
+    expect(String.endsWith("/.cairn/backfill.json")(malformed.file)).toBe(true);
+    expect(malformed.path).toBe(`commits.${sha}`);
   }),
 );

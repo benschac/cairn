@@ -13,7 +13,7 @@ import { reportOperationError } from "../operations/cli.ts";
 import { Git } from "../git.ts";
 import { pathOfArgs } from "../link-args.ts";
 import type { LinkPlan } from "../link-args.ts";
-import { CAIRN_DIRECTORY, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
+import { CAIRN_DIRECTORY, loadBackfill, loadManifest, loadPrd, loadSpec } from "../workspace.ts";
 
 /** The port `prd serve` uses. */
 export const DEFAULT_BASE = "http://localhost:4310";
@@ -21,10 +21,15 @@ export const DEFAULT_BASE = "http://localhost:4310";
 /** What `prd link` and `prd note add` check their arguments against, read from the repository. */
 const readPlan = Effect.gen(function* () {
   const git = yield* Git;
-  const [prd, spec, manifest] = yield* Effect.all([loadPrd, loadSpec, loadManifest]);
-  const commits = yield* git.log(manifest);
+  const [prd, spec, manifest, backfill] = yield* Effect.all([
+    loadPrd,
+    loadSpec,
+    loadManifest,
+    loadBackfill,
+  ]);
+  const commits = yield* git.log(manifest, backfill);
   // The same commits the trace gives each task, newest first as `Git.log` lists them.
-  const byTask = commitsByTaskOf(manifest, commits);
+  const byTask = commitsByTaskOf(backfill, commits);
   return {
     commits: Record.fromIterableWith(commits, ({ sha, taskId }) => [sha, taskId] as const),
     sections: Array.appendAll(sectionIdsOf(prd), sectionIdsOf(spec)),

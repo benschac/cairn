@@ -1,5 +1,6 @@
 import { defaultConfig, type Config, TaskId, TaskStatus, TraceCommit } from "@prddd/contract";
 import type {
+  Backfill,
   Event,
   StatusEvent,
   HumanGate,
@@ -51,8 +52,8 @@ export type GitCommit = typeof GitCommit.Type;
 /**
  * A manifest task as `derive` recomputes it: `status` is derived from the events and git, not the
  * manifest snapshot, `gate` is its effective gate, `commits` are the commits that carry its
- * trailer, oldest first, `events` are its events in the order they were folded, and `waiting`
- * says a task below it is `blocked_on_human`.
+ * trailer or that the backfill gives it, oldest first, `events` are its events in the order they
+ * were folded, and `waiting` says a task below it is `blocked_on_human`.
  */
 export type DerivedTask = Omit<TraceTask, "usage">;
 
@@ -171,20 +172,14 @@ interface Walk {
 }
 
 /**
- * Sends `land` when `baseBranch` reaches a commit that carries the task's trailer: its own commits
- * after a merge, or the commit a squash merge made. A task whose commits the manifest records with no
- * trailer lands when the base reaches all of its commits. Git alone finishes a task, so it lands whatever
- * its status; a gated task no human approved lands with a warning that names the commit.
+ * Sends `land` when `baseBranch` reaches one of the task's own commits, by trailer or by backfill:
+ * its commits after a merge, the commit a squash merge made, or a commit from before the trailers.
+ * Git alone finishes a task, so it lands whatever its status; a gated task no human approved lands
+ * with a warning that names the commit.
  */
 const landOn = (folded: Folded, commits: ReadonlyArray<GitCommit>): Folded =>
   pipe(
-    // A commit with no trailer lands the task only when the base reaches every one of its commits:
-    // a recorded commit from before the trailers says nothing about newer work on the branch.
-    Array.findFirst(
-      commits,
-      ({ onBase, taskId }) =>
-        onBase && (Predicate.isNotNull(taskId) || Array.every(commits, (commit) => commit.onBase)),
-    ),
+    Array.findFirst(commits, ({ onBase }) => onBase),
     Option.filter(() => statusOf(folded.snapshot) !== "landed"),
     Option.match({
       onNone: () => folded,
@@ -203,11 +198,12 @@ const hasTrailers = (commit: GitCommit): boolean =>
   Predicate.isNotNull(commit.taskId) && Array.isReadonlyArrayNonEmpty(commit.sections);
 
 /**
- * What the commits say that the machine cannot: a commit on a task branch without its trailers, and
- * a trailer for a task the manifest does not have.
+ * What the commits say that the machine cannot: a commit on a task branch without its trailers, a
+ * trailer for a task the manifest does not have, and a backfill entry for one.
  */
 const commitWarnings = (
   commit: GitCommit,
+  backfill: Backfill,
   byId: Record.ReadonlyRecord<string, ManifestTask>,
   byBranch: Record.ReadonlyRecord<string, ManifestTask>,
 ): ReadonlyArray<TraceWarning> =>
@@ -232,6 +228,18 @@ const commitWarnings = (
           "unknown-task",
           id,
           `${id}: ${short(commit.sha)} carries a Cairn-Task trailer for a task the manifest does not have`,
+          commit.sha,
+        ),
+      ),
+    ),
+    pipe(
+      backfilledOf(backfill, commit),
+      Option.filter((id) => !Record.has(byId, id)),
+      Option.map((id) =>
+        warning(
+          "unknown-task",
+          id,
+          `${id}: backfill.json names ${short(commit.sha)} for a task the manifest does not have`,
           commit.sha,
         ),
       ),
@@ -263,26 +271,26 @@ const below = (
   );
 
 /**
+ * The task `backfill` names for a commit with no `Cairn-Task` trailer that the base branch reaches:
+ * work from before the trailers. None for any other commit, so a trailer always wins.
+ */
+const backfilledOf = (backfill: Backfill, commit: GitCommit): Option.Option<TaskId> =>
+  Predicate.isNull(commit.taskId) && commit.onBase
+    ? Record.get(backfill.commits, commit.sha)
+    : Option.none();
+
+/**
  * Each task's commits, in the order `commits` lists them. A commit goes to the task its `Cairn-Task`
- * trailer names. One with no trailer stays with the task whose `commits` the manifest already
- * records it under, as long as the base branch reaches it, so work that predates the trailers keeps
- * its history; the first task to record a sha has it. `derive` and `prd link` both read it.
+ * trailer names. One with no trailer goes to the task `backfill` names for it, as long as the base
+ * branch reaches it, so work that predates the trailers keeps its history. `derive` and `prd link`
+ * both read it.
  */
 export const commitsByTaskOf = (
-  manifest: Manifest,
+  backfill: Backfill,
   commits: ReadonlyArray<GitCommit>,
 ): Record.ReadonlyRecord<string, ReadonlyArray<GitCommit>> => {
-  const recordedFor = Record.fromEntries(
-    Array.reverse(
-      Array.flatMap(manifest.tasks, (task) =>
-        Array.map(task.commits, (sha) => [sha, task.id] as const),
-      ),
-    ),
-  );
   const ownerOf = (commit: GitCommit): Option.Option<TaskId> =>
-    Option.orElse(Option.fromNullOr(commit.taskId), () =>
-      commit.onBase ? Record.get(recordedFor, commit.sha) : Option.none(),
-    );
+    Option.orElse(Option.fromNullOr(commit.taskId), () => backfilledOf(backfill, commit));
   return Record.map(
     Array.groupBy(
       Array.getSomes(
@@ -296,12 +304,13 @@ export const commitsByTaskOf = (
 
 /**
  * Recomputes every task from scratch (see `spec.status.derivation`). Commits are grouped by their
- * `Cairn-Task` trailer, and a commit with none that the base branch reaches stays with the task the
- * manifest records it under. The files they change join the task's effective gate. Each task's
- * events are sorted with `EventOrder` and folded through the task machine under that gate, then
- * `land` is sent when `baseBranch` reaches a commit with its trailer, whatever the status. What the
- * machine ignores, an event or trailer for a task the manifest does not have, a commit on a task
- * branch without trailers and a gated task that landed without approval are warnings, never errors. A `pending` task with a
+ * `Cairn-Task` trailer, and a commit with none that the base branch reaches goes to the task
+ * `backfill` names for it; the manifest's `commits` are not read. The files they change join the
+ * task's effective gate. Each task's events are sorted with `EventOrder` and folded through the task
+ * machine under that gate, then `land` is sent when `baseBranch` reaches one of the task's commits,
+ * whatever the status. What the machine ignores, an event, trailer or backfill entry for a task the
+ * manifest does not have, a commit on a task branch without trailers and a gated task that landed
+ * without approval are warnings, never errors. A `pending` task with a
  * `blocked_on_human` task below it is `waiting`. Whether a task can start, what it waits on and
  * what waits on it come from the relation index over the derived statuses. `items` are the list items of the PRD, which gate a task that names or implements a human one.
  */
@@ -311,6 +320,7 @@ export const derive = (
   config: GateConfig & Partial<Pick<Config, "attempts" | "routing">>,
   events: ReadonlyArray<Event>,
   commits: ReadonlyArray<GitCommit>,
+  backfill: Backfill,
   items: ReadonlyArray<GateItem> = [],
 ): Derived => {
   const sorted = Array.sort(events, EventOrder);
@@ -319,7 +329,7 @@ export const derive = (
     (event) => event.taskId,
   );
   const byActivity = Array.groupBy(events, (event) => event.taskId);
-  const commitsByTask = commitsByTaskOf(manifest, commits);
+  const commitsByTask = commitsByTaskOf(backfill, commits);
   const folded = Array.map(manifest.tasks, (task) => {
     const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);
     // `Git.log` lists commits newest first. A task's own go on oldest first: the code view's range
@@ -399,7 +409,7 @@ export const derive = (
     warnings: Array.flatten([
       Array.flatMap(folded, ({ result }) => result.warnings),
       unknown,
-      Array.flatMap(commits, (commit) => commitWarnings(commit, byId, byBranch)),
+      Array.flatMap(commits, (commit) => commitWarnings(commit, backfill, byId, byBranch)),
     ]),
   };
 };

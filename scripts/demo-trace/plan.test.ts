@@ -3,7 +3,15 @@ import { test } from "node:test";
 
 import { readFileSync } from "node:fs";
 
-import { Event, Manifest, SessionId, Sha, TaskId, defaultConfig } from "@prddd/contract";
+import {
+  Event,
+  Manifest,
+  SessionId,
+  Sha,
+  TaskId,
+  defaultConfig,
+  emptyBackfill,
+} from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { GitCommit, derive } from "@prddd/core/derive";
 import { Array, DateTime, Option, Schema, String } from "effect";
@@ -185,6 +193,7 @@ await test("every status the manifest records survives eventsOf and derive, gate
           defaultConfig,
           decodeEvents(events),
           committed ? [Schema.decodeSync(GitCommit)(commit)] : [],
+          emptyBackfill,
         );
         const where = `${status}, gated ${gated}, committed ${committed}`;
         assert.deepEqual(

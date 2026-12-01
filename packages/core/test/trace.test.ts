@@ -1,4 +1,12 @@
-import { Event, IndexedSection, Manifest, SpecSectionId, Trace, TaskStatus } from "@prddd/contract";
+import {
+  Event,
+  IndexedSection,
+  Manifest,
+  SpecSectionId,
+  Trace,
+  TaskStatus,
+  emptyBackfill,
+} from "@prddd/contract";
 import type { Actor } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Schema, String, Struct, pipe } from "effect";
@@ -82,6 +90,7 @@ const inputOf = (
   events: ReadonlyArray<Event>,
   overrides: Partial<TraceInput> = {},
 ): TraceInput => ({
+  backfill: emptyBackfill,
   commits: [],
   config: { humanPaths: [] },
   events,
@@ -122,7 +131,7 @@ it.prop(
       line(taskId, status, second, actor),
     );
     const trace = traceOf(inputOf(events));
-    const derived = derive(manifest, [], { humanPaths: [] }, events, []);
+    const derived = derive(manifest, [], { humanPaths: [] }, events, [], emptyBackfill);
     expect(Array.map(trace.tasks, Struct.omit(["usage"]))).toEqual(derived.tasks);
     expect(trace.warnings).toEqual(derived.warnings);
     expect(Array.map(trace.tasks, ({ id }) => id)).toEqual(["t2", "t1"]);
