@@ -7194,7 +7194,8 @@ Tests run in `@cloudflare/vitest-pool-workers` with local D1, Durable Objects an
 Sign-in runs on Better Auth in the Worker, with its tables in D1, through Alchemy's Better Auth integration. Read that integration's docs and Better Auth's plugin docs before writing `auth.ts`.
 
 - Ways in. GitHub, Google and a magic link, and Cloudflare as `spec.hosted-launch.cloudflare-sign-in` adds it. An operator can turn each one off (see `spec.hosted-launch.self-hosting`). A magic link works once and expires after five minutes.
-- Linking. A sign-in joins the existing user with the same email only when the provider has confirmed that email. So GitHub, Google and a magic link to one address reach one user. Cloudflare confirms no email, so a Cloudflare sign-in is linked as `spec.hosted-launch.cloudflare-sign-in` says.- Device authorization serves `prd connect` (see `spec.hosted-launch.cairn-connect`).
+- Linking. A sign-in joins the existing user with the same email only when the provider has confirmed that email. So GitHub, Google and a magic link to one address reach one user. Cloudflare confirms no email, so a Cloudflare sign-in is linked as `spec.hosted-launch.cloudflare-sign-in` says.
+- Device authorization serves `prd connect` (see `spec.hosted-launch.cairn-connect`).
 - Workspaces. Better Auth's organization plugin holds workspace membership and roles. Each workspace is one organization, and a `workspaces` row adds prddd's ID and kind. Document grants and guest access are prddd's own (see `spec.hosted-launch.policy`).
 - Mail. `Mailer` is a service. Its live layer sends through Cloudflare Email Service from a sending subdomain of the configured domain. If that service cannot deliver to an address, a transactional email provider takes its place behind the same service. The test layer records each message.
 
@@ -7995,15 +7996,15 @@ Tests run against recorded Stripe fixtures and a stub HTTP client:
 
 The managed service and a self-hosted team deployment run the same Worker, policy and screens. `config.ts` decodes the deployment's settings through a schema:
 
-| Setting              | Values                                                                                                                       |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `PRDDD_DOMAIN`       | The site's domain; the email sender is a subdomain of it                                                                     |
-| `PRDDD_STAGE`        | A prefix for every Cloudflare resource name                                                                                  |
-| `PRDDD_AUTH`         | A subset of `github`, `google`, `cloudflare`, `email`; each provider needs its client ID, and GitHub and Google a secret too |
-| `PRDDD_BILLING`      | `managed` or `off`. `off` needs no Stripe secrets and puts every workspace on `self-hosted`                                  |
-| `PRDDD_SOCIAL_IMAGE` | The `og:image` URL                                                                                                           |
-| `PRDDD_SUPPORT`      | The support address or URL that the site and the docs show                                                                   |
-| `OPERATOR_TOKEN`     | A secret for the admin routes                                                                                                |
+| Setting              | Values                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `PRDDD_DOMAIN`       | The site's domain; the email sender is a subdomain of it                                                                           |
+| `PRDDD_STAGE`        | A prefix for every Cloudflare resource name                                                                                        |
+| `PRDDD_AUTH`         | A subset of `github`, `google`, `cloudflare`, `email`; each OAuth provider needs its client ID, and GitHub and Google a secret too |
+| `PRDDD_BILLING`      | `managed` or `off`. `off` needs no Stripe secrets and puts every workspace on `self-hosted`                                        |
+| `PRDDD_SOCIAL_IMAGE` | The `og:image` URL                                                                                                                 |
+| `PRDDD_SUPPORT`      | The support address or URL that the site and the docs show                                                                         |
+| `OPERATOR_TOKEN`     | A secret for the admin routes                                                                                                      |
 
 A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `PRDDD_AUTH` must name at least one way in. Cloudflare's client ID and OAuth client are in `spec.hosted-launch.cloudflare-sign-in`. A deploy that finds the retired `CAIRN_STAGE` set and `PRDDD_STAGE` unset fails, asking the operator to set `PRDDD_STAGE` and unset `CAIRN_STAGE`, rather than deploying to the default stage.
 
