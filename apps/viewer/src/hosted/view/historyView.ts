@@ -137,9 +137,11 @@ const noticesView = (h: Html.H<Message>, open: Open) =>
     ),
   );
 
-const rowView = (h: Html.H<Message>, open: Open, revision: Revision) =>
+/** A revision's row, numbered by its place in the list so the number holds as rows leave the page. */
+const rowView = (h: Html.H<Message>, open: Open, revision: Revision, place: number) =>
   h.li
     .key(revision.id)
+    .attr("value", `${place}`)
     .attr("data-revision", revision.id)
     .children(
       h.a.attr("href", revisionPathOf(open, revision)).children(`Revision ${revision.number}`),
@@ -177,7 +179,7 @@ const revisionsView = (
           Array.getSomes(
             Array.map(virtualList.items, (index) =>
               Option.map(Array.get(revisions, index), (revision) =>
-                virtualList.item({ element: rowView(h, open, revision), index }),
+                virtualList.item({ element: rowView(h, open, revision, index + 1), index }),
               ),
             ),
           ),

@@ -102,13 +102,6 @@ export const HighlightedTurn = Schema.Struct({
 export type HighlightedTurn = typeof HighlightedTurn.Type;
 
 /**
- * A turn the session pane was asked to bring into view, by a hunk's mark or a link. `request`
- * counts the asks, so asking for the same turn again scrolls to it again.
- */
-export const TurnScroll = Schema.Struct({ request: Schema.Int, turn: Schema.String });
-export type TurnScroll = typeof TurnScroll.Type;
-
-/**
  * Text selected inside one section's passage, as the subscription reads it: the quote is the
  * selection's text with its whitespace collapsed, and may be too long to link.
  */
@@ -230,7 +223,13 @@ export const Model = Schema.Struct({
   fullTurns: Schema.Record(Schema.String, Schema.Boolean),
   /** The turn whose hunks the diff marks, if a person chose one from either side. */
   maybeHighlightedTurn: Schema.Option(HighlightedTurn),
-  maybeTurnScroll: Schema.Option(TurnScroll),
+  /** The turn a hunk's mark or a link last asked the session pane to bring into view, until the code view opens again. */
+  maybeTurnScroll: Schema.Option(Schema.String),
+  /**
+   * How many times a turn was asked into view: the turn list's scroll request ID. It is never reset,
+   * so asking for the same turn again is a new request even for a list that stayed in the page.
+   */
+  turnScrollRequest: Schema.Int,
   presenceConnection: PresenceConnection,
   /** What a person chose in the reader. */
   reader: Reader,

@@ -431,6 +431,26 @@ it.effect("a turn far down a long session is in the page once a hunk's mark asks
 it("asking for the same turn again is a new request, so the pane scrolls to it again", () => {
   const once = appUpdate(showing(longSession(3)), Message.ClickedHunkMark({ id: "t1" })).model;
   const twice = appUpdate(once, Message.ClickedHunkMark({ id: "t1" })).model;
-  assert(once.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "t1" }));
-  assert(twice.maybeTurnScroll).toEqual(Option.some({ request: 2, turn: "t1" }));
+  assert(once.maybeTurnScroll).toEqual(Option.some("t1"));
+  assert(once.turnScrollRequest).toBe(1);
+  assert(twice.turnScrollRequest).toBe(2);
 });
+
+it.effect(
+  "a turn asked for in one visit to the code view is not scrolled to when it opens again",
+  () =>
+    Effect.gen(function* () {
+      const marked = appUpdate(
+        showing(longSession(40)),
+        Message.ClickedHunkMark({ id: "t35" }),
+      ).model;
+      const left = appUpdate(marked, Message.ClickedBackToPlan()).model;
+      const reopened = appUpdate(
+        left,
+        Message.ClickedOpenCode({ id: task.id, maybeSha: Option.some(commit.sha) }),
+      ).model;
+      assert(reopened.maybeTurnScroll).toEqual(Option.none());
+      const s = yield* viewerScene(reopened);
+      s.expect(turn("t0")).toExist().expect(turn("t35")).toBeAbsent();
+    }),
+);

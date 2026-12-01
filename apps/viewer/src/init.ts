@@ -91,6 +91,7 @@ export const init = (url?: Url): Return => {
       fullTurns: {},
       maybeHighlightedTurn: Option.none(),
       maybeTurnScroll: Option.none(),
+      turnScrollRequest: 0,
       presenceConnection: PresenceConnection.Connecting(),
       reader: {
         density: "summary",
