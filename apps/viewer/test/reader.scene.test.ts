@@ -305,6 +305,7 @@ it.prop(
       Screen.Code({
         maybeFile: Option.none(),
         maybeLines: Option.none(),
+        maybeLinesHead: Option.none(),
         shown: WHOLE_TASK,
         taskId: TaskId.make("t1"),
       }),

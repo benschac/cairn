@@ -1,5 +1,5 @@
 import { UiStruct } from "@effect/ui";
-import { LinkFromPath, Note, Link } from "@prddd/contract";
+import { LinkFromPath, Note, Link, Sha } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Equal, Option, Order, Result, Schema, String } from "effect";
 
@@ -11,6 +11,7 @@ import {
   lineNotesOf,
   noteAnnotationsOf,
   notesTextOf,
+  occurrencesOf,
   parsePatch,
 } from "../src/diff.ts";
 import { type Loaded } from "../src/links.ts";
@@ -445,12 +446,17 @@ it("the diff draws the notes on a line as one annotation on the side and line th
       Array.map(lines, (each) => ({ ...each, file: "other.ts" })),
     ),
   ).toEqual([]);
+  const occurrences = occurrencesOf([
+    { files, session: null, sha: Schema.decodeSync(Sha)(String.repeat(40)("a")) },
+  ]);
   assert(
-    Array.map(itemsOf(files, Option.none(), Option.none(), 3, lines), (item) =>
+    Array.map(itemsOf(occurrences, {}, Option.none(), 3, lines), (item) =>
       Array.length(item.annotations ?? []),
     ),
   ).toEqual([1]);
-  assert(Array.map(itemsOf(files), (item) => Array.length(item.annotations ?? []))).toEqual([0]);
+  assert(Array.map(itemsOf(occurrences), (item) => Array.length(item.annotations ?? []))).toEqual([
+    0,
+  ]);
 });
 
 it("notesFor gives back the same array until a patch, a session, the switch or the trace changes", () => {

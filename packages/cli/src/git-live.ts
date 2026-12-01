@@ -1,6 +1,17 @@
 import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
 import type { Backfill } from "@prddd/contract";
-import { Array, Effect, HashSet, Layer, Option, Schema, Stream, String } from "effect";
+import {
+  Array,
+  Effect,
+  HashSet,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+  Stream,
+  String,
+  Struct,
+} from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { Git, GitError, assemble, backfilledOf, rangesOf } from "./git.ts";
@@ -36,11 +47,18 @@ const pathsOf = (block: string): ReadonlyArray<string> =>
 const linesOf = (text: string): ReadonlyArray<string> =>
   Array.filter(Array.map(String.split(text, "\n"), String.trim), String.isNonEmpty);
 
-/** The first value that is a valid id, or `null`: a malformed trailer reads as a missing one. */
+/**
+ * The first value that is a valid id, or `null`. A malformed task or section trailer reads as a
+ * missing one; a malformed session is kept apart by `malformedOf`, since a missing one is allowed.
+ */
 const firstOf =
   <A>(is: (value: unknown) => value is A) =>
   (values: ReadonlyArray<string>): A | null =>
     Option.getOrNull(Array.findFirst(values, is));
+
+/** The first `Cairn-Session` value that is not a session id. */
+const malformedOf = (values: ReadonlyArray<string>): Option.Option<string> =>
+  Array.findFirst(values, Predicate.not(Schema.is(SessionId)));
 
 const LogRecord = Schema.Tuple([
   Sha,
@@ -54,17 +72,23 @@ const LogRecord = Schema.Tuple([
 
 const decodeRecord = (record: string) =>
   Schema.decodeUnknownEffect(LogRecord)(String.split(record, FIELD)).pipe(
-    Effect.map(([sha, parents, subject, tasks, sections, sessions, files]): Logged => ({
-      files: pathsOf(files),
-      parents: Array.map(Array.filter(String.split(parents, " "), String.isNonEmpty), (parent) =>
-        Sha.make(parent),
-      ),
-      sections: Array.filter(linesOf(sections), Schema.is(SpecSectionId)),
-      session: firstOf(Schema.is(SessionId))(linesOf(sessions)),
-      sha,
-      subject,
-      taskId: firstOf(Schema.is(TaskId))(linesOf(tasks)),
-    })),
+    Effect.map(([sha, parents, subject, tasks, sections, sessions, files]): Logged => {
+      const logged: Logged = {
+        files: pathsOf(files),
+        parents: Array.map(Array.filter(String.split(parents, " "), String.isNonEmpty), (parent) =>
+          Sha.make(parent),
+        ),
+        sections: Array.filter(linesOf(sections), Schema.is(SpecSectionId)),
+        session: firstOf(Schema.is(SessionId))(linesOf(sessions)),
+        sha,
+        subject,
+        taskId: firstOf(Schema.is(TaskId))(linesOf(tasks)),
+      };
+      return Option.match(malformedOf(linesOf(sessions)), {
+        onNone: () => logged,
+        onSome: (malformedSession): Logged => Struct.assign(logged, { malformedSession }),
+      });
+    }),
   );
 
 /** One commit of `Git.history`: the sha, a separator, then the changed files as `pathsOf` reads them. */

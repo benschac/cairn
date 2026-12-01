@@ -40,6 +40,7 @@ const task = Struct.evolve(base, {
     }),
   ],
 });
+const commit = Option.getOrThrow(Array.head(task.commits));
 const trace = Struct.evolve(demoTrace, {
   tasks: (tasks) => Array.map(tasks, (t) => (t.id === task.id ? task : t)),
 });
@@ -63,7 +64,12 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const s = yield* viewerScene(withPatch);
-      s.expectMount(RenderDiff({ session: Option.none(), texts: [plainPatch] }))
+      s.expectMount(
+        RenderDiff({
+          patches: [{ session: commit.session, sha: commit.sha, text: plainPatch }],
+          session: Option.none(),
+        }),
+      )
         .expect(list)
         .toHaveAttribute("data-patch-path", wholePath)
         .expect(list)

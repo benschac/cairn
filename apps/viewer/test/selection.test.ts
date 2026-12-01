@@ -1,13 +1,15 @@
-import { SectionId } from "@prddd/contract";
+import { SectionId, Sha } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Result, Schema, String } from "effect";
 
 import {
   diffSelectionOf,
-  filesOfPatches,
   itemIdOf,
-  itemIdsOf,
+  itemsOf,
+  linesItemIdOf,
   linesOfRange,
+  occurrencesOf,
+  olderItemIdOf,
   parsePatch,
 } from "../src/diff.ts";
 import { QUOTE_LIMIT, passageButtonOf } from "../src/links.ts";
@@ -167,31 +169,60 @@ const [first, second] = [
   Option.getOrThrow(Array.get(files, 0)).name,
   Option.getOrThrow(Array.get(files, 1)).name,
 ];
+const shaOf = (character: string) => Sha.make(String.repeat(40)(character));
+const once = occurrencesOf([{ files, session: null, sha: shaOf("a") }]);
+/** The same patch as two commits' in a row: every file occurs twice. */
+const twice = occurrencesOf([
+  { files, session: null, sha: shaOf("a") },
+  { files, session: null, sha: shaOf("b") },
+]);
 
 it("a selection is in the file whose item it was made in, with the lines it selected there", () => {
   expect(
-    diffSelectionOf(files, itemIdOf(second), Option.some({ end: 6, side: "deletions", start: 5 })),
-  ).toEqual(Option.some({ lines: { end: 6, kind: "lines", side: "old", start: 5 }, path: second }));
-  expect(diffSelectionOf(files, itemIdOf(first), Option.some({ end: 2, start: 2 }))).toEqual(
-    Option.some({ lines: { end: 2, kind: "lines", side: "new", start: 2 }, path: first }),
+    diffSelectionOf(once, itemIdOf(second), Option.some({ end: 6, side: "deletions", start: 5 })),
+  ).toEqual(
+    Option.some({
+      lines: { end: 6, kind: "lines", side: "old", start: 5 },
+      maybeHead: Option.none(),
+      path: second,
+    }),
+  );
+  expect(diffSelectionOf(once, itemIdOf(first), Option.some({ end: 2, start: 2 }))).toEqual(
+    Option.some({
+      lines: { end: 2, kind: "lines", side: "new", start: 2 },
+      maybeHead: Option.none(),
+      path: first,
+    }),
   );
 });
 
 it("a cleared selection, or one in an item the patch does not hold, selects nothing", () => {
-  expect(diffSelectionOf(files, itemIdOf(first), Option.none())).toEqual(Option.none());
+  expect(diffSelectionOf(once, itemIdOf(first), Option.none())).toEqual(Option.none());
   expect(
-    diffSelectionOf(files, itemIdOf("not/in/the/patch.ts"), Option.some({ end: 2, start: 2 })),
+    diffSelectionOf(once, itemIdOf("not/in/the/patch.ts"), Option.some({ end: 2, start: 2 })),
   ).toEqual(Option.none());
 });
 
-it("a selection in an older occurrence of a path names the path, as the newest one does", () => {
-  const twice = Result.getOrThrow(filesOfPatches([commitPatch, commitPatch]));
-  const older = Option.getOrThrow(Array.get(itemIdsOf(twice), 1));
-  expect(older).not.toBe(itemIdOf(second));
-  expect(diffSelectionOf(twice, older, Option.some({ end: 2, start: 2 }))).toEqual(
-    Option.some({ lines: { end: 2, kind: "lines", side: "new", start: 2 }, path: second }),
-  );
+it("a selection in an older occurrence of a path names its commit, the newest one none", () => {
+  const lines = { end: 2, kind: "lines", side: "new", start: 2 } as const;
+  expect(
+    diffSelectionOf(twice, olderItemIdOf(shaOf("a"), second), Option.some({ end: 2, start: 2 })),
+  ).toEqual(Option.some({ lines, maybeHead: Option.some(shaOf("a")), path: second }));
   expect(diffSelectionOf(twice, itemIdOf(second), Option.some({ end: 2, start: 2 }))).toEqual(
-    Option.some({ lines: { end: 2, kind: "lines", side: "new", start: 2 }, path: second }),
+    Option.some({ lines, maybeHead: Option.none(), path: second }),
   );
+});
+
+it("a link's lines are shown in the occurrence of their head's commit, else the newest", () => {
+  const items = itemsOf(twice);
+  const list = {
+    getItem: (id: string) =>
+      Option.getOrUndefined(Array.findFirst(items, (item) => item.id === id)),
+  };
+  expect(linesItemIdOf(list, second, Option.some(shaOf("a")))).toBe(
+    olderItemIdOf(shaOf("a"), second),
+  );
+  // The newest occurrence's own commit has no older item: the newest is it.
+  expect(linesItemIdOf(list, second, Option.some(shaOf("b")))).toBe(itemIdOf(second));
+  expect(linesItemIdOf(list, second, Option.none())).toBe(itemIdOf(second));
 });

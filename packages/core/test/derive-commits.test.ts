@@ -107,9 +107,9 @@ const commitOf = (written: Written, n: number): GitCommit =>
 const committed = (taskId: string, n: number, file: string = PLAIN, onBase = false): GitCommit =>
   commitOf({ branch: branchOf(taskId), file, onBase, sections: true, session: true, taskId }, n);
 
-/** The commit a squash merge leaves on the base branch, with the task's trailers. */
-const squashed = (taskId: string, n: number): GitCommit =>
-  commitOf({ branch: null, file: PLAIN, onBase: true, sections: true, session: true, taskId }, n);
+/** The commit a squash merge leaves on the base branch, with the task's trailers and its file. */
+const squashed = (taskId: string, n: number, file: string = PLAIN): GitCommit =>
+  commitOf({ branch: null, file, onBase: true, sections: true, session: true, taskId }, n);
 
 const Committed = Schema.Struct({
   branch: Schema.NullOr(Schema.Literals([branchOf("t1"), branchOf("t4"), "cairn-mvp/99-other"])),
@@ -124,6 +124,15 @@ const Commits = Schema.Array(Committed).check(Schema.isMaxLength(12));
 
 const commitsOf = (written: ReadonlyArray<Written>): ReadonlyArray<GitCommit> =>
   Array.map(written, commitOf);
+
+const shasOf = (commits: ReadonlyArray<{ readonly sha: Sha }>) =>
+  Array.map(commits, ({ sha }) => sha);
+
+/** A task's own commits as the trace lists them: once the base reaches one, only those it reaches. */
+const listedOf = <A extends { readonly onBase: boolean }>(
+  own: ReadonlyArray<A>,
+): ReadonlyArray<A> =>
+  Array.some(own, ({ onBase }) => onBase) ? Array.filter(own, ({ onBase }) => onBase) : own;
 
 const Lines = (actor: Schema.Codec<Actor>) =>
   Schema.Array(Schema.Struct({ actor, status: EventStatus })).check(Schema.isMaxLength(12));
@@ -145,7 +154,7 @@ const landedAs = (
 ): ReadonlyArray<GitCommit> =>
   Array.appendAll(
     [committed(taskId, 0, file, landing === "merged")],
-    landing === "squashed" ? [squashed(taskId, 1)] : [],
+    landing === "squashed" ? [squashed(taskId, 1, file)] : [],
   );
 
 it.prop(
@@ -153,12 +162,11 @@ it.prop(
   [Commits],
   ([written]) => {
     const derived = run([], commitsOf(written));
+    // Once the base reaches a task's commits, only those count: the rest are superseded copies.
     const patternsOf = (id: string) =>
       Array.filter(config.humanPaths, (pattern) =>
-        Array.some(
-          written,
-          ({ file, taskId }) =>
-            taskId === id && Option.exists(Record.get(PATTERN_OF, file), (hit) => hit === pattern),
+        Array.some(listedOf(Array.filter(written, ({ taskId }) => taskId === id)), ({ file }) =>
+          Option.exists(Record.get(PATTERN_OF, file), (hit) => hit === pattern),
         ),
       );
     expect(Array.map(IDS, (id) => taskOf(derived, id).gate)).toStrictEqual(
@@ -231,7 +239,7 @@ it.prop(
     expect(Array.map(IDS, (id) => taskOf(derived, id).commits)).toStrictEqual(
       Array.map(IDS, (id) =>
         pipe(
-          Array.filter(oldestFirst, ({ taskId }) => taskId === id),
+          listedOf(Array.filter(oldestFirst, ({ taskId }) => taskId === id)),
           Array.map(Struct.pick(["files", "parents", "sections", "session", "sha", "subject"])),
         ),
       ),
@@ -239,8 +247,20 @@ it.prop(
   },
 );
 
-const shasOf = (commits: ReadonlyArray<{ readonly sha: Sha }>) =>
-  Array.map(commits, ({ sha }) => sha);
+it.prop(
+  "a landed task lists only the commits the base reaches, and one the base does not reach lists them all",
+  [Schema.Array(Schema.Boolean).check(Schema.isMinLength(1), Schema.isMaxLength(8))],
+  ([onBase]) => {
+    // Superseded copies of a landed task's commits, still on its old branch, carry its trailer too.
+    const oldestFirst = Array.map(onBase, (reached, n) => committed("t4", n, PLAIN, reached));
+    const derived = run([], Array.reverse(oldestFirst));
+    const landed = Array.some(onBase, (reached) => reached);
+    expect(taskOf(derived, "t4").status === "landed").toBe(landed);
+    expect(shasOf(taskOf(derived, "t4").commits)).toStrictEqual(
+      shasOf(landed ? Array.filter(oldestFirst, (commit) => commit.onBase) : oldestFirst),
+    );
+  },
+);
 
 /** The backfill that names `entries`' tasks for their shas. */
 const backfillOf = (entries: ReadonlyArray<readonly [Sha, string]>): Backfill =>
@@ -276,7 +296,7 @@ it.prop(
       Predicate.isNotNull(commit.taskId) ? commit.taskId : commit.onBase ? backfilled : null;
     const ownedBy = (id: string) => Array.filter(pairs, (pair) => ownerOf(pair) === id);
     expect(Array.map(IDS, (id) => shasOf(taskOf(derived, id).commits))).toStrictEqual(
-      Array.map(IDS, (id) => shasOf(Array.map(ownedBy(id), ({ commit }) => commit))),
+      Array.map(IDS, (id) => shasOf(listedOf(Array.map(ownedBy(id), ({ commit }) => commit)))),
     );
     expect(Array.map(IDS, (id) => taskOf(derived, id).status === "landed")).toStrictEqual(
       Array.map(IDS, (id) => Array.some(ownedBy(id), ({ commit }) => commit.onBase)),
@@ -320,12 +340,12 @@ it.prop(
   },
 );
 
-it("a backfilled commit on the base lands its task while a trailered commit waits on its branch", () => {
+it("a backfilled commit on the base lands its task, and a trailered commit only on its branch is not listed", () => {
   const older = untrailered(1, true);
   const newer = committed("t1", 2);
   const derived = run([], [newer, older], manifest, backfillOf([[older.sha, "t1"]]));
   expect(taskOf(derived, "t1").status).toBe("landed");
-  expect(shasOf(taskOf(derived, "t1").commits)).toStrictEqual([older.sha, newer.sha]);
+  expect(shasOf(taskOf(derived, "t1").commits)).toStrictEqual([older.sha]);
 });
 
 it("a trailer wins over a backfill entry for the same sha", () => {
@@ -398,6 +418,59 @@ it.prop(
         Struct.pick(warning, ["kind", "sha", "taskId"]),
       ),
     ).toStrictEqual(expected);
+  },
+);
+
+const isSessionWarning = ({ kind, message }: { kind: string; message: string }) =>
+  kind === "missing-trailers" && String.includes("Cairn-Session")(message);
+
+it.prop(
+  "a Cairn-Session trailer that is not a session id is a missing-trailers warning, and an absent one is none",
+  [
+    Schema.Array(Schema.Struct({ malformed: Schema.Boolean, written: Committed })).check(
+      Schema.isMaxLength(12),
+    ),
+  ],
+  ([entries]) => {
+    const pairs = Array.map(entries, ({ malformed, written }, n) => {
+      const commit = commitOf(
+        Struct.assign(written, { session: written.session && !malformed }),
+        n,
+      );
+      return {
+        bare: commit,
+        commit: malformed ? Struct.assign(commit, { malformedSession: "s_typo" }) : commit,
+        malformed,
+      };
+    });
+    const newestFirst = Array.reverse(pairs);
+    const derived = run(
+      [],
+      Array.map(newestFirst, ({ commit }) => commit),
+    );
+    expect(
+      Array.map(Array.filter(derived.warnings, isSessionWarning), (warning) =>
+        Struct.pick(warning, ["kind", "sha", "taskId"]),
+      ),
+    ).toStrictEqual(
+      Array.map(
+        Array.filter(newestFirst, ({ malformed }) => malformed),
+        ({ commit }): Flagged => ({
+          kind: "missing-trailers",
+          sha: commit.sha,
+          taskId: Predicate.isNotNull(commit.taskId)
+            ? commit.taskId
+            : Option.getOrNull(Option.flatMapNullishOr(Option.fromNullOr(commit.branch), ownerOf)),
+        }),
+      ),
+    );
+    // Without the malformed value the session is absent, and the other warnings stay the same.
+    expect(Array.filter(derived.warnings, Predicate.not(isSessionWarning))).toStrictEqual(
+      run(
+        [],
+        Array.map(newestFirst, ({ bare }) => bare),
+      ).warnings,
+    );
   },
 );
 

@@ -17,7 +17,7 @@ import { VirtualList } from "@effect/ui-kit";
 import { Array, DateTime, Duration, Match, Option, Record, Result, Schema, String } from "effect";
 
 import { DETAIL_HEADING_ID, DetailNode, planNodeOf, type Trail } from "../detail.ts";
-import { filesOf, patchPathsOf, shortSha } from "../codeView.ts";
+import { filesOf, patchCommitsOf, patchPathsOf, shortSha } from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { trailStepOf, pathOfLink } from "../links.ts";
 import { Message } from "../message.ts";
@@ -411,7 +411,7 @@ const codePartView = (
           .attr("data-detail-code", "")
           .attr("style", styleText({ display: "flex", "flex-direction": "column", height: "60vh" }))
           .children(
-            patchView(h, patches, patchPathsOf(task, WHOLE_TASK), diffStyle, Option.none(), {
+            patchView(h, patches, patchCommitsOf(task, WHOLE_TASK), diffStyle, Option.none(), {
               ...NO_MARKS,
               notes: onLinesOf(notes, patchPathsText(patchPathsOf(task, WHOLE_TASK))),
             }),

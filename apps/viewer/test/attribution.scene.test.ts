@@ -122,7 +122,12 @@ it.effect(
 it.effect("the diff mount is given the session, so it can mark each hunk with its turns", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(showing);
-    s.expectMount(RenderDiff({ session: Option.some(session), texts: [commitPatch] }))
+    s.expectMount(
+      RenderDiff({
+        patches: [{ session: sessionId, sha: commit.sha, text: commitPatch }],
+        session: Option.some(session),
+      }),
+    )
       .pipe(drawn)
       .expect(list)
       .toHaveAttribute("data-turn", false);

@@ -39,7 +39,10 @@ export class GitError extends Schema.TaggedError<GitError, { readonly brand: uni
 }
 
 /** What a commit says about itself: the fields of a `GitCommit` that do not depend on where it was read. */
-export type Authored = Pick<GitCommit, "files" | "sections" | "session" | "subject" | "taskId">;
+export type Authored = Pick<
+  GitCommit,
+  "files" | "malformedSession" | "sections" | "session" | "subject" | "taskId"
+>;
 
 /** A commit as one `git log` prints it, before `Git.log` knows its branch and whether the base reaches it. */
 export type Logged = Omit<GitCommit, "branch" | "onBase">;

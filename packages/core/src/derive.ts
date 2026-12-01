@@ -38,11 +38,13 @@ import { isHuman, statusOf, stepOf, taskMachine } from "./task-machine.ts";
  * A commit as git shows it: what the trace shows of it, its `Cairn-Task` trailer (`null` when it
  * has none), the task branch it was read from (`parent..branch`, `null` for a commit read only
  * from `baseBranch`, such as a squash merge), and whether `baseBranch` reaches it. One entry per
- * sha.
+ * sha. `malformedSession` is the value of a `Cairn-Session` trailer that is not a session id, and
+ * absent when the commit has none: an absent session is allowed, a malformed one is a warning.
  */
 export const GitCommit = TraceCommit.pipe(
   Schema.fieldsAssign({
     branch: Schema.NullOr(Schema.String),
+    malformedSession: Schema.optionalKey(Schema.String),
     onBase: Schema.Boolean,
     taskId: Schema.NullOr(TaskId),
   }),
@@ -52,8 +54,9 @@ export type GitCommit = typeof GitCommit.Type;
 /**
  * A manifest task as `derive` recomputes it: `status` is derived from the events and git, not the
  * manifest snapshot, `gate` is its effective gate, `commits` are the commits that carry its
- * trailer or that the backfill gives it, oldest first, `events` are its events in the order they
- * were folded, and `waiting` says a task below it is `blocked_on_human`.
+ * trailer or that the backfill gives it, oldest first, and only the ones the base reaches once it
+ * reaches one, `events` are its events in the order they were folded, and `waiting` says a task
+ * below it is `blocked_on_human`.
  */
 export type DerivedTask = Omit<TraceTask, "usage">;
 
@@ -179,7 +182,8 @@ const hasTrailers = (commit: GitCommit): boolean =>
 
 /**
  * What the commits say that the machine cannot: a commit on a task branch without its trailers, a
- * trailer for a task the manifest does not have, and a backfill entry for one.
+ * `Cairn-Session` trailer that is not a session id, a trailer for a task the manifest does not
+ * have, and a backfill entry for one.
  */
 const commitWarnings = (
   commit: GitCommit,
@@ -198,6 +202,22 @@ const commitWarnings = (
           `${short(commit.sha)} on ${branch} is missing Cairn-Task or Cairn-Section trailers`,
           commit.sha,
         ),
+      ),
+    ),
+    Option.map(Option.fromUndefinedOr(commit.malformedSession), (value) =>
+      warning(
+        "missing-trailers",
+        Option.getOrNull(
+          Option.orElse(Option.fromNullOr(commit.taskId), () =>
+            pipe(
+              Option.fromNullOr(commit.branch),
+              Option.flatMap((branch) => Record.get(byBranch, branch)),
+              Option.map(({ id }) => id),
+            ),
+          ),
+        ),
+        `${short(commit.sha)} has a Cairn-Session trailer that is not a session id: ${value}`,
+        commit.sha,
       ),
     ),
     pipe(
@@ -260,10 +280,20 @@ const backfilledOf = (backfill: Backfill, commit: GitCommit): Option.Option<Task
     : Option.none();
 
 /**
+ * A landed task's commits are the ones the base reaches. `Git.log` also reads task branches that
+ * still exist, and after a restack a stale branch keeps superseded copies of the task's commits
+ * with the same trailer; once the base reaches one of the task's commits, those copies are not its
+ * history. A task the base does not reach keeps every commit of its branches.
+ */
+const landedOnly = (owned: ReadonlyArray<GitCommit>): ReadonlyArray<GitCommit> =>
+  Array.some(owned, ({ onBase }) => onBase) ? Array.filter(owned, ({ onBase }) => onBase) : owned;
+
+/**
  * Each task's commits, in the order `commits` lists them. A commit goes to the task its `Cairn-Task`
  * trailer names. One with no trailer goes to the task `backfill` names for it, as long as the base
- * branch reaches it, so work that predates the trailers keeps its history. `derive` and `prd link`
- * both read it.
+ * branch reaches it, so work that predates the trailers keeps its history. Once the base reaches
+ * one of a task's commits, its commits are only the ones the base reaches (`landedOnly`). `derive`
+ * and `prd link` both read it, so the status, the gate's files and a link's commits agree.
  */
 export const commitsByTaskOf = (
   backfill: Backfill,
@@ -278,7 +308,7 @@ export const commitsByTaskOf = (
       ),
       ({ id }) => id,
     ),
-    (owned) => Array.map(owned, ({ commit }) => commit),
+    (owned) => landedOnly(Array.map(owned, ({ commit }) => commit)),
   );
 };
 
@@ -312,8 +342,8 @@ export const derive = (
   const commitsByTask = commitsByTaskOf(backfill, commits);
   const folded = Array.map(manifest.tasks, (task) => {
     const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);
-    // `Git.log` lists commits newest first. A task's own go on oldest first: the code view's range
-    // runs from the first one's parent to the last one, and the manifest snapshot keeps that order.
+    // `Git.log` lists commits newest first. A task's own go on oldest first, the order the code
+    // view draws their patches in.
     const ownCommits = Array.reverse(
       Option.getOrElse(Record.get(commitsByTask, task.id), (): ReadonlyArray<GitCommit> => []),
     );
@@ -360,7 +390,9 @@ export const derive = (
     ({ commits: own, events: lines, gate, result, task, activity }): DerivedTask => {
       const status = statusOf(result.snapshot);
       return Struct.assign(task, {
-        commits: Array.map(own, (commit) => Struct.omit(commit, ["branch", "onBase", "taskId"])),
+        commits: Array.map(own, (commit) =>
+          Struct.omit(commit, ["branch", "malformedSession", "onBase", "taskId"]),
+        ),
         events: lines,
         attempts: activity.attempts,
         usageEvents: activity.usageEvents,

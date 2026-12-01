@@ -191,3 +191,18 @@ it.effect("an absent backfill is empty, and a wrong task id names backfill.json 
     expect(malformed.path).toBe(`commits.${sha}`);
   }),
 );
+
+it.effect("a backfill key that is not a full sha is malformed, not dropped", () =>
+  Effect.gen(function* () {
+    const sha = String.repeat(40)("a");
+    const short = String.repeat(7)("b");
+    const malformed = yield* malformedOf(
+      inWorkspace(
+        { "backfill.json": encodeJson({ commits: { [sha]: "t1", [short]: "t2" }, version: 1 }) },
+        loadBackfill,
+      ),
+    );
+    expect(String.endsWith("/.cairn/backfill.json")(malformed.file)).toBe(true);
+    expect(malformed.path).toBe(`commits.${short}`);
+  }),
+);

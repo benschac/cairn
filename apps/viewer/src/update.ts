@@ -373,6 +373,7 @@ const onCommit = (model: Model, task: TraceTask, sha: Sha): Model =>
       Screen.Code({
         maybeFile: Option.none(),
         maybeLines: Option.none(),
+        maybeLinesHead: Option.none(),
         shown: Shown.OneCommit({ sha }),
         taskId: task.id,
       }),
@@ -445,6 +446,7 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
               Screen.Code({
                 maybeFile: Option.none(),
                 maybeLines: Option.none(),
+                maybeLinesHead: Option.none(),
                 shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
                 taskId: id,
               }),
@@ -455,10 +457,16 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
         UiStruct.evolve(code, {
           maybeFile: () => Option.some(path),
           maybeLines: () => Option.none(),
+          maybeLinesHead: () => Option.none(),
         }),
       ),
     lines: (lines) =>
-      inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.some(lines) })),
+      inCode(model, (code) =>
+        UiStruct.evolve(code, {
+          maybeLines: () => Option.some(lines),
+          maybeLinesHead: () => Option.none(),
+        }),
+      ),
     note: () => model,
     statement: ({ id }) => statementLinked(documentRevealed(model), id),
     passage: (passage) =>
@@ -685,24 +693,32 @@ const decodeLines = Schema.decodeUnknownOption(LinesStep);
 /**
  * The lines a person selected in the diff, in the file they selected them in, which becomes the
  * code view's file: the link then names the file and the lines together, whether or not the file
- * was picked in the tree. A range that is not lines leaves the file with none. With no code view
- * open there is nothing to set.
+ * was picked in the tree. Lines selected in an older occurrence of the file keep its commit, which
+ * the link names as the diff's head. A range that is not lines leaves the file with none. With no
+ * code view open there is nothing to set.
  */
 const linesSelected = (
   model: Model,
   path: string,
   maybeLines: Option.Option<typeof LinesStep.Type>,
+  maybeHead: Option.Option<Sha>,
 ): Model =>
   inCode(model, (code) =>
     UiStruct.evolve(code, {
       maybeFile: () => Option.some(path),
       maybeLines: () => maybeLines,
+      maybeLinesHead: () => Option.filter(maybeHead, () => Option.isSome(maybeLines)),
     }),
   );
 
 /** The diff's selection was cleared: the file stays and its lines go. */
 const linesCleared = (model: Model): Model =>
-  inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.none() }));
+  inCode(model, (code) =>
+    UiStruct.evolve(code, {
+      maybeLines: () => Option.none(),
+      maybeLinesHead: () => Option.none(),
+    }),
+  );
 
 const sameResource = Schema.toEquivalence(LinkResource);
 
@@ -1443,6 +1459,7 @@ const updated = (model: Model, message: Message): Return =>
                 UiStruct.evolve(code, {
                   maybeFile: () => Option.some(path),
                   maybeLines: () => Option.none(),
+                  maybeLinesHead: () => Option.none(),
                 }),
             }),
         },
@@ -1613,8 +1630,13 @@ const updated = (model: Model, message: Message): Return =>
       }),
     }),
     ClearedDiffLines: () => ({ model: linesCleared(model) }),
-    SelectedDiffLines: ({ end, path, side, start }) => ({
-      model: linesSelected(model, path, decodeLines({ end, kind: "lines", side, start })),
+    SelectedDiffLines: ({ end, maybeHead, path, side, start }) => ({
+      model: linesSelected(
+        model,
+        path,
+        decodeLines({ end, kind: "lines", side, start }),
+        maybeHead,
+      ),
     }),
     CompletedCopyLink: ({ isCopied, request, path }) => ({
       model: UiStruct.evolve(model, {

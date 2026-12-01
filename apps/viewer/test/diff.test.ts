@@ -1,15 +1,17 @@
+import { Session, Sha } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, Option, Result, String } from "effect";
+import { Array, Option, Record, Result, Schema, String } from "effect";
 
-import type { Attribution } from "../src/attribution.ts";
 import {
   diffOptionsOf,
-  filesOfPatches,
   itemIdOf,
-  itemIdsOf,
   itemsOf,
-  newestFilesOf,
+  marksOf,
+  occurrencesOf,
+  occurrencesOfPatches,
+  olderItemIdOf,
   parsePatch,
+  turnTargetOf,
 } from "../src/diff.ts";
 import { DiffStyle } from "../src/model.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
@@ -70,9 +72,20 @@ it.prop(
   },
 );
 
+const sha = (character: string) => Sha.make(String.repeat(40)(character));
+
+const COMMITS = ["a", "b", "c"] as const;
+
+/** Each text as a commit's patch: the commit `a`, `b`, `c` in order, with `session`. */
+const patchesOf = (texts: ReadonlyArray<string>, session: string | null = null) =>
+  Array.zipWith(COMMITS, texts, (commit, text) => ({ session, sha: sha(commit), text }));
+
+const occurrencesIn = (texts: ReadonlyArray<string>, session: string | null = null) =>
+  Result.getOrThrow(occurrencesOfPatches(patchesOf(texts, session)));
+
 it("a list holds one diff item per file, with the ID diff:<path> and a starting version", () => {
   const { files } = parsed(commitPatch);
-  const items = itemsOf(files);
+  const items = itemsOf(occurrencesOf([{ files, session: null, sha: sha("a") }]));
   expect(Array.map(items, (item) => item.id)).toEqual(
     Array.map(files, (file) => `diff:${file.name}`),
   );
@@ -89,50 +102,118 @@ const COMMIT_FILES = [
 ];
 
 it("several patches' files follow one another in order, a path two of them change twice", () => {
-  const files = Result.getOrThrow(filesOfPatches([commitPatch, plainPatch, commitPatch]));
-  expect(Array.map(files, (file) => file.name)).toEqual(
+  const occurrences = occurrencesIn([commitPatch, plainPatch, commitPatch]);
+  expect(Array.map(occurrences, ({ file }) => file.name)).toEqual(
     Array.flatten([COMMIT_FILES, [".cairn/manifest.json", ".cairn/spec.json"], COMMIT_FILES]),
   );
-  expect(filesOfPatches([])).toEqual(Result.succeed([]));
-  expect(Result.isFailure(filesOfPatches([commitPatch, Reflect.get({}, "text")]))).toBe(true);
+  expect(Array.map(occurrences, ({ sha: commit }) => commit)).toEqual(
+    Array.flatten([
+      Array.replicate(sha("a"), 3),
+      Array.replicate(sha("b"), 2),
+      Array.replicate(sha("c"), 3),
+    ]),
+  );
+  expect(occurrencesOfPatches([])).toEqual(Result.succeed([]));
+  expect(
+    Result.isFailure(
+      occurrencesOfPatches([
+        { session: null, sha: sha("a"), text: commitPatch },
+        { session: null, sha: sha("b"), text: Reflect.get({}, "text") },
+      ]),
+    ),
+  ).toBe(true);
 });
 
-it("a path's newest occurrence holds diff:<path>, and each older one an ID of its place", () => {
-  const files = Result.getOrThrow(filesOfPatches([commitPatch, plainPatch, commitPatch]));
-  const ids = itemIdsOf(files);
+it("a path's newest occurrence holds diff:<path>, and each older one its commit's ID", () => {
+  const occurrences = occurrencesIn([commitPatch, plainPatch, commitPatch]);
+  const ids = Array.map(occurrences, ({ id }) => id);
   expect(ids).toEqual(
     Array.flatten([
-      Array.map(COMMIT_FILES, (path, index) => `diff@${index}:${path}`),
+      Array.map(COMMIT_FILES, (path) => olderItemIdOf(sha("a"), path)),
       ["diff:.cairn/manifest.json", "diff:.cairn/spec.json"],
       Array.map(COMMIT_FILES, itemIdOf),
     ]),
   );
   expect(Array.dedupe(ids)).toEqual(ids);
-  expect(Array.map(itemsOf(files), (item) => item.id)).toEqual(ids);
-  expect(Array.map(newestFilesOf(files), (file) => file.name)).toEqual(
-    Array.prepend(Array.prepend(COMMIT_FILES, ".cairn/spec.json"), ".cairn/manifest.json"),
+  expect(Array.map(itemsOf(occurrences), (item) => item.id)).toEqual(ids);
+  expect(Array.map(occurrences, ({ isNewest }) => isNewest)).toEqual(
+    Array.flatten([Array.replicate(false, 3), Array.replicate(true, 5)]),
   );
 });
 
-it("only a path's newest occurrence carries the marks of the shown commit's session", () => {
-  const files = Result.getOrThrow(filesOfPatches([commitPatch, commitPatch]));
-  const path = "packages/contract/src/index.ts";
-  const turn = { id: "t1", name: "Edit", number: 1 };
-  const attribution: Attribution = {
-    hunks: [{ index: 0, path, traced: "traced", turns: [turn] }],
-    turns: { t1: [{ index: 0, path }] },
-  };
-  const marked = Array.filter(
-    Array.zip(files, itemsOf(files, Option.some(attribution))),
-    ([file]) => file.name === path,
-  );
-  expect(Array.map(marked, ([, item]) => item.id)).toEqual([`diff@1:${path}`, itemIdOf(path)]);
+/** A `git show --patch` of one commit that adds the line `two <value>` to `path`. */
+const showOf = (value: string, path: string) =>
+  `commit ${sha(value)}
+Author: a <a@example.invalid>
+Date:   Sat Nov 21 21:27:03 2026 -0500
+
+    Change ${path}
+
+diff --git a/${path} b/${path}
+index 0000000..1111111 100644
+--- a/${path}
++++ b/${path}
+@@ -1 +1,2 @@
+ one
++two ${value}
+`;
+
+const FILE = "src/a.ts";
+const SESSION = "s_writer";
+
+/** A session whose turn `w<value>` wrote the line `two <value>` to the file. */
+const writing = (values: ReadonlyArray<string>): Session =>
+  Schema.decodeUnknownSync(Session)({
+    format: "claude-code",
+    id: SESSION,
+    notes: [],
+    redactions: {},
+    skipped: 0,
+    taskId: "t1",
+    turns: Array.map(values, (value) => ({
+      at: "2026-11-25T10:00:00.000Z",
+      edits: [{ added: [`two ${value}`], path: FILE, removed: [] }],
+      failed: false,
+      id: `w${value}`,
+      input: "",
+      kind: "tool",
+      name: "Edit",
+      output: "",
+      target: FILE,
+    })),
+    version: 1,
+  });
+
+it("every occurrence a commit of the shown session wrote is marked, and a turn finds its own", () => {
+  // Two commits of one session change the same file: each turn wrote the hunk of its own commit.
+  const occurrences = occurrencesIn([showOf("a", FILE), showOf("b", FILE)], SESSION);
+  const marks = marksOf(occurrences, writing(["a", "b"]));
+  const older = olderItemIdOf(sha("a"), FILE);
+  expect(Record.keys(marks)).toEqual([older, itemIdOf(FILE)]);
   expect(
-    Array.map(marked, ([, item]) =>
-      Option.match(Option.fromNullishOr(item.annotations), {
-        onNone: () => 0,
-        onSome: Array.length,
-      }),
+    Array.map(itemsOf(occurrences, marks), (item) =>
+      Array.length(Option.getOrElse(Option.fromNullishOr(item.annotations), () => [])),
     ),
-  ).toEqual([0, 1]);
+  ).toEqual([1, 1]);
+  expect(Option.map(turnTargetOf(occurrences, marks, "wa"), ({ id }) => id)).toEqual(
+    Option.some(older),
+  );
+  expect(Option.map(turnTargetOf(occurrences, marks, "wb"), ({ id }) => id)).toEqual(
+    Option.some(itemIdOf(FILE)),
+  );
+});
+
+it("an occurrence another session's commit wrote is not marked", () => {
+  const occurrences = Result.getOrThrow(
+    occurrencesOfPatches([
+      { session: "s_other1", sha: sha("a"), text: showOf("a", FILE) },
+      { session: SESSION, sha: sha("b"), text: showOf("b", FILE) },
+    ]),
+  );
+  const marks = marksOf(occurrences, writing(["a", "b"]));
+  expect(Record.keys(marks)).toEqual([itemIdOf(FILE)]);
+  expect(turnTargetOf(occurrences, marks, "wa")).toEqual(Option.none());
+  expect(Record.isEmptyRecord(marksOf(occurrencesIn([showOf("a", FILE)]), writing(["a"])))).toBe(
+    true,
+  );
 });

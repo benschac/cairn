@@ -121,6 +121,12 @@ export const Screen = UiSchema.TaggedEnum({
   Code: {
     maybeFile: Schema.Option(Schema.String),
     maybeLines: Schema.Option(LinesStep),
+    /**
+     * The commit of the older occurrence of the file the lines were selected in, up to which that
+     * occurrence is the newest, so the link to them names it as the diff's head. None when they
+     * are in the newest occurrence shown.
+     */
+    maybeLinesHead: Schema.Option(Sha),
     shown: Shown,
     taskId: TaskId,
   },
