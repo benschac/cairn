@@ -2793,6 +2793,34 @@ Tests, in `plan-part.test.ts`, with the scripted `Planner` and `Judge` in a temp
 - A draft statement under `prd.a` is not asked about in a `prd.b` run.
 - A stale section outside the part is still reported.
 
+#### Reading the index in a part run {#spec.planning.planning-a-part.index}
+
+- Implements: `prd.planning.part.reading`
+- Files: `packages/core/src/spec-index.ts`, `packages/cli/src/spec-index.ts`, `packages/cli/src/commands/plan.ts`, `packages/core/src/lint.ts`, `packages/core/test/spec-index.test.ts`, `packages/core/test/lint.test.ts`, `packages/cli/test/plan-part.test.ts`
+- Depends on: `spec.planning.planning-a-part`, `spec.contract.spec-index`, `spec.lint`
+
+`prd plan` passes `editedOf(spec, index)` to `specIndexOf` as `changed`, over the whole spec, so a run of one part sends every edited section in the spec to `Planner.index`. A part run reads only the sections in its scope.
+
+- `editedOf` moves, unchanged, from `packages/cli/src/spec-index.ts` to `packages/core/src/spec-index.ts`, so lint and `prd plan` read one definition. It needs only `sectionsOf`, `identifiedOf` and `readHashOf`, which are in core.
+- In a part run, `changed` holds only the edited sections `untasked` would draw from (see the table above): those whose `Implements` names an ID in `part.ids`. The sections the run writes, and new or renamed sections, are indexed as before.
+- Every other edited section keeps its entry, its `indexedFrom` included, so the next run still finds it edited. After the write the run prints `Left <n> edited spec section(s) outside this part unread. prd lint names them.` when there are any.
+- Deciding whether a run needs a model at all uses the narrowed list, so a part run with nothing to write and edited sections only outside it builds no planner and prints `This part is up to date.`
+- A run with no part reads every section `editedOf` names, as before.
+
+Lint gains one rule. `lint` already takes `spec.json` as `index`, and with it reports:
+
+| Rule          | Severity | Fires when                                                                                                   |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `index-stale` | warning  | `editedOf(spec, index)` names the section: its body differs from the one its `spec.json` entry was read from |
+
+The finding is at the section's heading in `spec.md`, with the message `spec.json's entry for <id> was read from an older version of the section. Run prd plan to read it again.` It needs no model, and `prd plan`'s own lint, which runs without the index, does not report it.
+
+Tests:
+
+- Properties over generated specs: `editedOf` of a spec and an index whose every `indexedFrom` is `readHashOf` of its body is empty; changing one section's body names that section and no other; `index-stale` fires for exactly the sections `editedOf` names.
+- In `plan-part.test.ts`, in the two-feature repository: after a section that implements `prd.a` is edited, `prd plan prd.b --yes` makes no index call for it, leaves its entry as it was and prints the count, and `prd lint` reports it as `index-stale`. A later `prd plan --yes` indexes it once, and lint no longer reports it.
+- The same edit, then `prd plan prd.b` with nothing to write in `prd.b`: the planner that fails any call is the one provided, and the run prints `This part is up to date.`
+
 ### Run telemetry {#spec.planning.telemetry}
 
 - Implements: `prd.planning.telemetry`
