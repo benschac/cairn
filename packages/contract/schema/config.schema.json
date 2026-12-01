@@ -5,8 +5,17 @@
     "attempts": {
       "type": "object",
       "properties": {
-        "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "maxCostUsd": { "type": "number", "minimum": 0 },
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "How many failed attempts end a task: it stays failed and the orchestrator does not start it again."
+        },
+        "maxCostUsd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The known cost, in US dollars, at which a failed task ends the same way. No limit when unset."
+        },
         "tasks": {
           "type": "object",
           "additionalProperties": {
@@ -16,50 +25,108 @@
               "maxCostUsd": { "type": "number", "minimum": 0 }
             },
             "additionalProperties": true
-          }
+          },
+          "description": "Limits for single tasks, by task ID, that replace `maxAttempts` or `maxCostUsd` for that task."
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "description": "When a task that keeps failing stops being tried again."
     },
     "routing": {
       "type": "object",
       "properties": {
-        "adaptive": { "type": "boolean" },
-        "minTasks": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "window": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "explore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "adaptive": {
+          "type": "boolean",
+          "description": "Whether a recommendation from past results changes a task's model. When off, it is recorded and shown only."
+        },
+        "minTasks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "How many finished tasks in a category a model needs before its past results count."
+        },
+        "window": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "How many of a model's latest finished tasks in a category its past results read."
+        },
+        "explore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The share of ungated tasks, from 0 to 1, given the second-ranked model to gather evidence. A hash of the task's ID picks them, so every run picks the same ones."
+        },
         "thresholds": {
           "type": "object",
           "properties": {
-            "firstPass": { "type": "number", "minimum": 0, "maximum": 1 },
-            "hours": { "type": "number", "minimum": 0 }
+            "firstPass": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The smallest share of its tasks a model must finish on the first attempt."
+            },
+            "hours": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The longest median time to finish a task, in hours. No limit when unset."
+            }
           },
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "What a model's past results must reach for it to be recommended."
         },
         "catalog": {
           "type": "object",
           "properties": {
-            "version": { "type": "string", "minLength": 1 },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Which version of the catalog this is."
+            },
             "models": {
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
-                  "name": { "type": "string", "minLength": 1 },
-                  "id": { "type": "string", "minLength": 1 },
-                  "provider": { "type": "string", "minLength": 1 },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The name a task's `model` holds, such as `sonnet`."
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The provider's exact model ID, such as `claude-sonnet-5-5`."
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The provider that serves the model."
+                  },
                   "reasoning": {
                     "type": "array",
-                    "items": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] }
+                    "items": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "xhigh", "max"]
+                    },
+                    "description": "The reasoning levels the model supports."
                   },
-                  "description": { "type": "string" },
-                  "harnesses": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                  "description": {
+                    "type": "string",
+                    "description": "What the model is good at, in a sentence or two. The judge reads it when it chooses a task's model."
+                  },
+                  "harnesses": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 },
+                    "description": "The agent CLIs that can run the model, such as `claude-code` or `codex`."
+                  },
                   "routes": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": ["subscription", "api", "gateway", "unified"]
-                    }
+                    },
+                    "description": "The ways the model can be reached: `subscription`, `api`, `gateway` or `unified`."
                   },
                   "prices": {
                     "type": "array",
@@ -68,25 +135,63 @@
                       "properties": {
                         "effective": {
                           "type": "string",
+                          "description": "The date these rates took effect, as YYYY-MM-DD.",
                           "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])$"
                         },
-                        "source": { "type": "string", "minLength": 1 },
-                        "tier": { "type": "string", "minLength": 1 },
-                        "inputPerMTok": { "type": "number", "minimum": 0 },
-                        "cachedInputPerMTok": { "type": "number", "minimum": 0 },
-                        "outputPerMTok": { "type": "number", "minimum": 0 },
-                        "cacheWritePerMTok": { "type": "number", "minimum": 0 },
+                        "source": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The page the rates came from."
+                        },
+                        "tier": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The pricing tier the rates are for, when the provider has several."
+                        },
+                        "inputPerMTok": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "US dollars per million input tokens."
+                        },
+                        "cachedInputPerMTok": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "US dollars per million cached input tokens."
+                        },
+                        "outputPerMTok": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "US dollars per million output tokens."
+                        },
+                        "cacheWritePerMTok": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "US dollars per million tokens written to the cache."
+                        },
                         "longContext": {
                           "type": "object",
                           "properties": {
                             "above": {
                               "type": "integer",
                               "minimum": 0,
-                              "maximum": 9007199254740991
+                              "maximum": 9007199254740991,
+                              "description": "The prompt length, in tokens, above which these rates apply."
                             },
-                            "inputPerMTok": { "type": "number", "minimum": 0 },
-                            "cachedInputPerMTok": { "type": "number", "minimum": 0 },
-                            "outputPerMTok": { "type": "number", "minimum": 0 }
+                            "inputPerMTok": {
+                              "type": "number",
+                              "minimum": 0,
+                              "description": "US dollars per million input tokens."
+                            },
+                            "cachedInputPerMTok": {
+                              "type": "number",
+                              "minimum": 0,
+                              "description": "US dollars per million cached input tokens."
+                            },
+                            "outputPerMTok": {
+                              "type": "number",
+                              "minimum": 0,
+                              "description": "US dollars per million output tokens."
+                            }
                           },
                           "required": [
                             "above",
@@ -94,7 +199,8 @@
                             "cachedInputPerMTok",
                             "outputPerMTok"
                           ],
-                          "additionalProperties": true
+                          "additionalProperties": true,
+                          "description": "The rates for a call whose prompt is longer than `above` tokens."
                         }
                       },
                       "required": [
@@ -105,7 +211,8 @@
                         "outputPerMTok"
                       ],
                       "additionalProperties": true
-                    }
+                    },
+                    "description": "The model's prices, each with the date it took effect."
                   }
                 },
                 "required": [
@@ -119,114 +226,260 @@
                   "prices"
                 ],
                 "additionalProperties": true
-              }
+              },
+              "description": "The models, each with its routes, harnesses and prices."
             }
           },
           "required": ["version", "models"],
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "The models tasks can be routed to. With no models, it is built from `judge.models`."
         },
         "access": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "route": { "type": "string", "enum": ["subscription", "api", "gateway", "unified"] },
-              "provider": { "type": "string", "minLength": 1 },
+              "route": {
+                "type": "string",
+                "enum": ["subscription", "api", "gateway", "unified"],
+                "description": "How the models are reached: `subscription`, `api`, `gateway` or `unified`."
+              },
+              "provider": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The provider this access is with."
+              },
               "models": {
                 "anyOf": [
                   { "type": "string", "enum": ["all"] },
                   { "type": "array", "items": { "type": "string", "minLength": 1 } }
-                ]
+                ],
+                "description": "The catalog names of the models it covers, or `all`."
               },
-              "note": { "type": "string" }
+              "note": {
+                "type": "string",
+                "description": "A note for people, such as which account this is."
+              }
             },
             "required": ["route", "provider", "models"],
             "additionalProperties": true
-          }
+          },
+          "description": "The routes and providers this machine can reach models through. A catalog model needs one to be chosen."
         },
-        "harnesses": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "harnesses": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "The agent CLIs this machine can start, such as `claude-code`, `codex` or `pi`. A catalog model needs one to be chosen."
+        },
         "prefer": {
           "type": "object",
           "properties": {
-            "subscriptionsFirst": { "type": "boolean" },
-            "ceilingUsd": { "type": "number", "minimum": 0 },
-            "faster": { "type": "boolean" }
+            "subscriptionsFirst": {
+              "type": "boolean",
+              "description": "Rank models reached through a subscription first, by their API-equivalent cost per verified task."
+            },
+            "ceilingUsd": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The most a verified task may cost, in US dollars. A model above it is not recommended."
+            },
+            "faster": {
+              "type": "boolean",
+              "description": "Tell the judge to prefer models that finish tasks sooner."
+            }
           },
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "How a recommendation weighs subscriptions, cost and speed."
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "description": "How tasks are matched to models: the models there are, what this machine can run, and what past results recommend."
     },
     "categories": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
-          "description": { "type": "string" },
-          "name": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+          "description": {
+            "type": "string",
+            "description": "What the category covers. The planner's prompt lists it beside the name."
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "The category's name, as a task's `category` holds it."
+          }
         },
         "required": ["description", "name"],
         "additionalProperties": true
-      }
+      },
+      "description": "The kinds of task a plan can have. Results are compared per category, and the judge checks each task's."
     },
     "conflicts": {
       "type": "object",
       "properties": {
-        "additive": { "type": "array", "items": { "type": "string" } },
-        "generated": { "type": "array", "items": { "type": "string" } },
-        "high": { "type": "number", "minimum": 0, "maximum": 1 },
-        "history": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "hotspot": { "type": "integer", "minimum": 2, "maximum": 9007199254740991 }
+        "additive": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Path patterns, matched as `humanPaths` are, for files tasks only add lines to, such as an index of exports. Two tasks that both change one score low."
+        },
+        "generated": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Path patterns for files a restack rebuilds, such as a lockfile. Two tasks that both change one do not conflict over it."
+        },
+        "high": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The score, from 0 to 1, at which two tasks count as likely to conflict. A ready task that scores this high against a running one is held."
+        },
+        "history": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "How many commits of the base branch to read to learn which files change together."
+        },
+        "hotspot": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991,
+          "description": "How many tasks that can run at the same time must share one source file before planning checks whether the file can be split."
+        }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "description": "How planning scores the chance that two tasks change the same code."
     },
-    "humanPaths": { "type": "array", "items": { "type": "string" } },
+    "humanPaths": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Path patterns for high-trust files, such as migrations and auth. A task that changes a matching file waits for a person's approval."
+    },
     "judge": {
       "type": "object",
       "properties": {
-        "automaticRouting": { "type": "boolean" },
-        "baseUrl": { "type": "string" },
-        "flag": { "type": "number", "minimum": 0, "maximum": 1 },
-        "maxRounds": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-        "gatewayTokenEnv": { "type": "string" },
-        "minProbability": { "type": "number", "minimum": 0, "maximum": 1 },
-        "model": { "type": "string" },
-        "models": { "type": "object", "additionalProperties": { "type": "string" } },
-        "pass": { "type": "number", "minimum": 0, "maximum": 1 }
+        "automaticRouting": {
+          "type": "boolean",
+          "description": "Whether the judge's confident choice of model changes a task's model. When off, the choice is recorded and shown only."
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Where to send judge requests in place of TypeSafe, such as a Cloudflare AI Gateway. Required when `gatewayTokenEnv` is set."
+        },
+        "flag": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "An answer whose probability is below this is flagged. Must be less than `pass`."
+        },
+        "maxRounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "How many rounds planning spends splitting drafts that are too large. What is still too large after the last round is flagged."
+        },
+        "gatewayTokenEnv": {
+          "type": "string",
+          "description": "The name of the environment variable that holds an AI Gateway token, never the token itself. Needs `baseUrl`."
+        },
+        "minProbability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "The probability a rated or classified answer's label needs to count. Below it the answer is unsure, and the planner's choice stands."
+        },
+        "model": { "type": "string", "description": "The TypeSafe decision model to ask." },
+        "models": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "The model names a task can use, each with when to use it. The judge chooses among them when `routing.catalog` has no models."
+        },
+        "pass": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure."
+        }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "description": "The decision model that checks the plan at each planning step."
     },
     "planner": {
       "type": "object",
       "properties": {
-        "baseUrl": { "type": "string" },
-        "cli": { "type": "string", "enum": ["claude", "codex"] },
+        "baseUrl": {
+          "type": "string",
+          "description": "Where to send API requests in place of the provider, such as a Cloudflare AI Gateway. Required when `provider` is `openai-compatible`, or when `gatewayTokenEnv` is set."
+        },
+        "cli": {
+          "type": "string",
+          "enum": ["claude", "codex"],
+          "description": "The agent CLI that plans when `source` is `cli`."
+        },
         "effort": {
           "type": "object",
           "properties": {
-            "spec": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
-            "tasks": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] }
+            "spec": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "xhigh", "max"],
+              "description": "The level for writing spec sections."
+            },
+            "tasks": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "xhigh", "max"],
+              "description": "The level for drafting tasks."
+            }
           },
-          "additionalProperties": true
+          "additionalProperties": true,
+          "description": "How hard the model thinks at each planning step. Only the claude CLI reads it; a step with no level runs at the CLI's own."
         },
-        "gatewayTokenEnv": { "type": "string" },
-        "keyEnv": { "type": "string" },
-        "model": { "type": "string" },
+        "gatewayTokenEnv": {
+          "type": "string",
+          "description": "The name of the environment variable that holds an AI Gateway token, never the token itself. Read when `source` is `api`, and needs `baseUrl`."
+        },
+        "keyEnv": {
+          "type": "string",
+          "description": "The name of the environment variable that holds the API key, when it is not the provider's usual one."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model that plans. Required when `source` is `api`; with a CLI, leaving it out lets the CLI choose."
+        },
         "provider": {
           "type": "string",
-          "enum": ["anthropic", "openai", "openrouter", "openai-compatible"]
+          "enum": ["anthropic", "openai", "openrouter", "openai-compatible"],
+          "description": "The API to call when `source` is `api`."
         },
-        "small": { "type": "string" },
-        "source": { "type": "string", "enum": ["cli", "api"] }
+        "small": {
+          "type": "string",
+          "description": "A cheaper model for the small calls: indexing a section and splitting a section or a task. Defaults to `model`."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["cli", "api"],
+          "description": "`cli` plans with an agent CLI on this machine, under its own sign-in; `api` calls a provider with an API key."
+        }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "description": "The model that writes the spec and drafts the tasks."
     },
     "redact": {
       "type": "object",
-      "properties": { "deny": { "type": "array", "items": { "type": "string" } } },
-      "additionalProperties": true
+      "properties": {
+        "deny": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Strings to redact from stored session logs wherever they appear, on top of the secrets prddd finds itself."
+        }
+      },
+      "additionalProperties": true,
+      "description": "What else to remove from session logs before they are stored."
     },
-    "version": { "type": "number", "enum": [1] }
+    "version": {
+      "type": "number",
+      "enum": [1],
+      "description": "The config format's version. 1 is the only one."
+    }
   },
   "additionalProperties": true,
   "$defs": {}
