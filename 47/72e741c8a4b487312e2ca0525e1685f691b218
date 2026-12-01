@@ -1,0 +1,21 @@
+.cairn/spec.json
+  s_5ae6c239fe154e::t_85e3f58a117fe8 9119,9125,9559,9577,11426,11432,11750,11762,12031,12037,17028,17034,19153,19159,19165,19171,19177,23298,23304,23310,23316,23322,23328,25446,25452,25458,25632,25644,35266,35272,35278
+apps/viewer/src/demo-trace.json
+  s_5ae6c239fe154e::t_236f2672fe10e1 2614-2618,2636-2639,2648
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4772e741c8a4b487312e2ca0525e1685f691b218",
+  "prompts": {},
+  "sessions": {
+    "s_5ae6c239fe154e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3ee01fd8-8fa2-4b4a-8c73-0e1cda7c2628",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
