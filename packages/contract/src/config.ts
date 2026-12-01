@@ -20,7 +20,12 @@ const CATEGORIES = Array.map(
 );
 
 /** A category a plan's tasks may have (`spec.planning.task-categories`). */
-export const Category = Schema.Struct({ description: Schema.String, name: Slug });
+export const Category = Schema.Struct({
+  description: Schema.String.annotate({
+    description: "What the category covers. The planner's prompt lists it beside the name.",
+  }),
+  name: Slug.annotate({ description: "The category's name, as a task's `category` holds it." }),
+});
 export type Category = typeof Category.Type;
 
 /** The high-trust paths the PRD's human gate uses by default (`prd.human-gates`). */
@@ -49,19 +54,34 @@ const ADDITIVE_PATHS = ["**/index.ts"];
  * the number of parallel tasks sharing one file before judging asks about it.
  */
 const Conflicts = Schema.Struct({
-  additive: Schema.Array(Schema.String).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(ADDITIVE_PATHS)),
-  ),
-  generated: Schema.Array(Schema.String).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(GENERATED_PATHS)),
-  ),
-  high: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
-  history: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(500)),
-  ),
-  hotspot: Schema.Int.check(Schema.isGreaterThanOrEqualTo(2)).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(3)),
-  ),
+  additive: Schema.Array(Schema.String)
+    .annotate({
+      description:
+        "Path patterns, matched as `humanPaths` are, for files tasks only add lines to, such as an index of exports. Two tasks that both change one score low.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(ADDITIVE_PATHS))),
+  generated: Schema.Array(Schema.String)
+    .annotate({
+      description:
+        "Path patterns for files a restack rebuilds, such as a lockfile. Two tasks that both change one do not conflict over it.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(GENERATED_PATHS))),
+  high: Unit.annotate({
+    description:
+      "The score, from 0 to 1, at which two tasks count as likely to conflict. A ready task that scores this high against a running one is held.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
+  history: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+    .annotate({
+      description:
+        "How many commits of the base branch to read to learn which files change together.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(500))),
+  hotspot: Schema.Int.check(Schema.isGreaterThanOrEqualTo(2))
+    .annotate({
+      description:
+        "How many tasks that can run at the same time must share one source file before planning checks whether the file can be split.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(3))),
 });
 
 /** A model name the manifest uses, and when to use it (`spec.contract.config`). */
@@ -86,26 +106,61 @@ export const PlannerProvider = Schema.Literals([
   "openai-compatible",
 ]);
 const PlannerFields = Schema.Struct({
-  baseUrl: Schema.optionalKey(Schema.String),
-  cli: Schema.Literals(["claude", "codex"]).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed("claude" as const)),
-  ),
-  effort: Schema.optionalKey(
-    Schema.Struct({
-      spec: Schema.optionalKey(Reasoning),
-      tasks: Schema.optionalKey(Reasoning),
+  baseUrl: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "Where to send API requests in place of the provider, such as a Cloudflare AI Gateway. Required when `provider` is `openai-compatible`, or when `gatewayTokenEnv` is set.",
     }),
   ),
-  gatewayTokenEnv: Schema.optionalKey(Schema.String),
-  keyEnv: Schema.optionalKey(Schema.String),
-  model: Schema.optionalKey(Schema.String),
-  provider: PlannerProvider.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed("anthropic" as const)),
+  cli: Schema.Literals(["claude", "codex"])
+    .annotate({ description: "The agent CLI that plans when `source` is `cli`." })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed("claude" as const))),
+  effort: Schema.optionalKey(
+    Schema.Struct({
+      spec: Schema.optionalKey(
+        Reasoning.annotate({ description: "The level for writing spec sections." }),
+      ),
+      tasks: Schema.optionalKey(
+        Reasoning.annotate({ description: "The level for drafting tasks." }),
+      ),
+    }).annotate({
+      description:
+        "How hard the model thinks at each planning step. Only the claude CLI reads it; a step with no level runs at the CLI's own.",
+    }),
   ),
-  small: Schema.optionalKey(Schema.String),
-  source: Schema.Literals(["cli", "api"]).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed("cli" as const)),
+  gatewayTokenEnv: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The name of the environment variable that holds an AI Gateway token, never the token itself. Read when `source` is `api`, and needs `baseUrl`.",
+    }),
   ),
+  keyEnv: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The name of the environment variable that holds the API key, when it is not the provider's usual one.",
+    }),
+  ),
+  model: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The model that plans. Required when `source` is `api`; with a CLI, leaving it out lets the CLI choose.",
+    }),
+  ),
+  provider: PlannerProvider.annotate({
+    description: "The API to call when `source` is `api`.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed("anthropic" as const))),
+  small: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "A cheaper model for the small calls: indexing a section and splitting a section or a task. Defaults to `model`.",
+    }),
+  ),
+  source: Schema.Literals(["cli", "api"])
+    .annotate({
+      description:
+        "`cli` plans with an agent CLI on this machine, under its own sign-in; `api` calls a provider with an API key.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed("cli" as const))),
 });
 
 /** `planner.model` is required when `planner.source` is "api". */
@@ -138,7 +193,9 @@ const gatewayTokenNeedsBaseUrl = Schema.makeFilter<typeof PlannerFields.Type>(
       : undefined,
 );
 
-const Planner = PlannerFields.pipe(
+const Planner = PlannerFields.annotate({
+  description: "The model that writes the spec and drafts the tasks.",
+}).pipe(
   Schema.check(apiNeedsModel),
   Schema.check(compatibleNeedsBaseUrl),
   Schema.check(gatewayTokenNeedsBaseUrl),
@@ -149,18 +206,46 @@ const Planner = PlannerFields.pipe(
  * Cloudflare AI Gateway token, never the token itself.
  */
 const JudgeFields = Schema.Struct({
-  automaticRouting: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
-  baseUrl: Schema.optionalKey(Schema.String),
-  flag: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
-  maxRounds: MaxRefinementRounds.pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),
-  gatewayTokenEnv: Schema.optionalKey(Schema.String),
-  /** The probability a rate or classify answer's label needs to count. */
-  minProbability: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
-  model: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("jev-1.14.0"))),
-  models: Schema.Record(Schema.String, Schema.String).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(JUDGE_MODELS)),
+  automaticRouting: Schema.Boolean.annotate({
+    description:
+      "Whether the judge's confident choice of model changes a task's model. When off, the choice is recorded and shown only.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+  baseUrl: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "Where to send judge requests in place of TypeSafe, such as a Cloudflare AI Gateway. Required when `gatewayTokenEnv` is set.",
+    }),
   ),
-  pass: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
+  flag: Unit.annotate({
+    description: "An answer whose probability is below this is flagged. Must be less than `pass`.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
+  maxRounds: MaxRefinementRounds.annotate({
+    description:
+      "How many rounds planning spends splitting drafts that are too large. What is still too large after the last round is flagged.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),
+  gatewayTokenEnv: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The name of the environment variable that holds an AI Gateway token, never the token itself. Needs `baseUrl`.",
+    }),
+  ),
+  minProbability: Unit.annotate({
+    description:
+      "The probability a rated or classified answer's label needs to count. Below it the answer is unsure, and the planner's choice stands.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
+  model: Schema.String.annotate({ description: "The TypeSafe decision model to ask." }).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("jev-1.14.0")),
+  ),
+  models: Schema.Record(Schema.String, Schema.String)
+    .annotate({
+      description:
+        "The model names a task can use, each with when to use it. The judge chooses among them when `routing.catalog` has no models.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(JUDGE_MODELS))),
+  pass: Unit.annotate({
+    description:
+      "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
 });
 
 /** `judge.pass` must be greater than `judge.flag`. */
@@ -180,10 +265,16 @@ const judgeGatewayNeedsBaseUrl = Schema.makeFilter<typeof JudgeFields.Type>(
       : undefined,
 );
 
-const Judge = JudgeFields.pipe(Schema.check(passAboveFlag), Schema.check(judgeGatewayNeedsBaseUrl));
+// Annotate before the checks: an annotation on a checked schema lands on its last check, and the
+// generated JSON Schema leaves out a check with no JSON Schema form, its description with it.
+const Judge = JudgeFields.annotate({
+  description: "The decision model that checks the plan at each planning step.",
+}).pipe(Schema.check(passAboveFlag), Schema.check(judgeGatewayNeedsBaseUrl));
 
 const rate = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
-const effectiveDate = Schema.String.check(
+const effectiveDate = Schema.String.annotate({
+  description: "The date these rates took effect, as YYYY-MM-DD.",
+}).check(
   Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u),
   Schema.makeFilter(
     (day: string) =>
@@ -192,66 +283,150 @@ const effectiveDate = Schema.String.check(
   ),
 );
 const rates = {
-  inputPerMTok: rate,
-  cachedInputPerMTok: rate,
-  outputPerMTok: rate,
+  inputPerMTok: rate.annotate({ description: "US dollars per million input tokens." }),
+  cachedInputPerMTok: rate.annotate({ description: "US dollars per million cached input tokens." }),
+  outputPerMTok: rate.annotate({ description: "US dollars per million output tokens." }),
 };
 
 export const Price = Schema.Struct({
   effective: effectiveDate,
-  source: Schema.NonEmptyString,
-  tier: Schema.optionalKey(Schema.NonEmptyString),
+  source: Schema.NonEmptyString.annotate({ description: "The page the rates came from." }),
+  tier: Schema.optionalKey(
+    Schema.NonEmptyString.annotate({
+      description: "The pricing tier the rates are for, when the provider has several.",
+    }),
+  ),
   ...rates,
-  cacheWritePerMTok: Schema.optionalKey(rate),
+  cacheWritePerMTok: Schema.optionalKey(
+    rate.annotate({ description: "US dollars per million tokens written to the cache." }),
+  ),
   longContext: Schema.optionalKey(
-    Schema.Struct({ above: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)), ...rates }),
+    Schema.Struct({
+      above: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+        description: "The prompt length, in tokens, above which these rates apply.",
+      }),
+      ...rates,
+    }).annotate({
+      description: "The rates for a call whose prompt is longer than `above` tokens.",
+    }),
   ),
 });
 export type Price = typeof Price.Type;
 
 export const CatalogModel = Schema.Struct({
-  name: Schema.NonEmptyString,
-  id: Schema.NonEmptyString,
-  provider: Schema.NonEmptyString,
-  reasoning: Schema.Array(Reasoning),
-  description: Schema.String,
-  harnesses: Schema.Array(Schema.NonEmptyString),
-  routes: Schema.Array(Route),
-  prices: Schema.Array(Price),
+  name: Schema.NonEmptyString.annotate({
+    description: "The name a task's `model` holds, such as `sonnet`.",
+  }),
+  id: Schema.NonEmptyString.annotate({
+    description: "The provider's exact model ID, such as `claude-sonnet-5-5`.",
+  }),
+  provider: Schema.NonEmptyString.annotate({ description: "The provider that serves the model." }),
+  reasoning: Schema.Array(Reasoning).annotate({
+    description: "The reasoning levels the model supports.",
+  }),
+  description: Schema.String.annotate({
+    description:
+      "What the model is good at, in a sentence or two. The judge reads it when it chooses a task's model.",
+  }),
+  harnesses: Schema.Array(Schema.NonEmptyString).annotate({
+    description: "The agent CLIs that can run the model, such as `claude-code` or `codex`.",
+  }),
+  routes: Schema.Array(Route).annotate({
+    description:
+      "The ways the model can be reached: `subscription`, `api`, `gateway` or `unified`.",
+  }),
+  prices: Schema.Array(Price).annotate({
+    description: "The model's prices, each with the date it took effect.",
+  }),
 });
 export type CatalogModel = typeof CatalogModel.Type;
 export const Catalog = Schema.Struct({
-  version: Schema.NonEmptyString,
-  models: Schema.Array(CatalogModel),
+  version: Schema.NonEmptyString.annotate({ description: "Which version of the catalog this is." }),
+  models: Schema.Array(CatalogModel).annotate({
+    description: "The models, each with its routes, harnesses and prices.",
+  }),
 });
 export type Catalog = typeof Catalog.Type;
 export const ModelAccess = Schema.Struct({
-  route: Route,
-  provider: Schema.NonEmptyString,
-  models: Schema.Union([Schema.Literal("all"), Schema.Array(Schema.NonEmptyString)]),
-  note: Schema.optionalKey(Schema.String),
+  route: Route.annotate({
+    description: "How the models are reached: `subscription`, `api`, `gateway` or `unified`.",
+  }),
+  provider: Schema.NonEmptyString.annotate({ description: "The provider this access is with." }),
+  models: Schema.Union([Schema.Literal("all"), Schema.Array(Schema.NonEmptyString)]).annotate({
+    description: "The catalog names of the models it covers, or `all`.",
+  }),
+  note: Schema.optionalKey(
+    Schema.String.annotate({ description: "A note for people, such as which account this is." }),
+  ),
 });
 export type ModelAccess = typeof ModelAccess.Type;
 const positiveCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 const Routing = Schema.Struct({
-  adaptive: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
-  minTasks: positiveCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(5))),
-  window: positiveCount.pipe(Schema.withDecodingDefaultKey(Effect.succeed(30))),
-  explore: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
+  adaptive: Schema.Boolean.annotate({
+    description:
+      "Whether a recommendation from past results changes a task's model. When off, it is recorded and shown only.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  minTasks: positiveCount
+    .annotate({
+      description:
+        "How many finished tasks in a category a model needs before its past results count.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(5))),
+  window: positiveCount
+    .annotate({
+      description:
+        "How many of a model's latest finished tasks in a category its past results read.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(30))),
+  explore: Unit.annotate({
+    description:
+      "The share of ungated tasks, from 0 to 1, given the second-ranked model to gather evidence. A hash of the task's ID picks them, so every run picks the same ones.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   thresholds: Schema.Struct({
-    firstPass: Unit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.6))),
-    hours: Schema.optionalKey(rate),
-  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  catalog: Catalog.pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed({ version: "legacy", models: [] })),
+    firstPass: Unit.annotate({
+      description: "The smallest share of its tasks a model must finish on the first attempt.",
+    }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.6))),
+    hours: Schema.optionalKey(
+      rate.annotate({
+        description: "The longest median time to finish a task, in hours. No limit when unset.",
+      }),
+    ),
+  })
+    .annotate({ description: "What a model's past results must reach for it to be recommended." })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  catalog: Catalog.annotate({
+    description:
+      "The models tasks can be routed to. With no models, it is built from `judge.models`.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({ version: "legacy", models: [] }))),
+  access: Schema.optionalKey(
+    Schema.Array(ModelAccess).annotate({
+      description:
+        "The routes and providers this machine can reach models through. A catalog model needs one to be chosen.",
+    }),
   ),
-  access: Schema.optionalKey(Schema.Array(ModelAccess)),
-  harnesses: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  harnesses: Schema.optionalKey(
+    Schema.Array(Schema.NonEmptyString).annotate({
+      description:
+        "The agent CLIs this machine can start, such as `claude-code`, `codex` or `pi`. A catalog model needs one to be chosen.",
+    }),
+  ),
   prefer: Schema.Struct({
-    subscriptionsFirst: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
-    ceilingUsd: Schema.optionalKey(rate),
-    faster: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
-  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+    subscriptionsFirst: Schema.Boolean.annotate({
+      description:
+        "Rank models reached through a subscription first, by their API-equivalent cost per verified task.",
+    }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
+    ceilingUsd: Schema.optionalKey(
+      rate.annotate({
+        description:
+          "The most a verified task may cost, in US dollars. A model above it is not recommended.",
+      }),
+    ),
+    faster: Schema.Boolean.annotate({
+      description: "Tell the judge to prefer models that finish tasks sooner.",
+    }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  })
+    .annotate({ description: "How a recommendation weighs subscriptions, cost and speed." })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
 });
 
 /**
@@ -264,30 +439,63 @@ const overrides = Schema.Struct({
   maxCostUsd: Schema.optionalKey(rate),
 });
 const AttemptLimits = Schema.Struct({
-  maxAttempts: attemptLimit.pipe(Schema.withDecodingDefaultKey(Effect.succeed(3))),
-  maxCostUsd: Schema.optionalKey(rate),
-  tasks: Schema.Record(Schema.String, overrides).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed({})),
+  maxAttempts: attemptLimit
+    .annotate({
+      description:
+        "How many failed attempts end a task: it stays failed and the orchestrator does not start it again.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(3))),
+  maxCostUsd: Schema.optionalKey(
+    rate.annotate({
+      description:
+        "The known cost, in US dollars, at which a failed task ends the same way. No limit when unset.",
+    }),
   ),
+  tasks: Schema.Record(Schema.String, overrides)
+    .annotate({
+      description:
+        "Limits for single tasks, by task ID, that replace `maxAttempts` or `maxCostUsd` for that task.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
 });
 export const Config = Schema.Struct({
-  attempts: AttemptLimits.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  routing: Routing.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  categories: Schema.Array(Category).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(CATEGORIES)),
-  ),
-  conflicts: Conflicts.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  humanPaths: Schema.Array(Schema.String).pipe(
-    Schema.withDecodingDefaultKey(Effect.succeed(HUMAN_PATHS)),
-  ),
+  attempts: AttemptLimits.annotate({
+    description: "When a task that keeps failing stops being tried again.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  routing: Routing.annotate({
+    description:
+      "How tasks are matched to models: the models there are, what this machine can run, and what past results recommend.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  categories: Schema.Array(Category)
+    .annotate({
+      description:
+        "The kinds of task a plan can have. Results are compared per category, and the judge checks each task's.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(CATEGORIES))),
+  conflicts: Conflicts.annotate({
+    description: "How planning scores the chance that two tasks change the same code.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  humanPaths: Schema.Array(Schema.String)
+    .annotate({
+      description:
+        "Path patterns for high-trust files, such as migrations and auth. A task that changes a matching file waits for a person's approval.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(HUMAN_PATHS))),
   judge: Judge.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   planner: Planner.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   redact: Schema.Struct({
-    deny: Schema.Array(Schema.String).pipe(
-      Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>([])),
-    ),
-  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  version: Schema.Literal(1).pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
+    deny: Schema.Array(Schema.String)
+      .annotate({
+        description:
+          "Strings to redact from stored session logs wherever they appear, on top of the secrets prddd finds itself.",
+      })
+      .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>([]))),
+  })
+    .annotate({ description: "What else to remove from session logs before they are stored." })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  version: Schema.Literal(1)
+    .annotate({ description: "The config format's version. 1 is the only one." })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
 });
 export type Config = typeof Config.Type;
 

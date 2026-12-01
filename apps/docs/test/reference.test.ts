@@ -84,6 +84,11 @@ it("a fixture schema field and its default appear in the table", () => {
   expect(result.warnings).toEqual(["fixture.json: queue has no description"]);
 });
 
+it("every field of config.json has a description", () => {
+  const { warnings } = filePage("config", "config.json", schemaDocuments["config.schema.json"]);
+  expect(warnings).toEqual([]);
+});
+
 it("documents nested local references and union fields without serializing schemas into type cells", () => {
   const { page } = filePage("fixture", "fixture.json", {
     properties: { answer: { oneOf: [{ $ref: "#/$defs/score" }, { type: "string" }] } },
