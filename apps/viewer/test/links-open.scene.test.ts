@@ -4,7 +4,7 @@ import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Order, Result, Schema, String, pipe } from "effect";
 
 import { stackBoxesOf } from "../src/boxes.ts";
-import { diffPathOf, rangeOf } from "../src/codeView.ts";
+import { commitPathOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import { RenderDiff, linesFromText, linesTextOf } from "../src/diff.ts";
 import { Message } from "../src/message.ts";
@@ -200,10 +200,11 @@ it.effect("a link with no focus marks no box", () =>
 
 // THE LINES OF A DIFF
 
+/** A task with one commit, so its whole diff is that commit's patch. */
 const task = Option.getOrThrow(
-  Array.findFirst(demoTrace.tasks, (candidate) => Option.isSome(rangeOf(candidate))),
+  Array.findFirst(demoTrace.tasks, (candidate) => Array.length(candidate.commits) === 1),
 );
-const { base, head } = Option.getOrThrow(rangeOf(task));
+const head = Option.getOrThrow(Array.head(task.commits)).sha;
 const FILE = "packages/contract/src/events.ts";
 
 /** The diff of a task at its head, with its patch received, as a link opened in a new window ends. */
@@ -218,7 +219,7 @@ const diffOf = (steps: ReadonlyArray<unknown>) =>
         steps,
       ),
     ),
-    Message.ReceivedPatch({ path: diffPathOf(base, head), result: Result.succeed(commitPatch) }),
+    Message.ReceivedPatch({ path: commitPathOf(head), result: Result.succeed(commitPatch) }),
   ).model;
 
 /** The diff mount answering, as the page's diff renderer does. */

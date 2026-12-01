@@ -4,7 +4,7 @@ import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Result, Schema, String, pipe } from "effect";
 
 import { Locator } from "@effect/ui/testing";
-import { diffPathOf, rangeOf } from "../src/codeView.ts";
+import { commitPathOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import { aloneOf, linkOf, pathOfLink, trailLinkOf, trunkOf } from "../src/links.ts";
 import { Message } from "../src/message.ts";
@@ -259,10 +259,11 @@ it.effect(
 
 // THE CODE VIEW
 
+/** A task with one commit, so its whole diff is that commit's patch. */
 const task = Option.getOrThrow(
-  Array.findFirst(demoTrace.tasks, (candidate) => Option.isSome(rangeOf(candidate))),
+  Array.findFirst(demoTrace.tasks, (candidate) => Array.length(candidate.commits) === 1),
 );
-const { base, head } = Option.getOrThrow(rangeOf(task));
+const head = Option.getOrThrow(Array.head(task.commits)).sha;
 const FILE = "packages/contract/src/events.ts";
 /** A section, then the task's diff at its head with a file and lines, its patch received. */
 const withLines = update(
@@ -273,7 +274,7 @@ const withLines = update(
     { kind: "file", path: FILE },
     { end: 3, kind: "lines", side: "new", start: 1 },
   ]),
-  Message.ReceivedPatch({ path: diffPathOf(base, head), result: Result.succeed(commitPatch) }),
+  Message.ReceivedPatch({ path: commitPathOf(head), result: Result.succeed(commitPatch) }),
 ).model;
 
 const TO_FILE = `/task/${task.id}/diff/${head}/file/${encodeURIComponent(FILE)}`;
@@ -303,7 +304,7 @@ it.effect("with no lines selected, Copy alone copies the file with its task and 
         { head, kind: "diff" },
         { kind: "file", path: FILE },
       ]),
-      Message.ReceivedPatch({ path: diffPathOf(base, head), result: Result.succeed(commitPatch) }),
+      Message.ReceivedPatch({ path: commitPathOf(head), result: Result.succeed(commitPatch) }),
     ).model;
     const s = yield* viewerScene(noLines);
     s.pipe(drawnDiff)
@@ -599,7 +600,7 @@ const fileOpen = update(
     { head, kind: "diff" },
     { kind: "file", path: FILE },
   ]),
-  Message.ReceivedPatch({ path: diffPathOf(base, head), result: Result.succeed(commitPatch) }),
+  Message.ReceivedPatch({ path: commitPathOf(head), result: Result.succeed(commitPatch) }),
 ).model;
 
 const OTHER_FILE = "packages/contract/src/index.ts";
@@ -635,7 +636,7 @@ it("lines selected in a file nobody opened in the tree open that file and join t
       { id: task.id, kind: "task" },
       { head, kind: "diff" },
     ]),
-    Message.ReceivedPatch({ path: diffPathOf(base, head), result: Result.succeed(commitPatch) }),
+    Message.ReceivedPatch({ path: commitPathOf(head), result: Result.succeed(commitPatch) }),
   ).model;
   const selected = update(
     noFile,

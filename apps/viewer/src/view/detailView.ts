@@ -17,7 +17,7 @@ import { VirtualList } from "@effect/ui-kit";
 import { Array, DateTime, Duration, Match, Option, Record, Result, Schema, String } from "effect";
 
 import { DETAIL_HEADING_ID, DetailNode, planNodeOf, type Trail } from "../detail.ts";
-import { filesOf, patchPathOf, shortSha } from "../codeView.ts";
+import { filesOf, patchPathsOf, shortSha } from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { trailStepOf, pathOfLink } from "../links.ts";
 import { Message } from "../message.ts";
@@ -28,7 +28,7 @@ import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { usageBlockView } from "./costView.ts";
 import { prdReferenceMessageOf, prdReferenceView } from "./referenceView.ts";
-import { NO_MARKS, patchView } from "./diffView.ts";
+import { NO_MARKS, patchPathsText, patchView } from "./diffView.ts";
 import { sessionSummaryView } from "./sessionView.ts";
 import { NO_NOTES, atSection, ofTask, onLinesOf, type Notes } from "../notes.ts";
 import { notesListView } from "./noteView.ts";
@@ -385,7 +385,7 @@ const countText = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /**
- * The task's whole stacked diff, drawn by the mount the code view uses. The list scrolls itself,
+ * The task's whole diff, its own commits' patches in order, drawn by the mount the code view uses. The list scrolls itself,
  * so it sits in a region of 60% of the window's height, under the commit and file counts.
  */
 const codePartView = (
@@ -407,22 +407,15 @@ const codePartView = (
           .children(
             `${countText(Array.length(commits), "commit")} · ${countText(Array.length(filesOf(task, WHOLE_TASK)), "file")} changed`,
           ),
-        Option.match(patchPathOf(task, WHOLE_TASK), {
-          onNone: () => h.p("This task has no diff to show."),
-          onSome: (path) =>
-            h.div
-              .attr("data-detail-code", "")
-              .attr(
-                "style",
-                styleText({ display: "flex", "flex-direction": "column", height: "60vh" }),
-              )
-              .children(
-                patchView(h, patches, path, diffStyle, Option.none(), {
-                  ...NO_MARKS,
-                  notes: onLinesOf(notes, path),
-                }),
-              ),
-        }),
+        h.div
+          .attr("data-detail-code", "")
+          .attr("style", styleText({ display: "flex", "flex-direction": "column", height: "60vh" }))
+          .children(
+            patchView(h, patches, patchPathsOf(task, WHOLE_TASK), diffStyle, Option.none(), {
+              ...NO_MARKS,
+              notes: onLinesOf(notes, patchPathsText(patchPathsOf(task, WHOLE_TASK))),
+            }),
+          ),
       ],
     }),
   );

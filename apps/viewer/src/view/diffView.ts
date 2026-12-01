@@ -1,6 +1,6 @@
 import type { LinesStep, Session } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
-import { Option, Record } from "effect";
+import { Array, Option, Record } from "effect";
 
 import { styleText } from "../effect-ui/attributes.ts";
 import { segmentedView } from "../effect-ui/controls.ts";
@@ -69,17 +69,17 @@ export const NO_MARKS: DiffMarks = {
 };
 
 /**
- * The list of a loaded patch: an element with nothing in it, which the `RenderDiff` mount fills.
- * It is keyed by the patch's route path, and by the session once it is read, so another task or
- * commit, or the session arriving to mark the hunks, is a new element and a new list. It scrolls
- * on its own to fill the pane. What the model changes later (the style, the selected file, the
- * highlighted turn, the lines a link names, the notes on its lines) is written to its attributes,
- * which the mount watches.
+ * The list of loaded patches: an element with nothing in it, which the `RenderDiff` mount fills
+ * with their files in order. It is keyed by the patches' route paths, and by the session once it is
+ * read, so another task, commit or head, or the session arriving to mark the hunks, is a new
+ * element and a new list. It scrolls on its own to fill the pane. What the model changes later (the
+ * style, the selected file, the highlighted turn, the lines a link names, the notes on its lines) is
+ * written to its attributes, which the mount watches.
  */
 const diffListView = (
   h: Html.H<Message>,
-  path: string,
-  text: string,
+  paths: ReadonlyArray<string>,
+  texts: ReadonlyArray<string>,
   diffStyle: DiffStyle,
   maybeFile: Option.Option<string>,
   marks: DiffMarks,
@@ -87,12 +87,12 @@ const diffListView = (
   h.div
     .key(
       Option.match(marks.maybeSession, {
-        onNone: () => path,
-        onSome: (session) => `${path} ${session.id}`,
+        onNone: () => patchPathsText(paths),
+        onSome: (session) => `${patchPathsText(paths)} ${session.id}`,
       }),
     )
     .attrs({
-      "data-patch-path": path,
+      "data-patch-path": patchPathsText(paths),
       [DIFF_STYLE_ATTRIBUTE]: diffStyle,
       [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile),
       [LINES_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeLines, linesTextOf)),
@@ -102,31 +102,47 @@ const diffListView = (
       // The list scrolls inside the pane and fills it.
       style: styleText({ flex: "1", "min-height": "0", "overflow-y": "auto" }),
     })
-    .onMount(RenderDiff({ session: marks.maybeSession, text }));
+    .onMount(RenderDiff({ session: marks.maybeSession, texts }));
+
+/** What the diff's `data-patch-path` holds: its patches' route paths, in order, one space apart. */
+export const patchPathsText = (paths: ReadonlyArray<string>): string => Array.join(paths, " ");
 
 /**
- * The patch as it stands: not asked for, loading, failed, or loaded and drawn by the mount, its
- * hunks marked with the turns of `marks`' session.
+ * The patches as they stand, as one diff: loading until every one is here, failed with the reason
+ * of the first that failed, or loaded and drawn by the mount, the files of each patch after the
+ * ones before, their hunks marked with the turns of `marks`' session. `paths` is one commit's
+ * route, or each of a whole task's commits' oldest first.
  */
 export const patchView = (
   h: Html.H<Message>,
   patches: Record.ReadonlyRecord<string, PatchData>,
-  path: string,
+  paths: ReadonlyArray<string>,
   diffStyle: DiffStyle,
   maybeFile: Option.Option<string>,
   marks: DiffMarks = NO_MARKS,
 ) => {
   const note = (text: string, isAlert = false) =>
     h.div
-      .attrs({ "data-patch-path": path, [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile) })
+      .attrs({
+        "data-patch-path": patchPathsText(paths),
+        [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile),
+      })
       .children(noteView(h, text, isAlert));
-  return Option.match(Record.get(patches, path), {
-    onNone: () => note("Loading the diff."),
-    onSome: (data) =>
-      PatchData.match(data, {
-        Failed: ({ message }) => note(message, true),
-        Loaded: ({ text }) => diffListView(h, path, text, diffStyle, maybeFile, marks),
-        Loading: () => note("Loading the diff."),
-      }),
+  const each = Array.map(paths, (path) =>
+    Option.getOrElse(Record.get(patches, path), () => PatchData.Loading()),
+  );
+  return Option.match(Array.findFirst(each, PatchData.guards.Failed), {
+    onNone: () =>
+      Array.every(each, PatchData.guards.Loaded)
+        ? diffListView(
+            h,
+            paths,
+            Array.map(each, ({ text }) => text),
+            diffStyle,
+            maybeFile,
+            marks,
+          )
+        : note("Loading the diff."),
+    onSome: ({ message }) => note(message, true),
   });
 };

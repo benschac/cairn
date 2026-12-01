@@ -49,8 +49,8 @@ export interface PatchFiles {
 }
 
 /**
- * The files of a patch: `git show --patch` output for one commit, or `git diff --patch` output
- * for a range. The library reads the hunks; prddd only collects what it returns.
+ * The files of a patch: `git show --patch` output for one commit. The library reads the hunks;
+ * prddd only collects what it returns.
  */
 export const parsePatch = (text: string): Result.Result<PatchFiles, PatchNotParsed> =>
   Result.map(
@@ -65,6 +65,18 @@ export const parsePatch = (text: string): Result.Result<PatchFiles, PatchNotPars
         String.isNonEmpty,
       ),
     }),
+  );
+
+/**
+ * The files of several commits' patches, in order: each patch is parsed on its own and its files
+ * follow the ones before it. A path two commits changed is in it twice. The first patch that does
+ * not parse fails the whole.
+ */
+export const filesOfPatches = (
+  texts: ReadonlyArray<string>,
+): Result.Result<ReadonlyArray<FileDiffMetadata>, PatchNotParsed> =>
+  Result.map(Result.all(Array.map(texts, parsePatch)), (patches) =>
+    Array.flatMap(patches, (patch) => patch.files),
   );
 
 /** The sentence the viewer shows for a patch that did not parse. */
@@ -193,6 +205,26 @@ export const diffOptionsOf = (
 /** The ID of a file's item in the list, which a scroll names. */
 export const itemIdOf = (path: string): string => `diff:${path}`;
 
+/**
+ * Each file's item ID, in order. A whole task's patches can each change a path, and the list wants
+ * every ID once: the newest occurrence of a path is `itemIdOf(path)`, which a selected file, a
+ * link's lines and a turn's hunks land on, and each older one is `diff@<index>:<path>`.
+ */
+export const itemIdsOf = (files: ReadonlyArray<FileDiffMetadata>): ReadonlyArray<string> =>
+  Array.map(files, (file, index) =>
+    Array.some(Array.drop(files, index + 1), (later) => later.name === file.name)
+      ? `diff@${index}:${file.name}`
+      : itemIdOf(file.name),
+  );
+
+/** The newest occurrence of each path, in order: the files a session's turns are traced in. */
+export const newestFilesOf = (
+  files: ReadonlyArray<FileDiffMetadata>,
+): ReadonlyArray<FileDiffMetadata> =>
+  Array.filterMap(Array.zip(files, itemIdsOf(files)), ([file, id]) =>
+    id === itemIdOf(file.name) ? Result.succeed(file) : Result.failVoid,
+  );
+
 const isWrittenBy = (hunk: HunkAttribution, id: string): boolean =>
   Array.some(hunk.turns, (turn) => turn.id === id);
 
@@ -249,9 +281,10 @@ export const noteAnnotationsOf = (
   );
 
 /**
- * One `diff` item per file, in the order the patch has them, with its hunks' marks when the
- * commit's session has been read and the notes on its lines. A changed mark or note needs a new
- * version for the list to draw it.
+ * One `diff` item per file, in the order the patches have them, with its hunks' marks when the
+ * shown commit's session has been read and the notes on its lines. Only the newest occurrence of a
+ * path carries marks and notes, as the attribution is traced in those and a link's lines land there
+ * (see `newestFilesOf`). A changed mark or note needs a new version for the list to draw it.
  */
 export const itemsOf = (
   files: ReadonlyArray<FileDiffMetadata>,
@@ -260,16 +293,19 @@ export const itemsOf = (
   version = 0,
   notes: ReadonlyArray<LineNote> = [],
 ): ReadonlyArray<CodeViewItem<LineMark>> =>
-  Array.map(files, (file) => ({
+  Array.map(Array.zip(files, itemIdsOf(files)), ([file, id]) => ({
     annotations: Array.appendAll<DiffLineAnnotation<LineMark>, DiffLineAnnotation<LineMark>>(
-      Option.match(maybeAttribution, {
-        onNone: () => [],
-        onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
-      }),
-      noteAnnotationsOf(file, notes),
+      Option.match(
+        Option.filter(maybeAttribution, () => id === itemIdOf(file.name)),
+        {
+          onNone: () => [],
+          onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
+        },
+      ),
+      id === itemIdOf(file.name) ? noteAnnotationsOf(file, notes) : [],
     ),
     fileDiff: file,
-    id: itemIdOf(file.name),
+    id,
     type: "diff" as const,
     version,
   }));
@@ -352,7 +388,8 @@ export interface DiffSelection {
 /**
  * What a selection in the list selects: the file whose item it was made in, which a link names even
  * when it was not the one open, and the lines. None when it was cleared, is in no file of the patch
- * or is not lines.
+ * or is not lines. A selection in an older occurrence of a path names the path too, so the link it
+ * makes opens on the newest occurrence.
  */
 export const diffSelectionOf = (
   files: ReadonlyArray<FileDiffMetadata>,
@@ -362,8 +399,8 @@ export const diffSelectionOf = (
   Option.all({
     lines: Option.flatMap(maybeRange, linesOfRange),
     path: Option.map(
-      Array.findFirst(files, (file) => itemIdOf(file.name) === id),
-      (file) => file.name,
+      Array.findFirst(Array.zip(files, itemIdsOf(files)), ([, itemId]) => itemId === id),
+      ([file]) => file.name,
     ),
   });
 
@@ -383,7 +420,10 @@ export const turnOf = (element: Element): Option.Option<HighlightedTurn> =>
 const reasonOf = (cause: unknown): string =>
   Predicate.isError(cause) ? cause.message : globalThis.String(cause);
 
-/** Scrolls the file's item to the top of the list. A file the patch does not hold scrolls nothing. */
+/**
+ * Scrolls the file's item, its newest occurrence, to the top of the list. A file the patch does not
+ * hold scrolls nothing.
+ */
 const scrollToFile = (list: CodeView<LineMark>, path: string): void => {
   const id = itemIdOf(path);
   if (Predicate.isNotUndefined(list.getItem(id))) {
@@ -392,8 +432,9 @@ const scrollToFile = (list: CodeView<LineMark>, path: string): void => {
 };
 
 /**
- * Selects the lines a link named in its file and scrolls to them, on the side the link names. No
- * lines, or lines in a file the patch does not hold, leave nothing selected.
+ * Selects the lines a link named in its file and scrolls to them, on the side the link names, in
+ * the newest occurrence of the file. No lines, or lines in a file the patch does not hold, leave
+ * nothing selected.
  */
 const showLines = (
   list: CodeView<LineMark>,
@@ -442,7 +483,7 @@ const scrollToTurn = (
         Option.map(
           Option.flatMap(
             Option.flatMap(
-              Array.findFirst(files, (file) => file.name === path),
+              Array.findLast(files, (file) => file.name === path),
               (file) => Array.get(file.hunks, index),
             ),
             markLineOf,
@@ -701,7 +742,9 @@ const drawFiles = (
       });
     const drawn: Drawn = {
       files,
-      maybeAttribution: Option.map(maybeSession, (session) => attributionOf(files, session)),
+      maybeAttribution: Option.map(maybeSession, (session) =>
+        attributionOf(newestFilesOf(files), session),
+      ),
       renderMark: ({ metadata }) =>
         isNoteMark(metadata)
           ? notesElement(element.ownerDocument, metadata)
@@ -750,7 +793,8 @@ const drawFiles = (
 
 /**
  * What it sends: that it has drawn, each click on a hunk's turn, and the lines a person selects or
- * clears. Parses the patch and draws its files into the element with the library's `CodeView`, a
+ * clears. Parses the patches, one commit's or each of a whole task's commits' in order, and draws
+ * their files one after another into the element with the library's `CodeView`, a
  * virtualized list that owns the DOM inside the element, then watches the element's attributes
  * (see `watchAttributes`). With the commit's session, each hunk carries a mark naming the turns
  * that wrote it (see `attributionOf`), and a click on one of them is sent as `ClickedHunkMark`.
@@ -761,14 +805,16 @@ const drawFiles = (
  */
 export const RenderDiff = Mount.makeStream(
   "RenderDiff",
-  { args: { session: Schema.Option(Schema.toType(Session)), text: Schema.String } },
-  (element: Element, { session, text }) =>
+  {
+    args: { session: Schema.Option(Schema.toType(Session)), texts: Schema.Array(Schema.String) },
+  },
+  (element: Element, { session, texts }) =>
     Stream.callback<Message>((queue) =>
       Effect.gen(function* () {
-        yield* Result.match(parsePatch(text), {
+        yield* Result.match(filesOfPatches(texts), {
           onFailure: (error) =>
             Effect.sync(() => showNote(element, describePatchNotParsed(error), true)),
-          onSuccess: ({ files }) =>
+          onSuccess: (files) =>
             Array.match(files, {
               onEmpty: () =>
                 Effect.sync(() => showNote(element, "This patch changes no files.", false)),

@@ -6,7 +6,7 @@ import { it } from "@effect/vitest";
 import { Array, Effect, Option, Result, Schema } from "effect";
 
 import { RenderDiff } from "../src/diff.ts";
-import { diffPathOf, rangeOf, shortSha } from "../src/codeView.ts";
+import { commitPathOf, shortSha } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen, Shown } from "../src/model.ts";
@@ -105,10 +105,11 @@ it.effect("a link that opens whole shows no notice", () =>
 
 const decodeStep = Schema.decodeUnknownSync(Step);
 
+/** A task with one commit, so its whole diff is that commit's patch. */
 const task = Option.getOrThrow(
-  Array.findFirst(demoTrace.tasks, (candidate) => Option.isSome(rangeOf(candidate))),
+  Array.findFirst(demoTrace.tasks, (candidate) => Array.length(candidate.commits) === 1),
 );
-const { base, head } = Option.getOrThrow(rangeOf(task));
+const head = Option.getOrThrow(Array.head(task.commits)).sha;
 
 /** A link to a task that is not in the trace: the reader opens, the task is missing. */
 const toMissingTask: Link = [decodeStep({ id: "t999", kind: "task" })];
@@ -164,7 +165,7 @@ it.effect(
       const withPatch = appUpdate(
         waiting,
         Message.ReceivedPatch({
-          path: diffPathOf(base, head),
+          path: commitPathOf(head),
           result: Result.succeed(commitPatch),
         }),
       ).model;
@@ -191,17 +192,21 @@ const stacked = Option.getOrThrow(
   Array.findFirst(demoTrace.tasks, (candidate) => Array.length(candidate.commits) >= 2),
 );
 const oldest = Option.getOrThrow(Array.head(stacked.commits));
-const oldestBase = Option.getOrThrow(Array.head(oldest.parents));
+const newest = Option.getOrThrow(Array.last(stacked.commits));
 
-it.effect("the code view's header counts and ranges the commits up to the head a link names", () =>
-  Effect.gen(function* () {
-    const whole = codeModel(Shown.WholeTask({ maybeHead: Option.none() }));
-    const atOldest = codeModel(Shown.WholeTask({ maybeHead: Option.some(oldest.sha) }));
-    const s = yield* viewerScene(whole);
-    s.expect(data("shown"))
-      .toHaveText(containing(`${Array.length(stacked.commits)} commits`))
-      .given(atOldest)
-      .expect(data("shown"))
-      .toHaveText(containing(`1 commit ${shortSha(oldestBase)}..${shortSha(oldest.sha)}`));
-  }),
+it.effect(
+  "the code view's header counts the commits up to the head a link names, and names it",
+  () =>
+    Effect.gen(function* () {
+      const whole = codeModel(Shown.WholeTask({ maybeHead: Option.none() }));
+      const atOldest = codeModel(Shown.WholeTask({ maybeHead: Option.some(oldest.sha) }));
+      const s = yield* viewerScene(whole);
+      s.expect(data("shown"))
+        .toHaveText(
+          containing(`${Array.length(stacked.commits)} commits to ${shortSha(newest.sha)}`),
+        )
+        .given(atOldest)
+        .expect(data("shown"))
+        .toHaveText(containing(`1 commit to ${shortSha(oldest.sha)}`));
+    }),
 );

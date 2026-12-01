@@ -2,16 +2,14 @@ import { UiStruct } from "@effect/ui";
 import { PrdSectionId, TaskId } from "@prddd/contract";
 import { stacksOf } from "@prddd/core/stacks";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, HashSet, Option, Record, Result, Schema } from "effect";
+import { Array, Effect, HashSet, Option, Record, Schema } from "effect";
 
-import { patchPathOf } from "../src/codeView.ts";
-import { FetchPatch } from "../src/command.ts";
 import { stackBoxesOf } from "../src/boxes.ts";
 import { RenderDiff } from "../src/diff.ts";
 import { demoTrace } from "../src/demo.ts";
 import { linkOf, linkTargetsOf } from "../src/links.ts";
 import { Message } from "../src/message.ts";
-import { Screen, WHOLE_TASK } from "../src/model.ts";
+import { Screen } from "../src/model.ts";
 import { cardsOf, currentTasksOf, stackTaskSelectorOf } from "../src/reader.ts";
 import { chainOf } from "../src/trace.ts";
 import { FocusDetailHeading, update } from "../src/update.ts";
@@ -21,8 +19,8 @@ import {
   both,
   data,
   dividersRunning,
+  fetchedWholeOf,
   forEachStep,
-  fetchedSessionOf,
   inside,
   loaded,
   prdScrolledTo,
@@ -292,12 +290,12 @@ it.effect("opening a task inside the folded trunk selects the segment", () =>
       .pipe(pushedUrl, resolved(FocusDetailHeading, Message.CompletedFocusDetailHeading()))
       .expectMount(PressDivider({ pane: "detail" }))
       .pipe(
-        forEachStep(Option.toArray(patchPathOf(task, WHOLE_TASK)), (step, path) =>
-          step
-            .pipe(resolved(FetchPatch, Message.ReceivedPatch({ path, result: Result.succeed("") })))
-            .pipe(fetchedSessionOf(task))
-            .mounted(RenderDiff, Message.CompletedRenderDiff()),
-        ),
+        fetchedWholeOf(task),
+        // The whole diff is drawn once every commit's patch is here; a task with none draws nothing.
+        (step) =>
+          Array.isReadonlyArrayEmpty(task.commits)
+            ? step
+            : step.mounted(RenderDiff, Message.CompletedRenderDiff()),
       )
       .expect(segment(root))
       .toHaveAttribute("data-selected", "")

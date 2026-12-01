@@ -5,21 +5,14 @@ import { Array, Number, Option, Order, Record, Result, Schema, String, pipe } fr
 import { Screen, Shown, WHOLE_TASK } from "./model.ts";
 import { columnOf, stackLayoutOf } from "./stacks.ts";
 
-/** The server's patch routes the code view reads. */
+/** The server's patch route the code view reads: one commit's patch. */
 const PatchRoute = Route.union({
   Commit: Route.make("/api/commits/:sha", { params: { sha: Schema.String } }),
-  Diff: Route.make("/api/diffs/:base/:head", {
-    params: { base: Schema.String, head: Schema.String },
-  }),
 });
 
 /** The route of one commit's patch: `/api/commits/<sha>`. */
 export const commitPathOf = (sha: Sha): string =>
   PatchRoute.printPath(PatchRoute.Commit({ params: { sha } }));
-
-/** The route of the diff from `base` to `head`: `/api/diffs/<base>/<head>`. */
-export const diffPathOf = (base: Sha, head: Sha): string =>
-  PatchRoute.printPath(PatchRoute.Diff({ params: { base, head } }));
 
 /** The first seven characters of a SHA. */
 export const shortSha = (sha: string): string => String.takeLeft(sha, 7);
@@ -66,20 +59,6 @@ export const codeScreenOf = (
     }),
   );
 
-/** The range of a run of commits: from the first parent of the oldest to the newest. */
-export const rangeOfCommits = (
-  commits: ReadonlyArray<TraceCommit>,
-): Option.Option<{ readonly base: Sha; readonly head: Sha }> =>
-  Option.all({
-    base: Option.flatMap(Array.head(commits), (oldest) => Array.head(oldest.parents)),
-    head: Option.map(Array.last(commits), (newest) => newest.sha),
-  });
-
-/** A whole task's diff runs from the first parent of its oldest commit to its newest commit. */
-export const rangeOf = (
-  task: TraceTask,
-): Option.Option<{ readonly base: Sha; readonly head: Sha }> => rangeOfCommits(task.commits);
-
 /**
  * The commits a whole diff covers: the task's, oldest first, up to and including `maybeHead`. None
  * is the newest, so every commit; a head the task does not hold covers nothing.
@@ -98,17 +77,17 @@ export const commitsTo = (
   });
 
 /**
- * The server route that holds what is shown: `/api/diffs/<base>/<head>` for a whole task and
- * `/api/commits/<sha>` for one commit. None for a task with no commits, a commit the task does not
- * hold, and a whole task whose oldest commit has no parent.
+ * The server routes that hold what is shown, in the order the diff draws them: one commit's
+ * `/api/commits/<sha>`, or for a whole task each of its own commits' up to the head, oldest first.
+ * A commit of another task between them in history is never one of them. Empty for a task with no
+ * commits, and a commit or head the task does not hold.
  */
-export const patchPathOf = (task: TraceTask, shown: Shown): Option.Option<string> =>
+export const patchPathsOf = (task: TraceTask, shown: Shown): ReadonlyArray<string> =>
   Shown.match(shown, {
-    OneCommit: ({ sha }) => Option.map(commitOf(task, sha), (commit) => commitPathOf(commit.sha)),
+    OneCommit: ({ sha }) =>
+      Array.fromOption(Option.map(commitOf(task, sha), (commit) => commitPathOf(commit.sha))),
     WholeTask: ({ maybeHead }) =>
-      Option.map(rangeOfCommits(commitsTo(task, maybeHead)), ({ base, head }) =>
-        diffPathOf(base, head),
-      ),
+      Array.map(commitsTo(task, maybeHead), (commit) => commitPathOf(commit.sha)),
   });
 
 /** The commit whose session is shown: the selected one, or a whole diff's head. */

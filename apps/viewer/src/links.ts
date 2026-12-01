@@ -35,9 +35,8 @@ import {
 import {
   commitOf,
   commitPathOf,
-  diffPathOf,
+  commitsTo,
   ownerOf,
-  rangeOf,
   shortSha,
   shownCommitOf,
   taskOf,
@@ -68,11 +67,14 @@ import { DetailNode } from "./detail.ts";
 export const BlockRange = Schema.Struct({ offset: Schema.Int, range: Range });
 export type BlockRange = typeof BlockRange.Type;
 
-/** What a step that opens needs to be shown: nothing more, a passage's marks, or a patch's route. */
+/**
+ * What a step that opens needs to be shown: nothing more, a passage's marks, or its patches'
+ * routes: one commit's, or each of a whole task's commits' up to the head, oldest first.
+ */
 export const Needs = UiSchema.TaggedEnum({
   Nothing: {},
   Passage: { marks: Schema.Array(BlockRange) },
-  Patch: { path: Schema.String },
+  Patch: { paths: Schema.Array(Schema.String) },
 });
 export type Needs = typeof Needs.Type;
 
@@ -271,15 +273,15 @@ export const passageOf = (
 interface Carry {
   /** The file a `file` step found, for its `lines`. */
   readonly maybeFile: Option.Option<FileDiffMetadata>;
-  /** The route of the patch a `diff` or `commit` step opens, kept by `file` and `lines`. */
-  readonly maybePatch: Option.Option<string>;
+  /** The routes of the patches a `diff` or `commit` step opens, kept by `file` and `lines`. */
+  readonly maybePatches: Option.Option<ReadonlyArray<string>>;
   /** The task a `task` step found, for a `diff` or a `commit`. */
   readonly maybeTask: Option.Option<TraceTask>;
 }
 
 const NO_CARRY: Carry = {
   maybeFile: Option.none(),
-  maybePatch: Option.none(),
+  maybePatches: Option.none(),
   maybeTask: Option.none(),
 };
 
@@ -304,15 +306,15 @@ const Outcome = Data.taggedEnum<Outcome>();
 const opens = (step: Step, needs: Needs, carry: Carry = NO_CARRY): Outcome =>
   Outcome.Open({ carry, maybeNote: Option.none(), needs, step });
 
-/** A step that opens code at a patch route, and the file in it a `file` step found. */
-const opensPatch = (
+/** A step that opens code at its patch routes, and the file in them a `file` step found. */
+const opensPatches = (
   step: Step,
-  path: string,
+  paths: ReadonlyArray<string>,
   maybeFile: Option.Option<FileDiffMetadata> = Option.none(),
 ): Outcome =>
-  opens(step, Needs.Patch({ path }), {
+  opens(step, Needs.Patch({ paths }), {
     maybeFile,
-    maybePatch: Option.some(path),
+    maybePatches: Option.some(paths),
     maybeTask: Option.none(),
   });
 
@@ -339,7 +341,7 @@ const previewOf = (quote: string): string =>
   String.length(quote) > QUOTE_PREVIEW ? `${String.takeLeft(quote, QUOTE_PREVIEW)}…` : quote;
 
 /** The files of the patch at a route, or why there are none yet: a wait or a miss. */
-const filesAt = (
+const filesOfPath = (
   loaded: Loaded,
   path: string,
 ): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
@@ -357,6 +359,16 @@ const filesAt = (
         Loading: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
       }),
   });
+
+/**
+ * The files of the patches at the routes, each patch's after the ones before, or why there are none
+ * yet: the first route, in order, that is not here waits, and one that failed stops.
+ */
+const filesAt = (
+  loaded: Loaded,
+  paths: ReadonlyArray<string>,
+): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
+  Result.map(Result.all(Array.map(paths, (path) => filesOfPath(loaded, path))), Array.flatten);
 
 interface Span {
   readonly end: number;
@@ -399,7 +411,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
           Option.match(
             Option.filter(carry.maybeTask, (task) => task.id !== owner.id),
             {
-              onNone: () => opensPatch(step, commitPathOf(sha)),
+              onNone: () => opensPatches(step, [commitPathOf(sha)]),
               onSome: (task) =>
                 stops(
                   "commit-not-on-task",
@@ -419,26 +431,29 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
         onSome: (task) =>
           Option.match(commitOf(task, head), {
             onNone: () => notOnTask(task.id),
+            // The task's own commits up to the head, never a range that holds other tasks'.
             onSome: () =>
-              Option.match(rangeOf(task), {
-                onNone: () => stops("patch-unavailable", `${task.id} has no diff to show.`),
-                onSome: ({ base }) => opensPatch(step, diffPathOf(base, head)),
-              }),
+              opensPatches(
+                step,
+                Array.map(commitsTo(task, Option.some(head)), (commit) => commitPathOf(commit.sha)),
+              ),
           }),
       });
     },
+    // A file two of a whole task's commits changed is found at its newest occurrence, where the
+    // diff draws a file step and the lines after it.
     file: ({ path }) =>
-      Option.match(carry.maybePatch, {
+      Option.match(carry.maybePatches, {
         onNone: () => stops("file-not-in-diff", `\`${path}\` is not in a diff.`),
-        onSome: (patch) =>
-          Result.match(filesAt(loaded, patch), {
+        onSome: (patches) =>
+          Result.match(filesAt(loaded, patches), {
             onFailure: (outcome) => outcome,
             onSuccess: (files) =>
               Option.match(
-                Array.findFirst(files, (file) => file.name === path),
+                Array.findLast(files, (file) => file.name === path),
                 {
                   onNone: () => stops("file-not-in-diff", `\`${path}\` is not in that diff.`),
-                  onSome: (file) => opensPatch(step, patch, Option.some(file)),
+                  onSome: (file) => opensPatches(step, patches, Option.some(file)),
                 },
               ),
           }),
@@ -449,11 +464,11 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
           "lines-not-in-diff",
           `${String.capitalize(linesName(start, end, side))} ${start === end ? "is" : "are"} not in ${where}.`,
         );
-      return Option.match(Option.all({ file: carry.maybeFile, patch: carry.maybePatch }), {
+      return Option.match(Option.all({ file: carry.maybeFile, patches: carry.maybePatches }), {
         onNone: () => missing("a diff"),
-        onSome: ({ file, patch }) =>
+        onSome: ({ file, patches }) =>
           Array.some(shownRunsOf(file, side), (run) => run.start <= start && end <= run.end)
-            ? opensPatch(step, patch, Option.some(file))
+            ? opensPatches(step, patches, Option.some(file))
             : missing(`the diff of \`${file.name}\``),
       });
     },
@@ -506,7 +521,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
         onSome: (task) =>
           opens(step, Needs.Nothing(), {
             maybeFile: Option.none(),
-            maybePatch: Option.none(),
+            maybePatches: Option.none(),
             maybeTask: Option.some(task),
           }),
       }),

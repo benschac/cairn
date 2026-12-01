@@ -31,6 +31,7 @@ import { init } from "../src/init.ts";
 import { Message } from "../src/message.ts";
 import { TraceData, type Model } from "../src/model.ts";
 import { FocusDetailHeading } from "../src/update.ts";
+import { patchPathsText } from "../src/view/diffView.ts";
 
 /**
  * A fresh model laid out as the stacks: the PRD, the spec cards and the stack diagram, which most
@@ -241,8 +242,9 @@ const rowSectionsOf = (
   );
 
 /**
- * A task that is done or landed, holds exactly one commit and that commit has a parent, so its code
- * view says "1 commit", its whole diff has a route and a session is read for it. One of its spec
+ * A task that is done or landed, holds exactly one commit and that commit has a parent and a
+ * session, so its code view says "1 commit", its whole diff is that commit's patch and a session is
+ * read for it. One of its spec
  * sections implements one of its PRD sections, so its row is in a card of that PRD section.
  */
 export const oneCommitTask: TraceTask = Option.getOrThrow(
@@ -263,9 +265,12 @@ export const oneCommitTask: TraceTask = Option.getOrThrow(
 /** The PRD section and the spec section of `oneCommitTask`'s row. */
 export const oneCommitRow = Option.getOrThrow(rowSectionsOf(oneCommitTask));
 
-/** The route of a task's whole diff: from the first parent of its oldest commit to its newest commit. */
-export const wholePathOf = (task: TraceTask): string =>
-  `/api/diffs/${Option.getOrThrow(Option.flatMap(Array.head(task.commits), (oldest) => Array.head(oldest.parents)))}/${Option.getOrThrow(Array.last(task.commits)).sha}`;
+/** The routes of a task's whole diff: each of its own commits' patch, oldest first. */
+export const wholePathsOf = (task: TraceTask): ReadonlyArray<string> =>
+  Array.map(task.commits, (commit) => `/api/commits/${commit.sha}`);
+
+/** What a note on the lines of a task's whole diff names as its patch: every commit's route, in order. */
+export const wholePathOf = (task: TraceTask): string => patchPathsText(wholePathsOf(task));
 
 /** The session of a task's latest commit, answered as the detail panel asks for it. */
 export const fetchedSessionOf = (task: TraceTask) => (s: ViewerSteps) =>
@@ -283,15 +288,21 @@ export const fetchedSessionOf = (task: TraceTask) => (s: ViewerSteps) =>
     },
   );
 
-/** The fetches opening a task makes: its whole diff, answered with an empty patch, and its latest session. */
-export const fetchedWholeOf = (task: TraceTask) => (s: ViewerSteps) =>
-  s.pipe(
-    resolved(
-      FetchPatch,
-      Message.ReceivedPatch({ path: wholePathOf(task), result: Result.succeed("") }),
-    ),
-    fetchedSessionOf(task),
-  );
+/**
+ * The fetches opening a task makes: each of its commits' patches, answered with an empty patch,
+ * and its latest session.
+ */
+export const fetchedWholeOf =
+  (task: TraceTask) =>
+  (s: ViewerSteps): ViewerSteps =>
+    fetchedSessionOf(task)(
+      Array.reduce(wholePathsOf(task), s, (steps, path) =>
+        steps.resolve(
+          FetchPatch.make({ path }),
+          Message.ReceivedPatch({ path, result: Result.succeed("") }),
+        ),
+      ),
+    );
 
 /** The detail panel took focus on its heading; answers the Command that moved it. */
 export const focusedHeading = (s: ViewerSteps) =>

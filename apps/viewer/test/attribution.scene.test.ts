@@ -3,13 +3,13 @@ import { Story } from "@effect/ui/testing";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Record, Result, Schema } from "effect";
 
-import { patchPathOf } from "../src/codeView.ts";
+import { commitPathOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Viewer } from "../src/app.ts";
 import { RenderDiff } from "../src/diff.ts";
 import { Message } from "../src/message.ts";
 import { PushUrl } from "../src/route.ts";
-import { Shown, type Model } from "../src/model.ts";
+import type { Model } from "../src/model.ts";
 import { update as appUpdate } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 import {
@@ -34,7 +34,7 @@ const task = Option.getOrThrow(
 );
 const commit = Option.getOrThrow(Array.findFirst(task.commits, (each) => each.session !== null));
 const sessionId = `${commit.session}`;
-const patchPath = Option.getOrThrow(patchPathOf(task, Shown.OneCommit({ sha: commit.sha })));
+const patchPath = commitPathOf(commit.sha);
 
 const tool = (id: string, path: string, added: ReadonlyArray<string>) => ({
   at: "2026-11-25T10:00:02.000Z",
@@ -122,7 +122,7 @@ it.effect(
 it.effect("the diff mount is given the session, so it can mark each hunk with its turns", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(showing);
-    s.expectMount(RenderDiff({ session: Option.some(session), text: commitPatch }))
+    s.expectMount(RenderDiff({ session: Option.some(session), texts: [commitPatch] }))
       .pipe(drawn)
       .expect(list)
       .toHaveAttribute("data-turn", false);

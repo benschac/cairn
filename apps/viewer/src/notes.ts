@@ -5,6 +5,7 @@ import { ownerOf, taskOf } from "./codeView.ts";
 import type { LineNote } from "./diff.ts";
 import { Needs, loadedOf, noticeOf, resolveLink, type Loaded, type OpenedStep } from "./links.ts";
 import type { Model } from "./model.ts";
+import { patchPathsText } from "./view/diffView.ts";
 
 /**
  * Where a note shows, from the last step of its anchor that resolved (see `spec.viewer.notes`): at
@@ -103,9 +104,9 @@ const sectionOfStep = (trace: Trace, step: Step): Option.Option<string> =>
     turn: () => Option.none(),
   });
 
-/** The route of the patch a step that opens one reads. */
+/** The routes of the patches a step that opens them reads, as a note on their lines names them. */
 const patchOf = (needs: Needs): Option.Option<string> =>
-  Needs.guards.Patch(needs) ? Option.some(needs.path) : Option.none();
+  Needs.guards.Patch(needs) ? Option.some(patchPathsText(needs.paths)) : Option.none();
 
 /** The task of the nearest step before `at` that is about one: what a diff or a file belongs to. */
 const taskBefore = (
