@@ -2281,7 +2281,7 @@
         "id": "prd.launch.sharing#v1",
         "line": 81,
         "owner": "prd.launch.sharing",
-        "provedBy": ["spec.hosted-launch.visibility#t2"],
+        "provedBy": ["spec.hosted-launch.visibility#t1", "spec.hosted-launch.visibility#t2"],
         "text": "Signed out, opening a public PRD's URL shows the document and its comments with a proper title and social preview, and the PRD appears in public discovery; a private PRD's URL shows no content and it does not appear in discovery or search."
       },
       {
@@ -2415,7 +2415,7 @@
         "owner": "prd.launch.acceptance",
         "provedBy": [
           "spec.hosted-launch.self-hosting#t4",
-          "spec.hosted-launch.launch-acceptance#t5"
+          "spec.hosted-launch.launch-acceptance#t4"
         ],
         "text": "A new operator follows the self-host guide in their own Cloudflare account, restores a backup of PRDs, comments and revisions, and sees that data in the viewer instead of the marketing demo."
       },
@@ -2434,10 +2434,7 @@
         "id": "prd.local-dev#v2",
         "line": 154,
         "owner": "prd.local-dev",
-        "provedBy": [
-          "spec.hosted-launch.local-development.one-declaration#t1",
-          "spec.hosted-launch.local-development.one-declaration#t2"
-        ],
+        "provedBy": ["spec.hosted-launch.local-development.one-declaration#t1"],
         "text": "After a resource such as a second bucket is added to the hosted stack's one declaration, the next local run and the next deploy both have it, with no separate local configuration edited."
       },
       {
@@ -2614,11 +2611,7 @@
         "id": "prd.planning.telemetry#v1",
         "line": 429,
         "owner": "prd.planning.telemetry",
-        "provedBy": [
-          "spec.planning.telemetry.cli-usage#t1",
-          "spec.planning.telemetry.run-folder#t2",
-          "spec.planning.telemetry.run-folder#t4"
-        ],
+        "provedBy": [],
         "text": "After `prd plan --dry-run`, `.cairn/runs/` holds a new run with one line for each model call, each naming its step, model, effort, seconds, time to first token, tokens and cost, with the call's prompt and reply saved beside it."
       },
       {
@@ -2636,10 +2629,7 @@
         "id": "prd.planning.telemetry#v3",
         "line": 431,
         "owner": "prd.planning.telemetry",
-        "provedBy": [
-          "spec.planning.telemetry.cli-usage#t2",
-          "spec.planning.telemetry.breakdown#t2"
-        ],
+        "provedBy": ["spec.planning.telemetry.breakdown#t2"],
         "text": "A call whose provider reports no cost records its cost as unknown, and the breakdown marks its cost total as partial."
       },
       {
@@ -2648,7 +2638,7 @@
         "id": "prd.planning.telemetry#v4",
         "line": 432,
         "owner": "prd.planning.telemetry",
-        "provedBy": ["spec.planning.telemetry.otlp#t1", "spec.planning.telemetry.otlp#t2"],
+        "provedBy": [],
         "text": "With an OpenTelemetry endpoint set, each model call of a run is exported as a span under the span of its step, and no span holds prompt text."
       },
       {
@@ -2693,7 +2683,10 @@
         "id": "prd.viewer.effect-ui#v1",
         "line": 969,
         "owner": "prd.viewer.effect-ui",
-        "provedBy": ["spec.viewer.effect-ui.foldkit-removal#t2"],
+        "provedBy": [
+          "spec.viewer.effect-ui.foldkit-removal#t1",
+          "spec.viewer.effect-ui.foldkit-removal#t2"
+        ],
         "text": "The viewer runs on Effect UI with no Foldkit package installed: nothing in the repo imports `foldkit` or `@foldkit/ui`, and `pnpm check` passes."
       },
       {
@@ -4358,7 +4351,7 @@
         "level": 1,
         "line": 1,
         "parent": null,
-        "summary": "This spec turns prd.md into code, sets the format that `prd plan` writes, and lists what is already built.",
+        "summary": "Turns prd.md into code and sets the format `prd plan` writes. It also records which parts are built (schemas, parsing, task machine, lint, Git, viewer canvas) and which remain (live trace, status, serve, judge, replanning).",
         "title": "prddd MVP spec"
       },
       {
@@ -4374,7 +4367,7 @@
         "level": 2,
         "line": 7,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Defines the key list that starts each spec section and the rules for how PRD sections count as covered.",
+        "summary": "Defines the key list that opens each spec section (Implements, Files, Depends on, Defers, Context), how IDs are written, and how PRD coverage is computed from those keys.",
         "title": "Format"
       },
       {
@@ -4396,7 +4389,7 @@
         "level": 2,
         "line": 25,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Scopes the spec to v1 and keeps the already-built presence piece.",
+        "summary": "Sets the scope of the spec to v1 and defers several later items. Presence, the one v2 piece already built, stays, and `prd serve` keeps serving `/presence` next to the trace API.",
         "title": "Scope"
       },
       {
@@ -4412,7 +4405,7 @@
         "level": 2,
         "line": 31,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Lists the packages, the pure-core rule, and the services the CLI uses for IO with live and test implementations.",
+        "summary": "Defines the four packages (contract, core, cli, apps/viewer), the rule that core is pure and only the CLI does IO, and the five CLI services with live and test implementations.",
         "title": "Package layout"
       },
       {
@@ -4428,7 +4421,7 @@
         "level": 2,
         "line": 54,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Names the libraries kept and added with versions and uses, the Node built-ins relied on, and the libraries considered and left out.",
+        "summary": "Lists the libraries prddd keeps, adds or plans (with versions, licences and uses), the Node 24 built-ins it relies on, and the libraries it considered and left out, with reasons.",
         "title": "Libraries"
       },
       {
@@ -4444,7 +4437,7 @@
         "level": 2,
         "line": 98,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Requires everything a file in .cairn/ holds to be decoded through a contract schema with typed decode errors.",
+        "summary": "Defines the contract package: schemas that decode every file in `.cairn/`, with decode failures surfaced as typed errors naming the file, line and field path.",
         "title": "Contract"
       },
       {
@@ -4464,7 +4457,7 @@
         "level": 3,
         "line": 105,
         "parent": "spec.contract",
-        "summary": "Adds PrdSectionId and SpecSectionId schemas that also check the prefix, and keeps every contract ID in ids.ts.",
+        "summary": "Adds PrdSectionId and SpecSectionId types, which check the ID prefix, alongside the existing SectionId in ids.ts. It also fixes where the ID types live, how modules import them, and the TaskId pattern.",
         "title": "Section IDs"
       },
       {
@@ -4484,7 +4477,7 @@
         "level": 3,
         "line": 114,
         "parent": "spec.contract",
-        "summary": "Defines the Manifest, ManifestTask, GateReason and TaskStatus schemas and that status, commits and sessions are only a snapshot.",
+        "summary": "Defines the Manifest and ManifestTask schemas in the contract package, replacing the old Task schema, adding a failed status, and fixing prddd as the only writer of manifest.json.",
         "title": "Manifest"
       },
       {
@@ -4504,7 +4497,7 @@
         "level": 3,
         "line": 153,
         "parent": "spec.contract",
-        "summary": "Defines the Event schema, one JSON object per line of events.jsonl, with an actor and, on a running event, the model and reasoning the task was started with.",
+        "summary": "Defines the Event record written one per line to events.jsonl, including the status, an optional actor for approvals, and optional model, modelId and reasoning fields on running events.",
         "title": "Events"
       },
       {
@@ -4524,7 +4517,7 @@
         "level": 3,
         "line": 180,
         "parent": "spec.contract",
-        "summary": "Defines the commit trailer format carrying task, section and session IDs.",
+        "summary": "Defines the commit trailers (Cairn-Task, Cairn-Section, Cairn-Session) that tie a commit to a task, its spec sections and a session, plus the SessionId format.",
         "title": "Trailers"
       },
       {
@@ -4544,7 +4537,7 @@
         "level": 3,
         "line": 194,
         "parent": "spec.contract",
-        "summary": "Defines Trace field by field: both documents with their sections, derived tasks with commits and events, section statuses, warnings and judgments, with no positions; the viewer depends only on this schema.",
+        "summary": "Defines the Trace schema, which the server sends, the viewer draws and `prd status --json` prints. It covers the trace's documents, sections, tasks, commits and warnings, and the demo trace that must decode through it.",
         "title": "Trace"
       },
       {
@@ -4564,7 +4557,7 @@
         "level": 3,
         "line": 270,
         "parent": "spec.contract",
-        "summary": "Defines Session, what GET /api/sessions/:id sends: its turns (prompt, reply, tool with file edits), skipped-line count, redaction counts and notes.",
+        "summary": "Defines the Session schema (with Turn, ToolTurn, FileEdit and SessionNote types) that GET /api/sessions/:id returns and the session pane renders. It is prddd's own reading of the stored redacted log, kept separate from cairn.db.",
         "title": "Session"
       },
       {
@@ -4584,7 +4577,7 @@
         "level": 3,
         "line": 318,
         "parent": "spec.contract",
-        "summary": "Defines the Config schema with defaults, that a missing config file decodes to the defaults, and the planner's optional gatewayTokenEnv.",
+        "summary": "Defines the Config schema for `.cairn/config.json`, covering human paths, redaction, planner and judge settings, with defaults and decode-time validation rules.",
         "title": "Config"
       },
       {
@@ -4604,7 +4597,7 @@
         "level": 3,
         "line": 360,
         "parent": "spec.contract",
-        "summary": "Defines the judgments.json schema: the model that answered, and per target and question a verdict, the answer behind it, a message and the hash of the judged input.",
+        "summary": "Defines the Judgments contract schema stored in judgments.json: a versioned list of Judgment records from the decision model, each with target, question, verdict, action, round, answer and input hash. Only prddd writes the file.",
         "title": "Judgments"
       },
       {
@@ -4625,7 +4618,7 @@
         "level": 3,
         "line": 397,
         "parent": "spec.contract",
-        "summary": "Defines spec.json, a structured copy of spec.md: derived fields filled by code and prose fields extracted by Planner.index; written by hand until the CLI exists.",
+        "summary": "Defines the SpecIndex format (spec.json), a structured copy of spec.md and manifest.json that tools read without parsing markdown, and how code and Planner.index fill and refresh it using body hashes.",
         "title": "Spec index"
       },
       {
@@ -4646,7 +4639,7 @@
         "level": 3,
         "line": 450,
         "parent": "spec.contract",
-        "summary": "Defines @prddd/contract/js, an Effect-free entry of parse, format, append and migrate functions plus shipped types and JSON Schemas.",
+        "summary": "Builds the Effect-free JavaScript entry point `@prddd/contract/js`, with parse, trailer, event-append, cairn-dir and migration functions. The package also ships `.d.ts` files and generated JSON schemas that a test guards against drift.",
         "title": "JavaScript entry"
       },
       {
@@ -4677,7 +4670,7 @@
         "level": 3,
         "line": 465,
         "parent": "spec.contract",
-        "summary": "Defines a deep link in `packages/contract/src/link.ts`: a link is a list of typed steps, and its text is a URL path. One Effect Schema, `LinkFromPath`, turns paths into steps and steps back into paths, enforces the ordering rules, and reports failures as a `LinkError`.",
+        "summary": "Defines a link as a list of typed steps in link.ts, with one Effect Schema (LinkFromPath) that turns a URL path into steps and back, enforcing ordering rules and reporting precise errors. The viewer and `prd link` both use it so printed and copied links are identical.",
         "title": "Links"
       },
       {
@@ -4766,7 +4759,7 @@
         "level": 3,
         "line": 612,
         "parent": "spec.contract",
-        "summary": "Declares the eight relation kinds (needs, builtOn, orderedAfter, builds, names, implements, dependsOn, proves) in one typed table in `relations.ts`, with their allowed end kinds and where each is recorded. It also adds the `orderedAfter` field to manifest tasks, which defaults to an empty list.",
+        "summary": "Declares the eight relation kinds in one table in the contract package, with the end kinds each may join, and adds an `orderedAfter` field to manifest tasks. Extractors are typed so a new kind fails to compile until its extractor exists.",
         "title": "Relation kinds"
       },
       {
@@ -4838,7 +4831,7 @@
         "level": 2,
         "line": 814,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the section parsing and prd ids specs.",
+        "summary": "The section body is empty, so it states nothing to record.",
         "title": "Sections"
       },
       {
@@ -4854,7 +4847,7 @@
         "level": 3,
         "line": 816,
         "parent": "spec.sections",
-        "summary": "sectionsOf(markdown) returns every heading outside a fence as a Section with id, level, title, line, parent, body, human flag and keys.",
+        "summary": "Defines `sectionsOf(markdown)`, which returns every heading outside a fence as a Section record with id, level, title, line, parent, body, human flag and own-plus-inherited keys. It shares fence and heading rules with `assignSectionIds`.",
         "title": "Parsing"
       },
       {
@@ -4870,7 +4863,7 @@
         "level": 3,
         "line": 838,
         "parent": "spec.sections",
-        "summary": "prd ids assigns missing section IDs in prd.md and spec.md, with a --check mode.",
+        "summary": "Implements the `prd ids` CLI command, which assigns section IDs to headings in `prd.md` and `spec.md`, writing only when IDs were added, with a `--check` mode that writes nothing.",
         "title": "`prd ids`"
       },
       {
@@ -4895,7 +4888,7 @@
         "level": 3,
         "line": 846,
         "parent": "spec.sections",
-        "summary": "Builds `itemsOf`, a pure function that lists every unfenced list item in a markdown document with its ID, text, line, section, parent and human flag, and `assignItemIds`, which `prd ids` runs to fill each `{#}` on a list item with an ID made from its heading's ID and its first two words.",
+        "summary": "Builds a pure `itemsOf` that extracts list items (with IDs, parent, section and human flag) from markdown, and `assignItemIds` that fills `{#}` on items, run by `prd ids`, with `--check` failing when any `{#}` remains.",
         "title": "List items"
       },
       {
@@ -4925,7 +4918,7 @@
         "level": 3,
         "line": 885,
         "parent": "spec.sections",
-        "summary": "Makes PRD items with IDs first-class units: defines when an item is covered, adds the `unmapped-item` lint rule and extends existing rules to items, rolls tasks and status up per item and into headings, tags human items in gates, tells the planner prompts to name items, and fills items in the trace.",
+        "summary": "Extends coverage, linting, rollup, gating, planner prompts and trace building to work on PRD items with their own IDs, so each item is planned, counted and linted on its own.",
         "title": "Item coverage"
       },
       {
@@ -4941,7 +4934,7 @@
         "level": 2,
         "line": 920,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the gate path matching and detection specs.",
+        "summary": "The \"Gates\" section has no content, so it states nothing to build.",
         "title": "Gates"
       },
       {
@@ -4957,7 +4950,7 @@
         "level": 3,
         "line": 922,
         "parent": "spec.gates",
-        "summary": "Gate path patterns use Node path.matchesGlob plus a gitignore rule for slash-less patterns and directory paths. The current directory probe misses suffix and nested-path patterns; t18 is failed pending correction, with existing commits retained.",
+        "summary": "Defines how gate path patterns are matched against file paths using Node's path.matchesGlob plus a gitignore-style rule for slashless patterns, and how declared directories match. It also records an outstanding correction to directory matching, which currently misses patterns like *.sql for db/.",
         "title": "Path matching"
       },
       {
@@ -4977,7 +4970,7 @@
         "level": 3,
         "line": 931,
         "parent": "spec.gates",
-        "summary": "gateOf returns whether a task needs a human gate and the reasons, from tags and path patterns, and status derivation recomputes it after commits.",
+        "summary": "Defines gateOf, which decides whether a task needs a human gate, returning required and reasons from human tags and path-pattern matches. The plan stores the plan-time result, and status derivation recomputes it with the files the commits changed.",
         "title": "Detection"
       },
       {
@@ -4997,7 +4990,7 @@
         "level": 2,
         "line": 944,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Defines the two model services. LanguageModel comes from a planner source: the person's agent CLI by default, so planning runs on a subscription, or an API provider with a key. DecisionModel is TypeSafe Jev for the Judge, pinned to a version. Claude CLI, Codex CLI and Anthropic API are implemented, and the other API providers are pending. planner.gatewayTokenEnv sends a Cloudflare AI Gateway token with every api request.",
+        "summary": "Builds the two model layers prddd uses: a planner LanguageModel (via a CLI source or an API provider source) and a Jev-backed DecisionModel for the Judge. It covers per-call model and effort selection, key and gateway-token handling, lazy layer construction and the stub-based tests.",
         "title": "Models"
       },
       {
@@ -5013,7 +5006,7 @@
         "level": 2,
         "line": 994,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the planner service, stack order and prd plan specs.",
+        "summary": "The section body is empty, so it states nothing about what Planning builds.",
         "title": "Planning"
       },
       {
@@ -5029,7 +5022,7 @@
         "level": 3,
         "line": 996,
         "parent": "spec.planning",
-        "summary": "The Planner service makes six model calls (spec, sections, tasks, splitSection, splitTask, index), each decoded through its schema with one retry, checks that every Mermaid block it returns draws, and never decides gates, IDs, branches, order or the stack diagram.",
+        "summary": "Builds the planner service in packages/cli/src/planner.ts: six model-backed calls (spec, sections, tasks, splitSection, splitTask, index), each with a prompt file, with schema-decoded outputs, Mermaid diagram checking, and live and fixture-replay layers.",
         "title": "Planner service"
       },
       {
@@ -5045,7 +5038,7 @@
         "level": 3,
         "line": 1019,
         "parent": "spec.planning",
-        "summary": "stackOf orders drafts by dependency and returns a set of stacks: parentOf puts a task on the latest of its dependencies when they share one chain, and starts it from baseBranch after they land when they do not.",
+        "summary": "Defines stackOf, which turns planner drafts plus existing manifest tasks into ordered stacks: it assigns IDs and branches, dependencies, parents, and worktrees, and fails on cycles.",
         "title": "Stack order"
       },
       {
@@ -5068,7 +5061,7 @@
         "level": 3,
         "line": 2284,
         "parent": "spec.planning",
-        "summary": "prd plan runs two steps with a review after each: it writes the spec and asks before drafting tasks, then drafts, judges, orders and lints the tasks and asks before writing manifest.json. A second run continues from the files on disk.",
+        "summary": "Implements the `prd plan` command: step 1 generates or extends `spec.md` from `prd.md` and builds `spec.json`; step 2 drafts tasks, orders the stack, lints, and writes `manifest.json` and related files. It asks before each write that follows a model's work.",
         "title": "`prd plan`"
       },
       {
@@ -5093,7 +5086,7 @@
         "level": 3,
         "line": 2315,
         "parent": "spec.planning",
-        "summary": "replanOf finds what a second prd plan adds: spec for uncovered PRD sections, tasks for spec sections without one, and reports of what went stale. Existing tasks are never changed.",
+        "summary": "Defines `replanOf`, a pure function that works out what a second `prd plan` must do: which PRD sections lack spec, which spec sections to rewrite, which are stale, and which lack tasks. It also covers where new sections go, how existing tasks are preserved, and how staleness is reported and accepted.",
         "title": "Planning again"
       },
       {
@@ -5124,7 +5117,7 @@
         "level": 4,
         "line": 2338,
         "parent": "spec.planning.again",
-        "summary": "Before rewriting out-of-date spec sections, prd plan asks whether each changed PRD section's edit is material, using its body at the newest matching revision of prd.md; sections whose changes are all confidently cosmetic are reported as stale and marked likely cosmetic instead of rewritten.",
+        "summary": "Before `prd plan` rewrites sections, it asks the judge whether each changed PRD section's edit is cosmetic. Sections whose changes are all judged cosmetic are moved to stale and marked in the plan output instead of being rewritten.",
         "title": "Cosmetic PRD edits"
       },
       {
@@ -5156,7 +5149,7 @@
         "level": 4,
         "line": 2356,
         "parent": "spec.planning.again",
-        "summary": "replanOf lists PRD items with IDs that nothing covers, with the prddd-written spec sections that implement their heading or parent item; prd plan asks buildsItem per candidate and adds the item to the Implements of each section that builds it, plans a section when none does, and leaves it unmapped when unsure.",
+        "summary": "Extends replanning so PRD items with IDs that no spec section covers are listed as unmapped, with candidate sections. During `prd plan`, a judge decides whether to map each item into a candidate's Implements line, plan a new section for it, or leave it for lint to report.",
         "title": "Mapping new items"
       },
       {
@@ -5176,7 +5169,7 @@
         "level": 3,
         "line": 2380,
         "parent": "spec.planning",
-        "summary": "stackDiagramOf draws the plan's stacks as Mermaid from manifest.json, and withStackDiagram writes it between markers in spec.md on every manifest write. The stack grouping moves to core and the viewer imports it.",
+        "summary": "Builds a pure `stackDiagramOf(manifest)` that renders the plan's stacks as Mermaid text, moves the stack grouping from the viewer into core so both share it, and adds helpers to keep the diagram between markers in `spec.md`.",
         "title": "Stack diagram"
       },
       {
@@ -5192,7 +5185,7 @@
         "level": 3,
         "line": 2397,
         "parent": "spec.planning",
-        "summary": "prd plan --dry-run plans in memory, writes nothing and prints a totals line; --source, --provider and --model replace the config's planner for one run so two planners can be compared.",
+        "summary": "Defines `prd plan --dry-run`, which runs planning in memory without prompts and without writing anything except the operation journal in `.cairn/cairn.db`. It prints the step 4 and step 9 output plus a totals line, and it lets flags override the planner config.",
         "title": "Dry runs"
       },
       {
@@ -5230,7 +5223,7 @@
         "level": 4,
         "line": 2423,
         "parent": "spec.planning.done-when",
-        "summary": "Defines how done-when statements are read from PRD markdown (`statementsOf`), given stable owner-scoped IDs (`assignStatementIds`, run by `prd ids`), and checked by a new `statement-owner` lint error.",
+        "summary": "Builds pure statement extraction (`statementsOf`) that finds Done-when statement lists with owner, draft and human flags, plus `assignStatementIds` to number unnumbered statements, CLI `prd ids` integration, human-tag propagation, and a `statement-owner` lint rule.",
         "title": "Statements"
       },
       {
@@ -5258,7 +5251,7 @@
         "level": 4,
         "line": 2458,
         "parent": "spec.planning.done-when",
-        "summary": "Adds a `statements` call to the Planner that drafts \"Done when\" statements for PRD sections and items that have none, pure core functions to insert drafts (`withDrafts`) and settle answers (`settle`), and an `ask-statements.ts` step in `prd plan` that asks the person to accept, rewrite, delete or skip each draft before the spec step.",
+        "summary": "Adds a Planner `statements` call that drafts done-when statements for PRD targets, pure `withDrafts` and `settle` functions in core, and an interactive step in `prd plan` that asks the person to accept, rewrite, delete or skip each draft, with a warning for drafts left over.",
         "title": "Asking the person"
       },
       {
@@ -5282,7 +5275,7 @@
         "level": 4,
         "line": 2504,
         "parent": "spec.planning.done-when",
-        "summary": "Uses the judge in ask-statements: a PRD part confidently judged to describe nothing to build gets no draft, a draft that names a file, function or test is drafted again once, and each draft is shown with the judge's notes, which never change the PRD.",
+        "summary": "Adds two uses of the judge in ask-statements.ts during planning: skipping targets that describe nothing to build before drafting, and printing judge notes under drafts (with a one-time redraft for drafts that name an implementation). Both are skipped when there is no judge.",
         "title": "Judging drafts"
       },
       {
@@ -5312,7 +5305,7 @@
         "level": 4,
         "line": 2527,
         "parent": "spec.planning.done-when",
-        "summary": "Makes the planner trace tests to PRD statements: prompts make each test end with the statement IDs it proves, `Planner.index` fills and checks each test's `proves`, a pure `taskStatementsOf` works out which statements a task carries and which tests prove them, and three lint warnings flag draft statements, unproved statements and tasks with no statement.",
+        "summary": "Adds tracing of done-when statements through planning: planner prompts require tests to end with (proves ...), Planner.index fills and validates `proves`, a pure `taskStatementsOf` computes each task's statements and provedBy, and three lint warnings flag drafts, unproved statements and tasks without statements.",
         "title": "Tracing statements"
       },
       {
@@ -5370,7 +5363,7 @@
         "level": 3,
         "line": 2589,
         "parent": "spec.planning",
-        "summary": "Adds a category to planned tasks: a configurable list of categories in the config, a required category on task drafts and an optional one on manifest tasks, prompt and decode checks against the list, and two lint rules for unknown and missing categories.",
+        "summary": "Adds a per-task category to the manifest, drafts and config. Planner prompts list the categories, lint checks them, and history, metrics and judging use them.",
         "title": "Task categories"
       },
       {
@@ -5395,7 +5388,7 @@
         "level": 3,
         "line": 2615,
         "parent": "spec.planning",
-        "summary": "Defines how prddd predicts merge conflicts between tasks that can run in parallel: it reads git history for file churn and co-change, then scores each parallel pair of tasks from the files they share, couple, or touch additively or as generated output, with configurable patterns and thresholds.",
+        "summary": "Defines how pairwise conflict scores are computed between tasks that can run in parallel, from shared files, co-change history, additive and generated file patterns. Also covers the config keys, git history reading, and the pure scoring functions.",
         "title": "Conflict scores"
       },
       {
@@ -5467,7 +5460,7 @@
         "level": 3,
         "line": 2718,
         "parent": "spec.planning",
-        "summary": "Adds `prd plan <id>...`, which plans one part of the PRD: the named headings and list items plus everything under them. It refuses unknown IDs without touching `.cairn/`, narrows the replan scope, planner checks, done-when questions, judging and lint blocking to that part, and keeps reporting staleness and unplanned sections over the whole plan.",
+        "summary": "Adds `prd plan <id>...` so one part of the PRD (a heading or list item and everything under it) can be planned alone. It covers part resolution, refusal of unknown IDs, scoping of the replan, planner output checks, done-when handling, judging, lint and write rules, and output.",
         "title": "Planning a part"
       },
       {
@@ -5499,7 +5492,7 @@
         "level": 4,
         "line": 2803,
         "parent": "spec.planning.telemetry",
-        "summary": "The claude CLI model reads usage, timings, cost and model from claude's JSON reply and returns them as a finish part with Response.Usage and prddd metadata; codex calls have empty usage.",
+        "summary": "Makes the claude CLI wrapper keep the usage, cost and timing data that `claude -p --output-format json` prints, and return it from `generateText` in a `finish` part. Codex calls get an empty usage and no extra metadata.",
         "title": "Usage from the agent CLI"
       },
       {
@@ -5529,7 +5522,7 @@
         "level": 4,
         "line": 2816,
         "parent": "spec.planning.telemetry",
-        "summary": "A RunLog service records start, step, call and end entries; its live layer writes them to .cairn/runs/<run>/run.jsonl with each call's prompt and reply, and the Planner records every model call with its usage, target and index reason.",
+        "summary": "Adds a RunLog service that records a planning run's start, steps, model calls, waits and end as typed RunEntry lines in a per-run folder under .cairn/runs/, with in-memory and no-op variants, and wires it into Planner, plan.ts and planCommand.",
         "title": "The run folder"
       },
       {
@@ -5583,7 +5576,7 @@
         "level": 4,
         "line": 2860,
         "parent": "spec.planning.telemetry",
-        "summary": "When OTEL_EXPORTER_OTLP_ENDPOINT is set, prd exports its Effect spans over OTLP/HTTP, with each model call's numbers as prddd.* attributes and no prompt or reply text.",
+        "summary": "Adds optional OpenTelemetry trace export to the prddd CLI via an `otlpLayer` built from config, enabled by `OTEL_EXPORTER_OTLP_ENDPOINT`. It reuses Effect's existing spans, annotates them with `prddd.*` call attributes, and keeps prompt and reply text out of telemetry.",
         "title": "OpenTelemetry export"
       },
       {
@@ -5607,7 +5600,7 @@
         "level": 2,
         "line": 2873,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "lint is a pure function returning findings for eleven rules, printed by a command that exits 1 on any error.",
+        "summary": "Builds the pure `lint` function and `prd lint` command, which check the PRD, spec, manifest and config against a table of rules and report findings as `file:line rule message`, exiting 1 on any error. Also covers Mermaid diagram checking via `pele` and detection of unclosed code fences.",
         "title": "Lint"
       },
       {
@@ -5623,7 +5616,7 @@
         "level": 2,
         "line": 2904,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Judging asks a decision model at each step of the breakdown whether pieces are the right size and which model each task needs; the language model writes and splits, and code keeps every change within bounds.",
+        "summary": "Judging asks a decision model, at each step of the plan breakdown, whether pieces are the right size and which model each task needs. Code interprets the answers and keeps changes within bounds.",
         "title": "Judging"
       },
       {
@@ -5639,7 +5632,7 @@
         "level": 3,
         "line": 2910,
         "parent": "spec.judging",
-        "summary": "Decision.make definitions in core for spec sections, tasks, PRD sections and the stack, and a pure inputsOf; each question asks one judgment about one thing.",
+        "summary": "Defines three Decision.make question sets (section, task, PRD section, stack) in core as plain data, plus a pure inputsOf function that builds one judging input per target.",
         "title": "Questions"
       },
       {
@@ -5655,7 +5648,7 @@
         "level": 3,
         "line": 2939,
         "parent": "spec.judging",
-        "summary": "verdictOf turns judging answers into pass, flag or unsure, and routeOf picks the model and reasoning, using Jev only when it is confident.",
+        "summary": "Defines pure verdict logic for Jev's judgments: verdictOf maps a question's outcome to pass, flag or unsure by decision type, and routeOf picks the model and reasoning to use, falling back to the planner when the answer is not confident.",
         "title": "Verdicts"
       },
       {
@@ -5675,7 +5668,7 @@
         "level": 3,
         "line": 2958,
         "parent": "spec.judging",
-        "summary": "The Judge hashes each input, keeps unchanged judgments without a call, and asks the rest through DecisionModel.decideSettled, four requests at a time, with typed errors and rate-limit retries.",
+        "summary": "Builds the Judge service, which judges each target's input with a decision model. It hashes inputs so unchanged targets are kept without a call, batches one request per target at four at a time, retries rate limits, and reports missing keys as JudgeErrors.",
         "title": "Judge service"
       },
       {
@@ -5691,7 +5684,7 @@
         "level": 3,
         "line": 2969,
         "parent": "spec.judging",
-        "summary": "refine runs the section, task-size and routing checkpoints, splitting confidently oversized pieces through the Planner within judge.maxRounds and recording every change as a judgment.",
+        "summary": "Builds `refine` in packages/cli/src/refine.ts, which runs the section-size, task-size and routing checkpoints over a spec and its task drafts. It splits oversized sections and tasks, routes model and reasoning choices, and returns the judgments behind each change. A fourth checkpoint runs in `prd plan` and only reports.",
         "title": "Checkpoints"
       },
       {
@@ -5707,7 +5700,7 @@
         "level": 3,
         "line": 2991,
         "parent": "spec.judging",
-        "summary": "prd judge judges the current spec and manifest, writes judgments.json and prints flag and unsure lines; --fresh asks again and --strict exits 1 on a flag.",
+        "summary": "Implements the `prd judge` CLI command, which judges the current spec and manifest, writes `.cairn/judgments.json`, and prints a line for each flag or unsure verdict. It also covers the `--fresh` and `--strict` flags, how existing judgments are kept, and the files the command never writes.",
         "title": "`prd judge`"
       },
       {
@@ -5729,7 +5722,7 @@
         "level": 3,
         "line": 3005,
         "parent": "spec.judging",
-        "summary": "Adds Judge.ask, which asks one decision definition about many inputs during planning without writing judgments.json, yesNoOf to read a probability as yes, no or unsure, and the four planning definitions: partQuestions, draftQuestions, changeQuestions and itemQuestions.",
+        "summary": "Adds `Judge.ask`, which puts one narrow question definition to many inputs during planning and returns each input's outcomes in order, plus `yesNoOf` to read probabilities as yes/no/unsure. It also defines four question sets (part, draft, change, item) in `questions.ts`.",
         "title": "Asking during planning"
       },
       {
@@ -5784,7 +5777,7 @@
         "level": 3,
         "line": 3117,
         "parent": "spec.judging",
-        "summary": "Adds a second DecisionModel Layer that calls the OpenAI Decisions API over HttpClient, with its own config block, thresholds and routing switch. It also maps OpenAI's answer types onto Judgment answers, including a new ScoreAnswer and a scoreKind on RateAnswer, and records the provider and pinned model per judgment.",
+        "summary": "Adds a second DecisionModel Layer that calls the OpenAI Decisions API over HttpClient, with provider config, answer mapping that keeps each answer's meaning (choice, probability, rubric score), and per-judgment provider and model recording.",
         "title": "OpenAI Decisions"
       },
       {
@@ -5832,7 +5825,7 @@
         "level": 3,
         "line": 3199,
         "parent": "spec.judging",
-        "summary": "Routes prddd's API calls (API-sourced planner and the OpenAI Decisions judge) through Cloudflare AI Gateway by default, with a required `gateway` config block covering account, token, billing mode and request logging, explicit `route` keys, secret redaction, and error handling for a gateway that does not serve the Decisions endpoint.",
+        "summary": "Routes API calls (planner and OpenAI Decisions judge, optionally TypeSafe Jev) through Cloudflare AI Gateway by default, with config for gateway account, billing mode, logging and route. Defines URL building, provider headers per billing mode, logging header, secret handling, and error behaviour.",
         "title": "Cloudflare AI Gateway"
       },
       {
@@ -5860,7 +5853,7 @@
         "level": 3,
         "line": 3246,
         "parent": "spec.judging",
-        "summary": "Builds history-based model routing: a pure `rankOf` that ranks eligible (model, reasoning, harness) candidates per task category by cost per verified task from recent outcomes, and wires its recommendation into `refine` at the routing checkpoint as a `history` judgment, with opt-in adaptive application and deterministic exploration.",
+        "summary": "Adds history-based routing: rankOf ranks eligible (model, reasoning, harness) candidates per task category from recent finished tasks by cost per verified task, and refine records or applies the top candidate as a `history` Judgment, with optional adaptive mode and deterministic exploration.",
         "title": "Routing from history"
       },
       {
@@ -5876,7 +5869,7 @@
         "level": 2,
         "line": 3304,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the task machine, derivation, section rollup and prd status/approve specs.",
+        "summary": "The section body is empty, so it states nothing about what it builds.",
         "title": "Status"
       },
       {
@@ -5892,7 +5885,7 @@
         "level": 3,
         "line": 3306,
         "parent": "spec.status",
-        "summary": "The task machine gains a failed state, keeps the gate, and lands from any status but landed.",
+        "summary": "Extends the task state machine in task-machine.ts with a `failed` status, takes the task ID and its effective gate as input, and makes `land` move any non-landed status to `landed`.",
         "title": "Task machine"
       },
       {
@@ -5913,7 +5906,7 @@
         "level": 3,
         "line": 3314,
         "parent": "spec.status",
-        "summary": "derive recomputes every task status from manifest, events and commits by folding events through the task machine and landing from git whatever the status, with warnings for anything ignored.",
+        "summary": "Defines derive(), which recomputes every task's status from scratch from commits, events and git reachability by folding events through the task machine. It also covers landing detection, warnings, the waiting marker and the bootstrap events file.",
         "title": "Derivation"
       },
       {
@@ -5929,7 +5922,7 @@
         "level": 3,
         "line": 3335,
         "parent": "spec.status",
-        "summary": "A section's status is rolled up from its linked tasks and descendants by an ordered first-match rule list.",
+        "summary": "Defines how a section's status is rolled up from the statuses of tasks linked to it or its sub-sections, using an ordered first-match rule list. Adds the SectionStatus type to the contract beside TaskStatus.",
         "title": "Section rollup"
       },
       {
@@ -5949,7 +5942,7 @@
         "level": 3,
         "line": 3351,
         "parent": "spec.status",
-        "summary": "prd status prints the stack and warnings; prd approve records a human approval; Git.log reads task branches.",
+        "summary": "Builds the `prd status` command, which prints each stack as a tree with warnings or emits the Trace as JSON, and the `prd approve` command, which is the only way to approve a human gate. It also covers the `Git.log` reader that backs both.",
         "title": "`prd status` and `prd approve`"
       },
       {
@@ -5971,7 +5964,7 @@
         "level": 3,
         "line": 3363,
         "parent": "spec.status",
-        "summary": "A commit-msg hook refuses a commit on a task branch without its Cairn-Task and Cairn-Section trailers, so every task commit can land.",
+        "summary": "Adds a commit-msg hook that, on a task's branch, refuses commit messages lacking exactly one matching Cairn-Task trailer and at least one valid Cairn-Section trailer, so task commits can be read for landing.",
         "title": "Trailer check"
       },
       {
@@ -5999,7 +5992,7 @@
         "level": 3,
         "line": 3371,
         "parent": "spec.status",
-        "summary": "Builds `attemptsOf`, a pure function that splits each task's status events into attempts with a kind, an outcome and a cost. It also adds per-task attempt and cost limits that make a task terminal, `taskCostOf` for summing a task's cost, and a `usage_reports` table that stores raw provider usage reports.",
+        "summary": "Defines the pure `attemptsOf` function that derives each task's ordered attempts (kind, outcome, cost) from events, plus attempt/cost limits that make a failed task terminal, `taskCostOf` summing costs in micro-dollars, and storage of raw usage reports in a new `usage_reports` table.",
         "title": "Attempts"
       },
       {
@@ -6039,7 +6032,7 @@
         "level": 3,
         "line": 3452,
         "parent": "spec.status",
-        "summary": "Builds the `prd stats` command, which derives attempts from `events.jsonl` and prints per-category outcome metrics tables (one row per model, reasoning level and harness), followed by routed tasks and, in shadow mode, a comparison of history recommendations with what ran. It supports `--category`, `--since` and `--json` and is read-only and local.",
+        "summary": "Builds the `prd stats` command, which derives attempts from `events.jsonl` and prints per-category metrics tables by model, reasoning and harness. It also prints routed-task and shadow-mode comparisons and supports `--category`, `--since` and `--json`.",
         "title": "`prd stats`"
       },
       {
@@ -6062,7 +6055,7 @@
         "level": 3,
         "line": 3493,
         "parent": "spec.status",
-        "summary": "Builds the relation index: a pure `indexOf(source)` that extracts typed relations from the manifest, spec index and PRD (or from a trace) and answers graph queries over them, such as what points where, build order, which tasks can start, what waits on what, dangling ends and cycles.",
+        "summary": "Builds a pure, in-memory relation index over a manifest/spec/prd or a trace, extracting eight relation kinds and answering queries about dependencies, build order, startability, parallelism, dangling ends and cycles.",
         "title": "Relation index"
       },
       {
@@ -6131,7 +6124,7 @@
         "level": 3,
         "line": 3581,
         "parent": "spec.status",
-        "summary": "Treats the restack conflict events already in `events.jsonl` as the conflict record, adds a pure `calibrationOf` function that counts restacks and conflicts among high- and low-scoring pairs, and has `prd status` end with a one-line summary of those counts.",
+        "summary": "Defines the conflict record as the existing restack events in events.jsonl, plus a pure calibrationOf function that counts restacks and conflicts in high and low score buckets, and a line at the end of prd status that reports those counts.",
         "title": "Conflict record"
       },
       {
@@ -6147,7 +6140,7 @@
         "level": 2,
         "line": 3611,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the specification of session storage, redaction and the session command.",
+        "summary": "The section body is empty, so it states nothing about sessions to record.",
         "title": "Sessions"
       },
       {
@@ -6163,7 +6156,7 @@
         "level": 3,
         "line": 3613,
         "parent": "spec.sessions",
-        "summary": "Specifies the SQLite trace store for redacted sessions, on Effect SQL's SqliteClient with Effect migrations; notes wait for their own migration.",
+        "summary": "Builds TraceStore, an Effect SQL service over node:sqlite that stores redacted session logs in .cairn/cairn.db, with Effect-module migrations and an initial sessions table. Notes storage is deferred.",
         "title": "Trace store"
       },
       {
@@ -6195,7 +6188,7 @@
         "level": 3,
         "line": 3664,
         "parent": "spec.sessions",
-        "summary": "Specifies the `prd session put` command, which redacts and stores a session log.",
+        "summary": "Builds the `prd session put` command, which redacts a session log read from standard input, stores it and prints the session ID. It enforces a 256 MiB input limit and validates the `--usage` file.",
         "title": "`prd session`"
       },
       {
@@ -6211,7 +6204,7 @@
         "level": 3,
         "line": 3674,
         "parent": "spec.sessions",
-        "summary": "sessionOf(log, stored) in core reads a redacted Claude Code JSONL log into a Session, decoding only the fields it uses and taking file edits from toolUseResult.",
+        "summary": "Builds the pure core function `sessionOf` that turns a redacted Claude Code JSONL log plus stored row data into a `Session`, decoding prompts, replies, tool turns and file edits. It defines how each log line type is read, how edits are derived, and how bad or unknown logs are handled.",
         "title": "Reading a session"
       },
       {
@@ -6277,7 +6270,7 @@
         "level": 3,
         "line": 3787,
         "parent": "spec.sessions",
-        "summary": "Builds subscription accounting for sessions billed on a plan rather than per token. It stores Codex rate-limit snapshots and turns them into account use and per-session allowance consumption with `allowanceOf`. It also spreads a configured subscription fee across sessions with `allocationOf`. Billed cost stays `null` throughout.",
+        "summary": "Defines how subscription-billed sessions keep null cost while showing separate estimates: allowance consumption derived from Codex rate-limit snapshots, and an allocated share of a configured subscription fee. Covers config, the snapshots table, and the pure functions allowanceOf and allocationOf.",
         "title": "Subscription allowance"
       },
       {
@@ -6303,7 +6296,7 @@
         "level": 3,
         "line": 3838,
         "parent": "spec.sessions",
-        "summary": "Adds notes and reviews anchored to link paths: a Note type and `notes` table, `prd note add` and `prd note resolve` commands, and server support that reads notes into the trace and attaches them to their sessions.",
+        "summary": "Adds notes (plain notes and review findings) anchored to link paths and attached to sessions: a Note schema, a notes table migration, `prd note add` and `prd note resolve` commands, and the server loading notes into the trace.",
         "title": "Notes"
       },
       {
@@ -6336,7 +6329,7 @@
         "level": 4,
         "line": 3877,
         "parent": "spec.sessions.notes",
-        "summary": "prd note add asks the judge for a label (question, blocker, bug, breaks_spec or nit) and whether the note asks for a change, and stores the label with its probability, or null when it is unsure, there is no judge or the judge fails.",
+        "summary": "Adds a judge-assigned label (question, blocker, bug, breaks_spec, nit) to notes stored by `prd note add`, kept in a new nullable `label` column. The label is stored only when confident enough and never affects landing or resolution.",
         "title": "Note labels"
       },
       {
@@ -6356,7 +6349,7 @@
         "level": 2,
         "line": 3891,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Lists what the existing orchestrator must do per task using only @prddd/contract/js and the CLI.",
+        "summary": "Defines what the existing orchestrator must do per task, using only @prddd/contract/js and the CLI, with Graphite handling stack work. This list is the contract the orchestrator must meet until the adapters package exists.",
         "title": "Orchestrator adapter"
       },
       {
@@ -6445,7 +6438,7 @@
         "level": 2,
         "line": 3992,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Specifies the single prd binary built with effect/cli and the prd init command.",
+        "summary": "Builds the single `prd` CLI binary with effect/cli, which locates `.cairn/` in the main checkout so worktrees share state, and implements `prd init` to scaffold `.cairn/`.",
         "title": "CLI"
       },
       {
@@ -6479,7 +6472,7 @@
         "level": 3,
         "line": 4001,
         "parent": "spec.cli",
-        "summary": "Builds the `prd link` command, which turns ordered command-line tokens into viewer steps, checks them against the PRD, spec, manifest and git, and prints a viewer deep link encoded with `LinkFromPath`. It also sets the rule that agents and the orchestrator name places in PRs, gate notices and board posts with `prd link`.",
+        "summary": "Defines the `prd link` command, which builds viewer deep-link steps from ordered CLI arguments, validates them against the PRD, spec, manifest and git, and prints the resulting URL or path. It also sets the rule that agents and the orchestrator name places with `prd link`.",
         "title": "`prd link`"
       },
       {
@@ -6729,7 +6722,7 @@
         "level": 4,
         "line": 4309,
         "parent": "spec.cli.agent-access",
-        "summary": "Builds `prd mcp`, an MCP server over stdio bound to one repository, which advertises prddd's existing operations as tools from a registry, runs calls through `runOperation` with progress and cancellation, and keeps stdout for protocol messages only. It also adds an MCP leg to the equivalence harness and end-to-end, cancellation and shutdown tests.",
+        "summary": "Builds `prd mcp [--repo <path>]`, an MCP stdio server bound to one repository that exposes the agent-access operations as tools from a registry. It covers tool metadata, call results, progress, cancellation, shutdown, stdout hygiene, and the tests that prove it.",
         "title": "MCP server"
       },
       {
@@ -6765,7 +6758,7 @@
         "level": 4,
         "line": 4367,
         "parent": "spec.cli.agent-access",
-        "summary": "Adds an operation and a matching MCP tool for `judge`, `stats`, `link`, `note add`, `note resolve` and starting and stopping `serve`, each a small adapter over the existing operation layer. It also says which commands get no tool.",
+        "summary": "Adds operations and MCP tools for judge, stats, link, note-add, note-resolve, serve-start and serve-stop as thin adapters over the existing operation layer, with shared validation and errors across CLI and MCP.",
         "title": "More tools"
       },
       {
@@ -6794,7 +6787,7 @@
         "level": 4,
         "line": 4401,
         "parent": "spec.cli.agent-access",
-        "summary": "Writes the agent guide: a short `SKILL.md` shipped with the CLI package and a matching docs page, `10-agents.md`. Together they cover the workflow, the human checkpoints, how to recover from each error, the limits and MCP setup. The page also includes a tools table that `reference.ts` generates from the registry.",
+        "summary": "Builds an agent guide: a shipped SKILL.md skill and a docs page (10-agents.md) covering workflow, checkpoints, error recovery and limits, plus a generated agents/tools.md table of registry operations.",
         "title": "Agent guide"
       },
       {
@@ -6979,7 +6972,7 @@
         "level": 4,
         "line": 4609,
         "parent": "spec.cli.terminal-view",
-        "summary": "Defines the terminal view's key handling: the `Key` type, a pure `keysFor(model)` that lists the keys that apply now (drawn on the bottom line), and how `update` acts on each key. That covers navigation, opening a task, text and status filtering, help, opening the task in the viewer and quitting.",
+        "summary": "Defines the terminal watch view's keys: a pure keysFor(model) that lists the keys applying now (drawn on the bottom line), and update handling only those keys. Also covers filtering, status filter cycling, and opening a task in the viewer via CheckServe/OpenUrl.",
         "title": "Keys"
       },
       {
@@ -7013,7 +7006,7 @@
         "level": 4,
         "line": 4648,
         "parent": "spec.cli.terminal-view",
-        "summary": "Builds the `prd watch` command: it refuses to run without a terminal, otherwise sets up colour/Unicode detection, raw mode, the alternate screen, listeners, signal handlers, the trace stream and a tick inside one Effect Scope, runs the update/view loop, and restores the terminal on every exit path. It runs on a read-only FileSystem, so it cannot affect the run it watches.",
+        "summary": "Builds the `prd watch` command: it refuses to run without a TTY, sets up the terminal (colour, Unicode, raw mode, alternate screen, listeners, trace stream, tick) inside one Scope, runs the update/view loop, cleans up on every exit path, and stays read-only.",
         "title": "`prd watch`"
       },
       {
@@ -7059,7 +7052,7 @@
         "level": 2,
         "line": 4764,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Two git-backed routes on the dev server, GET /api/commits/:sha and GET /api/diffs/:base/:head, return a commit's patch and a task's whole diff as text for the code view.",
+        "summary": "Adds two git-backed read-only routes, a commit patch and a range diff, to the dev server so the code view can load diffs. Covers SHA validation, git error mapping, response headers and the Vite proxy.",
         "title": "Patch routes"
       },
       {
@@ -7079,7 +7072,7 @@
         "level": 2,
         "line": 4785,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Specifies the prd serve HTTP and WebSocket routes on port 4310 and how the viewer polls them.",
+        "summary": "Defines the `prd serve` HTTP server on port 4310: its API routes for the trace, sessions, commit patches and diffs, the presence websocket and the built viewer. It also covers ETag-based polling and marking judgments stale.",
         "title": "Server"
       },
       {
@@ -7095,7 +7088,7 @@
         "level": 2,
         "line": 4808,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the viewer specification.",
+        "summary": "The section body is empty, so it gives no details about the Viewer.",
         "title": "Viewer"
       },
       {
@@ -7116,7 +7109,7 @@
         "level": 3,
         "line": 4810,
         "parent": "spec.viewer",
-        "summary": "Specifies the viewer model, the messages every screen shares, the pure chainOf function, hovering a chain, and the three-pane layout.",
+        "summary": "Defines the viewer's model, the messages every screen shares, the pure chainOf function that previews a node's linked chain on hover, the three-pane layout with status and judgment markers, and trace loading (polling under `prd serve`, one-shot in the demo build).",
         "title": "Model and messages"
       },
       {
@@ -7136,7 +7129,7 @@
         "level": 3,
         "line": 4826,
         "parent": "spec.viewer",
-        "summary": "Specifies how the viewer renders markdown to Foldkit nodes without innerHTML.",
+        "summary": "Renders a PRD's markdown into Foldkit `h` builders without innerHTML, with section IDs, key chips, inline syntax highlighting and mermaid diagrams drawn through a Mount. Covers highlighting, diagram placeholder keying, failure display and layout re-measuring.",
         "title": "Markdown rendering"
       },
       {
@@ -7171,7 +7164,7 @@
         "level": 3,
         "line": 4835,
         "parent": "spec.viewer",
-        "summary": "Specifies the viewer's design tokens for a light and a dark palette, its three stylesheets, the classes and controls every view is built from, and the move of the code view to them.",
+        "summary": "Defines the viewer's single paper-and-ink look as named CSS tokens, three plain stylesheets (tokens, base, components), and small mark and control view functions. Light and dark palettes follow the system setting, and tests check contrast, token use and control behaviour.",
         "title": "Design system"
       },
       {
@@ -7204,7 +7197,7 @@
         "level": 3,
         "line": 4935,
         "parent": "spec.viewer",
-        "summary": "Specifies the reader screen: the PRD read as a document in its own pane, with a status line under each heading, and the section at the top of the pane, or the pinned one, as the current section the other panes follow.",
+        "summary": "Builds the reader, the plan screen with a top bar over three independently scrolling panes (PRD, spec, stacks). It adds a pure `reader.ts` that derives the current section, cards, counts and status wording from the trace, and a PRD pane with status lines, section ID copy buttons, folding, scroll tracking and Escape handling.",
         "title": "Reader"
       },
       {
@@ -7227,7 +7220,7 @@
         "level": 3,
         "line": 4987,
         "parent": "spec.viewer",
-        "summary": "Specifies the spec pane: one card per spec section that implements the current PRD section, with its summary, its tasks as rows inside it, and one control for how much of every card shows.",
+        "summary": "Draws the spec pane of the viewer as one card per spec section implementing the pinned PRD section, with task rows, a density control (titles, summary, full), per-card open/close, and a stray-tasks card. Adds renderSection in markdown.ts to render a section's own body from the shared parsed document.",
         "title": "Spec cards"
       },
       {
@@ -7243,7 +7236,7 @@
         "level": 3,
         "line": 5014,
         "parent": "spec.viewer",
-        "summary": "Index and rank fuzzy matches for titles, IDs and branches.",
+        "summary": "Builds a pure, cached in-memory fuzzy search index over the loaded Trace's PRD sections, spec sections and tasks. It defines query matching, ranking, deterministic ordering and source-range highlighting, with no server endpoint or new dependency.",
         "title": "Fuzzy matching"
       },
       {
@@ -7283,7 +7276,7 @@
         "level": 3,
         "line": 5033,
         "parent": "spec.viewer",
-        "summary": "Add search navigation and temporary chain highlighting.",
+        "summary": "Adds window-local fuzzy search to the viewer: Model state and messages, a pure update that derives results and reconciles the active node, an accessible combobox/listbox toolbar, and active-result chain highlighting with text marks across the PRD pane, spec cards and task rows/chips.",
         "title": "Search controls and chain highlighting"
       },
       {
@@ -7306,7 +7299,7 @@
         "level": 3,
         "line": 5055,
         "parent": "spec.viewer",
-        "summary": "Search markdown prose with snippets and inline match highlights.",
+        "summary": "Extends the viewer's fuzzy search index to PRD and spec prose, with per-block offset maps, one result per node with a context snippet, and semantic mark-node highlights in snippets and document text. It shares one parsed AST between indexing and rendering and handles selection scrolling to the matched block.",
         "title": "Prose search and inline highlights"
       },
       {
@@ -7329,7 +7322,7 @@
         "level": 3,
         "line": 5077,
         "parent": "spec.viewer",
-        "summary": "Specifies the curves that join the three panes for the current section: pure links and paths from measured rectangles, held inside their panes, measured by one Mount and lit along a chain on hover.",
+        "summary": "Draws bezier curves over the reader joining the current PRD section heading to its spec cards' headers, and each task row to its stacks-pane chip. It covers pure link and wire computation, DOM measurement, the SVG overlay, and hover highlighting.",
         "title": "Curves"
       },
       {
@@ -7351,7 +7344,7 @@
         "level": 3,
         "line": 5104,
         "parent": "spec.viewer",
-        "summary": "Lays the stacks pane out like the spec's stack diagram: one numbered box per stack, a chip per task bottom to top inside it, and the boxes in rows over the base branch by what they wait on, with the current section's tasks standing out.",
+        "summary": "Replaces stackLayoutOf with a pure stacksOf(tasks) that groups tasks into numbered, levelled stacks with grid cells, and a stackChipsView that draws every stack as a box of task chips over a base-branch bar. A test keeps the pane in step with the Mermaid diagram in spec.planning.stack-order.",
         "title": "Stacks"
       },
       {
@@ -7380,7 +7373,7 @@
         "level": 4,
         "line": 5144,
         "parent": "spec.viewer.stacks",
-        "summary": "Defines the pure `boxOf` function that works out what a stack's box draws before it is drawn: depth-first columns, spans centred over forks, a finished trunk that folds into a segment, fork labels from spec sections, and the keys parent arrows run between. It also defines the trunk's label text.",
+        "summary": "Defines the pure function boxOf, which works out what a stack's box draws: trunk, cells, fork labels, parent arrows and rows. It also covers depth-first column numbering in stacksOf, folding of finished trunks, and trunk labels.",
         "title": "Boxes, forks and finished trunks"
       },
       {
@@ -7412,7 +7405,7 @@
         "level": 4,
         "line": 5186,
         "parent": "spec.viewer.stacks",
-        "summary": "Draws a stack's box as a grid of chip rows and gap rows, with fork labels under labelled children and a segment button that folds and unfolds the box's trunk. Folded tasks are found through their segment by links, curves and scrolls, and fold state lives only in the window.",
+        "summary": "Defines how the viewer's stackView draws a box of task chips on a grid, with fork labels and a foldable trunk segment button. It also covers the fold state in the model, how a folded segment is highlighted, how lookups find folded tasks, and the scene tests.",
         "title": "Drawing a box"
       },
       {
@@ -7440,7 +7433,7 @@
         "level": 4,
         "line": 5210,
         "parent": "spec.viewer.stacks",
-        "summary": "Draws parent arrows between the chips, fork labels and segments of the stacks list: a pure `arrowsOf` computes each arrow's end points and bezier path from the rectangles `MeasureWires` already measures, and `arrowsView` renders them as an SVG overlay under the chips.",
+        "summary": "Draws parent arrows between stack chips, fork labels and segments as an SVG overlay on the stacks list. A pure function computes arrow endpoints and bezier paths from measured rectangles, and a view renders them.",
         "title": "Parent arrows"
       },
       {
@@ -7472,7 +7465,7 @@
         "level": 4,
         "line": 5234,
         "parent": "spec.viewer.stacks",
-        "summary": "Draws dashed dependency arrows between a focused task (hovered, keyboard-focused or open in the detail panel) and the tasks in other stacks it depends on or that depend on it, and lights the tasks at the other ends.",
+        "summary": "Draws dashed dependency arrows between tasks in different stacks, only for the task in focus (hovered, keyboard-focused or open in the detail panel), and lights the tasks at the other ends. Adds a pure `dependencyLinksOf` function and view styling for the arrows and lit chips.",
         "title": "Dependency arrows"
       },
       {
@@ -7497,7 +7490,7 @@
         "level": 3,
         "line": 5259,
         "parent": "spec.viewer",
-        "summary": "Specifies how the reader shows the model and reasoning each task ran with, or the plan's choice when it has not run, and the switch that shows or hides them everywhere.",
+        "summary": "Builds the viewer's display of which model and reasoning level each task ran on or is planned for, as chips, stack-chip marks and card squares. Adds a top-bar switch to turn these on and off.",
         "title": "Models and reasoning"
       },
       {
@@ -7521,7 +7514,7 @@
         "level": 3,
         "line": 5279,
         "parent": "spec.viewer",
-        "summary": "Specifies the dividers that resize the PRD pane, the spec pane and the detail panel by pointer or arrow keys, within limits, with the stacks pane taking what is left.",
+        "summary": "Builds the viewer's resizable panes: a pure `resized` function with per-pane limits, pointer and keyboard divider interaction, and a reader grid that scrolls sideways instead of shrinking panes. Widths are model state the window size never changes.",
         "title": "Panes"
       },
       {
@@ -7547,7 +7540,7 @@
         "level": 3,
         "line": 5300,
         "parent": "spec.viewer",
-        "summary": "Presence says which PRD section each participant is reading, shown as a chip beside that heading; pointer cursors stay on the canvas until it is removed, since no two reader windows could place one alike.",
+        "summary": "Adds reader presence: each participant carries a `reading` field naming the PRD section current in their window, updated through a new `read` room-machine event. The PRD pane shows other participants' labels as chips beside the heading they are reading.",
         "title": "Presence in the reader"
       },
       {
@@ -7570,7 +7563,7 @@
         "level": 3,
         "line": 5315,
         "parent": "spec.viewer",
-        "summary": "Specifies the detail panel over the right of the reader: a trail of nodes, and for a task its status, what ran, its parent and dependencies, gate reasons, code, commits, traces and timeline.",
+        "summary": "Builds the viewer's detail panel: a right-edge, full-height panel driven by a trail of nodes in the model, showing a task or spec section with navigation by trail, links to code and PRD sections, and focus handling.",
         "title": "Detail panel"
       },
       {
@@ -7590,7 +7583,7 @@
         "level": 3,
         "line": 5349,
         "parent": "spec.viewer",
-        "summary": "The code view screen: a stack tree, the selected task's whole diff or one commit's diff, and the session pane, opened from the detail panel and left with Back to the plan.",
+        "summary": "Builds the viewer's code view screen: a three-pane layout (task/commit/file tree, diff, session) under a top bar, reached from the detail panel, with fetching and caching of patches and sessions, and a return to the reader as it was.",
         "title": "Code view"
       },
       {
@@ -7610,7 +7603,7 @@
         "level": 3,
         "line": 5376,
         "parent": "spec.viewer",
-        "summary": "Renders a task's whole diff or one commit's diff with @pierre/diffs: parsePatchFiles into FileDiffMetadata, one vanilla CodeView in a Foldkit Mount, syntax-highlighted through the Highlights backend.",
+        "summary": "Renders the selected task or commit's patch in the code view's middle pane using @pierre/diffs' virtualized CodeView inside one Foldkit Mount, with options driven by attributes on the mount element. Human-gated files are listed first and code is syntax-highlighted via the Highlights backend.",
         "title": "Diff view"
       },
       {
@@ -7626,7 +7619,7 @@
         "level": 3,
         "line": 5402,
         "parent": "spec.viewer",
-        "summary": "The session pane draws the selected commit's session: notes and redaction counts, prompts and replies as markdown, and each tool call as one line that opens.",
+        "summary": "Builds the right-hand session pane of the viewer, which shows the selected commit's agent session: header, prompts, replies, tool turns and redaction chips. It also covers the empty, unknown-format and skipped-lines cases and scrolling to a highlighted turn.",
         "title": "Session pane"
       },
       {
@@ -7642,7 +7635,7 @@
         "level": 3,
         "line": 5418,
         "parent": "spec.viewer",
-        "summary": "attributionOf(files, session) traces each hunk's changed lines to the last tool turn whose edit wrote them, and the diff and session pane link through those marks.",
+        "summary": "Builds a pure function that traces each changed line of a commit's diff hunks to the session tool turns that wrote them, giving turns per hunk and hunks per turn. It also defines the diff marks and the click behaviour that links hunks and turns across the diff and session panes.",
         "title": "Hunks and turns"
       },
       {
@@ -7667,7 +7660,7 @@
         "level": 3,
         "line": 5438,
         "parent": "spec.viewer",
-        "summary": "Specifies the code and the agent session inside a task's detail: its whole stacked diff in the code view's mount, and the first prompt and tool calls of its latest commit's session.",
+        "summary": "Adds the task's code and its latest commit's agent session to the detail panel, reusing the code view's diff mount and shared patch and session caches, so a reader sees what a task changed without leaving the plan.",
         "title": "Code in the detail panel"
       },
       {
@@ -7722,7 +7715,7 @@
         "level": 3,
         "line": 5452,
         "parent": "spec.viewer",
-        "summary": "Makes the reader the only plan screen and deletes the canvas with everything only it uses, after a human approves the loss of pan and zoom, dragging, coloured pins and pointer cursors.",
+        "summary": "Removes the canvas from the viewer so the reader becomes the only plan screen, deleting canvas views, pan/zoom, dragging, layout, pins and pointer presence. A human approves it first because it removes user-facing abilities.",
         "title": "Replacing the canvas"
       },
       {
@@ -7748,7 +7741,7 @@
         "level": 3,
         "line": 5473,
         "parent": "spec.viewer",
-        "summary": "Specifies the demo: a Trace generated from this repo's own .cairn/, what ran on its running events, and the commit patches its build ships as static files so the demo shows code without a server.",
+        "summary": "The demo and deployed site load a Trace built from this repo's own .cairn/ (a hand-written fixture until the CLI exists), and a build-time Effect script writes git patches as static files so the viewer shows diffs in the serverless demo.",
         "title": "Demo data"
       },
       {
@@ -7793,7 +7786,7 @@
         "level": 4,
         "line": 5506,
         "parent": "spec.viewer.deep-links",
-        "summary": "Defines the pure `resolveLink` function that checks a deep link's steps in order against the trace and loaded data. It returns what opened, what is still waiting for data and what is missing. It also defines the `linkNoticeView` status notice that tells the reader how far a link opened and why it stopped.",
+        "summary": "Builds the pure `resolveLink` function that checks a decoded deep link's steps in order against the trace and loaded data, returning resolved steps, a waiting index and misses. Also builds `linkNoticeView`, which tells the user how far the link opened and what is missing.",
         "title": "Resolving a link"
       },
       {
@@ -7841,7 +7834,7 @@
         "level": 4,
         "line": 5565,
         "parent": "spec.viewer.deep-links",
-        "summary": "Makes the viewer a Foldkit application that owns the URL: a single `linkRoute`, `linkOf` to derive the canonical link from the model, `openLink` to apply a link's steps the way clicks would, and `withAddress` to keep browser history in step so Back walks a link one step at a time.",
+        "summary": "Makes the viewer a Foldkit app that owns the URL: it defines the link route, computes a canonical link from what is on screen, opens a link by applying each resolved step, and keeps browser history in step with link changes, including rebuilding history for a link opened in a new window.",
         "title": "Opening a link"
       },
       {
@@ -7880,7 +7873,7 @@
         "level": 4,
         "line": 5651,
         "parent": "spec.viewer.deep-links",
-        "summary": "Adds copy-link buttons across the viewer (PRD headings, spec cards, passages, the detail trail, stack boxes, the code view, diff lines and session turns). The buttons copy the same deep link the address bar holds, or a shorter link that opens one step on its own. The section also defines the pure `aloneOf` function in `links.ts`, which builds that shortest link.",
+        "summary": "Adds \"Copy link\" buttons across the viewer (PRD headings, spec cards, passages, detail panel, stacks, code view, lines, session pane) plus a pure `aloneOf` function that gives the shortest link opening a step by itself, and passage/line selection tracking.",
         "title": "Copying a link"
       },
       {
@@ -7987,7 +7980,7 @@
         "level": 3,
         "line": 5761,
         "parent": "spec.viewer",
-        "summary": "Adds API-equivalent cost estimates and allowance usage to the viewer: pure helpers in cost.ts (compactOf, cardCostOf, allowanceOf) and their display in the detail panel, task rows and card headers. It also covers narrow-width and keyboard behaviour.",
+        "summary": "Shows API-equivalent cost estimates and allowance usage in the viewer: pure helpers in cost.ts, plus a detail-panel usage block, a task-row cost button, card-header totals, and a narrow-width layout.",
         "title": "Cost on the graph"
       },
       {
@@ -8111,7 +8104,7 @@
         "level": 3,
         "line": 5924,
         "parent": "spec.viewer",
-        "summary": "Shows review notes in the viewer: a pure `notesOf` resolves each note's anchor and places it beside a PRD passage or heading, a spec card header, a task row and chip, or a diff line. Notes whose anchors don't fully resolve go into a missing list, and resolved notes are hidden unless a window-local switch is on.",
+        "summary": "Builds read-only note display in the viewer: a pure notesOf function resolves each note's anchor and places it at the passage, card, task row/chip or diff line, or lists it as missing. Covers markers, counts, diff annotations, task detail lists, a show-resolved switch and label ordering.",
         "title": "Notes"
       },
       {
@@ -8127,7 +8120,7 @@
         "level": 3,
         "line": 5959,
         "parent": "spec.viewer",
-        "summary": "Moves the viewer from Foldkit 0.171.0 to Effect UI in seven steps, each passing `pnpm check`: the Effect upgrade, a gated spike, an Effect UI host over the Foldkit views, the tests, the views top down, removing Foldkit, then components.",
+        "summary": "Migrates the viewer from Foldkit 0.171.0 to Effect UI in seven ordered steps, keeping `pnpm check` green after each, and ending with Foldkit removed and `update` split into per-pane components.",
         "title": "Effect UI"
       },
       {
@@ -8150,7 +8143,7 @@
         "level": 4,
         "line": 5977,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Moves `effect`, `@effect/vitest` and every `@effect/*` package pinned at 4.1.5 to 4.1.6 in one change and rebuilds the Effect API lookup.",
+        "summary": "Upgrades prddd's pinned `effect` and all `@effect/*` packages from 4.1.5 to 4.1.6 in one change, so a single `effect` is installed. The API lookup is then rebuilt and `pnpm check` must pass with no other source change.",
         "title": "Effect 4.1.6"
       },
       {
@@ -8178,7 +8171,7 @@
         "level": 4,
         "line": 5988,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Installs Effect UI from one pinned pkg.pr.new snapshot, rebuilds the switch and disclosure on `@effect/ui-kit`, prototypes a bridge that renders Foldkit views under Effect UI, and writes a report of what Effect UI lacks for a person to read before the port.",
+        "summary": "A spike that installs Effect UI from a pinned pkg.pr.new snapshot, vendors its source for agents, rebuilds the switch and disclosure controls on @effect/ui-kit, builds a Foldkit-to-Effect-UI bridge, and writes a report on whether the viewer can migrate as planned. Nothing it adds runs in the viewer.",
         "title": "Spike"
       },
       {
@@ -8204,7 +8197,7 @@
         "level": 4,
         "line": 6012,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Mounts the viewer as one Effect UI component, `Viewer`, whose update wraps today's update and whose view renders today's Foldkit views through the bridge, with the address and subscriptions on Effect UI.",
+        "summary": "Makes the viewer a single Effect UI component, Viewer, mounted with BrowserHost, by adapting the existing Foldkit init/update/view through a bridge. Moves subscriptions, routing and Vite config over as the spike report directs, with Foldkit staying installed and existing tests unchanged.",
         "title": "The host"
       },
       {
@@ -8220,7 +8213,7 @@
         "level": 4,
         "line": 6030,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Moves every Scene test from `foldkit/scene` to `HtmlScene` on `Viewer` and the Story tests to `Story`, keeping each test's name, clicks and checks.",
+        "summary": "Migrates all viewer Scene tests from foldkit/scene to HtmlScene on Viewer and Story tests from foldkit/story to Story, keeping names and checks while swapping harness calls. Adds shared fixtures helpers and replaces Lazy from foldkit/test.",
         "title": "Scene tests"
       },
       {
@@ -8245,7 +8238,7 @@
         "level": 4,
         "line": 6042,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Rewrites the viewer's views in Effect UI's `h` from the top down, in five parts (frame, reader, stacks, detail and code, markdown), with lower views bridged until their part moves.",
+        "summary": "Rewrites the viewer's views in Effect UI's `h` from the root down in five parts (Frame, Reader, Stacks, Detail and code, Markdown), bridging unmoved Foldkit views through `foldkitView`, with every Scene test passing unchanged after each part.",
         "title": "Views"
       },
       {
@@ -8275,7 +8268,7 @@
         "level": 4,
         "line": 6062,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Ports anything left on Foldkit, makes update return Effect UI results itself, deletes the bridge and uninstalls every Foldkit package, its patch and plugins, and points the docs at Effect UI.",
+        "summary": "Removes Foldkit from the viewer once no view uses it: rewrites any remaining Foldkit views, moves update and message code to Effect UI, deletes bridge.ts, uninstalls the Foldkit packages and patch, drops Foldkit lint rules, and updates docs and licensing notices to name Effect UI.",
         "title": "Removing Foldkit"
       },
       {
@@ -8300,7 +8293,7 @@
         "level": 4,
         "line": 6080,
         "parent": "spec.viewer.effect-ui",
-        "summary": "Splits `Viewer` into pane components (PRD, spec, stacks, task detail and code view) that own their Model and Messages, with shared state in a Provider and pane events mapped in `onEmit`.",
+        "summary": "Splits the Viewer's single Model and Message set into per-pane components (PRD, spec, stacks, task detail) in components/, each owning its state and Messages. Shared state stays in Viewer via a Provider, and panes report to Viewer through events mapped in onEmit.",
         "title": "Components"
       },
       {
@@ -8316,7 +8309,7 @@
         "level": 2,
         "line": 6094,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the model-based tests: the tools, then one model per piece of code tested against it.",
+        "summary": "Introductory section for the testing chapter: each subsection pairs a model with the code tested against it, following model-based testing. The first subsection adds the tools, and the rest each depend on the code they test.",
         "title": "Testing"
       },
       {
@@ -8340,7 +8333,7 @@
         "level": 3,
         "line": 6098,
         "parent": "spec.testing",
-        "summary": "Adds @xstate/test on xstate 6.0.0-beta.5 and sets how a model test is written, seeded, covered and replayed.",
+        "summary": "Sets up model-based testing with @xstate/test and fast-check: dependency catalog changes, docs index and AGENTS.md updates, and the conventions every model test follows.",
         "title": "Model-based tests"
       },
       {
@@ -8359,7 +8352,7 @@
         "level": 3,
         "line": 6118,
         "parent": "spec.testing",
-        "summary": "Tests the presence server over real WebSockets against the room machine, so every participant sees the machine's room.",
+        "summary": "A model-based test that drives the real presence server (PresenceRoute and Room.layer on a Node server with WebSocket clients) against roomMachine, checking that every client sees the same room as the machine, in the same order.",
         "title": "Presence against the room machine"
       },
       {
@@ -8389,7 +8382,7 @@
         "level": 3,
         "line": 6134,
         "parent": "spec.testing",
-        "summary": "Tests the viewer's update against two machines written from the spec: the detail trail with pinning and Escape, and the pane dividers.",
+        "summary": "Defines two model-based test machines, one for reader interactions and one for pane resizing, written from the specs and run against the viewer's `update` from `init` on the demo trace. Commands are dropped and there is no Scene or render loop.",
         "title": "Reader interactions against models"
       },
       {
@@ -8409,7 +8402,7 @@
         "level": 3,
         "line": 6164,
         "parent": "spec.testing",
-        "summary": "Tests derive against a machine of what an orchestrator writes and what git shows, which keeps facts and replays them as derive recomputes.",
+        "summary": "A model-based test of `derive` over a model of one task's inputs (report lines and commits). It checks that statuses and warnings match the model after every event, and that an agent's `done` never approves a gated task and a landing never skips the gate.",
         "title": "Derivation against a model of its inputs"
       },
       {
@@ -8425,7 +8418,7 @@
         "level": 2,
         "line": 6182,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Maps each PRD acceptance criterion to how it is checked.",
+        "summary": "Maps each PRD acceptance criterion to the check that proves it: dogfood runs, property tests, Scene tests, lint tests, plan/refine tests and model-based tests. It is a traceability table, not new behaviour.",
         "title": "Acceptance"
       },
       {
@@ -8500,7 +8493,7 @@
         "level": 3,
         "line": 6403,
         "parent": "spec.hosted-launch",
-        "summary": "Defines the pure `decide(facts, action)` policy function in core, the single authority on whether a person, agent or anonymous reader may perform an action. It covers document access rules, agent ceilings, the per-action allow table, and how the Worker maps a denial to 404 or 403.",
+        "summary": "Builds the pure `decide(facts, action)` policy function in core, the single place deciding whether a principal may act, plus the rules for document access, agents, actions and how denials become 404/403 responses.",
         "title": "Policy"
       },
       {
@@ -8553,7 +8546,7 @@
         "level": 3,
         "line": 6511,
         "parent": "spec.hosted-launch",
-        "summary": "Builds sign-in on Better Auth in the Cloudflare Worker, with GitHub, Google, magic-link and device authorization. Sign-up creates a personal workspace for each new user. Workspaces sit on Better Auth's organization plugin. The section also defines a Mailer service and the `GET /api/me` and `POST /api/workspaces` routes.",
+        "summary": "Builds sign-in (GitHub, Google, magic link) on Better Auth in the Worker with D1, account linking, device authorization, workspaces via the organization plugin, a Mailer service, personal-workspace creation at sign-up, and the /api/me and /api/workspaces routes.",
         "title": "Accounts and workspaces"
       },
       {
@@ -8622,7 +8615,7 @@
         "level": 3,
         "line": 6645,
         "parent": "spec.hosted-launch",
-        "summary": "Stores every accepted PRD or spec edit as a numbered, durable revision in the document's room, with save, list, read and restore RPCs, stale-base rejection, and the HTTP routes that expose them to editors and history readers.",
+        "summary": "Stores every accepted PRD or spec edit as a durable, numbered revision in the room's storage, with save, list, read and restore RPCs and matching HTTP routes. Saves are guarded against stale bases and duplicate content.",
         "title": "Revisions"
       },
       {
@@ -8646,7 +8639,7 @@
         "level": 3,
         "line": 6693,
         "parent": "spec.hosted-launch",
-        "summary": "Builds the workspace document directory for hosted prddd: routes to create, import, list, find, read, rename and export standalone PRDs, each with a stable DocumentId. It also covers the browser address scheme, which keeps working after a rename and gives the same 404 for a document outside the workspace as for an unknown one.",
+        "summary": "Builds the workspace document directory: create, list/search, read, rename and export routes for PRDs with stable DocumentIds, plus browser URL shape and import limits. A bare PRD is a complete document with comments and sharing.",
         "title": "Document directory"
       },
       {
@@ -8672,7 +8665,7 @@
         "level": 3,
         "line": 6719,
         "parent": "spec.hosted-launch",
-        "summary": "Builds the hosted API for workspace members and per-document guests: listing members, inviting by email, changing roles, removing members, sharing a single PRD with a guest, and accepting single-use, address-bound invitation tokens. Guests can reach only the documents shared with them and get 404 everywhere else in the workspace.",
+        "summary": "Builds the HTTP routes and invitation logic for workspace members, document guests and grants, and one-person, one-scope invitation links with expiry, single use and re-checks on acceptance.",
         "title": "Members and invitations"
       },
       {
@@ -8730,7 +8723,7 @@
         "level": 3,
         "line": 6804,
         "parent": "spec.hosted-launch",
-        "summary": "Builds whole-PRD public/private visibility for the hosted service: the visibility-change route and its side effects, an FTS5 search table of public documents, server-rendered public pages with SEO metadata, discovery routes (explore, search API, sitemap, robots), and a redacted public view of plan traces, with private documents hidden from every anonymous surface.",
+        "summary": "Builds whole-PRD visibility (public/private): the PATCH visibility route, public search table, server-rendered public pages with SEO metadata, discovery routes (explore, sitemap, robots), and a redacted public view of the plan trace. Defines what the server enforces for anonymous readers and how a document going private revokes access.",
         "title": "Visibility"
       },
       {
@@ -8760,7 +8753,7 @@
         "level": 3,
         "line": 6876,
         "parent": "spec.hosted-launch",
-        "summary": "Builds document discussion in the hosted room: durable threads, replies, comment edits and resolution behind policy-checked HTTP routes, plus core's pure `anchorStateOf`, which reports whether a thread's anchor is still attached to the current revision or has changed.",
+        "summary": "Builds durable discussion on hosted PRDs: threads, replies, edits and resolution, with authenticated authors, API routes, and pure anchor-state logic that reports when anchored text changed while limiting earlier-revision text to history readers.",
         "title": "Discussion"
       },
       {
@@ -8861,7 +8854,7 @@
         "level": 3,
         "line": 6970,
         "parent": "spec.hosted-launch",
-        "summary": "Builds the hosted viewer's screens around the existing reader: sign-in, workspace switcher, PRD list, empty states, limit notes, the markdown editor with stale-save handling, revision history with restore, and live updates over the document's socket.",
+        "summary": "Builds the hosted screens around the existing reader: sign-in, workspace switcher, PRD list, editor with stale-save handling, history and restore, shared and explore pages, empty states, limit notes and live room updates.",
         "title": "Workspace screens"
       },
       {
@@ -9045,7 +9038,7 @@
         "level": 3,
         "line": 7194,
         "parent": "spec.hosted-launch",
-        "summary": "Bills each workspace through Stripe: a D1 migration for subscriptions and processed webhook events, checkout and customer-portal routes, an idempotent webhook handler that sets subscription state from the latest Stripe object, a mapping from Stripe status to entitlements, and a billing settings screen.",
+        "summary": "Adds Stripe-based billing for hosted workspaces: a subscriptions/billing_events migration, checkout and portal routes, an idempotent signature-verified webhook that sets entitlements from the latest Stripe subscription, and a billing screen. Tests use recorded Stripe fixtures and a stub HTTP client.",
         "title": "Billing"
       },
       {
@@ -9111,7 +9104,7 @@
         "level": 3,
         "line": 7308,
         "parent": "spec.hosted-launch",
-        "summary": "Defines the hosted release gates and the tests that check them. It covers two end-to-end acceptance flows in `launch.test.ts`, a cross-workspace isolation property test in `isolation.test.ts`, and a manual staging walkthrough plus a first-time operator self-host run recorded in `checklist.md`.",
+        "summary": "Defines the hosted release gates: HTTP/WebSocket acceptance tests (two flows and an isolation property test) plus a manual staging checklist recording date and person, including an operator self-host run.",
         "title": "Launch acceptance"
       },
       {
@@ -9160,7 +9153,7 @@
         "level": 4,
         "line": 7378,
         "parent": "spec.hosted-launch.local-development",
-        "summary": "Declares all hosted resources once in apps/hosted/alchemy.run.ts, run by both `alchemy dev` and `alchemy deploy`, with a resource-agnostic local runner, three new config settings with a local-host guard, and a fixture billing provider so the stack runs locally with no Cloudflare credential, env file or payment provider.",
+        "summary": "Defines a single Alchemy declaration (apps/hosted/alchemy.run.ts) used by both dev and deploy, a generic local runner that starts `alchemy dev` with a scrubbed environment, three new settings with a guard against local values on real sites, a pure `localSettings` record, and a fixture billing provider.",
         "title": "One declaration"
       },
       {
@@ -9195,7 +9188,7 @@
         "level": 4,
         "line": 7442,
         "parent": "spec.hosted-launch.local-development",
-        "summary": "Adds the `pnpm dev:hosted` command, an Effect script that starts the hosted Worker through Alchemy's local runner and the viewer through Vite on one worktree-specific data directory and port set. It seeds data, prints the address and sign-in people, and stops everything on exit. The section also specifies the shared test harness and the local-stack tests.",
+        "summary": "Adds the `pnpm dev:hosted` command, which starts the hosted Worker locally via Alchemy and the viewer via Vite, then seeds data, prints the address and sign-in people, and cleans up on exit. Also covers the Vite proxy, one-run-per-worktree guard, the shared test harness and the local-stack integration tests.",
         "title": "`pnpm dev:hosted`"
       },
       {
@@ -9236,7 +9229,7 @@
         "level": 4,
         "line": 7511,
         "parent": "spec.hosted-launch.local-development",
-        "summary": "Builds local sign-in without a mail service (printed magic links and invitations), optional GitHub/Google via an env file, a seed that populates a local Acme workspace through the hosted HTTP API, a landing rule for members with one team workspace, and `prd connect` support for localhost origins.",
+        "summary": "Builds local sign-in with printed magic-link mail, optional GitHub/Google via an ignored env file, a seed of three people, two PRDs and threads made through the hosted HTTP API, a landing rule for a lone team workspace, and `prd connect` against a local origin.",
         "title": "Sign-in and seed data"
       },
       {
@@ -9281,7 +9274,7 @@
         "level": 2,
         "line": 7627,
         "parent": "spec.cairn-mvp-spec",
-        "summary": "Groups the refactors that make the code smaller without changing what it does, each with the pattern it uses and where that came from.",
+        "summary": "The section \"Refactors\" is empty, so it states nothing to build.",
         "title": "Refactors"
       },
       {
@@ -9303,7 +9296,7 @@
         "level": 3,
         "line": 7629,
         "parent": "spec.refactors",
-        "summary": "Adds the Recorder service factory and the shared test fixtures built beside it, and records the pattern in the Effect checklist.",
+        "summary": "Adds a `Recorder` service factory and test fixtures (`Wire.client`, `Events`, `scriptedTerminal`, `stubPlanner`) in the CLI test directory. They replace duplicated hand-written test services without changing behaviour.",
         "title": "Service factories"
       },
       {
@@ -9323,7 +9316,7 @@
         "level": 3,
         "line": 7649,
         "parent": "spec.refactors",
-        "summary": "Asks for the Judge with Effect.serviceOption in prd plan and provides it only when it is configured, so the provided layer is the only switch for judging.",
+        "summary": "Makes the judge an optional service: `Judge.whenConfigured` picks the live layer or an empty one at the `prd plan` entry, and checkpoints look the judge up with `Effect.serviceOption`, skipping judging when absent. It removes `unusedJudge` and drops `Judge` from `plan`'s requirements.",
         "title": "Optional services"
       },
       {
@@ -9350,7 +9343,7 @@
         "level": 3,
         "line": 7662,
         "parent": "spec.refactors",
-        "summary": "Gives each planner call its own Chat so a retry is a follow-up turn carrying only the error, and runs the splits of a refine round as branches of one trunk chat that holds the spec, with chat.ts's branch providing a copy of the current Chat through Effect.provideServiceEffect.",
+        "summary": "Makes each Planner call and each round of task splitting run in its own Chat, with a `branch` helper in chat.ts that gives concurrent effects their own copy of a chat's history. Retries become follow-up turns carrying only the error, and the cli model keeps assistant turns.",
         "title": "Branching conversations"
       },
       {
@@ -9376,7 +9369,7 @@
         "level": 3,
         "line": 7675,
         "parent": "spec.refactors",
-        "summary": "Captures the context an effect stored and run elsewhere takes along without the capturer's Scope, and records where the work still to come takes the pattern.",
+        "summary": "A refactor that stops tests and the viewer's presence subscription from leaking the host's Scope into effects run later, by omitting or picking context, and records the pattern in the Effect checklist and native-to-effect docs.",
         "title": "Carrying context"
       },
       {
@@ -9401,7 +9394,7 @@
         "level": 3,
         "line": 7688,
         "parent": "spec.refactors",
-        "summary": "Lets the API routes' failures render their own responses and stay out of error reporting when a caller caused them, and records where the hosted API, its room and the CLI operations take the pattern.",
+        "summary": "Makes the API routes fail with errors that render their own HTTP responses and opt out of reporting when caller-caused, adds a logging ErrorReporter to the server, turns off unstableApiUsage, and documents the pattern for agents.",
         "title": "Errors that render themselves"
       },
       {
