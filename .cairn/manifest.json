@@ -2,6 +2,9 @@
   "version": 1,
   "feature": "cairn-mvp",
   "baseBranch": "main",
+  "source": {
+    "prd": "46f2bafc6b34a9900a7d91225330c9b2ad0e435da2b5397a071dd229c014de07"
+  },
   "tasks": [
     {
       "id": "t1",
@@ -7710,6 +7713,93 @@
         "865a253914a49b346b965dfe75f1faabefcdfa28",
         "98161db9a58a9a57a68dbe378d5144c7bffa90df"
       ],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t283",
+      "title": "Add the statement step to the link schema",
+      "prdSections": ["prd.deep-links.targets.statements"],
+      "specSections": ["spec.contract.links.statement-step"],
+      "files": [
+        "packages/contract/src/link.ts",
+        "packages/contract/test/link.test.ts",
+        "packages/contract/schema/"
+      ],
+      "branch": "cairn-mvp/283-add-the-statement-step-to-the-link-schema",
+      "parent": null,
+      "dependsOn": ["t118", "t127"],
+      "worktree": "wt-84",
+      "model": "sonnet",
+      "reasoning": "low",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "schema"
+    },
+    {
+      "id": "t284",
+      "title": "Show statements without their IDs and open statement links",
+      "prdSections": ["prd.deep-links.targets.statements"],
+      "specSections": ["spec.viewer.deep-links.statement-links"],
+      "files": [
+        "apps/viewer/src/markdown.ts",
+        "apps/viewer/src/links.ts",
+        "apps/viewer/src/model.ts",
+        "apps/viewer/src/message.ts",
+        "apps/viewer/src/update.ts",
+        "apps/viewer/src/view/prdPaneView.ts",
+        "apps/viewer/src/view/linkNoticeView.ts",
+        "apps/viewer/src/ui/components.css",
+        "apps/viewer/test/links.test.ts",
+        "apps/viewer/test/markdown.test.ts",
+        "apps/viewer/test/statement-links.scene.test.ts"
+      ],
+      "branch": "cairn-mvp/284-show-statements-without-their-ids-and-open-statement-links",
+      "parent": "t283",
+      "dependsOn": ["t283"],
+      "worktree": "wt-84",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t285",
+      "title": "Click any PRD ID to scroll the PRD to it",
+      "prdSections": ["prd.deep-links.targets.statements"],
+      "specSections": ["spec.viewer.deep-links.statement-links"],
+      "files": [
+        "apps/viewer/src/reader.ts",
+        "apps/viewer/src/markdown.ts",
+        "apps/viewer/src/message.ts",
+        "apps/viewer/src/update.ts",
+        "apps/viewer/src/view/specPaneView.ts",
+        "apps/viewer/src/view/detailView.ts",
+        "apps/viewer/test/statement-links.scene.test.ts"
+      ],
+      "branch": "cairn-mvp/285-click-any-prd-id-to-scroll-the-prd-to-it",
+      "parent": "t284",
+      "dependsOn": ["t284"],
+      "worktree": "wt-84",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
       "sessions": [],
       "category": "feature"
     }
