@@ -3,7 +3,7 @@
   "feature": "cairn-mvp",
   "baseBranch": "main",
   "source": {
-    "prd": "46f2bafc6b34a9900a7d91225330c9b2ad0e435da2b5397a071dd229c014de07"
+    "prd": "c44d484b33c119abbc124c45f0b1bb5b73052e3fa26b5671fae69a5c55480705"
   },
   "tasks": [
     {
@@ -7794,6 +7794,245 @@
       "parent": "t284",
       "dependsOn": ["t284"],
       "worktree": "wt-84",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t286",
+      "title": "Choose the tasks a brief covers",
+      "prdSections": ["prd.cli.brief"],
+      "specSections": ["spec.cli.prd-brief"],
+      "files": ["packages/core/src/brief.ts", "packages/core/test/brief.test.ts"],
+      "branch": "cairn-mvp/286-choose-the-tasks-a-brief-covers",
+      "parent": null,
+      "dependsOn": ["t109", "t118", "t135", "t138"],
+      "worktree": "wt-40",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": ["tag:human"],
+        "required": true
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t287",
+      "title": "Format each brief task's part in core",
+      "prdSections": ["prd.cli.brief"],
+      "specSections": ["spec.cli.prd-brief"],
+      "files": ["packages/core/src/brief-format.ts", "packages/core/test/brief-format.test.ts"],
+      "branch": "cairn-mvp/287-format-each-brief-task-s-part-in-core",
+      "parent": "t286",
+      "dependsOn": ["t286"],
+      "worktree": "wt-40",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": ["tag:human"],
+        "required": true
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t288",
+      "title": "Add the brief operation with its schemas and tests",
+      "prdSections": ["prd.cli.brief"],
+      "specSections": ["spec.cli.prd-brief"],
+      "files": [
+        "packages/contract/src/operations.ts",
+        "packages/cli/src/operations/brief.ts",
+        "packages/cli/test/brief.test.ts",
+        "packages/cli/test/fixtures/brief/"
+      ],
+      "branch": "cairn-mvp/288-add-the-brief-operation-with-its-schemas-and-tests",
+      "parent": null,
+      "dependsOn": ["t117", "t175", "t286", "t287"],
+      "worktree": "wt-40",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": ["tag:human"],
+        "required": true
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t289",
+      "title": "Wire prd brief as a command and an MCP tool",
+      "prdSections": ["prd.cli.brief"],
+      "specSections": ["spec.cli.prd-brief"],
+      "files": [
+        "packages/cli/src/commands/brief.ts",
+        "packages/cli/src/mcp/tools.ts",
+        "packages/cli/src/commands/index.ts",
+        "packages/cli/src/main.ts"
+      ],
+      "branch": "cairn-mvp/289-wire-prd-brief-as-a-command-and-an-mcp-tool",
+      "parent": null,
+      "dependsOn": ["t179", "t288"],
+      "worktree": "wt-40",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "reasons": ["tag:human"],
+        "required": true
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t290",
+      "title": "Find the AGENTS.md block markers and read the block",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": [
+        "packages/core/src/agent-block-markers.ts",
+        "packages/core/test/agent-block-markers.test.ts"
+      ],
+      "branch": "cairn-mvp/290-find-the-agents-md-block-markers-and-read-the-block",
+      "parent": null,
+      "dependsOn": [],
+      "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t291",
+      "title": "Add the AGENTS.md block between markers",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": ["packages/core/src/agent-block.ts", "packages/core/test/agent-block.test.ts"],
+      "branch": "cairn-mvp/291-add-the-agents-md-block-between-markers",
+      "parent": "t290",
+      "dependsOn": ["t290"],
+      "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t292",
+      "title": "Write the agent skill and AGENTS.md block files",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": [
+        "packages/cli/src/agent-files.ts",
+        "packages/cli/skill/agents-block.md",
+        "packages/cli/skill/cairn/SKILL.md",
+        "packages/cli/package.json",
+        "packages/cli/test/agent-files.test.ts",
+        "packages/cli/test/fixtures/agent-files/"
+      ],
+      "branch": "cairn-mvp/292-write-the-agent-skill-and-agents-md-block-files",
+      "parent": null,
+      "dependsOn": ["t182", "t290", "t291"],
+      "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t293",
+      "title": "Add agent files to prd init",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": [
+        "packages/cli/src/commands/init.ts",
+        "packages/cli/src/operations/init.ts",
+        "packages/contract/src/operations.ts",
+        "packages/cli/test/init.test.ts"
+      ],
+      "branch": "cairn-mvp/293-add-agent-files-to-prd-init",
+      "parent": null,
+      "dependsOn": ["t177", "t292"],
+      "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t294",
+      "title": "Replace the doctor check result's ok flag with a three-level result",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": [
+        "packages/cli/src/doctor.ts",
+        "packages/cli/src/commands/doctor.ts",
+        "packages/cli/test/doctor.test.ts"
+      ],
+      "branch": "cairn-mvp/294-replace-the-doctor-check-result-s-ok-flag-with-a-three-level-result",
+      "parent": null,
+      "dependsOn": ["t235", "t292", "t293"],
+      "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "reasons": [],
+        "required": false
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "refactor"
+    },
+    {
+      "id": "t295",
+      "title": "Report out-of-date agent files in prd doctor",
+      "prdSections": ["prd.cli.init.agent-files"],
+      "specSections": ["spec.cli.agent-files"],
+      "files": ["packages/cli/src/doctor.ts", "packages/cli/test/doctor.test.ts"],
+      "branch": "cairn-mvp/295-report-out-of-date-agent-files-in-prd-doctor",
+      "parent": "t294",
+      "dependsOn": ["t294"],
+      "worktree": "wt-85",
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
