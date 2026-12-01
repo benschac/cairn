@@ -330,6 +330,7 @@ The first step is a local adapter over prddd's commands, independent of hosted r
 - Human-only operations such as gate approval remain human-only and are not exposed as agent tools. The agent receives the blocked state and the human action needed to continue.
 - Long-running work reports progress and supports cancellation. Starting the viewer returns its address without holding the tool call open; stopping the MCP server cleans up processes it owns. A cancelled or failed operation reports any changes already made.
 - Include setup instructions for a local MCP client and the CLI workflow guide. Both explain the same operations and limits; users do not need an MCP client to use prddd.
+- The guide and the skill also say how to change a PRD that is already planned: check whether the plan covers the request, add it where it belongs as an item with its own ID when that section is built, plan only that item, and check the tasks before accepting them.
 
 Done when:
 
