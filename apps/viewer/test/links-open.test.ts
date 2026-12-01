@@ -253,7 +253,7 @@ it("a click while a link waits for its patch cancels it, so the late patch leave
   expect(Option.isSome(Record.get(arrived.patches, diffPath))).toBe(true);
 });
 
-it("a turn that waited for its session asks the session's turn list to scroll to it", () => {
+it("a turn that waited for its session keeps the one ask for the session's turn list to scroll to it", () => {
   const opened = openLink(loaded, [decodeStep({ kind: "turn", session: turnSession, turn: "c1" })]);
   const arrived = update(
     opened.model,
@@ -263,7 +263,10 @@ it("a turn that waited for its session asks the session's turn list to scroll to
   // The list renders the turn and scrolls to it, so no command looks for its element.
   expect(argsOf(arrived, "ScrollLinkTargets")).toEqual([]);
   expect(arrived.model.maybeTurnScroll).toEqual(Option.some("c1"));
-  expect(arrived.model.turnScrollRequest).toBeGreaterThan(0);
+  // The list waits for the turn, so the ask made when the link opened still stands; a new one
+  // would scroll back a pane the reader may have moved while the session loaded.
+  expect(opened.model.turnScrollRequest).toBe(1);
+  expect(arrived.model.turnScrollRequest).toBe(1);
 });
 
 it("a second link to the same turn is a new scroll request, though the first link's was cleared", () => {
