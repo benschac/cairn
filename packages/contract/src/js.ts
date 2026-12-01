@@ -114,20 +114,25 @@ const NEWLINE = 10;
  * ```ts
  * import { appendEvent, parseEvent } from "@prddd/contract/js"
  * import * as assert from "node:assert"
- * import { mkdtempSync, readFileSync } from "node:fs"
+ * import { mkdtempSync, readFileSync, rmSync } from "node:fs"
  * import { tmpdir } from "node:os"
  * import { join } from "node:path"
  *
  * // A runner writes to join(cairnDir(process.cwd()), "events.jsonl").
- * const events = join(mkdtempSync(join(tmpdir(), "prddd-")), "events.jsonl")
- * appendEvent(events, {
- *   taskId: "t12",
- *   status: "running",
- *   ts: "2026-01-01T00:00:00Z",
- *   model: "sonnet",
- *   modelId: "claude-sonnet-5-5"
- * })
- * assert.strictEqual(parseEvent(readFileSync(events, "utf8").trim()).taskId, "t12")
+ * const dir = mkdtempSync(join(tmpdir(), "prddd-"))
+ * try {
+ *   const events = join(dir, "events.jsonl")
+ *   appendEvent(events, {
+ *     taskId: "t12",
+ *     status: "running",
+ *     ts: "2026-01-01T00:00:00Z",
+ *     model: "sonnet",
+ *     modelId: "claude-sonnet-5-5"
+ *   })
+ *   assert.strictEqual(parseEvent(readFileSync(events, "utf8").trim()).taskId, "t12")
+ * } finally {
+ *   rmSync(dir, { recursive: true, force: true })
+ * }
  * ```
  *
  * @category workspace
@@ -163,15 +168,19 @@ export const appendEvent = (path: string, event: unknown): void => {
  * import { cairnDir } from "@prddd/contract/js"
  * import * as assert from "node:assert"
  * import { execFileSync } from "node:child_process"
- * import { mkdtempSync } from "node:fs"
+ * import { mkdtempSync, rmSync } from "node:fs"
  * import { tmpdir } from "node:os"
  * import { basename, dirname, join } from "node:path"
  *
  * const repo = mkdtempSync(join(tmpdir(), "prddd-"))
- * execFileSync("git", ["init", "-q"], { cwd: repo })
- * // A runner passes process.cwd(), from the main checkout or any of its worktrees.
- * const manifest = join(cairnDir(repo), "manifest.json")
- * assert.strictEqual(basename(dirname(manifest)), ".cairn")
+ * try {
+ *   execFileSync("git", ["init", "-q"], { cwd: repo })
+ *   // A runner passes process.cwd(), from the main checkout or any of its worktrees.
+ *   const manifest = join(cairnDir(repo), "manifest.json")
+ *   assert.strictEqual(basename(dirname(manifest)), ".cairn")
+ * } finally {
+ *   rmSync(repo, { recursive: true, force: true })
+ * }
  * ```
  *
  * @category workspace

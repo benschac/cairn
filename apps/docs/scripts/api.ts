@@ -30,24 +30,20 @@ export const apiMarkdown = (title: string, generated: string): string => {
   return String.trim(Array.join(lines, "\n")) + "\n";
 };
 
-/**
- * The page docgen generated for `@prddd/contract/js`. The docs build scripts run docgen first; a
- * build without it, such as a test's, leaves the page out and says so.
- */
+/** The page docgen generated for `@prddd/contract/js`; the docs build scripts run docgen first. */
 export const apiPage = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const file = yield* path.fromFileUrl(
     new URL("../../../packages/contract/docs/modules/js.ts.md", import.meta.url),
   );
-  if (!(yield* fs.exists(file))) {
-    yield* Effect.logWarning(`${file} is missing; run pnpm --dir packages/contract run docgen`);
-    return Option.none<ReferencePage>();
-  }
-  const generated = yield* fs.readFileString(file);
-  return Option.some<ReferencePage>({
+  const generated = yield* fs
+    .readFileString(file)
+    .pipe(Effect.mapError(() => `${file} is missing; run pnpm --dir packages/contract run docgen`));
+  const page: ReferencePage = {
     slug: "reference/js",
     title: "@prddd/contract/js",
     markdown: apiMarkdown("@prddd/contract/js", generated),
-  });
+  };
+  return page;
 });

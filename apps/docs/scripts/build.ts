@@ -21,9 +21,14 @@ import {
 import { renderPage } from "../src/page.ts";
 import { checkPages } from "./check-pages.ts";
 import { apiPage } from "./api.ts";
-import { agentToolsTable, referencePages } from "./reference.ts";
+import { agentToolsTable, referencePages, type ReferencePage } from "./reference.ts";
 
-export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
+/** `generated` holds pages made outside this build, such as the JavaScript API page docgen writes. */
+export const buildDocs = Effect.fn("buildDocs")(function* (
+  root: string,
+  demoOrigin = "",
+  generated: ReadonlyArray<ReferencePage> = [],
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const configured = yield* Config.option(Config.String("PRDDD_SUPPORT"));
@@ -67,8 +72,7 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
       }),
   );
   const references = yield* referencePages();
-  const api = yield* apiPage;
-  const refs = Array.appendAll(references, Option.toArray(api));
+  const refs = Array.appendAll(references, generated);
   const pages: ReadonlyArray<Page> = Array.appendAll(guides, refs);
   yield* checkPages(
     Array.appendAll(
@@ -108,14 +112,17 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
   return yield* Effect.void;
 });
 /** The hosted build uses the same shell-first .env fallback as the Alchemy deployment. */
-export const buildHostedDocs = Effect.fn("buildHostedDocs")(function* (root: string) {
+export const buildHostedDocs = Effect.fn("buildHostedDocs")(function* (
+  root: string,
+  generated: ReadonlyArray<ReferencePage> = [],
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const filename = path.resolve(root, "../hosted/.env");
   /** The managed demo, unless the operator names another viewer that serves the sample plan. */
   const build = Config.String("VITE_DEMO_ORIGIN").pipe(
     Config.withDefault("https://prdtrace.com"),
-    Effect.flatMap((origin) => buildDocs(root, origin)),
+    Effect.flatMap((origin) => buildDocs(root, origin, generated)),
   );
   if (!(yield* fs.exists(filename))) return yield* build;
   const environment = yield* ConfigProvider.ConfigProvider;
@@ -128,12 +135,13 @@ if (import.meta.main)
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const root = yield* path.fromFileUrl(new URL("../", import.meta.url));
+    const generated = [yield* apiPage];
     if (Array.contains(process.argv, "--development")) {
       const { loadEnv } = yield* Effect.promise(() => import("vite"));
       const env = loadEnv("development", root, "VITE_");
-      return yield* buildDocs(root, env.VITE_DEMO_ORIGIN);
+      return yield* buildDocs(root, env.VITE_DEMO_ORIGIN, generated);
     }
     return yield* Array.contains(process.argv, "--hosted")
-      ? buildHostedDocs(root)
-      : buildDocs(root);
+      ? buildHostedDocs(root, generated)
+      : buildDocs(root, "", generated);
   }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
