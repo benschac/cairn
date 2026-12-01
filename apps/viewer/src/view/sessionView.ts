@@ -1,13 +1,14 @@
 import type { FileEdit, Session, ToolTurn, Turn } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
+import { VirtualList, VirtualListScrollTarget } from "@effect/ui-kit";
 import { Array, Match, Number, Option, Order, Record, String } from "effect";
 
 import type { CopyLinks } from "../links.ts";
 import { isDemoBuild } from "../load.ts";
 import { renderMarkdown } from "../markdown.ts";
 import type { Message } from "../message.ts";
-import { SessionData, type HighlightedTurn } from "../model.ts";
+import { SessionData, type HighlightedTurn, type TurnScroll } from "../model.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 
 /** The message constructors the session pane needs. */
@@ -25,6 +26,8 @@ export interface SessionState {
   readonly fullTurns: Record.ReadonlyRecord<string, boolean>;
   /** The turn whose hunks the diff marks; its line in the pane is marked active too. */
   readonly maybeHighlightedTurn: Option.Option<HighlightedTurn>;
+  /** The turn a hunk's mark or a link last asked the pane to bring into view. */
+  readonly maybeTurnScroll: Option.Option<TurnScroll>;
 }
 
 /** The session with this ID, once it has loaded. */
@@ -215,6 +218,48 @@ const turnView = (
     }),
   );
 
+/** A closed turn's height before the list measures it: one line. */
+const TURN_SIZE = 32;
+
+/**
+ * The turns, of which only those near the pane's visible part are in the page. The pane scrolls
+ * the list, and a turn a hunk's mark or a link asked for is rendered and scrolled to.
+ */
+const turnsView = (
+  h: Html.H<Message>,
+  session: Session,
+  state: SessionState,
+  copy: CopyLinks,
+  messages: SessionMessages,
+) =>
+  VirtualList(h, {
+    key: `turns-${session.id}`,
+    props: {
+      itemSize: TURN_SIZE,
+      keys: Array.map(session.turns, (turn) => turn.id),
+      scrollContainer: "nearest",
+      scrollTo: Option.getOrUndefined(
+        Option.map(state.maybeTurnScroll, ({ request, turn }) => ({
+          align: "nearest" as const,
+          id: request,
+          target: VirtualListScrollTarget.Key({ key: turn }),
+        })),
+      ),
+    },
+    view: (virtualList) =>
+      virtualList
+        .list(h.ol.attr("data-turns", ""))
+        .children(
+          Array.getSomes(
+            Array.map(virtualList.items, (index) =>
+              Option.map(Array.get(session.turns, index), (turn) =>
+                virtualList.item({ element: turnView(h, turn, state, copy, messages), index }),
+              ),
+            ),
+          ),
+        ),
+  });
+
 const sessionBodyView = (
   h: Html.H<Message>,
   session: Session,
@@ -228,9 +273,7 @@ const sessionBodyView = (
       headerView(h, session),
       session.format === "unknown"
         ? noteView(h, "prddd cannot read that agent's log yet.")
-        : h.ol
-            .attr("data-turns", "")
-            .children(Array.map(session.turns, (turn) => turnView(h, turn, state, copy, messages))),
+        : turnsView(h, session, state, copy, messages),
       Number.isGreaterThan(session.skipped, 0) &&
         h.p
           .attr("data-skipped", "")

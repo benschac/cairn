@@ -5,7 +5,6 @@ import { focusElement, scrollElementIntoView } from "./dom.ts";
 import { Message } from "./message.ts";
 import { fetchPatch, fetchSession } from "./load.ts";
 import { Node, nodeKeyOf } from "./trace.ts";
-import { turnElementIdOf } from "./view/sessionView.ts";
 
 /** The id of the search input, which a click on a result returns focus to. */
 export const SEARCH_INPUT_ID = "search-input";
@@ -42,14 +41,6 @@ export const FetchPatch = Command.make(
       Effect.result,
       Effect.map((result) => Message.ReceivedPatch({ path, result })),
     ),
-);
-
-/** Scrolls the session pane so a turn's element shows; a turn that is not in the page is left alone. */
-export const ScrollTurn = Command.make("ScrollTurn", { args: { id: Schema.String } }, ({ id }) =>
-  scrollElementIntoView(`[id="${turnElementIdOf(id)}"]`, "nearest").pipe(
-    Effect.ignore,
-    Effect.as(Message.CompletedScrollTurn()),
-  ),
 );
 
 /** Fetches a session by ID and reports it, or why it could not be had. */

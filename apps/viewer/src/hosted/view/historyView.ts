@@ -1,6 +1,7 @@
 import type { Trace } from "@prddd/contract";
 import { atLeast, type Revision, type RevisionBody } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
+import { VirtualList } from "@effect/ui-kit";
 import { Array, DateTime, Option } from "effect";
 
 import type { Message } from "../../message.ts";
@@ -152,6 +153,37 @@ const rowView = (h: Html.H<Message>, open: Open, revision: Revision) =>
       atLeast(open.view.access, "edit") ? restoreButtonView(h, open, revision, "Restore") : null,
     );
 
+/** A revision's row height before the list measures it: one line. */
+const REVISION_SIZE = 32;
+
+/** The revisions of one kind, of which only those near the visible part of the page are in it. */
+const revisionsView = (
+  h: Html.H<Message>,
+  open: Open,
+  kind: Revision["kind"],
+  revisions: ReadonlyArray<Revision>,
+) =>
+  VirtualList(h, {
+    key: `revisions-${kind}`,
+    props: {
+      itemSize: REVISION_SIZE,
+      keys: Array.map(revisions, (revision) => revision.id),
+      scrollContainer: "nearest",
+    },
+    view: (virtualList) =>
+      virtualList
+        .list(h.ol.attr("data-revisions", kind))
+        .children(
+          Array.getSomes(
+            Array.map(virtualList.items, (index) =>
+              Option.map(Array.get(revisions, index), (revision) =>
+                virtualList.item({ element: rowView(h, open, revision), index }),
+              ),
+            ),
+          ),
+        ),
+  });
+
 /** The revisions of each kind the document has, newest first; the spec's has a heading once there is one. */
 const listView = (h: Html.H<Message>, open: Open) => {
   const hasSpec = Array.some(open.revisions, (revision) => revision.kind === "spec");
@@ -163,9 +195,7 @@ const listView = (h: Html.H<Message>, open: Open) => {
           .key(kind)
           .children(
             hasSpec ? h.h3.children(KINDS[kind]) : null,
-            h.ol
-              .attr("data-revisions", kind)
-              .children(Array.map(revisions, (revision) => rowView(h, open, revision))),
+            revisionsView(h, open, kind, revisions),
           ),
     }),
   );

@@ -4,7 +4,6 @@ import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Record, Result, Schema } from "effect";
 
 import { patchPathOf } from "../src/codeView.ts";
-import { ScrollTurn } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Viewer } from "../src/app.ts";
 import { RenderDiff } from "../src/diff.ts";
@@ -88,11 +87,11 @@ it.effect(
       s.given(showing)
         .send(Message.ClickedHunkMark({ id: "c1" }))
         // Opening the turn also writes the address, so the link gains the turn.
-        .expectExact(ScrollTurn, PushUrl)
-        .resolve(ScrollTurn, Message.CompletedScrollTurn())
+        .expectExact(PushUrl)
         .resolve(PushUrl, Message.CompletedNavigation())
         .check(({ model }) => {
           assert(model.maybeHighlightedTurn).toEqual(Option.some({ from: "diff", id: "c1" }));
+          assert(model.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "c1" }));
           assert(Record.get(model.openedTurns, "c1")).toEqual(Option.some(true));
         });
     }),

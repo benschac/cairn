@@ -60,7 +60,6 @@ import { Range } from "./range.ts";
 import { relationsOf, stackTaskSelectorOf, type ScrollTarget } from "./reader.ts";
 import { indexOf, type SearchIndex } from "./search.ts";
 import { Node } from "./trace.ts";
-import { turnElementIdOf } from "./view/sessionView.ts";
 
 // RESOLUTION
 
@@ -933,8 +932,8 @@ const nearest = (selectors: ReadonlyArray<string>): ReadonlyArray<ScrollTarget> 
 
 /**
  * Where a step that opened is brought into view: a PRD section's heading, a passage's first mark,
- * a spec section's card, a task's chip, a stack's box or a turn in the session pane. The code view
- * shows a diff, a commit and a file when it opens on them, so they scroll nothing.
+ * a spec section's card, a task's chip or a stack's box. The code view shows a diff, a commit and a
+ * file when it opens on them, and the session's turn list scrolls to a turn, so they scroll nothing.
  */
 export const linkTargetsOf = (trace: Trace, step: Step): ReadonlyArray<ScrollTarget> =>
   Step.match(step, {
@@ -951,5 +950,6 @@ export const linkTargetsOf = (trace: Trace, step: Step): ReadonlyArray<ScrollTar
     segment: ({ root }) => nearest(boxSelectorsOf(trace, root)),
     stack: ({ root }) => nearest(boxSelectorsOf(trace, root)),
     task: ({ id }) => nearest([chipSelector(id)]),
-    turn: ({ turn }) => nearest([`[id="${turnElementIdOf(turn)}"]`]),
+    // The session's turn list scrolls to the turn itself, since it may not be in the page yet.
+    turn: () => [],
   });

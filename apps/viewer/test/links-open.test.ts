@@ -253,16 +253,16 @@ it("a click while a link waits for its patch cancels it, so the late patch leave
   expect(Option.isSome(Record.get(arrived.patches, diffPath))).toBe(true);
 });
 
-it("a turn that waited for its session is brought into view once the session arrives", () => {
+it("a turn that waited for its session asks the session's turn list to scroll to it", () => {
   const opened = openLink(loaded, [decodeStep({ kind: "turn", session: turnSession, turn: "c1" })]);
   const arrived = update(
     opened.model,
     Message.ReceivedSession({ id: turnSession, result: Result.succeed(sessionWith(turnSession)) }),
   );
   expect(arrived.model.navigation).toEqual(LinkNavigation.Idle());
-  expect(argsOf(arrived, "ScrollLinkTargets")).toEqual([
-    { targets: [{ block: "nearest", selectors: ['[id="turn-c1"]'] }] },
-  ]);
+  // The list renders the turn and scrolls to it, so no command looks for its element.
+  expect(argsOf(arrived, "ScrollLinkTargets")).toEqual([]);
+  expect(arrived.model.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "c1" }));
 });
 
 /** A demo commit with a session, and another session than its. */

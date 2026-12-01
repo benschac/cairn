@@ -12,6 +12,7 @@ import {
 import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
+import { VirtualList } from "@effect/ui-kit";
 import { Array, DateTime, Match, Option, Record, Result, Schema, String } from "effect";
 
 import { DETAIL_HEADING_ID, type Trail } from "../detail.ts";
@@ -67,19 +68,32 @@ export const judgmentsView = (h: Html.H<Message>, trace: Trace, node: Node) =>
       h.ul(Array.map(judgmentsOf(trace, node), (judgment) => judgmentView(h, judgment))),
     );
 
+/** An event's height before the list measures it: one line. */
+const EVENT_SIZE = 20;
+
+/** A task's events, of which only those near the drawer's visible part are in the page. */
 export const eventsView = (h: Html.H<Message>, task: TraceTask) =>
-  h.section
-    .attr("data-drawer-part", "events")
-    .children(
-      h.h3("Events"),
-      h.ol(
-        Array.map(task.events, (event) =>
-          h.li
-            .attr("data-event", event.status)
-            .children(`${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`),
-        ),
-      ),
-    );
+  h.section.attr("data-drawer-part", "events").children(
+    h.h3("Events"),
+    VirtualList(h, {
+      key: `events-${task.id}`,
+      props: { count: Array.length(task.events), itemSize: EVENT_SIZE, scrollContainer: "nearest" },
+      view: (virtualList) =>
+        virtualList
+          .list(h.ol)
+          .children(
+            Array.getSomes(
+              Array.map(virtualList.items, (index) =>
+                Option.map(Array.get(task.events, index), (event) =>
+                  virtualList
+                    .item({ element: h.li.key(`${index}`).attr("data-event", event.status), index })
+                    .children(`${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`),
+                ),
+              ),
+            ),
+          ),
+    }),
+  );
 
 /** The gate the plan set and the gate in effect, each with its reasons. */
 export const gateView = (h: Html.H<Message>, task: TraceTask) =>
