@@ -528,6 +528,31 @@ Tests, in `link.test.ts`:
 - Examples: the path for the PRD's `prd link prd.code-view t74 --file packages/cli/src/api.ts --line 40` is `/section/prd.code-view/task/t74/diff/<sha>/file/packages%2Fcli%2Fsrc%2Fapi.ts/lines/n40`.
 - Refusals: a `file` with no diff before it, a `lines` that does not follow a `file`, a `task` after a `commit`, `/lines/n42-40`, a bad SHA and a bad percent-encoding are each refused, and each error names the step and the field.
 
+#### Statement steps {#spec.contract.links.statement-step}
+
+- Implements: `prd.deep-links.targets.statements`
+- Files: `packages/contract/src/link.ts`, `packages/contract/test/link.test.ts`, `packages/contract/schema/`
+- Depends on: `spec.contract.links`, `spec.contract.items-and-statements`
+
+A done-when statement gets a link step of its own. `link.ts` adds one member to `Step`:
+
+```ts
+Step += { kind: "statement"; id: StatementId } // a done-when statement in the PRD, by its ID
+```
+
+- A statement step is written as `/statement/<id>`. Its argument is encoded with `encodeURIComponent` like every other argument, so `prd.launch.workspaces#v3` is written `/statement/prd.launch.workspaces%23v3`. The `#` never reaches the address bar as a fragment.
+- `StatementId` is imported from `ids.ts`. It decodes through its own schema, so `spec.x#v1` and `prd.x#v0` are refused.
+- Well-formedness: a statement step may stand wherever a `section` step may. It is never written after a `diff`, `commit` or `turn`, by the rule that already limits what follows those steps. I chose a new step kind over widening `section`'s ID, because a statement is not a heading or an item, and the viewer opens it differently.
+- `statement` is not `api`, `presence` or `assets`, so the new path segment does not collide with a server route or a built file.
+
+The JSON Schema files are generated again.
+
+Tests, in `link.test.ts`:
+
+- The round-trip property's arbitraries gain the statement step. Encoding and then decoding any well-formed link that holds one gives the same steps.
+- `/statement/prd.launch.workspaces%23v3` decodes to one statement step with that ID, and encodes back to the same path.
+- `/statement/spec.viewer%23v1`, `/statement/prd.x%23v0` and a statement after a `commit` are each refused, and each error names the step and the field.
+
 ### Items and statements {#spec.contract.items-and-statements}
 
 - Implements: `prd.section-ids.items`, `prd.done-when.statements`
@@ -1738,6 +1763,12 @@ flowchart BT
     t281["t281 · 281-read-what-each-top-level-declaration-of-a-hotspot-file-uses<br/>Read what each top-level declaration of a hotspot file uses<br/>wt-83"]
     t282["t282 · 282-report-hotspots-in-the-plan-from-code-and-stop-asking-separable<br/>Report hotspots in the plan from code and stop asking separable<br/>wt-83"]
   end
+  subgraph s148["Stack 148 · contract"]
+    direction BT
+    t283["t283 · 283-add-the-statement-step-to-the-link-schema<br/>Add the statement step to the link schema<br/>wt-84"]
+    t284["t284 · 284-show-statements-without-their-ids-and-open-statement-links<br/>Show statements without their IDs and open statement links<br/>wt-84"]
+    t285["t285 · 285-click-any-prd-id-to-scroll-the-prd-to-it<br/>Click any PRD ID to scroll the PRD to it<br/>wt-84"]
+  end
   main --> t1
   main --> t2
   t1 --> t3
@@ -2233,8 +2264,12 @@ flowchart BT
   main --> t280
   t280 --> t281
   t281 --> t282
+  t118 -.-> t283
+  t127 -.-> t283
+  t283 --> t284
+  t284 --> t285
   class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282 sonnet
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
   class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95
@@ -5653,6 +5688,49 @@ Tests:
   - "Copy alone" with lines selected gives the task, diff, file and lines.
   - A stack box's corner copies `/stack/<root>`.
   - A selection over 500 characters disables the passage button.
+
+#### Statement links {#spec.viewer.deep-links.statement-links}
+
+- Implements: `prd.deep-links.targets.statements`
+- Files: `apps/viewer/src/markdown.ts`, `apps/viewer/src/links.ts`, `apps/viewer/src/reader.ts`, `apps/viewer/src/model.ts`, `apps/viewer/src/message.ts`, `apps/viewer/src/update.ts`, `apps/viewer/src/view/prdPaneView.ts`, `apps/viewer/src/view/specPaneView.ts`, `apps/viewer/src/view/detailView.ts`, `apps/viewer/src/view/linkNoticeView.ts`, `apps/viewer/src/ui/components.css`, `apps/viewer/test/links.test.ts`, `apps/viewer/test/markdown.test.ts`, `apps/viewer/test/statement-links.scene.test.ts`
+- Depends on: `spec.contract.links.statement-step`, `spec.contract.items-and-statements`, `spec.viewer.deep-links.resolving-a-link`, `spec.viewer.deep-links.opening-a-link`, `spec.viewer.list-items`, `spec.viewer.spec-cards`, `spec.planning.done-when.statements-in-briefs-and-reviews`
+
+A done-when statement in the PRD has a link, reads without its ID, and every place the viewer names a statement, section or list item by ID leads back to it in the PRD.
+
+Rendering statements. `renderMarkdown` reads the items of a `Done when:` list with the same rule `statementsOf` uses (see `spec.planning.done-when.statements`). The statements come from `trace.prd.statements`, matched by line, so the viewer parses nothing a second way.
+
+- A statement's `li` gets `data-statement` holding its ID and `data-wire="statement:<id>"`.
+- The trailing ` {#<owner>#v<n>}` is stripped from its text, as an item's `{#id}` already is. `Draft:` and the human tag stay as they are: the reader should still see which statements nobody agreed to.
+- The ID is a small button that shows on hover and on focus within the statement. It copies the statement's link through `ClickedCopyLink` with `/statement/<id>`.
+
+Resolving. `resolveLink` gains a row: a `statement` step resolves when `trace.prd.statements` has the ID, and otherwise misses with `statement-missing` and the message "No done-when statement has this ID, so it was deleted or renumbered." A miss stops resolution, as a section miss does.
+
+Opening. `openLink` applies a statement step this way:
+
+- It pins the statement's owner, a PRD section or a list item. A list item can be pinned already (see `spec.viewer.list-items`).
+- It sets `reader.maybeLinkedStatement` to the ID.
+- The statement's section shows open while the statement is linked, even when the PRD is condensed, as a section holding an active search result does.
+- The statement's `li` gets `data-marked`, and its step's scroll command brings `[data-statement="<id>"]` into view in the PRD pane.
+
+`linkOf` writes the linked statement in place of its pinned owner, as it writes a passage in place of its section. Unpinning, or pinning another section, clears `maybeLinkedStatement`. Opening a statement and going Back therefore walk one step each.
+
+Clicking an ID anywhere. `prdReferencesOf(trace)` in `reader.ts` is pure. It gives the set of PRD section, list item and statement IDs the trace holds. `renderMarkdown` gains a `prdReference` hook, which the spec pane, the full spec sections in cards and the detail panel's spec sections pass:
+
+- An inline code span whose whole text is an ID in the set renders as a native button with that text.
+- In plain text, a token matching `prd\.[a-z0-9]+(?:[.-][a-z0-9]+)*(?:#v[1-9][0-9]*)?` that is in the set renders the same way. This covers the `(proves prd.x#v1)` endings of a spec section's tests.
+- An ID not in the set stays text, so a stray or removed ID is never a dead button.
+
+The task detail's "Done when" block (see `spec.planning.done-when.statements-in-briefs-and-reviews`) shows each statement's ID as the same button.
+
+Each button sends `ClickedPrdReference({ id })`. The update scrolls the PRD pane to `[data-statement]`, `[data-item]` or `[data-section]` with that ID and sets `reader.maybeMarked` to it, the same mark a spec card's `Implements` chip gives (see `spec.viewer.list-items`). It changes neither the pin nor the detail panel. The section that holds the target shows open while it is marked, so a condensed PRD still shows it. The mark clears on the next click or hover elsewhere.
+
+Tests:
+
+- In `markdown.test.ts`, a PRD with a `Done when:` list renders each statement with `data-statement` and no `{#` in its text, and keeps `Draft:`. A prose "Done when …" paragraph gets no `data-statement`.
+- In `links.test.ts`, a statement step on a trace that has it resolves, and one for a removed statement gives `statement-missing`. A property: `linkOf(openLink(model, link))` equals the link for generated canonical links that end in a statement step from the demo trace.
+- Opening the link `/statement/prd.launch.workspaces%23v3` on the demo trace pins `prd.launch.workspaces`, gives `[data-statement="prd.launch.workspaces#v3"]` `data-marked`, returns a command that scrolls the PRD pane to that element, and the statement's text in the pane holds no `{#`. (proves prd.deep-links.targets.statements#v1)
+- Clicking `prd.launch.workspaces#v3` in a task's done-when list in the detail panel, and clicking the same ID in a spec card's full section text, each send `ClickedPrdReference`, scroll the PRD pane to that statement and mark it, and leave the pin and the panel as they were. Clicking a section ID and a list item ID in a spec section's text scrolls to and marks the heading and the item. (proves prd.deep-links.targets.statements#v2)
+- An ID in a spec section's text that the trace does not hold renders as text, not a button.
 
 ### List items {#spec.viewer.list-items}
 
