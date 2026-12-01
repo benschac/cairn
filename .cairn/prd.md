@@ -282,6 +282,14 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 ## CLI {#prd.cli}
 
 - `prd init` creates `.cairn/` and a PRD template. {#prd.cli.init}
+  - It also writes the files that teach the repo's agents to use prddd: the skill at `.claude/skills/cairn/SKILL.md`, and a block in `AGENTS.md`, between marker comments, that names the skill and the agent guide. It creates `AGENTS.md` when there is none and changes nothing outside the block. `--no-agent-files` skips both. Run again in a repo that is already initialized, it refreshes only these files, and `prd doctor` says when they differ from the ones the installed prddd ships. {#prd.cli.init.agent-files}
+
+    Done when:
+
+    - Draft: In a new repo, `prd init` writes `.claude/skills/cairn/SKILL.md` and an `AGENTS.md` that names it, and a new Claude Code session there lists the `cairn` skill. {#prd.cli.init.agent-files#v1}
+    - Draft: In a repo whose `AGENTS.md` already has text, `prd init` adds the block and leaves the rest of the file byte for byte as it was, and running it a second time changes nothing. {#prd.cli.init.agent-files#v2}
+    - Draft: After an upgrade of prddd changes the skill, `prd doctor` reports the repo's copy as out of date, and `prd init` brings it up to date without touching `.cairn/`. {#prd.cli.init.agent-files#v3}
+
 - `prd ids` assigns missing section IDs in `prd.md` and `spec.md`, and fills in a list item's empty `{#}`. {#prd.cli.ids}
 - `prd plan` turns `prd.md` into `spec.md` and `spec.json`, then into `manifest.json`: tasks, stack order, parent links, model and reasoning level per task, human gates. It first drafts the done-when statements the PRD lacks and asks about each (see done when), then stops for a review after the spec and again after the tasks (see planning from a PRD). A decision model checks the breakdown at each step (see judging the plan). {#prd.cli.plan}
 - `prd lint` checks that every task references real section IDs, every PRD section and every list item with an ID maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on. It warns about done-when statements nobody confirmed or no test proves (see done when). {#prd.cli.lint}
