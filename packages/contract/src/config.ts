@@ -68,7 +68,7 @@ const Conflicts = Schema.Struct({
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(GENERATED_PATHS))),
   high: Unit.annotate({
     description:
-      "The score, from 0 to 1, at which two tasks count as likely to conflict. `prd plan` stacks such a pair of new tasks one on the other when it can and recommends an order when it cannot; the orchestrator starts a ready task that scores this high against a running one only when no other task is ready.",
+      "The score, from 0 to 1, at which two tasks count as likely to conflict. `prd plan` stacks such a pair of new tasks one on the other when it can, and recommends an order when it cannot.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
   history: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
     .annotate({
@@ -221,7 +221,7 @@ const JudgeFields = Schema.Struct({
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
   maxRounds: MaxRefinementRounds.annotate({
     description:
-      "How many rounds of judging each size check runs. Every round but the last splits the drafts that are too large; what is still too large in the last round is flagged.",
+      "The most rounds of judging the section size check and the task size check each run. Before the last round, what the judge confidently finds too large is split; what is still too large in the last round is flagged.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),
   gatewayTokenEnv: Schema.optionalKey(
     Schema.String.annotate({
@@ -418,12 +418,12 @@ const Routing = Schema.Struct({
     ceilingUsd: Schema.optionalKey(
       rate.annotate({
         description:
-          "Leaves out of recommendations from past results any model whose known cost per verified task is above this, in US dollars. A model with no known cost stays in. It does not cap what a task spends.",
+          "A spending limit for choosing models, in US dollars per verified task. Recommendations from past results leave out a model whose known cost is above it and keep one with no known cost. While it is set, the judge chooses automatically only among models reached through a subscription or priced at zero, since a price alone cannot bound a task's cost. It does not cap what a task spends.",
       }),
     ),
     faster: Schema.Boolean.annotate({
       description:
-        "Notes a preference for faster completion on each recommendation. It does not change which model is chosen: no timing evidence is used yet.",
+        "Notes a preference for faster completion on the judge's recommendations. It does not change which model is chosen: no timing evidence is used yet.",
     }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   })
     .annotate({ description: "How a recommendation weighs subscriptions, cost and speed." })

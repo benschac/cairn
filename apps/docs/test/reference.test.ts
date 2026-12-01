@@ -85,8 +85,15 @@ it("a fixture schema field and its default appear in the table", () => {
 });
 
 it("every field of config.json has a description", () => {
-  const { warnings } = filePage("config", "config.json", schemaDocuments["config.schema.json"]);
+  const { page, warnings } = filePage(
+    "config",
+    "config.json",
+    schemaDocuments["config.schema.json"],
+  );
   expect(warnings).toEqual([]);
+  // A map's values are documented too: the per-task limits under attempts.tasks.
+  expect(page.markdown).toContain("| `attempts.tasks.<key>.maxAttempts` |");
+  expect(page.markdown).toContain("| `attempts.tasks.<key>.maxCostUsd` |");
 });
 
 it("documents nested local references and union fields without serializing schemas into type cells", () => {
