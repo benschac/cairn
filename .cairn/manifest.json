@@ -3990,10 +3990,12 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
+      "status": "landed",
       "commits": [
         "44876fc1e3ac527fc43f31caf0625a053d5bcd00",
-        "b5934a89d4bc5d3775187980685e8859a23a8fca"
+        "b5934a89d4bc5d3775187980685e8859a23a8fca",
+        "d0c8ea8611d035fae2b96c35b5d313ac672affc3",
+        "283924c75b427011ee4aef3f6fdbd845bc1f1771"
       ],
       "sessions": []
     },
