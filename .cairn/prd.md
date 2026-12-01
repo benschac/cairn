@@ -286,9 +286,9 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 
     Done when:
 
-    - Draft: In a new repo, `prd init` writes `.claude/skills/cairn/SKILL.md` and an `AGENTS.md` that names it, and a new Claude Code session there lists the `cairn` skill. {#prd.cli.init.agent-files#v1}
-    - Draft: In a repo whose `AGENTS.md` already has text, `prd init` adds the block and leaves the rest of the file byte for byte as it was, and running it a second time changes nothing. {#prd.cli.init.agent-files#v2}
-    - Draft: After an upgrade of prddd changes the skill, `prd doctor` reports the repo's copy as out of date, and `prd init` brings it up to date without touching `.cairn/`. {#prd.cli.init.agent-files#v3}
+    - In a new repo, `prd init` writes `.claude/skills/cairn/SKILL.md` and an `AGENTS.md` that names it, and a new Claude Code session there lists the `cairn` skill. {#prd.cli.init.agent-files#v1}
+    - In a repo whose `AGENTS.md` already has text, `prd init` adds the block and leaves the rest of the file byte for byte as it was, and running it a second time changes nothing. {#prd.cli.init.agent-files#v2}
+    - After an upgrade of prddd changes the skill, `prd doctor` reports the repo's copy as out of date, and `prd init` brings it up to date without touching `.cairn/`. {#prd.cli.init.agent-files#v3}
 
 - `prd ids` assigns missing section IDs in `prd.md` and `spec.md`, and fills in a list item's empty `{#}`. {#prd.cli.ids}
 - `prd plan` turns `prd.md` into `spec.md` and `spec.json`, then into `manifest.json`: tasks, stack order, parent links, model and reasoning level per task, human gates. It first drafts the done-when statements the PRD lacks and asks about each (see done when), then stops for a review after the spec and again after the tasks (see planning from a PRD). A decision model checks the breakdown at each step (see judging the plan). {#prd.cli.plan}
@@ -299,9 +299,9 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 
   Done when:
 
-  - Draft: Running `prd brief t283` on this repo, before any of the three has landed, prints t283, t284 and t285 in build order, each with its branch, its done-when statements, its spec line ranges and the trailer lines for its commits, followed by the steps in `.cairn/brief.md`. {#prd.cli.brief#v1}
-  - Draft: An agent started with the output of `prd brief` for a pending task, and nothing else, creates that task's branch under the name the manifest gives and ends its first commit with the trailers the commit-msg hook asks for. <!-- human --> {#prd.cli.brief#v2}
-  - Draft: In a repo with no `.cairn/brief.md`, `prd brief` prints the plan's part alone, and naming a task the manifest lacks prints that ID and exits non-zero. {#prd.cli.brief#v3}
+  - Running `prd brief t283` on this repo, before any of the three has landed, prints t283, t284 and t285 in build order, each with its branch, its done-when statements, its spec line ranges and the trailer lines for its commits, followed by the steps in `.cairn/brief.md`. {#prd.cli.brief#v1}
+  - An agent started with the output of `prd brief` for a pending task, and nothing else, creates that task's branch under the name the manifest gives and ends its first commit with the trailers the commit-msg hook asks for. <!-- human --> {#prd.cli.brief#v2}
+  - In a repo with no `.cairn/brief.md`, `prd brief` prints the plan's part alone, and naming a task the manifest lacks prints that ID and exits non-zero. {#prd.cli.brief#v3}
 
 - `prd approve` records a person's approval of a task waiting at a human gate (see human gates).
 - `prd stats` prints cost per verified task and the other outcome metrics per category and model (see cost per verified task). {#prd.cli.stats}

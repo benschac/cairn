@@ -4789,6 +4789,142 @@ Tests:
 - With a key set to a known value, the output does not contain that value.
 - Every file in the temporary directory is byte for byte the same after the run.
 
+### Agent files {#spec.cli.agent-files}
+
+- Implements: `prd.cli.init.agent-files`
+- Files: `packages/core/src/agent-block.ts`, `packages/cli/src/agent-files.ts`, `packages/cli/skill/agents-block.md`, `packages/cli/skill/cairn/SKILL.md`, `packages/cli/package.json`, `packages/cli/src/commands/init.ts`, `packages/cli/src/operations/init.ts`, `packages/contract/src/operations.ts`, `packages/cli/src/doctor.ts`, `packages/cli/src/commands/doctor.ts`, `packages/core/test/agent-block.test.ts`, `packages/cli/test/agent-files.test.ts`, `packages/cli/test/init.test.ts`, `packages/cli/test/doctor.test.ts`, `packages/cli/test/fixtures/agent-files/`
+- Depends on: `spec.cli`, `spec.cli.agent-access.operations`, `spec.cli.agent-access.agent-guide`, `spec.cli.cairn-doctor`, `spec.refactors.atomic-writes`
+
+`prd init` also writes the two files that teach a repo's agents to use prddd. Run again in a repo that is already initialized, it refreshes only these files. `prd doctor` says when the repo's copies differ from the ones the installed prddd ships.
+
+What prddd ships. The CLI package already ships `skill/cairn/SKILL.md`, the skill that `spec.cli.agent-access.agent-guide` writes. This section adds `skill/agents-block.md`, the text that goes inside the block in `AGENTS.md`. Both are listed in the package's `files`. `agent-files.ts` reads them at runtime from the package directory, which it resolves from `import.meta.url`, so the copies a repo gets are always the ones of the installed prddd. The block's text is short:
+
+- it says the repo plans with prddd;
+- it names the skill at `.claude/skills/cairn/SKILL.md`;
+- it names the agent guide by its docs address, `https://prdtrace.com/docs/agents/`;
+- it says an agent starts a task from `prd brief <task>` (see `spec.cli.prd-brief`).
+
+The block. `withAgentBlock(text, block)` in `packages/core/src/agent-block.ts` is pure. The block sits between `<!-- cairn:agents -->` and `<!-- /cairn:agents -->`, each on a line of its own, as the stack diagram sits between its markers.
+
+- When `text` has both markers, the lines between them are replaced with `block`. Nothing before the opening marker or after the closing one changes.
+- When it has neither, the block and its markers are appended. A file that does not end in a newline gets one first, and one blank line separates the block from what came before. An empty or missing file gets the block alone.
+- When it has one marker without the other, the function fails with `AgentBlockBroken`, naming the line of the marker it found. `prd init` then writes nothing to `AGENTS.md` and says to fix the markers. I chose to refuse rather than guess where the block ends.
+- The block is written with the line ending the file already uses: `\r\n` when its first line ends in one, `\n` otherwise.
+
+`agentBlockOf(text)` returns the lines between the markers, or none, for `prd doctor`.
+
+Writing the files. `agentFilesOf(root, shipped)` in `agent-files.ts` returns, for each of `.claude/skills/cairn/SKILL.md` and `AGENTS.md`, `{ path, change: "created" | "updated" | "unchanged" }`, and writes only the files whose bytes would change.
+
+- The skill is written whole, with `replaceFile`, after making `.claude/skills/cairn/` if it is missing. A repo's own edits to the skill are replaced; the skill is prddd's file.
+- `AGENTS.md` is read, passed through `withAgentBlock`, and written with `replaceFile` only when the result differs from what was read. Nothing outside the block changes.
+- An `AGENTS.md` that is a symbolic link is resolved once. When its target lies inside the checkout, the target is written, so a link such as `CLAUDE.md` → `AGENTS.md` keeps working. When it lies outside, or does not resolve, the command fails with `file-error` naming the link and writes nothing to it. A `SKILL.md` that is a symbolic link is refused the same way. The resolving is my choice; the PRD does not say.
+- Every file it writes is recorded in the operation's `WriteLog`, so an interrupted run reports what it changed (see `spec.cli.agent-access.operations`).
+
+`prd init`. The `init` operation's input becomes `{ agentFiles: boolean }`, `true` unless `--no-agent-files` is passed, and its output gains `agentFiles: Array<{ path, change }>`.
+
+- In a repo with no `.cairn/`, init builds `.cairn/` and updates `.gitignore` as `spec.cli` and `spec.refactors.atomic-writes` say, and then, with `agentFiles`, writes the two files. They are written after the rename, so an init that loses a race to another writes none of them.
+- In a repo whose `.cairn/` exists, init with `agentFiles` refreshes the two files and touches nothing else: not `.cairn/`, not `.gitignore`. It prints one line per file, such as `updated  .claude/skills/cairn/SKILL.md`, and exits 0. With `--no-agent-files` it fails with `AlreadyInitialized` as before.
+- `--no-agent-files` on a new repo writes neither file.
+
+`prd doctor` gains a fourth check, `agent-files`, after the planner. It compares the repo's `.claude/skills/cairn/SKILL.md` with the shipped skill, byte for byte, and `agentBlockOf(AGENTS.md)` with the shipped block, ignoring line endings.
+
+- Both match: `ok    agent-files  .claude/skills/cairn/SKILL.md and the AGENTS.md block match prddd <version>`.
+- Either differs: `warn  agent-files  .claude/skills/cairn/SKILL.md is out of date for prddd <version>. Run prd init to refresh it.`, naming each file that differs.
+- Neither is present: `warn  agent-files  not installed. Run prd init to add them.`
+
+A `warn` line does not change the exit status, so a repo that chose `--no-agent-files` still passes `prd doctor`, and the existing doctor tests keep their exit codes. `formatChecks` gains `warn` as a third word beside `ok` and `fail`. `CheckResult` gains `level: "ok" | "warn" | "fail"` in place of `ok`. Making a differing copy a warning, not a failure, is my choice: prddd still runs with an old skill.
+
+The equivalence harness's init cases pass `agentFiles: true` on both legs, and gain a case for refreshing an initialized repo.
+
+Tests:
+
+- Properties in `agent-block.test.ts` over generated texts and blocks:
+  - `withAgentBlock` applied twice equals applied once.
+  - For a text with no markers, the result starts with the text, byte for byte, followed by at most one newline and one blank line before the opening marker.
+  - For a text with both markers, every line outside them is unchanged.
+  - `agentBlockOf(withAgentBlock(text, block))` is `block`.
+  - A text with one marker fails with `AgentBlockBroken`.
+- In a new temporary git repo, `prd init` writes `.claude/skills/cairn/SKILL.md` equal to the shipped skill, whose frontmatter decodes with `name: cairn`, a non-empty `description`, and a directory named for the skill, which is how Claude Code finds a project skill. It also writes an `AGENTS.md` whose block names `.claude/skills/cairn/SKILL.md`. (proves prd.cli.init.agent-files#v1)
+- In a repo whose `AGENTS.md` holds the fixture text from `fixtures/agent-files/`, with no trailing newline and CRLF endings, `prd init` adds the block and the bytes before it are the fixture's own, followed by one CRLF. A second `prd init` prints `unchanged` for both files and leaves every file in the repo byte for byte as it was, its modification times included. (proves prd.cli.init.agent-files#v2)
+- In an initialized repo, the test overwrites `.claude/skills/cairn/SKILL.md` with an older shipped skill from the fixtures, as an upgrade of prddd would leave it. `prd doctor` prints a `warn` line naming that file as out of date and still exits 0. `prd init` then prints `updated  .claude/skills/cairn/SKILL.md`, the file equals the shipped skill, `prd doctor` prints `ok` for `agent-files`, and every file under `.cairn/` is byte for byte as it was before. (proves prd.cli.init.agent-files#v3)
+- `prd init --no-agent-files` in a new repo writes `.cairn/` and neither agent file. Run in an initialized repo, it fails with `AlreadyInitialized`.
+- An `AGENTS.md` that links to `CLAUDE.md` in the repo leaves the link in place and writes the block into `CLAUDE.md`. A link to a file outside the checkout fails with `file-error` and leaves the target unchanged.
+- An `AGENTS.md` with only the opening marker fails, names its line, and leaves `AGENTS.md` unchanged.
+
+### `prd brief` {#spec.cli.prd-brief}
+
+- Implements: `prd.cli.brief`
+- Files: `packages/core/src/brief.ts`, `packages/cli/src/commands/brief.ts`, `packages/cli/src/operations/brief.ts`, `packages/contract/src/operations.ts`, `packages/cli/src/mcp/tools.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/core/test/brief.test.ts`, `packages/cli/test/brief.test.ts`, `packages/cli/test/fixtures/brief/`
+- Depends on: `spec.status.relation-index`, `spec.status.cairn-status-and-cairn-approve`, `spec.planning.stack-diagram`, `spec.planning.done-when.statements-in-briefs-and-reviews`, `spec.contract.trailers`, `spec.contract.links`, `spec.cli.cairn-link`, `spec.cli.agent-access.operations`, `spec.cli.agent-access.mcp-server`, `spec.status.trailer-check`
+
+`prd brief <task>...` prints the prompt an agent starts from: the plan's part for the named tasks, then the repo's own steps. It reads the trace the way `prd status --json` builds it, and writes nothing. The same operation is an MCP tool, `brief`, so an agent can ask for it without a terminal.
+
+Choosing the tasks. `briefTasksOf(trace, index, ids)` in `packages/core/src/brief.ts` is pure.
+
+- One ID naming a task whose `parent` is `null` means its whole stack: that task and every task built on it through parent branches, the stack `stacksOf` gives it.
+- Any other ID, or several IDs, means exactly those tasks.
+- Tasks with status `landed` are left out.
+- The rest come in `index.buildOrder` restricted to them, which puts every task after the tasks it needs, with ties in `TaskIdOrder`.
+- An ID the manifest does not have is returned in `unknown`, and nothing else is.
+
+What each task gets. `briefOf(trace, tasks, { specLines, base, steps })` returns markdown, one part per task:
+
+```text
+## t283 · Add the statement step to the link schema
+
+- Branch: prddd-mvp/283-add-the-statement-step-to-the-link-schema, on main once t118 and t127 have landed
+- Model: sonnet, medium reasoning
+- Viewer: http://localhost:4310/task/t283
+
+Done when:
+- Opening the link to `prd.launch.workspaces#v3` scrolls the PRD to that statement ... (proved by spec.contract.links.statement-step#t2)
+
+Spec sections:
+- spec.contract.links.statement-step · .cairn/spec.md lines 512–540
+
+Files the plan expects:
+- packages/contract/src/link.ts
+- packages/contract/test/link.test.ts
+
+End every commit with:
+Cairn-Task: t283
+Cairn-Section: spec.contract.links.statement-step
+```
+
+- Branch: the task's `branch`. Its parent is the parent task's branch, or `on <baseBranch>`, with the tasks on other stacks it waits for named when it has any.
+- Model and reasoning: the manifest's, as planned. What an earlier attempt ran on is not repeated; the brief says what to run now.
+- Done when: `formatStatements(task, trace, { order: "document" })`, so drafts are marked as drafts. A task with no statement prints `Done when: no statement names this task.`
+- Spec sections: each of the task's `specSections`, with its line range in `spec.md`. A range starts at the section's heading and ends on the line before the next heading of any level, or at the end of the file, so a parent's range does not repeat its children's. `specLines` is the number of lines in `spec.md`.
+- Files: the task's `files`.
+- Trailers: `Cairn-Task` and one `Cairn-Section` per spec section, in the order `formatTrailers` writes them. These are the trailers the commit-msg hook asks for (see `spec.status.trailer-check`). `Cairn-Session` is not printed: the orchestrator adds it when it gives the session an ID.
+- Viewer: `base` followed by the link path of `[{ kind: "task", id }]` from `LinkFromPath`, as `prd link <task>` prints it. `base` is `http://localhost:4310` unless `--base` gives another, and `--base ""` prints the path alone.
+
+The repo's steps. When `.cairn/brief.md` exists, its text follows the plan's part as it is, after a line reading `---`. prddd adds no steps of its own, before or after it, and does not read the file's text beyond printing it. With no `.cairn/brief.md`, the output ends with the plan's part.
+
+The command.
+
+- `prd brief <task>...` takes one or more task IDs. `--json` prints `{ tasks: Array<BriefTask>, steps: string | null, markdown: string }` instead, where `BriefTask` holds each field above.
+- An unknown ID prints `Unknown task t999: .cairn/manifest.json has no such task.` on stderr, once per unknown ID, prints no brief, and exits 1.
+- When every named task has landed, it prints `Every task named has landed.` and exits 0. That message is my choice.
+
+The operation. `brief` joins `operations.ts`, with input `{ tasks: NonEmptyArray<TaskId>; base: string | null }`, the `--json` shape as output, and the effect `read`. An unknown ID fails with `unknown-task`, naming the IDs in `message` and with the hint `Run prd status to list the plan's tasks.`. The tool registry lists it, so `prd mcp` serves it as `brief`, and the agent guide's generated table picks it up.
+
+`prd.cli.brief#v2`, that an agent given only the brief creates the branch and ends its first commit with the right trailers, is tagged for a person, who checks it on a real task. No test is written for it.
+
+Tests:
+
+- Properties in `brief.test.ts` over generated manifests:
+  - `briefTasksOf` never returns a landed task and never an ID that was not named, but for the stack of a single named root.
+  - For a single root, it returns exactly that stack's unlanded tasks.
+  - In its order, every task comes after each selected task it needs.
+  - Every spec range starts on its section's heading line, ends at or before the file's last line, and does not reach the next heading.
+- `prd brief t283` on a fixture copy of this repo's `.cairn/`, with `events.jsonl` cut so t283, t284 and t285 have not landed, and a `.cairn/brief.md` holding two steps, prints t283, t284 and t285 in that order. Each has its branch, its done-when statements, its spec sections with line ranges that match the headings' lines in the fixture's `spec.md`, and `Cairn-Task` and `Cairn-Section` lines. The output ends with `---` and the two steps, byte for byte. (proves prd.cli.brief#v1)
+- With no `.cairn/brief.md`, the same command prints the plan's part alone, with no `---` and nothing after the last task. `prd brief t999` prints `t999` on stderr, prints no brief and exits 1. (proves prd.cli.brief#v3)
+- The trailer lines printed for a task, written as a commit message on that task's branch, pass `scripts/trailers/commit-msg.ts`.
+- A task with a draft statement shows it marked as a draft.
+- `prd brief t283 t285` prints those two and not t284.
+- The equivalence harness gains `brief` cases: a stack, an unknown task. The CLI, JSON and MCP legs give the same output and the same `unknown-task` code.
+
 ## Patch routes {#spec.patch-routes}
 
 - Implements: `prd.code-view`
