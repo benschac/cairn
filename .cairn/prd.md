@@ -6,7 +6,20 @@ A shared workspace for building from PRDs: write and discuss intent, turn it int
 
 Given a markdown PRD in a repo, produce a spec and a stack manifest, let the existing orchestrator execute the stack, and show a live view of which PRD sections are done, in progress, blocked, or waiting on a human. Every commit links back to its PRD section and to the agent session that produced it.
 
-A person can also sign up, create a workspace, write or import a PRD, invite collaborators, collect feedback and publish the document before connecting a repo or generating a spec. The PRD is useful on its own. The hosted launch scope below extends the original local MVP; accounts, whole-document sharing, comments and basic revisions are launch requirements, not deferred multiplayer features.
+The PRD is where the team stays in sync on a feature. An engineering manager can see who contributed what and where someone needs help. Product can check which agreed behavior is complete and which decision is holding up the rest. A business teammate can read the same update in the language of the feature and explain its status without a checkout or an agent chat.
+
+### Product priorities, in order {#prd.goal.priorities}
+
+1. **Finish one feature together in a shared workspace.** Use a real RinkSide feature. A teammate can sign in, join the team workspace, find its PRD and return to the same private room by link. The room holds the agreed requirements, discussion and progress reported from the connected repo. Give engineering, product and business collaborators the access they need to follow the work in the browser. Start with agreed done-when statements and a reviewed stack. An engineer can open the PRD, act on the next task or decision, and see the result there. Build what breaks this shared workflow first.
+2. **Prove the team can pick up where it left off.** Midway through the feature, have a second engineer use the room to pick up available work or review a blocked task. Have a product or business teammate use the same PRD to give a status update and name the next decision. Both should be able to do this without asking the first engineer for a recap. See whether the team chooses the PRD again for its next feature.
+3. **Expand the hosted offering.** After the team workflow works, prioritize public discovery, cross-document navigation, paid-plan operation and supported self-hosting for the broader launch. Honor access, privacy and recovery requirements wherever team data is held. Further model routing, cost and conflict analysis, and additional clients can follow when a real run shows which problem they would solve.
+
+Done when:
+
+- Draft: With one requirement landed and a second waiting on a migration review, opening the feature's PRD shows both by name and identifies the decision the reviewer needs to make. {#prd.goal.priorities#v1}
+- Draft: From an agent's review request in chat or the terminal, the reviewer follows one link to the requirement and task, reads its done-when statements, and opens the relevant diff. If expected evidence is missing, the PRD says what is missing. {#prd.goal.priorities#v2}
+- Draft: After the reviewer records approval, returning to the same requirement shows the recorded decision and which dependent task can proceed. When the change lands, the PRD shows the landed commit without anyone copying a status update from chat. {#prd.goal.priorities#v3}
+- Draft: A business teammate invited to the private RinkSide workspace opens the feature from its PRD list and can tell the team which behavior has landed, what is still waiting and whose decision is needed, without opening code or requesting a separate update. {#prd.goal.priorities#v4}
 
 ## Non-goals for v1 {#prd.non-goals-for-v1}
 
@@ -19,7 +32,7 @@ A person can also sign up, create a workspace, write or import a PRD, invite col
 
 ## Hosted launch {#prd.launch}
 
-The launch promise is: create a workspace, bring your PRDs and collaborators, discuss the work, follow progress, and share what you choose. The normal path is visiting the hosted site and signing up; it requires no checkout, Cloudflare account or deployment. RinkSide remains a dogfood project, not a prerequisite for using the product.
+The first milestone uses the workspace, membership, private PRD rooms, discussion and live progress described here. The full hosted release adds the broader sharing, commercial and operational capabilities in [Product priorities, in order](#prd.goal.priorities). A person visits the hosted site, signs up, brings their PRDs and collaborators, discusses the work, follows progress and shares what they choose. Signup requires no checkout, Cloudflare account or deployment.
 
 Done when:
 
@@ -734,9 +747,21 @@ Before writing session JSONL, strip values matching env var names from `.env*`, 
 
 The same per-PRD reader runs in the hosted workspace and locally through `prd serve`. The local trace view polls or watches `.cairn/` and git. The hosted workspace adds document creation, basic markdown editing, discussion, history and sharing, as defined in Hosted launch. Reading a PRD does not require a spec or stack; their panes become available when those artifacts exist.
 
-The viewer is a reader. The PRD is a document a person reads from top to bottom. The spec and the stacks sit beside it and follow the section being read, so the reader can branch off from any section into what specifies it, what builds it and the code that was written for it. The Curves variant of the prototype in `.cairn/design/prd-curves.html` is the reference for how it looks and moves. Where the prototype and this document disagree, this document wins.
+Open directly to the PRD in one column. For a feature with a plan, show a short progress summary above the prose. Lead with decisions waiting on the reader, then work that can start. Each entry names the requirement, explains the decision or next step in a sentence, and opens the relevant task or evidence. For example, “Review the migration to unblock importing saved views” opens the review. If all remaining work is underway or blocked, say what is running or what it waits for. When everything has landed, show that outcome. A PRD without a plan opens as a document.
 
-Layout, under a top bar:
+Alongside each requirement, show its status in words. Expand it to see its tasks in build order, with the reason a blocked task is waiting and a link to the work it needs. Use the same dependency and status data as the stacks view. Opening a diff or a task and coming back returns the reader to that requirement. A direct link to a task or passage opens its target immediately.
+
+In that same summary, show recent completed work by requirement, with when it changed and who contributed. Say what each recorded participant did: an agent implemented the change, a person reviewed it, or a teammate made a product decision. Use the requirement's wording so a reader can explain what changed. Only name a contributor or decision owner when the record identifies one. Describe merged work as landed; claiming customers can use it requires evidence of release.
+
+Offer “View stacks” when someone wants to inspect branches and dependencies across the whole plan. Returning to the PRD keeps their place. The three-pane layout below and the Curves prototype in `.cairn/design/prd-curves.html` describe that optional view. The generated Mermaid stack diagram remains available in the spec.
+
+Done when:
+
+- Draft: Opening a feature with a migration waiting for review shows the named decision above the PRD. Following it opens the task and its evidence without first opening a diagram. {#prd.viewer#v1}
+- Draft: Expanding a blocked requirement shows which task it waits for in words. Opening “View stacks” shows the same dependency, and returning takes the reader to that requirement. {#prd.viewer#v2}
+- Draft: After an agent implements saved filters and Maya approves the change, their contributions appear under “Save filters”. An engineering manager can tell what Maya did, and a product teammate can tell that saving filters has landed while sharing them is still awaiting review. {#prd.viewer#v3}
+
+Layout of “View stacks”:
 
 - Left pane: rendered `prd.md`, read as a document. Each section shows its status rolled up from its tasks (see Reading the plan).
 - Middle pane: the spec sections that implement the section being read, as cards with their tasks inside (see Spec cards).
@@ -802,13 +827,13 @@ The stacks pane is the plan's stack diagram, live and whole. Every stack is alwa
 - The tasks of the current section stand out, and their stacks with them. A folded segment holding one of them, or the selected task, stands out too. Every other task is dimmed but can still be read and clicked.
 - Above the diagram: how many stacks hold the current section's tasks, how many of the plan's tasks are done, and a legend.
 
-Done when the viewer, opened on this repo, shows the same stacks with the same tasks and the same parent arrows as the spec's diagram, and a test fails when the two disagree. Stack 24's finished trunk, t45 to t52, shows as one segment of eight, centred under arrows to the stacks fork (t69 → t70), the fuzzy search fork (t71 → t72 → t73) and the code view fork (t75 → t53 → t54), each labelled, with t54's own fork to t67 and t81 drawn the same way; it unfolds into the same chips as the diagram. Polling, t68, is its own stack: hovering t52 draws a dashed arrow from it to t68, and hovering t68 with the trunk folded draws the same arrow from the segment. In Stack 13, t19 → t20 splits into the lint chain t25 → t26 → t27 → t66 and t111.
+Done when choosing “View stacks” on this repo shows the same stacks with the same tasks and the same parent arrows as the spec's diagram, and a test fails when the two disagree. Stack 24's finished trunk, t45 to t52, shows as one segment of eight, centred under arrows to the stacks fork (t69 → t70), the fuzzy search fork (t71 → t72 → t73) and the code view fork (t75 → t53 → t54), each labelled, with t54's own fork to t67 and t81 drawn the same way; it unfolds into the same chips as the diagram. Polling, t68, is its own stack: hovering t52 draws a dashed arrow from it to t68, and hovering t68 with the trunk folded draws the same arrow from the segment. In Stack 13, t19 → t20 splits into the lint chain t25 → t26 → t27 → t66 and t111.
 
 ### Models and reasoning {#prd.viewer.models}
 
 A person should be able to see which model did what. Each task has the model and reasoning level the plan chose for it and, once it has run, the ones it ran with.
 
-- A switch in the top bar, on at first, shows or hides models and reasoning everywhere at once.
+- In “View stacks”, a switch in the top bar shows or hides models and reasoning across its panes. The default PRD progress summary uses task status and the next action.
 - With it on, each task row in a spec card ends with `model · reasoning`; each chip in the stacks takes its model's colour (purple opus, blue sonnet, yellow haiku) and a short reasoning mark (`lo`, `med`, `hi`, `xhi`); each spec card's header has one swatch per task in its model's colour; and the legend names the colours.
 - What ran is drawn solid. What is only planned is drawn with a dashed outline. The task detail says `ran on sonnet · medium` or `planned for sonnet · medium`.
 - What ran comes from the task's `running` event (see Orchestrator contract). A task with no such record shows the plan's choice as planned, even when it is done.
@@ -1190,7 +1215,7 @@ Adapters for Claude subagents, Pi, and plain shell scripts import only this pack
 
 ## Acceptance criteria {#prd.acceptance-criteria}
 
-The hosted release gates are in Launch acceptance. These criteria describe the existing local planning and trace capabilities and their follow-up work; they do not move explicitly deferred features into the hosted launch.
+Use [Product priorities, in order](#prd.goal.priorities) to decide what to build next. The criteria below describe local planning and tracing across milestones. [Launch acceptance](#prd.launch.acceptance) defines the gates for the later hosted release.
 
 - Running `prd init`, `prd plan`, and the orchestrator on a real RinkSide feature produces a manifest with at least three stacked tasks.
 - Every commit on those branches has prddd trailers, including a `Cairn-Session` ID that resolves to a redacted session in `cairn.db`.
@@ -1200,7 +1225,7 @@ The hosted release gates are in Launch acceptance. These criteria describe the e
 - Fuzzy search finds abbreviated and mistyped titles and prose, marks the matched text, and brings the selected result and its chain into view; clearing it preserves the pinned section and the detail panel.
 - ⌘K opens the command menu from anywhere in the viewer; its results match the toolbar search's, a nested page narrows them to one kind, and every result and command can be reached and run from the keyboard alone.
 - The viewer shows correct status for every PRD section, and a PRD section's commits are two clicks or fewer from it.
-- Scrolling the PRD changes the spec cards and the lit stacks to the section at the top of the pane, and a pinned section stays current while the PRD scrolls.
+- In “View stacks”, scrolling the PRD changes the spec cards and the lit stacks to the section at the top of the pane, and a pinned section stays current while the PRD scrolls.
 - In the stacks pane every parent link is a solid arrow, and a task's dependencies on other stacks show as dashed arrows only while it is hovered, focused or selected.
 - With models and reasoning on, every task shows the model and reasoning it ran with, or the plan's choice marked as planned; with it off, none shows.
 - Opening a task shows its code in the detail panel without leaving the plan.
@@ -1526,6 +1551,7 @@ Billing, set aside until there are paid tiers (#410):
 
 ## Later {#prd.later}
 
+- Explore asking questions in a PRD room. During a real team check-in, collect questions the progress summary leaves unanswered. Try “What did Maya review this week that is still waiting to land?” against dated reviews and task status. Try “Why did we put sharing saved filters on hold?” against requirements and discussion, including cases where the team used different words for the same feature. Each answer should link to evidence the reader can open and say when the room has no recorded answer. Start with records the reader can access in that room. Compare ordinary text search with vector search on the team's actual questions before deciding whether to store embeddings. This experiment can run during the teammate milestone without gating it.
 - Rich editing beyond basic markdown: embeds, simultaneous collaborative text editing and inline visual diffs. Comments, replies and resolution already belong to launch.
 - Section-level and mixed-audience sharing, review invitations pinned to selected revisions, and live editing across different section permissions. Whole-PRD member and guest access ships first.
 - Google Docs-style visual history and detailed edit attribution, document forks and automatic offline merging. Basic revision list, earlier-version reading and restore already belong to launch.
