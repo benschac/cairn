@@ -29,13 +29,15 @@ const generated = Array.join(
     "",
     "```ts",
     "# not a heading",
+    "",
+    "",
     "```",
     "",
   ],
   "\n",
 );
 
-it("docgen's page becomes one titled page with its headings a level down", () => {
+it("docgen's page becomes one titled page with its headings a level down and its code intact", () => {
   expect(apiMarkdown("@prddd/contract/js", generated)).toBe(
     Array.join(
       [
@@ -49,6 +51,8 @@ it("docgen's page becomes one titled page with its headings a level down", () =>
         "",
         "```ts",
         "# not a heading",
+        "",
+        "",
         "```",
         "",
       ],
