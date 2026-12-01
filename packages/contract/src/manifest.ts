@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Array, Effect, Option, Schema, SchemaGetter } from "effect";
 import { VariantSchema } from "effect/schema";
 
 import { Reasoning } from "./reasoning.ts";
@@ -48,8 +48,8 @@ export type GateReason = typeof GateReason.Type;
 
 /** Whether a task waits for a human before it lands, and why. */
 export const HumanGate = Schema.Struct({
-  reasons: Schema.Array(GateReason),
   required: Schema.Boolean,
+  reasons: Schema.Array(GateReason),
 });
 export type HumanGate = typeof HumanGate.Type;
 
@@ -57,6 +57,8 @@ const BRANCH = new RegExp(String.raw`^${KEBAB}/\d{2,}-${KEBAB}$`, "u");
 
 export const OrderedAfter = Schema.Struct({ reason: Schema.String, task: TaskId });
 export type OrderedAfter = typeof OrderedAfter.Type;
+
+const OrderedAfters = Schema.Array(OrderedAfter).annotate({ default: [] });
 
 /**
  * The places a task goes. `draft` is a task as the planner proposes it
@@ -69,15 +71,17 @@ const Task = VariantSchema.make({ defaultVariant: "manifest", variants: ["draft"
 const byCairn = Task.FieldOnly(["manifest"]);
 
 const TaskFields = Task.Struct({
-  branch: byCairn(Schema.String.check(Schema.isPattern(BRANCH))),
-  category: Task.Field({
-    draft: Schema.NonEmptyString.annotate({
-      description:
-        "The name of one of the categories the prompt lists, for the kind of work the task is.",
-    }),
-    manifest: Schema.optionalKey(Schema.NonEmptyString),
+  id: byCairn(TaskId),
+  title: Schema.NonEmptyString.annotate({
+    description: "A short imperative title, unique among the tasks in this plan.",
   }),
-  commits: byCairn(Schema.Array(Sha)),
+  prdSections: Schema.NonEmptyArray(PrdSectionId),
+  specSections: Schema.NonEmptyArray(SpecSectionId),
+  files: Schema.Array(Schema.String).annotate({
+    description: "The files the task creates or changes.",
+  }),
+  branch: byCairn(Schema.String.check(Schema.isPattern(BRANCH))),
+  parent: byCairn(Schema.NullOr(TaskId)),
   /** A draft names the drafts it needs by title, which code resolves to IDs; a title is unique among one reply's drafts. */
   dependsOn: Task.Field({
     draft: Schema.Array(Schema.NonEmptyString).annotate({
@@ -86,33 +90,35 @@ const TaskFields = Task.Struct({
     }),
     manifest: Schema.Array(TaskId),
   }),
-  files: Schema.Array(Schema.String).annotate({
-    description: "The files the task creates or changes.",
-  }),
-  humanGate: byCairn(HumanGate),
-  id: byCairn(TaskId),
+  worktree: byCairn(Schema.NullOr(Schema.String)),
   model: Task.Field({
     draft: Schema.NonEmptyString.annotate({
       description: "A proposed model for the task, named as in the config's model table.",
     }),
     manifest: Schema.NonEmptyString,
   }),
+  reasoning: Reasoning,
+  humanGate: byCairn(HumanGate),
+  status: byCairn(TaskStatus),
+  commits: byCairn(Schema.Array(Sha)),
+  sessions: byCairn(Schema.Array(SessionId)),
+  category: Task.Field({
+    draft: Schema.NonEmptyString.annotate({
+      description:
+        "The name of one of the categories the prompt lists, for the kind of work the task is.",
+    }),
+    manifest: Schema.optionalKey(Schema.NonEmptyString),
+  }),
   /** A conflict ordering, not a dependency: this task is built after `task` for the `reason`. */
   orderedAfter: byCairn(
-    Schema.Array(OrderedAfter)
-      .annotate({ default: [] })
-      .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+    Schema.optionalKey(Schema.toEncoded(OrderedAfters)).pipe(
+      Schema.decodeTo(OrderedAfters, {
+        decode: SchemaGetter.withDefault<typeof OrderedAfters.Encoded>(Effect.succeed([])),
+        // Left out when empty, so writing a manifest again leaves a task without one as it was.
+        encode: SchemaGetter.transformOptional(Option.filter(Array.isReadonlyArrayNonEmpty)),
+      }),
+    ),
   ),
-  parent: byCairn(Schema.NullOr(TaskId)),
-  prdSections: Schema.NonEmptyArray(PrdSectionId),
-  reasoning: Reasoning,
-  sessions: byCairn(Schema.Array(SessionId)),
-  specSections: Schema.NonEmptyArray(SpecSectionId),
-  status: byCairn(TaskStatus),
-  title: Schema.NonEmptyString.annotate({
-    description: "A short imperative title, unique among the tasks in this plan.",
-  }),
-  worktree: byCairn(Schema.NullOr(Schema.String)),
 });
 
 export const ManifestTask = Task.extract(TaskFields, "manifest");
@@ -130,11 +136,11 @@ export const PlanSource = Schema.Struct({ prd: Sha256Hex });
 export type PlanSource = typeof PlanSource.Type;
 
 export const Manifest = Schema.Struct({
-  baseBranch: Schema.NonEmptyString,
+  version: Schema.Literal(1),
   feature: Slug,
+  baseBranch: Schema.NonEmptyString,
   /** Absent in a manifest planned before the hash was recorded. */
   source: Schema.optionalKey(PlanSource),
   tasks: Schema.NonEmptyArray(ManifestTask),
-  version: Schema.Literal(1),
 });
 export type Manifest = typeof Manifest.Type;

@@ -2,13 +2,68 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "manifest": { "type": "string", "minLength": 1 },
+    "version": { "type": "number", "enum": [1] },
+    "source": { "type": "string", "minLength": 1 },
     "prd": { "type": "string", "minLength": 1 },
+    "manifest": { "type": "string", "minLength": 1 },
     "sections": {
       "type": "array",
       "items": {
         "type": "object",
         "properties": {
+          "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+          "title": { "type": "string" },
+          "level": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "parent": {
+            "anyOf": [
+              { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+              { "type": "null" }
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "human": { "type": "boolean" },
+          "implements": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "dependsOn": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "defers": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "context": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+          },
+          "tasks": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+          },
+          "summary": { "type": "string" },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#r[1-9]\\d*$"
+                },
+                "level": { "type": "string", "enum": ["must", "must-not", "should", "may"] },
+                "text": { "type": "string", "minLength": 1 }
+              },
+              "required": ["id", "level", "text"],
+              "additionalProperties": true
+            }
+          },
           "artifacts": {
             "type": "array",
             "items": {
@@ -64,75 +119,6 @@
               "additionalProperties": true
             }
           },
-          "children": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-          },
-          "context": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-          },
-          "decisions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#d[1-9]\\d*$"
-                },
-                "text": { "type": "string", "minLength": 1 },
-                "why": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
-              },
-              "required": ["id", "text", "why"],
-              "additionalProperties": true
-            }
-          },
-          "defers": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-          },
-          "dependsOn": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-          },
-          "files": { "type": "array", "items": { "type": "string" } },
-          "human": { "type": "boolean" },
-          "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
-          "implements": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-          },
-          "indexedFrom": { "type": "string" },
-          "level": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-          "line": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-          "parent": {
-            "anyOf": [
-              { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
-              { "type": "null" }
-            ]
-          },
-          "requirements": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#r[1-9]\\d*$"
-                },
-                "level": { "type": "string", "enum": ["must", "must-not", "should", "may"] },
-                "text": { "type": "string", "minLength": 1 }
-              },
-              "required": ["id", "level", "text"],
-              "additionalProperties": true
-            }
-          },
-          "summary": { "type": "string" },
-          "tasks": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
-          },
           "tests": {
             "type": "array",
             "items": {
@@ -160,7 +146,22 @@
               "additionalProperties": true
             }
           },
-          "title": { "type": "string" },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+#d[1-9]\\d*$"
+                },
+                "text": { "type": "string", "minLength": 1 },
+                "why": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+              },
+              "required": ["id", "text", "why"],
+              "additionalProperties": true
+            }
+          },
           "writtenFrom": {
             "type": "object",
             "properties": {
@@ -182,33 +183,33 @@
             },
             "required": ["body", "prd"],
             "additionalProperties": true
-          }
+          },
+          "indexedFrom": { "type": "string" }
         },
         "required": [
-          "artifacts",
-          "children",
-          "context",
-          "decisions",
-          "defers",
-          "dependsOn",
-          "files",
-          "human",
           "id",
-          "implements",
+          "title",
           "level",
           "line",
           "parent",
-          "requirements",
-          "summary",
+          "children",
+          "human",
+          "implements",
+          "files",
+          "dependsOn",
+          "defers",
+          "context",
           "tasks",
+          "summary",
+          "requirements",
+          "artifacts",
           "tests",
-          "title",
+          "decisions",
           "writtenFrom"
         ],
         "additionalProperties": true
       }
     },
-    "source": { "type": "string", "minLength": 1 },
     "tasks": {
       "type": "array",
       "items": {
@@ -242,10 +243,9 @@
         "additionalProperties": true
       },
       "default": []
-    },
-    "version": { "type": "number", "enum": [1] }
+    }
   },
-  "required": ["manifest", "prd", "sections", "source", "version"],
+  "required": ["version", "source", "prd", "manifest", "sections"],
   "additionalProperties": true,
   "$defs": {}
 }

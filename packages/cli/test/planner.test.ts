@@ -344,7 +344,10 @@ it.effect(
   "the tasks prompt lists each category with its description, and a refusal is retried once with the list",
   () =>
     planning(
-      ['{"drafts":[{"title":"No category"}]}', encodeReply({ drafts: [] })],
+      [
+        '{"drafts":[{"title":"No category","prdSections":["prd.a"],"specSections":["spec.a"],"files":[],"dependsOn":[],"model":"m","reasoning":"low"}]}',
+        encodeReply({ drafts: [] }),
+      ],
       Effect.gen(function* () {
         yield* tasks("prd", "spec");
         const [first = "", second = ""] = yield* prompts;
@@ -430,8 +433,9 @@ it.effect("the retry prompt holds the decode error of the first reply", () =>
     Effect.gen(function* () {
       yield* tasks("prd", "spec");
       const [first = "", second = ""] = yield* prompts;
-      expect(first).not.toContain('["category"]');
-      expect(second).toContain('["category"]');
+      // The error names the first field missing, in the order the draft's fields are declared.
+      expect(first).not.toContain('["prdSections"]');
+      expect(second).toContain('["prdSections"]');
     }),
   ),
 );

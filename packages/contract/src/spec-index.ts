@@ -140,27 +140,27 @@ const derived = Entry.FieldOnly(["entry", "derived"]);
 const prose = Entry.FieldOnly(["entry", "prose"]);
 
 const SectionFields = Entry.Struct({
-  artifacts: prose(Schema.Array(Artifact)),
-  children: derived(Schema.Array(SpecSectionId)),
-  context: derived(Schema.Array(PrdSectionId)),
-  decisions: prose(Schema.Array(Decision)),
-  defers: derived(Schema.Array(PrdSectionId)),
-  dependsOn: derived(Schema.Array(SpecSectionId)),
-  files: derived(Schema.Array(Schema.String)),
-  human: derived(Schema.Boolean),
   id: derived(SpecSectionId),
-  implements: derived(Schema.Array(PrdSectionId)),
-  /** The body whose prose was indexed. Older entries omit the hash. */
-  indexedFrom: derived(Schema.optionalKey(BodyHash)),
+  title: derived(Schema.String),
   level: derived(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   line: derived(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   parent: derived(Schema.NullOr(SpecSectionId)),
-  requirements: prose(Schema.Array(Requirement)),
-  summary: prose(Schema.String),
+  children: derived(Schema.Array(SpecSectionId)),
+  human: derived(Schema.Boolean),
+  implements: derived(Schema.Array(PrdSectionId)),
+  files: derived(Schema.Array(Schema.String)),
+  dependsOn: derived(Schema.Array(SpecSectionId)),
+  defers: derived(Schema.Array(PrdSectionId)),
+  context: derived(Schema.Array(PrdSectionId)),
   tasks: derived(Schema.Array(TaskId)),
+  summary: prose(Schema.String),
+  requirements: prose(Schema.Array(Requirement)),
+  artifacts: prose(Schema.Array(Artifact)),
   tests: prose(Schema.Array(SpecTest)),
-  title: derived(Schema.String),
+  decisions: prose(Schema.Array(Decision)),
   writtenFrom: derived(WrittenFrom),
+  /** The body whose prose was indexed. Older entries omit the hash. */
+  indexedFrom: derived(Schema.optionalKey(BodyHash)),
 });
 
 /** One spec section in `spec.json`: its derived fields and its prose. */
@@ -190,15 +190,15 @@ export type IndexedTask = typeof IndexedTask.Type;
 
 /** `spec.json`: a structured copy of `spec.md`, its sections in document order. */
 export const SpecIndex = Schema.Struct({
-  manifest: Schema.NonEmptyString,
-  prd: Schema.NonEmptyString,
-  sections: Schema.Array(IndexedSection),
+  version: Schema.Literal(1),
   source: Schema.NonEmptyString,
+  prd: Schema.NonEmptyString,
+  manifest: Schema.NonEmptyString,
+  sections: Schema.Array(IndexedSection),
   /** Empty in an index written before statements existed. */
   tasks: Schema.Array(IndexedTask)
     .annotate({ default: [] })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
-  version: Schema.Literal(1),
 });
 export type SpecIndex = typeof SpecIndex.Type;
 

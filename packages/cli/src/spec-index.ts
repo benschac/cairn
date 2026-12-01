@@ -1,4 +1,4 @@
-import { IndexProse, SpecIndexJson, SpecSectionId } from "@prddd/contract";
+import { IndexProse, SpecIndex as SpecIndexSchema, SpecSectionId } from "@prddd/contract";
 import type { IndexedSection, ManifestTask, SpecIndex, StatementId } from "@prddd/contract";
 import { itemsOf } from "@prddd/core/items";
 import { identifiedOf } from "@prddd/core/identified";
@@ -240,8 +240,11 @@ export const specIndexOf = Effect.fn("specIndexOf")(function* (
   };
 }, RunLog.step("index"));
 
+/** `spec.json` as it is written: indented two spaces, like `manifest.json`. */
+const SpecIndexText = Schema.fromJsonString(SpecIndexSchema, { space: 2 });
+
 /** `spec.json` as the file holds it: indented JSON ending in a newline. */
 export const specIndexText = (index: SpecIndex) =>
-  Schema.encodeEffect(SpecIndexJson)(index).pipe(
+  Schema.encodeEffect(SpecIndexText)(index).pipe(
     Effect.map((text) => (String.endsWith("\n")(text) ? text : `${text}\n`)),
   );

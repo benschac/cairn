@@ -590,11 +590,71 @@
           "items": {
             "type": "object",
             "properties": {
+              "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A short imperative title, unique among the tasks in this plan."
+              },
+              "prdSections": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                ],
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+              },
+              "specSections": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                ],
+                "minItems": 1,
+                "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+              },
+              "files": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "The files the task creates or changes."
+              },
               "branch": {
                 "type": "string",
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*\\/\\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$"
               },
-              "category": { "type": "string", "minLength": 1 },
+              "parent": {
+                "anyOf": [
+                  { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                  { "type": "null" }
+                ]
+              },
+              "dependsOn": {
+                "type": "array",
+                "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+              },
+              "worktree": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "model": { "type": "string", "minLength": 1 },
+              "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
+              "humanGate": {
+                "type": "object",
+                "properties": {
+                  "required": { "type": "boolean" },
+                  "reasons": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["tag:human"] },
+                        { "type": "string", "pattern": "^path:[\\s\\S]*?$" }
+                      ]
+                    }
+                  }
+                },
+                "required": ["required", "reasons"],
+                "additionalProperties": true
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+              },
               "commits": {
                 "type": "array",
                 "items": {
@@ -627,34 +687,11 @@
                   "additionalProperties": true
                 }
               },
-              "dependsOn": {
+              "sessions": {
                 "type": "array",
-                "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+                "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
               },
-              "files": {
-                "type": "array",
-                "items": { "type": "string" },
-                "description": "The files the task creates or changes."
-              },
-              "humanGate": {
-                "type": "object",
-                "properties": {
-                  "reasons": {
-                    "type": "array",
-                    "items": {
-                      "anyOf": [
-                        { "type": "string", "enum": ["tag:human"] },
-                        { "type": "string", "pattern": "^path:[\\s\\S]*?$" }
-                      ]
-                    }
-                  },
-                  "required": { "type": "boolean" }
-                },
-                "required": ["reasons", "required"],
-                "additionalProperties": true
-              },
-              "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-              "model": { "type": "string", "minLength": 1 },
+              "category": { "type": "string", "minLength": 1 },
               "orderedAfter": {
                 "type": "array",
                 "items": {
@@ -668,43 +705,6 @@
                 },
                 "default": []
               },
-              "parent": {
-                "anyOf": [
-                  { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
-                  { "type": "null" }
-                ]
-              },
-              "prdSections": {
-                "type": "array",
-                "prefixItems": [
-                  { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-                ],
-                "minItems": 1,
-                "items": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-              },
-              "reasoning": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
-              "sessions": {
-                "type": "array",
-                "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
-              },
-              "specSections": {
-                "type": "array",
-                "prefixItems": [
-                  { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-                ],
-                "minItems": 1,
-                "items": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-              },
-              "status": {
-                "type": "string",
-                "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
-              },
-              "title": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A short imperative title, unique among the tasks in this plan."
-              },
-              "worktree": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
               "attempts": {
                 "type": "array",
                 "items": {
@@ -1010,6 +1010,7 @@
               "gate": {
                 "type": "object",
                 "properties": {
+                  "required": { "type": "boolean" },
                   "reasons": {
                     "type": "array",
                     "items": {
@@ -1018,10 +1019,9 @@
                         { "type": "string", "pattern": "^path:[\\s\\S]*?$" }
                       ]
                     }
-                  },
-                  "required": { "type": "boolean" }
+                  }
                 },
-                "required": ["reasons", "required"],
+                "required": ["required", "reasons"],
                 "additionalProperties": true
               },
               "statements": {
@@ -1046,21 +1046,21 @@
               }
             },
             "required": [
-              "branch",
-              "commits",
-              "dependsOn",
-              "files",
-              "humanGate",
               "id",
-              "model",
-              "parent",
-              "prdSections",
-              "reasoning",
-              "sessions",
-              "specSections",
-              "status",
               "title",
+              "prdSections",
+              "specSections",
+              "files",
+              "branch",
+              "parent",
+              "dependsOn",
               "worktree",
+              "model",
+              "reasoning",
+              "humanGate",
+              "status",
+              "commits",
+              "sessions",
               "events",
               "gate",
               "waiting"

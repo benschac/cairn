@@ -7735,8 +7735,8 @@
       "model": "sonnet",
       "reasoning": "low",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7768,8 +7768,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7797,8 +7797,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7818,8 +7818,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "required": true,
+        "reasons": ["tag:human"]
       },
       "status": "pending",
       "commits": [],
@@ -7839,8 +7839,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "required": true,
+        "reasons": ["tag:human"]
       },
       "status": "pending",
       "commits": [],
@@ -7865,8 +7865,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "required": true,
+        "reasons": ["tag:human"]
       },
       "status": "pending",
       "commits": [],
@@ -7891,8 +7891,8 @@
       "model": "sonnet",
       "reasoning": "medium",
       "humanGate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "required": true,
+        "reasons": ["tag:human"]
       },
       "status": "pending",
       "commits": [],
@@ -7915,8 +7915,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7936,8 +7936,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7964,8 +7964,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -7990,8 +7990,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -8015,8 +8015,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
@@ -8036,8 +8036,8 @@
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
-        "reasons": [],
-        "required": false
+        "required": false,
+        "reasons": []
       },
       "status": "pending",
       "commits": [],
