@@ -21,8 +21,17 @@
           "additionalProperties": {
             "type": "object",
             "properties": {
-              "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
-              "maxCostUsd": { "type": "number", "minimum": 0 }
+              "maxAttempts": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "This task's attempt limit, in place of `maxAttempts`."
+              },
+              "maxCostUsd": {
+                "type": "number",
+                "minimum": 0,
+                "description": "This task's cost limit, in US dollars, in place of `maxCostUsd`."
+              }
             },
             "additionalProperties": true
           },
@@ -43,19 +52,19 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991,
-          "description": "How many finished tasks in a category a model needs before its past results count."
+          "description": "How many finished tasks in a category a candidate needs before its past results count. A candidate is one model ID at one reasoning level in one harness."
         },
         "window": {
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991,
-          "description": "How many of a model's latest finished tasks in a category its past results read."
+          "description": "How many of a candidate's latest finished tasks in a category its past results read."
         },
         "explore": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "The share of ungated tasks, from 0 to 1, given the second-ranked model to gather evidence. A hash of the task's ID picks them, so every run picks the same ones."
+          "description": "The share of ungated tasks, from 0 to 1, whose recommendation is the second-ranked candidate, to gather evidence. It changes a task's model only when `adaptive` is on, and needs at least two ranked candidates. A hash of the task's ID picks the tasks, so every run picks the same ones."
         },
         "thresholds": {
           "type": "object",
@@ -276,16 +285,16 @@
           "properties": {
             "subscriptionsFirst": {
               "type": "boolean",
-              "description": "Rank models reached through a subscription first, by their API-equivalent cost per verified task."
+              "description": "Put models reached through a subscription ahead of the others. Recommended from past results, they are ordered by API-equivalent cost per verified task; chosen by the judge, by its score."
             },
             "ceilingUsd": {
               "type": "number",
               "minimum": 0,
-              "description": "The most a verified task may cost, in US dollars. A model above it is not recommended."
+              "description": "Leaves out of recommendations from past results any model whose known cost per verified task is above this, in US dollars. A model with no known cost stays in. It does not cap what a task spends."
             },
             "faster": {
               "type": "boolean",
-              "description": "Tell the judge to prefer models that finish tasks sooner."
+              "description": "Notes a preference for faster completion on each recommendation. It does not change which model is chosen: no timing evidence is used yet."
             }
           },
           "additionalProperties": true,
@@ -332,7 +341,7 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "The score, from 0 to 1, at which two tasks count as likely to conflict. A ready task that scores this high against a running one is held."
+          "description": "The score, from 0 to 1, at which two tasks count as likely to conflict. `prd plan` stacks such a pair of new tasks one on the other when it can and recommends an order when it cannot; the orchestrator starts a ready task that scores this high against a running one only when no other task is ready."
         },
         "history": {
           "type": "integer",
@@ -376,7 +385,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 9007199254740991,
-          "description": "How many rounds planning spends splitting drafts that are too large. What is still too large after the last round is flagged."
+          "description": "How many rounds of judging each size check runs. Every round but the last splits the drafts that are too large; what is still too large in the last round is flagged."
         },
         "gatewayTokenEnv": {
           "type": "string",
@@ -469,7 +478,7 @@
         "deny": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Strings to redact from stored session logs wherever they appear, on top of the secrets prddd finds itself."
+          "description": "Strings to redact from stored session logs, on top of the secrets prddd finds itself. A match inside a string value is replaced; a match in a JSON key, a number or another non-string value stops the session being stored."
         }
       },
       "additionalProperties": true,

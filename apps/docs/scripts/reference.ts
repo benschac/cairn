@@ -163,6 +163,9 @@ export const filePage = (slug: string, filename: string, schema: Fields, default
     );
     if (Predicate.isNotUndefined(node.items))
       visit(record(node.items), path + "[]", undefined, refs);
+    // A map's values, such as the per-task limits under `attempts.tasks`, are documented under `<key>`.
+    if (Predicate.isObject(node.additionalProperties))
+      visit(record(node.additionalProperties), path + ".<key>", undefined, refs);
     Array.forEach(Record.toEntries(record(node.properties)), ([name, raw]) => {
       const field = record(raw);
       const key = path === "" ? name : `${path}.${name}`;
