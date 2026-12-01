@@ -22,13 +22,7 @@ import {
   shownCommitOf,
   taskOf,
 } from "./codeView.ts";
-import {
-  FetchPatch,
-  FetchSession,
-  FocusSearchInput,
-  ScrollSearchResult,
-  ScrollTurn,
-} from "./command.ts";
+import { FetchPatch, FetchSession, FocusSearchInput, ScrollSearchResult } from "./command.ts";
 import {
   DETAIL_HEADING_ID,
   cutBackTo,
@@ -60,6 +54,7 @@ import { keptReaders, readersOf } from "./readers.ts";
 import { LoadUrl, PushUrl, ReplaceUrl, linkRoute } from "./route.ts";
 import {
   HighlightedTurn,
+  TurnScroll,
   LinkNavigation,
   LinkResource,
   PatchData,
@@ -242,6 +237,7 @@ const clearedForLink = (model: Model): Model =>
   UiStruct.evolve(model, {
     detail: () => [],
     maybeHighlightedTurn: () => Option.none(),
+    maybeTurnScroll: () => Option.none(),
     reader: (reader) =>
       UiStruct.evolve(reader, {
         maybeFocus: () => Option.none(),
@@ -311,10 +307,22 @@ const specPassageOpened = (trace: Trace, model: Model, passage: typeof PassageSt
   });
 };
 
-/** A turn is highlighted as `ClickedTurn` opening it does. */
+/** The next ask to bring the turn `id` into view. */
+const turnScrolledTo =
+  (id: string) =>
+  (current: Option.Option<TurnScroll>): Option.Option<TurnScroll> =>
+    Option.some(
+      TurnScroll.make({
+        request: Option.match(current, { onNone: () => 1, onSome: ({ request }) => request + 1 }),
+        turn: id,
+      }),
+    );
+
+/** A turn is highlighted as `ClickedTurn` opening it does, and the session pane scrolls to it. */
 const turnHighlighted = (model: Model, id: string): Model =>
   UiStruct.evolve(model, {
     maybeHighlightedTurn: () => Option.some(HighlightedTurn.make({ from: "session", id })),
+    maybeTurnScroll: turnScrolledTo(id),
     openedTurns: Record.set(id, true),
   });
 
@@ -1007,9 +1015,9 @@ const updated = (model: Model, message: Message) =>
     },
     // A hunk's mark opens its turn in the session pane, scrolls to it and marks the turn's hunks.
     ClickedHunkMark: ({ id }) => ({
-      commands: [ScrollTurn.make({ id })],
       model: UiStruct.evolve(model, {
         maybeHighlightedTurn: () => Option.some(HighlightedTurn.make({ from: "diff", id })),
+        maybeTurnScroll: turnScrolledTo(id),
         openedTurns: Record.set(id, true),
       }),
     }),
@@ -1072,7 +1080,6 @@ const updated = (model: Model, message: Message) =>
     }),
     CompletedRenderDiff: () => ({ model }),
     CompletedDrawDiagram: () => ({ model }),
-    CompletedScrollTurn: () => ({ model }),
     HoveredNode: ({ node }) => ({
       model: UiStruct.evolve(unmarked(model), { maybeHovered: () => Option.some(node) }),
     }),

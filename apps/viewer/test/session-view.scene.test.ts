@@ -409,3 +409,28 @@ it.prop(
     );
   },
 );
+
+/** A session of `count` tool turns, `t0` first. */
+const longSession = (count: number) => sessionOf(Array.makeBy(count, (index) => tool(`t${index}`)));
+
+it.effect("a long session puts only the turns near the top of the pane in the page", () =>
+  Effect.gen(function* () {
+    const s = yield* viewerScene(showing(longSession(40)));
+    s.expect(turn("t0")).toHaveAttribute("aria-setsize", "40").expect(turn("t39")).toBeAbsent();
+  }),
+);
+
+it.effect("a turn far down a long session is in the page once a hunk's mark asks for it", () =>
+  Effect.gen(function* () {
+    const marked = appUpdate(showing(longSession(40)), Message.ClickedHunkMark({ id: "t35" }));
+    const s = yield* viewerScene(marked.model);
+    s.expect(turn("t35")).toHaveAttribute("data-active", "").expect(turn("t0")).toBeAbsent();
+  }),
+);
+
+it("asking for the same turn again is a new request, so the pane scrolls to it again", () => {
+  const once = appUpdate(showing(longSession(3)), Message.ClickedHunkMark({ id: "t1" })).model;
+  const twice = appUpdate(once, Message.ClickedHunkMark({ id: "t1" })).model;
+  assert(once.maybeTurnScroll).toEqual(Option.some({ request: 1, turn: "t1" }));
+  assert(twice.maybeTurnScroll).toEqual(Option.some({ request: 2, turn: "t1" }));
+});

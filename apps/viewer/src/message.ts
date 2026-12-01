@@ -109,7 +109,6 @@ export const Message = UiSchema.TaggedEnum({
   CompletedRenderDiff: {},
   /** The diagram mount drew the diagram, or put the reason it could not in the pane. */
   CompletedDrawDiagram: {},
-  CompletedScrollTurn: {},
   HoveredNode: { node: Node },
   LeftNode: {},
   /** The reader's mount measured every `data-wire` element and the three panes, in window coordinates. */

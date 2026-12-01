@@ -174,7 +174,7 @@ it.effect("the history lists each revision with its number, author and time, new
 );
 
 it.effect.prop(
-  "the list shows every revision the server sent, and says where a restored one came from",
+  "the list holds every revision the server sent, newest first, and says where a restored one came from",
   [counted],
   ([count]) =>
     inHostedBuild(
@@ -187,8 +187,10 @@ it.effect.prop(
             : listed(letter, number, { restoredFrom: number === count ? revisionId("a") : null });
         });
         const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf(revisions)));
-        Array.forEach(Array.range(1, count), (number) =>
-          s.expect(byRole("link", { name: `Revision ${number}` })).toExist(),
+        // Every revision is in the list; only the rows near the visible part are in the page.
+        s.expect(data("revision", revisionId(letterOf(count)))).toHaveAttribute(
+          "aria-setsize",
+          `${count}`,
         );
         // Newest first.
         s.expect(data("revisions", "prd")).toHaveText(new RegExp(`^Revision ${count} `, "u"));
@@ -200,6 +202,17 @@ it.effect.prop(
         s.expect(byRole("link", { name: `Revision ${count + 1}` })).toBeAbsent();
       }),
     ),
+);
+
+it.effect("a long history puts only the newest rows in the page until it scrolls", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const revisions = Array.makeBy(12, (index) => listed(letterOf(12 - index), 12 - index));
+      const s = yield* historyAt(HISTORY_PATH, Result.succeed(loadedOf(revisions)));
+      s.expect(byRole("link", { name: "Revision 12" })).toExist();
+      s.expect(byRole("link", { name: "Revision 1" })).toBeAbsent();
+    }),
+  ),
 );
 
 it.effect("a reader who cannot edit sees the list with no Restore", () =>

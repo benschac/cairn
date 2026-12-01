@@ -1,7 +1,7 @@
 import { UiStruct } from "@effect/ui";
 import { PrdSectionId, SectionId, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, Option, Result, Schema } from "effect";
+import { Array, Effect, Option, Result, Schema, Struct } from "effect";
 
 import { FetchPatch, FetchSession } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
@@ -17,6 +17,7 @@ import {
   containing,
   data,
   detailDividerRunning,
+  inside,
   drawnDiff,
   fetchedWholeOf,
   focusedHeading,
@@ -284,4 +285,32 @@ it.effect(
         .expect(both(data("detail-content"), styled("padding", `12px ${DETAIL_PADDING}px`)))
         .toExist();
     }),
+);
+
+/** The drawer's event row at this index of the task's events. */
+const events = (index: number) =>
+  inside(data("drawer-part", "events"), attr("data-index", `${index}`));
+
+it.effect("a task with many events puts only the first few in the drawer's page", () =>
+  Effect.gen(function* () {
+    const event = Option.getOrThrow(Array.head(subject.events));
+    const withEvents = UiStruct.evolve(opened(task(subject.id)), {
+      trace: () =>
+        TraceData.Success({
+          data: Struct.assign(demoTrace, {
+            tasks: Array.map(demoTrace.tasks, (each) =>
+              each.id === subject.id
+                ? Struct.assign(each, { events: Array.replicate(event, 40) })
+                : each,
+            ),
+          }),
+        }),
+    });
+    const s = yield* viewerScene(withEvents);
+    s.pipe(readerMounted, detailDividerRunning)
+      .expect(events(0))
+      .toHaveAttribute("aria-setsize", "40")
+      .expect(events(39))
+      .toBeAbsent();
+  }),
 );

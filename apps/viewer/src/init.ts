@@ -90,6 +90,7 @@ export const init = (url?: Url): Return => {
       openedTurns: {},
       fullTurns: {},
       maybeHighlightedTurn: Option.none(),
+      maybeTurnScroll: Option.none(),
       presenceConnection: PresenceConnection.Connecting(),
       reader: {
         density: "summary",
