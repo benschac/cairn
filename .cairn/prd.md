@@ -1060,9 +1060,11 @@ A key that does not apply to the selection is not shown and does nothing.
 
 ### Rendering library {#prd.terminal.library}
 
-A spike chooses the library before the view is built. The library must run on every Node version prddd supports with no experimental flag, install from npm with no build step on macOS, Linux and Windows, need no UI framework, and render to memory so a test can assert on a frame.
+The terminal view is an Effect UI component, like the viewer, drawn by [OpenTUI](https://opentui.com/docs/) through `@effect/ui-opentui`. A spike on December 1, 2026 drew the status tree this way from this repo's Trace, moved the selection with keys, and checked a frame rendered in memory.
 
-[OpenTUI](https://opentui.com/docs/) is the first candidate, through its framework-independent core. As of November 2026 its documentation asks for Node 26.4 with `--experimental-ffi`, which fails the first requirement. If that still holds at the spike, the view is drawn with [Terminal Kit](https://github.com/cronvel/terminal-kit) or plain ANSI output behind the same `view`, and OpenTUI can replace it later without touching the Model or `update`.
+- OpenTUI needs Node 26.4 or later with `--experimental-ffi`. prddd requires Node 26.4 or later, the current LTS line, and `prd` starts itself with the flag, so a person never types it and never sees the experimental warning.
+- It installs from npm with no build step on macOS, Linux and Windows.
+- A test renders the view to memory through OpenTUI's test renderer and asserts on the frame, as the viewer's tests do with `HtmlScene`.
 
 Done when:
 
@@ -1072,6 +1074,7 @@ Done when:
 - A fixture of several hundred tasks and a burst of several thousand events keeps the selection moving and does not grow memory with the number of events.
 - Leaving by `q`, by Ctrl-C and by a thrown defect each restores the terminal and leaves no watcher open.
 - `prd watch` piped to a file writes no escape sequence and exits non-zero.
+- Draft: On Node 26, running `prd watch` with no flag of the person's own shows the tree, and no experimental warning is printed.
 
 ## Mobile app {#prd.mobile}
 
