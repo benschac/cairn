@@ -68,7 +68,7 @@ const Conflicts = Schema.Struct({
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>(GENERATED_PATHS))),
   high: Unit.annotate({
     description:
-      "The score, from 0 to 1, at which two tasks count as likely to conflict. A ready task that scores this high against a running one is held.",
+      "The score, from 0 to 1, at which two tasks count as likely to conflict. `prd plan` stacks such a pair of new tasks one on the other when it can and recommends an order when it cannot; the orchestrator starts a ready task that scores this high against a running one only when no other task is ready.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
   history: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
     .annotate({
@@ -221,7 +221,7 @@ const JudgeFields = Schema.Struct({
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
   maxRounds: MaxRefinementRounds.annotate({
     description:
-      "How many rounds planning spends splitting drafts that are too large. What is still too large after the last round is flagged.",
+      "How many rounds of judging each size check runs. Every round but the last splits the drafts that are too large; what is still too large in the last round is flagged.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(2))),
   gatewayTokenEnv: Schema.optionalKey(
     Schema.String.annotate({
@@ -369,18 +369,18 @@ const Routing = Schema.Struct({
   minTasks: positiveCount
     .annotate({
       description:
-        "How many finished tasks in a category a model needs before its past results count.",
+        "How many finished tasks in a category a candidate needs before its past results count. A candidate is one model ID at one reasoning level in one harness.",
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(5))),
   window: positiveCount
     .annotate({
       description:
-        "How many of a model's latest finished tasks in a category its past results read.",
+        "How many of a candidate's latest finished tasks in a category its past results read.",
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(30))),
   explore: Unit.annotate({
     description:
-      "The share of ungated tasks, from 0 to 1, given the second-ranked model to gather evidence. A hash of the task's ID picks them, so every run picks the same ones.",
+      "The share of ungated tasks, from 0 to 1, whose recommendation is the second-ranked candidate, to gather evidence. It changes a task's model only when `adaptive` is on, and needs at least two ranked candidates. A hash of the task's ID picks the tasks, so every run picks the same ones.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   thresholds: Schema.Struct({
     firstPass: Unit.annotate({
@@ -413,16 +413,17 @@ const Routing = Schema.Struct({
   prefer: Schema.Struct({
     subscriptionsFirst: Schema.Boolean.annotate({
       description:
-        "Rank models reached through a subscription first, by their API-equivalent cost per verified task.",
+        "Put models reached through a subscription ahead of the others. Recommended from past results, they are ordered by API-equivalent cost per verified task; chosen by the judge, by its score.",
     }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
     ceilingUsd: Schema.optionalKey(
       rate.annotate({
         description:
-          "The most a verified task may cost, in US dollars. A model above it is not recommended.",
+          "Leaves out of recommendations from past results any model whose known cost per verified task is above this, in US dollars. A model with no known cost stays in. It does not cap what a task spends.",
       }),
     ),
     faster: Schema.Boolean.annotate({
-      description: "Tell the judge to prefer models that finish tasks sooner.",
+      description:
+        "Notes a preference for faster completion on each recommendation. It does not change which model is chosen: no timing evidence is used yet.",
     }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   })
     .annotate({ description: "How a recommendation weighs subscriptions, cost and speed." })
@@ -435,8 +436,14 @@ const Routing = Schema.Struct({
  */
 const attemptLimit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 const overrides = Schema.Struct({
-  maxAttempts: Schema.optionalKey(attemptLimit),
-  maxCostUsd: Schema.optionalKey(rate),
+  maxAttempts: Schema.optionalKey(
+    attemptLimit.annotate({ description: "This task's attempt limit, in place of `maxAttempts`." }),
+  ),
+  maxCostUsd: Schema.optionalKey(
+    rate.annotate({
+      description: "This task's cost limit, in US dollars, in place of `maxCostUsd`.",
+    }),
+  ),
 });
 const AttemptLimits = Schema.Struct({
   maxAttempts: attemptLimit
@@ -487,7 +494,7 @@ export const Config = Schema.Struct({
     deny: Schema.Array(Schema.String)
       .annotate({
         description:
-          "Strings to redact from stored session logs wherever they appear, on top of the secrets prddd finds itself.",
+          "Strings to redact from stored session logs, on top of the secrets prddd finds itself. A match inside a string value is replaced; a match in a JSON key, a number or another non-string value stops the session being stored.",
       })
       .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<string>>([]))),
   })
