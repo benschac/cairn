@@ -13,7 +13,12 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
     "@prddd/docs#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/cli/src/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/cli/src/**",
+        "$TURBO_ROOT$/packages/contract/src/**",
+        "$TURBO_ROOT$/packages/contract/docgen.json"
+      ],
       "outputs": ["dist/**"]
     },
     "typecheck": {

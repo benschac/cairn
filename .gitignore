@@ -3,6 +3,8 @@ node_modules/
 apps/viewer/public/api/
 apps/viewer/public/docs/
 dist/
+# What docgen writes from packages/contract/src/js.ts for the docs' JavaScript API page.
+packages/contract/docs/
 dist-demo/
 dist-hosted/
 .turbo/

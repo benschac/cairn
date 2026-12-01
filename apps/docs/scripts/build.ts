@@ -20,6 +20,7 @@ import {
 } from "../src/content.ts";
 import { renderPage } from "../src/page.ts";
 import { checkPages } from "./check-pages.ts";
+import { apiPage } from "./api.ts";
 import { agentToolsTable, referencePages } from "./reference.ts";
 
 export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOrigin = "") {
@@ -65,7 +66,9 @@ export const buildDocs = Effect.fn("buildDocs")(function* (root: string, demoOri
         };
       }),
   );
-  const refs = yield* referencePages();
+  const references = yield* referencePages();
+  const api = yield* apiPage;
+  const refs = Array.appendAll(references, Option.toArray(api));
   const pages: ReadonlyArray<Page> = Array.appendAll(guides, refs);
   yield* checkPages(
     Array.appendAll(
