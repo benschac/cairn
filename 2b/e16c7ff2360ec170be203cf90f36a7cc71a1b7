@@ -1,0 +1,19 @@
+.cairn/manifest.json
+  s_262df1deb3086f::t_9acd6daf3a3ff8 3993,3996-3998
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2be16c7ff2360ec170be203cf90f36a7cc71a1b7",
+  "prompts": {},
+  "sessions": {
+    "s_262df1deb3086f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7e1fc01-763a-463a-8865-dfcd573b2292",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
