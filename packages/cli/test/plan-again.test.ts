@@ -278,7 +278,9 @@ const setup = (files: Readonly<Record<string, string>>) =>
         ),
       );
     const needs = (given: Partial<PlanOptions> = {}) =>
-      needsPlanner(optionsOf(given)).pipe(Effect.provide(MainCheckout.fixed(root)));
+      needsPlanner(optionsOf(given)).pipe(
+        Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), Git.memory())),
+      );
     return { indexOf, manifestOf, needs, read, remove, root, run, snapshot, text, write };
   });
 

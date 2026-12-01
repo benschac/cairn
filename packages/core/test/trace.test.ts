@@ -52,7 +52,6 @@ const SPEC = Array.join(
 
 const task = (id: string, parent: string | null) => ({
   branch: `cairn-mvp/0${String.slice(1)(id)}-task`,
-  commits: [],
   dependsOn: [],
   files: [`packages/core/src/${id}.ts`],
   humanGate: { reasons: [], required: false },
@@ -61,9 +60,7 @@ const task = (id: string, parent: string | null) => ({
   parent,
   prdSections: ["prd.viewer"],
   reasoning: "low",
-  sessions: [],
   specSections: ["spec.server"],
-  status: "pending",
   title: `Task ${id}`,
   worktree: null,
 });

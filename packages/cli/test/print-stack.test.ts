@@ -1,14 +1,13 @@
-import { Manifest, ManifestTask } from "@prddd/contract";
+import { Manifest, ManifestTask, TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, Schema, String } from "effect";
+import { Array, Option, Order, Schema, String, Struct } from "effect";
 
 import { stackLines } from "../src/print-stack.ts";
 
 const task = (number: 1 | 2 | 3 | 4, parent: string | null, gated: boolean) => {
   const id = `t${number}`;
-  return Schema.decodeSync(ManifestTask)({
+  const planned = Schema.decodeSync(ManifestTask)({
     branch: `plan/0${number}-task`,
-    commits: [],
     dependsOn: parent === null ? [] : [parent],
     files: [],
     humanGate: { reasons: gated ? ["tag:human"] : [], required: gated },
@@ -17,13 +16,25 @@ const task = (number: 1 | 2 | 3 | 4, parent: string | null, gated: boolean) => {
     parent,
     prdSections: ["prd.capture"],
     reasoning: "high",
-    sessions: [],
     specSections: ["spec.capture"],
-    status: "pending",
     title: `Title of ${id}`,
     worktree: null,
   });
+  return Struct.assign(planned, { status: "pending" as const });
 };
+
+/** Each planned task with a status drawn from `statuses`, as `prd status` derives one. */
+const statused = (manifest: Manifest, statuses: ReadonlyArray<TaskStatus>) =>
+  Array.map(manifest.tasks, (planned, at) =>
+    Struct.assign(planned, {
+      status: Option.getOrElse(
+        Array.get(statuses, at % Array.length(statuses)),
+        () => "pending" as const,
+      ),
+    }),
+  );
+
+const Statuses = Schema.NonEmptyArray(TaskStatus);
 
 const isHeader = (line: string) => /^Stack \d+$/u.test(line);
 
@@ -66,16 +77,35 @@ it("prints both entries when a draft plan repeats a task id", () => {
   ]);
 });
 
-it.prop("prints every task once, in stacks numbered from 1", [Manifest], ([manifest]) => {
-  const lines = stackLines(manifest.tasks);
-  const headers = Array.filter(lines, isHeader);
-  expect(Array.length(lines) - Array.length(headers)).toBe(Array.length(manifest.tasks));
-  expect(headers).toEqual(Array.makeBy(Array.length(headers), (at) => `Stack ${at + 1}`));
-});
+it.prop(
+  "prints every task once with its status, in stacks numbered from 1",
+  [Manifest, Statuses],
+  ([manifest, statuses]) => {
+    const tasks = statused(manifest, statuses);
+    const lines = stackLines(tasks);
+    const headers = Array.filter(lines, isHeader);
+    expect(Array.length(lines) - Array.length(headers)).toBe(Array.length(manifest.tasks));
+    expect(headers).toEqual(Array.makeBy(Array.length(headers), (at) => `Stack ${at + 1}`));
+    const printed = Array.filter(lines, (line) => !isHeader(line));
+    expect(
+      Array.sort(
+        Array.map(printed, (line) =>
+          Option.getOrElse(Array.get(String.split(String.trim(line), "  "), 1), () => ""),
+        ),
+        Order.String,
+      ),
+    ).toEqual(
+      Array.sort(
+        Array.map(tasks, ({ status }) => status),
+        Order.String,
+      ),
+    );
+  },
+);
 
 it.prop("marks every task new when told to", [Manifest], ([manifest]) => {
   const lines = Array.filter(
-    stackLines(manifest.tasks, { isNew: () => true }),
+    stackLines(statused(manifest, ["pending"]), { isNew: () => true }),
     (line) => !isHeader(line),
   );
   expect(Array.every(lines, String.endsWith("  new"))).toBe(true);

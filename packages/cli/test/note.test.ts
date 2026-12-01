@@ -64,7 +64,6 @@ const sessionId = Schema.decodeSync(SessionId);
 
 const taskOf = (id: string, branch: string) => ({
   branch,
-  commits: [],
   dependsOn: [],
   files: ["src/store.ts"],
   humanGate: { reasons: [], required: false },
@@ -73,9 +72,7 @@ const taskOf = (id: string, branch: string) => ({
   parent: null,
   prdSections: ["prd.code-view"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.store"],
-  status: "pending",
   title: `Title of ${id}`,
   worktree: null,
 });

@@ -18,7 +18,6 @@ const rawManifest = {
   tasks: [
     {
       branch: "demo/07-first",
-      commits: [],
       dependsOn: [],
       files: [],
       humanGate: { reasons: [], required: false },
@@ -27,9 +26,7 @@ const rawManifest = {
       parent: null,
       prdSections: ["prd.one"],
       reasoning: "medium",
-      sessions: [],
       specSections: ["spec.one.a", "spec.one.b"],
-      status: "pending",
       title: "First",
       worktree: null,
     },

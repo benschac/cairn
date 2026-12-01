@@ -1,5 +1,6 @@
-// Pure reporting for scripts/tasks/tasks.ts: sort the manifest's tasks into finished, drifted, active, claimed,
-// ready and blocked from what main, GitHub, the worktrees and the board say, and print them.
+// Pure reporting for scripts/tasks/tasks.ts: sort the manifest's tasks into finished, drifted, claimed, ready and
+// blocked from what main, the backfill, GitHub, the worktrees and the board say, and print them. The manifest is the
+// plan only: whether a task finished is read from Git, never from the manifest.
 
 import type { IndexedSection, Manifest, ManifestTask, SpecIndex } from "@prddd/contract";
 import {
@@ -143,6 +144,8 @@ export const age = (from: DateTime.Utc, now: DateTime.Utc): string => {
 export type Evidence = {
   // The Cairn-Task ids on main's commits: see trailerTasks.
   readonly trailers: ReadonlyArray<string>;
+  // The tasks .cairn/backfill.json names for main's commits from before the trailers.
+  readonly backfilled: ReadonlyArray<string>;
   // Merged pull requests whose head commit is on main.
   readonly merged: ReadonlyArray<Pull>;
   readonly open: ReadonlyArray<Pull>;
@@ -153,23 +156,17 @@ export type Evidence = {
   readonly now: DateTime.Utc;
 };
 
-// finished: the manifest says done or landed. drifted: the manifest says otherwise, but the task is on main.
-// active: the manifest gives it a status other than pending. claimed: pending, with an open pull request, a worktree
-// or an open board thread. ready: pending, unclaimed, and nothing it depends on is unfinished. blocked: the rest.
-export const TaskState = Schema.Literals([
-  "finished",
-  "drifted",
-  "active",
-  "claimed",
-  "ready",
-  "blocked",
-]);
+// finished: a commit on main carries its Cairn-Task trailer, or .cairn/backfill.json names it for one of main's
+// commits. drifted: not finished, but a merged pull request of its branch is on main, so its commits lack the
+// trailer. claimed: an open pull request, a worktree or an open board thread. ready: unclaimed, and nothing it
+// depends on is unfinished. blocked: the rest.
+export const TaskState = Schema.Literals(["finished", "drifted", "claimed", "ready", "blocked"]);
 export type TaskState = typeof TaskState.Type;
 
 export type Row = {
   readonly task: ManifestTask;
   readonly state: TaskState;
-  // Why the task is drifted, or what claims it.
+  // Why the task is finished or drifted, or what claims it.
   readonly evidence: ReadonlyArray<string>;
   // The tasks it depends on that are neither finished nor drifted.
   readonly waitsOn: ReadonlyArray<string>;
@@ -186,8 +183,6 @@ export const isOpenIn = (evidence: Evidence, thread: Thread): boolean =>
     ),
     { onNone: () => isOpen(thread), onSome: ({ closed }) => !closed },
   );
-
-const isFinished = Schema.is(Schema.Literals(["done", "landed"]));
 
 // The threads with a latest reply that claim a task of an unfinished row: the ones a judge is asked about.
 export const toJudge = (
@@ -217,6 +212,7 @@ const onBranch = <A>(items: ReadonlyArray<A>, branch: (item: A) => string, task:
 
 export const classify = (manifest: Manifest, evidence: Evidence): Array<Row> => {
   const trailers = HashSet.fromIterable(evidence.trailers);
+  const backfilled = HashSet.fromIterable(evidence.backfilled);
   const openThreads = Array.map(
     Array.filter(evidence.threads, (thread) => isOpenIn(evidence, thread)),
     (thread) => ({
@@ -224,13 +220,16 @@ export const classify = (manifest: Manifest, evidence: Evidence): Array<Row> => 
       ids: HashSet.fromIterable(threadTasks(thread)),
     }),
   );
-  const landed = (task: ManifestTask): Array<string> =>
+  // What Git says of a finished task: the base reaches one of its commits.
+  const finished = (task: ManifestTask): Array<string> =>
     Array.appendAll(
       HashSet.has(trailers, task.id) ? ["Cairn-Task trailer on main"] : [],
-      Array.map(
-        onBranch(evidence.merged, (pull) => pull.headRefName, task),
-        (pull) => `#${pull.number} merged`,
-      ),
+      HashSet.has(backfilled, task.id) ? ["in .cairn/backfill.json"] : [],
+    );
+  const merged = (task: ManifestTask): Array<string> =>
+    Array.map(
+      onBranch(evidence.merged, (pull) => pull.headRefName, task),
+      (pull) => `#${pull.number} merged`,
     );
   const claims = (task: ManifestTask): Array<string> =>
     Array.flatten([
@@ -250,17 +249,22 @@ export const classify = (manifest: Manifest, evidence: Evidence): Array<Row> => 
 
   // Everything but ready and blocked, which need to know what the other tasks came to.
   const first = Array.map(manifest.tasks, (task) => {
-    const proof = landed(task);
+    const done = finished(task);
+    const pulled = merged(task);
     const held = claims(task);
-    const state = (): Option.Option<TaskState> => {
-      if (isFinished(task.status)) return Option.some("finished");
-      if (Array.isReadonlyArrayNonEmpty(proof)) return Option.some("drifted");
-      if (task.status !== "pending") return Option.some("active");
-      if (Array.isReadonlyArrayNonEmpty(held)) return Option.some("claimed");
-      return Option.none();
+    if (Array.isReadonlyArrayNonEmpty(done)) {
+      return { task, known: Option.some<TaskState>("finished"), evidence: done };
+    }
+    if (Array.isReadonlyArrayNonEmpty(pulled)) {
+      return { task, known: Option.some<TaskState>("drifted"), evidence: pulled };
+    }
+    return {
+      task,
+      known: Array.isReadonlyArrayNonEmpty(held)
+        ? Option.some<TaskState>("claimed")
+        : Option.none<TaskState>(),
+      evidence: held,
     };
-    const known = state();
-    return { task, known, evidence: Option.contains(known, "drifted") ? proof : held };
   });
 
   const settled = HashSet.fromIterable(
@@ -355,10 +359,8 @@ export const renderOverview = (
     Array.flatten([
       [`${manifest.feature}: ${rows.length} tasks: ${listed(counts)}`],
       block(
-        "Drifted: on main, but the manifest does not say done",
-        Array.map(inState(rows, "drifted"), (row) =>
-          line(row, `${listed(row.evidence)}; manifest says ${row.task.status}`),
-        ),
+        "Drifted: merged to main, but no Cairn-Task trailer on main or backfill entry says so",
+        Array.map(inState(rows, "drifted"), (row) => line(row, listed(row.evidence))),
       ),
       block(
         "Board threads that claim unfinished tasks (a thread closes when a sentence of its last reply starts with Stopping or Landed)",
@@ -366,12 +368,6 @@ export const renderOverview = (
           const branch = Option.getOrElse(label(thread, "branch"), () => "no branch");
           return `  ${String.padEnd(5)(age(thread.message.createdAt, evidence.now))}${branch}: ${thread.message.text}`;
         }),
-      ),
-      block(
-        "Active",
-        Array.map(inState(rows, "active"), (row) =>
-          line(row, listed(Array.prepend(row.evidence, row.task.status))),
-        ),
       ),
       block(
         "Claimed",
@@ -440,7 +436,7 @@ export const renderTask = (
       [
         `${task.id}  ${task.title}`,
         `  state     ${row.state}${Array.isReadonlyArrayNonEmpty(why) ? `: ${listed(why)}` : ""}`,
-        `  manifest  ${task.status}, ${task.model}/${task.reasoning}, ${task.humanGate.required ? `GATE (${listed(task.humanGate.reasons)})` : "no gate"}`,
+        `  plan      ${task.model}/${task.reasoning}, ${task.humanGate.required ? `GATE (${listed(task.humanGate.reasons)})` : "no gate"}`,
         `  branch    ${task.branch}, parent ${Option.getOrElse(Option.fromNullOr(task.parent), () => "none")}, worktree ${Option.getOrElse(Option.fromNullOr(task.worktree), () => "none")}`,
         `  depends   ${orNone(Array.map(task.dependsOn, stateOf))}`,
         `  unlocks   ${orNone(Array.map(dependents, (other) => stateOf(other.task.id)))}`,
@@ -459,7 +455,6 @@ export const renderTask = (
         ),
       ),
       block("  prd", indented(task.prdSections)),
-      block("  commits", indented(task.commits)),
     ]),
     "\n",
   );

@@ -367,7 +367,9 @@ const setup = (files: Readonly<Record<string, string>>) =>
         };
       });
     const needs = (given: Partial<PlanOptions> = {}) =>
-      needsPlanner(optionsOf(given)).pipe(Effect.provide(MainCheckout.fixed(root)));
+      needsPlanner(optionsOf(given)).pipe(
+        Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), Git.memory())),
+      );
     /** `prd lint` in this repository: what it printed and whether it passed. */
     const lint = Effect.gen(function* () {
       const before = yield* TestConsole.logLines;

@@ -551,7 +551,6 @@ it.effect(
 /** A task the manifest already has, which a draft depends on by its ID. */
 const stored = Schema.decodeSync(ManifestTask)({
   branch: "plan/07-store-the-trace",
-  commits: [],
   dependsOn: [],
   files: ["packages/cli/src/store.ts"],
   humanGate: { reasons: [], required: false },
@@ -560,9 +559,7 @@ const stored = Schema.decodeSync(ManifestTask)({
   parent: null,
   prdSections: ["prd.cli"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.judging.checkpoints"],
-  status: "pending",
   title: "Store the trace",
   worktree: null,
 });

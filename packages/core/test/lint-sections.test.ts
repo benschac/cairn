@@ -83,7 +83,6 @@ const manifestOf = (tasks: ReadonlyArray<{ readonly prd: string; readonly spec: 
     feature: "cairn-mvp",
     tasks: Array.map(tasks, ({ prd, spec }, index) => ({
       branch: `cairn-mvp/0${index + 1}-task`,
-      commits: [],
       dependsOn: [],
       files: [],
       humanGate: { reasons: [], required: false },
@@ -92,9 +91,7 @@ const manifestOf = (tasks: ReadonlyArray<{ readonly prd: string; readonly spec: 
       parent: null,
       prdSections: [prd],
       reasoning: "high",
-      sessions: [],
       specSections: [spec],
-      status: "pending",
       title: `Task ${index + 1}`,
       worktree: index === 0 ? null : `wt-${index}`,
     })),

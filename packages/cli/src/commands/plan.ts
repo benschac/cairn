@@ -30,6 +30,7 @@ import type {
   SpecIndex,
   TaskDraft,
   TaskId,
+  TaskStatus,
 } from "@prddd/contract";
 import {
   conflictOrder,
@@ -123,6 +124,7 @@ import { layer as gitLayer } from "../git-live.ts";
 import { Git } from "../git.ts";
 import { hotspotLinesOf } from "../hotspots.ts";
 import { ExampleStore, storeExamples } from "../examples.ts";
+import { derivedStatusesOf } from "../load-trace.ts";
 import { Judge, JudgeError, inputHashesOf } from "../judge.ts";
 import type { AskedRequest } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
@@ -935,6 +937,19 @@ const sectionLine = (section: Section) =>
 /** The tasks of a manifest, none when there is no manifest. */
 const tasksOf = (manifest: Option.Option<Manifest>): ReadonlyArray<ManifestTask> =>
   Option.match(manifest, { onNone: () => [], onSome: (existing) => existing.tasks });
+
+/**
+ * The status of each planned task, derived from Git and the events as `prd status` derives it: the
+ * manifest stores none. A task it does not name is one this run adds, so `pending`.
+ */
+const statusesOf = Effect.fn("plan.statusesOf")(function* (manifest: Option.Option<Manifest>) {
+  const statuses = yield* Option.match(manifest, {
+    onNone: () => Effect.succeed(Record.empty<TaskId, TaskStatus>()),
+    onSome: derivedStatusesOf,
+  });
+  return (id: TaskId): TaskStatus =>
+    Option.getOrElse(Record.get(statuses, id), (): TaskStatus => "pending");
+});
 
 const isSpecSectionId = Schema.is(SpecSectionId);
 
@@ -1764,6 +1779,10 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
 ) {
   const { config, judged, options, part, prd } = inputs;
   const existing = tasksOf(kept);
+  // A plan never pairs a new task with one that has finished, by the status Git and events give.
+  const statusOf = yield* statusesOf(kept);
+  const withStatus = (tasks: ReadonlyArray<ManifestTask>) =>
+    Array.map(tasks, (task) => Struct.assign(task, { status: statusOf(task.id) }));
   // The task size and routing checkpoints shape the drafts before the stack orders them. The spec
   // on disk has its IDs, which step 1 gave it, so each draft's sections are found.
   const testedIndex = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
@@ -1856,7 +1875,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const orderings = orderingsOf(
     fresh,
     existing,
-    conflictsOf(existing, fresh, history, config.conflicts),
+    conflictsOf(existing, fresh, history, config.conflicts, statusOf),
     config.conflicts,
   );
   const conflicts = Array.sort(
@@ -1928,7 +1947,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const old = HashSet.fromIterable(Array.map(existing, (task) => task.id));
   const shown = (state: Reviewed) =>
     Array.flatten([
-      stackLines(state.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
+      stackLines(withStatus(state.drafted.tasks), { isNew: (task) => !HashSet.has(old, task.id) }),
       Array.map(state.findings, formatFinding),
       Array.match(state.later, {
         onEmpty: () => [],
@@ -1936,7 +1955,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
       }),
     ]);
   const hotspots = yield* hotspotLinesOf(
-    hotspotsOf(existing, fresh, config.conflicts),
+    hotspotsOf(existing, fresh, config.conflicts, statusOf),
     first.drafted.tasks,
     first.drawn,
   );
@@ -2017,7 +2036,9 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
           {
             checkpoint: "tasks",
             stack: Array.join(
-              stackLines(current.drafted.tasks, { isNew: (task) => !HashSet.has(old, task.id) }),
+              stackLines(withStatus(current.drafted.tasks), {
+                isNew: (task) => !HashSet.has(old, task.id),
+              }),
               "\n",
             ),
             judged: Array.appendAll(changeLines(reviewedJudgments), reportLines(reviewedJudgments)),
@@ -2156,17 +2177,20 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   return yield* checkpoint(current);
 });
 
-/** The IDs of the tasks that have left `pending`. */
-const startedOf = (manifest: Option.Option<Manifest>) =>
-  Array.filterMap(tasksOf(manifest), (task) =>
-    task.status === "pending" ? Result.failVoid : Result.succeed(task.id),
+/** The IDs of the tasks whose derived status has left `pending`: running, blocked, failed, done or landed. */
+const startedOf = Effect.fn("plan.startedOf")(function* (manifest: Option.Option<Manifest>) {
+  const statusOf = yield* statusesOf(manifest);
+  return Array.filter(
+    Array.map(tasksOf(manifest), (task) => task.id),
+    (id) => statusOf(id) !== "pending",
   );
+});
 
-/** Refuses `--respec` when a task has left `pending`. */
+/** Refuses `--respec` when a task has left `pending`, by the status Git and the events give it. */
 const refuseRestart = (options: PlanOptions, manifest: Option.Option<Manifest>) =>
   options.respec
     ? Effect.filterOrFail(
-        Effect.succeed(startedOf(manifest)),
+        startedOf(manifest),
         Array.isReadonlyArrayEmpty,
         (tasks) => new RespecRefused({ tasks }),
       )
@@ -2815,6 +2839,15 @@ export const withLivePlanning = <A, E, R>(
     const config = yield* configOf(options.planner);
     // The model is built only for a run that calls it, so an up-to-date plan needs no CLI or key.
     const documents = planDocuments();
+    // Git reads the PRD's history, to compare a changed PRD section with the body it had, the
+    // base branch's history, which the conflict scores weigh files by, and the commits each task's
+    // derived status comes from.
+    const git = Layer.unwrap(
+      Effect.gen(function* () {
+        const root = yield* (yield* MainCheckout).root;
+        return gitLayer(root);
+      }),
+    );
     const planner = Layer.unwrap(
       (modelNeeded === undefined
         ? needsPlanner(options, documents)
@@ -2826,17 +2859,9 @@ export const withLivePlanning = <A, E, R>(
             : unusedPlanner,
         ),
       ),
-    );
+    ).pipe(Layer.provide(git));
     // A Judge is provided only when a key or a gateway token is configured; without one the
     // checkpoints find none and are skipped.
-    // Git reads the PRD's history, to compare a changed PRD section with the body it had, and the
-    // base branch's history, which the conflict scores weigh files by.
-    const git = Layer.unwrap(
-      Effect.gen(function* () {
-        const root = yield* (yield* MainCheckout).root;
-        return gitLayer(root);
-      }),
-    );
     const live = action.pipe(
       Effect.provide(
         Layer.mergeAll(

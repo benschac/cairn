@@ -469,7 +469,6 @@ const taskOf = (feature: Slug, placement: Placement, worktree: string | null): M
   return {
     branch: `${feature}/${String.padStart(2, "0")(`${placement.position}`)}-${slugOf(draft.title)}`,
     category: draft.category,
-    commits: [],
     dependsOn: placement.dependsOn,
     files: draft.files,
     humanGate: gate,
@@ -479,9 +478,7 @@ const taskOf = (feature: Slug, placement: Placement, worktree: string | null): M
     parent: placement.parent,
     prdSections: draft.prdSections,
     reasoning: draft.reasoning,
-    sessions: [],
     specSections: draft.specSections,
-    status: "pending",
     title: draft.title,
     worktree,
   };

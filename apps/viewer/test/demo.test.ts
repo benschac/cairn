@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { Manifest, SectionStatus, SpecIndexJson, TaskStatus, Trace } from "@prddd/contract";
 import { it } from "@effect/vitest";
-import { Array, Option, Schema, String } from "effect";
+import { Array, Option, Schema, String, Struct } from "effect";
 import { expect } from "vitest";
 
 import { demoTrace } from "../src/demo.ts";
@@ -35,10 +35,23 @@ const headingIds = (markdown: string): ReadonlyArray<string> => {
 const idsOf = (sections: ReadonlyArray<{ readonly id: string }>) =>
   Array.map(sections, (section) => section.id);
 
-const progressOf = (task: { readonly id: string; readonly status: string }) => ({
-  id: task.id,
-  status: task.status,
-});
+/** What the manifest plans of a task, which the trace carries as it is. */
+const planOf = (task: Manifest["tasks"][number]) =>
+  Struct.pick(task, [
+    "branch",
+    "dependsOn",
+    "files",
+    "humanGate",
+    "id",
+    "model",
+    "orderedAfter",
+    "parent",
+    "prdSections",
+    "reasoning",
+    "specSections",
+    "title",
+    "worktree",
+  ]);
 
 /** Whether the Trace schema refuses the fixture after an edit. */
 const refused = (edit: (copy: typeof fixture) => void) => {
@@ -62,19 +75,25 @@ it("every task in the manifest appears in the trace", () => {
   expect(demoTrace.tasks.length).toBe(manifest.tasks.length);
 });
 
-it("the demo reports the manifest's task progress", () => {
+it("the demo carries every manifest task with the same plan, in manifest order", () => {
   const manifest = decodeManifest(repo(".cairn/manifest.json"));
-  expect(Array.map(demoTrace.tasks, progressOf)).toEqual(Array.map(manifest.tasks, progressOf));
+  expect(Array.map(demoTrace.tasks, planOf)).toEqual(Array.map(manifest.tasks, planOf));
 });
 
-it("the demo links each task to the manifest's recorded commits", () => {
-  const manifest = decodeManifest(repo(".cairn/manifest.json"));
+it("every landed demo task has a commit of its own, and only a landed or pending one is in the demo", () => {
+  // The demo derives progress from HEAD's commits: a task with one has landed, the rest are pending.
+  const landedWithout = Array.filter(
+    demoTrace.tasks,
+    (task) => task.status === "landed" && Array.isReadonlyArrayEmpty(task.commits),
+  );
+  expect(Array.map(landedWithout, (task) => task.id)).toEqual([]);
   expect(
-    Array.map(demoTrace.tasks, (task) => ({
-      id: task.id,
-      commits: Array.map(task.commits, (commit) => commit.sha),
-    })),
-  ).toEqual(Array.map(manifest.tasks, (task) => ({ id: task.id, commits: task.commits })));
+    Array.every(demoTrace.tasks, (task) =>
+      task.status === "landed"
+        ? Array.isReadonlyArrayNonEmpty(task.commits)
+        : task.status === "pending" && Array.isReadonlyArrayEmpty(task.commits),
+    ),
+  ).toBe(true);
 });
 
 it.each([

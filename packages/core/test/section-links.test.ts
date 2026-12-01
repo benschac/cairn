@@ -304,6 +304,9 @@ it("an item's tasks count toward its section's, and a task inside the section is
   expect(p1.next).toEqual([{ canStart: true, task: "t2", waitsOn: [] }]);
 });
 
+/** Every task pending: the links do not depend on what has finished. */
+const allPending: StatusOf = () => "pending";
+
 it("on this repo's plan, Fuzzy search needs Task detail through t95 needs t94, and the reverse link holds (spec.status.section-links#t2, prd.viewer.dependencies#v1)", () => {
   const manifest = Schema.decodeUnknownSync(Schema.fromJsonString(Manifest))(
     repo(".cairn/manifest.json"),
@@ -319,17 +322,12 @@ it("on this repo's plan, Fuzzy search needs Task detail through t95 needs t94, a
     spec: sectionsOf(repo(".cairn/spec.md")),
   };
   const index = indexOf({ manifest, prd, specIndex });
-  const statusOf: StatusOf = (task) =>
-    Option.match(
-      Array.findFirst(manifest.tasks, ({ id }) => id === task),
-      { onNone: () => "pending", onSome: ({ status }) => status },
-    );
   const pair = { needs: TaskId.make("t94"), task: TaskId.make("t95") };
   const fuzzy = sectionLinksOf(index, repoTree, PrdSectionId.make("prd.viewer.fuzzy-search"), {
-    statusOf,
+    statusOf: allPending,
   });
   const detail = sectionLinksOf(index, repoTree, PrdSectionId.make("prd.viewer.task-detail"), {
-    statusOf,
+    statusOf: allPending,
   });
   expect(
     Option.map(
@@ -352,8 +350,6 @@ it("on this repo's plan, Fuzzy search needs Task detail through t95 needs t94, a
     ),
   ).toEqual(Option.some(true));
 });
-
-const allPending: StatusOf = () => "pending";
 
 it("a task that builds a spec section under one that implements an item is one of the item's own tasks", () => {
   const index = indexOf({

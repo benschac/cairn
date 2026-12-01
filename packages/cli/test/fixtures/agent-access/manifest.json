@@ -15,10 +15,7 @@
       "prdSections": ["prd.store"],
       "specSections": ["spec.store"],
       "files": ["src/store.ts"],
-      "humanGate": { "required": false, "reasons": [] },
-      "commits": [],
-      "sessions": [],
-      "status": "pending"
+      "humanGate": { "required": false, "reasons": [] }
     }
   ]
 }

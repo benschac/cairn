@@ -39,7 +39,6 @@ const manifest = {
   tasks: [
     {
       branch: "plan/01-build",
-      commits: [],
       dependsOn: [],
       files: [],
       humanGate: { reasons: [], required: false },
@@ -48,9 +47,7 @@ const manifest = {
       parent: null,
       prdSections: ["prd.feature"],
       reasoning: "high",
-      sessions: [],
       specSections: ["spec.feature"],
-      status: "pending",
       title: "Build",
       worktree: null,
       category: "feature",

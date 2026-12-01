@@ -1,9 +1,18 @@
-import type { Config, Judgment, Judgments, Note, TraceJudgment } from "@prddd/contract";
+import type {
+  Config,
+  Judgment,
+  Judgments,
+  Manifest,
+  Note,
+  TaskId,
+  TaskStatus,
+  TraceJudgment,
+} from "@prddd/contract";
 import { inputsOf } from "@prddd/core/judging/questions";
 import { rollupOf } from "@prddd/core/rollup";
 import { traceOf } from "@prddd/core/trace";
 import type { TraceInput } from "@prddd/core/trace";
-import { Array, Effect, Equal, Option, Schema, Struct } from "effect";
+import { Array, Effect, Equal, Option, Record, Schema, Struct } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
 import { Git } from "./git.ts";
@@ -51,19 +60,12 @@ const staleMarked = Effect.fn("staleMarked")(function* (
   }));
 });
 
-/**
- * Everything `traceOf` reads, from the main checkout's `.cairn/` files and from git: the PRD and
- * spec, the manifest, the spec index, events, config and backfill when present, and the commits
- * `Git.log` reads for the backfill. The judgments are `judgments.json`'s, each marked stale when its
- * `inputHash` is no longer the one `inputHashesOf` gives its target. Notes are in `cairn.db`,
- * which `loadInputWithNotes` adds, so these have none.
- */
-export const loadTraceInput = Effect.gen(function* () {
+/** What `traceOf` reads for `manifest`, which the caller has read: every other input is loaded here. */
+const traceInputOf = Effect.fn("traceInputOf")(function* (manifest: Manifest) {
   const git = yield* Git;
-  const [prd, spec, manifest, specIndex, events, config, saved, backfill] = yield* Effect.all([
+  const [prd, spec, specIndex, events, config, saved, backfill] = yield* Effect.all([
     loadPrd,
     loadSpec,
-    loadManifest,
     loadSpecIndex,
     loadEvents,
     loadConfig,
@@ -91,6 +93,15 @@ export const loadTraceInput = Effect.gen(function* () {
     specIndex: index,
   } satisfies TraceInput;
 });
+
+/**
+ * Everything `traceOf` reads, from the main checkout's `.cairn/` files and from git: the PRD and
+ * spec, the manifest, the spec index, events, config and backfill when present, and the commits
+ * `Git.log` reads for the backfill. The judgments are `judgments.json`'s, each marked stale when its
+ * `inputHash` is no longer the one `inputHashesOf` gives its target. Notes are in `cairn.db`,
+ * which `loadInputWithNotes` adds, so these have none.
+ */
+export const loadTraceInput = Effect.flatMap(loadManifest, (manifest) => traceInputOf(manifest));
 
 /**
  * A note row in `cairn.db` that does not decode. The Trace is not built, and the caller reports it
@@ -141,3 +152,15 @@ export const loadInputWithNotes = <E, R>(notes: Effect.Effect<ReadonlyArray<Note
 
 /** The `Trace` of the repository (see `spec.server`). */
 export const loadTrace = Effect.map(loadTraceInput, traceOf);
+
+/**
+ * Each of `manifest`'s tasks with the status `prd status` derives for it from Git and the events.
+ * The manifest stores no status, so a caller that has to know which tasks have started reads it here.
+ */
+export const derivedStatusesOf = Effect.fn("derivedStatusesOf")(function* (manifest: Manifest) {
+  const input = yield* traceInputOf(manifest);
+  const trace = traceOf(input);
+  return Record.fromEntries(
+    Array.map(trace.tasks, ({ id, status }): readonly [TaskId, TaskStatus] => [id, status]),
+  );
+});

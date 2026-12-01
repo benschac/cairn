@@ -41,7 +41,6 @@ const branchOf = (id: string) => `plan/${String.slice(1)(id)}-task`;
 
 const taskOf = (id: string, parent: string | null) => ({
   branch: branchOf(id),
-  commits: [],
   dependsOn: [],
   files: ["src/store.ts"],
   humanGate: { reasons: [], required: false },
@@ -50,9 +49,7 @@ const taskOf = (id: string, parent: string | null) => ({
   parent,
   prdSections: ["prd.store"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.store"],
-  status: "pending",
   title: `Title of ${id}`,
   worktree: null,
 });

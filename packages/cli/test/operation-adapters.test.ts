@@ -175,7 +175,7 @@ it.effect(
     }).pipe(withPlatform),
 );
 
-it.effect("status --task t1 still refreshes the other tasks in manifest.json", () =>
+it.effect("status --task t1 reads every task and writes nothing to manifest.json", () =>
   Effect.gen(function* () {
     const cli = yield* sandbox;
     const fs = yield* FileSystem.FileSystem;
@@ -199,14 +199,8 @@ it.effect("status --task t1 still refreshes the other tasks in manifest.json", (
     });
     yield* fs.writeFileString(path.join(cli.root, ".cairn", "events.jsonl"), `${event}\n`);
     yield* cliLeg(["status", "--task", "t1"]).pipe(Effect.provide(cli.checkout));
-    const written = yield* Effect.flatMap(
-      fs.readFileString(file),
-      Schema.decodeEffect(Schema.fromJsonString(Manifest)),
-    );
-    expect(Array.map(written.tasks, (task) => [task.id, task.status])).toEqual([
-      ["t1", "pending"],
-      ["t2", "running"],
-    ]);
+    const after = yield* fs.readFileString(file);
+    expect(after).toBe(twoTasks);
   }).pipe(withPlatform),
 );
 

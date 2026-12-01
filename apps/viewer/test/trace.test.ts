@@ -26,7 +26,6 @@ const taskBase = {
   model: "m",
   parent: null,
   reasoning: "low",
-  sessions: [],
   status: "pending",
   title: "t",
   waiting: false,

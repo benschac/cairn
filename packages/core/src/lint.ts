@@ -56,7 +56,6 @@ const SEVERITY: { readonly [Rule in LintRule]: Severity } = {
   "index-drift": "warning",
   "missing-id": "error",
   "need-cycle": "error",
-  "no-commits-landed": "warning",
   "parent-mismatch": "error",
   "stale-section": "warning",
   "stale-task": "warning",
@@ -506,17 +505,11 @@ const sameGate = (one: HumanGate, other: HumanGate): boolean =>
   one.required === other.required &&
   Equal.equals(HashSet.fromIterable(one.reasons), HashSet.fromIterable(other.reasons));
 
-/** A landed task with no commits: its landing was never recorded. */
-const unrecorded = (task: ManifestTask): ReadonlyArray<Finding> =>
-  task.status === "landed" && Array.isReadonlyArrayEmpty(task.commits)
-    ? [taskFinding("no-commits-landed", `${task.id} is landed but has no commits.`)]
-    : [];
-
 /**
  * What is wrong with the manifest's stacks: parents and dependencies that are not tasks,
  * parents `placedOn` would not give from dependencies and orderings, orderings after
  * an unknown, needed or gated task or of a gated task, worktrees shared by tasks that could run at
- * the same time, gates plan-time detection would not give, and landed tasks with no commits.
+ * the same time, and gates plan-time detection would not give.
  */
 const stackFindings = (
   manifest: Manifest,
@@ -677,7 +670,6 @@ const stackFindings = (
       badOrderings(task),
       clashes(task, Array.take(tasks, at)),
       gateMismatch(task),
-      unrecorded(task),
     ]),
   );
 };

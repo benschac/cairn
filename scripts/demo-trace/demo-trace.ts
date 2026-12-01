@@ -3,22 +3,25 @@
 //   pnpm demo-trace            write the file
 //   pnpm demo-trace --check    write nothing; exit non-zero naming the first difference when the file is stale
 //
-// The Trace is built by `traceOf` from the PRD, the spec, the manifest, the spec index and the commits the manifest
-// records. The manifest holds each task's progress, not its history, so the events are synthesized from it. A done or
-// landed task gets `running` then `done` (a gated one passes through `blocked_on_human` and a human approval), stamped
-// with the task's time in `events.jsonl`, else its last commit's time, else the latest commit of any task. The
-// `running` event names the model only for a task with a recorded session, so the viewer shows the rest as planned.
-// A landed task's commits count as reached by the base branch.
+// The Trace is built by `traceOf` from the PRD, the spec, the manifest, the spec index, `.cairn/backfill.json` and the
+// commits of HEAD's ancestry. The manifest is the plan only. A task's commits are those HEAD reaches that carry its
+// Cairn-Task trailer or that the backfill names for it, by the rule `derive` uses; a task with one has landed and the
+// rest are pending. Only HEAD is read, never a branch name, `main` or `origin/*`, so one commit gives the same file on
+// every machine. A commit that carries a trailer and also regenerates this file is not in its own ancestry until it is
+// made, so the file is regenerated after it. The events are synthesized: a landed task gets `running` then `done` (a
+// gated one passes through `blocked_on_human` and a human approval), stamped with the task's time in `events.jsonl`,
+// else its last commit's time. The `running` event names the model only for a task one of whose commits names a
+// session, so the viewer shows the rest as planned.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import {
+  BackfillJson,
   Event,
   EventJson,
   Manifest,
   SpecIndexJson,
   TraceShared,
   defaultConfig,
-  emptyBackfill,
 } from "@prddd/contract";
 import { GitCommit } from "@prddd/core/derive";
 import { rollupOf } from "@prddd/core/rollup";
@@ -33,6 +36,7 @@ import {
   Logger,
   Option,
   Path,
+  Predicate,
   Record,
   Runtime,
   Schema,
@@ -43,7 +47,7 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { replaceFile } from "../../packages/cli/src/atomic-write.ts";
-import { eventsOf, firstDifference, latest, parseShown, SHOW_FORMAT } from "./plan.ts";
+import { eventsOf, firstDifference, latest, LOG_FORMAT, parseLogged, progressOf } from "./plan.ts";
 
 const OUTPUT = "apps/viewer/src/demo-trace.json";
 const APPROVER = "human:benjamin";
@@ -68,6 +72,7 @@ class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed",
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
 const decodeIndex = Schema.decodeUnknownEffect(SpecIndexJson);
+const decodeBackfill = Schema.decodeUnknownEffect(BackfillJson);
 // The demo is a shared export: it carries none of the private fields.
 const encodeTrace = Schema.encodeEffect(TraceShared);
 const decodeRecorded = Schema.decodeUnknownEffect(EventJson);
@@ -81,13 +86,14 @@ const build = Effect.fn("demo-trace.build")(function* () {
   const repo = yield* path.fromFileUrl(new URL("../../", import.meta.url));
   const read = (file: string) => fs.readFileString(path.join(repo, file));
 
-  const [prd, spec, manifestText, indexText, recordedText] = yield* Effect.all(
+  const [prd, spec, manifestText, indexText, recordedText, backfillText] = yield* Effect.all(
     [
       read(PRD_PATH),
       read(SPEC_PATH),
       read(".cairn/manifest.json"),
       read(".cairn/spec.json"),
       read(".cairn/events.jsonl"),
+      read(".cairn/backfill.json"),
     ],
     { concurrency: "unbounded" },
   );
@@ -98,8 +104,8 @@ const build = Effect.fn("demo-trace.build")(function* () {
   const recordedAt = Record.fromEntries(Array.map(recorded, ({ taskId, ts }) => [taskId, ts]));
   const manifest = yield* decodeManifest(manifestText);
   const index = yield* decodeIndex(indexText);
+  const backfill = yield* decodeBackfill(backfillText);
 
-  const shas = Array.flatMap(manifest.tasks, (task) => task.commits);
   // Runs a command in the repository, feeding it `stdin`, and returns its stdout; a non-zero exit fails with its stderr.
   const sh = (
     command: string,
@@ -122,53 +128,51 @@ const build = Effect.fn("demo-trace.build")(function* () {
           : yield* new CommandFailed({ command, exitCode, stderr: String.trim(stderr) });
       }),
     );
+  // HEAD's ancestry, newest first with no parent before its children, as `Git.log` walks it.
   const output = yield* sh(
     "git",
-    Array.appendAll(["show", "--no-walk=unsorted", "--name-only", `--format=${SHOW_FORMAT}`], shas),
+    ["log", "--date-order", "--no-renames", "--name-only", `--format=${LOG_FORMAT}`, "HEAD", "--"],
     "ignore",
   );
-  const shown = Record.fromIterableBy(parseShown(output), ({ sha }) => sha);
-
-  const everyTime = Array.map(Record.values(shown), ({ ts }) => ts);
-  const fallback = yield* Effect.fromOption(Array.head(everyTime)).pipe(Effect.orDie);
-  // The manifest lists a task's commits oldest first. The derivation takes them newest first, as
-  // `Git.log` lists them, and hands them on oldest first again.
+  const logged = parseLogged(output);
+  const progress = progressOf(manifest.tasks, backfill, logged);
+  const head = yield* Effect.fromOption(Array.head(logged)).pipe(Effect.orDie);
+  const progressFor = (task: Manifest["tasks"][number]) =>
+    Option.getOrElse(Record.get(progress, task.id), () => ({
+      commits: [],
+      status: "pending" as const,
+    }));
+  // The derivation takes a task's commits newest first, as `Git.log` lists them, and hands them on
+  // oldest first again. Each carries the task's spec sections, as the demo always showed them.
   const commits = yield* decodeCommits(
     Array.flatMap(manifest.tasks, (task) =>
-      Array.getSomes(
-        Array.map(Array.reverse(task.commits), (sha) =>
-          Option.map(Record.get(shown, sha), ({ ts: _ts, ...commit }) => ({
-            ...commit,
-            branch: null,
-            onBase: task.status === "landed",
-            sections: task.specSections,
-            session: Option.getOrNull(Array.head(task.sessions)),
-            taskId: task.id,
-          })),
-        ),
-      ),
+      Array.map(Array.reverse(progressFor(task).commits), ({ ts: _ts, ...commit }) => ({
+        ...commit,
+        branch: null,
+        onBase: true,
+        sections: task.specSections,
+      })),
     ),
   );
-  const newest = latest(everyTime, fallback);
-  const events = Array.flatMap(manifest.tasks, (task) =>
-    eventsOf(
+  const events = Array.flatMap(manifest.tasks, (task) => {
+    const { commits: own, status } = progressFor(task);
+    return eventsOf(
       task,
+      status,
+      Array.some(own, ({ session }) => Predicate.isNotNull(session)),
       task.humanGate.required,
       APPROVER,
       Option.getOrElse(Record.get(recordedAt, task.id), () =>
         latest(
-          Array.getSomes(
-            Array.map(task.commits, (sha) => Option.map(Record.get(shown, sha), ({ ts }) => ts)),
-          ),
-          newest,
+          Array.map(own, ({ ts }) => ts),
+          head.ts,
         ),
       ),
-    ),
-  );
+    );
+  });
 
   const trace = traceOf({
-    // Every synthesized commit carries its task's trailer, so none needs the backfill.
-    backfill: emptyBackfill,
+    backfill,
     commits,
     config: defaultConfig,
     events: yield* decodeEvents(events),

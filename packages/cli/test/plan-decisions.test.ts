@@ -21,7 +21,6 @@ import {
   Path,
   Ref,
   Schema,
-  String,
   Struct,
 } from "effect";
 import { SqlClient } from "effect/sql";
@@ -324,10 +323,10 @@ it.effect("--respec on a started stack fails with respec-refused", () =>
     const reviewed = yield* Effect.map(next(statements.decision, null, {}), requireDecision);
     const offered = yield* Effect.map(next(reviewed.decision, "yes"), requireDecision);
     yield* next(offered.decision, "yes");
-    const manifest = yield* fs.readFileString(at("manifest.json"));
+    // t1 starts: its derived status leaves pending. The manifest stores none.
     yield* fs.writeFileString(
-      at("manifest.json"),
-      String.replace('"status": "pending"', '"status": "running"')(manifest),
+      at("events.jsonl"),
+      '{"ts":"2026-11-30T00:00:00.000Z","taskId":"t1","status":"running"}\n',
     );
     const refused = yield* Effect.flip(startWith({ ...input, respec: true }));
     expect(refused).toMatchObject({
@@ -474,14 +473,11 @@ it.effect("planning again leaves a task waiting on a person as it was, field for
     const decode = Schema.decodeEffect(Schema.fromJsonString(Manifest));
     const firstText = yield* fs.readFileString(at("manifest.json"));
     const first = yield* decode(firstText);
-    const gated = Array.map(first.tasks, (task) =>
-      task.id === "t1" ? { ...task, status: "blocked_on_human" as const } : task,
-    );
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(Manifest))({
-      ...first,
-      tasks: gated,
-    });
-    yield* fs.writeFileString(at("manifest.json"), encoded);
+    // t1 runs and waits on a person: the events say so, and the manifest holds only the plan.
+    const waiting =
+      '{"ts":"2026-11-30T00:00:00.000Z","taskId":"t1","status":"running"}\n' +
+      '{"ts":"2026-11-30T00:01:00.000Z","taskId":"t1","status":"blocked_on_human"}\n';
+    yield* fs.writeFileString(at("events.jsonl"), waiting);
     const planned = yield* fs.readFileString(at("prd.md"));
     yield* fs.writeFileString(at("prd.md"), planned + "\n## Share {#prd.share}\n\nShare a note.\n");
     const again = yield* Effect.map(start, requireDecision);
@@ -489,10 +485,10 @@ it.effect("planning again leaves a task waiting on a person as it was, field for
     yield* next(tasks.decision, "yes");
     const afterText = yield* fs.readFileString(at("manifest.json"));
     const after = yield* decode(afterText);
-    expect(Array.findFirst(after.tasks, ({ id }) => id === "t1")).toEqual(Array.head(gated));
+    expect(Array.findFirst(after.tasks, ({ id }) => id === "t1")).toEqual(Array.head(first.tasks));
     expect(Array.length(after.tasks)).toBe(2);
     const events = yield* fs.readFileString(at("events.jsonl"));
-    expect(events).toBe("");
+    expect(events).toBe(waiting);
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 

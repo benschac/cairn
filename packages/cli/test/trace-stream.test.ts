@@ -52,7 +52,7 @@ it.live(
       yield* fs.writeFileString(file("prd.md"), "# PRD {#prd.product}");
       yield* fs.writeFileString(file("spec.md"), "# Spec {#spec.spec}");
       const manifest =
-        '{"version":1,"feature":"product","baseBranch":"main","tasks":[{"branch":"plan/01-one","commits":[],"dependsOn":[],"files":[],"humanGate":{"required":false,"reasons":[]},"id":"t1","model":"sonnet","parent":null,"prdSections":["prd.product"],"reasoning":"high","sessions":[],"specSections":["spec.spec"],"status":"pending","title":"One","worktree":null}]}';
+        '{"version":1,"feature":"product","baseBranch":"main","tasks":[{"branch":"plan/01-one","dependsOn":[],"files":[],"humanGate":{"required":false,"reasons":[]},"id":"t1","model":"sonnet","parent":null,"prdSections":["prd.product"],"reasoning":"high","specSections":["spec.spec"],"title":"One","worktree":null}]}';
       yield* fs.writeFileString(file("manifest.json"), "{");
       const running = '{"ts":"2026-11-29T12:00:00.000Z","taskId":"t1","status":"running"}\n';
       let seen = 0;
@@ -206,7 +206,7 @@ it.live("reads a version-two notes database without migrating the source checkou
 );
 
 const oneTask =
-  '{"version":1,"feature":"product","baseBranch":"main","tasks":[{"branch":"plan/01-one","commits":[],"dependsOn":[],"files":[],"humanGate":{"required":false,"reasons":[]},"id":"t1","model":"sonnet","parent":null,"prdSections":["prd.product"],"reasoning":"high","sessions":[],"specSections":["spec.spec"],"status":"pending","title":"One","worktree":null}]}';
+  '{"version":1,"feature":"product","baseBranch":"main","tasks":[{"branch":"plan/01-one","dependsOn":[],"files":[],"humanGate":{"required":false,"reasons":[]},"id":"t1","model":"sonnet","parent":null,"prdSections":["prd.product"],"reasoning":"high","specSections":["spec.spec"],"title":"One","worktree":null}]}';
 const runningLine = '{"ts":"2026-11-29T12:00:00.000Z","taskId":"t1","status":"running"}\n';
 
 /** A temporary repository whose `.cairn/` builds a trace with one task. */

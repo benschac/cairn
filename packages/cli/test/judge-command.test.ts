@@ -48,7 +48,6 @@ const manifestOf = (model: string) =>
     tasks: [
       {
         branch: "cairn-mvp/01-store",
-        commits: [],
         dependsOn: [],
         files: ["src/store.ts"],
         humanGate: { reasons: [], required: false },
@@ -57,9 +56,7 @@ const manifestOf = (model: string) =>
         parent: null,
         prdSections: ["prd.store"],
         reasoning: "high",
-        sessions: [],
         specSections: ["spec.store"],
-        status: "pending",
         title: "Add the store",
         worktree: null,
       },
@@ -397,7 +394,6 @@ const sharingManifest = (count: number, file = "src/store.ts") =>
     feature: "product",
     tasks: Array.map(Array.range(1, count), (n) => ({
       branch: `cairn-mvp/0${n}-store-${n}`,
-      commits: [],
       dependsOn: [],
       files: [file],
       humanGate: { reasons: [], required: false },
@@ -406,9 +402,7 @@ const sharingManifest = (count: number, file = "src/store.ts") =>
       parent: null,
       prdSections: ["prd.store"],
       reasoning: "high",
-      sessions: [],
       specSections: ["spec.store"],
-      status: "pending",
       title: `Store part ${n}`,
       worktree: `wt-${n}`,
     })),

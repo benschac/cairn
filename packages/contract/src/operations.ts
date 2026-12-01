@@ -30,7 +30,6 @@ export const LintRule = Schema.Literals([
   "draft-statement",
   "unproved-statement",
   "task-without-statement",
-  "no-commits-landed",
   "bad-diagram",
   "diagram-drift",
   "unclosed-fence",

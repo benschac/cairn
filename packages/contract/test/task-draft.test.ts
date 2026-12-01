@@ -67,13 +67,10 @@ it("a manifest task has every field of a draft, and the fields only prddd writes
   expect(Array.difference(draft, task)).toEqual([]);
   expect(Array.difference(task, draft)).toEqual([
     "branch",
-    "commits",
     "humanGate",
     "id",
     "orderedAfter",
     "parent",
-    "sessions",
-    "status",
     "worktree",
   ]);
 });

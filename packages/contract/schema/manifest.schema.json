@@ -78,18 +78,6 @@
               "required": ["required", "reasons"],
               "additionalProperties": true
             },
-            "status": {
-              "type": "string",
-              "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
-            },
-            "commits": {
-              "type": "array",
-              "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
-            },
-            "sessions": {
-              "type": "array",
-              "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
-            },
             "category": { "type": "string", "minLength": 1 },
             "orderedAfter": {
               "type": "array",
@@ -117,10 +105,7 @@
             "worktree",
             "model",
             "reasoning",
-            "humanGate",
-            "status",
-            "commits",
-            "sessions"
+            "humanGate"
           ],
           "additionalProperties": true
         }
@@ -190,18 +175,6 @@
             "required": ["required", "reasons"],
             "additionalProperties": true
           },
-          "status": {
-            "type": "string",
-            "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
-          },
-          "commits": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
-          },
-          "sessions": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
-          },
           "category": { "type": "string", "minLength": 1 },
           "orderedAfter": {
             "type": "array",
@@ -229,10 +202,7 @@
           "worktree",
           "model",
           "reasoning",
-          "humanGate",
-          "status",
-          "commits",
-          "sessions"
+          "humanGate"
         ],
         "additionalProperties": true
       }

@@ -37,7 +37,6 @@ it.effect(
         parent: null,
         prdSections: ["prd.goal"],
         reasoning: "high",
-        sessions: [],
         specSections: ["spec.goal"],
         status: "blocked_on_human",
         title: "Build",

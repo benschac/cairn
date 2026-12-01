@@ -60,7 +60,6 @@ const trace = Schema.decodeSync(Trace)({
       parent: null,
       prdSections: ["prd.goal"],
       reasoning: "low",
-      sessions: [],
       specSections: ["spec.panes"],
       status: "pending",
       title: "Size the chart",

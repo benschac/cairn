@@ -156,7 +156,9 @@ const setup = (prd: string) =>
       );
     };
     const needs = (options: PlanOptions) =>
-      needsPlanner(options).pipe(Effect.provide(MainCheckout.fixed(root)));
+      needsPlanner(options).pipe(
+        Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), Git.memory())),
+      );
     return { needs, run, text };
   });
 

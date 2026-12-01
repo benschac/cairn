@@ -73,6 +73,7 @@ const failing = (error: { readonly message: string }) =>
 const NOW = DateTime.makeUnsafe("2026-11-24T12:00:00.000Z");
 const evidence = (decided: ReadonlyArray<Decided>): Evidence => ({
   trailers: [],
+  backfilled: [],
   merged: [],
   open: [],
   worktrees: [],
@@ -191,7 +192,6 @@ await test("the report frees a task whose only claim the judge ended, and keeps 
     tasks: [
       {
         branch: "demo/01-work",
-        commits: [],
         dependsOn: [],
         files: [],
         humanGate: { reasons: [], required: false },
@@ -200,9 +200,7 @@ await test("the report frees a task whose only claim the judge ended, and keeps 
         parent: null,
         prdSections: ["prd.demo"],
         reasoning: "low",
-        sessions: [],
         specSections: ["spec.demo"],
-        status: "pending",
         title: "Build t1",
         worktree: null,
       },

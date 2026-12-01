@@ -32,7 +32,8 @@ export type PublicEvent = typeof PublicEvent.Type;
 
 /**
  * A task with its status, model and reasoning, and its place in the stacks (`branch`, `parent`).
- * Its commits are only a count; its sessions, files and worktree are left out.
+ * Its commits are only a count, so their sessions stay out with them; its files and worktree are
+ * left out.
  */
 export const PublicTask = Schema.Struct({
   branch: task.branch,
