@@ -462,6 +462,9 @@ export const openLink = (model: Model, link: Link): Return =>
  * resolve: the ones that were waiting for data that has arrived. They were counted as open before
  * their elements were in the page, so the old link and the new one share them.
  */
+/** Whether two asks to bring a turn into view name the same turn, or are both absent. */
+const sameTurnScroll = Option.makeEquivalence(String.Equivalence);
+
 const openedFrom = (model: Model, link: Link, maybeArrivedFrom: Option.Option<number>): Return =>
   Option.match(traceOf(model), {
     onNone: () => ({
@@ -479,7 +482,14 @@ const openedFrom = (model: Model, link: Link, maybeArrivedFrom: Option.Option<nu
       const walked: Model = Array.reduce(steps, clearedForLink(model), (current: Model, step) =>
         appliedStep(trace, current, step),
       );
-      const applied = UiStruct.evolve(walked, {
+      // A link resolved again as its data arrives keeps its ask to bring a turn into view. The turn
+      // list waits for its turn, so a new ask would only scroll back a pane the reader has moved.
+      const asked: Model =
+        Option.isSome(maybeArrivedFrom) &&
+        sameTurnScroll(walked.maybeTurnScroll, model.maybeTurnScroll)
+          ? UiStruct.evolve(walked, { turnScrollRequest: () => model.turnScrollRequest })
+          : walked;
+      const applied = UiStruct.evolve(asked, {
         maybeLinkNotice: () => noticeOf(Result.succeed(resolution)),
         navigation: () =>
           Option.match(resolution.waiting, {
