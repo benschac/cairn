@@ -282,7 +282,13 @@
       "dependsOn": [],
       "defers": [
         "prd.v2-diverging-state",
-        "prd.v2-multiplayer-on-cloudflare",
+        "prd.v2-multiplayer-on-cloudflare.architecture",
+        "prd.v2-multiplayer-on-cloudflare.event-log",
+        "prd.v2-multiplayer-on-cloudflare.notes",
+        "prd.v2-multiplayer-on-cloudflare.presence",
+        "prd.v2-multiplayer-on-cloudflare.permissions",
+        "prd.v2-multiplayer-on-cloudflare.code-and-sessions",
+        "prd.v2-multiplayer-on-cloudflare.multiplayer-acceptance-criteria",
         "prd.known-gaps",
         "prd.later",
         "prd.refactors.layer-config"
@@ -330,7 +336,7 @@
         "body": null,
         "prd": {}
       },
-      "indexedFrom": "5d73f51aaf38bebc5a0f008107b1f48d17bf7a99211504c48292b09443031f43"
+      "indexedFrom": "66fb78e64c2c58e8da9ca2a8beea0cce54144a15b00f3021dc90896c0314e1b7"
     },
     {
       "id": "spec.package-layout",
@@ -42499,6 +42505,7 @@
         "spec.hosted-launch.policy",
         "spec.hosted-launch.worker-and-storage",
         "spec.hosted-launch.accounts-and-workspaces",
+        "spec.hosted-launch.cloudflare-sign-in",
         "spec.hosted-launch.entitlements",
         "spec.hosted-launch.room",
         "spec.hosted-launch.revisions",
@@ -42563,7 +42570,7 @@
         {
           "id": "spec.hosted-launch#r7",
           "level": "must",
-          "text": "The launch builds accounts, one room per PRD, D1, R2 and the Alchemy deploy, only as far as the `prd.launch` sections ask for them, and Cloudflare sign-in as `prd.v2-multiplayer-on-cloudflare.accounts` describes it."
+          "text": "The launch builds accounts, one room per PRD, D1, R2 and the Alchemy deploy, only as far as the `prd.launch` sections ask for them; `spec.hosted-launch.cloudflare-sign-in` implements the Accounts section of `prd.v2-multiplayer-on-cloudflare`."
         },
         {
           "id": "spec.hosted-launch#r8",
@@ -42717,7 +42724,7 @@
         }
       ],
       "writtenFrom": {
-        "body": "8aa3eae5844ae7fa2c1c4e47f02e539d87898b9a463d84d00c9cd0da71b25a3f",
+        "body": "0e254c1efbfae8d506601556ad9c10ad4663acec0a1a1208283784776f79e594",
         "prd": {
           "prd.launch": "13b3536538d9ac7143995e150131fb8c63a4706f31a2d377927fc6c64c226702"
         },
@@ -45302,11 +45309,7 @@
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
-      "implements": [
-        "prd.launch",
-        "prd.launch.workspaces",
-        "prd.v2-multiplayer-on-cloudflare.accounts"
-      ],
+      "implements": ["prd.launch", "prd.launch.workspaces"],
       "files": [
         "apps/hosted/src/auth.ts",
         "apps/hosted/src/mailer.ts",
@@ -45317,8 +45320,8 @@
       "dependsOn": ["spec.hosted-launch.worker-and-storage"],
       "defers": [],
       "context": [],
-      "tasks": ["t197", "t306"],
-      "summary": "Builds sign-in (GitHub, Google, Cloudflare, magic link) on Better Auth in the Worker with D1, account linking, a magic-link confirmation of a first Cloudflare sign-in, device authorization, workspaces via the organization plugin, a Mailer service, personal-workspace creation at sign-up, and the /api/me and /api/workspaces routes.",
+      "tasks": ["t197"],
+      "summary": "Builds sign-in (GitHub, Google, magic link) on Better Auth in the Worker with D1, account linking, device authorization, workspaces via the organization plugin, a Mailer service, personal-workspace creation at sign-up, and the /api/me and /api/workspaces routes. Cloudflare sign-in is spec.hosted-launch.cloudflare-sign-in.",
       "requirements": [
         {
           "id": "spec.hosted-launch.accounts-and-workspaces#r1",
@@ -45328,7 +45331,7 @@
         {
           "id": "spec.hosted-launch.accounts-and-workspaces#r2",
           "level": "must",
-          "text": "Users can sign in with GitHub, Google, Cloudflare or a magic link."
+          "text": "Users can sign in with GitHub, Google or a magic link, and with Cloudflare as spec.hosted-launch.cloudflare-sign-in adds it."
         },
         {
           "id": "spec.hosted-launch.accounts-and-workspaces#r3",
@@ -45343,7 +45346,7 @@
         {
           "id": "spec.hosted-launch.accounts-and-workspaces#r5",
           "level": "must",
-          "text": "A sign-in joins the existing user with the same email only when the provider has confirmed that email, so GitHub, Google, Cloudflare and a magic link to one address reach one user."
+          "text": "A sign-in joins the existing user with the same email only when the provider has confirmed that email, so GitHub, Google and a magic link to one address reach one user."
         },
         {
           "id": "spec.hosted-launch.accounts-and-workspaces#r6",
@@ -45419,31 +45422,6 @@
           "id": "spec.hosted-launch.accounts-and-workspaces#r20",
           "level": "must",
           "text": "PRDs in a personal workspace can still have guests."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#r21",
-          "level": "must",
-          "text": "Cloudflare sign-in uses Better Auth's `cloudflare` provider with the `user-details.read` scope and no other."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#r22",
-          "level": "must",
-          "text": "prddd's Cloudflare OAuth client is public: a client ID and no secret, with PKCE on the token request."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#r23",
-          "level": "must-not",
-          "text": "A first sign-in with a Cloudflare account must not create a session or a user; it records a pending link in Better Auth's verification table and sends a magic link to the account's email through `Mailer`."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#r24",
-          "level": "must",
-          "text": "Following that magic link signs the person in to the user with that email, or signs them up when there is none, and links the Cloudflare account; a later sign-in with a linked Cloudflare account goes straight in."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#r25",
-          "level": "must",
-          "text": "A pending Cloudflare link works once and expires after five minutes."
         }
       ],
       "artifacts": [
@@ -45559,24 +45537,6 @@
           "kind": "example",
           "proves": [],
           "text": "A Google sign-in, stubbed with a confirmed email, joins the magic-link user; an unconfirmed email does not."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#t5",
-          "kind": "integration",
-          "proves": ["prd.v2-multiplayer-on-cloudflare.accounts#v1"],
-          "text": "A first Cloudflare sign-in, stubbed with the email of an existing GitHub user, gives no session and sends one mail to that address; following its link signs in as the GitHub user and links the Cloudflare account, and a second Cloudflare sign-in then gives a session at once. The link is refused a second time and after five minutes."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#t6",
-          "kind": "example",
-          "proves": [],
-          "text": "A first Cloudflare sign-in to an address with no user creates no user until its link is followed."
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#t7",
-          "kind": "example",
-          "proves": ["prd.v2-multiplayer-on-cloudflare.accounts#v2"],
-          "text": "Cloudflare's authorization URL carries user-details.read as its only scope and a PKCE challenge, and the token request sends no client secret."
         }
       ],
       "decisions": [
@@ -45609,28 +45569,200 @@
           "id": "spec.hosted-launch.accounts-and-workspaces#d6",
           "text": "sharedWithMe exposes only the workspace name of workspaces where the user is not a member.",
           "why": null
-        },
-        {
-          "id": "spec.hosted-launch.accounts-and-workspaces#d7",
-          "text": "A first Cloudflare sign-in is confirmed by a magic link to its email before it reaches or creates a user.",
-          "why": "Cloudflare's /user answer does not say whether the email is confirmed, so trusting it would let a Cloudflare account registered under someone else's address reach that person's user or create one in their name."
         }
       ],
       "writtenFrom": {
         "body": "6b1cf5c74fa37ccb59f341e93c97ccb8454d625fc585ff55121a32f5fdf1fac1",
         "prd": {
           "prd.launch": "e72fa3b38485d72aad7742e1e2e6f682fbc64a7664a9943cf115a1b2a3bed3d2",
-          "prd.launch.workspaces": "4141ebf8a4edd0701da9496f66211fb0100eb9968742e53b94a2dbdeb69bb934",
-          "prd.v2-multiplayer-on-cloudflare.accounts": "288ddfe3383d753b9094571b4c0b842fc7f68d234a763ebc5c5ffd574cd2a3a9"
+          "prd.launch.workspaces": "4141ebf8a4edd0701da9496f66211fb0100eb9968742e53b94a2dbdeb69bb934"
         }
       },
-      "indexedFrom": "284c818783c0ee911abc17f7edec5677a1a7a6a6d686278d826738aff504d40c"
+      "indexedFrom": "d5124747e6ee7769b138c10242437b278788ba60b9372df88d9ab90b98236e57"
+    },
+    {
+      "id": "spec.hosted-launch.cloudflare-sign-in",
+      "title": "Cloudflare sign-in",
+      "level": 3,
+      "line": 7219,
+      "parent": "spec.hosted-launch",
+      "children": [],
+      "human": false,
+      "implements": ["prd.v2-multiplayer-on-cloudflare.accounts"],
+      "files": [
+        "packages/contract/src/hosted/api.ts",
+        "apps/hosted/src/auth.ts",
+        "apps/hosted/src/http/cloudflare-sign-in.ts",
+        "apps/hosted/src/config.ts",
+        "apps/hosted/alchemy.run.ts",
+        "apps/viewer/src/hosted/model.ts",
+        "apps/viewer/src/hosted/update.ts",
+        "apps/viewer/src/hosted/view/signInView.ts",
+        "apps/hosted/test/cloudflare-sign-in.test.ts",
+        "apps/hosted/test/config.test.ts",
+        "apps/viewer/test/hosted/shell.scene.test.ts",
+        "apps/docs/pages/12-self-hosting.md"
+      ],
+      "dependsOn": [
+        "spec.hosted-launch.accounts-and-workspaces",
+        "spec.hosted-launch.workspace-screens",
+        "spec.hosted-launch.self-hosting"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t306"],
+      "summary": "Adds Cloudflare as a fourth way in: Better Auth's cloudflare provider as a public PKCE client limited to user-details.read, and a confirmation link, bound to the browser that started the sign-in, before a first Cloudflare sign-in reaches or creates a user.",
+      "requirements": [
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r1",
+          "level": "must",
+          "text": "Cloudflare sign-in uses Better Auth's `cloudflare` provider with `user-details.read` as its only scope."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r2",
+          "level": "must",
+          "text": "The Worker refuses, with 400, a Cloudflare sign-in request that names a scope, before Better Auth sees it."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r3",
+          "level": "must",
+          "text": "prddd's Cloudflare OAuth client is public: a client ID and no secret, with PKCE on the token request."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r4",
+          "level": "must",
+          "text": "`PRDDD_AUTH` may name `cloudflare`, and its client ID is read from `PRDDD_CLOUDFLARE_CLIENT_ID`, not a `CLOUDFLARE_` name."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r5",
+          "level": "must",
+          "text": "`Way` gains `cloudflare` after `google`, and the sign-in screen draws its button."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r6",
+          "level": "must-not",
+          "text": "A first sign-in with a Cloudflare account must not create a session or a user; it records a pending link in Better Auth's verification table, sets a cookie naming it in the browser that signed in, and sends a confirmation link to the account's email through `Mailer`."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r7",
+          "level": "must",
+          "text": "Following the confirmation link in the browser holding that cookie signs the person in to the user with that email, or signs them up when there is none, and links the Cloudflare account."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r8",
+          "level": "must-not",
+          "text": "Following the confirmation link in a browser without that cookie must not sign anyone in or link anything."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r9",
+          "level": "must",
+          "text": "The confirmation link is prddd's own route, GET /api/cloudflare-sign-in/confirm, and works when `PRDDD_AUTH` names `cloudflare` without `email`, without turning on sign-in by email."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r10",
+          "level": "must",
+          "text": "A pending link works once and expires after five minutes."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#r11",
+          "level": "must",
+          "text": "A later sign-in with a linked Cloudflare account goes straight in."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Confirms a first Cloudflare sign-in from the emailed link and the browser's pending-link cookie.",
+          "id": "spec.hosted-launch.cloudflare-sign-in#route:get-api-cloudflare-sign-in-confirm",
+          "kind": "route",
+          "location": "apps/hosted/src/http/cloudflare-sign-in.ts",
+          "name": "GET /api/cloudflare-sign-in/confirm"
+        },
+        {
+          "description": "Tests for Cloudflare sign-in and its confirmation.",
+          "id": "spec.hosted-launch.cloudflare-sign-in#file:cloudflare-sign-in-test-ts",
+          "kind": "file",
+          "location": "apps/hosted/test/cloudflare-sign-in.test.ts",
+          "name": "apps/hosted/test/cloudflare-sign-in.test.ts"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t1",
+          "kind": "integration",
+          "proves": ["prd.v2-multiplayer-on-cloudflare.accounts#v1"],
+          "text": "A first Cloudflare sign-in, stubbed with the email of an existing GitHub user, gives no session and sends one mail to that address; following its link in the same browser signs in as the GitHub user and links the Cloudflare account, and a second Cloudflare sign-in then gives a session at once. The link is refused a second time and after five minutes."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t2",
+          "kind": "integration",
+          "proves": [],
+          "text": "Following that link without the browser's cookie gives no session and links nothing, and the next Cloudflare sign-in sends a mail again."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t3",
+          "kind": "example",
+          "proves": [],
+          "text": "A first Cloudflare sign-in to an address with no user creates no user until its link is followed."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t4",
+          "kind": "integration",
+          "proves": [],
+          "text": "With PRDDD_AUTH set to cloudflare alone, the flow works, and a request for a magic link by email is refused."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t5",
+          "kind": "example",
+          "proves": ["prd.v2-multiplayer-on-cloudflare.accounts#v2"],
+          "text": "Cloudflare's authorization URL carries user-details.read as its only scope and a PKCE challenge, the token request sends no client secret, and a sign-in request that names another scope is refused with 400."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#t6",
+          "kind": "scene",
+          "proves": [],
+          "text": "Ways in that hold cloudflare draw a Cloudflare button, and after a first Cloudflare sign-in the screen says to open the mail in this browser."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#d1",
+          "text": "A first Cloudflare sign-in is confirmed by a link to its email before it reaches or creates a user.",
+          "why": "Cloudflare's /user answer does not say whether the email is confirmed, so trusting it would let a Cloudflare account registered under someone else's address reach that person's user or create one in their name."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#d2",
+          "text": "The confirmation link links the Cloudflare account only in the browser that started the sign-in.",
+          "why": "The mailbox alone does not prove control of the Cloudflare account; without the cookie, a mail sent to someone who did not start the sign-in could attach a stranger's Cloudflare account to their user."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#d3",
+          "text": "The confirmation link is prddd's own route, not Better Auth's magic-link route.",
+          "why": "Better Auth's magic-link verify route is off when PRDDD_AUTH lacks email, and turning on cloudflare must not turn on sign-in by email."
+        },
+        {
+          "id": "spec.hosted-launch.cloudflare-sign-in#d4",
+          "text": "The Worker refuses a Cloudflare sign-in request that names a scope.",
+          "why": "Better Auth adds scopes the caller names to the provider's default."
+        }
+      ],
+      "writtenFrom": {
+        "body": "917285f7e558e966bdfef496f238f5df5a0ea1955f813e0984fd4cb7fe590e9e",
+        "prd": {
+          "prd.v2-multiplayer-on-cloudflare.accounts": "9bced24f4f92cab97fb02e238901666d2adef3f6ce53eeee279c2be433ee98a2"
+        },
+        "spec": {
+          "spec.hosted-launch.accounts-and-workspaces": "d5124747e6ee7769b138c10242437b278788ba60b9372df88d9ab90b98236e57",
+          "spec.hosted-launch.workspace-screens": "bfe4294fe1543d03d9e66b2a871a4d8fd79a886a29e2790293484735aeeda0ed",
+          "spec.hosted-launch.self-hosting": "569f361020a18e1ffff67bf4732d333ef855183e9905f3eb38300360475eb0d8"
+        }
+      },
+      "indexedFrom": "917285f7e558e966bdfef496f238f5df5a0ea1955f813e0984fd4cb7fe590e9e"
     },
     {
       "id": "spec.hosted-launch.entitlements",
       "title": "Entitlements",
       "level": 3,
-      "line": 7224,
+      "line": 7243,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -45968,7 +46100,7 @@
       "id": "spec.hosted-launch.room",
       "title": "Room",
       "level": 3,
-      "line": 7257,
+      "line": 7276,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46418,7 +46550,7 @@
       "id": "spec.hosted-launch.revisions",
       "title": "Revisions",
       "level": 3,
-      "line": 7326,
+      "line": 7345,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46764,7 +46896,7 @@
       "id": "spec.hosted-launch.document-directory",
       "title": "Document directory",
       "level": 3,
-      "line": 7374,
+      "line": 7393,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47020,7 +47152,7 @@
       "id": "spec.hosted-launch.members-and-invitations",
       "title": "Members and invitations",
       "level": 3,
-      "line": 7400,
+      "line": 7419,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47339,7 +47471,7 @@
       "id": "spec.hosted-launch.agent-credentials-and-gate-approvals",
       "title": "Agent credentials and gate approvals",
       "level": 3,
-      "line": 7447,
+      "line": 7466,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47681,7 +47813,7 @@
       "id": "spec.hosted-launch.visibility",
       "title": "Visibility",
       "level": 3,
-      "line": 7485,
+      "line": 7504,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48086,7 +48218,7 @@
       "id": "spec.hosted-launch.discussion",
       "title": "Discussion",
       "level": 3,
-      "line": 7557,
+      "line": 7576,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48482,7 +48614,7 @@
       "id": "spec.hosted-launch.links-between-prds",
       "title": "Links between PRDs",
       "level": 3,
-      "line": 7601,
+      "line": 7620,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48716,7 +48848,7 @@
       "id": "spec.hosted-launch.data-sources",
       "title": "Data sources",
       "level": 3,
-      "line": 7624,
+      "line": 7643,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48941,7 +49073,7 @@
       "id": "spec.hosted-launch.workspace-screens",
       "title": "Workspace screens",
       "level": 3,
-      "line": 7651,
+      "line": 7670,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48978,7 +49110,7 @@
       ],
       "defers": [],
       "context": [],
-      "tasks": ["t217", "t218", "t219", "t220", "t221", "t306"],
+      "tasks": ["t217", "t218", "t219", "t220", "t221"],
       "summary": "Builds the hosted screens around the existing reader: sign-in, workspace switcher, PRD list, editor with stale-save handling, history and restore, shared and explore pages, empty states, limit notes and live room updates.",
       "requirements": [
         {
@@ -49293,7 +49425,7 @@
       "id": "spec.hosted-launch.route-guard",
       "title": "Who can open a screen",
       "level": 3,
-      "line": 7708,
+      "line": 7727,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -49497,7 +49629,7 @@
       "id": "spec.hosted-launch.workspace-settings",
       "title": "Workspace settings",
       "level": 3,
-      "line": 7750,
+      "line": 7769,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -49705,7 +49837,7 @@
       "id": "spec.hosted-launch.sharing-dialog",
       "title": "Sharing dialog",
       "level": 3,
-      "line": 7771,
+      "line": 7790,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -49905,7 +50037,7 @@
       "id": "spec.hosted-launch.comments-in-the-reader",
       "title": "Comments in the reader",
       "level": 3,
-      "line": 7807,
+      "line": 7826,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -50102,7 +50234,7 @@
       "id": "spec.hosted-launch.cairn-connect",
       "title": "`prd connect`",
       "level": 3,
-      "line": 7843,
+      "line": 7862,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -50532,7 +50664,7 @@
       "id": "spec.hosted-launch.plan-source",
       "title": "Plan source",
       "level": 3,
-      "line": 7885,
+      "line": 7904,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -50768,7 +50900,7 @@
       "id": "spec.hosted-launch.billing",
       "title": "Billing",
       "level": 3,
-      "line": 7917,
+      "line": 7936,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -51140,7 +51272,7 @@
       "id": "spec.hosted-launch.self-hosting",
       "title": "Self-hosting",
       "level": 3,
-      "line": 7971,
+      "line": 7990,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -51169,7 +51301,7 @@
       ],
       "defers": [],
       "context": [],
-      "tasks": ["t230", "t231", "t232", "t233", "t306"],
+      "tasks": ["t230", "t231", "t232", "t233"],
       "summary": "Makes the hosted Worker deployable by anyone in their own Cloudflare account via schema-decoded settings and `alchemy deploy`. Adds operator-token backup and restore routes with CLI commands, four short docs pages, and a weekly restore-drill workflow.",
       "requirements": [
         {
@@ -51321,11 +51453,6 @@
           "id": "spec.hosted-launch.self-hosting#r30",
           "level": "must",
           "text": "Editing `restore-drill.yml` is a change to a gated path, so a person approves it."
-        },
-        {
-          "id": "spec.hosted-launch.self-hosting#r31",
-          "level": "must",
-          "text": "Cloudflare's client ID is read from `PRDDD_CLOUDFLARE_CLIENT_ID`, not from a `CLOUDFLARE_` name."
         }
       ],
       "artifacts": [
@@ -51538,13 +51665,13 @@
           "prd.launch.acceptance": "d21953278a31b4c6851f3077f30045e55d20ff1c202679ab6f932597c377f9a9"
         }
       },
-      "indexedFrom": "175f5f0e71e2a0255924810a26639c9470099cf33154cd19e0053b44cb0d613c"
+      "indexedFrom": "569f361020a18e1ffff67bf4732d333ef855183e9905f3eb38300360475eb0d8"
     },
     {
       "id": "spec.hosted-launch.launch-acceptance",
       "title": "Launch acceptance",
       "level": 3,
-      "line": 8031,
+      "line": 8050,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -51694,7 +51821,7 @@
       "id": "spec.hosted-launch.local-development",
       "title": "Local development",
       "level": 3,
-      "line": 8073,
+      "line": 8092,
       "parent": "spec.hosted-launch",
       "children": [
         "spec.hosted-launch.local-development.one-declaration",
@@ -51829,7 +51956,7 @@
       "id": "spec.hosted-launch.local-development.one-declaration",
       "title": "One declaration",
       "level": 4,
-      "line": 8101,
+      "line": 8120,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -52089,7 +52216,7 @@
       "id": "spec.hosted-launch.local-development.pnpm-dev-hosted",
       "title": "`pnpm dev:hosted`",
       "level": 4,
-      "line": 8165,
+      "line": 8184,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -52427,7 +52554,7 @@
       "id": "spec.hosted-launch.local-development.sign-in-and-seed-data",
       "title": "Sign-in and seed data",
       "level": 4,
-      "line": 8234,
+      "line": 8253,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -52839,7 +52966,7 @@
       "id": "spec.hosted-launch.local-development.worktrees-and-agents",
       "title": "Worktrees and agents",
       "level": 4,
-      "line": 8309,
+      "line": 8328,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -53073,7 +53200,7 @@
       "id": "spec.refactors",
       "title": "Refactors",
       "level": 2,
-      "line": 8350,
+      "line": 8369,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.refactors.service-factories",
@@ -53106,7 +53233,7 @@
       "id": "spec.refactors.service-factories",
       "title": "Service factories",
       "level": 3,
-      "line": 8352,
+      "line": 8371,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -53286,7 +53413,7 @@
       "id": "spec.refactors.optional-services",
       "title": "Optional services",
       "level": 3,
-      "line": 8372,
+      "line": 8391,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -53460,7 +53587,7 @@
       "id": "spec.refactors.branching-conversations",
       "title": "Branching conversations",
       "level": 3,
-      "line": 8385,
+      "line": 8404,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -53725,7 +53852,7 @@
       "id": "spec.refactors.carrying-context",
       "title": "Carrying context",
       "level": 3,
-      "line": 8398,
+      "line": 8417,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -53873,7 +54000,7 @@
       "id": "spec.refactors.errors-that-render-themselves",
       "title": "Errors that render themselves",
       "level": 3,
-      "line": 8411,
+      "line": 8430,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -54111,7 +54238,7 @@
       "id": "spec.refactors.atomic-writes",
       "title": "Atomic writes",
       "level": 3,
-      "line": 8426,
+      "line": 8445,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -54260,7 +54387,7 @@
       "id": "spec.refactors.variant-schemas",
       "title": "Variant schemas",
       "level": 3,
-      "line": 8464,
+      "line": 8483,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -58024,12 +58151,12 @@
         {
           "draft": true,
           "id": "prd.v2-multiplayer-on-cloudflare.accounts#v1",
-          "provedBy": ["spec.hosted-launch.accounts-and-workspaces#t5"]
+          "provedBy": ["spec.hosted-launch.cloudflare-sign-in#t1"]
         },
         {
           "draft": true,
           "id": "prd.v2-multiplayer-on-cloudflare.accounts#v2",
-          "provedBy": ["spec.hosted-launch.accounts-and-workspaces#t7"]
+          "provedBy": ["spec.hosted-launch.cloudflare-sign-in#t5"]
         }
       ]
     }

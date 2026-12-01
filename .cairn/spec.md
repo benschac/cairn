@@ -24,7 +24,7 @@ A PRD section is covered when it, or a section under it, appears in some `Implem
 
 ## Scope {#spec.scope}
 
-- Defers: `prd.v2-diverging-state`, `prd.v2-multiplayer-on-cloudflare`, `prd.known-gaps`, `prd.later`, `prd.refactors.layer-config`
+- Defers: `prd.v2-diverging-state`, `prd.v2-multiplayer-on-cloudflare.architecture`, `prd.v2-multiplayer-on-cloudflare.event-log`, `prd.v2-multiplayer-on-cloudflare.notes`, `prd.v2-multiplayer-on-cloudflare.presence`, `prd.v2-multiplayer-on-cloudflare.permissions`, `prd.v2-multiplayer-on-cloudflare.code-and-sessions`, `prd.v2-multiplayer-on-cloudflare.multiplayer-acceptance-criteria`, `prd.known-gaps`, `prd.later`, `prd.refactors.layer-config`
 
 This spec covers v1. Presence is the one v2 piece already built, and it stays: `prd serve` keeps serving `/presence` next to the trace API.
 
@@ -6888,7 +6888,7 @@ The test fails when an agent's `done` approves a gated task, or a landing skips 
 
 This is prddd's hosted service. A person visits the site, signs up and lands in their own workspace. They do not enter payment details, open a Cloudflare account or deploy anything. One shared application serves every workspace. The same application, deployed into an operator's own Cloudflare account with billing off, is the self-hosted team offering (see `spec.hosted-launch.self-hosting`). The local CLI, `prd serve` and the files in `.cairn/` work as before and need no account. `prd connect` joins a repo to one hosted PRD (see `spec.hosted-launch.cairn-connect`).
 
-`spec.scope` defers `prd.v2-multiplayer-on-cloudflare`. The launch needs some of that architecture: accounts, one room per PRD, D1, R2 and the Alchemy deploy. Those parts are built here, as far as the `prd.launch` sections ask for them. Cloudflare sign-in is built here too, as `prd.v2-multiplayer-on-cloudflare.accounts` describes it (see `spec.hosted-launch.accounts-and-workspaces`). The deferral still covers everything else:
+`spec.scope` defers `prd.v2-multiplayer-on-cloudflare` apart from its Accounts section, which `spec.hosted-launch.cloudflare-sign-in` implements. The launch needs some of that architecture: accounts, one room per PRD, D1, R2 and the Alchemy deploy. Those parts are built here, as far as the `prd.launch` sections ask for them. The deferral still covers everything else:
 
 - simultaneous text editing and Loro;
 - carets and selections in presence;
@@ -7187,16 +7187,14 @@ Tests run in `@cloudflare/vitest-pool-workers` with local D1, Durable Objects an
 
 ### Accounts and workspaces {#spec.hosted-launch.accounts-and-workspaces}
 
-- Implements: `prd.launch`, `prd.launch.workspaces`, `prd.v2-multiplayer-on-cloudflare.accounts`
+- Implements: `prd.launch`, `prd.launch.workspaces`
 - Files: `apps/hosted/src/auth.ts`, `apps/hosted/src/mailer.ts`, `apps/hosted/src/http/me.ts`, `apps/hosted/src/http/workspaces.ts`, `apps/hosted/test/accounts.test.ts`
 - Depends on: `spec.hosted-launch.worker-and-storage`
 
 Sign-in runs on Better Auth in the Worker, with its tables in D1, through Alchemy's Better Auth integration. Read that integration's docs and Better Auth's plugin docs before writing `auth.ts`.
 
-- Ways in. GitHub, Google, Cloudflare and a magic link. An operator can turn each one off (see `spec.hosted-launch.self-hosting`). A magic link works once and expires after five minutes.
-- Linking. A sign-in joins the existing user with the same email only when the provider has confirmed that email. So GitHub, Google, Cloudflare and a magic link to one address reach one user. Cloudflare confirms no email, so a Cloudflare sign-in is linked through a magic link, as the next item says.
-- Cloudflare. Better Auth's `cloudflare` provider, with its default `user-details.read` scope and no other, so Cloudflare's consent screen asks for no access to the person's accounts. prddd's client is public: it has a client ID and no secret, and the token request uses PKCE. Cloudflare's `/user` answer does not say whether the email is confirmed, and the provider marks it unconfirmed. So the first sign-in with a Cloudflare account makes no session and no user. It records a pending link of that Cloudflare account to its email, as a row in Better Auth's verification table like a magic link's token, and sends a magic link to the email through `Mailer`. The sign-in screen says to open that mail. Following the link signs the person in to the user with that email, or signs them up when there is none, and links the Cloudflare account to that user. A later sign-in with a linked Cloudflare account goes straight in. A pending link works once and expires after five minutes, as a magic link does. This keeps a Cloudflare account registered under someone else's address, without confirming it, from reaching that person's user or creating one in their name.
-- Device authorization serves `prd connect` (see `spec.hosted-launch.cairn-connect`).
+- Ways in. GitHub, Google and a magic link, and Cloudflare as `spec.hosted-launch.cloudflare-sign-in` adds it. An operator can turn each one off (see `spec.hosted-launch.self-hosting`). A magic link works once and expires after five minutes.
+- Linking. A sign-in joins the existing user with the same email only when the provider has confirmed that email. So GitHub, Google and a magic link to one address reach one user. Cloudflare confirms no email, so a Cloudflare sign-in is linked as `spec.hosted-launch.cloudflare-sign-in` says.- Device authorization serves `prd connect` (see `spec.hosted-launch.cairn-connect`).
 - Workspaces. Better Auth's organization plugin holds workspace membership and roles. Each workspace is one organization, and a `workspaces` row adds prddd's ID and kind. Document grants and guest access are prddd's own (see `spec.hosted-launch.policy`).
 - Mail. `Mailer` is a service. Its live layer sends through Cloudflare Email Service from a sending subdomain of the configured domain. If that service cannot deliver to an address, a transactional email provider takes its place behind the same service. The test layer records each message.
 
@@ -7217,9 +7215,30 @@ Tests:
 - `POST /api/workspaces` with "Acme" makes `/api/me` list both workspaces. Proves prd.launch.workspaces#v1, on the API.
 - A second use of a magic link is refused, and so is a use after five minutes.
 - A Google sign-in, stubbed with a confirmed email, joins the magic-link user. An unconfirmed email does not.
-- A first Cloudflare sign-in, stubbed with the email of an existing GitHub user, gives no session and sends one mail to that address. Following its link signs in as the GitHub user and links the Cloudflare account, and a second Cloudflare sign-in then gives a session at once. The link is refused a second time and after five minutes. Proves prd.v2-multiplayer-on-cloudflare.accounts#v1.
+
+### Cloudflare sign-in {#spec.hosted-launch.cloudflare-sign-in}
+
+- Implements: `prd.v2-multiplayer-on-cloudflare.accounts`
+- Files: `packages/contract/src/hosted/api.ts`, `apps/hosted/src/auth.ts`, `apps/hosted/src/http/cloudflare-sign-in.ts`, `apps/hosted/src/config.ts`, `apps/hosted/alchemy.run.ts`, `apps/viewer/src/hosted/model.ts`, `apps/viewer/src/hosted/update.ts`, `apps/viewer/src/hosted/view/signInView.ts`, `apps/hosted/test/cloudflare-sign-in.test.ts`, `apps/hosted/test/config.test.ts`, `apps/viewer/test/hosted/shell.scene.test.ts`, `apps/docs/pages/12-self-hosting.md`
+- Depends on: `spec.hosted-launch.accounts-and-workspaces`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.self-hosting`
+
+Cloudflare is a fourth way in, next to the three in `spec.hosted-launch.accounts-and-workspaces`. Read Better Auth's Cloudflare provider in the installed `@better-auth/core` before writing any of this.
+
+- Provider. Better Auth's `cloudflare` provider, with `user-details.read` as its only scope, so Cloudflare's consent screen asks for no access to the person's accounts. Better Auth adds any scope a sign-in request names to that default, so the Worker refuses a Cloudflare sign-in request that names a scope, with `400`, before Better Auth sees it. prddd's client is public: it has a client ID and no secret, and the token request uses PKCE.
+- Settings. `PRDDD_AUTH` may name `cloudflare` (see `spec.hosted-launch.self-hosting`). The client ID is `PRDDD_CLOUDFLARE_CLIENT_ID`, not a `CLOUDFLARE_` name, which the local runner leaves out and Cloudflare's own tools read. An operator who turns on `cloudflare` registers their own public OAuth client with Cloudflare, which accepts it once the client's domain is verified. `Way` gains `cloudflare` after `google`, and the sign-in screen draws its button.
+- Confirming the email. Cloudflare's `/user` answer does not say whether the email is confirmed, and the provider marks it unconfirmed. So the first sign-in with a Cloudflare account makes no session and no user. It records a pending link of that Cloudflare account to its email, as a row in Better Auth's verification table, sets a cookie in the browser that signed in naming that pending link, and sends a confirmation link to the email through `Mailer`. The sign-in screen says to open that mail in this browser.
+- Following the confirmation link in the browser that holds the cookie signs the person in to the user with that email, or signs them up when there is none, and links the Cloudflare account to that user. In a browser without that cookie it signs no one in, links nothing and says to open the link where the sign-in started. So one flow proves both the Cloudflare account and the mailbox, and a mail that reaches someone who did not start the sign-in cannot attach a stranger's Cloudflare account to their user.
+- The confirmation link is prddd's own route, `GET /api/cloudflare-sign-in/confirm?token=…`, not Better Auth's magic-link route. So it works when `PRDDD_AUTH` names `cloudflare` without `email`, and turning on `cloudflare` does not turn on sign-in by email. A pending link works once and expires after five minutes, as a magic link does.
+- A later sign-in with a linked Cloudflare account goes straight in.
+
+Tests, in `cloudflare-sign-in.test.ts` unless named:
+
+- A first Cloudflare sign-in, stubbed with the email of an existing GitHub user, gives no session and sends one mail to that address. Following its link in the same browser signs in as the GitHub user and links the Cloudflare account, and a second Cloudflare sign-in then gives a session at once. The link is refused a second time and after five minutes. Proves prd.v2-multiplayer-on-cloudflare.accounts#v1.
+- Following that link without the browser's cookie gives no session and links nothing, and the next Cloudflare sign-in sends a mail again.
 - A first Cloudflare sign-in to an address with no user creates no user until its link is followed.
-- Cloudflare's authorization URL carries `user-details.read` as its only scope and a PKCE challenge, and the token request sends no client secret. Proves prd.v2-multiplayer-on-cloudflare.accounts#v2.
+- With `PRDDD_AUTH` set to `cloudflare` alone, the flow above works, and a request for a magic link by email is refused.
+- Cloudflare's authorization URL carries `user-details.read` as its only scope and a PKCE challenge, the token request sends no client secret, and a sign-in request that names another scope is refused with `400`. Proves prd.v2-multiplayer-on-cloudflare.accounts#v2.
+- In `shell.scene.test.ts`, ways in that hold `cloudflare` draw a Cloudflare button, and after a first Cloudflare sign-in the screen says to open the mail in this browser.
 
 ### Entitlements {#spec.hosted-launch.entitlements}
 
@@ -7986,7 +8005,7 @@ The managed service and a self-hosted team deployment run the same Worker, polic
 | `PRDDD_SUPPORT`      | The support address or URL that the site and the docs show                                                                   |
 | `OPERATOR_TOKEN`     | A secret for the admin routes                                                                                                |
 
-A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `PRDDD_AUTH` must name at least one way in. Cloudflare's client ID is `PRDDD_CLOUDFLARE_CLIENT_ID`, not a `CLOUDFLARE_` name, which the local runner leaves out and Cloudflare's own tools read. An operator who turns on `cloudflare` registers their own public OAuth client with Cloudflare, which accepts it once the client's domain is verified. A deploy that finds the retired `CAIRN_STAGE` set and `PRDDD_STAGE` unset fails, asking the operator to set `PRDDD_STAGE` and unset `CAIRN_STAGE`, rather than deploying to the default stage.
+A secret of only whitespace counts as unset. `OPERATOR_TOKEN` must be at least 32 characters, and `PRDDD_AUTH` must name at least one way in. Cloudflare's client ID and OAuth client are in `spec.hosted-launch.cloudflare-sign-in`. A deploy that finds the retired `CAIRN_STAGE` set and `PRDDD_STAGE` unset fails, asking the operator to set `PRDDD_STAGE` and unset `CAIRN_STAGE`, rather than deploying to the default stage.
 
 An operator runs `alchemy deploy` with these settings in their own Cloudflare account. This needs no subscription to the managed service. A deploy runs the D1 migrations, and each room runs its own migrations when it wakes. Running `prd` locally is not the team offering, and a Docker or VPS build is not promised.
 
