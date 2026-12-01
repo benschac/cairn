@@ -1,5 +1,5 @@
 import type { SectionPrefix } from "@prddd/contract";
-import { Array, HashMap, HashSet, Option, String, pipe } from "effect";
+import { Array, Equal, HashMap, HashSet, Option, String, pipe } from "effect";
 
 import { outsideFence, stepFence, type FenceState } from "./markdown-fence.ts";
 
@@ -275,6 +275,58 @@ export const statementBlocksOf = (lines: readonly string[]): readonly StatementB
         block.indent === indent ? { ...block, doneWhen, doneWhenIndent } : undefined,
     }),
   );
+
+/**
+ * The item a statement belongs to: the last item above its `Done when:` line, under the same
+ * heading and indented less than that line. None for a statement of the heading's own list.
+ */
+export const ownerItemOf = (
+  items: readonly ItemBlock[],
+  statement: StatementBlock,
+): Option.Option<ItemBlock> =>
+  Array.findLast(
+    items,
+    (above) =>
+      above.index < statement.doneWhen &&
+      above.indent < statement.doneWhenIndent &&
+      Equal.equals(above.heading, statement.heading),
+  );
+
+/** Lines where a `<!-- human -->` marker belongs to a list item rather than to its section. */
+export interface ItemSpan {
+  /** The line index of the item's marker line. */
+  readonly item: number;
+  /** The first line index of the span. */
+  readonly from: number;
+  /** The last line index of the span. */
+  readonly to: number;
+}
+
+/**
+ * Where a `<!-- human -->` marker tags a list item rather than its section (see
+ * `spec.sections.parsing`): each item's own text, and each statement nested under an item. A
+ * marker anywhere else in a section, a statement of the heading's own `Done when:` list
+ * included, tags the section.
+ */
+export const itemSpansOf = (lines: readonly string[]): readonly ItemSpan[] => {
+  const items = itemBlocksOf(lines);
+  return Array.appendAll(
+    Array.map(items, ({ index, last }): ItemSpan => ({ from: index, item: index, to: last })),
+    Array.getSomes(
+      Array.map(statementBlocksOf(lines), (statement) =>
+        Option.map(ownerItemOf(items, statement), (owner): ItemSpan => ({
+          from: statement.index,
+          item: owner.index,
+          to: statement.last,
+        })),
+      ),
+    ),
+  );
+};
+
+/** Whether the 1-based `line` of a marker falls in `span`. */
+export const inSpan = (span: ItemSpan, line: number): boolean =>
+  line > span.from && line <= span.to + 1;
 
 /** The IDs that items already carry. */
 const itemIdsOf = (blocks: readonly ItemBlock[]): readonly string[] =>

@@ -4,7 +4,7 @@ import { Array, Option, Predicate, Result, Schema, String, pipe } from "effect";
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 
-import { headingsOf, linesOf } from "./section-ids.ts";
+import { headingsOf, inSpan, itemSpansOf, linesOf } from "./section-ids.ts";
 
 const MARKER = /<!--\s*human\s*-->/gu;
 const MARKER_LINE = /^\s*<!--\s*human\s*-->\s*$/u;
@@ -163,11 +163,17 @@ export const sectionHeadingsOf = (lines: readonly string[]) =>
 /**
  * Every heading of `markdown` outside a fence, in document order. A heading is what
  * `assignSectionIds` sees as one. `keys` and `human` come down the heading tree: a level-1
- * heading is the parent of the level-2 headings that follow it.
+ * heading is the parent of the level-2 headings that follow it. A marker in a list item, or in a
+ * statement nested under one, does not make the section human; `itemsOf` reads it for the item.
  */
 export const sectionsOf = (markdown: string): readonly Section[] => {
   const lines = linesOf(markdown);
-  const markers = markerLinesOf(markdown);
+  // A marker in a list item, or in a statement nested under one, tags that item, not the section.
+  const spans = Array.isReadonlyArrayEmpty(markerLinesOf(markdown)) ? [] : itemSpansOf(lines);
+  const markers = Array.filter(
+    markerLinesOf(markdown),
+    (line) => !Array.some(spans, (span) => inSpan(span, line)),
+  );
   const starts = sectionHeadingsOf(lines);
   const ends = Array.append(
     Array.map(Array.drop(starts, 1), ({ line }) => line - 1),

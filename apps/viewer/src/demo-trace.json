@@ -6,7 +6,7 @@
   "prd": {
     "items": [
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.init",
         "line": 284,
         "parent": "prd.cli",
@@ -14,7 +14,7 @@
         "text": "`prd init` creates `.cairn/` and a PRD template."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.init.agent-files",
         "line": 285,
         "parent": "prd.cli.init",
@@ -22,7 +22,7 @@
         "text": "It also writes the files that teach the repo's agents to use prddd: the skill at `.claude/skills/cairn/SKILL.md`, and a block in `AGENTS.md`, between marker comments, that names the skill and the agent guide. It creates `AGENTS.md` when there is none and changes nothing outside the block. `--no-agent-files` skips both. Run again in a repo that is already initialized, it refreshes only these files, and `prd doctor` says when they differ from the ones the installed prddd ships."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.ids",
         "line": 293,
         "parent": "prd.cli",
@@ -30,7 +30,7 @@
         "text": "`prd ids` assigns missing section IDs in `prd.md` and `spec.md`, and fills in a list item's empty `{#}`."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.plan",
         "line": 294,
         "parent": "prd.cli",
@@ -38,7 +38,7 @@
         "text": "`prd plan` turns `prd.md` into `spec.md` and `spec.json`, then into `manifest.json`: tasks, stack order, parent links, model and reasoning level per task, human gates. It first drafts the done-when statements the PRD lacks and asks about each (see done when), then stops for a review after the spec and again after the tasks (see planning from a PRD). A decision model checks the breakdown at each step (see judging the plan)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.lint",
         "line": 295,
         "parent": "prd.cli",
@@ -46,7 +46,7 @@
         "text": "`prd lint` checks that every task references real section IDs, every PRD section and every list item with an ID maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on. It warns about done-when statements nobody confirmed or no test proves (see done when)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.judge",
         "line": 296,
         "parent": "prd.cli",
@@ -54,7 +54,7 @@
         "text": "`prd judge` judges the current spec and manifest again and writes `judgments.json`."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.status",
         "line": 297,
         "parent": "prd.cli",
@@ -70,7 +70,7 @@
         "text": "`prd brief` prints the prompt an agent starts from. Given task IDs, or one task that starts a stack, it lists those tasks, or the whole stack, in build order, leaving out tasks that have landed. For each it gives the branch and its parent, the model and reasoning level, the done-when statements with drafts marked, the spec sections with their line ranges in `spec.md`, the files the plan expects it to touch, the trailer lines its commits end with, and its link into the viewer. A repo's own steps, such as how work is claimed and reviewed, come from `.cairn/brief.md` and follow the plan's part; prddd adds no steps of its own. The same brief is an MCP tool, so an agent can ask for it without a terminal."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.stats",
         "line": 307,
         "parent": "prd.cli",
@@ -78,7 +78,7 @@
         "text": "`prd stats` prints cost per verified task and the other outcome metrics per category and model (see cost per verified task)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.serve",
         "line": 308,
         "parent": "prd.cli",
@@ -86,7 +86,7 @@
         "text": "`prd serve` starts the local viewer."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.link",
         "line": 309,
         "parent": "prd.cli",
@@ -94,7 +94,7 @@
         "text": "`prd link` prints a link into the viewer (see deep links)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.note",
         "line": 310,
         "parent": "prd.cli",
@@ -102,7 +102,7 @@
         "text": "`prd note` adds a note or a review to `cairn.db`, anchored by a link (see notes)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.watch",
         "line": 311,
         "parent": "prd.cli",
@@ -110,7 +110,7 @@
         "text": "`prd watch` shows the run live in the terminal (see terminal view)."
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.mcp",
         "line": 312,
         "parent": "prd.cli",
@@ -458,7 +458,7 @@
         "title": "Manifest schema"
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli",
         "keys": {
           "context": [],
@@ -474,7 +474,7 @@
         "title": "CLI"
       },
       {
-        "human": true,
+        "human": false,
         "id": "prd.cli.doctor",
         "keys": {
           "context": [],
@@ -11455,8 +11455,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11547,8 +11547,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11644,8 +11644,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11727,8 +11727,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11819,8 +11819,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11907,8 +11907,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -11994,8 +11994,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12086,8 +12086,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12181,8 +12181,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12302,8 +12302,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12397,8 +12397,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12750,8 +12750,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.viewer#v1", "prd.viewer#v2", "prd.viewer#v3"],
       "waiting": false,
@@ -12843,8 +12843,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -12936,8 +12936,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -13201,8 +13201,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.viewer#v1", "prd.viewer#v2", "prd.viewer#v3"],
       "waiting": false,
@@ -13292,8 +13292,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.viewer#v1", "prd.viewer#v2", "prd.viewer#v3"],
       "waiting": false,
@@ -13385,8 +13385,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.viewer#v1", "prd.viewer#v2", "prd.viewer#v3"],
       "waiting": false,
@@ -15422,8 +15422,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -15592,8 +15592,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -15686,8 +15686,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -15777,8 +15777,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -15868,8 +15868,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -15908,8 +15908,8 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.viewer#v1", "prd.viewer#v2", "prd.viewer#v3"],
       "waiting": false,
@@ -16827,8 +16827,8 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -19806,8 +19806,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -20015,8 +20015,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -20190,8 +20190,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -20303,8 +20303,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -20874,8 +20874,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -21717,7 +21717,7 @@
         }
       ],
       "gate": {
-        "reasons": ["path:**/migrations/**", "tag:human"],
+        "reasons": ["path:**/migrations/**"],
         "required": true
       },
       "statements": [],
@@ -22249,8 +22249,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -22356,8 +22356,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -22559,8 +22559,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -23317,8 +23317,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -24226,7 +24226,7 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["path:**/migrations/**", "tag:human"],
+        "reasons": ["path:**/migrations/**"],
         "required": true
       },
       "statements": [],
@@ -24749,8 +24749,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -25397,8 +25397,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -25551,7 +25551,7 @@
         }
       ],
       "gate": {
-        "reasons": ["path:.github/workflows/**", "tag:human"],
+        "reasons": ["path:.github/workflows/**"],
         "required": true
       },
       "statements": [],
@@ -25692,8 +25692,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -25795,8 +25795,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -26688,8 +26688,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -26883,7 +26883,7 @@
         }
       ],
       "gate": {
-        "reasons": ["path:**/migrations/**", "tag:human"],
+        "reasons": ["path:**/migrations/**"],
         "required": true
       },
       "statements": [],
@@ -27114,7 +27114,7 @@
         }
       ],
       "gate": {
-        "reasons": ["path:**/migrations/**", "tag:human"],
+        "reasons": ["path:**/migrations/**"],
         "required": true
       },
       "statements": [],
@@ -27307,8 +27307,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -27486,8 +27486,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -27692,8 +27692,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -27881,8 +27881,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28044,8 +28044,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28158,8 +28158,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28293,8 +28293,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28444,8 +28444,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28605,8 +28605,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28648,8 +28648,8 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28687,8 +28687,8 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -28729,8 +28729,8 @@
       "terminal": false,
       "events": [],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -35085,8 +35085,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": ["prd.cli.doctor#v1", "prd.cli.doctor#v2", "prd.cli.doctor#v3"],
       "waiting": false,
@@ -36939,8 +36939,8 @@
         }
       ],
       "gate": {
-        "reasons": ["tag:human"],
-        "required": true
+        "reasons": [],
+        "required": false
       },
       "statements": [],
       "waiting": false,
@@ -37536,7 +37536,7 @@
         }
       ],
       "gate": {
-        "reasons": ["path:**/migrations/**", "tag:human"],
+        "reasons": ["path:**/migrations/**"],
         "required": true
       },
       "statements": [],
@@ -39527,276 +39527,6 @@
   "warnings": [
     {
       "kind": "landed-without-approval",
-      "message": "t20: 441625c reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "441625cdce7b355084dd739d45ffe370f83939e2",
-      "taskId": "t20"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t21: ea404d2 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "ea404d2a87fa2066e9ba7e4188707eefffeff2c5",
-      "taskId": "t21"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t22: d1a9678 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "d1a9678c1cab56fc7a6b98c82a08108921b3a402",
-      "taskId": "t22"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t23: 607dbe5 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "607dbe5cfc66484b42a2ac8ff57eec473d643801",
-      "taskId": "t23"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t24: 33f4475 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "33f4475b5be6ed0fd1e928290ecdf238a4678cfb",
-      "taskId": "t24"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t25: d439dc8 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "d439dc85c580f7189044bd82e8b770d419bb8afd",
-      "taskId": "t25"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t26: f869d6c reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "f869d6c6be19d28cf884b14f3be844966eb8be92",
-      "taskId": "t26"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t27: efcd661 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "efcd661675e43b6b40ca30bee596ffe3dab8d7ea",
-      "taskId": "t27"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t28: 0e20466 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "0e204664e8cc5fa8a3944918f5bc47d9c491d966",
-      "taskId": "t28"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t29: 27d3785 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "27d3785c82383b7d37a34ded0ea07c273399e62b",
-      "taskId": "t29"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t30: d18ac4d reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "d18ac4de2cf87902cbd1575991f58ac0ff319d7c",
-      "taskId": "t30"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t34: 37f8f4a reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "37f8f4a054874059ec5b32b2b26395232ebfda03",
-      "taskId": "t34"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t35: f2a9122 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "f2a9122e7b9130fc367217077af7f0fae6b1e26d",
-      "taskId": "t35"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t36: 217442c reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "217442c7b249f9f8586b61e3afbeee948072cc29",
-      "taskId": "t36"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t39: 279936e reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "279936ecdc7371f68670c95417422200cc95b490",
-      "taskId": "t39"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t40: 94631e3 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "94631e327b60c4b0986dd2e2debc069b9d34d2a7",
-      "taskId": "t40"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t41: 659c94e reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "659c94e4930472c944b8154b0641509336591e65",
-      "taskId": "t41"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t61: 00a3152 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "00a31527aa81a9a5936938a222f5470bbf450ff2",
-      "taskId": "t61"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t63: 3b4fbef reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "3b4fbef448c618336013e42d7cd8fc61360df2b1",
-      "taskId": "t63"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t64: e8095be reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "e8095be266b70a1351547fac0417c5d881b40da2",
-      "taskId": "t64"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t65: 6a17f6c reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "6a17f6c655b298bffdfcf2c2a009de03fb52037c",
-      "taskId": "t65"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t66: 5292280 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "5292280593df45fab7f9eb9a0bb5db2510352df9",
-      "taskId": "t66"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t108: 893a497 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "893a497973874ade541ce0d7d09d0b39a8ce17d0",
-      "taskId": "t108"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t110: eec5672 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "eec56729f829ccef248cdc427abe80a17fd1db18",
-      "taskId": "t110"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t112: 21fe78f reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "21fe78f21e6aeeb2de908233c6b7818bda90ce3a",
-      "taskId": "t112"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t113: 14fa8ae reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "14fa8aef9dd9708533806d02269eea08c9e22e00",
-      "taskId": "t113"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t119: fad88e5 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "fad88e5ea80f93ca90f0ed9e116c0aa9bd471994",
-      "taskId": "t119"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t130: c5ac9ce reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "c5ac9ce474697687d910a716776a5171f6a4c39a",
-      "taskId": "t130"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t131: d06cd5a reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "d06cd5a1cdeb838dac96ab78b5d2f2eb909e29b6",
-      "taskId": "t131"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t133: a31a923 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "a31a92329d87b973db9c361e976db18636f770ea",
-      "taskId": "t133"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t140: e26b826 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "e26b8263ceb463b37853f8f79d9c5f3f712669d3",
-      "taskId": "t140"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t151: a854fae reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "a854fae601d493001b11df727be169b8fb5b63c6",
-      "taskId": "t151"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t161: 380d59c reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "380d59c8c123f11ad66df7f8c86acd7878df54d1",
-      "taskId": "t161"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t163: ad9017e reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "ad9017ee5cddad5a98d7e4de33a532f2b4a1a9de",
-      "taskId": "t163"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t164: 386c7ce reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "386c7ce7a151de36895cc7891b22345918a9e19a",
-      "taskId": "t164"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t174: f2626b0 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "f2626b0aa48d8312ac4c0b39a2eeba54c1962472",
-      "taskId": "t174"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t177: 9bbff77 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "9bbff77bce0fe04d7b1079b0a2a3900865a6cd9c",
-      "taskId": "t177"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t178: 55f1e76 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "55f1e76fb297200cedacb3bb1776bd9b2b180283",
-      "taskId": "t178"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t179: 3c3a983 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "3c3a98388da51e197383ef56c2a467a9666a7e84",
-      "taskId": "t179"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t180: 6ae8c39 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "6ae8c398db42070dc217fb090c3eb6c9c0b42bbb",
-      "taskId": "t180"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t181: 4aa3c59 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "4aa3c594dac85b79050a757eaac53e2f3cadd51b",
-      "taskId": "t181"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t182: 2ee2e79 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "2ee2e7947b28c30533c32977ed637b62b69320e7",
-      "taskId": "t182"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t183: 41b2b69 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "41b2b69699a332752a0a46aebb8e82b3cb0fe3a4",
-      "taskId": "t183"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t184: cb2b0fc reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "cb2b0fc7d26adb1ed8ead848671ae037fccfe3ec",
-      "taskId": "t184"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t185: e1516ec reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "e1516ec78a9aa9b597502e3a4dbead14e05c359c",
-      "taskId": "t185"
-    },
-    {
-      "kind": "landed-without-approval",
       "message": "t197: ee78c9e reached the base branch while the task was blocked_on_human, with no human approval; it landed",
       "sha": "ee78c9e7e57976772e4be491a5ad5d4735f899cb",
       "taskId": "t197"
@@ -39836,18 +39566,6 @@
       "message": "t231: b3091e4 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
       "sha": "b3091e43a66eaf0d6aa8b3e68791b815b5a43e9d",
       "taskId": "t231"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t235: edd15bc reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "edd15bc081dd594ef062ba9d747f36d47e0db7d6",
-      "taskId": "t235"
-    },
-    {
-      "kind": "landed-without-approval",
-      "message": "t253: d21c567 reached the base branch while the task was blocked_on_human, with no human approval; it landed",
-      "sha": "d21c56793b9c1fcabe6b0efc861e65d12a2b3839",
-      "taskId": "t253"
     }
   ]
 }

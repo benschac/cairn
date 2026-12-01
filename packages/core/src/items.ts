@@ -2,14 +2,17 @@ import { SectionId } from "@prddd/contract";
 import type { Section } from "@prddd/contract";
 import { Array, Equal, Option, Schema, String } from "effect";
 
-import { itemBlocksOf, linesOf } from "./section-ids.ts";
+import { inSpan, itemBlocksOf, itemSpansOf, linesOf } from "./section-ids.ts";
 import { markerLinesOf } from "./sections.ts";
 
 /** A list item of `prd.md` or `spec.md`, as `itemsOf` reads it (see `spec.sections.list-items`). */
 export interface Item {
   /** The item ends in `{#}`: it asks `prd ids` for an ID. */
   readonly asks: boolean;
-  /** Its own text has a `<!-- human -->` marker, or its section or an item it is nested in does. */
+  /**
+   * Its own text or a statement nested under it has a `<!-- human -->` marker, or its section or an
+   * item it is nested in is human.
+   */
   readonly human: boolean;
   /** `undefined` when the item has no `{#id}`, or the one it has is not a section ID. */
   readonly id: SectionId | undefined;
@@ -40,8 +43,10 @@ const decodeSectionId = Schema.decodeUnknownOption(SectionId);
  */
 export const itemsOf = (markdown: string, sections: readonly Section[]): readonly Item[] => {
   const markers = markerLinesOf(markdown);
+  const lines = linesOf(markdown);
+  const spans = Array.isReadonlyArrayEmpty(markers) ? [] : itemSpansOf(lines);
   return Array.mapAccum(
-    itemBlocksOf(linesOf(markdown)),
+    itemBlocksOf(lines),
     Array.empty<Open>(),
     (stack, block): [readonly Open[], Item] => {
       const section = Option.flatMap(block.heading, (at) =>
@@ -59,7 +64,10 @@ export const itemsOf = (markdown: string, sections: readonly Section[]): readonl
       });
       const id = Option.flatMap(block.attribute, decodeSectionId);
       const human =
-        Array.some(markers, (line) => line > block.index && line <= block.last + 1) ||
+        Array.some(
+          spans,
+          (span) => span.item === block.index && Array.some(markers, (line) => inSpan(span, line)),
+        ) ||
         Option.exists(section, (heading) => heading.human) ||
         Option.exists(parent, (open) => open.human);
       const open: Open = {

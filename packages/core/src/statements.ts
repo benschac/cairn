@@ -23,7 +23,13 @@ import {
 
 import { itemsOf } from "./items.ts";
 import type { Item } from "./items.ts";
-import { headingsOf, itemBlocksOf, linesOf, statementBlocksOf } from "./section-ids.ts";
+import {
+  headingsOf,
+  itemBlocksOf,
+  linesOf,
+  ownerItemOf,
+  statementBlocksOf,
+} from "./section-ids.ts";
 import type { ItemBlock } from "./section-ids.ts";
 import { markerLinesOf, sectionsOf } from "./sections.ts";
 
@@ -75,13 +81,7 @@ export const statementsOf = (
         Option.flatMapNullishOr(({ id }) => id),
       );
       const owner = pipe(
-        Array.findLast(
-          itemBlocks,
-          (above) =>
-            above.index < block.doneWhen &&
-            above.indent < block.doneWhenIndent &&
-            Equal.equals(above.heading, block.heading),
-        ),
+        ownerItemOf(itemBlocks, block),
         Option.flatMap((above) => Array.findFirst(items, ({ line }) => line === above.index + 1)),
         Option.flatMap((item) =>
           Option.orElse(Option.fromUndefinedOr(item.id), () => Option.fromUndefinedOr(item.parent)),

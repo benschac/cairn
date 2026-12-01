@@ -19,7 +19,10 @@ export type SectionKeys = typeof SectionKeys.Type;
 export const Section = Schema.Struct({
   /** The text up to the next heading of any level. */
   body: Schema.String,
-  /** Its body or an ancestor's body has a `<!-- human -->` line. */
+  /**
+   * Its body, outside its list items, or an ancestor's body has a `<!-- human -->` marker. A marker
+   * in a list item, or in a statement nested under one, tags that item instead.
+   */
   human: Schema.Boolean,
   /** `undefined` when the heading has no `{#id}` yet. */
   id: Schema.UndefinedOr(SectionId),

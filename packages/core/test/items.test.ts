@@ -356,11 +356,58 @@ it("an item marked human makes its nested items human but not its siblings, with
   expect(Array.map(items, (item) => item.human)).toEqual([true, true, false]);
 });
 
-it("a marker in one item's text makes its section human, so the items beside it are human too", () => {
-  const items = read(
-    doc("## A {#prd.a}", "", "- Marked <!-- human --> {#prd.a.marked}", "- Beside {#prd.a.beside}"),
+it("a marker in one item's text makes that item human, not its section or the items beside it", () => {
+  const markdown = doc(
+    "## A {#prd.a}",
+    "",
+    "- Marked <!-- human --> {#prd.a.marked}",
+    "  - Child {#prd.a.child}",
+    "- Beside {#prd.a.beside}",
   );
-  expect(Array.map(items, (item) => item.human)).toEqual([true, true]);
+  expect(Array.map(read(markdown), (item) => item.human)).toEqual([true, true, false]);
+  expect(Array.map(sectionsOf(markdown), (section) => section.human)).toEqual([false]);
+});
+
+it("a human statement under an item makes that item human, not its section or the items beside it", () => {
+  const markdown = doc(
+    "## CLI {#prd.cli}",
+    "",
+    "- `prd init` creates the folder. {#prd.cli.init}",
+    "- `prd brief` prints a prompt. {#prd.cli.brief}",
+    "",
+    "  Done when:",
+    "",
+    "  - A person checks the prompt. <!-- human --> {#prd.cli.brief#v1}",
+    "",
+    "- `prd lint` checks the plan. {#prd.cli.lint}",
+    "",
+    "### Doctor {#prd.cli.doctor}",
+    "",
+    "- Checks the setup. {#prd.cli.doctor.setup}",
+  );
+  expect(Array.map(read(markdown), (item) => [item.id, item.human])).toEqual([
+    ["prd.cli.init", false],
+    ["prd.cli.brief", true],
+    ["prd.cli.lint", false],
+    ["prd.cli.doctor.setup", false],
+  ]);
+  expect(Array.map(sectionsOf(markdown), (section) => section.human)).toEqual([false, false]);
+});
+
+it("a human statement in a heading's own Done when list makes the section and its items human", () => {
+  const markdown = doc(
+    "## Screens {#prd.screens}",
+    "",
+    "- Runs. {#prd.screens.runs}",
+    "",
+    "Done when:",
+    "",
+    "- It looks at home on a phone. <!-- human --> {#prd.screens#v1}",
+    "",
+    "### Detail {#prd.screens.detail}",
+  );
+  expect(Array.map(sectionsOf(markdown), (section) => section.human)).toEqual([true, true]);
+  expect(Array.map(read(markdown), (item) => item.human)).toEqual([true]);
 });
 
 it("an attribute that is not a section ID is stripped from the text and gives no ID", () => {

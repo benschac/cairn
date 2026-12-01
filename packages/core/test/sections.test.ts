@@ -22,7 +22,7 @@ type Keys = typeof Keys.Type;
 /** A section as a spec writes it: heading, optional marker, key list, then prose that may hold decoys. */
 const Draft = Schema.Struct({
   decoy: Schema.Boolean,
-  human: Schema.Literals(["none", "before-keys", "in-prose"]),
+  human: Schema.Literals(["none", "before-keys", "in-prose", "in-item"]),
   identified: Schema.Boolean,
   keys: Keys,
   late: Schema.Boolean,
@@ -55,7 +55,11 @@ const keyLines = (keys: Keys): readonly string[] =>
 
 const idOf = (index: number): string => `spec.s${index}`;
 
-/** The lines a draft is written as. The prose quotes the marker in a code span; the decoy holds a heading, a marker and a key line inside a fence; an in-prose marker sits at the end of a sentence. */
+/**
+ * The lines a draft is written as. The prose quotes the marker in a code span; the decoy holds a
+ * heading, a marker and a key line inside a fence; an in-prose marker ends a paragraph of its own;
+ * an in-item marker ends a list item, which tags the item and not the section.
+ */
 const linesOfDraft = (draft: Draft, index: number): readonly string[] =>
   Array.flatten([
     [
@@ -67,7 +71,8 @@ const linesOfDraft = (draft: Draft, index: number): readonly string[] =>
     ["", "Prose that quotes `<!-- human -->` in a code span."],
     draft.decoy ? ["```", "## Decoy {#spec.decoy}", MARKER, "- Files: `decoy/`", "```"] : [],
     draft.late ? ["- Files: `late/`"] : [],
-    draft.human === "in-prose" ? [`Needs approval. ${MARKER}`] : [],
+    draft.human === "in-prose" ? ["", `Needs approval. ${MARKER}`] : [],
+    draft.human === "in-item" ? ["", `- Needs approval. ${MARKER}`] : [],
   ]);
 
 const Document = {
@@ -107,8 +112,10 @@ const keysOf = (drafts: readonly Draft[], index: number): KeyMap =>
   );
 
 const humanOf = (drafts: readonly Draft[], index: number): boolean =>
-  Option.exists(Array.get(drafts, index), (draft) => draft.human !== "none") ||
-  Option.exists(parentIndexOf(drafts, index), (parent) => humanOf(drafts, parent));
+  Option.exists(
+    Array.get(drafts, index),
+    (draft) => draft.human === "before-keys" || draft.human === "in-prose",
+  ) || Option.exists(parentIndexOf(drafts, index), (parent) => humanOf(drafts, parent));
 
 const parentIdOf = (drafts: readonly Draft[], index: number): string | undefined =>
   pipe(
