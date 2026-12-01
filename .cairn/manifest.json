@@ -7293,7 +7293,7 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
+      "status": "landed",
       "commits": [
         "3df3aa80d76c29568c9e96786286a5ad60898c18",
         "6aad642ca61633ba270aeef08279091920be1d9b",
@@ -7349,7 +7349,7 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
+      "status": "landed",
       "commits": [
         "20413691ead1e629fe74f18910d2ecdcc1f07e4e",
         "eba44286f6570fea5f249e9786d4cb54a0bdac81",
@@ -7376,7 +7376,7 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
+      "status": "landed",
       "commits": [
         "4c09f740332e1279d4c6132df59493cc970a39f0",
         "098925e948eb528612e04a820ce743ce8ad45c63",
@@ -7413,7 +7413,7 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
+      "status": "landed",
       "commits": [
         "7eb8037af7b4c4ddabf538df1227a03b222afcc3",
         "cb7632d1e7619d6d8f84a6181f2fb5e9cda33b71",
