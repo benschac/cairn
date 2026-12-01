@@ -1830,6 +1830,10 @@ flowchart BT
     direction BT
     t304["t304 · 304-score-questions-and-side-questions-against-labels-in-prd-stats-judge<br/>Score questions and side questions against labels in prd stats --judge<br/>wt-88"]
   end
+  subgraph s163["Stack 163 · hosted-launch"]
+    direction BT
+    t305["t305 · 305-guard-hosted-routes-by-account-and-open-public-prds-signed-out<br/>Guard hosted routes by account and open public PRDs signed out<br/>wt-89"]
+  end
   main --> t1
   main --> t2
   t1 --> t3
@@ -2235,6 +2239,7 @@ flowchart BT
   t93 -.-> t224
   t125 -.-> t224
   t221 -.-> t224
+  t305 -.-> t224
   t218 --> t225
   t217 --> t226
   t22 -.-> t227
@@ -2373,8 +2378,11 @@ flowchart BT
   t151 -.-> t304
   t299 -.-> t304
   t303 -.-> t304
+  t205 -.-> t305
+  t217 -.-> t305
+  t221 -.-> t305
   class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281,t299 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285,t286,t287,t288,t289,t290,t291,t292,t293,t294,t295,t296,t297,t298,t300,t301,t302,t303,t304 sonnet
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285,t286,t287,t288,t289,t290,t291,t292,t293,t294,t295,t296,t297,t298,t300,t301,t302,t303,t304,t305 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
   class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276,t286,t287,t288,t289,t297 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95
@@ -7686,6 +7694,48 @@ Tests are Scene tests with a stub API:
 - Signing up with no workspace content shows the empty state. Proves prd.launch#v1, on the screen.
 - An `access: "none"` message removes the document's content.
 
+### Who can open a screen {#spec.hosted-launch.route-guard}
+
+- Implements: `prd.launch.sharing`, `prd.launch.discussion`
+- Files: `apps/viewer/src/hosted/guard.ts`, `apps/viewer/src/hosted/route.ts`, `apps/viewer/src/hosted/model.ts`, `apps/viewer/src/hosted/update.ts`, `apps/viewer/src/hosted/documents.ts`, `apps/viewer/src/hosted/settingsUpdate.ts`, `apps/viewer/src/hosted/billingUpdate.ts`, `apps/viewer/src/hosted/editor.ts`, `apps/viewer/src/hosted/history.ts`, `apps/viewer/src/hosted/live.ts`, `apps/viewer/src/hosted/view/shellView.ts`, `apps/viewer/src/hosted/view/documentView.ts`, `apps/viewer/src/hosted/view/topbarView.ts`, `apps/viewer/test/hosted/guard.test.ts`, `apps/viewer/test/hosted/signed-out.scene.test.ts`
+- Depends on: `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.visibility`, `spec.hosted-launch.policy`
+
+The screen a route shows depends first on who is at the page, and then on what the server answers. `guard(route, account)` in `guard.ts` makes the first decision, in one place, as the [Effect UI auth example](https://github.com/Effect-TS/ui/tree/main/examples/auth) guards its routes. The shell and every loader (`documents.ts`, `settingsUpdate.ts`, `billingUpdate.ts`, `editor.ts`, `history.ts`) read its answer instead of testing the account themselves.
+
+```ts
+Guarded = Unknown | Open | SignInFirst | NotMember | Allowed;
+```
+
+| Answer        | When                                                                                                                         | Shows                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `Unknown`     | The account is `Checking` or `Failed`                                                                                        | What the shell shows for those                |
+| `Open`        | `/explore`, for anyone. The reader, `/w/<ws>/d/<doc>-<slug>/…`, signed out                                                   | Explore, or the reader loaded with no session |
+| `SignInFirst` | Signed out, any other route                                                                                                  | The sign-in screen at the same address        |
+| `NotMember`   | Signed in, `/w/<ws>` or a settings route of a workspace that is not in `me.workspaces`                                       | `That workspace is not one of yours.`         |
+| `Allowed`     | Every other route signed in, including a document route in a workspace the person is not a member of, which a guest can open | The route's screen                            |
+
+The guard decides only whether a route needs a person signed in, or a member. Whether a person may read, comment on or change one PRD stays the server's (see `spec.hosted-launch.policy`): the viewer learns it from the `access` that `GET /api/documents/:id` returns, or from the refusal.
+
+No redirect. A signed-out person keeps the address they opened, and `/invite/<token>` keeps its note above the sign-in screen. The sign-in link and the provider's return come back to that address, so a person who signs in lands where they were (see `prd.local-dev.accounts`). The guard then answers again for the same route.
+
+Signed out at a PRD's address:
+
+- The viewer asks `GET /api/documents/:id` with no session. A public PRD opens in the reader, read-only, and replaces the server-rendered article (see `spec.hosted-launch.visibility`). Its document bar offers what its `access` allows. For an anonymous reader that is Export alone: History and Share are for a person signed in.
+- A refusal shows `Not available` with "Sign in", and nothing about the document: no title, as the server's page.
+- The room socket opens as a member's does. A close with code 4410, when the PRD is made private, clears the document from the Model and shows `Not available`.
+- The top bar shows "Sign in". It draws the sign-in screen in place of the reader, at the same address, with "Back" to the PRD.
+
+Comments follow the same `access` (see `spec.hosted-launch.comments-in-the-reader`): "Comment", "Reply" and "Resolve" appear at `comment` access or above, and signed out the threads end with "Sign in to comment", which draws the sign-in screen as "Sign in" does.
+
+Tests:
+
+- Property: for every route, from the route schema, and a signed-out account, `guard` answers `Open` for Explore and the reader only. For a signed-in account it answers `NotMember` only for a workspace or settings route whose workspace is not in `me.workspaces`.
+- Signed out, a public PRD's address opens the reader with its text and an Export link, with no Edit, History or Share, and no sign-in screen. Proves prd.launch.sharing#v1, on the screen.
+- Signed out, a private PRD's address, answered with a refusal by the stub API, shows `Not available` and "Sign in", and no title.
+- Signed out at `/w/<ws>`, the sign-in screen shows at that address. After signing in through the stub, the workspace's list opens there.
+- Signed in as a guest, `/w/<ws>` of the workspace that invited them shows `That workspace is not one of yours.`, and the PRD they were invited to opens.
+- An anonymous reader's socket closed with 4410 clears the document and shows `Not available`. Proves prd.launch.sharing#v3, on the screen.
+
 ### Workspace settings {#spec.hosted-launch.workspace-settings}
 
 - Implements: `prd.launch.membership`
@@ -7747,7 +7797,7 @@ Tests:
 
 - Implements: `prd.launch.discussion`
 - Files: `apps/viewer/src/hosted/discussion.ts`, `apps/viewer/src/hosted/view/threadView.ts`, `apps/viewer/src/view/prdPaneView.ts`, `apps/viewer/src/view/specPaneView.ts`, `apps/viewer/src/view/detailView.ts`, `apps/viewer/src/detail.ts`, `apps/viewer/src/subscription/selection.ts`, `apps/viewer/src/hosted/update.ts`, `apps/viewer/test/hosted/threads.scene.test.ts`
-- Depends on: `spec.hosted-launch.discussion`, `spec.hosted-launch.workspace-screens`, `spec.viewer.deep-links.copying-a-link`, `spec.viewer.detail-panel`, `spec.viewer.reader`
+- Depends on: `spec.hosted-launch.discussion`, `spec.hosted-launch.workspace-screens`, `spec.hosted-launch.route-guard`, `spec.viewer.deep-links.copying-a-link`, `spec.viewer.detail-panel`, `spec.viewer.reader`
 
 Starting a thread:
 
@@ -7772,7 +7822,7 @@ A thread is a new kind of node in the detail panel's trail (see `spec.viewer.det
   - "Edit" for the author.
 - Reply, Resolve and Reopen, as far as policy allows.
 
-A failed send keeps the composer's text. A `stale-comment` shows the current text beside the person's edit. Signed out, on a public PRD, threads are read-only and end with "Sign in to comment". `thread` messages from the room update the panel and the markers.
+A failed send keeps the composer's text. A `stale-comment` shows the current text beside the person's edit. Reply and Resolve, like "Comment", read the `access` the document came with (see `spec.hosted-launch.route-guard`). Signed out, on a public PRD, threads are read-only and end with "Sign in to comment", which draws the sign-in screen at the same address. `thread` messages from the room update the panel and the markers.
 
 Tests:
 
