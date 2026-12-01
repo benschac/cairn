@@ -189,15 +189,15 @@ export const attemptsFor = (
     }
     accepted.push(event);
     // The task machine decides every transition: an attempt opens when it enters `running` and
-    // ends when it leaves for `failed`, `done` or `blocked_on_human`. Landing leaves it open.
+    // ends when it leaves for `failed`, `done` or `blocked_on_human`. No event lands a task, so a
+    // running task the base branch reaches keeps its attempt open.
     const before =
       snapshot ?? initialTransition(taskMachine, { gated, task: { id: event.taskId } })[0];
     const after = Option.getOrElse(stepOf(before, event), () => before);
     snapshot = after;
     if (statusOf(after) === statusOf(before)) continue;
     if (statusOf(after) === "running") start(event);
-    else if (statusOf(before) === "running" && statusOf(after) !== "landed")
-      close(event, statusOf(after) === "failed");
+    else if (statusOf(before) === "running") close(event, statusOf(after) === "failed");
   }
   return { attempts, usageEvents, accepted, pastLimit, terminal };
 };

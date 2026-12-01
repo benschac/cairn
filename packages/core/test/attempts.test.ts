@@ -136,27 +136,6 @@ it("opens an attempt only on a running event the task machine accepts", () => {
   expect(Array.length(stray.accepted)).toBe(3);
 });
 
-it("ignores every status event after landed, as the task machine does", () => {
-  const worker = { model: "worker", reasoning: "high" };
-  const landed = attemptsFor(
-    [
-      status(0, "running", worker),
-      status(1, "landed"),
-      status(2, "failed"),
-      status(3, "running", worker),
-      status(4, "done"),
-    ],
-    catalog,
-    defaultConfig.attempts,
-  );
-  // Landing leaves the attempt open, as it did before; nothing after it closes or opens one.
-  expect(Array.map(landed.attempts, ({ n, outcome }) => ({ n, outcome }))).toEqual([
-    { n: 1, outcome: "open" },
-  ]);
-  // The ignored events still reach the task machine, which reports them as illegal transitions.
-  expect(Array.length(landed.accepted)).toBe(5);
-});
-
 it("closes an ungated task's attempt where the task machine finishes it on blocked_on_human", () => {
   const worker = { model: "worker", reasoning: "high" };
   const events = [

@@ -11689,8 +11689,8 @@
           "modelId": null,
           "reasoning": "low",
           "harness": null,
-          "startedAt": "2026-11-22T02:44:50.000Z",
-          "endedAt": "2026-11-22T02:44:50.000Z",
+          "startedAt": "2026-11-22T02:46:27.000Z",
+          "endedAt": "2026-11-22T02:46:27.000Z",
           "usage": {
             "input": null,
             "cachedInput": null,
@@ -11731,14 +11731,14 @@
           "reasoning": "low",
           "status": "running",
           "taskId": "t6",
-          "ts": "2026-11-22T02:44:50.000Z",
+          "ts": "2026-11-22T02:46:27.000Z",
           "v": 1
         },
         {
           "actor": "orchestrator",
           "status": "done",
           "taskId": "t6",
-          "ts": "2026-11-22T02:44:50.000Z",
+          "ts": "2026-11-22T02:46:27.000Z",
           "v": 1
         }
       ],
@@ -11974,8 +11974,8 @@
           "modelId": null,
           "reasoning": "medium",
           "harness": null,
-          "startedAt": "2026-11-22T02:25:28.000Z",
-          "endedAt": "2026-11-22T02:25:28.000Z",
+          "startedAt": "2026-11-22T02:43:46.000Z",
+          "endedAt": "2026-11-22T02:43:46.000Z",
           "usage": {
             "input": null,
             "cachedInput": null,
@@ -12016,14 +12016,14 @@
           "reasoning": "medium",
           "status": "running",
           "taskId": "t9",
-          "ts": "2026-11-22T02:25:28.000Z",
+          "ts": "2026-11-22T02:43:46.000Z",
           "v": 1
         },
         {
           "actor": "orchestrator",
           "status": "done",
           "taskId": "t9",
-          "ts": "2026-11-22T02:25:28.000Z",
+          "ts": "2026-11-22T02:43:46.000Z",
           "v": 1
         }
       ],
@@ -14159,8 +14159,8 @@
           "modelId": null,
           "reasoning": "high",
           "harness": null,
-          "startedAt": "2026-11-24T14:33:38.000Z",
-          "endedAt": "2026-11-24T14:33:38.000Z",
+          "startedAt": "2026-11-24T18:19:25.000Z",
+          "endedAt": "2026-11-24T18:19:25.000Z",
           "usage": {
             "input": null,
             "cachedInput": null,
@@ -14199,14 +14199,14 @@
           "actor": "orchestrator",
           "status": "running",
           "taskId": "t29",
-          "ts": "2026-11-24T14:33:38.000Z",
+          "ts": "2026-11-24T18:19:25.000Z",
           "v": 1
         },
         {
           "actor": "orchestrator",
           "status": "done",
           "taskId": "t29",
-          "ts": "2026-11-24T14:33:38.000Z",
+          "ts": "2026-11-24T18:19:25.000Z",
           "v": 1
         }
       ],
@@ -16455,8 +16455,8 @@
           "modelId": null,
           "reasoning": "high",
           "harness": null,
-          "startedAt": "2026-11-22T17:42:39.000Z",
-          "endedAt": "2026-11-22T17:42:39.000Z",
+          "startedAt": "2026-11-22T17:45:57.000Z",
+          "endedAt": "2026-11-22T17:45:57.000Z",
           "usage": {
             "input": null,
             "cachedInput": null,
@@ -16497,14 +16497,14 @@
           "reasoning": "high",
           "status": "running",
           "taskId": "t50",
-          "ts": "2026-11-22T17:42:39.000Z",
+          "ts": "2026-11-22T17:45:57.000Z",
           "v": 1
         },
         {
           "actor": "orchestrator",
           "status": "done",
           "taskId": "t50",
-          "ts": "2026-11-22T17:42:39.000Z",
+          "ts": "2026-11-22T17:45:57.000Z",
           "v": 1
         }
       ],

@@ -74,7 +74,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+          "enum": ["pending", "running", "blocked_on_human", "failed", "done"]
         },
         "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
         "ts": { "type": "string" },

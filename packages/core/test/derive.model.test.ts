@@ -1,4 +1,5 @@
 import {
+  EventStatus,
   StatusEvent,
   Manifest,
   ParticipantKind,
@@ -42,7 +43,7 @@ import { agentApproves, landingSkipsGate } from "./fixtures/derive-gate.ts";
  * whether any commit was made and whether one touched a gated path, and whether the task landed.
  * After every event it replays the reports from the start under those facts.
  */
-const Report = Schema.Struct({ actor: ParticipantKind, status: TaskStatus });
+const Report = Schema.Struct({ actor: ParticipantKind, status: EventStatus });
 type Report = typeof Report.Type;
 
 const Facts = Schema.Struct({
@@ -72,10 +73,6 @@ const lifecycle = (gated: boolean, from: TaskStatus, report: Report): Option.Opt
     Match.when("failed", () =>
       from === "running" ? Option.some("failed" as const) : Option.none(),
     ),
-    // Git alone finishes a task, so a landing lands it from any status but landed.
-    Match.when("landed", () =>
-      from === "landed" ? Option.none() : Option.some("landed" as const),
-    ),
     Match.exhaustive,
   );
 };
@@ -89,7 +86,7 @@ const warned = (replayed: Replayed): Replayed =>
   Struct.evolve(replayed, { warnings: Number.increment });
 
 /**
- * A landing, reported or from git, lands the task from any status. Only `done` says a human
+ * A landing in git lands the task from any status; no report can. Only `done` says a human
  * approved a gated task, so a gated task that lands from anywhere else warns.
  */
 const land = (gated: boolean, replayed: Replayed): Replayed => {
@@ -107,13 +104,10 @@ const replay = (facts: Facts): Replayed => {
   const reported = Array.reduce(facts.reports, unreported, (replayed, report) =>
     Option.match(lifecycle(facts.gated, replayed.status, report), {
       onNone: () => warned(replayed),
-      onSome: (status) =>
-        status === "landed"
-          ? land(facts.gated, replayed)
-          : Struct.evolve(replayed, { status: () => status }),
+      onSome: (status) => Struct.evolve(replayed, { status: () => status }),
     }),
   );
-  return facts.landed && reported.status !== "landed" ? land(facts.gated, reported) : reported;
+  return facts.landed ? land(facts.gated, reported) : reported;
 };
 
 const after = (facts: Facts) => ({ context: facts, target: replay(facts).status });

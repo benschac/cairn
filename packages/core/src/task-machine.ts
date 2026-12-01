@@ -62,7 +62,8 @@ export const isHuman = (actor: Actor): boolean => String.startsWith("human:")(ac
 /**
  * The machine event an event line sends, from the status the task is in. `done` approves only a
  * task in `blocked_on_human` and only from a human; otherwise it is a `finish`, which the
- * machine turns into `blocked_on_human` for a gated task. A `pending` line sends nothing.
+ * machine turns into `blocked_on_human` for a gated task. A `pending` line sends nothing. No line
+ * sends `land`: only the base branch reaching one of the task's commits does (`landOn` in derive).
  */
 const machineEventOf = (event: StatusEvent, current: TaskStatus): Option.Option<TaskEventType> =>
   Match.value(event.status).pipe(
@@ -77,7 +78,6 @@ const machineEventOf = (event: StatusEvent, current: TaskStatus): Option.Option<
     ),
     Match.when("blocked_on_human", () => Option.some("finish" as const)),
     Match.when("failed", () => Option.some("fail" as const)),
-    Match.when("landed", () => Option.some("land" as const)),
     Match.exhaustive,
   );
 

@@ -1,4 +1,4 @@
-import type { Actor, ManifestTask } from "@prddd/contract";
+import type { Actor, EventStatus, ManifestTask } from "@prddd/contract";
 import { Array, DateTime, Match, Option, pipe, String } from "effect";
 
 /** A commit as `git show` prints it for the demo: its sha, parents, subject, commit time and changed files. */
@@ -35,7 +35,7 @@ export interface DemoEvent {
   readonly actor: Actor;
   readonly model?: string;
   readonly reasoning?: string;
-  readonly status: "running" | "blocked_on_human" | "failed" | "done" | "landed";
+  readonly status: Exclude<EventStatus, "pending">;
   readonly taskId: string;
   readonly ts: string;
 }
@@ -44,10 +44,11 @@ export interface DemoEvent {
  * The events that reach the task's recorded status: `running`, then `blocked_on_human` and a human's
  * `done` when the task is gated, else the orchestrator's `done`. A running task has `running` alone, a
  * failed one `running` then `failed`, a blocked one `running` then `blocked_on_human`, and a pending one none. The `running` event names the model and reasoning only for a task with a recorded session, the one
- * sign that an agent ran it; any other task shows as planned. A landed task with commits gets no `landed` event: its commits are on the base, and the derivation lands it. One with no commits, because none carries its trailer, has nothing on the base to land it, so it gets the `landed` event.
+ * sign that an agent ran it; any other task shows as planned. A landed task gets the events of a finished one: no
+ * event can say `landed`, so the derivation lands it from its commits on the base.
  */
 export const eventsOf = (
-  task: Pick<ManifestTask, "commits" | "id" | "model" | "reasoning" | "sessions" | "status">,
+  task: Pick<ManifestTask, "id" | "model" | "reasoning" | "sessions" | "status">,
   gated: boolean,
   approver: Actor,
   ts: DateTime.Utc,
@@ -77,11 +78,6 @@ export const eventsOf = (
       event("orchestrator", "running"),
       event("orchestrator", "blocked_on_human"),
     ]),
-    Match.when("landed", () =>
-      Array.isReadonlyArrayNonEmpty(task.commits)
-        ? finished
-        : Array.append(finished, event("orchestrator", "landed")),
-    ),
     Match.orElse(() => finished),
   );
 };

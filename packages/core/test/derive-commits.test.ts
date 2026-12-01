@@ -1,4 +1,4 @@
-import { Backfill, Event, Manifest, Sha, TaskStatus, emptyBackfill } from "@prddd/contract";
+import { Backfill, Event, EventStatus, Manifest, Sha, emptyBackfill } from "@prddd/contract";
 import type { Actor, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Predicate, Record, Schema, String, Struct, pipe } from "effect";
@@ -72,7 +72,7 @@ const kindsOf = (derived: Derived, id: string): ReadonlyArray<TraceWarningKind> 
     ({ kind }) => kind,
   );
 
-const line = (taskId: string, status: TaskStatus, second: number, actor: Actor = "orchestrator") =>
+const line = (taskId: string, status: EventStatus, second: number, actor: Actor = "orchestrator") =>
   Schema.decodeSync(Event)({
     actor,
     status,
@@ -129,12 +129,12 @@ const commitsOf = (written: ReadonlyArray<Written>): ReadonlyArray<GitCommit> =>
   Array.map(written, commitOf);
 
 const Lines = (actor: Schema.Codec<Actor>) =>
-  Schema.Array(Schema.Struct({ actor, status: TaskStatus })).check(Schema.isMaxLength(12));
+  Schema.Array(Schema.Struct({ actor, status: EventStatus })).check(Schema.isMaxLength(12));
 
 /** Lines for `taskId`, one second apart in the order they were written. */
 const linesFor = (
   taskId: string,
-  lines: ReadonlyArray<{ readonly actor: Actor; readonly status: TaskStatus }>,
+  lines: ReadonlyArray<{ readonly actor: Actor; readonly status: EventStatus }>,
 ): ReadonlyArray<Event> =>
   Array.map(lines, ({ actor, status }, second) => line(taskId, status, second, actor));
 
@@ -202,7 +202,7 @@ it.prop(
     expect(kindsOf(after, "t4")).toStrictEqual(
       Array.appendAll(
         kindsOf(unlanded, "t4"),
-        gated && before !== "done" && before !== "landed" ? ["landed-without-approval"] : [],
+        gated && before !== "done" ? ["landed-without-approval"] : [],
       ),
     );
   },
@@ -318,10 +318,7 @@ it.prop(
   ([lines, onBase]) => {
     const older = untrailered(1, onBase);
     const derived = run(linesFor("t4", lines), [older], manifest, backfillOf([[older.sha, "t4"]]));
-    const unbackfilled = run(linesFor("t4", lines), [older]);
-    expect(taskOf(derived, "t4").status === "landed").toBe(
-      onBase || taskOf(unbackfilled, "t4").status === "landed",
-    );
+    expect(taskOf(derived, "t4").status === "landed").toBe(onBase);
     expect(shasOf(taskOf(derived, "t4").commits)).toStrictEqual(onBase ? [older.sha] : []);
   },
 );
@@ -413,6 +410,29 @@ it("a squash merge on the base branch lands a done task", () => {
   const derived = run(finished, [committed("t4", 0), squashed("t4", 1)]);
   expect(taskOf(derived, "t4").status).toBe("landed");
   expect(derived.warnings).toStrictEqual([]);
+});
+
+it("a commit the base reaches lands a running task with its attempt still open, and a gated one no human approved warns", () => {
+  const derived = run(
+    [line("t4", "running", 1), line("t1", "running", 1)],
+    [committed("t4", 0, PLAIN, true), committed("t1", 1, PLAIN, true)],
+    manifestWith("t1"),
+  );
+  expect(Array.map(["t4", "t1"], (id) => taskOf(derived, id).status)).toStrictEqual([
+    "landed",
+    "landed",
+  ]);
+  expect(Array.map(taskOf(derived, "t4").attempts, ({ outcome }) => outcome)).toStrictEqual([
+    "open",
+  ]);
+  expect(derived.warnings).toStrictEqual([
+    {
+      kind: "landed-without-approval",
+      message: `t1: ${String.slice(0, 7)(shaOf(1))} reached the base branch while the task was running, with no human approval; it landed`,
+      sha: shaOf(1),
+      taskId: "t1",
+    },
+  ]);
 });
 
 it("a task whose own commits the base branch reaches lands", () => {

@@ -35,6 +35,19 @@ const subscriptionCost = Schema.makeFilter<{
 );
 
 /**
+ * The statuses an event may report: every task status but `landed`. A task lands only when the
+ * base branch reaches a commit of its own, a fact about Git that no event can state.
+ */
+export const EventStatus = TaskStatus.pick([
+  "pending",
+  "running",
+  "blocked_on_human",
+  "failed",
+  "done",
+]);
+export type EventStatus = typeof EventStatus.Type;
+
+/**
  * One line of `events.jsonl`.
  *
  * Decoding fills the defaults: a missing `v` is `1` and a missing `actor` is
@@ -67,7 +80,7 @@ export const StatusEvent = Schema.Struct({
   modelId: Schema.optionalKey(Schema.NonEmptyString),
   reasoning: Schema.optionalKey(Reasoning),
   replacedBy: Schema.optionalKey(Schema.Array(TaskId)),
-  status: TaskStatus,
+  status: EventStatus,
   taskId: TaskId,
   ts: Schema.DateTimeUtcFromString,
   v: Schema.Literal(1)
