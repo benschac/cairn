@@ -9116,13 +9116,13 @@
         {
           "id": "spec.planning.done-when.asking-the-person#t1",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.done-when.tracing#v1"],
           "text": "A PRD section with no statement gets drafts under it, and the drafts are asked about before Planner.spec is called, with scripted Planner and stdin in a temporary repository."
         },
         {
           "id": "spec.planning.done-when.asking-the-person#t2",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.done-when.tracing#v2"],
           "text": "Accepting one draft and skipping another leaves the first without `Draft:` and the second with it, and the warning counts one."
         },
         {
@@ -9556,7 +9556,7 @@
         {
           "id": "spec.planning.done-when.tracing-statements#t3",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.done-when.tracing#v3"],
           "text": "Lint fires `draft-statement` on a draft statement."
         },
         {
@@ -9574,7 +9574,7 @@
         {
           "id": "spec.planning.done-when.tracing-statements#t6",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.done-when.tracing#v3"],
           "text": "All three rules are warnings, so `prd lint` exits 0."
         }
       ],
@@ -11423,13 +11423,13 @@
         {
           "id": "spec.planning.telemetry.cli-usage#t1",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v1"],
           "text": "A claude stub that prints the 2.1.332 envelope gives a response whose `usage` holds each count and whose finish metadata holds each timing, the cost and the model."
         },
         {
           "id": "spec.planning.telemetry.cli-usage#t2",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v3"],
           "text": "A claude stub that prints only `result` still answers, with empty usage."
         },
         {
@@ -11747,7 +11747,7 @@
         {
           "id": "spec.planning.telemetry.run-folder#t2",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v1"],
           "text": "With RunLog.memory and the scripted planner, a dry run records one call entry for each scripted call in seq order, each index call with its target and reason."
         },
         {
@@ -11759,7 +11759,7 @@
         {
           "id": "spec.planning.telemetry.run-folder#t4",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v1"],
           "text": "RunLog.folder in a temporary directory writes a run.jsonl whose lines decode, and each call's prompt and reply files."
         },
         {
@@ -12028,13 +12028,13 @@
         {
           "id": "spec.planning.telemetry.otlp#t1",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v4"],
           "text": "With an in-memory `Tracer` around a scripted plan, each model call's span is a descendant of its step's span and carries its `prddd.*` attributes."
         },
         {
           "id": "spec.planning.telemetry.otlp#t2",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.planning.telemetry#v4"],
           "text": "With an in-memory `Tracer` around a scripted plan, no attribute value of any span contains a line of the scripted prompts or replies."
         },
         {
@@ -17025,13 +17025,13 @@
         {
           "id": "spec.status.relation-index#t2",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.relations.index#v1"],
           "text": "In this repo's manifest with t71 made to depend on t73, cycles is [[t71, t72, t73]]."
         },
         {
           "id": "spec.status.relation-index#t3",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.relations.index#v2"],
           "text": "Marking a task's only unfinished dependency done makes canStart true, with nothing else changed."
         }
       ],
@@ -19150,31 +19150,31 @@
         {
           "id": "spec.sessions.subscription-allowance#t1",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.outcomes.session-cost#v3"],
           "text": "A subscription session has an API-equivalent estimate while billed cost stays `null`."
         },
         {
           "id": "spec.sessions.subscription-allowance#t2",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.outcomes.session-cost#v3"],
           "text": "An overlapping session makes the allowance share `null`."
         },
         {
           "id": "spec.sessions.subscription-allowance#t3",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.outcomes.session-cost#v3"],
           "text": "A reset between snapshots gives no negative consumption."
         },
         {
           "id": "spec.sessions.subscription-allowance#t4",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.outcomes.session-cost#v4"],
           "text": "A closed period's budget is allocated the same way on every run, and the shares sum to the budget."
         },
         {
           "id": "spec.sessions.subscription-allowance#t5",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.outcomes.session-cost#v4"],
           "text": "A missing estimate or a zero total gives `null`."
         }
       ],
@@ -23295,37 +23295,37 @@
         {
           "id": "spec.cli.agent-access.mcp-server#t1",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v2"],
           "text": "The equivalence harness gains a third leg: it starts `prd mcp` as a child process and sends each fixture case as a `tools/call` through the SDK client; the `.cairn/` trees and error codes must equal the CLI leg's."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#t2",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v1"],
           "text": "End-to-end run in a fresh git repository with a stub `claude` on a temporary PATH answering from `fixtures/stub-claude/`, with the client sending only MCP requests: `tools/list` returns exactly the registry's tools with schemas and effects; `init` creates `.cairn/` and the test writes a PRD; `ids` assigns IDs; `plan` returns a statements decision and `plan_continue` returns the spec then the tasks decision; `plan_continue` with `yes` writes the manifest; `lint` and `status` read the result."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#t3",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v3"],
           "text": "`tools/list` holds no `approve`, and no sequence of calls in the end-to-end run appends to `events.jsonl`."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#t4",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v4"],
           "text": "Every line the server writes to stdout during the end-to-end run decodes as a JSON-RPC message, while operations log at debug level."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#t5",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v4"],
           "text": "A `plan` call against a stub `claude` that sleeps is cancelled: the client observes cancellation, no process with the stub's marker argument is left running, and the next `status` reports the interrupted operation and the files it changed."
         },
         {
           "id": "spec.cli.agent-access.mcp-server#t6",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.agent-access#v4"],
           "text": "A second run closes stdin mid-call: the server exits, no stub process remains, and the next `status` reports the interrupted operation with its files."
         }
       ],
@@ -25443,19 +25443,19 @@
         {
           "id": "spec.cli.terminal-view.keys#t1",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.terminal.library#v2"],
           "text": "Every key in the table, in a model where it applies, is asserted on the resulting frame: selection marker moves, task screen opens and closes, filter narrows rows as each character arrives, status filter label changes, key list shows, `o` gives CheckServe then OpenUrl or the link in the notice, and `q` and Ctrl-C give Quit."
         },
         {
           "id": "spec.cli.terminal-view.keys#t2",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.terminal.library#v2"],
           "text": "Ignored keys: `o` and Enter with a filter that matches nothing, and Escape in the tree with no filter, each leave the frame and model unchanged with no command."
         },
         {
           "id": "spec.cli.terminal-view.keys#t3",
           "kind": "example",
-          "proves": [],
+          "proves": ["prd.terminal.library#v2"],
           "text": "`q` while editing leaves no Quit command and instead adds `q` to the filter."
         }
       ],
@@ -25629,7 +25629,7 @@
         {
           "id": "spec.cli.terminal-view.cairn-watch#t1",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.terminal.library#v5"],
           "text": "With fake TTY streams recording writes, `setRawMode` calls and listener counts, leaving by `q`, by Ctrl-C and by a defect thrown from `view` each writes the restore sequence, ends with raw mode off, leaves zero listeners and leaves zero open watchers on the test `FileSystem`."
         },
         {
@@ -25641,7 +25641,7 @@
         {
           "id": "spec.cli.terminal-view.cairn-watch#t3",
           "kind": "integration",
-          "proves": [],
+          "proves": ["prd.terminal.library#v6"],
           "text": "Spawning `prd watch` with stdout piped to a file exits non-zero, leaves the file empty with no `\\x1b`, and stderr names `prd status --json`."
         },
         {
@@ -35263,19 +35263,19 @@
         {
           "id": "spec.viewer.cost-on-the-graph#t3",
           "kind": "scene",
-          "proves": [],
+          "proves": ["prd.viewer.cost#v1"],
           "text": "A row's estimate opens the detail with its breakdown, and its sessions add up to the card header's total."
         },
         {
           "id": "spec.viewer.cost-on-the-graph#t4",
           "kind": "scene",
-          "proves": [],
+          "proves": ["prd.viewer.cost#v2"],
           "text": "A card with one priced task and one with no usage shows a partial total with its coverage, and two references to one session do not raise it."
         },
         {
           "id": "spec.viewer.cost-on-the-graph#t5",
           "kind": "scene",
-          "proves": [],
+          "proves": ["prd.viewer.cost#v3"],
           "text": "Tab reaches the estimate, Enter opens the breakdown, and in a 360px row the title and the cost both show."
         }
       ],

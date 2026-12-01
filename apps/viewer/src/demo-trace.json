@@ -2611,7 +2611,11 @@
         "id": "prd.planning.telemetry#v1",
         "line": 429,
         "owner": "prd.planning.telemetry",
-        "provedBy": [],
+        "provedBy": [
+          "spec.planning.telemetry.cli-usage#t1",
+          "spec.planning.telemetry.run-folder#t2",
+          "spec.planning.telemetry.run-folder#t4"
+        ],
         "text": "After `prd plan --dry-run`, `.cairn/runs/` holds a new run with one line for each model call, each naming its step, model, effort, seconds, time to first token, tokens and cost, with the call's prompt and reply saved beside it."
       },
       {
@@ -2629,7 +2633,10 @@
         "id": "prd.planning.telemetry#v3",
         "line": 431,
         "owner": "prd.planning.telemetry",
-        "provedBy": ["spec.planning.telemetry.breakdown#t2"],
+        "provedBy": [
+          "spec.planning.telemetry.cli-usage#t2",
+          "spec.planning.telemetry.breakdown#t2"
+        ],
         "text": "A call whose provider reports no cost records its cost as unknown, and the breakdown marks its cost total as partial."
       },
       {
@@ -2638,7 +2645,7 @@
         "id": "prd.planning.telemetry#v4",
         "line": 432,
         "owner": "prd.planning.telemetry",
-        "provedBy": [],
+        "provedBy": ["spec.planning.telemetry.otlp#t1", "spec.planning.telemetry.otlp#t2"],
         "text": "With an OpenTelemetry endpoint set, each model call of a run is exported as a span under the span of its step, and no span holds prompt text."
       },
       {
