@@ -18,6 +18,7 @@ catalogs:
   effect-ui:
     "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@87a704b
     "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@87a704b
+    "@effect/ui-opentui": https://pkg.pr.new/Effect-TS/ui/@effect/ui-opentui@87a704b
 
 allowBuilds:
   esbuild: true
