@@ -8381,6 +8381,40 @@
       "commits": [],
       "sessions": [],
       "category": "feature"
+    },
+    {
+      "id": "t307",
+      "title": "Focus the stacks pane on one task's chain",
+      "prdSections": ["prd.viewer.stacks.focus"],
+      "specSections": ["spec.viewer.stacks.focus"],
+      "files": [
+        "apps/viewer/src/task-chain.ts",
+        "apps/viewer/src/view/chainView.ts",
+        "apps/viewer/src/view/stackChipsView.ts",
+        "apps/viewer/src/view/readerView.ts",
+        "apps/viewer/src/model.ts",
+        "apps/viewer/src/init.ts",
+        "apps/viewer/src/message.ts",
+        "apps/viewer/src/update.ts",
+        "apps/viewer/src/wires.ts",
+        "apps/viewer/src/ui/components.css",
+        "apps/viewer/test/task-chain.test.ts",
+        "apps/viewer/test/stack-chain.scene.test.ts"
+      ],
+      "branch": "cairn-mvp/307-focus-the-stacks-pane-on-one-task-s-chain",
+      "parent": "t192",
+      "dependsOn": ["t190", "t192"],
+      "worktree": "wt-55",
+      "model": "opus",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
     }
   ]
 }

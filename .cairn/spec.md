@@ -1577,6 +1577,7 @@ flowchart BT
     t190["t190 · 190-fold-finished-trunks-and-label-forks-in-the-stacks-pane<br/>Fold finished trunks and label forks in the stacks pane<br/>wt-55"]
     t191["t191 · 191-draw-solid-parent-arrows-inside-the-stack-boxes<br/>Draw solid parent arrows inside the stack boxes<br/>wt-55"]
     t192["t192 · 192-draw-dashed-dependency-arrows-for-the-task-in-focus<br/>Draw dashed dependency arrows for the task in focus<br/>wt-55"]
+    t307["t307 · 307-focus-the-stacks-pane-on-one-task-s-chain<br/>Focus the stacks pane on one task's chain<br/>wt-55"]
   end
   subgraph s116["Stack 116 · hosted-launch"]
     direction BT
@@ -2388,7 +2389,9 @@ flowchart BT
   t197 -.-> t306
   t217 -.-> t306
   t230 -.-> t306
-  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281,t299,t306 opus
+  t192 --> t307
+  t190 -.-> t307
+  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281,t299,t306,t307 opus
   class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285,t286,t287,t288,t289,t290,t291,t292,t293,t294,t295,t296,t297,t298,t300,t301,t302,t303,t304,t305 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
   class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276,t286,t287,t288,t289,t297 gate
@@ -5932,6 +5935,72 @@ Tests:
   - With the trunk folded, hovering t68 draws its arrow from `segment:t45` and lights the segment.
   - Opening t68 in the detail panel with nothing hovered draws the same arrows. Focusing its chip from the keyboard does too.
   - With no task hovered or open, no dashed arrow is drawn.
+
+#### Focusing a task's chain {#spec.viewer.stacks.focus}
+
+- Implements: `prd.viewer.stacks.focus`
+- Files: `apps/viewer/src/task-chain.ts`, `apps/viewer/src/view/chainView.ts`, `apps/viewer/src/view/stackChipsView.ts`, `apps/viewer/src/view/readerView.ts`, `apps/viewer/src/model.ts`, `apps/viewer/src/init.ts`, `apps/viewer/src/message.ts`, `apps/viewer/src/update.ts`, `apps/viewer/src/wires.ts`, `apps/viewer/src/ui/components.css`, `apps/viewer/test/task-chain.test.ts`, `apps/viewer/test/stack-chain.scene.test.ts`
+- Depends on: `spec.viewer.stacks.box-view`, `spec.viewer.stacks.dependencies`, `spec.viewer.detail-panel`, `spec.status.relation-index`
+
+The stacks pane shows either every stack or one task's chain: a single column of the tasks the task needs and the tasks that need it, in build order.
+
+`taskChainOf(trace, focus, opened)` in `task-chain.ts` is pure. It is none for a focus that names no task, and otherwise:
+
+```ts
+TaskChain = {
+  focus: TaskId
+  before: number // tasks the focus needs, directly or not
+  after: number // tasks that need the focus, directly or not
+  done: number // done or landed tasks in the column, the focus with them
+  rows: ReadonlyArray<ChainRow> // build order: the first task needed first
+}
+ChainRow =
+  | { _tag: "Task"; id: TaskId; side: Side; needs: ReadonlyArray<TaskId> }
+  | { _tag: "Run"; first: TaskId; tasks: NonEmptyReadonlyArray<TaskId>; side: Side; isOpen: boolean }
+Side = "needs" | "focus" | "neededBy"
+```
+
+- The column is `needsAll(focus)`, the focus, then `neededByAll(focus)`, from `relationsOf(trace)`, the index the dependency arrows and the links list read. Both follow parent links and `dependsOn`, so a parent and a dependency on another stack count alike.
+- A Task row's `needs` is the tasks it needs directly that are in the column, in `TaskIdOrder`.
+- Runs. Two or more `done` or `landed` tasks next to each other on one side of the focus are a Run, keyed by its first task, open when `opened` names that key. A run of one is a Task row. The focus is never in a run, so no run crosses it.
+
+Model. `reader.maybeChained: Option<TaskId>` is the task whose chain the pane shows, none at first. `reader.chainOpened: Record<TaskId, boolean>` holds the runs opened, by first task. Like folding a trunk, both belong to the window: no command, no presence message, nothing in the URL.
+
+Messages:
+
+- `ClickedChip({ id })` is sent by a chip in the stacks pane and by a Task row in the column. It opens the detail as `ClickedTask` does, sets `maybeChained` to the task and empties `chainOpened`. A task row in a spec card and a link step still send `ClickedTask`, which leaves the pane as it is.
+- `ClickedChainRun({ first })` opens or closes that run.
+- `ClickedAllStacks` clears `maybeChained` and `chainOpened`.
+- `PressedEscape` goes back in the detail trail first and closes an open links list next, as now. Then, with a chain shown, it clears it. Only after that does it unpin.
+
+View. While `taskChainOf` gives a chain for `maybeChained`, `stackChipsView` draws `chainView` in place of the levels. The base branch bar stays under it, and the pane keeps its width.
+
+- Over the column, held to the top of the pane where the count and legend are: `t156 · <title>`, then `42 before · 5 after · 44 of 48 done`, and an `All stacks` button with `data-all-stacks` that sends `ClickedAllStacks`.
+- The column has `data-chain` holding the focus, and is keyed by it, so focusing another task draws a new column. Its rows run from the bottom up, the first task needed next to the bar, with a short line between rows. Its mount scrolls the focus's row to the middle of the pane.
+- A Task row is a native button with `data-chain-task` holding the ID, `data-side` and `data-wire` holding `task:<id>`. It shows a status dot, the ID and the title, `GATE` for a human gate, `model · reasoning` while the switch is on (see `spec.viewer.models`), and `needs t12, t40` when its `needs` is not empty. Under them, for each of its spec sections, it shows the section's title and its `summary` from the trace. A section with no summary shows its title alone. The focus's row has `data-focus` and the ink border and hard shadow of a current chip. A row sends `ClickedChip`, and the hover and focus messages a chip sends, so hovering it lights its chain in the other panes.
+- A closed Run is a native button with `data-chain-run` holding its first ID, `data-holds` holding its IDs separated by spaces, `data-wire` holding `run:<first>` and `aria-expanded="false"`. It shows a done dot and `t35–t141 · 39 done`. An open run is its Task rows over a slim `Fold t35–t141` button with `aria-expanded="true"`. Both send `ClickedChainRun`.
+- Curves. A spec card's task row has a curve to the row of its task in the column, through the key function `linksOf` takes: `run:<first>` for a task in a closed run, `task:<id>` for a task with a row, and none for a task not in the column, which has no curve.
+- No parent or dependency arrow is drawn while the column shows.
+
+Decisions:
+
+- One column in build order rather than the boxes with every other task hidden. The chain crosses stacks, and its order is what a person reads.
+- The column comes from the relation index, not from the boxes, so it agrees with the dependency arrows and the links list.
+- Clicking a chip still opens the detail. The column shows the task's place in the plan and the detail shows the task itself.
+- A task has no description in the manifest. The summaries of its spec sections are already in the trace, and they say what each step builds.
+- The focus is not in the URL, as folding is not. A link to a chain can come later.
+
+Tests:
+
+- Properties in `task-chain.test.ts` over plans generated from the `StackTask` schema with a status for each task, as `boxes.test.ts` generates them:
+  - with every run open, the rows are `needsAll(focus)`, the focus and `neededByAll(focus)`, each once and in that order;
+  - every task comes after every task in the column that it needs;
+  - no run holds an unfinished task or the focus, every run holds two or more tasks, and no done Task row sits next to a closed run or another done Task row on the same side;
+  - `before + after + 1` is the number of tasks in the column.
+- Scene tests on the demo trace in `stack-chain.scene.test.ts`:
+  - Clicking t156's chip opens its detail and shows the column, with t156's row marked as the focus, the tasks it needs below it and the tasks that need it above. A pending task's row shows its title and its spec section's summary, and finished tasks before it are folded into a run.
+  - Clicking that run shows its tasks. Clicking one of them focuses the column on it and opens its detail. `All stacks` brings back the boxes. With the panel closed, Escape does too, and the next Escape unpins the section.
+  - Clicking a task row in a spec card opens its detail and leaves the diagram as it was.
 
 ### Models and reasoning {#spec.viewer.models}
 
