@@ -78,6 +78,12 @@ const makeHosted = () => {
     approvals: [] as Array<Approval>,
     revoked: false,
     tokens: ["person", "agent"],
+    /** Runs once, as the next hosted revision is read: where a person saves a file during a sync. */
+    beforeRead: null as null | (() => Promise<void>),
+    /** Runs once, as the next save arrives: where a person edits a file during the save. */
+    beforeSave: null as null | (() => Promise<void>),
+    /** What the Worker stores for the text it was sent: it gives sections their IDs. */
+    stored: (markdown: string): string => markdown,
   };
   const add = (kind: "prd" | "spec", markdown: string) => {
     const revision: Revision = {
@@ -131,11 +137,18 @@ const makeHosted = () => {
     const revision = Array.findFirst(hosted.revisions, (r) =>
       String.endsWith("/revisions/" + r.id)(route),
     );
-    if (request.method === "GET" && Option.isSome(revision))
+    if (request.method === "GET" && Option.isSome(revision)) {
+      const before = hosted.beforeRead;
+      hosted.beforeRead = null;
+      if (before !== null) await before();
       return Response.json(body(revision.value));
+    }
     if (route === "POST " + prefix + "/revisions") {
       const save = Schema.decodeUnknownSync(SaveBody)(await request.json());
       hosted.saves.push({ base: save.base, token });
+      const before = hosted.beforeSave;
+      hosted.beforeSave = null;
+      if (before !== null) await before();
       const now = current(save.kind);
       if (save.base !== Option.getOrNull(Option.map(now, (r) => r.id)))
         return Response.json(
@@ -146,7 +159,7 @@ const makeHosted = () => {
           },
           { status: 409 },
         );
-      return Response.json(body(add(save.kind, save.markdown)), { status: 201 });
+      return Response.json(body(add(save.kind, hosted.stored(save.markdown))), { status: 201 });
     }
     if (request.method === "POST" && String.endsWith("/events")(route)) {
       hosted.eventPaths.push(route);
@@ -564,6 +577,108 @@ it.live("a conflict holds the plan, and its copy is removed once both sides agre
       }),
   ),
 );
+
+const withPlan = {
+  "spec.md": "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n",
+  "manifest.json": encodeJson({
+    baseBranch: "main",
+    feature: "product",
+    tasks: [task("t1", false)],
+    version: 1,
+  }),
+};
+
+it.live("a document edited while the hosted text is read is kept, and holds the plan", () =>
+  connected({ files: withPlan }, ({ sync, fake, read, write }) =>
+    Effect.gen(function* () {
+      fake.add("prd", "# Launch plan\n\nTheirs.\n");
+      const edit = "# Launch plan\n\nEdited during the sync.\n";
+      fake.hosted.beforeRead = () => Effect.runPromise(write("prd.md", edit));
+      yield* sync;
+      // The trace carries the unsaved local text, so no plan goes up in this sync.
+      expect(fake.hosted.uploads).toBe(0);
+      const after = yield* read("prd.md");
+      expect(after).toBe(edit);
+    }),
+  ),
+);
+
+it.live("a document edited again during its save is kept, and holds the plan", () =>
+  connected({ files: withPlan }, ({ sync, fake, read, write }) =>
+    Effect.gen(function* () {
+      const newer = "# Launch plan\n\nEdited again during the save.\n";
+      yield* write("prd.md", "# Launch plan\n\nLocal edit.\n");
+      // The Worker stored the text as sent, so no replacement is tried and the file is not compared.
+      fake.hosted.beforeSave = () => Effect.runPromise(write("prd.md", newer));
+      const first = yield* sync;
+      expect(first.prd.revision).toBe("rev_000000000002");
+      expect(fake.hosted.uploads).toBe(0);
+      const after = yield* read("prd.md");
+      expect(after).toBe(newer);
+      // The next sync saves the newer edit on top of the saved revision, then the plan goes up.
+      yield* sync;
+      expect(fake.hosted.saves).toEqual([
+        { base: "rev_000000000001", token: "person" },
+        { base: null, token: "person" },
+        { base: "rev_000000000002", token: "person" },
+      ]);
+      expect(fake.hosted.uploads).toBe(1);
+    }),
+  ),
+);
+
+it.live(
+  "a document edited again during a save that changed its text is kept, and holds the plan",
+  () =>
+    connected({ files: withPlan }, ({ sync, fake, read, write }) =>
+      Effect.gen(function* () {
+        const newer = "# Launch plan\n\nEdited again during the save.\n";
+        yield* write("prd.md", "# Launch plan\n\nLocal edit.\n");
+        fake.hosted.stored = (markdown) => markdown + "\nSection IDs added.\n";
+        fake.hosted.beforeSave = () => Effect.runPromise(write("prd.md", newer));
+        yield* sync;
+        expect(fake.hosted.uploads).toBe(0);
+        const after = yield* read("prd.md");
+        expect(after).toBe(newer);
+      }),
+    ),
+);
+
+it.live("a save refused for a hosted spec with no current revision holds the plan", () => {
+  const synced = "# Spec {#spec.spec}\n";
+  const local = withPlan["spec.md"];
+  return connected(
+    {
+      files: {
+        ...withPlan,
+        "spec.md": local,
+        "connect.json":
+          encodeJson({
+            version: 1,
+            origin,
+            workspaceId,
+            documentId,
+            prd: { revision: "rev_000000000001", hash: sha256("# Launch plan\n") },
+            spec: { revision: "rev_000000000002", hash: sha256(synced) },
+            approvalsSeen: [],
+          }) + "\n",
+      },
+    },
+    ({ sync, fake, read }) =>
+      Effect.gen(function* () {
+        fake.add("spec", synced);
+        // The hosted spec goes away as the save arrives, so the save is stale with no revision to merge.
+        fake.hosted.beforeSave = () => {
+          fake.hosted.revisions.length = 1;
+          return Promise.resolve();
+        };
+        yield* sync;
+        expect(fake.hosted.uploads).toBe(0);
+        const after = yield* read("spec.md");
+        expect(after).toBe(local);
+      }),
+  );
+});
 
 it.live("an events.jsonl or cairn.db that is a link is refused before anything is sent", () =>
   connected(
