@@ -636,3 +636,17 @@ it.live("a manifest replaced while the trace is built waits for the next sync", 
       }),
   ),
 );
+
+it.live("a document that starts with a byte order mark is not taken for a local edit", () =>
+  connected({}, ({ sync, fake, read }) =>
+    Effect.gen(function* () {
+      const marked = fake.add("prd", "\u{FEFF}# Launch plan\n\nWith a mark.\n");
+      yield* sync;
+      const pulled = yield* read("prd.md");
+      expect(pulled).toBe("# Launch plan\n\nWith a mark.\n");
+      const synced = yield* sync;
+      expect(fake.hosted.saves).toHaveLength(0);
+      expect(synced.prd.revision).toBe(marked.id);
+    }),
+  ),
+);
