@@ -650,3 +650,27 @@ it.live("a document that starts with a byte order mark is not taken for a local 
     }),
   ),
 );
+
+it.live("two syncs at once in one checkout append a hosted approval once", () =>
+  connected(
+    {
+      files: {
+        "events.jsonl":
+          encodeJson({ status: "running", taskId: "t1", ts: "2026-01-01T00:01:00Z", v: 1 }) + "\n",
+      },
+    },
+    ({ sync, fake, read }) =>
+      Effect.gen(function* () {
+        fake.hosted.approvals.push({ task: "t1", prdRevision: "rev_000000000001", at });
+        yield* Effect.all([sync, sync, sync], { concurrency: "unbounded" });
+        const appended = yield* read("events.jsonl");
+        expect(
+          Array.filter(String.split(appended, "\n"), (line) =>
+            String.includes("approved in")(line),
+          ),
+        ).toHaveLength(1);
+        const recorded = yield* read("connect.json");
+        expect(String.split(recorded, "t1@")).toHaveLength(2);
+      }),
+  ),
+);
