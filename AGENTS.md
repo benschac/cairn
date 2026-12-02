@@ -95,8 +95,8 @@ the commit hooks.
   "Commit trailers" below.
 
 Submit the committed stack with `gt submit --stack`. GitHub Actions does not
-run on pull requests: it runs `pnpm check` and deploys on each push to `main`,
-and `gh workflow run ci.yml` runs it by hand. `pnpm land` requires reviews on
+run on pull requests: on each push to `main` it runs `pnpm check` and deploys
+the site and the hosted app, and `gh workflow run ci.yml` runs it by hand. `pnpm land` requires reviews on
 every PR; checks on a PR are reported but do not block.
 
 ## Commit trailers
@@ -167,6 +167,11 @@ combined changes after landing.
   repository secrets, which the owner manages. A deploy from a laptop,
   `pnpm --filter @prddd/site run deploy`, uses the owner's default Alchemy
   profile in `~/.alchemy`. No token goes in the repo or in an env file.
+- `apps/hosted`: the hosted app's Alchemy stack. CI deploys its `prod` stage
+  on every push to `main` too, beside the site. Its settings (`PRDDD_DOMAIN`,
+  `PRDDD_AUTH`, `PLANS`, ...) are repository variables and its credentials
+  (`OPERATOR_TOKEN`, Stripe, OAuth) repository secrets, which the owner
+  manages; `.github/workflows/ci.yml` lists each name.
 
 - `packages/cli`: the process that runs on the user's machine. For now it is
   the presence server: a WebSocket at `/presence` that feeds the room machine
