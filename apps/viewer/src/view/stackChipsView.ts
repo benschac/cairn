@@ -23,6 +23,7 @@ import { nodeSearchOf } from "../highlight.ts";
 import { pathOfLink } from "../links.ts";
 import { Message } from "../message.ts";
 import type { Focus } from "../model.ts";
+import { NO_NOTES, ofTask, type Notes } from "../notes.ts";
 import { currentTasksOf, planCountsOf, ranOf, relationsOf } from "../reader.ts";
 import type { SearchResult } from "../search.ts";
 import type { TaskChain } from "../task-chain.ts";
@@ -41,6 +42,7 @@ import { chainView } from "./chainView.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { withModel, modelMarkView } from "./modelView.ts";
 import { fieldView, withSearched } from "./nodeView.ts";
+import { noteCountView } from "./noteView.ts";
 
 const isDone = (task: TraceTask): boolean => task.status === "done" || task.status === "landed";
 
@@ -134,6 +136,7 @@ const chipView = (
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
   isLinked: boolean,
+  notes: Notes,
 ) => {
   const ran = ranOf(task);
   const isLit = HashSet.has(lit, task.id);
@@ -179,6 +182,7 @@ const chipView = (
     .children(
       dotView(h, task.status),
       fieldView(h, search, "id", task.id),
+      noteCountView(h, task.id, ofTask(notes, task.id)),
       isShowingModels && modelMarkView(h, ran),
     );
 };
@@ -292,6 +296,7 @@ const stackView = (
   maybeActive: Option.Option<Node>,
   maybeLinkFocus: Option.Option<Focus>,
   maybeCopiedLink: Option.Option<string>,
+  notes: Notes,
 ) => {
   const { stack } = box;
   // A link focused this box, by its stack or by its finished trunk. The box is outlined either
@@ -356,6 +361,7 @@ const stackView = (
                     results,
                     maybeActive,
                     Array.contains(linkedTasks, task.id),
+                    notes,
                   ),
                 ),
             }),
@@ -457,6 +463,7 @@ export const stackChipsView = (
   maybeLinkFocus: Option.Option<Focus>,
   maybeCopiedLink: Option.Option<string>,
   maybeTaskChain: Option.Option<TaskChain> = Option.none(),
+  notes: Notes = NO_NOTES,
 ) => {
   const current = currentTasksOf(trace, maybeCurrent);
   const maybeChain = hoverChainOf(trace, maybeHovered);
@@ -503,6 +510,7 @@ export const stackChipsView = (
                     maybeActive,
                     maybeLinkFocus,
                     maybeCopiedLink,
+                    notes,
                   ),
                 ),
               ),
@@ -520,7 +528,7 @@ export const stackChipsView = (
       Option.match(maybeTaskChain, {
         onNone: diagramView,
         onSome: (chain) =>
-          chainView(h, trace, chain, isShowingModels, maybeChain, results, maybeActive),
+          chainView(h, trace, chain, isShowingModels, maybeChain, results, maybeActive, notes),
       }),
       h.div.class("base-bar").attr("data-base-branch", trace.baseBranch).children(trace.baseBranch),
     );

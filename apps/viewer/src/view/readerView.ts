@@ -10,6 +10,7 @@ import { Message } from "../message.ts";
 import { copiedLinkOf, copiedSectionOf } from "../clipboard.ts";
 import { roomReaders, type Model } from "../model.ts";
 import { previewedNodeOf } from "../menu.ts";
+import { notesFor } from "../notes.ts";
 import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, holdingSectionsOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
@@ -208,6 +209,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
   const maybeTaskChain = Option.flatMap(model.reader.maybeChained, (focus) =>
     taskChainOf(trace, focus, model.reader.chainOpened),
   );
+  const notes = notesFor(trace, model);
   return h.div
     .class("reader")
     .attr("data-reader", "")
@@ -288,6 +290,10 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             heldOf(trace, model),
             model.reader.maybeLinksOpen,
             model.reader.isLinksTransitive,
+            NO_RESOLVED,
+            [],
+            notes,
+            model.openedNotes,
           ),
           dividerView(h, "prd", model.widths),
           specPaneView(
@@ -302,6 +308,8 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             copiedLink,
             selectedSection,
             isSelectionOverLimit,
+            notes,
+            model.openedNotes,
           ),
           dividerView(h, "spec", model.widths),
           stackChipsView(
@@ -319,6 +327,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.reader.maybeFocus,
             copiedLink,
             maybeTaskChain,
+            notes,
           ),
           dividerView(h, "stacks", model.widths),
           wiresView(
@@ -351,6 +360,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
               onSome: (hosted) => approvalsViewOf(h, hosted),
             }),
             model.isCostOpen,
+            notes,
           ),
       }),
     );

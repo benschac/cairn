@@ -5,6 +5,7 @@ import { Array, Effect, Option, Record, Stream, String } from "effect";
 
 import { nodeSearchOf } from "../highlight.ts";
 import { Message } from "../message.ts";
+import { NO_NOTES, ofTask, type Notes } from "../notes.ts";
 import { ranOf, statusWordOf } from "../reader.ts";
 import type { SearchResult } from "../search.ts";
 import {
@@ -20,6 +21,7 @@ import type { Chain } from "../trace.ts";
 import { dotView, gateView, labelView } from "../ui/marks.ts";
 import { modelChipView } from "./modelView.ts";
 import { fieldView, titleView, withSearched } from "./nodeView.ts";
+import { noteCountView } from "./noteView.ts";
 
 /**
  * Brings the focused task's row to the middle of the stacks pane. The column is keyed by its
@@ -82,6 +84,7 @@ const taskRowView = (
   maybeChain: Option.Option<Chain>,
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
+  notes: Notes,
 ) => {
   const node: Node = { id: task.id, kind: "task" };
   const search = nodeSearchOf(results, maybeActive, node);
@@ -120,6 +123,7 @@ const taskRowView = (
           .class("chain-task-status")
           .attr("data-chain-status", "")
           .children(statusWordOf(task.status)),
+        noteCountView(h, task.id, ofTask(notes, task.id)),
         task.gate.required && gateView(h),
         isShowingModels && modelChipView(h, ranOf(task)),
       ),
@@ -201,12 +205,13 @@ export const chainView = (
   maybeChain: Option.Option<Chain>,
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
+  notes: Notes = NO_NOTES,
 ) => {
   const tasks = Record.fromIterableWith(trace.tasks, (task) => [task.id, task]);
   const sections = specSectionsOf(trace);
   const taskView = (row: TaskRow) =>
     Array.map(Array.fromOption(Record.get(tasks, row.id)), (task) =>
-      taskRowView(h, task, row, sections, isShowingModels, maybeChain, results, maybeActive),
+      taskRowView(h, task, row, sections, isShowingModels, maybeChain, results, maybeActive, notes),
     );
   const rows = Array.flatMap(Array.reverse(chain.rows), (row) =>
     ChainRow.match(row, {

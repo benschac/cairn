@@ -35,12 +35,16 @@ import { dotView, gateView, labelView, tagView } from "../ui/marks.ts";
 import { hoverChainOf, isSpecDimmed, isTaskDimmed, rowKey, specKey, strayKey } from "../wires.ts";
 import { cardCostListView, cardCostView, costButtonView } from "./costView.ts";
 import { copyButtonView, copyPassageView, passageButtonFor } from "./copyLinkView.ts";
+import { NO_NOTES, atSection, ofTask, type Notes } from "../notes.ts";
 import { modelChipView, modelSquareView } from "./modelView.ts";
+import { noteCountView, noteMarkerView, notePanelView } from "./noteView.ts";
 import { fieldView, matchView, titleView, withSearched } from "./nodeView.ts";
 import { prdReferenceMessageOf, prdReferenceOf, prdReferenceView } from "./referenceView.ts";
 import { withHover } from "./wiresView.ts";
 
 const isPrdSection = Schema.is(PrdSectionId);
+
+const NO_OPENED: Record.ReadonlyRecord<string, boolean> = {};
 
 const DENSITIES: ReadonlyArray<{ readonly label: string; readonly value: Density }> = [
   { label: "Titles", value: "titles" },
@@ -82,6 +86,7 @@ const taskRowView = (
   maybeChain: Option.Option<Chain>,
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
+  notes: Notes,
 ) => {
   const search = nodeSearchOf(results, maybeActive, { id: task.id, kind: "task" });
   const isDimmed = isTaskDimmed(maybeChain, task.id);
@@ -103,6 +108,7 @@ const taskRowView = (
       dotView(h, task.status),
       tagView(h, "task", fieldView(h, search, "id", task.id)),
       h.span.class("row-title").children(titleView(h, search, task.title)),
+      noteCountView(h, task.id, ofTask(notes, task.id)),
       task.gate.required && gateView(h),
       Option.getOrUndefined(
         Option.map(judgmentMarkOf(trace, { id: task.id, kind: "task" }), (mark) =>
@@ -133,12 +139,23 @@ const tasksView = (
   maybeChain: Option.Option<Chain>,
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
+  notes: Notes,
 ) =>
   h.div
     .class("card-tasks")
     .children(
       Array.map(tasks, (task) =>
-        taskRowView(h, trace, specId, task, isShowingModels, maybeChain, results, maybeActive),
+        taskRowView(
+          h,
+          trace,
+          specId,
+          task,
+          isShowingModels,
+          maybeChain,
+          results,
+          maybeActive,
+          notes,
+        ),
       ),
     );
 
@@ -229,6 +246,8 @@ const cardView = (
   copiedLink: string | undefined,
   selectedSection: string,
   isSelectionOverLimit: boolean,
+  notes: Notes,
+  openedNotes: Record.ReadonlyRecord<string, boolean>,
 ) => {
   const maybeHovered = Option.fromUndefinedOr(hovered);
   const maybeActive = Option.fromUndefinedOr(active);
@@ -297,6 +316,7 @@ const cardView = (
                   (passage) => copyPassageView(h, passage),
                 ),
               ),
+              noteMarkerView(h, section.id, atSection(notes, section.id), openedNotes),
             ),
           cardCostListView(
             h,
@@ -304,6 +324,7 @@ const cardView = (
             tasks,
             Option.getOrElse(Record.get(reader.costOpened, section.id), () => false),
           ),
+          notePanelView(h, section.id, atSection(notes, section.id), openedNotes),
           isOpen
             ? panel(h.div.class("card-body")).children(
                 fullSectionView(h, trace, section, search, results, reader.maybePassage),
@@ -317,7 +338,17 @@ const cardView = (
                     .children(summaryContentOf(h, summary, prdReferenceOf(trace))),
                 ),
               ),
-          tasksView(h, trace, section.id, tasks, isShowingModels, maybeChain, results, maybeActive),
+          tasksView(
+            h,
+            trace,
+            section.id,
+            tasks,
+            isShowingModels,
+            maybeChain,
+            results,
+            maybeActive,
+            notes,
+          ),
         ),
   });
 };
@@ -331,6 +362,7 @@ const straysView = (
   maybeChain: Option.Option<Chain>,
   results: ReadonlyArray<SearchResult>,
   maybeActive: Option.Option<Node>,
+  notes: Notes,
 ) =>
   Array.isReadonlyArrayEmpty(strays)
     ? []
@@ -358,6 +390,7 @@ const straysView = (
               maybeChain,
               results,
               maybeActive,
+              notes,
             ),
           ),
       ];
@@ -399,6 +432,8 @@ export const specPaneView = (
   maybeCopiedLink: Option.Option<string>,
   selectedSection: string,
   isSelectionOverLimit: boolean,
+  notes: Notes = NO_NOTES,
+  openedNotes: Record.ReadonlyRecord<string, boolean> = NO_OPENED,
 ) =>
   Option.match(maybeCurrent, {
     onNone: () => paneView(h, "none", []),
@@ -444,9 +479,20 @@ export const specPaneView = (
                     // A card is given the selection only when it holds it.
                     selectedSection === section.id ? selectedSection : "",
                     selectedSection === section.id && isSelectionOverLimit,
+                    notes,
+                    openedNotes,
                   ),
                 ),
-                straysView(h, trace, strays, isShowingModels, maybeChain, results, maybeActive),
+                straysView(
+                  h,
+                  trace,
+                  strays,
+                  isShowingModels,
+                  maybeChain,
+                  results,
+                  maybeActive,
+                  notes,
+                ),
               ),
             );
           },

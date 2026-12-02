@@ -239,6 +239,10 @@ export const Model = Schema.Struct({
   isCostOpen: Schema.Boolean,
   /** The models and reasoning switch: every model chip, mark and square shows. On at first. */
   isShowingModels: Schema.Boolean,
+  /** The "Show resolved notes" switch: resolved notes are listed too. Off at first, and this window's own. */
+  isShowingResolvedNotes: Schema.Boolean,
+  /** The note markers opened, by the ID of the section they sit beside; `orphans` is the list of notes with no place. */
+  openedNotes: Schema.Record(Schema.String, Schema.Boolean),
   clipboard: Clipboard,
   /** The command menu, when it is open. Private to this window. */
   maybeMenu: Schema.Option(Menu),
