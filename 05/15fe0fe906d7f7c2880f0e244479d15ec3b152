@@ -1,0 +1,27 @@
+.cairn/spec.json
+  s_b1a56e535d7c3d::t_57b763882f93b8 7123,7128,7131,7136,53164,53169,53211,53216,53233,53238,53269,53276,53319,53325,53362
+.cairn/spec.md
+  s_b1a56e535d7c3d::t_0ec65e7c164f2c 8323,8327
+apps/viewer/src/demo-trace.json
+  s_b1a56e535d7c3d::t_4fb5e5b5d605e0 4835
+packages/cli/src/refine.ts
+  s_b1a56e535d7c3d::t_0352cbcbdad052 221-224,226-228,230-245,248-250,786,830
+packages/cli/test/refine.test.ts
+  s_b1a56e535d7c3d::t_7ca4caeccdaace 39,460-463,467-468
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0515fe0fe906d7f7c2880f0e244479d15ec3b152",
+  "prompts": {},
+  "sessions": {
+    "s_b1a56e535d7c3d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13b3c7a6-a688-4ee1-9f06-019922e87448",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
