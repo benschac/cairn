@@ -37,6 +37,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { createFile } from "../../packages/cli/src/atomic-write.ts";
+import { callbackOf, readAuth } from "./env-file.ts";
 import { type IsFree, localPlanOf, type LocalPorts } from "./plan.ts";
 import { HOSTED_DECLARATION, localRunner } from "./runner.ts";
 
@@ -54,11 +55,11 @@ const LOCAL_SETTINGS = pathToFileURL(
 const Settings = Schema.Record(Schema.String, Schema.String);
 
 /** Every setting the declaration reads for a stack answering at `origin`. */
-const localSettingsFor = (origin: string) =>
+const localSettingsFor = (origin: string, ways: ReadonlyArray<string>) =>
   Effect.tryPromise(() => import(LOCAL_SETTINGS)).pipe(
     Effect.flatMap((loaded: unknown) =>
       Predicate.hasProperty(loaded, "localSettings") && Predicate.isFunction(loaded.localSettings)
-        ? Schema.decodeUnknownEffect(Settings)(loaded.localSettings(origin))
+        ? Schema.decodeUnknownEffect(Settings)(loaded.localSettings(origin, ways))
         : Effect.die(new Error(`${LOCAL_SETTINGS} exports no localSettings`)),
     ),
     // A missing or changed module is a fault in this repository, not a failure of the command.
@@ -157,12 +158,20 @@ const addressBlock = (shown: {
   readonly address: string;
   readonly workerAddress: string;
   readonly dataDir: string;
-}) => [
-  "prddd hosted, running locally",
-  `  open     ${shown.address}`,
-  `  worker   ${shown.workerAddress}`,
-  `  data     ${shown.dataDir}   (pnpm dev:hosted --reset starts from nothing)`,
-];
+  readonly providers: ReadonlyArray<string>;
+}) =>
+  Array.appendAll(
+    [
+      "prddd hosted, running locally",
+      `  open     ${shown.address}`,
+      `  worker   ${shown.workerAddress}`,
+      `  data     ${shown.dataDir}   (pnpm dev:hosted --reset starts from nothing)`,
+    ],
+    Array.map(
+      shown.providers,
+      (provider) => `  ${provider}   register the callback ${callbackOf(shown.address, provider)}`,
+    ),
+  );
 
 /** A path as the person reading the output would type it: relative to where they are, when below it. */
 const shownPath = (path: Path.Path, target: string) => {
@@ -173,6 +182,8 @@ const shownPath = (path: Path.Path, target: string) => {
 interface StartedStackOptions {
   /** Where the stack keeps its data, and `running.json`. */
   readonly dataDir: string;
+  /** The checkout's root, where `apps/hosted/.env.local` is. */
+  readonly root: string;
   readonly ports: LocalPorts;
   /** Remove the data directory before starting. */
   readonly reset: boolean;
@@ -271,7 +282,8 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
       Effect.forkScoped,
     );
 
-  const settings = yield* localSettingsFor(address);
+  const auth = yield* readAuth(options.root);
+  const settings = { ...(yield* localSettingsFor(address, auth.providers)), ...auth.credentials };
   const worker = yield* localRunner({
     declaration: HOSTED_DECLARATION,
     dataDir,
@@ -321,7 +333,12 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
 
   yield* Ref.set(printing, true);
   yield* Effect.forEach(
-    addressBlock({ address, workerAddress: worker.address, dataDir: shownPath(path, dataDir) }),
+    addressBlock({
+      address,
+      workerAddress: worker.address,
+      dataDir: shownPath(path, dataDir),
+      providers: auth.providers,
+    }),
     say,
     { discard: true },
   );
@@ -376,7 +393,7 @@ const command = Command.make(
     Effect.gen(function* () {
       const root = yield* rootOfCheckout;
       const { dataDir, ports } = yield* localPlanOf(root, portIsFree);
-      const stack = yield* startedStack({ dataDir, ports, reset, onLine: Console.log });
+      const stack = yield* startedStack({ dataDir, root, ports, reset, onLine: Console.log });
       // Everything runs until a signal interrupts this fiber, or a child stops.
       return yield* stack.exited;
     }).pipe(

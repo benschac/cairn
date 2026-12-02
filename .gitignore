@@ -31,3 +31,5 @@ dist-hosted/
 
 # pnpm content-addressable store, when pnpm puts it inside the checkout
 .pnpm-store/
+# The optional local sign-in keys of the hosted stack (pnpm dev:hosted).
+apps/hosted/.env.local
