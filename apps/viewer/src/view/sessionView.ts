@@ -1,4 +1,4 @@
-import type { FileEdit, Session, ToolTurn, Turn } from "@prddd/contract";
+import type { FileEdit, Session, TaskId, ToolTurn, TraceCommit, Turn } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { VirtualList, VirtualListScrollTarget } from "@effect/ui-kit";
@@ -7,8 +7,9 @@ import { Array, Match, Number, Option, Order, Record, String } from "effect";
 import type { CopyLinks } from "../links.ts";
 import { isDemoBuild } from "../load.ts";
 import { renderMarkdown } from "../markdown.ts";
-import type { Message } from "../message.ts";
+import { Message } from "../message.ts";
 import { SessionData, type HighlightedTurn } from "../model.ts";
+import { styleText } from "../effect-ui/attributes.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 
 /** The message constructors the session pane needs. */
@@ -310,6 +311,96 @@ export const sessionView = (
                 Failed: ({ message }) => noteOfSession(h, id, noteView(h, message, true)),
                 Loaded: ({ session }) => sessionBodyView(h, session, state, copy, messages),
                 Loading: () => noteOfSession(h, id, noteView(h, `Loading session ${id}.`)),
+              }),
+          }),
+  });
+
+/** The detail panel's summary shows the first prompt held to this many lines. */
+const SUMMARY_PROMPT_LINES = 6;
+
+/** The detail panel's summary shows this many tool turns, one line each. */
+const SUMMARY_TOOL_LINES = 12;
+
+const toolLineOf = (turn: ToolTurn): string =>
+  Option.match(Option.fromNullishOr(turn.target), {
+    onNone: () => turn.name,
+    onSome: (target) => `${turn.name} ${target}`,
+  });
+
+const summaryBodyView = (h: Html.H<Message>, session: Session): View.Children<Message, never> => {
+  const prompts = Array.filter(session.turns, (turn) => turn.kind === "prompt");
+  const tools = Array.filter(session.turns, (turn) => turn.kind === "tool");
+  const more = Number.max(Array.length(tools) - SUMMARY_TOOL_LINES, 0);
+  return Array.flatten([
+    Array.map(Array.take(prompts, 1), (prompt) =>
+      h.pre
+        .attr("data-session-prompt", "")
+        .children(
+          withChips(
+            h,
+            Array.join(Array.take(String.split(prompt.text, "\n"), SUMMARY_PROMPT_LINES), "\n"),
+          ),
+        ),
+    ),
+    [
+      h.ul.attr("data-session-tools", "").children(
+        Array.map(Array.take(tools, SUMMARY_TOOL_LINES), (turn) =>
+          h.li
+            .key(turn.id)
+            .attr("data-session-tool", turn.id)
+            .attr("title", toolLineOf(turn))
+            .attr(
+              "style",
+              styleText({
+                overflow: "hidden",
+                "text-overflow": "ellipsis",
+                "white-space": "nowrap",
+              }),
+            )
+            .children(toolLineOf(turn)),
+        ),
+      ),
+    ],
+    Array.map(Array.filter([more], Number.isGreaterThan(0)), (rest) =>
+      h.p.attr("data-session-more", "").children(`... ${rest} more tool calls`),
+    ),
+  ]);
+};
+
+/**
+ * The agent session of a task's latest commit, in brief: the first prompt, up to twelve tool lines
+ * and a button that opens the code view on that commit. It loads as the session pane loads it.
+ */
+export const sessionSummaryView = (
+  h: Html.H<Message>,
+  taskId: TaskId,
+  commit: TraceCommit,
+  sessions: Record.ReadonlyRecord<string, SessionData>,
+) =>
+  Option.match(Option.fromNullOr(commit.session), {
+    onNone: () => noteView(h, "This commit has no session, so its code is shown alone."),
+    onSome: (id) =>
+      isDemoBuild()
+        ? noteView(h, "The demo has no sessions.")
+        : Option.match(Record.get(sessions, id), {
+            onNone: () => noteView(h, `Loading session ${id}.`),
+            onSome: (data) =>
+              SessionData.match(data, {
+                Failed: ({ message }) => noteView(h, message, true),
+                Loading: () => noteView(h, `Loading session ${id}.`),
+                Loaded: ({ session }) =>
+                  h.div.attr("data-session-summary", id).children(
+                    summaryBodyView(h, session),
+                    h.button
+                      .attr("type", "button")
+                      .class("btn")
+                      .attr("data-detail-open-session", "")
+                      .on(
+                        "click",
+                        Message.ClickedOpenCode({ id: taskId, maybeSha: Option.some(commit.sha) }),
+                      )
+                      .children("Open the session"),
+                  ),
               }),
           }),
   });

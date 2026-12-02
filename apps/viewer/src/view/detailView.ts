@@ -21,13 +21,14 @@ import { filesOf, patchPathOf, shortSha } from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { trailStepOf, pathOfLink } from "../links.ts";
 import { Message } from "../message.ts";
-import { WHOLE_TASK, type DiffStyle, type PatchData } from "../model.ts";
+import { WHOLE_TASK, type DiffStyle, type PatchData, type SessionData } from "../model.ts";
 import { neededByOf, ranOf, relationsOf, statusWordOf } from "../reader.ts";
 import { Node, itemsOfTask, judgmentsOf, nodeKeyOf, sectionTitleOf } from "../trace.ts";
 import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { usageBlockView } from "./costView.ts";
 import { patchView } from "./diffView.ts";
+import { sessionSummaryView } from "./sessionView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
 import { modelChipView } from "./modelView.ts";
 import { NO_APPROVALS, type ApprovalsOf } from "../hosted/view/planSourceView.ts";
@@ -410,6 +411,16 @@ const codePartView = (
     }),
   );
 
+/** The agent session of the task's latest commit, under the code; a task with no commits has none. */
+const sessionPartView = (
+  h: Html.H<Message>,
+  task: TraceTask,
+  sessions: Record.ReadonlyRecord<string, SessionData>,
+) =>
+  Array.map(Array.fromOption(Array.last(task.commits)), (commit) =>
+    partView(h, "session", "Session", sessionSummaryView(h, task.id, commit, sessions)),
+  );
+
 const isPrdSection = Schema.is(PrdSectionId);
 
 const tracesView = (h: Html.H<Message>, trace: Trace, task: TraceTask) =>
@@ -526,6 +537,7 @@ const taskView = (
   trace: Trace,
   task: TraceTask,
   patches: Record.ReadonlyRecord<string, PatchData>,
+  sessions: Record.ReadonlyRecord<string, SessionData>,
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
   isCostOpen: boolean,
@@ -567,6 +579,9 @@ const taskView = (
       task.gate.required && gateView(h, task),
       commitsView(h, task),
       codePartView(h, task, patches, diffStyle),
+    ],
+    sessionPartView(h, task, sessions),
+    [
       tracesView(h, trace, task),
       partView(
         h,
@@ -641,6 +656,7 @@ const bodyOf = (
   trace: Trace,
   node: Node,
   patches: Record.ReadonlyRecord<string, PatchData>,
+  sessions: Record.ReadonlyRecord<string, SessionData>,
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
   isCostOpen: boolean,
@@ -652,7 +668,8 @@ const bodyOf = (
         Array.findFirst(trace.tasks, (task) => task.id === id),
         {
           onNone: () => [headingView(h, id)],
-          onSome: (task) => taskView(h, trace, task, patches, diffStyle, approvals, isCostOpen),
+          onSome: (task) =>
+            taskView(h, trace, task, patches, sessions, diffStyle, approvals, isCostOpen),
         },
       ),
   });
@@ -693,6 +710,7 @@ export const detailView = (
   trail: Trail & Array.NonEmptyReadonlyArray<Node>,
   widths: Widths,
   patches: Record.ReadonlyRecord<string, PatchData>,
+  sessions: Record.ReadonlyRecord<string, SessionData>,
   diffStyle: DiffStyle,
   copy: DetailCopy,
   approvals: ApprovalsOf = NO_APPROVALS,
@@ -748,7 +766,7 @@ export const detailView = (
           trailView(h, trace, trail, copy),
           withHeadingCopy(
             h,
-            bodyOf(h, trace, node, patches, diffStyle, approvals, isCostOpen),
+            bodyOf(h, trace, node, patches, sessions, diffStyle, approvals, isCostOpen),
             node,
             copy.maybeCopied,
           ),

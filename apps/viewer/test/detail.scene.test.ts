@@ -3,7 +3,7 @@ import { PrdSectionId, SectionId, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Result, Schema, Struct } from "effect";
 
-import { FetchPatch, FetchSession } from "../src/command.ts";
+import { FetchPatch } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen, TraceData } from "../src/model.ts";
@@ -27,7 +27,6 @@ import {
   pushedUrl,
   readerMounted,
   resolved,
-  sessionWith,
   styled,
   viewerScene,
   type ViewerSteps,
@@ -255,15 +254,7 @@ it.effect("a row, then a commit: the code view on that commit, two clicks from t
           FetchPatch,
           Message.ReceivedPatch({ path: `/api/commits/${commit.sha}`, result: Result.succeed("") }),
         ),
-        // The diff is keyed by its session once it is read, so the session's arrival draws it again.
-        drawnDiff,
-        resolved(
-          FetchSession,
-          Message.ReceivedSession({
-            id: `${commit.session}`,
-            result: Result.succeed(sessionWith(`${commit.session}`)),
-          }),
-        ),
+        // The panel already loaded the commit's session, so the commit's diff asks for none.
         drawnDiff,
       )
       .expect(data("tree-commit", commit.sha))
