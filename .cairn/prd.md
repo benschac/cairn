@@ -1088,6 +1088,22 @@ The stacks pane is the plan's stack diagram, live and whole. Every stack is alwa
 
 Done when choosing “View stacks” on this repo shows the same stacks with the same tasks and the same parent arrows as the stack diagram in `.cairn/stacks.md`, and a test fails when the two disagree. Stack 24's finished trunk, t45 to t52, shows as one segment of eight, centred under arrows to the stacks fork (t69 → t70), the fuzzy search fork (t71 → t72 → t73) and the code view fork (t75 → t53 → t54), each labelled, with t54's own fork to t67 and t81 drawn the same way; it unfolds into the same chips as the diagram. Polling, t68, is its own stack: hovering t52 draws a dashed arrow from it to t68, and hovering t68 with the trunk folded draws the same arrow from the segment. In Stack 13, t19 → t20 splits into the lint chain t25 → t26 → t27 → t66 and t111.
 
+#### Focusing a task's chain {#prd.viewer.stacks.focus}
+
+The whole diagram shows where a task sits, but not the order its work comes in or what each step is for. Clicking a task in the stacks pane focuses the pane on the task's chain: one column of every task it needs and every task that needs it, in build order, each with enough of its plan to read what it does.
+
+- Clicking a chip opens the task detail, as before, and replaces the diagram with the task's chain. Below the task are the tasks it needs, directly or through other tasks, and above it the tasks that need it, in build order, so the column reads up from `main` as the diagram does. A parent and a dependency on another stack count alike.
+- Each task in the column shows its status, ID, title and gate, its model and reasoning while that switch is on, the tasks it needs directly, and the summary of each spec section it builds, so a person can read what each step does without opening it.
+- The focused task stands out. Finished tasks next to each other in the column fold into one row with their first and last IDs and their count, such as `t35–t141 · 39 done`, and clicking it shows them. A run of one stays a task. The focused task never folds.
+- Clicking a task in the column focuses the column on it and opens its detail. Hovering one lights its chain in the other panes, as hovering its chip does.
+- Above the column, in place of the legend: the focused task's ID and title, how many tasks come before and after it, how many in the column are done, and an `All stacks` button that brings the diagram back. Escape with no panel or list open does the same before it unpins a section.
+- Focusing changes only this window, as folding a trunk does.
+
+Done when:
+
+- Draft: Clicking t156's chip in the stacks pane on this repo opens its detail and shows one column, with the tasks t156 needs below it and the tasks that need it above, each with its title and the summary of its spec sections, and the finished tasks between them folded into runs. {#prd.viewer.stacks.focus#v1}
+- Draft: Clicking a folded run in the column shows its tasks, clicking one of them focuses the column on it, and `All stacks` or Escape brings back the whole diagram. {#prd.viewer.stacks.focus#v2}
+
 ### Models and reasoning {#prd.viewer.models}
 
 A person should be able to see which model did what. Each task has the model and reasoning level the plan chose for it and, once it has run, the ones it ran with.
