@@ -1,0 +1,54 @@
+packages/cli/src/operations/io.ts
+  s_1453c770965b5a::t_ef8ec99467b2a7 22-24
+packages/cli/test/fixtures/agent-files/old-skill/SKILL.md
+  s_1453c770965b5a::t_0eb0a6b8cf9eb0 1-8
+packages/cli/src/agent-files.ts
+  s_1453c770965b5a::t_e0218aee4fcbbb 47,78,83-91
+  s_1453c770965b5a::t_9ab72ee6f902d1 2-38,42-43,54-61,68-69,72,81-82,93-107,109-112,114-122,124-127,132-138,140-157,160-161,163-164,171-186
+  s_1453c770965b5a::t_640bf950863bdf 123,128-131
+  s_1453c770965b5a::t_f1a51068f558de 63,65-66
+  s_1453c770965b5a::t_5911cf9f03adea 1
+  s_1453c770965b5a::t_0d8d434ce6568e 44-45,48-53
+  s_1453c770965b5a::t_42945c4011ba32 39-41
+  s_1453c770965b5a::t_366c48216d349c 139
+  s_1453c770965b5a::t_e45bc31e017830 46,62,64,67,71,73-77,79-80,92,108,113,158-159,165-168,170
+  s_1453c770965b5a::t_a3e02a985a021f 70,162,169
+packages/cli/package.json
+  s_1453c770965b5a::t_ce9f4b91dad76a 12
+packages/cli/test/fixtures/agent-files/agents-crlf.txt
+  s_1453c770965b5a::t_92f7f1b2df93d8 1-6
+packages/cli/skill/agents-block.md
+  s_1453c770965b5a::t_d7294fc3793dc3 1-5
+packages/cli/test/agent-files.test.ts
+  s_1453c770965b5a::t_be7615c7328bb9 281,287
+  s_1453c770965b5a::t_da4233ac6977f6 282-285
+  s_1453c770965b5a::t_4a02468384d22a 157-159,401-422
+  s_1453c770965b5a::t_dc00a482c0f2f5 314-315
+  s_1453c770965b5a::t_7e7d17f47448a2 392,394
+  s_1453c770965b5a::t_23456ebec52912 1-3,19-55,57-118,120-145,148-156,160-177,182-202,207-221,226-245,248-261,264-280,290,295-306,309-313,320-333,336-348,425
+  s_1453c770965b5a::t_8fdde600fe91a8 286
+  s_1453c770965b5a::t_c51e8020dc10c8 379-380
+  s_1453c770965b5a::t_9bc81533b853f8 11,349-378,381-391,395-400,423-424
+  s_1453c770965b5a::t_3955aae7097768 14
+  s_1453c770965b5a::t_e29f4e64dac279 307-308
+  s_1453c770965b5a::t_b7c37f51f48cde 222-223
+  s_1453c770965b5a::t_240c9f53e21964 56
+  s_1453c770965b5a::t_3f2578af2b8546 4-10,12-13,15-16,18,119,146-147,178-181,203-206,224-225,246-247,262-263,288-289,291-294,316-319,334-335
+  s_1453c770965b5a::t_3bbf4294a5b620 17,393
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "025d6348d55b3268cf5692c35c27976c390ccb22",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
