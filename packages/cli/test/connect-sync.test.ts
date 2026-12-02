@@ -337,7 +337,7 @@ it.live("3,000 events sent twice are stored once, in batches of at most 500", ()
             "\n",
           ) +
           "\n" +
-          statusLine(3000),
+          String.slice(0, 20)(statusLine(3000)),
       },
     },
     ({ sync, fake }) =>
@@ -572,6 +572,21 @@ it.live("an events.jsonl or cairn.db that is a link is refused before anything i
         const linkedDb = yield* Effect.exit(sync);
         expect(Exit.isFailure(linkedDb)).toBe(true);
         expect(fake.hosted.uploads).toBe(0);
+      }),
+  ),
+);
+
+it.live("a whole last event with no newline is sent, once", () =>
+  connected(
+    { files: { "events.jsonl": statusLine(1) + "\n" + statusLine(2) } },
+    ({ sync, fake, read, write }) =>
+      Effect.gen(function* () {
+        yield* sync;
+        expect(fake.hosted.events).toHaveLength(2);
+        const before = yield* read("events.jsonl");
+        yield* write("events.jsonl", before + "\n" + statusLine(3) + "\n");
+        yield* sync;
+        expect(fake.hosted.events).toHaveLength(3);
       }),
   ),
 );
