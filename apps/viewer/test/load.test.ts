@@ -42,7 +42,9 @@ const columns = (s: ViewerSteps) =>
     .toExist()
     .expect(byRole("region", { name: "Stacks" }))
     .toExist();
-const withTrace = (trace: TraceData) => UiStruct.evolve(init().model, { trace: () => trace });
+/** A fresh model with this trace, laid out as the stacks, whose three columns these scenes check. */
+const withTrace = (trace: TraceData) =>
+  UiStruct.evolve(init().model, { layout: () => "stacks", trace: () => trace });
 
 it("init starts loading", () => {
   assert(init().model.trace).toEqual(TraceData.Loading());

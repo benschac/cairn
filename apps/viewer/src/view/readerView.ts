@@ -1,4 +1,4 @@
-import type { Trace } from "@prddd/contract";
+import type { PrdSectionId, Trace } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Match, Option, Record } from "effect";
@@ -21,6 +21,9 @@ import { NO_DISCUSSION_VIEW, type DiscussionView } from "../hosted/discussion.ts
 import { isCommentNode, planNodeOf } from "../detail.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
+import { evidenceView } from "./evidenceView.ts";
+import { ledgerView } from "./ledgerView.ts";
+import { outlineView } from "./outlineView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
 import { dividerView, DIVIDER_WIDTH, STACKS_HANDLE_WIDTH } from "./dividerView.ts";
 import { prdPaneView } from "./prdPaneView.ts";
@@ -238,6 +241,43 @@ const prdOnlyReaderView = (
     .children(columns);
 };
 
+/**
+ * The reader and the ledger: the outline on the left, then the document with the evidence beside
+ * it. The ledger lies over the document and the evidence, which stay laid out and keep their
+ * scroll under it, hidden and inert, so going back to the reader finds the place it left.
+ */
+const readingView = (
+  h: Html.H<Message>,
+  trace: Trace,
+  model: Model,
+  maybeCurrent: Option.Option<PrdSectionId>,
+  prdPane: View.Content<Message>,
+) => {
+  const isLedger = model.layout === "ledger";
+  return h.div
+    .class("reading")
+    .attr("data-reading", model.layout)
+    .children(
+      outlineView(h, trace, maybeCurrent, model.reader.outlineQuery),
+      h.div.class("reading-stage").children(
+        h.div
+          .class("reading-doc")
+          .attr("data-reading-doc", "")
+          .attr("inert", isLedger ? "" : undefined)
+          .attr("aria-hidden", isLedger ? "true" : undefined)
+          .children(prdPane, evidenceView(h, trace, maybeCurrent)),
+        isLedger &&
+          ledgerView(
+            h,
+            trace,
+            maybeCurrent,
+            model.reader.ledgerFilter,
+            model.reader.maybeLedgerRow,
+          ),
+      ),
+    );
+};
+
 const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) => {
   const copiedLink = copiedLinkOf(model.clipboard);
   const active = activeNodeOf(model.search);
@@ -262,9 +302,35 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
     taskChainOf(trace, focus, model.reader.chainOpened),
   );
   const notes = notesFor(trace, model);
+  const prdPane = prdPaneView(
+    h,
+    trace,
+    maybeCurrent,
+    model.reader.maybePinned,
+    model.reader.isPrdCondensed,
+    model.reader.prdOpened,
+    copiedSectionOf(model.clipboard),
+    copiedLink,
+    pinnedPath,
+    results,
+    active,
+    model.reader.maybePassage,
+    selectedSection,
+    isSelectionOverLimit,
+    roomReaders(model.presenceConnection),
+    markedOf(trace, model),
+    heldOf(trace, model),
+    model.reader.maybeLinksOpen,
+    model.reader.isLinksTransitive,
+    NO_RESOLVED,
+    [],
+    notes,
+    model.openedNotes,
+  );
   return h.div
     .class("reader")
     .attr("data-reader", "")
+    .attr("data-layout", model.layout)
     .attr(
       "style",
       styleText({
@@ -287,111 +353,89 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
           ),
         ),
       ),
-      h.div
-        .attr(
-          "style",
-          styleText({
-            display: "grid",
-            // The widths are what a person chose, and the columns hold them, side by side as
-            // columns in a deck: a window too narrow for them scrolls the reader sideways, and
-            // the room after the stacks pane is never less than TRAILING_ROOM, so its handle
-            // never reaches the window's edge: scroll right and it can be dragged further.
-            "--prd-width": `${model.widths.prd}px`,
-            "--spec-width": `${model.widths.spec}px`,
-            "--stacks-width": `${model.widths.stacks}px`,
-            "grid-template-columns": `var(--prd-width) ${DIVIDER_WIDTH}px var(--spec-width) ${DIVIDER_WIDTH}px var(--stacks-width) ${STACKS_HANDLE_WIDTH}px minmax(${TRAILING_ROOM}px, 1fr)`,
-            "grid-template-rows": "minmax(0, 1fr)",
-            "min-height": "0",
-            "overflow-x": "auto",
-            "overflow-y": "hidden",
-            "user-select": Resize.guards.Resizing(model.resize) ? "none" : "auto",
-          }),
-        )
-        .class("reader-row")
-        .attr("data-reader-grid", "")
-        // What changes the layout without changing a size the mount's observers see: the
-        // current section, whether the model chips wrap the rows, and the unfolded trunks.
-        .attr(
-          WIRES_ATTRIBUTE,
-          wiresAttributeOf(
-            maybeCurrent,
-            model.isShowingModels,
-            model.reader.unfolded,
-            maybeTaskChain,
-          ),
-        )
-        .onMount(MeasureWires())
-        .children(
-          prdPaneView(
-            h,
-            trace,
-            maybeCurrent,
-            model.reader.maybePinned,
-            model.reader.isPrdCondensed,
-            model.reader.prdOpened,
-            copiedSectionOf(model.clipboard),
-            copiedLink,
-            pinnedPath,
-            results,
-            active,
-            model.reader.maybePassage,
-            selectedSection,
-            isSelectionOverLimit,
-            roomReaders(model.presenceConnection),
-            markedOf(trace, model),
-            heldOf(trace, model),
-            model.reader.maybeLinksOpen,
-            model.reader.isLinksTransitive,
-            NO_RESOLVED,
-            [],
-            notes,
-            model.openedNotes,
-          ),
-          dividerView(h, "prd", model.widths),
-          specPaneView(
-            h,
-            trace,
-            maybeCurrent,
-            model.reader,
-            model.isShowingModels,
-            maybePreview,
-            results,
-            active,
-            copiedLink,
-            selectedSection,
-            isSelectionOverLimit,
-            notes,
-            model.openedNotes,
-          ),
-          dividerView(h, "spec", model.widths),
-          stackChipsView(
-            h,
-            trace,
-            maybeCurrent,
-            model.isShowingModels,
-            model.reader.unfolded,
-            model.maybeMeasuredWires,
-            Option.flatMap(Array.last(model.detail), planNodeOf),
-            maybePreview,
-            focusTaskOf(model),
-            results,
-            active,
-            model.reader.maybeFocus,
-            copiedLink,
-            maybeTaskChain,
-            notes,
-          ),
-          dividerView(h, "stacks", model.widths),
-          wiresView(
-            h,
-            trace,
-            maybeCurrent,
-            model.maybeMeasuredWires,
-            maybePreview,
-            model.reader.unfolded,
-            maybeTaskChain,
-          ),
-        ),
+      model.layout === "stacks"
+        ? h.div
+            .attr(
+              "style",
+              styleText({
+                display: "grid",
+                // The widths are what a person chose, and the columns hold them, side by side as
+                // columns in a deck: a window too narrow for them scrolls the reader sideways, and
+                // the room after the stacks pane is never less than TRAILING_ROOM, so its handle
+                // never reaches the window's edge: scroll right and it can be dragged further.
+                "--prd-width": `${model.widths.prd}px`,
+                "--spec-width": `${model.widths.spec}px`,
+                "--stacks-width": `${model.widths.stacks}px`,
+                "grid-template-columns": `var(--prd-width) ${DIVIDER_WIDTH}px var(--spec-width) ${DIVIDER_WIDTH}px var(--stacks-width) ${STACKS_HANDLE_WIDTH}px minmax(${TRAILING_ROOM}px, 1fr)`,
+                "grid-template-rows": "minmax(0, 1fr)",
+                "min-height": "0",
+                "overflow-x": "auto",
+                "overflow-y": "hidden",
+                "user-select": Resize.guards.Resizing(model.resize) ? "none" : "auto",
+              }),
+            )
+            .class("reader-row")
+            .attr("data-reader-grid", "")
+            // What changes the layout without changing a size the mount's observers see: the
+            // current section, whether the model chips wrap the rows, and the unfolded trunks.
+            .attr(
+              WIRES_ATTRIBUTE,
+              wiresAttributeOf(
+                maybeCurrent,
+                model.isShowingModels,
+                model.reader.unfolded,
+                maybeTaskChain,
+              ),
+            )
+            .onMount(MeasureWires())
+            .children(
+              prdPane,
+              dividerView(h, "prd", model.widths),
+              specPaneView(
+                h,
+                trace,
+                maybeCurrent,
+                model.reader,
+                model.isShowingModels,
+                maybePreview,
+                results,
+                active,
+                copiedLink,
+                selectedSection,
+                isSelectionOverLimit,
+                notes,
+                model.openedNotes,
+              ),
+              dividerView(h, "spec", model.widths),
+              stackChipsView(
+                h,
+                trace,
+                maybeCurrent,
+                model.isShowingModels,
+                model.reader.unfolded,
+                model.maybeMeasuredWires,
+                Option.flatMap(Array.last(model.detail), planNodeOf),
+                maybePreview,
+                focusTaskOf(model),
+                results,
+                active,
+                model.reader.maybeFocus,
+                copiedLink,
+                maybeTaskChain,
+                notes,
+              ),
+              dividerView(h, "stacks", model.widths),
+              wiresView(
+                h,
+                trace,
+                maybeCurrent,
+                model.maybeMeasuredWires,
+                maybePreview,
+                model.reader.unfolded,
+                maybeTaskChain,
+              ),
+            )
+        : readingView(h, trace, model, maybeCurrent, prdPane),
       Array.match(model.detail, {
         onEmpty: () => null,
         onNonEmpty: (trail) =>

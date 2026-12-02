@@ -3,7 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { HostedMessage } from "./hosted/message.ts";
-import { Density, DiffStyle, MenuPage, PrdReference } from "./model.ts";
+import { Density, DiffStyle, Layout, LedgerFilter, MenuPage, PrdReference } from "./model.ts";
 import { DividerKey, Pane } from "./panes.ts";
 import { Node } from "./trace.ts";
 import { Url, UrlRequest } from "./url.ts";
@@ -46,6 +46,20 @@ export const Message = UiSchema.TaggedEnum({
   ClickedTrailStep: { index: Schema.Int },
   /** A PRD section a task traces to, in the detail panel: scrolls the PRD pane to its heading. */
   ClickedTraceSection: { id: PrdSectionId },
+  /** The top bar's Reader, Ledger or View stacks button: lays the plan screen out that way. */
+  ClickedLayout: { layout: Layout },
+  /** A section in the outline: the PRD scrolls to it and it becomes the current section. */
+  ClickedOutlineSection: { id: PrdSectionId },
+  /** An arrow key on a section in the outline: focus moves to the section before or after it. */
+  PressedOutlineArrow: { id: PrdSectionId, isDown: Schema.Boolean },
+  /** The outline's find field changed: only the sections it matches are listed. */
+  ChangedOutlineQuery: { query: Schema.String },
+  /** One of the ledger's All, Open and Landed buttons. */
+  ClickedLedgerFilter: { filter: LedgerFilter },
+  /** A ledger row's title: opens its source requirement and evidence, or closes them. */
+  ClickedLedgerRow: { key: Schema.String },
+  /** A source requirement in an open ledger row: the reader opens at it. */
+  ClickedLedgerRequirement: { id: PrdSectionId },
   /** The top bar's models and reasoning switch: shows or hides them everywhere. */
   ClickedModelsSwitch: {},
   /** The "Show resolved notes" switch: lists resolved notes too, or hides them again. */
@@ -123,6 +137,7 @@ export const Message = UiSchema.TaggedEnum({
   CompletedCopyLink: { path: Schema.String, request: Schema.Int, isCopied: Schema.Boolean },
   CompletedFocusDetailHeading: {},
   CompletedScrollPrdSection: {},
+  CompletedFocusOutlineEntry: {},
   CompletedFocusMenuInput: {},
   CompletedFocusMenuReturn: {},
   CompletedScrollMenuResult: {},

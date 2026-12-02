@@ -164,10 +164,10 @@ const tasksView = (
  * or statement ID the trace holds, in a span or in the text, is a button that scrolls the PRD to
  * it, as it is in the card's full text.
  */
-const summaryContentOf = (
+export const summaryContentOf = (
   h: Html.H<Message>,
   summary: string,
-  referenceOf: (id: string) => Option.Option<PrdReference>,
+  referenceOf: (id: string) => Option.Option<PrdReference> = Option.none,
 ) => {
   const pieceView = (text: string, isCode: boolean) =>
     Option.match(referenceOf(text), {

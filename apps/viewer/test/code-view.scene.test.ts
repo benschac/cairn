@@ -9,7 +9,7 @@ import { demoTrace } from "../src/demo.ts";
 import { init } from "../src/init.ts";
 import { Message } from "../src/message.ts";
 import { PatchData, Screen, Shown, TraceData } from "../src/model.ts";
-import { update as appUpdate } from "../src/update.ts";
+import { ScrollPrdSection, update as appUpdate } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 import rangePatch from "./fixtures/range.patch?raw";
 import {
@@ -220,6 +220,9 @@ it.effect("back to the plan returns the reader with its pin as it was", () =>
       .toExist()
       .click(backButton)
       .pipe(pushedUrl, readerMounted)
+      // The PRD pane is drawn again, so it is scrolled back to the pinned section.
+      .expectExact(ScrollPrdSection.make({ id: prdSection }))
+      .pipe(resolved(ScrollPrdSection, Message.CompletedScrollPrdSection()))
       .expect(data("reader"))
       .toExist()
       .expect(data("code-view"))

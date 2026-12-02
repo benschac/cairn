@@ -32,8 +32,14 @@ import { Message } from "../src/message.ts";
 import { TraceData, type Model } from "../src/model.ts";
 import { FocusDetailHeading } from "../src/update.ts";
 
-/** A fresh model holding the demo trace. */
-export const loaded = UiStruct.evolve(init().model, {
+/**
+ * A fresh model laid out as the stacks: the PRD, the spec cards and the stack diagram, which most
+ * scenes test. The reader and the ledger, the viewer's first layout, start from `init` itself.
+ */
+const stacked = UiStruct.evolve(init().model, { layout: () => "stacks" });
+
+/** A fresh model holding the demo trace, laid out as the stacks. */
+export const loaded = UiStruct.evolve(stacked, {
   trace: () => TraceData.Success({ data: demoTrace }),
 });
 
@@ -93,8 +99,8 @@ export const sessionWith = (id: string): Session =>
 // with `expect(locator)`. A mount or a Command the viewer issues is answered with `mounted` and
 // `resolve` on its own definitions.
 
-/** A fresh model, as a Story on `Viewer` or a Scene starts when it is not given one. */
-export const ordinary = init().model;
+/** A fresh model laid out as the stacks, as most Stories on `Viewer` and Scenes start. */
+export const ordinary = stacked;
 
 /** The one prop `Viewer` takes: with no address, it opens at `/`. */
 export const viewerProps = { maybeUrl: Option.none() } as const;
