@@ -2,7 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { SessionId } from "@prddd/contract";
 import { taskUsageOf } from "@prddd/core/usage";
-import { Array, Effect, FileSystem, Path, Stdio, Stream } from "effect";
+import { Array, DateTime, Effect, FileSystem, Path, Schema, Stdio, Stream } from "effect";
 import { Command } from "effect/cli";
 import { boundedInput, sessionCommand } from "../src/commands/session.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
@@ -189,6 +189,68 @@ it.effect(
           expect(tooMuch.message).toContain("more than 1");
           expect(malformed).toBeDefined();
         }).pipe(Effect.provide(MainCheckout.fixed(root)));
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+
+const limits = (timestamp: string, used: number) =>
+  encodeJson({
+    payload: {
+      info: null,
+      rate_limits: {
+        limit_id: "codex",
+        primary: { resets_at: 1794842434, used_percent: used, window_minutes: 10080 },
+        secondary: null,
+      },
+      type: "token_count",
+    },
+    timestamp,
+    type: "event_msg",
+  });
+
+it.effect(
+  "a Codex rollout's rate-limit snapshots are stored under the one codex subscription",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(root, ".cairn"));
+        const log = new TextEncoder().encode(
+          Array.join(
+            [limits("2026-11-10T00:58:30.000Z", 14), limits("2026-11-10T01:30:00.000Z", 17)],
+            "\n",
+          ),
+        );
+        const stored = yield* Effect.gen(function* () {
+          yield* run(["put", "--task", "t7", "--id", "s_noconf1", "--format", "codex"], log);
+          yield* fs.writeFileString(
+            path.join(root, ".cairn", "config.json"),
+            encodeJson({ subscriptions: [{ harness: "codex", id: "codex-pro" }] }),
+          );
+          yield* run(["put", "--task", "t7", "--id", "s_conf001", "--format", "codex"], log);
+          return yield* TraceStore.use((store) =>
+            Effect.all([store.allowanceSnapshots, store.get(SessionId.make("s_conf001"))]),
+          ).pipe(Effect.provide(TraceStore.layer));
+        }).pipe(Effect.provide(MainCheckout.fixed(root)));
+        const [snapshots, conf] = stored;
+        expect([conf.startedAt, conf.endedAt]).toEqual([
+          DateTime.makeUnsafe("2026-11-10T00:58:30.000Z"),
+          DateTime.makeUnsafe("2026-11-10T01:30:00.000Z"),
+        ]);
+        expect(
+          Array.map(snapshots, ({ allowanceId, sessionId, usedPercent }) => [
+            sessionId,
+            allowanceId,
+            usedPercent,
+          ]),
+        ).toEqual([
+          ["s_conf001", "codex-pro:codex-10080m", 14],
+          ["s_conf001", "codex-pro:codex-10080m", 17],
+        ]);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
 );

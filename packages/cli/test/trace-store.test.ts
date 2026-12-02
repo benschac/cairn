@@ -115,6 +115,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 7, name: "operation_leases" },
       { migration_id: 8, name: "judge_examples" },
       { migration_id: 9, name: "usage_calls" },
+      { migration_id: 10, name: "allowance_snapshots" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -307,6 +308,7 @@ it.effect(
       yield* upgrade;
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
+        yield* sql`drop table allowance_snapshots`;
         yield* sql`drop table judge_examples`;
         yield* sql`drop table labels`;
         yield* sql`drop table usage_calls`;
@@ -342,6 +344,7 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
     yield* upgrade;
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      yield* sql`drop table allowance_snapshots`;
       yield* sql`drop table judge_examples`;
       yield* sql`drop table labels`;
       yield* sql`drop table usage_calls`;
@@ -371,6 +374,7 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
         { name: "operation_leases" },
         { name: "judge_examples" },
         { name: "usage_calls" },
+        { name: "allowance_snapshots" },
       ]);
     }).pipe(Effect.provide(connection));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -484,5 +488,27 @@ it.effect("a rollout with thousands of calls is stored whole, and a subagent can
     const totals = yield* totalsOf("t2");
     expect(totals).toEqual([4000]);
     expect(refused).toEqual(new SubagentNotSplit({ id: child.id, parentId: session.id }));
+  }).pipe(Effect.provide(TraceStore.layerMemory)),
+);
+
+const snapshot = (observedAt: string, usedPercent: number) => ({
+  allowanceId: "codex-pro:codex-10080m",
+  observedAt: DateTime.makeUnsafe(observedAt),
+  resetsAt: DateTime.makeUnsafe("2026-11-15T00:00:00Z"),
+  usedPercent,
+  windowMinutes: 10080,
+});
+
+it.effect("a session's allowance snapshots are stored once and read back oldest first", () =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    const late = snapshot("2026-11-05T02:00:00Z", 12);
+    const early = snapshot("2026-11-05T01:00:00Z", 10);
+    yield* store.put(Struct.assign(session, { snapshots: [late, early, early] }));
+    const stored = yield* store.allowanceSnapshots;
+    expect(stored).toEqual([
+      Struct.assign(early, { sessionId: session.id }),
+      Struct.assign(late, { sessionId: session.id }),
+    ]);
   }).pipe(Effect.provide(TraceStore.layerMemory)),
 );

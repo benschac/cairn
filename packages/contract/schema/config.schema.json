@@ -411,7 +411,7 @@
         },
         "sideQuestions": {
           "type": "boolean",
-          "description": "Whether the judge also asks each side question, a narrower yes or no question about the same input, in the same request as a spec section's `faithful` or `inScope` question. Each one adds to the cost of every call. The answers are recorded and change no verdict."
+          "description": "Whether the judge also asks each side question, a narrower yes or no question about the same input, in the same request as a spec section's `faithful` or `inScope` question. Each one adds to the cost of an eligible spec-section request. The answers are recorded and change no verdict."
         }
       },
       "additionalProperties": true,
@@ -487,6 +487,60 @@
       },
       "additionalProperties": true,
       "description": "What else to remove from session logs before they are stored."
+    },
+    "subscriptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[^:]+$",
+            "description": "The subscription's name, such as `codex-pro`, with no colon. Its allowances are named `<id>:<window>`."
+          },
+          "harness": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The agent CLI the subscription signs in, such as `codex`."
+          },
+          "exclusive": {
+            "type": "boolean",
+            "description": "Whether the account is used for nothing but prddd. Only then can a session's share of the allowance be claimed, and only when no other stored session overlaps it."
+          },
+          "fee": {
+            "type": "object",
+            "properties": {
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "What the subscription costs each period."
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The fee's currency, such as `USD`."
+              },
+              "period": {
+                "type": "string",
+                "enum": ["month", "year"],
+                "description": "How often the fee is charged."
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "The part of the fee, from 0 to 1, allocated to prddd."
+              }
+            },
+            "required": ["amount", "currency", "period", "share"],
+            "additionalProperties": true,
+            "description": "The subscription fee. Its share is spread over the period's sessions in proportion to their API-equivalent estimates, as `Allocated subscription cost`."
+          }
+        },
+        "required": ["id", "harness"],
+        "additionalProperties": true
+      },
+      "description": "The subscriptions sessions run on, for allowance tracking and fee allocation, each with its own id. They stay in `cairn.db` and the private trace fields."
     },
     "verify": {
       "type": "object",
