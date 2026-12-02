@@ -55,6 +55,7 @@ interface Revision {
 interface Approval {
   readonly task: string;
   readonly prdRevision: string;
+  readonly at: string;
 }
 
 /**
@@ -158,7 +159,7 @@ const makeHosted = () => {
     if (route === "GET " + prefix + "/state")
       return Response.json({
         approvals: Array.map(hosted.approvals, (a) => ({
-          at,
+          at: a.at,
           by: ada,
           inputs: {
             head: null,
@@ -429,7 +430,7 @@ it.live("an approval made in the room is appended once, and status then shows th
         yield* sync;
         // An unchanged trace is not uploaded again.
         expect(fake.hosted.uploads).toBe(1);
-        fake.hosted.approvals.push({ task: "t1", prdRevision: "rev_000000000001" });
+        fake.hosted.approvals.push({ task: "t1", prdRevision: "rev_000000000001", at });
         const first = yield* sync;
         yield* sync;
         expect(fake.hosted.saves).toHaveLength(1);
@@ -445,6 +446,17 @@ it.live("an approval made in the room is appended once, and status then shows th
           Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), Git.memory("main"))),
         );
         expect(Array.map(trace.tasks, (t) => [t.id, t.status])).toEqual([["t1", "done"]]);
+        // The same person approves the task again later: that is a second approval, not a retry.
+        fake.hosted.approvals.push({
+          task: "t1",
+          prdRevision: "rev_000000000001",
+          at: "2099-01-01T00:00:00.000Z",
+        });
+        yield* sync;
+        const twice = yield* read("events.jsonl");
+        expect(
+          Array.filter(String.split(twice, "\n"), (line) => String.includes("approved in")(line)),
+        ).toHaveLength(2);
       }),
   ),
 );
@@ -471,4 +483,45 @@ it.live(
           expect(kept).toBe("# Launch plan\n\nLocal edit.\n");
         }),
     ),
+);
+
+it.live("an agent with only a token does not upload a plan while a document edit waits", () =>
+  connected(
+    {
+      agent: true,
+      person: false,
+      files: {
+        "prd.md": "# Launch plan\n\nDraft not yet saved.\n",
+        "manifest.json": encodeJson({
+          baseBranch: "main",
+          feature: "product",
+          tasks: [task("t1", false)],
+          version: 1,
+        }),
+      },
+    },
+    ({ sync, fake }) =>
+      Effect.gen(function* () {
+        yield* sync;
+        expect(fake.hosted.uploads).toBe(0);
+        expect(fake.hosted.saves).toHaveLength(0);
+      }),
+  ),
+);
+
+it.live("a conflict copy is removed once both sides hold the same text", () =>
+  connected({}, ({ sync, fake, read, write }) =>
+    Effect.gen(function* () {
+      const same = "# Launch plan\n\nBoth wrote this.\n";
+      yield* write("prd.md", same);
+      fake.add("prd", "# Launch plan\n\nTheirs.\n");
+      const refused = yield* Effect.exit(sync);
+      expect(Exit.isFailure(refused)).toBe(true);
+      const agreed = fake.add("prd", same);
+      const synced = yield* sync;
+      expect(synced.prd.revision).toBe(agreed.id);
+      const left = yield* Effect.exit(read("prd.hosted.md"));
+      expect(Exit.isFailure(left)).toBe(true);
+    }),
+  ),
 );
