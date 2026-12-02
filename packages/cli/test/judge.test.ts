@@ -287,7 +287,7 @@ it.effect.prop(
       const second = yield* judge.judge(inputs, first);
       const askedAgain = yield* seenCount;
       expect(askedAgain).toBe(asked);
-      expect(second).toEqual(first);
+      expect(second.judgments).toEqual(first.judgments);
     }).pipe(Effect.provide(judging())),
   { arbitrary: { runs: 20 } },
 );
@@ -367,7 +367,7 @@ it.effect(
 
       const again = yield* judge.judge(withPrd, first);
       const askedAgain = yield* seenCount;
-      expect([askedAgain, again]).toEqual([Array.length(asked), first]);
+      expect([askedAgain, again.judgments]).toEqual([Array.length(asked), first.judgments]);
 
       const changed = Struct.evolve(withPrd, {
         prdSections: (prdSections) =>
@@ -411,7 +411,7 @@ it.effect.prop(
       const asked = yield* seenCount;
       const again = yield* judge.judge(withPrd, result, { asks });
       const askedAgain = yield* seenCount;
-      expect(again).toEqual(result);
+      expect(again.judgments).toEqual(result.judgments);
       expect(askedAgain).toBe(asked);
     }).pipe(Effect.provide(judging()));
   },
@@ -479,7 +479,7 @@ it.effect("nothing is asked again when judge.models is the same, in any order", 
       withModels({ sonnet: "Most", opus: "Large", haiku: "Small" }),
     );
     expect(Array.length(seen)).toBe(0);
-    expect(second).toEqual(first);
+    expect(second.judgments).toEqual(first.judgments);
   }),
 );
 
@@ -539,7 +539,7 @@ it.effect("nothing is asked again when config.categories is the same, in any ord
       withCategories({ ui: "Interface", feature: "New" }),
     );
     expect(Array.length(seen)).toBe(0);
-    expect(second).toEqual(first);
+    expect(second.judgments).toEqual(first.judgments);
   }),
 );
 
@@ -598,7 +598,7 @@ it.effect("a model judgment is dropped once the question is not asked, whatever 
     const second = yield* Judge.use((judge) => judge.judge(fixed, previous));
     const asked = yield* seenCount;
     expect(asked).toBe(4);
-    expect(second).toEqual(kept);
+    expect(second.judgments).toEqual(kept.judgments);
   }).pipe(Effect.provide(judging({}, withModels({ haiku: "Small" })))),
 );
 

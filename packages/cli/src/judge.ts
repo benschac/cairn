@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
 import type { Config, Judgment, Judgments } from "@prddd/contract";
@@ -31,6 +31,7 @@ import {
   Result,
   Schedule,
   Schema,
+  Struct,
   Tuple,
 } from "effect";
 import { AiError, Decision, DecisionModel } from "effect/ai";
@@ -122,6 +123,33 @@ const answerOf = (
             },
   });
 
+/** A question as its `Decision` definition words it: the instructions and the criteria of its levels or options. */
+export interface Wording {
+  readonly criteria: unknown;
+  readonly wording: Decision.Description;
+}
+
+/**
+ * What one request asked and what came back, kept in memory for the example store
+ * (`spec.judging.labels.example-store`): the input as the model was given it, every decision of the
+ * request as answered, and each question's wording. `call` is the request's own ID, made when it
+ * was sent.
+ */
+export interface AskedRequest {
+  readonly answers: ReadonlyArray<readonly [JudgmentQuestion, Answer]>;
+  readonly call: string;
+  readonly hash: Sha256Hex;
+  readonly input: string;
+  readonly model: string;
+  readonly provider: string;
+  readonly round: number;
+  readonly target: JudgmentTarget;
+  readonly wordings: Readonly<Record<string, Wording>>;
+}
+
+/** What `Judge.judge` returns: the judgments, and the requests it sent to give them. */
+export type Judged = Judgments & { readonly asked: ReadonlyArray<AskedRequest> };
+
 /** One target's request: its hash, the questions it asks, and the call that answers them. */
 interface Request {
   readonly ask: Effect.Effect<
@@ -130,8 +158,11 @@ interface Request {
     DecisionModel.DecisionModel
   >;
   readonly hash: Sha256Hex;
+  /** The input encoded as its definition's schema encodes it, which is what the model is given. */
+  readonly input: string;
   readonly questions: ReadonlyArray<JudgmentQuestion>;
   readonly target: JudgmentTarget;
+  readonly wordings: Readonly<Record<string, Wording>>;
 }
 
 type Models = Config["judge"]["models"];
@@ -161,6 +192,10 @@ const categoryRecordOf = (categories: Categories): Models =>
 export interface JudgeOptions {
   readonly asks?: Predicate.Predicate<JudgmentQuestion>;
 }
+
+/** The JSON of `input` as `schema` encodes it. */
+const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["Type"]) =>
+  Schema.encodeEffect(Schema.fromJsonString(schema))(input);
 
 /**
  * The request for one target, whose hash is the SHA-256, in hex, of `json`. `json` is encoded by
@@ -200,20 +235,25 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
               input: definition.input,
             }),
       );
-  return json.pipe(
+  const wordings = Record.map(
+    Record.filter(definition.decisions, (_, key) => keeps(key)),
+    (decision): Wording => ({
+      criteria: Option.getOrNull(Option.fromUndefinedOr(decision.criteria)),
+      wording: decision.instructions,
+    }),
+  );
+  return Effect.all([json, encoded(definition.input, input)]).pipe(
     Effect.mapError((error) => new JudgeError({ reason: error.message, target })),
-    Effect.map((encodedJson): Request => ({
+    Effect.map(([encodedJson, text]): Request => ({
       ask,
       hash: Sha256Hex.make(createHash("sha256").update(encodedJson).digest("hex")),
+      input: text,
       questions,
       target,
+      wordings,
     })),
   );
 };
-
-/** The JSON of `input` as `schema` encodes it. */
-const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["Type"]) =>
-  Schema.encodeEffect(Schema.fromJsonString(schema))(input);
 
 /**
  * One request per spec section, then per task, then per PRD section, then the stack, then per
@@ -358,7 +398,7 @@ export class Judge extends Context.Service<
       inputs: JudgingInputs,
       previous: Judgments,
       options?: JudgeOptions,
-    ) => Effect.Effect<Judgments, JudgeError>;
+    ) => Effect.Effect<Judged, JudgeError>;
     readonly ask: <S extends Schema.Codec<unknown, unknown>, D extends Record<string, Asked>>(
       definition: Decision.Definition<S, D>,
       inputs: ReadonlyArray<AskInput<S["Type"]>>,
@@ -385,6 +425,8 @@ export class Judge extends Context.Service<
    *   names the input's label. It writes no judgments.
    * - A new judgment is round 1 with action `none`; its verdict and message are `verdictOf`'s,
    *   with no task to compare a `model` or `reasoning` answer with.
+   * - Beside the judgments, `asked` holds each request it sent (`spec.judging.labels.example-store`):
+   *   its input, every answer and its own `call` ID. A target whose judgments were kept sent none.
    */
   static readonly layerWith = (
     config: Pick<Config, "categories" | "judge"> & Partial<Pick<Config, "routing">>,
@@ -439,13 +481,30 @@ export class Judge extends Context.Service<
             );
           });
 
-        const asked = (request: Request) =>
-          retried(nameOf(request.target), request.ask).pipe(
+        const asked = Effect.fn("Judge.asked")(function* (request: Request) {
+          const call = yield* Effect.sync(() => randomUUID());
+          const answers = yield* retried(nameOf(request.target), request.ask).pipe(
             Effect.mapError(
               (error) => new JudgeError({ reason: error.message, target: request.target }),
             ),
-            Effect.flatMap((answers) => judgmentsOf(request, answers, config.judge)),
           );
+          return {
+            asked: [
+              {
+                answers,
+                call,
+                hash: request.hash,
+                input: request.input,
+                model: config.judge.model,
+                provider: "typesafe",
+                round: 1,
+                target: request.target,
+                wordings: request.wordings,
+              },
+            ] satisfies ReadonlyArray<AskedRequest>,
+            judgments: yield* judgmentsOf(request, answers, config.judge),
+          };
+        });
 
         const judge = Effect.fn("Judge.judge")(function* (
           inputs: JudgingInputs,
@@ -460,7 +519,7 @@ export class Judge extends Context.Service<
             asks,
             config.routing,
           );
-          const judgments = yield* Effect.forEach(
+          const results = yield* Effect.forEach(
             requests,
             (request) => {
               const kept = Array.filter(
@@ -473,7 +532,9 @@ export class Judge extends Context.Service<
               const covered = Array.every(request.questions, (question) =>
                 Array.some(kept, (judgment) => judgment.question === question),
               );
-              return covered ? Effect.succeed(kept) : asked(request);
+              return covered
+                ? Effect.succeed({ asked: [] as ReadonlyArray<AskedRequest>, judgments: kept })
+                : asked(request);
             },
             { concurrency: CONCURRENT_REQUESTS },
           );
@@ -486,10 +547,11 @@ export class Judge extends Context.Service<
                   catalogVersion: config.routing.catalog.version,
                 }
               : {}),
-            judgments: Array.flatten(judgments),
+            asked: Array.flatMap(results, Struct.get("asked")),
+            judgments: Array.flatMap(results, Struct.get("judgments")),
             model: config.judge.model,
             version: 1,
-          } satisfies Judgments;
+          } satisfies Judged;
         });
 
         const ask = Effect.fn("Judge.ask")(function* <

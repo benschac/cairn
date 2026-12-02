@@ -122,7 +122,9 @@ import { replaceFile } from "../atomic-write.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { Git } from "../git.ts";
 import { hotspotLinesOf } from "../hotspots.ts";
+import { ExampleStore, storeExamples } from "../examples.ts";
 import { Judge, JudgeError, inputHashesOf } from "../judge.ts";
+import type { AskedRequest } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { effortFor, livePlannerModels } from "../models.ts";
@@ -698,7 +700,7 @@ const writeCairn = Effect.fn("plan.write")(function* (name: string, content: str
  * judgments by task once the stack has IDs, and then records them with `record`.
  */
 const refined = Effect.fn("plan.refined")(function* ({ config, told }: Inputs, input: RefineInput) {
-  const unjudged: Refined = { drafts: input.drafts, judgments: [], spec: input.spec };
+  const unjudged: Refined = { asked: [], drafts: input.drafts, judgments: [], spec: input.spec };
   const maybeJudge = yield* judging(told);
   return yield* Option.match(maybeJudge, {
     onNone: () => Effect.succeed(unjudged),
@@ -717,6 +719,12 @@ const refined = Effect.fn("plan.refined")(function* ({ config, told }: Inputs, i
  */
 const FOURTH_CHECKPOINT: ReadonlyArray<JudgmentQuestion> = ["built", "ordered", "oneFeature"];
 
+/** What the fourth checkpoint judged and the requests that gave it. */
+interface StackJudged {
+  readonly asked: ReadonlyArray<AskedRequest>;
+  readonly judgments: ReadonlyArray<Judgment>;
+}
+
 /**
  * The fourth checkpoint (`spec.judging.checkpoints`), asked of the manifest the plan would write:
  * `built` for each PRD section the new tasks implement, `ordered` for each new task,
@@ -730,7 +738,7 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
   added: ReadonlyArray<ManifestTask>,
   addedInputs: Effect.Effect<JudgingInputs>,
 ) {
-  const none: ReadonlyArray<Judgment> = [];
+  const none: StackJudged = { asked: [], judgments: [] };
   const maybeJudge = yield* judging(told);
   return yield* Option.match(maybeJudge, {
     onNone: () => Effect.succeed(none),
@@ -762,7 +770,7 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
             { asks: (question) => Array.contains(FOURTH_CHECKPOINT, question) },
           )
           .pipe(
-            Effect.map(({ judgments }) => judgments),
+            Effect.map(({ asked, judgments }): StackJudged => ({ asked, judgments })),
             Effect.catchTag("JudgeError", failedAs(none)),
           );
       }),
@@ -1434,6 +1442,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
       specGenerated: true,
       written: specIdsOf(generated),
     });
+    yield* storeExamples(checked.judgments, checked.asked);
     const spec = withNewline(checked.spec);
     yield* writeCairn("spec.md", spec);
     const shown = Array.filter(sectionsOf(spec), (section) => Predicate.isNotUndefined(section.id));
@@ -1549,6 +1558,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
     specGenerated: false,
     written: writtenIn(assigned),
   });
+  yield* storeExamples(checked.judgments, checked.asked);
   const next = withNewline(checked.spec);
   yield* writeCairn("spec.md", next);
   const written = writtenIn(next);
@@ -1894,10 +1904,25 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
             })
           : judgment,
     ),
-    stack,
+    stack.judgments,
   );
   const judgments = yield* restamped(inputs, addedInputs, appliedOnce(retargeted)).pipe(
     Effect.catchTag("JudgeError", failedAs(retargeted)),
+  );
+  // The tasks have their IDs now, and the review is not shown yet: the examples are stored under them.
+  yield* storeExamples(
+    judgments,
+    Array.appendAll(
+      Array.map(checked.asked, (request) =>
+        request.target.kind === "draft"
+          ? Option.match(HashMap.get(ids, request.target.title), {
+              onNone: () => request,
+              onSome: (id) => Struct.assign(request, { target: { id, kind: "task" as const } }),
+            })
+          : request,
+      ),
+      stack.asked,
+    ),
   );
   yield* record(inputs, judgments);
   const old = HashSet.fromIterable(Array.map(existing, (task) => task.id));
@@ -2813,7 +2838,15 @@ export const withLivePlanning = <A, E, R>(
       }),
     );
     const live = action.pipe(
-      Effect.provide(Layer.mergeAll(planner, Judge.whenConfigured(config), git)),
+      Effect.provide(
+        Layer.mergeAll(
+          planner,
+          Judge.whenConfigured(config),
+          git,
+          // A dry run writes nothing but its journal, so its judgments are not kept as examples.
+          options.dryRun === true ? Layer.empty : ExampleStore.inOperation,
+        ),
+      ),
     );
     const activeLog = yield* Effect.serviceOption(RunLog);
     if (Option.isSome(activeLog)) return yield* live;
