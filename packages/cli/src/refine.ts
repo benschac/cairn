@@ -219,34 +219,24 @@ const markdownOf = (spec: string, { end, start }: Span) =>
 
 /**
  * The markdown of the sections some IDs name, in the order given, as `Planner.splitTask` reads
- * them: all of the spec a split is sent. An ID the spec does not have adds nothing. `sections` is
- * `spec` as `sectionsOf` parsed it; the spec's lines are split once here, so a round's splits
- * never parse the spec again.
+ * them: all of the spec a split is sent. An ID the spec does not have adds nothing, and one named
+ * twice is sent once. `sections` is `spec` as `sectionsOf` parsed it: each section is its heading
+ * line and the body already parsed, so a round's splits never parse the spec again.
  */
 const sectionsMarkdownOf = (spec: string, sections: ReadonlyArray<Section>) => {
   const lines = String.split(spec, "\n");
   const own: Record.ReadonlyRecord<string, string> = Record.fromEntries(
     Array.getSomes(
-      Array.map(sections, (section, index) =>
-        Option.map(Option.fromUndefinedOr(section.id), (id) => {
-          const end = Option.getOrElse(
-            Option.map(Array.get(sections, index + 1), (next) => next.line - 1),
-            () => Array.length(lines),
-          );
-          const start = section.line - 1;
-          return [
-            id,
-            Array.join(
-              withoutTrailingBlanks(Array.take(Array.drop(lines, start), end - start)),
-              "\n",
-            ),
-          ] as const;
-        }),
+      Array.map(sections, (section) =>
+        Option.map(
+          Option.all([Option.fromUndefinedOr(section.id), Array.get(lines, section.line - 1)]),
+          ([id, heading]) => [id, String.trimEnd(`${heading}\n${section.body}`)] as const,
+        ),
       ),
     ),
   );
   return (ids: ReadonlyArray<string>) =>
-    Array.join(Array.getSomes(Array.map(ids, (id) => Record.get(own, id))), "\n\n");
+    Array.join(Array.getSomes(Array.map(Array.dedupe(ids), (id) => Record.get(own, id))), "\n\n");
 };
 
 /**
