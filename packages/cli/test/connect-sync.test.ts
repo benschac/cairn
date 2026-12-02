@@ -11,6 +11,7 @@ import {
   FileSystem,
   Layer,
   Option,
+  Order,
   Path,
   Record,
   Redacted,
@@ -20,7 +21,7 @@ import {
 } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { hostedTransport } from "../src/commands/connect.ts";
-import { syncOnce } from "../src/connect-sync.ts";
+import { replaceIfUnchanged, syncOnce } from "../src/connect-sync.ts";
 import { saveCredential } from "../src/credentials.ts";
 import { Git } from "../src/git.ts";
 import { loadTraceInput } from "../src/load-trace.ts";
@@ -673,4 +674,31 @@ it.live("two syncs at once in one checkout append a hosted approval once", () =>
         expect(String.split(recorded, "t1@")).toHaveLength(2);
       }),
   ),
+);
+
+it.live("a document is replaced only while it holds what the sync read", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped();
+    const file = path.join(root, "prd.md");
+    yield* fs.writeFileString(file, "read\n");
+    const replaced = yield* replaceIfUnchanged(file, Option.some("read\n"), "hosted\n");
+    const afterReplace = yield* fs.readFileString(file);
+    expect([replaced, afterReplace]).toEqual([true, "hosted\n"]);
+
+    yield* fs.writeFileString(file, "edited during the sync\n");
+    const refused = yield* replaceIfUnchanged(file, Option.some("hosted\n"), "newer hosted\n");
+    const kept = yield* fs.readFileString(file);
+    expect([refused, kept]).toEqual([false, "edited during the sync\n"]);
+
+    const absent = path.join(root, "spec.md");
+    const created = yield* replaceIfUnchanged(absent, Option.none(), "spec\n");
+    const removed = path.join(root, "gone.md");
+    const notCreated = yield* replaceIfUnchanged(removed, Option.some("was here\n"), "hosted\n");
+    const exists = yield* fs.exists(removed);
+    expect([created, notCreated, exists]).toEqual([true, false, false]);
+    const left = yield* fs.readDirectory(root);
+    expect(Array.sort(left, Order.String)).toEqual(["prd.md", "spec.md"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
