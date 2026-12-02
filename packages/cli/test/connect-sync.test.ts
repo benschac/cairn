@@ -628,6 +628,26 @@ it.live("a document edited again during its save is kept, and holds the plan", (
 );
 
 it.live(
+  "a document that cannot be read after its save still records the save, and holds the plan",
+  () =>
+    connected({ files: withPlan }, ({ root, sync, fake, read, write }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const file = path.join(root, ".cairn", "prd.md");
+        yield* write("prd.md", "# Launch plan\n\nLocal edit.\n");
+        // The Worker stored the text as sent, so the file is read again to see whether it was edited.
+        fake.hosted.beforeSave = () => Effect.runPromise(fs.chmod(file, 0o000));
+        const first = yield* Effect.ensuring(sync, Effect.orDie(fs.chmod(file, 0o644)));
+        expect(first.prd.revision).toBe("rev_000000000002");
+        expect(fake.hosted.uploads).toBe(0);
+        const after = yield* read("prd.md");
+        expect(after).toBe("# Launch plan\n\nLocal edit.\n");
+      }),
+    ),
+);
+
+it.live(
   "a document edited again during a save that changed its text is kept, and holds the plan",
   () =>
     connected({ files: withPlan }, ({ sync, fake, read, write }) =>
