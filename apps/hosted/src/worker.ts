@@ -24,7 +24,7 @@ const services = Layer.mergeAll(
   bindings,
   ReportedFailures,
   AccountSettings.layer.pipe(Layer.provide(bindings)),
-  Mailer.live.pipe(Layer.provide(bindings)),
+  Mailer.layer.pipe(Layer.provide(bindings)),
 );
 const memoMap = Layer.makeMemoMapUnsafe();
 const web = HttpRouter.toWebHandler(Routes.pipe(Layer.provide(services)), { memoMap });
