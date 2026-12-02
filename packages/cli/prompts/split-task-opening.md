@@ -37,7 +37,7 @@ Pick the cheapest model that will do the task well. The models and when to use e
 
 ## What you do not decide
 
-You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. prddd derives all of these from the fields above. Do not put IDs, branch names or gate information into any field.
+You do not choose task IDs, branch names, parent branches, the order of the stack, which tasks need a human reviewer, or which tasks are blocked. prddd derives all of these from the fields above. Give no task an ID, and do not put branch names or gate information into any field. The one ID a field may hold is the ID of a task the request lists as a dependency, copied into `dependsOn`.
 
 ## The reply
 
