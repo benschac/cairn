@@ -299,7 +299,7 @@ it.effect.prop(
         const result = yield* brief(box, named);
         // A lone root means its whole stack; anything else means exactly the named tasks.
         const expected =
-          Array.length(Array.dedupe(named)) === 1 && named[0] === "t283"
+          Array.length(named) === 1 && named[0] === "t283"
             ? STACK
             : Array.filter(STACK, (id) => Array.contains(named, id));
         expect(Array.map(result.tasks, (task) => task.id)).toEqual(expected);
@@ -307,6 +307,15 @@ it.effect.prop(
       }),
     ),
   { arbitrary: { runs: 10 } },
+);
+
+it.effect("naming the root twice gives the root alone, not its stack", () =>
+  withFixture({}, (box) =>
+    Effect.gen(function* () {
+      const result = yield* brief(box, ["t283", "t283"]);
+      expect(Array.map(result.tasks, (task) => task.id)).toEqual(["t283"]);
+    }),
+  ),
 );
 
 it.effect("an unknown ID fails with unknown-task naming it, and prints no brief", () =>
