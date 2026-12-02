@@ -6989,7 +6989,7 @@
         {
           "id": "spec.planning.planner-service#r4",
           "level": "must",
-          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning; `prd plan` must pass it `taskContextOf(prd, spec, specSections)`, the sections to draft for, the sections above them, the sections they name in `Depends on` and the PRD sections they name in `Implements`, `Defers` and `Context`, each whole, once and in document order, and every existing task."
+          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning; `prd plan` must pass it `taskContextOf(prd, spec, specSections)`, the sections to draft for, the sections they name in `Depends on`, the sections above each of these in the heading tree and the PRD sections they name in `Implements`, `Defers` and `Context`, each whole, once and in document order, and every existing task."
         },
         {
           "id": "spec.planning.planner-service#r5",
