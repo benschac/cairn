@@ -509,19 +509,34 @@ it.live("an agent with only a token does not upload a plan while a document edit
   ),
 );
 
-it.live("a conflict copy is removed once both sides hold the same text", () =>
-  connected({}, ({ sync, fake, read, write }) =>
-    Effect.gen(function* () {
-      const same = "# Launch plan\n\nBoth wrote this.\n";
-      yield* write("prd.md", same);
-      fake.add("prd", "# Launch plan\n\nTheirs.\n");
-      const refused = yield* Effect.exit(sync);
-      expect(Exit.isFailure(refused)).toBe(true);
-      const agreed = fake.add("prd", same);
-      const synced = yield* sync;
-      expect(synced.prd.revision).toBe(agreed.id);
-      const left = yield* Effect.exit(read("prd.hosted.md"));
-      expect(Exit.isFailure(left)).toBe(true);
-    }),
+it.live("a conflict holds the plan, and its copy is removed once both sides agree", () =>
+  connected(
+    {
+      files: {
+        "spec.md": "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n",
+        "manifest.json": encodeJson({
+          baseBranch: "main",
+          feature: "product",
+          tasks: [task("t1", false)],
+          version: 1,
+        }),
+      },
+    },
+    ({ sync, fake, read, write }) =>
+      Effect.gen(function* () {
+        const same = "# Launch plan\n\nBoth wrote this.\n";
+        yield* write("prd.md", same);
+        fake.add("prd", "# Launch plan\n\nTheirs.\n");
+        const refused = yield* Effect.exit(sync);
+        expect(Exit.isFailure(refused)).toBe(true);
+        // The trace carries the unsynced local text, so no plan goes up during the conflict.
+        expect(fake.hosted.uploads).toBe(0);
+        const agreed = fake.add("prd", same);
+        const synced = yield* sync;
+        expect(fake.hosted.uploads).toBe(1);
+        expect(synced.prd.revision).toBe(agreed.id);
+        const left = yield* Effect.exit(read("prd.hosted.md"));
+        expect(Exit.isFailure(left)).toBe(true);
+      }),
   ),
 );

@@ -418,6 +418,8 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
   // The trace carries the documents' text, so a plan waits while an edit to them waits.
   if (prd.deferred || spec.deferred)
     yield* Console.log("The plan waits until a person's session saves the document edits.");
+  else if (Option.isSome(prd.conflict) || Option.isSome(spec.conflict))
+    yield* Console.log("The plan waits until the documents are merged.");
   else if (yield* syncPlan(directory, documentId, state, reader))
     yield* Console.log("Uploaded the plan.");
 
