@@ -3846,6 +3846,791 @@
       }
     ]
   },
+  "schedule": {
+    "ready": [
+      {
+        "task": "t7",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t38",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t67",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t78",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t98",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t104",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t146",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t153",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t158",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t169",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t170",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t215",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t228",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t232",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t246",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t262",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t268",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t272",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t273",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t274",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t283",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t286",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t290",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t296",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t302",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t305",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t306",
+        "score": 0,
+        "against": null,
+        "hold": false
+      },
+      {
+        "task": "t307",
+        "score": 0,
+        "against": null,
+        "hold": false
+      }
+    ],
+    "notices": [],
+    "landing": [
+      {
+        "first": 24,
+        "second": 34,
+        "files": ["packages/cli/src/api.ts"]
+      },
+      {
+        "first": 24,
+        "second": 86,
+        "files": ["packages/cli/src/api.ts", "packages/contract/src/trace.ts"]
+      },
+      {
+        "first": 24,
+        "second": 88,
+        "files": ["packages/cli/src/api.ts", "packages/contract/src/trace.ts"]
+      },
+      {
+        "first": 24,
+        "second": 97,
+        "files": ["apps/viewer/src/model.ts"]
+      },
+      {
+        "first": 24,
+        "second": 115,
+        "files": ["apps/viewer/src/model.ts"]
+      },
+      {
+        "first": 24,
+        "second": 137,
+        "files": ["apps/viewer/src/model.ts", "apps/viewer/test/judgments.scene.test.ts"]
+      },
+      {
+        "first": 24,
+        "second": 148,
+        "files": ["apps/viewer/src/model.ts"]
+      },
+      {
+        "first": 34,
+        "second": 86,
+        "files": ["packages/cli/src/api.ts"]
+      },
+      {
+        "first": 34,
+        "second": 88,
+        "files": ["packages/cli/src/api.ts"]
+      },
+      {
+        "first": 37,
+        "second": 89,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 37,
+        "second": 94,
+        "files": ["apps/viewer/src/update.ts", "apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 37,
+        "second": 95,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 37,
+        "second": 97,
+        "files": ["apps/viewer/src/update.ts"]
+      },
+      {
+        "first": 37,
+        "second": 98,
+        "files": ["apps/viewer/src/update.ts", "apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 37,
+        "second": 115,
+        "files": ["apps/viewer/src/update.ts"]
+      },
+      {
+        "first": 37,
+        "second": 129,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 37,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/test/detail-code.scene.test.ts"
+        ]
+      },
+      {
+        "first": 37,
+        "second": 148,
+        "files": ["apps/viewer/src/update.ts", "apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 40,
+        "second": 137,
+        "files": ["apps/viewer/test/panes.model.test.ts", "apps/viewer/test/reader.model.test.ts"]
+      },
+      {
+        "first": 76,
+        "second": 85,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 76,
+        "second": 87,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 76,
+        "second": 160,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 76,
+        "second": 161,
+        "files": ["packages/contract/src/judgments.ts"]
+      },
+      {
+        "first": 77,
+        "second": 78,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 77,
+        "second": 83,
+        "files": ["packages/cli/src/migrations/"]
+      },
+      {
+        "first": 77,
+        "second": 85,
+        "files": ["packages/cli/src/migrations/", "packages/contract/src/config.ts"]
+      },
+      {
+        "first": 77,
+        "second": 87,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 77,
+        "second": 139,
+        "files": ["packages/cli/src/commands/judge.ts"]
+      },
+      {
+        "first": 77,
+        "second": 156,
+        "files": ["packages/cli/src/commands/judge.ts", "packages/cli/src/migrations/"]
+      },
+      {
+        "first": 77,
+        "second": 160,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 77,
+        "second": 161,
+        "files": ["packages/cli/src/commands/judge.ts"]
+      },
+      {
+        "first": 78,
+        "second": 85,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 78,
+        "second": 87,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 78,
+        "second": 156,
+        "files": ["packages/cli/src/commands/plan.ts"]
+      },
+      {
+        "first": 78,
+        "second": 159,
+        "files": ["packages/cli/src/commands/plan.ts"]
+      },
+      {
+        "first": 78,
+        "second": 160,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 83,
+        "second": 156,
+        "files": ["packages/cli/src/migrations/", "packages/cli/src/trace-store.ts"]
+      },
+      {
+        "first": 85,
+        "second": 87,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 85,
+        "second": 156,
+        "files": ["packages/cli/src/migrations/"]
+      },
+      {
+        "first": 85,
+        "second": 160,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 86,
+        "second": 88,
+        "files": [
+          "packages/cli/src/api.ts",
+          "packages/cli/src/commands/status.ts",
+          "packages/contract/src/trace.ts"
+        ]
+      },
+      {
+        "first": 87,
+        "second": 145,
+        "files": ["AGENTS.md"]
+      },
+      {
+        "first": 87,
+        "second": 160,
+        "files": ["packages/contract/src/config.ts"]
+      },
+      {
+        "first": 88,
+        "second": 158,
+        "files": ["packages/contract/src/events.ts"]
+      },
+      {
+        "first": 89,
+        "second": 94,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 89,
+        "second": 95,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 89,
+        "second": 98,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 89,
+        "second": 129,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 89,
+        "second": 137,
+        "files": ["apps/viewer/src/view/detailView.ts", "apps/viewer/test/conflicts.scene.test.ts"]
+      },
+      {
+        "first": 89,
+        "second": 148,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 94,
+        "second": 95,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 94,
+        "second": 97,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/ui/components.css",
+          "apps/viewer/src/update.ts"
+        ]
+      },
+      {
+        "first": 94,
+        "second": 98,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/src/view/specPaneView.ts"
+        ]
+      },
+      {
+        "first": 94,
+        "second": 115,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/ui/components.css",
+          "apps/viewer/src/update.ts"
+        ]
+      },
+      {
+        "first": 94,
+        "second": 129,
+        "files": [
+          "apps/viewer/src/detail.ts",
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/src/view/specPaneView.ts"
+        ]
+      },
+      {
+        "first": 94,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/specPaneView.ts",
+          "apps/viewer/test/cost.scene.test.ts",
+          "apps/viewer/test/cost.test.ts"
+        ]
+      },
+      {
+        "first": 94,
+        "second": 148,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/src/view/specPaneView.ts"
+        ]
+      },
+      {
+        "first": 95,
+        "second": 98,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 95,
+        "second": 129,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 95,
+        "second": 137,
+        "files": ["apps/viewer/src/view/detailView.ts", "apps/viewer/test/attempts.scene.test.ts"]
+      },
+      {
+        "first": 95,
+        "second": 148,
+        "files": ["apps/viewer/src/view/detailView.ts"]
+      },
+      {
+        "first": 97,
+        "second": 98,
+        "files": ["apps/viewer/src/message.ts", "apps/viewer/src/update.ts"]
+      },
+      {
+        "first": 97,
+        "second": 115,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/ui/components.css",
+          "apps/viewer/src/update.ts"
+        ]
+      },
+      {
+        "first": 97,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/test/menu.scene.test.ts",
+          "apps/viewer/test/menu.test.ts"
+        ]
+      },
+      {
+        "first": 97,
+        "second": 148,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/ui/components.css",
+          "apps/viewer/src/update.ts"
+        ]
+      },
+      {
+        "first": 98,
+        "second": 115,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/stackChipsView.ts"
+        ]
+      },
+      {
+        "first": 98,
+        "second": 129,
+        "files": [
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/src/view/prdPaneView.ts",
+          "apps/viewer/src/view/specPaneView.ts"
+        ]
+      },
+      {
+        "first": 98,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/prdPaneView.ts",
+          "apps/viewer/test/notes.scene.test.ts",
+          "apps/viewer/test/notes.test.ts"
+        ]
+      },
+      {
+        "first": 98,
+        "second": 148,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/detailView.ts",
+          "apps/viewer/src/view/specPaneView.ts"
+        ]
+      },
+      {
+        "first": 114,
+        "second": 151,
+        "files": ["packages/cli/src/commands/index.ts", "packages/cli/src/main.ts"]
+      },
+      {
+        "first": 114,
+        "second": 157,
+        "files": ["packages/cli/src/commands/index.ts", "packages/cli/src/main.ts"]
+      },
+      {
+        "first": 114,
+        "second": 158,
+        "files": ["packages/cli/src/commands/index.ts", "packages/cli/src/main.ts"]
+      },
+      {
+        "first": 115,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/test/stack-chain.scene.test.ts",
+          "apps/viewer/test/task-chain.test.ts"
+        ]
+      },
+      {
+        "first": 115,
+        "second": 148,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/ui/components.css",
+          "apps/viewer/src/update.ts"
+        ]
+      },
+      {
+        "first": 126,
+        "second": 145,
+        "files": ["apps/hosted/src/worker.ts"]
+      },
+      {
+        "first": 128,
+        "second": 129,
+        "files": ["apps/viewer/src/hosted/update.ts"]
+      },
+      {
+        "first": 128,
+        "second": 137,
+        "files": ["apps/viewer/test/hosted/landing.scene.test.ts"]
+      },
+      {
+        "first": 128,
+        "second": 163,
+        "files": ["apps/viewer/src/hosted/update.ts"]
+      },
+      {
+        "first": 128,
+        "second": 164,
+        "files": ["apps/viewer/src/hosted/update.ts"]
+      },
+      {
+        "first": 129,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/view/prdPaneView.ts",
+          "apps/viewer/test/hosted/threads.scene.test.ts"
+        ]
+      },
+      {
+        "first": 129,
+        "second": 148,
+        "files": ["apps/viewer/src/view/detailView.ts", "apps/viewer/src/view/specPaneView.ts"]
+      },
+      {
+        "first": 129,
+        "second": 164,
+        "files": ["apps/viewer/src/hosted/update.ts"]
+      },
+      {
+        "first": 139,
+        "second": 156,
+        "files": ["packages/cli/src/commands/judge.ts"]
+      },
+      {
+        "first": 139,
+        "second": 160,
+        "files": ["packages/core/src/judging/questions.ts"]
+      },
+      {
+        "first": 139,
+        "second": 161,
+        "files": ["packages/cli/src/commands/judge.ts"]
+      },
+      {
+        "first": 140,
+        "second": 137,
+        "files": ["apps/viewer/test/notes.test.ts"]
+      },
+      {
+        "first": 144,
+        "second": 137,
+        "files": ["apps/viewer/test/hosted/sign-in.scene.test.ts"]
+      },
+      {
+        "first": 144,
+        "second": 145,
+        "files": [
+          "scripts/dev-hosted/dev-hosted.ts",
+          "scripts/dev-hosted/local-stack.test.ts",
+          "scripts/dev-hosted/seed.test.ts"
+        ]
+      },
+      {
+        "first": 144,
+        "second": 158,
+        "files": [".gitignore"]
+      },
+      {
+        "first": 146,
+        "second": 144,
+        "files": ["scripts/dev-hosted/local-stack.test.ts"]
+      },
+      {
+        "first": 146,
+        "second": 145,
+        "files": ["scripts/dev-hosted/local-stack.test.ts"]
+      },
+      {
+        "first": 148,
+        "second": 137,
+        "files": [
+          "apps/viewer/src/message.ts",
+          "apps/viewer/src/model.ts",
+          "apps/viewer/src/update.ts",
+          "apps/viewer/src/view/prdPaneView.ts",
+          "apps/viewer/test/links.test.ts",
+          "apps/viewer/test/markdown.test.ts",
+          "apps/viewer/test/statement-links.scene.test.ts"
+        ]
+      },
+      {
+        "first": 150,
+        "second": 154,
+        "files": ["packages/contract/src/operations.ts"]
+      },
+      {
+        "first": 150,
+        "second": 157,
+        "files": ["packages/contract/src/operations.ts"]
+      },
+      {
+        "first": 151,
+        "second": 157,
+        "files": ["packages/cli/src/commands/index.ts", "packages/cli/src/main.ts"]
+      },
+      {
+        "first": 151,
+        "second": 158,
+        "files": ["packages/cli/src/commands/index.ts", "packages/cli/src/main.ts"]
+      },
+      {
+        "first": 154,
+        "second": 157,
+        "files": ["packages/contract/src/operations.ts"]
+      },
+      {
+        "first": 156,
+        "second": 160,
+        "files": ["packages/cli/src/judge.ts"]
+      },
+      {
+        "first": 163,
+        "second": 137,
+        "files": [
+          "apps/viewer/test/hosted/guard.test.ts",
+          "apps/viewer/test/hosted/signed-out.scene.test.ts"
+        ]
+      },
+      {
+        "first": 163,
+        "second": 164,
+        "files": ["apps/viewer/src/hosted/model.ts", "apps/viewer/src/hosted/update.ts"]
+      },
+      {
+        "first": 164,
+        "second": 137,
+        "files": ["apps/viewer/test/hosted/shell.scene.test.ts"]
+      },
+      {
+        "first": 164,
+        "second": 144,
+        "files": ["apps/hosted/src/auth.ts"]
+      }
+    ]
+  },
   "sections": [
     {
       "id": "prd.cairn-mvp",

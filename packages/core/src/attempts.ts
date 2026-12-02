@@ -183,6 +183,9 @@ export const attemptsFor = (
       terminal = terminal || Option.exists(Array.last(attempts), reachedLimit);
       continue;
     }
+    if (event.kind === "conflict") {
+      continue;
+    }
     if (terminal) {
       if (event.status === "running") pastLimit.push(event);
       continue;

@@ -1,9 +1,10 @@
 import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
-import { Array, Effect, HashSet, Layer, Option, Schema, Stream, String } from "effect";
+import { Array, Effect, HashSet, Layer, Option, Order, Schema, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { Git, GitError, assemble, rangesOf, recordedOf } from "./git.ts";
+import { Git, GitError, assemble, patchOf, rangesOf, recordedOf } from "./git.ts";
 import type { Changed, Logged } from "./git.ts";
+import type { FilePatch } from "@prddd/core/schedule";
 
 /** Starts each commit's record, so a subject or a file name cannot split one. */
 const RECORD = "\x1e";
@@ -70,6 +71,9 @@ const decodeRecord = (record: string) =>
 const HISTORY_FORMAT = "--format=%x1e%H%x1f";
 
 const HistoryRecord = Schema.Tuple([Sha, Schema.String]);
+
+/** How `git worktree list --porcelain` starts the line with a worktree's path. */
+const WORKTREE = "worktree ";
 
 /** `Git` read by running git in `directory`, which defaults to the working directory. */
 export const layer = (directory = ".") =>
@@ -220,6 +224,100 @@ export const layer = (directory = ".") =>
         );
       });
 
-      return Git.of({ fileAt, history, log, revisionsOf, userName });
+      /** The worktree that has `branch` checked out, from `git worktree list --porcelain`. */
+      const worktreeOf = (branch: string) =>
+        Effect.map(run(["worktree", "list", "--porcelain"]), (stdout) =>
+          Array.findFirst(String.split(stdout, /\n\n+/u), (block) =>
+            Array.contains(String.split(block, "\n"), `branch refs/heads/${branch}`),
+          ).pipe(
+            Option.flatMap((block) =>
+              Array.findFirst(String.split(block, "\n"), String.startsWith(WORKTREE)),
+            ),
+            Option.map(String.slice(String.length(WORKTREE))),
+          ),
+        );
+
+      /**
+       * The arguments that diff `branch` from its merge base with `base`: in the worktree that has
+       * it checked out, the working tree with its uncommitted changes; otherwise the branch's head.
+       */
+      const diffing = Effect.fnUntraced(function* (branch: string, base: string) {
+        const [mergeBase, worktree] = yield* Effect.all(
+          [Effect.map(run(["merge-base", base, branch]), String.trim), worktreeOf(branch)],
+          { concurrency: "unbounded" },
+        );
+        return Option.match(worktree, {
+          onNone: () => ({ prefix: [], range: [mergeBase, branch], worktree }),
+          onSome: (path) => ({ prefix: ["-C", path], range: [mergeBase], worktree }),
+        });
+      });
+
+      /** The new files of the worktree, if any, that git does not track yet. */
+      const untrackedOf = (prefix: ReadonlyArray<string>, worktree: Option.Option<string>) =>
+        Option.match(worktree, {
+          onNone: () => Effect.succeed(Array.empty<string>()),
+          onSome: () =>
+            Effect.map(
+              run(Array.appendAll(prefix, ["ls-files", "--others", "--exclude-standard", "-z"])),
+              (stdout) => Array.filter(String.split(stdout, "\x00"), String.isNonEmpty),
+            ),
+        });
+
+      const changedFiles = Effect.fn("Git.changedFiles")(function* (branch: string, base: string) {
+        const { prefix, range, worktree } = yield* diffing(branch, base);
+        const [diffed, untracked] = yield* Effect.all(
+          [
+            run(
+              Array.flatten([prefix, ["diff", "--name-only", "-z", "--no-renames"], range, ["--"]]),
+            ),
+            untrackedOf(prefix, worktree),
+          ],
+          { concurrency: "unbounded" },
+        );
+        return Array.sort(
+          Array.dedupe(
+            Array.appendAll(
+              Array.filter(String.split(diffed, "\x00"), String.isNonEmpty),
+              untracked,
+            ),
+          ),
+          Order.String,
+        );
+      });
+
+      // A new file the worktree has not added yet is a patch that adds it, as a committed one is.
+      const patch = Effect.fn("Git.patch")(function* (branch: string, base: string) {
+        const { prefix, range, worktree } = yield* diffing(branch, base);
+        const untracked = yield* untrackedOf(prefix, worktree);
+        const stdout = yield* run(
+          Array.flatten([
+            prefix,
+            [
+              "-c",
+              "core.quotePath=false",
+              "diff",
+              "-U0",
+              "--no-color",
+              "--no-ext-diff",
+              "--no-renames",
+              "--src-prefix=a/",
+              "--dst-prefix=b/",
+            ],
+            range,
+            ["--"],
+          ]),
+        );
+        return Array.appendAll(
+          patchOf(stdout),
+          Array.map(untracked, (file): FilePatch => ({
+            added: 0,
+            file,
+            hunks: [{ count: 0, start: 0 }],
+            removed: 0,
+          })),
+        );
+      });
+
+      return Git.of({ changedFiles, fileAt, history, log, patch, revisionsOf, userName });
     }),
   );

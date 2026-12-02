@@ -169,6 +169,34 @@
           }
         }
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["conflict"] },
+        "v": { "type": "number", "enum": [1], "default": 1 },
+        "ts": { "type": "string" },
+        "taskId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+        "action": { "type": "string", "enum": ["hold", "release", "notice", "restack"] },
+        "other": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+            { "type": "null" }
+          ]
+        },
+        "first": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+            { "type": "null" }
+          ]
+        },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "conflicted": { "type": "boolean" },
+        "detail": { "type": "string" }
+      },
+      "required": ["kind", "ts", "taskId", "action", "other", "first", "files", "score", "detail"],
+      "additionalProperties": true
     }
   ],
   "$defs": {}

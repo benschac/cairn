@@ -32,6 +32,25 @@ it.prop("model and reasoning on a running event are kept", [Reasoning], ([reason
   expect(event.reasoning).toBe(reasoning);
 });
 
+it("a conflict line decodes with v 1 and no actor, and refuses a score above 1", () => {
+  const conflict = {
+    action: "restack",
+    conflicted: true,
+    detail: "restacked onto t12, conflicted in lint.ts",
+    files: ["packages/core/src/lint.ts"],
+    first: null,
+    kind: "conflict",
+    other: "t12",
+    score: 0.72,
+    taskId: "t15",
+    ts: "2026-01-02T03:04:05.000Z",
+  };
+  const decoded = Schema.decodeUnknownSync(EventJson)(toJson(conflict));
+  expect(decoded).toMatchObject({ action: "restack", conflicted: true, kind: "conflict", v: 1 });
+  expect("actor" in decoded).toBe(false);
+  expect(Exit.isFailure(decodeExit(toJson(Struct.assign(conflict, { score: 1.5 }))))).toBe(true);
+});
+
 it("a line without model or reasoning decodes without them", () => {
   const event = decode(line({}));
   expect("model" in event).toBe(false);

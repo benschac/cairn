@@ -1,4 +1,6 @@
+import { defaultConfig } from "@prddd/contract";
 import type {
+  ConflictsConfig,
   Event,
   IndexedSection,
   Manifest,
@@ -22,6 +24,8 @@ import type { GateConfig } from "./gates.ts";
 import { itemsOf } from "./items.ts";
 import type { Item } from "./items.ts";
 import type { RollupItem } from "./rollup.ts";
+import { noLive, scheduleOf, scoresOf } from "./schedule.ts";
+import type { Live } from "./schedule.ts";
 import { sectionsOf } from "./sections.ts";
 import { statementsOf, taskStatementsOf, traceStatementsOf } from "./statements.ts";
 
@@ -43,7 +47,8 @@ export type Rollup = (
 /** What `traceOf` reads: the files, git and the judgments, all already loaded. */
 export interface TraceInput {
   readonly commits: ReadonlyArray<GitCommit>;
-  readonly config: GateConfig;
+  /** `conflicts` defaults to the default config's. */
+  readonly config: GateConfig & { readonly conflicts?: ConflictsConfig };
   readonly events: ReadonlyArray<Event>;
   /** Each judgment with `stale` already decided by the caller, who recomputes `inputsOf`. */
   readonly judgments: ReadonlyArray<TraceJudgment>;
@@ -55,6 +60,8 @@ export interface TraceInput {
   readonly spec: string;
   /** The sections of `spec.json`; empty when there is no index. `tests` say which statements are proved. */
   readonly specIndex: ReadonlyArray<Pick<IndexedSection, "id" | "summary" | "tests">>;
+  /** What git says of the running tasks, for the schedule; with none, tasks score on their planned files. */
+  readonly live?: Live;
 }
 
 /** A section with an ID as the Trace shows it; a heading with no ID yet is left out. */
@@ -120,7 +127,7 @@ const documentOf = (
  * events and commits (`spec.status.derivation`), the section and item statuses `rollup` gives and
  * the judgments as given. Tasks are in manifest order. A PRD section never has keys or a summary.
  * The PRD's items come from `itemsOf`; only those with an ID under a heading with an ID are listed
- * and rolled up. Its statements come from `statementsOf`, and each task lists the statements
+ * and rolled up. The schedule is `scheduleOf` over the derived tasks and `live`. Its statements come from `statementsOf`, and each task lists the statements
  * `taskStatementsOf` says it carries (see `spec.planning.done-when.tracing-statements`). The spec's items are not read: nothing is built on them, and reading them costs as
  * much as its headings.
  */
@@ -138,6 +145,11 @@ export const traceOf = (input: TraceInput): Trace => {
     input.commits,
     prdItems,
   );
+  const conflicts = Option.getOrElse(
+    Option.fromUndefinedOr(input.config.conflicts),
+    () => defaultConfig.conflicts,
+  );
+  const live = Option.getOrElse(Option.fromUndefinedOr(input.live), () => noLive);
   const summaries = HashMap.fromIterable(
     Array.map(input.specIndex, ({ id, summary }): readonly [string, string] => [id, summary]),
   );
@@ -154,6 +166,12 @@ export const traceOf = (input: TraceInput): Trace => {
       summaries,
       false,
       traceStatementsOf(statements, input.manifest.tasks, input.specIndex),
+    ),
+    schedule: scheduleOf(
+      derived,
+      scoresOf(derived.tasks, live, conflicts),
+      live.patches,
+      conflicts,
     ),
     sections: input.rollup(prdSections, specSections, derived.tasks, prdListed),
     spec: documentOf(SPEC_PATH, input.spec, specSections, [], summaries, true, []),

@@ -410,6 +410,41 @@ it.live(
     ),
 );
 
+it.live("a conflict event stays on this machine and the events around it are sent", () =>
+  connected(
+    {
+      files: {
+        "events.jsonl":
+          statusLine(1) +
+          "\n" +
+          encodeJson({
+            action: "hold",
+            detail: "held behind t1",
+            files: ["src/store.ts"],
+            first: null,
+            kind: "conflict",
+            other: "t1",
+            score: 0.72,
+            taskId: "t2",
+            ts: "2026-01-01T00:00:05Z",
+            v: 1,
+          }) +
+          "\n" +
+          statusLine(2) +
+          "\n",
+      },
+    },
+    ({ sync, fake }) =>
+      Effect.gen(function* () {
+        yield* sync;
+        expect(Array.map(fake.hosted.events, (e) => e.actor)).toEqual([
+          "orchestrator",
+          "orchestrator",
+        ]);
+      }),
+  ),
+);
+
 it.live("after the agent is revoked the next sync fails with what to do", () =>
   connected({ agent: true, files: { "events.jsonl": statusLine(1) + "\n" } }, ({ sync, fake }) =>
     Effect.gen(function* () {

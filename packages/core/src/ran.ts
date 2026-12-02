@@ -1,3 +1,4 @@
+import { isStatusEvent } from "@prddd/contract";
 import type { Reasoning, TraceTask } from "@prddd/contract";
 import { Array, DateTime, Option, Order, pipe } from "effect";
 
@@ -14,7 +15,7 @@ export interface Ran {
 export const ranOf = (task: TraceTask): Ran =>
   pipe(
     Array.getSomes(
-      Array.map(task.events, (event) =>
+      Array.map(Array.filter(task.events, isStatusEvent), (event) =>
         event.status === "running" && event.model !== undefined && event.reasoning !== undefined
           ? Option.some({ model: event.model, reasoning: event.reasoning, ts: event.ts })
           : Option.none(),

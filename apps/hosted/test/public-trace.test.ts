@@ -1,4 +1,11 @@
-import { SessionId, Sha, Trace, TraceDocument, type TraceTask } from "@prddd/contract";
+import {
+  SessionId,
+  Sha,
+  Trace,
+  TraceDocument,
+  isStatusEvent,
+  type TraceTask,
+} from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Effect, Schema, String, Struct } from "effect";
 
@@ -24,7 +31,9 @@ const plantedTask = (task: TraceTask) =>
       }),
     ),
     events: Array.map(task.events, (event) =>
-      Struct.assign(event, { actor: `human:${MARK}` as const, detail: MARK }),
+      isStatusEvent(event)
+        ? Struct.assign(event, { actor: `human:${MARK}` as const, detail: MARK })
+        : Struct.assign(event, { detail: MARK, files: [MARK] }),
     ),
     files: [MARK],
     gate: Struct.assign(task.gate, {
@@ -97,7 +106,10 @@ it.effect.prop(
             reasons: Array.filter(task.humanGate.reasons, (r) => r === "tag:human"),
             required: task.humanGate.required,
           },
-          Array.map(task.events, (event) => [event.status, DateTime.formatIso(event.ts)]),
+          Array.map(Array.filter(task.events, isStatusEvent), (event) => [
+            event.status,
+            DateTime.formatIso(event.ts),
+          ]),
         ]),
       );
     }),

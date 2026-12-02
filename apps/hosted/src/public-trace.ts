@@ -1,6 +1,6 @@
 import type { SharedTrace } from "@prddd/contract/hosted";
 import { StatusEvent, HumanGate, Trace, TraceTask, type GateReason } from "@prddd/contract";
-import { Array, Effect, Schema, Struct } from "effect";
+import { Array, Effect, Result, Schema, Struct } from "effect";
 
 // What an anonymous reader of a public PRD may see of its plan (`spec.hosted-launch.visibility`).
 // Each schema below is an allow-list: `publicTraceOf` encodes through them, and encoding drops every
@@ -30,9 +30,21 @@ export const PublicEvent = Schema.Struct({
 });
 export type PublicEvent = typeof PublicEvent.Type;
 
+/** A status event. A conflict event names files and stays private. */
+const isPublicEvent = Schema.is(PublicEvent);
+
+/** An event as a local trace or an uploaded one holds it. */
+type TracedEvent = (Trace | typeof SharedTrace.Type)["tasks"][number]["events"][number];
+
+/** The status events of a task; its conflict events are left out. */
+const publicEventsOf = (events: ReadonlyArray<TracedEvent>): ReadonlyArray<PublicEvent> =>
+  Array.filterMap(events, (event) =>
+    isPublicEvent(event) ? Result.succeed(event) : Result.failVoid,
+  );
+
 /**
  * A task with its status, model and reasoning, and its place in the stacks (`branch`, `parent`).
- * Its commits are only a count; its sessions, files and worktree are left out.
+ * Its commits are only a count; its sessions, files, worktree and conflict events are left out.
  */
 export const PublicTask = Schema.Struct({
   branch: task.branch,
@@ -76,6 +88,7 @@ export const publicTraceOf = (
       tasks: Array.map((traced) =>
         Struct.assign(traced, {
           commitCount: Array.length(traced.commits),
+          events: publicEventsOf(traced.events),
           gate: publicGateOf(traced.gate),
           humanGate: publicGateOf(traced.humanGate),
         }),

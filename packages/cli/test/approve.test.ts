@@ -1,4 +1,4 @@
-import { EventJson } from "@prddd/contract";
+import { EventJson, isStatusEvent } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -151,7 +151,7 @@ it.live("approves a task whose events are stamped later than the approver's cloc
         const events = yield* loadEvents;
         const approval = Array.findFirst(
           events,
-          (line) => line.kind !== "usage" && line.actor === "human:Ada",
+          (line) => isStatusEvent(line) && line.actor === "human:Ada",
         );
         expect(Option.map(approval, (line) => DateTime.formatIso(line.ts))).toEqual(
           Option.some("2999-01-01T00:02:00.001Z"),
