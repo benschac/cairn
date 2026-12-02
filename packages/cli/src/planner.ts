@@ -349,13 +349,14 @@ export interface Prompts {
   /** The system message every `splitTask` of a round shares: the rules, the categories and the models. */
   readonly splitOpening: Effect.Effect<string, PromptError>;
   /**
-   * One split's turn after `splitOpening`. `draft` is the draft as JSON, and `ownSections` the
-   * markdown of the spec sections it builds.
+   * One split's turn after `splitOpening`. `draft` is the draft as JSON, `ownSections` the
+   * markdown of the spec sections it builds, and `inherited` the tasks its `dependsOn` names.
    */
   readonly splitTask: (
     draft: string,
     reason: string,
     ownSections: string,
+    inherited: ReadonlyArray<SplitDependency>,
   ) => Effect.Effect<string, PromptError>;
   readonly splitSection: (section: string, reason: string) => Effect.Effect<string, PromptError>;
   readonly index: (section: IndexTarget) => Effect.Effect<string, PromptError>;
@@ -385,6 +386,35 @@ const existingList = (tasks: ReadonlyArray<ManifestTask>) =>
         Array.map(
           some,
           (task) => `- \`${task.id}\`: ${task.title} (builds ${idList(task.specSections)})`,
+        ),
+        "\n",
+      ),
+  });
+
+/**
+ * A task the draft being split depends on, as the `splitTask` prompt lists it. `name` is the entry
+ * of the draft's `dependsOn`: another draft's title, or the ID of a task the manifest already has.
+ * `title` is that task's title when `name` is its ID. A name no draft or task has lists no files.
+ */
+export interface SplitDependency {
+  readonly name: string;
+  readonly title: Option.Option<string>;
+  readonly files: ReadonlyArray<string>;
+}
+
+/**
+ * The tasks the draft being split depends on, one bullet each, for the `splitTask` prompt. A bare
+ * ID such as `t12` says nothing about which of the new tasks needs it; its title and files do.
+ */
+const dependencyList = (dependencies: ReadonlyArray<SplitDependency>) =>
+  Array.match(dependencies, {
+    onEmpty: () => "There are none: the task depends on no other task.",
+    onNonEmpty: (some) =>
+      Array.join(
+        Array.map(
+          some,
+          ({ files, name, title }) =>
+            `- \`${name}\`${Option.match(title, { onNone: () => "", onSome: (own) => `: ${own}` })} (files: ${idList(files)})`,
         ),
         "\n",
       ),
@@ -485,8 +515,13 @@ export const loadPrompts = Effect.fn("loadPrompts")(function* (
       categories: categoryTable(categories),
       models: modelTable(models),
     }),
-    splitTask: (draft, reason, ownSections) =>
-      fillPrompt("split-task", splitTask, { draft, reason, sections: ownSections }),
+    splitTask: (draft, reason, ownSections, inherited) =>
+      fillPrompt("split-task", splitTask, {
+        dependencies: dependencyList(inherited),
+        draft,
+        reason,
+        sections: ownSections,
+      }),
     splitSection: (section, reason) =>
       fillPrompt("split-section", splitSection, { reason, section }),
     index: (section) =>
@@ -830,13 +865,16 @@ export class Planner extends Context.Service<
     /**
      * Two or more drafts that together cover `draft`, because of `reason`, asked as the next turn
      * of the provided `Chat`, which `splitTrunk` opened. `ownSections` is the markdown of the spec
-     * sections `draft` builds, the only part of the spec the model is sent. A retry is a turn of
-     * that chat too, so give each split its own `branch` of the trunk.
+     * sections `draft` builds, the only part of the spec the model is sent. `inherited` is each
+     * task `draft.dependsOn` names, with its title and files, so the model can tell which of the
+     * new drafts needs it. A retry is a turn of that chat too, so give each split its own `branch`
+     * of the trunk.
      */
     readonly splitTask: (
       draft: TaskDraft,
       reason: string,
       ownSections: string,
+      inherited: ReadonlyArray<SplitDependency>,
     ) => Effect.Effect<ReadonlyArray<TaskDraft>, PlannerError, Chat.Chat>;
     /** The prose fields of the section's entry in `spec.json`. */
     readonly index: (section: IndexTarget) => Effect.Effect<IndexProse, PlannerError>;
@@ -1071,11 +1109,16 @@ export class Planner extends Context.Service<
           ).pipe(Effect.map((response) => response.value.drafts));
 
         const splitTask = Effect.fn("Planner.splitTask")(
-          function* (draft: TaskDraft, reason: string, ownSections: string) {
+          function* (
+            draft: TaskDraft,
+            reason: string,
+            ownSections: string,
+            inherited: ReadonlyArray<SplitDependency>,
+          ) {
             const chat = yield* Chat.Chat;
             yield* requireModels("splitTask");
             const draftJson = yield* Schema.encodeEffect(DraftJson)(draft);
-            const prompt = yield* prompts.splitTask(draftJson, reason, ownSections);
+            const prompt = yield* prompts.splitTask(draftJson, reason, ownSections, inherited);
             return yield* withRetry(chat, prompt, splitDraftsFor);
           },
           Effect.mapError(failed("splitTask")),

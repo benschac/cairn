@@ -3,6 +3,7 @@ import {
   Sha256Hex,
   TaskId,
   Config as PrdddConfig,
+  ManifestTask,
   PrdSectionId,
   SpecSectionId,
   TaskDraft,
@@ -259,7 +260,14 @@ const draft = (title: string): TaskDraft => ({
 });
 
 /** Nothing written in this run and no drafts: each test evolves what it needs. */
-const base: RefineInput = { drafts: [], prd: PRD, spec: SPEC, specGenerated: false, written: [] };
+const base: RefineInput = {
+  drafts: [],
+  existing: [],
+  prd: PRD,
+  spec: SPEC,
+  specGenerated: false,
+  written: [],
+};
 
 /** A size answer that splits whatever it is asked about, when `title` matches. */
 const tooLarge =
@@ -373,6 +381,43 @@ it.effect("a split that drops a spec section or a file is discarded and the draf
       }),
     ),
   ),
+);
+
+it.effect(
+  "a split that drops a dependency of its draft or adds a file is discarded and the draft kept",
+  () =>
+    Effect.gen(function* () {
+      const original = Struct.evolve(draft("Refine"), { dependsOn: () => ["t7", "Plan"] });
+      const result = yield* refineWith(
+        Struct.evolve(base, { drafts: () => [original, draft("Plan")] }),
+        defaults,
+      );
+      expect(result.drafts).toEqual([original, draft("Plan")]);
+      const size = sizeOf(result.judgments, "draft", "Refine");
+      expect(Option.map(size, Struct.pick(["action", "verdict"]))).toEqual(
+        Option.some({ action: "none", verdict: "flag" }),
+      );
+      expect(Option.map(size, Struct.get("message"))).toEqual(
+        Option.some(
+          "size is too_large, 0.9; the split was discarded: it drops dependency t7 and adds file packages/cli/src/extra.ts",
+        ),
+      );
+    }).pipe(
+      Effect.provide(
+        testing({
+          answer: tooLarge((title) => title === "Refine"),
+          // "Refine a" keeps `Plan` and loses `t7`, and "Refine b" names a file "Refine" lacks.
+          splitTask: (whole) => [
+            Struct.evolve(whole, { dependsOn: () => ["Plan"], title: () => "Refine a" }),
+            Struct.evolve(whole, {
+              dependsOn: () => ["Refine a"],
+              files: (files) => Array.append(files, "packages/cli/src/extra.ts"),
+              title: () => "Refine b",
+            }),
+          ],
+        }),
+      ),
+    ),
 );
 
 it.effect("rounds stop at judge.maxRounds even when every answer is too_large", () =>
@@ -498,6 +543,57 @@ it.effect(
         Layer.merge(
           testing({ answer: tooLarge((title) => title === "Refine" || title === "Plan") }),
           plannerOver(Array.replicate(encodeSplit({ drafts: halves(draft("Split")) }), 2)),
+        ),
+      ),
+    ),
+);
+
+/** A task the manifest already has, which a draft depends on by its ID. */
+const stored = Schema.decodeSync(ManifestTask)({
+  branch: "plan/07-store-the-trace",
+  commits: [],
+  dependsOn: [],
+  files: ["packages/cli/src/store.ts"],
+  humanGate: { reasons: [], required: false },
+  id: "t7",
+  model: "sonnet",
+  parent: null,
+  prdSections: ["prd.cli"],
+  reasoning: "high",
+  sessions: [],
+  specSections: ["spec.judging.checkpoints"],
+  status: "pending",
+  title: "Store the trace",
+  worktree: null,
+});
+
+it.effect(
+  "a split's request lists each task its draft depends on with its files, and a planned task with its title",
+  () =>
+    Effect.gen(function* () {
+      yield* refineWith(
+        Struct.assign(base, {
+          // A planned task by its ID, another draft by its title, and an ID the manifest lacks.
+          drafts: [
+            Struct.evolve(draft("Refine"), { dependsOn: () => ["t7", "Plan", "t99"] }),
+            draft("Plan"),
+          ],
+          existing: [stored],
+        }),
+        defaults,
+      );
+      const requests = yield* ModelScript.use((script) => script.requests);
+      expect(Array.length(requests)).toBe(1);
+      const [[, own = { text: "" }] = []] = Array.map(requests, turnsOf);
+      expect(own.text).toContain(
+        "- `t7`: Store the trace (files: `packages/cli/src/store.ts`)\n- `Plan` (files: `packages/cli/src/refine.ts`, `packages/cli/test/refine.test.ts`)\n- `t99` (files: none)",
+      );
+    }).pipe(
+      // The real planner is merged last, so it takes the place of the stub `testing` provides.
+      Effect.provide(
+        Layer.merge(
+          testing({ answer: tooLarge((title) => title === "Refine") }),
+          plannerOver([encodeSplit({ drafts: halves(draft("Split")) })]),
         ),
       ),
     ),
@@ -837,14 +933,19 @@ it.effect("without TYPESAFE_API_KEY refine returns its input unchanged with no j
   ),
 );
 
+/** A file no generated draft names, which a split may add. */
+const INVENTED = "packages/cli/src/invented-by-the-split.ts";
+
 it.effect.prop(
-  "the refined drafts keep every spec section and file of the drafts given, whatever a split returns",
+  "the refined drafts keep every spec section, file and outside dependency of the drafts given and add no file, whatever a split returns",
   [
     Schema.Array(TaskDraft).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
     Schema.Boolean,
     Schema.Boolean,
+    Schema.Boolean,
+    Schema.Boolean,
   ],
-  ([generated, dropSection, dropFile]) =>
+  ([generated, dropSection, dropFile, dropDependency, addFile]) =>
     Effect.gen(function* () {
       const drafts = Array.dedupeWith(generated, (a, b) => a.title === b.title);
       const result = yield* refineWith(Struct.evolve(base, { drafts: () => drafts }), defaults);
@@ -853,7 +954,19 @@ it.effect.prop(
         Array.every(Array.flatMap(drafts, field), (item) =>
           Array.some(result.drafts, (each) => Array.contains(field(each), item)),
         );
+      // A dependency on another draft given is pointed at that draft's replacements when it is
+      // split, so only a name outside the drafts has to come through as it was.
+      const titles = Array.map(drafts, Struct.get("title"));
+      const keptOutside = Array.every(
+        Array.difference(Array.flatMap(drafts, Struct.get("dependsOn")), titles),
+        (name) => Array.some(result.drafts, (each) => Array.contains(each.dependsOn, name)),
+      );
+      const added = Array.difference(
+        Array.flatMap(result.drafts, Struct.get("files")),
+        Array.flatMap(drafts, Struct.get("files")),
+      );
       expect([kept(Struct.get("specSections")), kept(Struct.get("files"))]).toEqual([true, true]);
+      expect([keptOutside, added]).toEqual([true, []]);
       expect(Array.length(splits)).toBe(Array.length(drafts));
     }).pipe(
       Effect.provide(
@@ -862,7 +975,12 @@ it.effect.prop(
           splitTask: (whole) =>
             Array.map(["a", "b"], (suffix) =>
               Struct.evolve(whole, {
-                files: (files) => (dropFile ? Array.drop(files, 1) : files),
+                dependsOn: (names) => (dropDependency ? [] : names),
+                files: (files) =>
+                  Array.appendAll(
+                    dropFile ? Array.drop(files, 1) : files,
+                    addFile ? [INVENTED] : [],
+                  ),
                 specSections: (ids) =>
                   dropSection
                     ? Array.prepend(Array.tailNonEmpty(ids), specId("spec.unrelated"))

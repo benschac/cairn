@@ -1428,6 +1428,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
     const generated = withNewline(assignSectionIds(drafted, "spec").markdown);
     const checked = yield* refined(inputs, {
       drafts: [],
+      existing: [],
       prd,
       spec: generated,
       specGenerated: true,
@@ -1542,6 +1543,7 @@ const specStep = Effect.fn("plan.specStep")(function* (
   const assigned = withNewline(assignSectionIds(merged.markdown, "spec").markdown);
   const checked = yield* refined(inputs, {
     drafts: [],
+    existing: [],
     prd,
     spec: assigned,
     specGenerated: false,
@@ -1764,6 +1766,7 @@ const tasksStep = Effect.fn("plan.tasksStep")(function* (
   const checked = yield* refined(inputs, {
     testedSections,
     drafts: proposed,
+    existing,
     prd,
     spec,
     specGenerated: false,
