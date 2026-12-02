@@ -1,0 +1,23 @@
+packages/cli/test/connect-sync.test.ts
+  s_6c8ea710858b66::t_3e9a8290fd0b49 630-643,646-649
+  s_6c8ea710858b66::t_31b08f79c10c7b 644-645
+packages/cli/src/connect-sync.ts
+  s_6c8ea710858b66::t_6becac9108496c 310-313,315
+  s_6c8ea710858b66::t_4c8ba4c341df73 314
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7c083ecaed0bce2e9ad493c2ac2472fa3214badc",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
