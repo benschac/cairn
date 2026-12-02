@@ -1,0 +1,20 @@
+packages/cli/test/brief.test.ts
+  s_6c8ea710858b66::t_c3660a67eff000 302
+  s_6c8ea710858b66::t_85e291542db0c6 312-320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2321a106ef8a1c519773b929a95943120089482c",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
