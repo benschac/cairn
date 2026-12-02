@@ -7858,8 +7858,11 @@
         "required": true,
         "reasons": ["tag:human"]
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        "a1c3f2f47e3eae5f90cd3a827108fe6211583300",
+        "6fc1813d7f42820280ece5e9abf8809ad66ce445"
+      ],
       "sessions": [],
       "category": "feature"
     },
@@ -7879,8 +7882,11 @@
         "required": true,
         "reasons": ["tag:human"]
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        "bd7c2ecec695d2f8b00bab70c92e21140f0acd50",
+        "b7c40c6462c5e0f1f37b64fa6a649d0ad36608f6"
+      ],
       "sessions": [],
       "category": "feature"
     },
@@ -7905,8 +7911,12 @@
         "required": true,
         "reasons": ["tag:human"]
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        "a817e6a6d943a841ff78eead25ad62602be04971",
+        "286b8ac1d018c47fdcf0d6608e9bf6e4cafafbae",
+        "d0ee93edae043df07010c0fba6d09a837281ace3"
+      ],
       "sessions": [],
       "category": "feature"
     },
@@ -7931,8 +7941,11 @@
         "required": true,
         "reasons": ["tag:human"]
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        "78c7e0e507b67b8bef8f78f84d25088d23d3b476",
+        "8f1eaf9c2b82c49aaca045ae867c10c58e83dead"
+      ],
       "sessions": [],
       "category": "feature"
     },
