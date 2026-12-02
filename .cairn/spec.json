@@ -7120,20 +7120,20 @@
           "signature": "splitSection(section, reason)"
         },
         {
-          "description": "Returns two or more TaskDrafts covering the draft's spec sections and files, asked in a given Chat.",
+          "description": "Returns two or more TaskDrafts covering the draft's spec sections and files, asked in a given Chat and sent only the sections the draft builds.",
           "id": "spec.planning.planner-service#function:split-task",
           "kind": "function",
           "location": "packages/cli/src/planner.ts",
           "name": "splitTask",
-          "signature": "splitTask(draft, reason): TaskDraft[]"
+          "signature": "splitTask(draft, reason, ownSections): TaskDraft[]"
         },
         {
-          "description": "Opens the Chat used by splitTask with the spec.",
+          "description": "Opens the Chat used by splitTask with the rules of a split, without the spec.",
           "id": "spec.planning.planner-service#function:split-trunk",
           "kind": "function",
           "location": "packages/cli/src/planner.ts",
           "name": "splitTrunk",
-          "signature": "splitTrunk(spec)"
+          "signature": "splitTrunk"
         },
         {
           "description": "Returns the prose fields of an IndexedSection.",
@@ -53161,12 +53161,12 @@
         {
           "id": "spec.refactors.branching-conversations#r8",
           "level": "must",
-          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` as `sectionsMarkdownOf(spec, draft.specSections)`, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds."
+          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` from `sectionsMarkdownOf(spec, sections)`, which splits the spec's lines once, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds."
         },
         {
           "id": "spec.refactors.branching-conversations#r9",
           "level": "must",
-          "text": "`split-task.md` must carry only the draft and the reason."
+          "text": "`split-task.md` must carry the draft, the reason and the markdown of the spec sections the draft builds, and nothing else of the spec."
         },
         {
           "id": "spec.refactors.branching-conversations#r10",
@@ -53208,12 +53208,12 @@
           "name": "branch"
         },
         {
-          "description": "Opens a chat whose one system message is `split-task-opening.md` filled with the spec, the categories and the models.",
+          "description": "Opens a chat whose one system message is `split-task-opening.md` filled with the categories and the models, without the spec.",
           "id": "spec.refactors.branching-conversations#function:planner-splittrunk",
           "kind": "function",
           "location": "packages/cli/src/planner.ts",
           "name": "Planner.splitTrunk",
-          "signature": "Planner.splitTrunk(spec)"
+          "signature": "Planner.splitTrunk"
         },
         {
           "description": "Retries a call as a follow-up turn of the same chat, adding the prompt and the refused reply to the history itself.",
@@ -53230,12 +53230,12 @@
           "name": "refine.draftRounds"
         },
         {
-          "description": "Splits a draft given a reason, run inside a branch of the split trunk.",
+          "description": "Splits a draft given a reason and the markdown of the sections it builds, run inside a branch of the split trunk.",
           "id": "spec.refactors.branching-conversations#function:splittask",
           "kind": "function",
           "location": null,
           "name": "splitTask",
-          "signature": "splitTask(draft, reason)"
+          "signature": "splitTask(draft, reason, ownSections)"
         },
         {
           "description": "Planner call that sends only its own section in a chat of its own.",
@@ -53266,14 +53266,14 @@
           "name": "retry.md"
         },
         {
-          "description": "Split prompt that carries only the draft and the reason.",
+          "description": "Split prompt that carries the draft, the reason and the spec sections the draft builds.",
           "id": "spec.refactors.branching-conversations#file:split-task-md",
           "kind": "file",
           "location": "packages/cli/prompts/split-task.md",
           "name": "split-task.md"
         },
         {
-          "description": "System message template for the split trunk, filled with the spec, the categories and the models.",
+          "description": "System message template for the split trunk, filled with the categories and the models.",
           "id": "spec.refactors.branching-conversations#file:split-task-opening-md",
           "kind": "file",
           "location": "packages/cli/prompts/split-task-opening.md",
@@ -53316,13 +53316,13 @@
           "id": "spec.refactors.branching-conversations#t5",
           "kind": "example",
           "proves": [],
-          "text": "In `refine.test.ts`, two drafts split in one round share an opening without the spec, and each is sent only its own request and the sections it builds; splitting outside a branch, or sending a split the whole spec, fails it."
+          "text": "In `refine.test.ts`, two drafts split in one round share the rendered opening, which holds nothing of the spec, and each is sent only its own request and the sections it builds; splitting outside a branch, sending a split the whole spec, or dropping the opening fails it."
         },
         {
           "id": "spec.refactors.branching-conversations#t6",
           "kind": "integration",
           "proves": [],
-          "text": "`planner-live.test.ts` checks that the retry prompt holds the decode error and the split prompt only the draft and the reason."
+          "text": "`planner-live.test.ts` checks that the retry prompt holds the decode error and the split prompt the draft, the reason and its sections."
         },
         {
           "id": "spec.refactors.branching-conversations#t7",
@@ -53359,7 +53359,7 @@
           "prd.refactors.branching-conversations": "c0d8eab53d65cf81163ec6fab437a941b5f70839338a56bd2b6035f30e9bc5ca"
         }
       },
-      "indexedFrom": "130b173e9c6d7597ace6493c3cf2aeadeb36e9b1f88bc096202f8c4936cbb478"
+      "indexedFrom": "cdf487519e98cd1acafd0fb20f7023a0621a17002a3af780753ceb086287f275"
     },
     {
       "id": "spec.refactors.carrying-context",
