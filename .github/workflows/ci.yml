@@ -52,3 +52,52 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @prddd/site run deploy
+
+  # Every push to main also deploys the hosted app (apps/hosted) to its prod stage, beside the
+  # check like the site. Each deploy applies the D1 migrations prod has not run yet.
+  deploy-hosted:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-hosted-prod
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Settings are repository variables, credentials repository secrets. GitHub names no secret
+      # GITHUB_*, so the GitHub OAuth pair is stored as PRDDD_GITHUB_CLIENT_ID and _SECRET.
+      # A setting left unset reaches the step as an empty string, which would replace the stack's
+      # default, so the step unsets every empty one first. The stack refuses a deploy whose
+      # required settings are missing and names the first one.
+      - name: Deploy the hosted app
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PRDDD_STAGE: prod
+          PRDDD_DOMAIN: ${{ vars.PRDDD_DOMAIN }}
+          PRDDD_ORIGIN: ${{ vars.PRDDD_ORIGIN }}
+          PRDDD_AUTH: ${{ vars.PRDDD_AUTH }}
+          PRDDD_BILLING: ${{ vars.PRDDD_BILLING }}
+          PRDDD_MAIL: ${{ vars.PRDDD_MAIL }}
+          PRDDD_PAYMENTS: ${{ vars.PRDDD_PAYMENTS }}
+          PRDDD_SOCIAL_IMAGE: ${{ vars.PRDDD_SOCIAL_IMAGE }}
+          PRDDD_SUPPORT: ${{ vars.PRDDD_SUPPORT }}
+          PLANS: ${{ vars.PLANS }}
+          OPERATOR_TOKEN: ${{ secrets.OPERATOR_TOKEN }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          GITHUB_CLIENT_ID: ${{ secrets.PRDDD_GITHUB_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.PRDDD_GITHUB_CLIENT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          for name in PRDDD_DOMAIN PRDDD_ORIGIN PRDDD_AUTH PRDDD_BILLING PRDDD_MAIL PRDDD_PAYMENTS \
+            PRDDD_SOCIAL_IMAGE PRDDD_SUPPORT PLANS OPERATOR_TOKEN STRIPE_SECRET_KEY \
+            STRIPE_WEBHOOK_SECRET GITHUB_CLIENT_ID GITHUB_CLIENT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          pnpm --filter @prddd/hosted run deploy
