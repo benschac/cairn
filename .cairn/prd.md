@@ -200,14 +200,18 @@ This is the local representation for one plan, used by the CLI and the hosted br
 .cairn/
   prd.md            # source PRD, human-authored
   spec.md           # generated spec, editable
-  spec.json         # structured index of spec.md: keys, requirements and artifacts per section
-  manifest.json     # stack plan + links + status
+  manifest.json     # what belongs to the whole plan: version, feature, base branch
+  tasks/            # one file per task: the stack plan and its links
+  sections/         # one file per spec section: what the planner read from its prose
+  judgments/        # one file per target: decision-model verdicts on spec sections, tasks and the stack
   events.jsonl      # append-only status events from orchestrator
   config.json       # settings: gate paths, planner, judge, task categories
-  judgments.json    # decision-model verdicts on spec sections, tasks and the stack
+  stacks.md         # the stack diagram, drawn from tasks/; not committed
   cairn.db          # SQLite: sessions keyed by ID, notes, annotations; not committed
   runs/             # one folder per planning run, with each call's prompt and reply; not committed
 ```
+
+The plan is one file per record so that branches changing different tasks or sections do not conflict (see plan files that merge). Where this PRD says `manifest.json`, `spec.json` or `judgments.json` elsewhere, it means the records in these folders, read through the contract's loader.
 
 ## Section IDs {#prd.section-ids}
 
@@ -278,6 +282,129 @@ Status values: `pending`, `running`, `blocked_on_human`, `failed`, `done`, `land
 The plan is a set of stacks that can be built at the same time, not one long stack. `dependsOn` lists the tasks a task needs. A task with no dependencies starts its own stack on `baseBranch`. A task whose dependencies all sit on one stack goes on top of the latest of them. A task that needs work from two stacks starts from `baseBranch` once that work has landed. Tasks on different stacks run in parallel, each with its own agent.
 
 `worktree` says where a task is built. Tasks that run one after another share a checkout; only work that can run at the same time needs its own. A task takes over the worktree of a task it depends on when it can, and gets a new one otherwise. `null` is the repo's own checkout. Two tasks share a worktree only when one depends on the other, so tasks running at once never collide.
+
+The example above is a task as prddd holds it in memory. On disk each task is its own file, and its status, commits and sessions are worked out rather than stored (see plan files that merge).
+
+## Plan files that merge {#prd.plan-files}
+
+Several branches change the plan at the same time: one adds tasks, one records a landing, one edits a spec section. While the plan sits in a few large files, nearly every pair of those branches conflicts when the second one rebases, though they changed different things. The plan is stored so that two branches conflict only when they changed the same task or the same spec section.
+
+Four things cause the conflicts today, and each has its own fix below. All records sit in one file, so two branches that each add a task edit the same lines. Run state is stored beside the plan, so every landing rewrites the file. Some stored values depend on a whole document, such as a section's line number, so a small edit changes many records. Files drawn or built by code from the plan are committed, so they change whenever the plan does.
+
+### One file per record {#prd.plan-files.records}
+
+- A task is one file, `.cairn/tasks/<id>.json`. `manifest.json` keeps only what belongs to the whole plan: its version, its feature and its base branch. {#prd.plan-files.records.tasks}
+
+  Done when:
+
+  - Draft: Two branches that each add a task with `prd plan`, to different parts of the PRD, rebase onto each other in either order with no conflict in `.cairn/`. {#prd.plan-files.records.tasks#v1}
+  - Draft: Changing one task's model shows in `git diff --stat` as one changed file, that task's. {#prd.plan-files.records.tasks#v2}
+
+- A spec section's index entry is one file, `.cairn/sections/<id>.json`, and `spec.json` is gone. An entry stores what the planner read from the section's prose and the hashes of the text it was read from, and nothing code can work out. {#prd.plan-files.records.sections}
+
+  Done when:
+
+  - Draft: Editing one spec section by hand and running `prd plan` changes that section's entry and no other file under `.cairn/sections/`. {#prd.plan-files.records.sections#v1}
+  - Draft: Two branches that each edit a different spec section and plan again rebase onto each other with no conflict in `.cairn/`. {#prd.plan-files.records.sections#v2}
+
+- A judgment is one file per target judged, under `.cairn/judgments/`, and `judgments.json` is gone. A target's file holds everything judged about it: its verdicts and, for a task, its routing recommendation with the candidates ranked (see choosing models for tasks and routing from history). Each verdict and recommendation records what it came from in the same file: the provider, the model version, the routing policy and the candidate catalog version. No file holds a value shared by every judgment, so judging one target again changes one file. {#prd.plan-files.records.judgments}
+
+  Done when:
+
+  - Draft: Running `prd judge` after one task's files change rewrites that task's file under `.cairn/judgments/` and no other. {#prd.plan-files.records.judgments#v1}
+  - Draft: Two branches that each plan a different part, with judging on, rebase onto each other with no conflict under `.cairn/judgments/`. {#prd.plan-files.records.judgments#v2}
+
+- A record is written the same way byte for byte whoever writes it: the same key order, the same layout, a newline at the end. Writing a record that has not changed leaves its file as it was, so a plan run that changes nothing leaves `git status` clean. {#prd.plan-files.records.stable}
+
+  Done when:
+
+  - Draft: Running `prd plan` twice in a row on a plan that is up to date leaves `git status` clean after the second run. {#prd.plan-files.records.stable#v1}
+
+- No file stores the order of the records. Tasks are read in the order of their ID numbers and sections in the order of `spec.md`.
+- Everything that reads the plan reads it through one loader in the contract, which returns the manifest and the index in the shapes they have now. The CLI, the scripts, lint, the trace and the viewer do not change what they ask for, only where it is read from. {#prd.plan-files.records.loader}
+- Everything that writes a record writes it through one writer beside that loader: `prd plan`, `prd judge`, `prd ids --onto`, the agent operations and the script that moves this repo's plan. The writer owns the layout of a record's bytes and skips a record that has not changed, so no command formats a record itself. {#prd.plan-files.records.writer}
+- A spec section removed from `spec.md` leaves no entry behind. `prd plan` deletes the entry and the judgment of a section that is gone and says which it deleted, and `prd lint` reports an entry or a judgment whose section, task or other target no longer exists. A task is never deleted, so its record is not either. {#prd.plan-files.records.removed}
+
+  Done when:
+
+  - Draft: Deleting a spec section that no task builds and running `prd plan` removes that section's file under `.cairn/sections/`, and the run names it. {#prd.plan-files.records.removed#v1}
+  - Draft: Deleting the same section without running `prd plan` makes `prd lint` name the entry left behind. {#prd.plan-files.records.removed#v2}
+
+- A file under `.cairn/tasks/`, `.cairn/sections/` or `.cairn/judgments/` that does not decode, or whose name is not the ID inside it, is a `prd lint` error that names the file.
+- Each write still replaces a whole file (see atomic writes). A plan run publishes many small files and not four large ones, and a reader that catches it halfway is told by `prd lint` what is missing, as it is today.
+- The JSON Schema files the contract generates describe a task record, a section entry and a judgment, one each.
+
+### What is worked out, not stored {#prd.plan-files.derived}
+
+A value that code can work out from git, the events or the documents is worked out when the plan is read and is never written to a committed file.
+
+- A task's status comes from `events.jsonl` and from the commits on the base branch that carry its `Cairn-Task` trailer, as the orchestrator contract already says. Its commits and its sessions come from the same trailers. A task record stores none of the three, and `prd status` writes no file. {#prd.plan-files.derived.status}
+
+  Done when:
+
+  - Draft: After a task's stack lands on `main`, `prd status` shows the task as landed with its commits, and `git status` shows no change under `.cairn/`. {#prd.plan-files.derived.status#v1}
+  - Draft: A branch that edits a task's title rebases onto a `main` where that task has since landed with no conflict, and then shows the task as landed with the new title. {#prd.plan-files.derived.status#v2}
+
+- A task that landed before commits carried trailers keeps the commits it landed in, in its record. They are written once, when this repo's plan is moved to the new layout, and never change. Such a task reads as landed. {#prd.plan-files.derived.before-trailers}
+- A spec section's line number, its level, its title, its parent, its children and the tasks that build it are read from `spec.md` and the task records each time. Adding a paragraph to one spec section changes no other section's entry. {#prd.plan-files.derived.position}
+
+  Done when:
+
+  - Draft: Adding a paragraph to the first section of `spec.md` and running `prd plan` changes one file under `.cairn/sections/`, and every link into a later section still opens at the right line. {#prd.plan-files.derived.position#v1}
+
+- The statements a task carries are read from the PRD sections and items it names, and are not stored per task.
+- No stored value is a hash of a whole document. What the hash of the whole PRD answered, whether the plan was made from this PRD, is answered from the hashes each spec section already keeps of what it was written from (see planning again). {#prd.plan-files.derived.whole-document}
+
+  Done when:
+
+  - Draft: Two branches that each edit a different PRD section and plan again rebase onto each other with no conflict in `.cairn/` outside `prd.md` and `spec.md`. {#prd.plan-files.derived.whole-document#v1}
+
+### Files drawn from the plan {#prd.plan-files.generated}
+
+A file that code builds from the plan is built where it is needed and is not committed.
+
+- The stack diagram leaves `spec.md`. It is drawn to `.cairn/stacks.md` whenever a task record is written, and that file is not committed. `prd init` adds it to `.gitignore`. A spec section's hash no longer has a diagram to leave out. {#prd.plan-files.generated.diagram}
+
+  Done when:
+
+  - Draft: Adding a task with `prd plan` changes no line of `spec.md` outside the spec sections the run wrote, and `.cairn/stacks.md` shows the new task on its stack. {#prd.plan-files.generated.diagram#v1}
+
+- The demo trace the viewer bundles is built from `.cairn/` before the viewer is built or tested, and is not committed. A PRD edit needs no second edit to a copy of the PRD. {#prd.plan-files.generated.demo-trace}
+
+  Done when:
+
+  - Draft: After editing a sentence of `prd.md`, the viewer's tests pass with no other file edited by hand, and `git status` shows `prd.md` as the only change. {#prd.plan-files.generated.demo-trace#v1}
+
+### New task IDs on two branches {#prd.plan-files.ids}
+
+Two branches that plan at the same time both take the next free task ID. With a file per task this is a conflict git reports on that one file, where before it could pass as two different tasks with one ID.
+
+- `prd ids --onto <branch>` renumbers the tasks this branch added whose IDs the named branch has since taken. They get the next free IDs after that branch's highest, and every place on this branch that names them follows: other tasks' `dependsOn` and `parent`, their branch names, the section entries and the judgments. A person runs it before rebasing, and it says what it renumbered. {#prd.plan-files.ids.renumber}
+
+  Done when:
+
+  - Draft: Two branches each add a task and both get t900. After the first lands, running `prd ids --onto main` on the second renames its task to t901, and the branch then rebases with no conflict in `.cairn/`. {#prd.plan-files.ids.renumber#v1}
+  - Draft: A second new task on that branch that depended on the old t900 depends on t901 afterwards, and `prd lint` passes. {#prd.plan-files.ids.renumber#v2}
+
+- A task that already has a commit is never renumbered, because its commits name it in their trailers. `prd ids --onto` names such a task, changes nothing and exits non-zero, and a person settles it.
+- `prd lint` reports two task records that carry the same ID, naming both files.
+
+### Moving this repo's plan {#prd.plan-files.moving}
+
+- This repo's plan is moved once, by a script: each task and each index entry is written to its own file, the stored values listed above are dropped, and the tasks that landed without trailers keep their commits. It takes the stack diagram out of `spec.md`, adds `.cairn/stacks.md` and the demo trace to this repo's `.gitignore` and removes the committed demo trace. Nothing reads the old layout afterwards, since no other plan exists yet. {#prd.plan-files.moving.once}
+
+  Done when:
+
+  - Draft: After the move, `prd status`, `pnpm tasks` and the viewer show the same tasks, statuses, stacks and spec cards as before it, and `prd lint` reports nothing it did not report before. {#prd.plan-files.moving.once#v1}
+
+- The move lands as one change with nothing else in it, so every open branch rebases over it once. Before rebasing, a branch that changed the old files runs the same script on its own copy.
+- The agent guide, the CLI skill and the docs' page on the files in `.cairn/` describe the new layout, and no instruction tells an agent to query `manifest.json` or `spec.json` for tasks or sections.
+
+### Not covered {#prd.plan-files.not-covered}
+
+- `prd.md` and `spec.md` stay one file each. Two branches that edit the same paragraph conflict, and that is a conflict a person should see.
+- `events.jsonl` stays one append-only file. Two branches that both append to it still conflict at its end. It changes rarely while the orchestrator is not running stacks here, and it is looked at again when it does.
+- No merge driver is installed. GitHub does not run one when it checks whether a pull request merges, so it would hide a conflict on one machine and not on another.
 
 ## CLI {#prd.cli}
 
@@ -386,7 +513,7 @@ A PRD changes while its stack is being built. Running `prd plan` on a plan that 
 
 A spec explains some things better with a picture, and the plan keeps its pictures true.
 
-- The stack diagram in the spec is drawn by code from `manifest.json`, never by a model or by hand. Each write of the manifest draws it again, and `prd lint` fails when the two disagree.
+- The stack diagram is drawn by code from the task records, never by a model or by hand. It is its own file, `.cairn/stacks.md`, drawn again on each write of a task and not committed (see plan files that merge), so it cannot disagree with the plan.
 - The planner draws a Mermaid diagram in a spec section where one says more than prose: the states of a machine, the messages between two processes, the path data takes. The planner prompt says when a diagram earns its place.
 - Every Mermaid block in the PRD and the spec has to draw. `prd plan` sends a block that does not draw back to the planner once and then leaves it out with a warning; `prd lint` reports one a person wrote.
 - A block that does not draw goes back to the planner as a follow-up turn in the same conversation, so the planner sees what it drew and the parser's error, not the whole prompt again.
@@ -846,7 +973,7 @@ A relation has a kind and two ends. An end is a task, a spec section, a PRD sect
 | proves        | test         | statement           | the spec section's tests (see done when)                       |
 
 - The kinds are declared once, in the contract. More will come, between tasks first. Adding one changes that declaration and the file that records it, not each place that reads relations.
-- The files in `.cairn/` stay as they are: flat lists whose entries name each other by ID. No file stores the graph.
+- The records in `.cairn/` stay flat: one file each, naming each other by ID (see plan files that merge). No file stores the graph.
 
 ### Between sections {#prd.relations.sections}
 
@@ -897,7 +1024,7 @@ Layout of “View stacks”:
 
 - Left pane: rendered `prd.md`, read as a document. Each section shows its status rolled up from its tasks (see Reading the plan).
 - Middle pane: the spec sections that implement the section being read, as cards with their tasks inside (see Spec cards).
-- Right pane: the stacks, drawn over the base branch the way the spec draws its own stack diagram (see Stacks).
+- Right pane: the stacks, drawn over the base branch the way the stack diagram in `.cairn/stacks.md` draws them (see Stacks).
 - Curves: SVG bezier curves linking the PRD section to its spec cards, and each task in a card to the same task in the stacks. Hovering any node highlights its full chain.
 - Task detail panel: the task's code, its commits (each opens the code view), its agent session, events timeline, gate reasons, and judgments (see Task detail).
 - Judgment markers: a spec card or task with a `flag` or `unsure` judgment shows a marker. Stale judgments are shown as stale.
@@ -949,7 +1076,7 @@ Done when the Viewer section of this repo's PRD shows a card for each spec secti
 
 The stacks pane is the plan's stack diagram, live and whole. Every stack is always on the pane, so a person sees where the current section's work sits in the plan, where `main` is and what is done. Anyone who knows the diagram in the spec should find the same picture in the viewer: the same boxes, the same tasks in each, read the same way. Work that is finished folds out of the way, so the forks still to build or review stand out from the history they were built on.
 
-- One box per stack, numbered as the spec's diagram numbers it. A stack is a task that starts from the base branch and every task built on it through parent branches. Stacks are numbered in the order of their first task. A box's label, `Stack N · <area>`, shows on hover; the area is the part of the spec its first task builds.
+- One box per stack, numbered as the stack diagram numbers it. A stack is a task that starts from the base branch and every task built on it through parent branches. Stacks are numbered in the order of their first task. A box's label, `Stack N · <area>`, shows on hover; the area is the part of the spec its first task builds.
 - Inside a box, tasks read bottom to top, each above its parent, with a solid arrow from the parent up to it. A fork puts the children side by side in the same box, with an arrow to each, and the task they share sits centred beneath them. Chips are spaced so every arrow can be read. These arrows always show.
 - A finished trunk folds. Starting at a box's root, the run of `done` or `landed` tasks up to the first fork or the first unfinished task becomes one segment at the bottom of the box, showing its first and last IDs, its area and its count, such as `t45–t52 · viewer · 8 done`. The columns above it stand on the segment as if each started from it. A run of one task stays a chip. Clicking the segment unfolds it into its chips, and clicking again folds it. Folding changes only what this viewer window shows, not the plan or other participants' views. An arrow to or from a folded task ends on its segment.
 - Each column a fork starts is labelled at its foot with the part of the spec its first task builds: the last part of that task's first spec section, such as `fuzzy-matching`. A fork of a large stack reads as its own feature. The labels and the layout come from the manifest and the spec alone; no task ID is written into either.
@@ -959,7 +1086,7 @@ The stacks pane is the plan's stack diagram, live and whole. Every stack is alwa
 - The tasks of the current section stand out, and their stacks with them. A folded segment holding one of them, or the selected task, stands out too. Every other task is dimmed but can still be read and clicked.
 - Above the diagram: how many stacks hold the current section's tasks, how many of the plan's tasks are done, and a legend.
 
-Done when choosing “View stacks” on this repo shows the same stacks with the same tasks and the same parent arrows as the spec's diagram, and a test fails when the two disagree. Stack 24's finished trunk, t45 to t52, shows as one segment of eight, centred under arrows to the stacks fork (t69 → t70), the fuzzy search fork (t71 → t72 → t73) and the code view fork (t75 → t53 → t54), each labelled, with t54's own fork to t67 and t81 drawn the same way; it unfolds into the same chips as the diagram. Polling, t68, is its own stack: hovering t52 draws a dashed arrow from it to t68, and hovering t68 with the trunk folded draws the same arrow from the segment. In Stack 13, t19 → t20 splits into the lint chain t25 → t26 → t27 → t66 and t111.
+Done when choosing “View stacks” on this repo shows the same stacks with the same tasks and the same parent arrows as the stack diagram in `.cairn/stacks.md`, and a test fails when the two disagree. Stack 24's finished trunk, t45 to t52, shows as one segment of eight, centred under arrows to the stacks fork (t69 → t70), the fuzzy search fork (t71 → t72 → t73) and the code view fork (t75 → t53 → t54), each labelled, with t54's own fork to t67 and t81 drawn the same way; it unfolds into the same chips as the diagram. Polling, t68, is its own stack: hovering t52 draws a dashed arrow from it to t68, and hovering t68 with the trunk folded draws the same arrow from the segment. In Stack 13, t19 → t20 splits into the lint chain t25 → t26 → t27 → t66 and t111.
 
 ### Models and reasoning {#prd.viewer.models}
 
@@ -1375,7 +1502,7 @@ Use [Product priorities, in order](#prd.goal.priorities) to decide what to build
 - Each command in the CLI section of this repo's PRD shows its own status and task count in the viewer, and `prd lint` reports a list item with an ID that no spec section names.
 - With no API key set and Claude Code signed in, `prd plan` on a new PRD writes a spec, stops for review, and after a yes writes a manifest that passes `prd lint`.
 - Adding a section to this repo's PRD and running `prd plan` adds spec sections and tasks for it and changes no task that was already in the manifest.
-- After `prd plan`, the stack diagram in `spec.md` shows every task in the manifest, and editing the diagram by hand fails `prd lint`.
+- After `prd plan`, the stack diagram in `.cairn/stacks.md` shows every task in the plan, and `spec.md` holds no diagram of the stacks.
 - A drafted task judged too large is broken down before the plan is printed, and the plan output says so.
 - A task's model is changed only when the configured judge is validated for automatic routing, meets its provider-specific threshold and selects an eligible model and reasoning setting; otherwise the planner's choice stands and the recommendation is advisory or reported as `unsure`.
 - A judgment on a task that has since changed shows as stale.
@@ -1803,10 +1930,10 @@ A server that picks each status in its handlers, catching one error for a `404` 
 A file written in place is seen half written by anyone who reads it while the write runs, and is left half written when the write stops: a Ctrl-C, a crash, a full disk. A file prddd writes appears all at once or not at all instead. The write goes somewhere private first and is then published with one atomic file-system call: a rename to replace a file, a link to create one only if it is absent. The private place is a directory beside the file, removed whether the write succeeds, fails or is interrupted. The pattern comes from Harry Solovay's talk [Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1366) at Effect Miami 3, from 22:46, in its chapter "Atomic writes".
 
 - The CLI replaces every file it writes through one function. A second function creates a file only if it is absent, ready for the work still to come; nothing calls it yet.
-  - `prd ids`'s `prd.md` and `spec.md`, `prd plan`'s `manifest.json`, `spec.md`, `spec.json` and `judgments.json`, the `prd.md` it saves after each answer about a statement, `prd status`'s manifest snapshot and `prd judge`'s `judgments.json`. A Ctrl-C while one of them is written leaves the old file or the new one, never a truncated PRD.
+  - `prd ids`'s `prd.md` and `spec.md`, `prd plan`'s `manifest.json`, `spec.md` and each task record, section entry and judgment it writes, the `prd.md` it saves after each answer about a statement, the stack diagram in `.cairn/stacks.md` and each judgment `prd judge` writes. `prd status` writes no file (see plan files that merge). A Ctrl-C while one of them is written leaves the old file or the new one, never a truncated PRD.
   - `prd init` builds `.cairn/` in a private directory and renames it into place, so a failed or interrupted init leaves no partial `.cairn/` that the next init refuses. Of two inits racing, one makes `.cairn/` and the other says it is already there, and only the one that made it adds its line to `.gitignore`.
   - A dry run of `prd plan` still writes nothing.
-  - Each of `prd plan`'s four files is whole, but the four are not published together. Until the last rename a reader can see the new manifest with the old stack diagram in `spec.md`, and lint's diagram check reports it. Staging all four before the first rename would narrow that window, not close it.
+  - Each file `prd plan` writes is whole, but they are not published together. Until the last rename a reader can see a new task record beside a spec section whose entry is not written yet, and `prd lint` reports what is missing. Staging every file before the first rename would narrow that window, not close it.
 - The scripts' record of checked commits, the demo trace, the generated agent-source indexes and the record of cached Ratstack sources are written the same way. The check lock already took its lock by link.
 - The work still to come takes the pattern:
   - The agent operations write every file through one function that records what it wrote (see agent access). It is built on the same replace, with a private directory rather than a bare temporary file, so an interrupted operation leaves nothing behind by construction.
@@ -1826,7 +1953,7 @@ A file written in place is seen half written by anyone who reads it while the wr
 One record often goes to several places, and each place sees a different part of it. A task is proposed by the planner's model without the ID, branch and gate prddd gives it later, and is stored with them. A `spec.json` entry is partly derived by code from `spec.md` and the manifest and partly written by the model from the section's prose. A session is handed to the store without the time it was stored, is a row with its redaction counts as JSON text, and comes back with both. Written as separate schemas, those shapes are kept in step by hand: a second struct that repeats most of the first, a pick of field names in one file and an omit of the same names in another. A field added to one and forgotten in another goes wrong without a word: an ID the model is asked to write, a column a reader never gets back. Instead a record's fields are declared once, each saying which of the record's places have it, and the schema for each place is extracted from that one declaration. Effect's `VariantSchema` does this, and `Model` is the same idea made for a database table. The extracted schemas are ordinary structs. The pattern comes from Harry Solovay's talk [Advanced Effect Design Patterns](https://youtu.be/_tSGby_q890?t=1561) at Effect Miami 3, from 26:01, in its chapter "Variant schemas".
 
 - A `spec.json` entry declares which fields code derives and which the planner extracts from prose. The entry, the derived fields that lint compares and the prose the model is asked for are each taken from that declaration, and no list of field names is kept beside it.
-- A task declares which fields the model proposes and which prddd fills: the ID, branch, parent, worktree, gate, order, status, commits and sessions. A draft cannot carry a field prddd fills, and it names the tasks it depends on by title where the manifest names them by ID. What the model is told about each field is unchanged.
+- A task declares which fields the model proposes and which prddd fills: the ID, branch, parent, worktree, gate and order. Its status, commits and sessions are in neither shape: they are worked out when the plan is read and are not stored (see plan files that merge). A draft cannot carry a field prddd fills, and it names the tasks it depends on by title where the manifest names them by ID. What the model is told about each field is unchanged.
 - The sessions table in `cairn.db` is declared once. The redaction counts are JSON text in the row and an object in memory, and the store sets the time a session was stored, so a session handed to it has none.
 - Nothing changes in the files and rows prddd writes or in what the model is sent.
 - The work still to come takes the pattern:
