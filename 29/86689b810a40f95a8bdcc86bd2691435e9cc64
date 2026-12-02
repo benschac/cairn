@@ -1,0 +1,28 @@
+.cairn/prd.md
+  s_5ab69c96ee7910::t_35f9bde9fcb5ec 316,332
+  s_939b2d42b6e2d5::t_4ae0e41339a555 203-206,209,214-215,286-315,317-331,333-408,516,976,1027,1079,1089,1505,1933,1936,1956
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2986689b810a40f95a8bdcc86bd2691435e9cc64",
+  "prompts": {},
+  "sessions": {
+    "s_5ab69c96ee7910": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236aa-ea50-76e0-9b84-1763fbafa64c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_939b2d42b6e2d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e6714be7-052e-4f91-bf40-d0f5fce964aa",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": null
+    }
+  }
+}
