@@ -77,8 +77,10 @@ jobs:
       # migrations that newer code applied, so only the run for main's current tip deploys.
       - name: Check that this commit is still main's tip
         id: tip
+        # pipefail and --exit-code: a lookup that fails stops the job rather than skip the deploy.
         run: |
-          tip="$(git ls-remote origin refs/heads/main | cut -f1)"
+          set -o pipefail
+          tip="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
           if [ "$tip" = "$GITHUB_SHA" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
