@@ -97,24 +97,39 @@ const reachedFrom = (
 };
 
 /**
- * `ids` in build order: each after every task in `ids` it builds on, ties in `TaskIdOrder`. Tasks
- * in a cycle cannot be placed and come last, in `TaskIdOrder`.
+ * `ids` in build order: each after every task in `ids` it builds on, ties in `TaskIdOrder`. Where a
+ * cycle leaves none ready, the first task on a cycle is placed, so a task built on the cycle still
+ * comes after it.
  */
 const inBuildOrder = (
   ids: HashSet.HashSet<TaskId>,
   below: (id: TaskId) => ReadonlyArray<TaskId>,
 ): ReadonlyArray<TaskId> => {
+  const isOnCycle = (id: TaskId) =>
+    Array.some(below(id), (next) => next === id || HashSet.has(reachedFrom(next, below), id));
   const place = (
     placed: ReadonlyArray<TaskId>,
     left: ReadonlyArray<TaskId>,
   ): ReadonlyArray<TaskId> => {
     const isPlaced = (id: TaskId) => !HashSet.has(ids, id) || !Array.contains(left, id);
     const isReady = (id: TaskId) => Array.every(below(id), isPlaced);
-    const ready = Array.filter(left, isReady);
-    const waiting = Array.filter(left, (id) => !isReady(id));
-    return Array.isReadonlyArrayEmpty(ready)
-      ? Array.appendAll(placed, waiting)
-      : place(Array.appendAll(placed, ready), waiting);
+    return Array.match(left, {
+      onEmpty: () => placed,
+      onNonEmpty: (some) => {
+        // A cycle leaves no task ready: the first task on a cycle goes, so a task built on the cycle
+        // still comes after it.
+        const ready = Array.match(Array.filter(some, isReady), {
+          onEmpty: () => [
+            Option.getOrElse(Array.findFirst(some, isOnCycle), () => Array.headNonEmpty(some)),
+          ],
+          onNonEmpty: (each) => each,
+        });
+        return place(
+          Array.appendAll(placed, ready),
+          Array.filter(some, (id) => !Array.contains(ready, id)),
+        );
+      },
+    });
   };
   return place([], Array.sort(Array.fromIterable(ids), TaskIdOrder));
 };
@@ -233,15 +248,19 @@ export const chainEndKeyOf =
     );
 
 /**
- * What the column draws, as one string: each task, and each run's first task with `+` when it is
- * open and `-` when it is closed. Opening a run moves the rows below it without resizing a pane,
- * so the wires are measured again when this changes.
+ * What the column draws, as one string: each task, and each run's tasks after `+` when it is open
+ * and `-` when it is closed. Opening a run, or a refresh that changes what a run holds, moves the
+ * rows without resizing a pane, so the wires are measured again when this changes.
  */
 export const chainKeyOf = (chain: TaskChain): string =>
   Array.join(
     Array.map(chain.rows, (row) =>
       ChainRow.match(row, {
-        Run: ({ first, isOpen }) => `${first}${isOpen ? "+" : "-"}`,
+        Run: ({ isOpen, tasks }) =>
+          `${isOpen ? "+" : "-"}${Array.join(
+            Array.map(tasks, (task) => task.id),
+            ",",
+          )}`,
         Task: ({ row: task }) => task.id,
       }),
     ),

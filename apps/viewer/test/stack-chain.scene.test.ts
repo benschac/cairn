@@ -240,7 +240,7 @@ const opened = (link: Link) =>
 it("opening a stack link puts the diagram back, so the step finds its box", () => {
   const model = opened([{ kind: "stack", root: TaskId.make("t45") }]);
   assert(model.reader.maybeChained).toEqual(Option.none());
-  assert(Option.isSome(model.reader.maybeFocus)).toBe(true);
+  assert(model.reader.maybeFocus).toEqual(Option.some({ kind: "stack", root: TaskId.make("t45") }));
 });
 
 it("a task link keeps the chain when it shows the task, and puts the diagram back when not", () => {
