@@ -9,13 +9,16 @@ import { loadBrief } from "../workspace.ts";
 /** The base of the viewer links when the input names none: `prd serve`'s default. */
 const DEFAULT_BASE = "http://localhost:4310";
 
-/** Task IDs the manifest does not have. */
+/** The line `prd brief` prints on standard error for a task the manifest does not have. */
+const unknownLine = (id: string) => `Unknown task ${id}: .cairn/manifest.json has no such task.`;
+
+/** Task IDs the manifest does not have, one line of `message` each. */
 class UnknownBriefTask extends Schema.TaggedError<
   UnknownBriefTask,
   { readonly brand: unique symbol }
 >()("UnknownBriefTask", { tasks: Schema.NonEmptyArray(Schema.String) }) {
   override get message() {
-    return `Unknown ${Array.length(this.tasks) === 1 ? "task" : "tasks"}: ${Array.join(this.tasks, ", ")}.`;
+    return Array.join(Array.map(this.tasks, unknownLine), "\n");
   }
   operationError() {
     return {

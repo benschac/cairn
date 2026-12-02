@@ -2,15 +2,32 @@ import { Manifest } from "@prddd/contract";
 import type { ManifestTask } from "@prddd/contract";
 import type { PlatformError } from "effect/PlatformError";
 import { expect, it } from "@effect/vitest";
-import { Array, Effect, FileSystem, Layer, Option, Path, Record, Schema, String } from "effect";
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Predicate,
+  Record,
+  Schema,
+  String,
+} from "effect";
+import { McpSchema } from "effect/ai";
+import { TestConsole } from "effect/testing";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { operations } from "@prddd/contract";
 import { trailerProblems } from "../../../scripts/trailers/check.ts";
+import { layer as gitLayer } from "../src/git-live.ts";
 import { Git } from "../src/git.ts";
+import { tools } from "../src/mcp/tools.ts";
+import { LocalViewer } from "../src/operations/serve.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { briefOperation } from "../src/operations/brief.ts";
 import { runOperation } from "../src/operations/run.ts";
-import { withPlatform } from "./equivalence.ts";
+import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
 
 /**
  * `fixtures/brief/.cairn/` is this repo's `.cairn/` cut down to what a brief of t283 reads: the
@@ -53,6 +70,40 @@ interface Setup {
   readonly prd?: (text: string) => string;
 }
 
+/** Copies the fixture's `.cairn/` to `dir`, changed as `setup` says. */
+const install = (dir: string, setup: Setup) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const source = yield* path.fromFileUrl(FIXTURE);
+    yield* fs.copy(source, dir);
+    if (setup.brief === false) yield* fs.remove(path.join(dir, "brief.md"));
+    if (setup.prd !== undefined) {
+      const file = path.join(dir, "prd.md");
+      const text = yield* fs.readFileString(file);
+      yield* fs.writeFileString(file, setup.prd(text));
+    }
+    if (setup.landed !== undefined)
+      yield* fs.writeFileString(
+        path.join(dir, "events.jsonl"),
+        Array.join(
+          Array.map(
+            setup.landed,
+            (taskId) =>
+              encodeJson({
+                actor: "orchestrator",
+                detail: `landed in ${LANDED_SHA}`,
+                status: "landed",
+                taskId,
+                ts: "2026-12-01T12:00:00.000Z",
+                v: 1,
+              }) + "\n",
+          ),
+          "",
+        ),
+      );
+  });
+
 /** A checkout with a copy of the fixture's `.cairn/`, changed as `setup` says. */
 const withFixture = <A, E, R>(setup: Setup, body: (box: Box) => Effect.Effect<A, E, R>) =>
   Effect.scoped(
@@ -61,8 +112,7 @@ const withFixture = <A, E, R>(setup: Setup, body: (box: Box) => Effect.Effect<A,
       const path = yield* Path.Path;
       const root = yield* fs.makeTempDirectoryScoped();
       const dir = path.join(root, ".cairn");
-      const source = yield* path.fromFileUrl(FIXTURE);
-      yield* fs.copy(source, dir);
+      yield* install(dir, setup);
       const box: Box = {
         root,
         snapshot: Effect.gen(function* () {
@@ -77,31 +127,6 @@ const withFixture = <A, E, R>(setup: Setup, body: (box: Box) => Effect.Effect<A,
           );
         }),
       };
-      if (setup.brief === false) yield* fs.remove(path.join(dir, "brief.md"));
-      if (setup.prd !== undefined) {
-        const file = path.join(dir, "prd.md");
-        const text = yield* fs.readFileString(file);
-        yield* fs.writeFileString(file, setup.prd(text));
-      }
-      if (setup.landed !== undefined)
-        yield* fs.writeFileString(
-          path.join(dir, "events.jsonl"),
-          Array.join(
-            Array.map(
-              setup.landed,
-              (taskId) =>
-                encodeJson({
-                  actor: "orchestrator",
-                  detail: `landed in ${LANDED_SHA}`,
-                  status: "landed",
-                  taskId,
-                  ts: "2026-12-01T12:00:00.000Z",
-                  v: 1,
-                }) + "\n",
-            ),
-            "",
-          ),
-        );
       return yield* body(box);
     }),
   ).pipe(withPlatform);
@@ -278,8 +303,8 @@ it.effect("an unknown ID fails with unknown-task naming it, and prints no brief"
       expect(alone).toMatchObject({
         code: "unknown-task",
         hint: "Run prd status to list the plan's tasks.",
+        message: "Unknown task t999: .cairn/manifest.json has no such task.",
       });
-      expect(alone.message).toContain("t999");
       // A task that exists does not make up for one that does not.
       const mixed = yield* Effect.flip(brief(box, ["t283", "t998", "t999"]));
       expect(mixed.code).toBe("unknown-task");
@@ -385,4 +410,115 @@ it.effect(
         }),
       ),
     ),
+);
+
+const encodeOutput = Schema.encodeSync(operations.brief.output);
+const encodeJsonOutput = Schema.encodeSync(Schema.fromJsonString(operations.brief.output));
+
+type Repo = Effect.Success<typeof sandbox>;
+
+/** The three ways to ask the same question of a checkout. */
+const legsOf = (repo: Repo) => {
+  const services = Layer.merge(repo.checkout, gitLayer(repo.root));
+  const tool = Option.getOrThrow(Array.findFirst(tools, (t) => t.descriptor.name === "brief"));
+  type Services = Effect.Services<ReturnType<(typeof tools)[number]["call"]>>;
+  return {
+    /** `prd brief <args>` through the CLI. */
+    cli: (args: ReadonlyArray<string>) =>
+      cliLeg(Array.prepend(args, "brief")).pipe(Effect.provide(repo.checkout)),
+    /** The `brief` operation, as the JSON adapter runs it. */
+    json: (input: unknown) => runOperation(briefOperation, input).pipe(Effect.provide(services)),
+    /** The `brief` MCP tool. */
+    mcp: (input: unknown) => {
+      const request: Effect.Effect<McpSchema.CallToolResult, never, Services> = tool.call(
+        input,
+        () => Effect.void,
+      );
+      return request.pipe(Effect.provide(LocalViewer.layer.pipe(Layer.provideMerge(services))));
+    },
+  };
+};
+
+/** A real git checkout holding the fixture's `.cairn/`, changed as `setup` says. */
+const inRepo = <A, E, R>(
+  setup: Setup,
+  body: (legs: ReturnType<typeof legsOf>) => Effect.Effect<A, E, R>,
+) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const repo = yield* sandbox;
+      yield* install(path.join(repo.root, ".cairn"), setup);
+      return yield* body(legsOf(repo));
+    }),
+  ).pipe(withPlatform);
+
+const lastLine = Effect.map(TestConsole.logLines, (lines) => Option.getOrThrow(Array.last(lines)));
+
+it.effect("a stack gives the same brief through the CLI, JSON and MCP", () =>
+  inRepo({}, ({ cli, json, mcp }) =>
+    Effect.gen(function* () {
+      const result = yield* json({ tasks: ["t283"], base: null });
+      const encoded = encodeOutput(result);
+      // The CLI prints the markdown, which already ends in the steps' newline, once.
+      yield* cli(["t283"]);
+      const printed = yield* TestConsole.logLines;
+      expect(printed).toEqual([String.slice(0, -1)(encoded.markdown)]);
+      yield* cli(["t283", "--json"]);
+      const printedJson = yield* lastLine;
+      expect(printedJson).toBe(encodeJsonOutput(result));
+      const called = yield* mcp({ tasks: ["t283"], base: null });
+      expect(called.structuredContent).toEqual(encoded);
+      expect(called.content).toEqual([
+        expect.objectContaining({ type: "text", text: encoded.markdown }),
+      ]);
+      // `--base ""` is the path alone in each.
+      yield* cli(["t284", "--base", "", "--json"]);
+      const alone = yield* lastLine;
+      const viaMcp = yield* mcp({ tasks: ["t284"], base: "" });
+      expect(alone).toContain('"viewer":"/task/t284"');
+      expect(viaMcp.structuredContent).toMatchObject({ tasks: [{ viewer: "/task/t284" }] });
+    }),
+  ),
+);
+
+it.effect("an unknown task gives the same unknown-task code through the CLI, JSON and MCP", () =>
+  inRepo({}, ({ cli, json, mcp }) =>
+    Effect.gen(function* () {
+      const cliError = yield* Effect.flip(cli(["t998", "t283", "t999"]));
+      const jsonError = yield* Effect.flip(json({ tasks: ["t998", "t283", "t999"], base: null }));
+      const called = yield* mcp({ tasks: ["t998", "t283", "t999"], base: null });
+      expect(cliError).toMatchObject({ code: "unknown-task", field: "tasks" });
+      expect(jsonError).toMatchObject({ code: "unknown-task", field: "tasks" });
+      expect(called.isError).toBe(true);
+      expect(called.structuredContent).toMatchObject({ code: "unknown-task", field: "tasks" });
+      // One line on standard error for each unknown ID, and no brief on standard output.
+      const errors = yield* TestConsole.errorLines;
+      expect(
+        Array.flatMap(errors, (line) => (Predicate.isString(line) ? String.split("\n")(line) : [])),
+      ).toEqual([
+        "Unknown task t998: .cairn/manifest.json has no such task.",
+        "Unknown task t999: .cairn/manifest.json has no such task.",
+      ]);
+      const printed = yield* TestConsole.logLines;
+      expect(printed).toEqual([]);
+    }),
+  ),
+);
+
+it.effect("tasks that have all landed give a message, and succeed, in each", () =>
+  inRepo({ landed: STACK }, ({ cli, json, mcp }) =>
+    Effect.gen(function* () {
+      yield* cli(["t283"]);
+      const printed = yield* lastLine;
+      expect(printed).toBe("Every task named has landed.");
+      const result = yield* json({ tasks: ["t283"], base: null });
+      expect(result).toMatchObject({ tasks: [], markdown: "" });
+      const called = yield* mcp({ tasks: ["t283"], base: null });
+      expect(called.isError).toBeUndefined();
+      expect(called.content).toEqual([
+        expect.objectContaining({ type: "text", text: "Every task named has landed." }),
+      ]);
+    }),
+  ),
 );

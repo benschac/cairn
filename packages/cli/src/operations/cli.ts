@@ -6,10 +6,16 @@ class CliFailure extends Schema.TaggedError<CliFailure>()("CliFailure", Operatio
   override readonly [Runtime.errorReported] = false;
 }
 
-export const reportOperationError = <A, R>(result: Effect.Effect<A, OperationError, R>) =>
-  result.pipe(
-    Effect.mapError((error) => new CliFailure(error)),
-    Effect.tapError((error) =>
-      Console.error(`error ${error.code}: ${error.message}\n${error.hint}`),
-    ),
-  );
+export const withHint = (error: OperationError) =>
+  `error ${error.code}: ${error.message}\n${error.hint}`;
+
+/** Prints `render` of the failure on standard error and fails the command, so it exits 1. */
+export const reportOperationErrorAs =
+  (render: (error: OperationError) => string) =>
+  <A, R>(result: Effect.Effect<A, OperationError, R>) =>
+    result.pipe(
+      Effect.mapError((error) => new CliFailure(error)),
+      Effect.tapError((error) => Console.error(render(error))),
+    );
+
+export const reportOperationError = reportOperationErrorAs(withHint);

@@ -32,7 +32,7 @@ For a client with a JSON configuration, add an entry like this and restart its M
 
 ## Work with the plan
 
-Use `plan_accept` when the person accepts edits to a single spec section. Use `judge` for model judgments and `stats` for outcome and cost records. Use `link` to point a reviewer to the right task or section. Attach evidence with `note_add` and close a resolved note with `note_resolve`. Open the reader with `serve_start`. Calling `serve_stop` closes the server started by this MCP process.
+Use `plan_accept` when the person accepts edits to a single spec section. Use `judge` for model judgments and `stats` for outcome and cost records. Use `brief` or `prd brief` with the IDs of the tasks to build to read the prompt each starts from: the plan's part for it, then the repo's own steps. Use `link` to point a reviewer to the right task or section. Attach evidence with `note_add` and close a resolved note with `note_resolve`. Open the reader with `serve_start`. Calling `serve_stop` closes the server started by this MCP process.
 
 ## Change a planned PRD
 
