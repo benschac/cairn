@@ -540,3 +540,38 @@ it.live("a conflict holds the plan, and its copy is removed once both sides agre
       }),
   ),
 );
+
+it.live("an events.jsonl or cairn.db that is a link is refused before anything is sent", () =>
+  connected(
+    {
+      files: {
+        "spec.md": "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n",
+        "manifest.json": encodeJson({
+          baseBranch: "main",
+          feature: "product",
+          tasks: [task("t1", false)],
+          version: 1,
+        }),
+      },
+    },
+    ({ root, sync, fake, write }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const elsewhere = path.join(root, "other-events.jsonl");
+        yield* fs.writeFileString(elsewhere, statusLine(1) + "\n");
+        yield* fs.symlink(elsewhere, path.join(root, ".cairn", "events.jsonl"));
+        const linkedEvents = yield* Effect.exit(sync);
+        expect(Exit.isFailure(linkedEvents)).toBe(true);
+        expect(fake.hosted.events).toHaveLength(0);
+        yield* fs.remove(path.join(root, ".cairn", "events.jsonl"));
+        yield* write("events.jsonl", "");
+        const otherDb = path.join(root, "other.db");
+        yield* fs.writeFileString(otherDb, "");
+        yield* fs.symlink(otherDb, path.join(root, ".cairn", "cairn.db"));
+        const linkedDb = yield* Effect.exit(sync);
+        expect(Exit.isFailure(linkedDb)).toBe(true);
+        expect(fake.hosted.uploads).toBe(0);
+      }),
+  ),
+);

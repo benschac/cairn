@@ -236,6 +236,8 @@ const localEvents = Effect.fn("connectSync.localEvents")(function* (
   file: string,
   asAgent: boolean,
 ) {
+  // A link could send another checkout's events to this PRD.
+  yield* checkedConnectEntry(file, "File");
   const read = yield* readOptional(file);
   const text = Option.getOrElse(read, () => "");
   const lines = Array.dropRight(String.split(text, "\n"), 1);
@@ -321,6 +323,10 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
   const path = yield* Path.Path;
   const manifestFile = path.join(directory, "manifest.json");
   if (!(yield* fs.exists(manifestFile))) return false;
+  // The plan carries the notes in cairn.db: a link could upload another checkout's notes.
+  yield* Effect.forEach(["cairn.db", "cairn.db-wal", "cairn.db-shm"], (name) =>
+    checkedConnectEntry(path.join(directory, name), "File"),
+  );
   const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
   const encoded = yield* Schema.encodeEffect(Trace)(built.trace());
   const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
