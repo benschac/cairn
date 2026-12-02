@@ -1,5 +1,6 @@
 import { SessionId, TaskId } from "@prddd/contract";
-import { codexUsageOf } from "@prddd/core/codex-usage";
+import { allowanceIdOf } from "@prddd/core/allowance";
+import { codexRateLimitsOf, codexSpanOf, codexUsageOf } from "@prddd/core/codex-usage";
 import {
   Array,
   Console,
@@ -16,6 +17,7 @@ import { SecureRandom } from "effect/crypto";
 import { Argument, Command, Flag } from "effect/cli";
 import { Redactor } from "../redactor.ts";
 import { TraceStore } from "../trace-store.ts";
+import { loadConfig } from "../workspace.ts";
 
 class SessionInputError extends Schema.TaggedError<
   SessionInputError,
@@ -148,7 +150,33 @@ const put = Command.make(
         ? `Redactions: ${Array.join(counts, ", ")}`
         : "Redactions: none",
     );
-    if (format === "codex") yield* Console.error(`Usage calls: ${Array.length(calls)}`);
+    // Rate-limit snapshots belong to the one subscription Codex signs in; with none or several configured, which account reported them is not known.
+    const codex =
+      format === "codex"
+        ? Array.filter((yield* loadConfig).subscriptions, (entry) => entry.harness === "codex")
+        : [];
+    const subscription = Array.length(codex) === 1 ? Array.head(codex) : Option.none();
+    // A Codex rollout's timestamps bound the session, so overlap is judged on when it ran, not only on its readings.
+    const span = format === "codex" ? codexSpanOf(cleaned.log) : Option.none();
+    const snapshots = Option.match(subscription, {
+      onNone: () => [],
+      onSome: (found) =>
+        Array.map(codexRateLimitsOf(cleaned.log), (reading) => ({
+          allowanceId: allowanceIdOf(found.id, reading.window),
+          observedAt: reading.observedAt,
+          resetsAt: reading.resetsAt,
+          usedPercent: reading.usedPercent,
+          windowMinutes: reading.windowMinutes,
+        })),
+    });
+    if (format === "codex") {
+      yield* Console.error(`Usage calls: ${Array.length(calls)}`);
+      yield* Console.error(
+        Option.isSome(subscription)
+          ? `Allowance snapshots: ${Array.length(snapshots)}`
+          : "Allowance snapshots: not stored; configure exactly one subscription with harness codex",
+      );
+    }
     // Opening the store can create its database. Only open it after every source and log line passed redaction.
     yield* TraceStore.use((store) =>
       store.put({
@@ -158,11 +186,12 @@ const put = Command.make(
         redactions,
         agent: format === "codex" ? "codex" : null,
         calls,
+        snapshots,
         model: null,
         parentId: Option.getOrNull(parent),
         purpose: Option.getOrNull(purpose),
-        startedAt: null,
-        endedAt: null,
+        startedAt: Option.getOrNull(Option.map(span, ({ start }) => start)),
+        endedAt: Option.getOrNull(Option.map(span, ({ end }) => end)),
         ...Option.match(report, {
           onNone: () => ({}),
           onSome: (raw) => ({ usageReport: raw.log }),

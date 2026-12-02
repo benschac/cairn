@@ -32,6 +32,7 @@ import {
   type UsageCall,
   type UsageSession,
 } from "@prddd/core/usage";
+import { AllowanceSnapshot } from "@prddd/core/allowance";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { MainCheckout } from "./main-checkout.ts";
@@ -41,6 +42,7 @@ import { migration as planDecisions } from "./migrations/0006_plan_decisions.ts"
 import { migration as operationLeases } from "./migrations/0007_operation_leases.ts";
 import { migration as judgeExamples } from "./migrations/0008_judge_examples.ts";
 import { migration as usageCalls } from "./migrations/0009_usage_calls.ts";
+import { migration as allowanceSnapshots } from "./migrations/0010_allowance_snapshots.ts";
 import { migration as init } from "./migrations/0001_init.ts";
 import { migration as notes } from "./migrations/0002_notes.ts";
 import { migration as noteLabels } from "./migrations/0003_note_labels.ts";
@@ -105,6 +107,9 @@ const AllocationRow = Schema.Struct({
   share: Schema.Finite,
   taskId: TaskId,
 });
+
+/** A session's allowance snapshots, as `put` takes them. */
+export type SnapshotRecord = Omit<AllowanceSnapshot, "sessionId">;
 
 /** The per-call usage of a session, as the store keeps it: a call is told apart by its `callKey`. */
 export type UsageRecord = Omit<UsageCall, "sessionId">;
@@ -217,6 +222,7 @@ export const migrations = SqliteMigrator.layer({
     "0007_operation_leases": operationLeases,
     "0008_judge_examples": judgeExamples,
     "0009_usage_calls": usageCalls,
+    "0010_allowance_snapshots": allowanceSnapshots,
   }),
 });
 
@@ -232,6 +238,7 @@ export class TraceStore extends Context.Service<
       session: SessionRecord & {
         readonly usageReport?: string;
         readonly calls?: ReadonlyArray<UsageRecord>;
+        readonly snapshots?: ReadonlyArray<SnapshotRecord>;
       },
     ) => Effect.Effect<void, SessionNotFound | TraceStoreError>;
     /** Stores a session's calls the store does not have yet; a call it has, by its `callKey`, is left as it is. */
@@ -256,6 +263,8 @@ export class TraceStore extends Context.Service<
       },
       TraceStoreError
     >;
+    /** Every stored allowance snapshot, oldest first: what `allowanceOf` takes. */
+    readonly allowanceSnapshots: Effect.Effect<ReadonlyArray<AllowanceSnapshot>, TraceStoreError>;
     /** The stored session with this id. */
     readonly get: (
       id: SessionId,
@@ -310,21 +319,38 @@ export class TraceStore extends Context.Service<
         });
       });
 
+      const insertSnapshots = SqlSchema.void({
+        Request: Schema.NonEmptyArray(AllowanceSnapshot),
+        execute: (rows) =>
+          sql`insert into allowance_snapshots ${sql.insert(rows)} on conflict do nothing`,
+      });
+
       const put = Effect.fn("TraceStore.put")(function* (
         session: SessionRecord & {
           readonly usageReport?: string;
           readonly calls?: ReadonlyArray<UsageRecord>;
+          readonly snapshots?: ReadonlyArray<SnapshotRecord>;
         },
       ) {
         const storedAt = yield* DateTime.now;
         yield* Effect.gen(function* () {
           if (session.parentId !== null) yield* get(session.parentId);
           yield* insert(
-            Struct.assign(Struct.omit(session, ["usageReport", "calls"]), { storedAt }),
+            Struct.assign(Struct.omit(session, ["usageReport", "calls", "snapshots"]), {
+              storedAt,
+            }),
           );
           if (session.usageReport !== undefined)
             yield* sql`insert into usage_reports(session_id, report, stored_at) values (${session.id}, ${session.usageReport}, ${DateTime.formatIso(storedAt)})`;
           if (session.calls !== undefined) yield* addUsageCalls(session.id, session.calls);
+          const snapshots = Array.map(
+            Option.getOrElse(Option.fromUndefinedOr(session.snapshots), () => []),
+            (snapshot) => Struct.assign(snapshot, { sessionId: session.id }),
+          );
+          // Six bound values a row: batches stay under SQLite's limit on variables in one statement.
+          yield* Effect.forEach(Array.chunksOf(snapshots, CALLS_PER_INSERT), insertSnapshots, {
+            discard: true,
+          });
         }).pipe(sql.withTransaction);
       });
 
@@ -373,6 +399,13 @@ export class TraceStore extends Context.Service<
         calls: storedCalls(undefined),
         sessions: sessionLinks(undefined),
       }).pipe(sql.withTransaction);
+
+      const storedSnapshots = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: AllowanceSnapshot,
+        execute: () =>
+          sql`select * from allowance_snapshots order by observed_at, allowance_id, session_id`,
+      })(undefined);
 
       const insertNote = SqlSchema.void({
         Request: NoteInsert,
@@ -423,6 +456,7 @@ export class TraceStore extends Context.Service<
         addNote,
         addUsageCalls,
         allocate,
+        allowanceSnapshots: storedSnapshots,
         get,
         notes: readNotes.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
         put,

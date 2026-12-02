@@ -1,4 +1,14 @@
-import { Array, Option, Predicate, Schema, String, Struct } from "effect";
+import {
+  Array,
+  DateTime,
+  HashSet,
+  Option,
+  Predicate,
+  Record,
+  Schema,
+  String,
+  Struct,
+} from "effect";
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Totals = Schema.Struct({
@@ -99,4 +109,114 @@ export const codexUsageOf = (log: string) => {
     }),
   );
   return Array.getSomes(calls);
+};
+
+const RateWindow = Schema.Struct({
+  resets_at: Schema.Int,
+  used_percent: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+  window_minutes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+const RateLimits = Schema.Struct({
+  payload: Schema.Struct({
+    rate_limits: Schema.Struct({
+      limit_id: Schema.optional(Schema.NullOr(Schema.String)),
+      primary: Schema.optional(Schema.Unknown),
+      secondary: Schema.optional(Schema.Unknown),
+    }),
+    type: Schema.Literal("token_count"),
+  }),
+  timestamp: Schema.String,
+  type: Schema.Literal("event_msg"),
+});
+const readLimits = Schema.decodeUnknownOption(Schema.fromJsonString(RateLimits));
+// Each window is read on its own, so an incomplete one does not hide the other.
+const readWindow = Schema.decodeUnknownOption(RateWindow);
+
+/**
+ * One reading of a provider's rate-limit window. `window` names the limit and its length, such as
+ * `codex-10080m`; an allowance is `<subscription id>:<window>`.
+ */
+export interface RateLimitSnapshot {
+  readonly observedAt: DateTime.Utc;
+  readonly window: string;
+  readonly usedPercent: number;
+  readonly windowMinutes: number;
+  readonly resetsAt: DateTime.Utc;
+}
+
+const sameReading = (a: RateLimitSnapshot, b: RateLimitSnapshot) =>
+  a.usedPercent === b.usedPercent && DateTime.Equivalence(a.resetsAt, b.resetsAt);
+
+/**
+ * Read Codex's rate-limit snapshots in rollout order, one per reported window. Codex repeats a
+ * reading on every token count, so only the first and last of a run of equal readings are kept:
+ * enough to see each change and how long the session held the window.
+ */
+export const codexRateLimitsOf = (log: string): ReadonlyArray<RateLimitSnapshot> => {
+  const readings = Array.flatMap(String.split(log, "\n"), (text) =>
+    Option.match(readLimits(text), {
+      onNone: () => [],
+      onSome: ({ payload, timestamp }) => {
+        const limits = payload.rate_limits;
+        const limit = Option.fromNullishOr(limits.limit_id);
+        return Array.getSomes(
+          Array.map([limits.primary, limits.secondary], (reported) =>
+            Option.all({
+              observedAt: DateTime.make(timestamp),
+              window: readWindow(reported),
+            }).pipe(
+              Option.flatMap(({ observedAt, window }) =>
+                Option.map(DateTime.make(window.resets_at * 1000), (resetsAt) => ({
+                  observedAt: DateTime.toUtc(observedAt),
+                  resetsAt: DateTime.toUtc(resetsAt),
+                  usedPercent: window.used_percent,
+                  window: Option.match(limit, {
+                    onNone: () => `${window.window_minutes}m`,
+                    onSome: (id) => `${id}-${window.window_minutes}m`,
+                  }),
+                  windowMinutes: window.window_minutes,
+                })),
+              ),
+            ),
+          ),
+        );
+      },
+    }),
+  );
+  const indexed = Array.map(readings, (reading, index) => ({ index, reading }));
+  const runs = Record.values(Array.groupBy(indexed, ({ reading }) => reading.window));
+  const kept = HashSet.fromIterable(
+    Array.flatMap(runs, (run) =>
+      Array.map(
+        Array.filter(run, ({ reading }, i) => {
+          const repeats = (neighbour: Option.Option<{ readonly reading: RateLimitSnapshot }>) =>
+            Option.exists(neighbour, (other) => sameReading(other.reading, reading));
+          return !(repeats(Array.get(run, i - 1)) && repeats(Array.get(run, i + 1)));
+        }),
+        ({ index }) => index,
+      ),
+    ),
+  );
+  return Array.filter(readings, (_, index) => HashSet.has(kept, index));
+};
+
+const Stamped = Schema.Struct({ timestamp: Schema.String });
+const readStamp = Schema.decodeUnknownOption(Schema.fromJsonString(Stamped));
+
+/** When a rollout ran: its first and last timestamped lines, when it has any. */
+export const codexSpanOf = (log: string) => {
+  const times = Array.getSomes(
+    Array.map(String.split(log, "\n"), (text) =>
+      Option.flatMap(readStamp(text), ({ timestamp }) =>
+        Option.map(DateTime.make(timestamp), DateTime.toUtc),
+      ),
+    ),
+  );
+  return Option.map(
+    Array.match(times, { onEmpty: Option.none, onNonEmpty: Option.some }),
+    (all) => ({
+      end: Array.max(all, DateTime.Order),
+      start: Array.min(all, DateTime.Order),
+    }),
+  );
 };
