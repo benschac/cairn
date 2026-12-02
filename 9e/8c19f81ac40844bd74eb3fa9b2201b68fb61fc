@@ -1,0 +1,40 @@
+apps/viewer/src/update.ts
+  s_1453c770965b5a::t_24e74164a49080 356
+packages/contract/test/link.test.ts
+  s_1453c770965b5a::t_b90abb62a12f23 238-243
+  s_1453c770965b5a::t_3843a0325c589e 16
+  s_1453c770965b5a::t_78d5974a37c6a5 245,250,255
+  s_1453c770965b5a::t_a41af84e38e414 231-237,244,246-249,251-254,256-261
+  s_1453c770965b5a::t_e8c224d6781730 40
+packages/contract/src/link.ts
+  s_1453c770965b5a::t_72bff8c9d92d10 247
+  s_1453c770965b5a::t_6bd6f90b06e02c 15
+  s_1453c770965b5a::t_e12e0d58239611 61-63
+  s_1453c770965b5a::t_aa3b2e68fd14a1 112
+  s_1453c770965b5a::t_5f7126b4454c91 162
+  s_1453c770965b5a::t_b8bee52bfd6863 222
+apps/viewer/src/links.ts
+  s_1453c770965b5a::t_8aa22ee416123e 586
+  s_1453c770965b5a::t_0cea40065c3b25 947
+  s_1453c770965b5a::t_e42399ca30ef3c 459
+apps/viewer/test/links.test.ts
+  s_1453c770965b5a::t_4d36904cf7495a 161
+packages/cli/src/operations/link.ts
+  s_1453c770965b5a::t_9e9b9bb0dac11b 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e8c19f81ac40844bd74eb3fa9b2201b68fb61fc",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
