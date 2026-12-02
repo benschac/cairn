@@ -1,0 +1,35 @@
+AGENTS.md
+  s_1453c770965b5a::t_90043c2c2b11ce 251-263,265,267-269
+  s_1453c770965b5a::t_2e5d1c1e678820 266
+  s_1453c770965b5a::t_65041f3f83b329 264
+packages/cli/test/orchestrator-contract.test.ts
+  s_1453c770965b5a::t_8146a6798d7feb 1-3,6-7,9-45,47,49-53,56,60-70,77-87,91,94-97,99-112
+  s_1453c770965b5a::t_8aff6692a5a367 4,8,46,48,54-55,57-59,72-76,90,92-93,113-114,116
+  s_1453c770965b5a::t_00aac5d1ebcacc 98
+  s_1453c770965b5a::t_24d938dea27f1b 115
+  s_1453c770965b5a::t_3e5301d4942af5 5
+  s_1453c770965b5a::t_a97de50820b73f 71,88-89,117-118
+packages/contract/src/config.ts
+  s_1453c770965b5a::t_4faf32a4dfde0c 468-472,474-478
+  s_1453c770965b5a::t_b0021ebbec3624 473
+  s_1453c770965b5a::t_3929a02c62a1be 516
+  s_1453c770965b5a::t_610662500e2ec3 479-480,517-518
+packages/contract/schema/config.schema.json
+  s_1453c770965b5a::t_648837be7f1f5a 487-499
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dbeedd6ada386c47d3fc5c00fb9302cda7597c6c",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
