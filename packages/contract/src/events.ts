@@ -46,6 +46,9 @@ const subscriptionCost = Schema.makeFilter<{
  * is the concrete catalog ID that `model` ran as (`claude-sonnet-5-5` for
  * `sonnet`); routing from history ranks only on it, so a new version of a
  * model starts with no history.
+ *
+ * `replacedBy` belongs on a `failed` event a person writes when they break the
+ * task into smaller ones: the tasks that take its place.
  */
 export const StatusEvent = Schema.Struct({
   kind: Schema.optionalKey(Schema.Literal("status")),
@@ -63,6 +66,7 @@ export const StatusEvent = Schema.Struct({
   model: Schema.optionalKey(Schema.NonEmptyString),
   modelId: Schema.optionalKey(Schema.NonEmptyString),
   reasoning: Schema.optionalKey(Reasoning),
+  replacedBy: Schema.optionalKey(Schema.Array(TaskId)),
   status: TaskStatus,
   taskId: TaskId,
   ts: Schema.DateTimeUtcFromString,

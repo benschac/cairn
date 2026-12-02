@@ -38,6 +38,13 @@ it("a line without model or reasoning decodes without them", () => {
   expect("reasoning" in event).toBe(false);
 });
 
+it("an old event without replacedBy decodes without it, and a person's break-up keeps it", () => {
+  expect("replacedBy" in decode(line({ status: "failed" }))).toBe(false);
+  expect(
+    decode(line({ actor: "human:Ada", replacedBy: ["t2", "t3"], status: "failed" })).replacedBy,
+  ).toEqual(["t2", "t3"]);
+});
+
 it("ts decodes to the instant it names", () => {
   expect(DateTime.formatIso(decode(line({})).ts)).toBe("2026-01-02T03:04:05.000Z");
 });
@@ -65,6 +72,8 @@ it.each([
   line({ detail: 5 }),
   line({ model: "" }),
   line({ reasoning: "extreme" }),
+  line({ replacedBy: "t2" }),
+  line({ replacedBy: [""] }),
   "not json",
 ])("refuses %s", (bad) => {
   expect(Exit.isFailure(decodeExit(bad))).toBe(true);
