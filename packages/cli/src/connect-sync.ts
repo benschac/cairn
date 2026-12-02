@@ -161,16 +161,17 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
       conflict: Option.some(
         `Both .cairn/${name} and the hosted ${label} changed since the last sync. Merge them, then run prd connect sync.`,
       ),
+      deferred: false,
     };
   });
+  // Settled means both sides agree, so a conflict copy left from before is stale: a later edit
+  // must not be taken for a merge against it.
   const settled = (mark: Option.Option<Mark>) =>
     Effect.as(
-      Option.isSome(merged)
-        ? fs
-            .remove(conflictCopy)
-            .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void))
-        : Effect.void,
-      { mark, conflict: Option.none<string>() },
+      fs
+        .remove(conflictCopy)
+        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void)),
+      { mark, conflict: Option.none<string>(), deferred: false },
     );
   if (Option.isSome(localHash) && localChanged && remoteChanged && input.current !== null) {
     const hosted = yield* read(input.current);
@@ -181,7 +182,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   }
   if (localChanged && !input.canSave) {
     yield* Console.log(`.cairn/${fileOf(kind)} has edits that wait for a person's session.`);
-    return { mark: recorded, conflict: Option.none<string>() };
+    return { mark: recorded, conflict: Option.none<string>(), deferred: true };
   }
   if (localChanged && Option.isSome(local) && Option.isSome(localHash)) {
     const saved = yield* editor
@@ -204,7 +205,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
       const view = yield* reader.call(reader.api.documents.read({ params }));
       const now = kind === "prd" ? view.current.prd : view.current.spec;
       return yield* now === null
-        ? Effect.succeed({ mark: recorded, conflict: Option.none<string>() })
+        ? Effect.succeed({ mark: recorded, conflict: Option.none<string>(), deferred: false })
         : Effect.flatMap(read(now), conflict);
     }
     // The Worker gives sections their IDs, so what it stored can differ from what was sent. The
@@ -218,7 +219,8 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
     const hosted = yield* read(input.current);
     // An edit made while the revision was read is left for the next sync to find.
     const again = yield* readOptional(file);
-    if (!Equal.equals(again, local)) return yield* settled(recorded);
+    if (!Equal.equals(again, local))
+      return { mark: recorded, conflict: Option.none<string>(), deferred: false };
     if (!Option.contains(localHash, hosted.hash)) yield* replaceFile(file, hosted.markdown);
     return yield* settled(Option.some(markOf(hosted)));
   }
@@ -270,14 +272,16 @@ const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
 ) {
   const events = yield* loadEvents;
   const actor = `human:${approval.by.name}` as const;
-  // A sync that stopped after appending and before recording finds its own line.
+  // A sync that stopped after appending and before recording finds its own line: it was stamped
+  // after the approval was made. A line stamped before it belongs to an earlier approval.
   const appended = Array.some(
     events,
     (event) =>
       event.kind !== "usage" &&
       event.taskId === approval.task &&
       event.actor === actor &&
-      event.detail === detail,
+      event.detail === detail &&
+      DateTime.isGreaterThanOrEqualTo(event.ts, approval.at),
   );
   if (appended) return;
   const now = yield* DateTime.now;
@@ -411,7 +415,10 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
 
   // 3. Plan
   const state = yield* reader.call(reader.api.roomState.state({ params }));
-  if (yield* syncPlan(directory, documentId, state, reader))
+  // The trace carries the documents' text, so a plan waits while an edit to them waits.
+  if (prd.deferred || spec.deferred)
+    yield* Console.log("The plan waits until a person's session saves the document edits.");
+  else if (yield* syncPlan(directory, documentId, state, reader))
     yield* Console.log("Uploaded the plan.");
 
   // 4. Approvals
