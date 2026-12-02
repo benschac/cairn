@@ -1,0 +1,19 @@
+.cairn/judgments.json
+  s_c53a1de28eff73::t_f37c9fe4448791 1-2261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17123a3d44a3d8aa8631f138d7773598af9011eb",
+  "prompts": {},
+  "sessions": {
+    "s_c53a1de28eff73": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "950f2a12-3dd0-4e1b-a666-8fac06d0b093",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
