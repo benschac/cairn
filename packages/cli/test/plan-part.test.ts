@@ -430,11 +430,18 @@ it.effect(
           "spec.alpha",
         ]);
         expect(sent.spec).toContain("- Files: `src/alpha.ts`\n\nKeep a note.");
-        // Of the PRD: the two sections spec.alpha implements, each with its statements.
-        expect(sent.prd).toContain("## Alpha {#prd.alpha}");
-        expect(sent.prd).toContain("- The detail shows. {#prd.alpha.detail#v1}");
-        expect(sent.prd).not.toContain("prd.beta");
-        expect(sent.prd).not.toContain("{#prd.notes}");
+        // Of the PRD: exactly the two sections spec.alpha implements, each once, in the PRD's
+        // order and whole, with its text and its statements.
+        expect(Array.map(sectionsOf(sent.prd), ({ id }) => id)).toEqual(ALPHA);
+        expect(sent.prd).toBe(
+          Array.join(
+            [
+              "## Alpha {#prd.alpha}\n\nKeep a note.\n\nDone when:\n\n- A kept note shows in the list. {#prd.alpha#v1}",
+              "### Alpha detail {#prd.alpha.detail}\n\nMore alpha.\n\nDone when:\n\n- The detail shows. {#prd.alpha.detail#v1}",
+            ],
+            "\n\n",
+          ),
+        );
       }),
     ),
 );
