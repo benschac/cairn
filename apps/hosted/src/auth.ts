@@ -47,7 +47,7 @@ import { Mailer, type Mail } from "./mailer.ts";
 
 /** What the deployment's settings say about accounts. */
 export interface AccountSettingsShape {
-  /** The site's origin, `https://<PRDDD_DOMAIN>`. Sign-in links and OAuth callbacks point here. */
+  /** The site's origin: `PRDDD_ORIGIN`, or `https://<PRDDD_DOMAIN>`. Sign-in links and OAuth callbacks point here. */
   readonly origin: string;
   /** Signs the session cookies. */
   readonly secret: Redacted.Redacted;
@@ -66,7 +66,7 @@ export class AccountSettings extends Context.Service<AccountSettings, AccountSet
     AccountSettings,
     Effect.gen(function* () {
       const bindings = yield* HostedEnv;
-      const { domain, billing, ways } = yield* decodeDeployment(bindings);
+      const { billing, origin, ways } = yield* decodeDeployment(bindings);
       if (!presentSecret(bindings.AUTH_SECRET))
         return yield* new SettingsInvalid({ message: "AUTH_SECRET is required." });
       const github = {
@@ -81,7 +81,7 @@ export class AccountSettings extends Context.Service<AccountSettings, AccountSet
       };
       return AccountSettings.of({
         billing,
-        origin: `https://${domain}`,
+        origin,
         secret: Redacted.make(bindings.AUTH_SECRET),
         socialProviders: { github, google },
         ways,
@@ -201,6 +201,24 @@ export const signInMail = (to: string, url: string): Mail => ({
   to,
 });
 
+/**
+ * The session cookie's options for an origin. It is `Secure` only on an `https` origin: a browser does
+ * not keep a `Secure` cookie set by `http://localhost`, which a local run serves from. A cookie is not
+ * scoped by port, so each `http` origin names its cookie after its host and port, and two local stacks
+ * open in one browser keep their own sessions. A deployed site keeps Better Auth's names.
+ */
+export const cookieOptions = (origin: string) =>
+  Option.match(Schema.decodeOption(Schema.URLFromString)(origin), {
+    onNone: () => ({ useSecureCookies: true }),
+    onSome: (url) =>
+      url.protocol === "https:"
+        ? { useSecureCookies: true }
+        : {
+            useSecureCookies: false,
+            cookiePrefix: `prddd-${String.replaceAll(/[^A-Za-z0-9.]/gu, "-")(url.host)}`,
+          },
+  });
+
 const SIGN_IN_PATHS = ["/sign-in/magic-link", "/magic-link/verify"];
 
 /**
@@ -252,6 +270,7 @@ export const authOptions = (settings: AccountSettingsShape, callbacks: AuthCallb
   basePath: "/api/auth",
   baseURL: settings.origin,
   secret: settings.secret,
+  advanced: cookieOptions(settings.origin),
   disabledPaths: Array.appendAll(
     UNGUARDED_ORGANIZATION_PATHS,
     HashSet.has(settings.ways, "email") ? [] : SIGN_IN_PATHS,
