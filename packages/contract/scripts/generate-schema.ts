@@ -21,6 +21,7 @@ import { RevisionBody, SaveInput } from "../src/hosted/revision.ts";
 import { RoomMessage } from "../src/hosted/room.ts";
 import { OperationError, operations } from "../src/operations.ts";
 import { Judgments } from "../src/judgments.ts";
+import { Label } from "../src/labels.ts";
 import { SpecIndex } from "../src/spec-index.ts";
 import { Trace } from "../src/trace.ts";
 import { Manifest } from "../src/manifest.ts";
@@ -46,6 +47,7 @@ export const schemaDocuments = {
   ),
   "operation-error.schema.json": standalone(OperationError),
   "judgments.schema.json": standalone(Judgments),
+  "label.schema.json": standalone(Label),
   "spec-index.schema.json": standalone(SpecIndex),
   "trace.schema.json": standalone(Trace),
   "manifest.schema.json": standalone(Manifest),
