@@ -7,10 +7,10 @@ import type {
   Trace,
   TraceTask,
 } from "@prddd/contract";
-import { Array, Number, Option, Order, Record, Schema, String, pipe } from "effect";
+import { Array, MutableHashMap, Number, Option, Order, Record, Schema, String, pipe } from "effect";
 
 import { sectionsOf } from "./sections.ts";
-import { TaskIdOrder, stacksOf } from "./stacks.ts";
+import { TaskIdOrder } from "./stacks.ts";
 
 export type { BriefRange, BriefSpecSection, BriefTask };
 
@@ -34,7 +34,9 @@ export const specRangesOf = (
   markdown: string,
   specLines: number,
 ): Record.ReadonlyRecord<string, BriefRange> => {
-  const sections = sectionsOf(markdown);
+  // A CRLF file keeps a \r on each heading line, which the heading matcher does not skip. The line
+  // numbers are the same either way.
+  const sections = sectionsOf(String.replaceAll("\r\n", "\n")(markdown));
   const headings = Array.sort(
     Array.map(sections, ({ line }) => line),
     Order.Number,
@@ -58,6 +60,39 @@ export const specRangesOf = (
       ),
     ),
   );
+};
+
+/**
+ * The root of the stack a task is on, as `stacksOf` places it: a task whose `parent` is `null`,
+ * names no task or is itself; in a cycle of parents, the task with the lowest id. It walks up by
+ * parent links one at a time, so a chain of any length is fine.
+ */
+const stackRootOf = (
+  byId: Record.ReadonlyRecord<string, Pick<TraceTask, "id" | "parent">>,
+  task: TaskId,
+): TaskId => {
+  const seen = MutableHashMap.empty<TaskId, number>();
+  const path: Array<TaskId> = [];
+  let at = task;
+  // loop: walks up the parent links to a root or back into the path, however long the chain is.
+  for (;;) {
+    MutableHashMap.set(seen, at, path.length);
+    path.push(at);
+    const above = pipe(
+      Record.get(byId, at),
+      Option.flatMapNullishOr(({ parent }) => parent),
+      Option.filter((next) => next !== at && Record.has(byId, next)),
+    );
+    if (Option.isNone(above)) return at;
+    const back = MutableHashMap.get(seen, above.value);
+    if (Option.isSome(back)) {
+      return Option.getOrElse(
+        Array.head(Array.sort(Array.drop(path, back.value), TaskIdOrder)),
+        () => at,
+      );
+    }
+    at = above.value;
+  }
 };
 
 /** The trailers' own lines, without `Cairn-Session`: the orchestrator adds it. */
@@ -91,10 +126,15 @@ export const briefDataOf = (
   options: Pick<BriefOptions, "base" | "specLines">,
 ): ReadonlyArray<BriefTask> => {
   const ranges = specRangesOf(trace.spec.markdown, options.specLines);
-  const stacks = stacksOf(trace.tasks);
   const byId = Record.fromIterableWith(trace.tasks, (task) => [task.id, task]);
-  const sameStack = (a: TaskId, b: TaskId) =>
-    Array.some(stacks, ({ cells }) => Record.has(cells, a) && Record.has(cells, b));
+  const roots = MutableHashMap.empty<TaskId, TaskId>();
+  const rootOf = (task: TaskId): TaskId =>
+    Option.getOrElse(MutableHashMap.get(roots, task), () => {
+      const root = stackRootOf(byId, task);
+      MutableHashMap.set(roots, task, root);
+      return root;
+    });
+  const sameStack = (a: TaskId, b: TaskId) => rootOf(a) === rootOf(b);
   return Array.getSomes(
     Array.map(ids, (id) =>
       Option.map(Record.get(byId, id), (task): BriefTask => {

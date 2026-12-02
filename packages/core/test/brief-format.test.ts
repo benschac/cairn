@@ -51,6 +51,7 @@ interface Shape {
 const traceOfShapes = (
   shapes: Record.ReadonlyRecord<string, Shape>,
   statements: ReadonlyArray<string>,
+  spec: string = SPEC,
 ) => {
   const ids = Record.keys(shapes);
   return traceOf({
@@ -99,7 +100,7 @@ const traceOfShapes = (
     notes: [],
     prd: prdOf(statements),
     rollup: rollupOf,
-    spec: SPEC,
+    spec,
     specIndex: [],
   });
 };
@@ -220,6 +221,64 @@ it("a task already landed on another stack, and one on its own stack, are not wa
   expect(briefOf(three, ids("t4"), { base: "", specLines: SPEC_LINES, steps: null })).toContain(
     "on main once t1, t2 and t3 have landed\n",
   );
+});
+
+it("a spec with CRLF line endings has the same ranges as with LF, and the brief names them", () => {
+  const crlf = Array.join(String.split(SPEC, "\n"), "\r\n");
+  const lf = specRangesOf(SPEC, SPEC_LINES);
+  expect(Record.size(lf)).toBeGreaterThan(0);
+  expect(specRangesOf(crlf, SPEC_LINES)).toEqual(lf);
+  const trace = traceOfShapes({ t3: {} }, ["It shows."], crlf);
+  expect(briefOf(trace, ids("t3"), { base: "", specLines: SPEC_LINES, steps: null })).toContain(
+    "- spec.server · .cairn/spec.md lines 3–6\n",
+  );
+});
+
+it("a long chain of parents does not overflow the stack, and tasks on a chain are one stack", () => {
+  const size = 2000;
+  const template = Option.getOrThrow(Array.head(EXAMPLE.tasks));
+  const taskAt = (
+    at: number,
+    shape: { dependsOn?: ReadonlyArray<string>; parent: string | null },
+  ) => ({
+    ...template,
+    branch: `product/${at}-task`,
+    dependsOn: Array.map(shape.dependsOn ?? [], (need) => TaskId.make(need)),
+    id: TaskId.make(`t${at}`),
+    parent: Option.getOrNull(
+      Option.map(Option.fromNullOr(shape.parent), (parent) => TaskId.make(parent)),
+    ),
+  });
+  // traceOf's own index recurses once per task, so a trace this long is put together by hand.
+  const trace = {
+    ...EXAMPLE,
+    tasks: Array.flatten([
+      Array.makeBy(size, (at) => taskAt(at + 1, { parent: at === 0 ? null : `t${at}` })),
+      [
+        taskAt(size + 1, { parent: null }),
+        taskAt(size + 2, { dependsOn: [`t${size + 1}`, `t${size}`], parent: null }),
+      ],
+    ]),
+  };
+  const data = briefDataOf(trace, ids("t1000", "t2000", "t2002"), {
+    base: "",
+    specLines: SPEC_LINES,
+  });
+  expect(Array.map(data, ({ onBranch }) => onBranch)).toEqual([
+    "product/999-task",
+    "product/1999-task",
+    "main",
+  ]);
+  expect(Array.map(data, ({ waitsFor }) => waitsFor)).toEqual([[], [], ["t2000", "t2001"]]);
+});
+
+it("tasks whose parents form a cycle are one stack, so a need among them is not waited for", () => {
+  const trace = traceOfShapes(
+    { t1: { dependsOn: ["t2"], parent: "t2" }, t2: { parent: "t1" }, t3: { dependsOn: ["t1"] } },
+    ["It shows."],
+  );
+  const data = briefDataOf(trace, ids("t1", "t3"), { base: "", specLines: SPEC_LINES });
+  expect(Array.map(data, ({ waitsFor }) => waitsFor)).toEqual([[], ["t1"]]);
 });
 
 it("a task the trace does not have is left out of the brief", () => {
