@@ -47,6 +47,7 @@ it.layer(NodeServices.layer)("the committed JSON Schemas", (t) => {
         "operation-status-output.schema.json",
         "operation-error.schema.json",
         "judgments.schema.json",
+        "label.schema.json",
         "spec-index.schema.json",
         "trace.schema.json",
         "manifest.schema.json",

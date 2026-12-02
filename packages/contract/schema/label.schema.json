@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "example": { "type": "string" },
+        "target": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["section"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "kind": { "type": "string", "enum": ["task"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["draft"] },
+                "title": { "type": "string" }
+              },
+              "required": ["kind", "title"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["prd"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+              "required": ["kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["file"] },
+                "path": { "type": "string" }
+              },
+              "required": ["kind", "path"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "source": { "type": "string", "enum": ["person", "outcome"] },
+        "actor": {
+          "anyOf": [
+            { "type": "string", "enum": ["outcome"] },
+            { "type": "string", "pattern": "^human:[\\s\\S]*?$" }
+          ]
+        },
+        "at": { "type": "string" },
+        "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "question": {
+          "type": "string",
+          "enum": ["faithful", "inScope", "buildable", "matches", "ordered", "built", "oneFeature"]
+        },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["yesNo"] },
+            "value": { "type": "string", "enum": ["yes", "no"] }
+          },
+          "required": ["type", "value"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["example", "target", "source", "actor", "at", "reason", "question", "answer"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "example": { "type": "string" },
+        "target": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["section"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "kind": { "type": "string", "enum": ["task"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "source": { "type": "string", "enum": ["person", "outcome"] },
+        "actor": {
+          "anyOf": [
+            { "type": "string", "enum": ["outcome"] },
+            { "type": "string", "pattern": "^human:[\\s\\S]*?$" }
+          ]
+        },
+        "at": { "type": "string" },
+        "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "question": { "type": "string", "enum": ["size"] },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["level"] },
+            "value": { "type": "string" }
+          },
+          "required": ["type", "value"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["example", "target", "source", "actor", "at", "reason", "question", "answer"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "example": { "type": "string" },
+        "target": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["section"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "kind": { "type": "string", "enum": ["task"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["draft"] },
+                "title": { "type": "string" }
+              },
+              "required": ["kind", "title"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["prd"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+              "required": ["kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["file"] },
+                "path": { "type": "string" }
+              },
+              "required": ["kind", "path"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "source": { "type": "string", "enum": ["person", "outcome"] },
+        "actor": {
+          "anyOf": [
+            { "type": "string", "enum": ["outcome"] },
+            { "type": "string", "pattern": "^human:[\\s\\S]*?$" }
+          ]
+        },
+        "at": { "type": "string" },
+        "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "question": { "type": "string", "enum": ["reasoning", "risk", "complexity"] },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["level"] },
+            "value": { "type": "string" }
+          },
+          "required": ["type", "value"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["example", "target", "source", "actor", "at", "reason", "question", "answer"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "example": { "type": "string" },
+        "target": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["section"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "kind": { "type": "string", "enum": ["task"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["draft"] },
+                "title": { "type": "string" }
+              },
+              "required": ["kind", "title"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["prd"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+              "required": ["kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["file"] },
+                "path": { "type": "string" }
+              },
+              "required": ["kind", "path"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "source": { "type": "string", "enum": ["person", "outcome"] },
+        "actor": {
+          "anyOf": [
+            { "type": "string", "enum": ["outcome"] },
+            { "type": "string", "pattern": "^human:[\\s\\S]*?$" }
+          ]
+        },
+        "at": { "type": "string" },
+        "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "question": { "type": "string", "enum": ["model", "category"] },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["option"] },
+            "value": { "type": "string" }
+          },
+          "required": ["type", "value"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["example", "target", "source", "actor", "at", "reason", "question", "answer"],
+      "additionalProperties": true
+    },
+    {
+      "type": "object",
+      "properties": {
+        "example": { "type": "string" },
+        "target": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["section"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+                "kind": { "type": "string", "enum": ["task"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["draft"] },
+                "title": { "type": "string" }
+              },
+              "required": ["kind", "title"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "kind": { "type": "string", "enum": ["prd"] }
+              },
+              "required": ["id", "kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": { "kind": { "type": "string", "enum": ["stack"] } },
+              "required": ["kind"],
+              "additionalProperties": true
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["file"] },
+                "path": { "type": "string" }
+              },
+              "required": ["kind", "path"],
+              "additionalProperties": true
+            }
+          ]
+        },
+        "source": { "type": "string", "enum": ["outcome"] },
+        "actor": { "type": "string", "enum": ["outcome"] },
+        "at": { "type": "string" },
+        "reason": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "question": { "type": "string", "enum": ["model", "reasoning"] },
+        "answer": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string", "enum": ["enough"] },
+            "ran": { "type": "string" },
+            "value": { "type": "string", "enum": ["enough", "not enough"] }
+          },
+          "required": ["type", "ran", "value"],
+          "additionalProperties": true
+        }
+      },
+      "required": ["example", "target", "source", "actor", "at", "reason", "question", "answer"],
+      "additionalProperties": true
+    }
+  ],
+  "$defs": {}
+}
