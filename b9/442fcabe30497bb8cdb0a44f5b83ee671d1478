@@ -1,0 +1,37 @@
+apps/viewer/src/wires.ts
+  s_4063addc62a910::t_6e3f73e919ff8c 89
+apps/viewer/src/task-chain.ts
+  s_4063addc62a910::t_15823d5c1b53e5 101-102,119-120,122,124
+  s_4063addc62a910::t_aa9ae1565ff2f1 116
+  s_4063addc62a910::t_c4663c9713822d 260-261
+  s_4063addc62a910::t_e68346dd466219 108-109
+  s_4063addc62a910::t_979e69bd16824a 100,117-118,121,125-132,251-253,259,262-263
+  s_4063addc62a910::t_6bc1b27f98130a 123
+apps/viewer/test/stack-chain.scene.test.ts
+  s_4063addc62a910::t_3861b00fe8a39d 243
+apps/viewer/src/view/wiresView.ts
+  s_4063addc62a910::t_7fdbac8f3dc712 126,128-131
+apps/viewer/src/ui/components.css
+  s_4063addc62a910::t_a022c732f5a766 1811-1817
+apps/viewer/test/task-chain.test.ts
+  s_4063addc62a910::t_9afb39e0e28a66 238
+  s_4063addc62a910::t_86ef5d5dac0459 4-5,208-221,223-237,239-254
+  s_4063addc62a910::t_7f3c08f4f05edd 222
+  s_4063addc62a910::t_2f2240c9ff0499 255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b9442fcabe30497bb8cdb0a44f5b83ee671d1478",
+  "prompts": {},
+  "sessions": {
+    "s_4063addc62a910": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ed0fd8-91f9-483d-b459-22490d6159c5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
