@@ -12,7 +12,7 @@ import {
   pipe,
 } from "effect";
 
-import { PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
+import { PrdSectionId, SpecSectionId, StatementId, TaskId } from "./ids.ts";
 import { SessionId, Sha } from "./trailers.ts";
 
 /**
@@ -57,6 +57,9 @@ const LinkSha = Sha.annotate({ message: "expected 40 lowercase hex characters" }
 
 /** A PRD or spec section, or a PRD list item, by its id. */
 export const SectionStep = Schema.Struct({ id: AnySectionId, kind: Schema.Literal("section") });
+
+/** A done-when statement in the PRD, by its id. */
+export const StatementStep = Schema.Struct({ id: StatementId, kind: Schema.Literal("statement") });
 
 /** Text quoted from a section, so the link survives edits elsewhere in the document. */
 export const PassageStep = Schema.Struct({
@@ -106,6 +109,7 @@ export const NoteStep = Schema.Struct({ id: NoteId, kind: Schema.Literal("note")
 
 export const Step = Schema.Union([
   SectionStep,
+  StatementStep,
   PassageStep,
   TaskStep,
   StackStep,
@@ -155,6 +159,7 @@ type LinkState =
 const readerPositions = {
   section: "reader",
   passage: "reader",
+  statement: "reader",
   task: "task",
   stack: "reader",
   segment: "reader",
@@ -214,6 +219,7 @@ const FIELDS = {
   section: ["id"],
   segment: ["root"],
   stack: ["root"],
+  statement: ["id"],
   task: ["id"],
   turn: ["session", "turn"],
 } as const satisfies Record<StepKind, Array.NonEmptyReadonlyArray<string>>;
@@ -238,6 +244,7 @@ const argumentsOf: (step: Step) => ReadonlyArray<string> = Step.match({
   section: ({ id }) => [id],
   segment: ({ root }) => [root],
   stack: ({ root }) => [root],
+  statement: ({ id }) => [id],
   task: ({ id }) => [id],
   turn: ({ session, turn }) => [session, turn],
 });

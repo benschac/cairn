@@ -158,6 +158,7 @@ const fieldsOf = (
       section,
     },
     section: { id: section, kind: "section" },
+    statement: { id: `prd.gone-${which}#v1`, kind: "statement" },
     segment: { kind: "segment", root },
     stack: { kind: "stack", root },
     task: {

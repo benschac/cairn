@@ -13,6 +13,7 @@ import {
   SectionStep,
   SegmentStep,
   StackStep,
+  StatementStep,
   Step,
   TaskStep,
   TurnStep,
@@ -36,7 +37,7 @@ const Parts = Schema.Struct({
   file: FileStep,
   lines: LinesStep,
   navigation: Schema.Array(
-    Schema.Union([SectionStep, PassageStep, TaskStep, StackStep, SegmentStep]),
+    Schema.Union([SectionStep, StatementStep, PassageStep, TaskStep, StackStep, SegmentStep]),
   ).check(Schema.isMaxLength(4)),
   note: NoteStep,
   task: TaskStep,
@@ -225,6 +226,37 @@ it("a range is written n40-42 or o12, a single line never as n40-40", () => {
   expect(decode(`/commit/${SHA}/file/a.ts/lines/o12-12`)).toEqual(
     Result.succeed(lines("old", 12, 12)),
   );
+});
+
+it("a statement step is written with its # percent-encoded and read back", () => {
+  const link = steps([{ id: "prd.launch.workspaces#v3", kind: "statement" }]);
+  const path = "/statement/prd.launch.workspaces%23v3";
+  expect(encode(link)).toEqual(Result.succeed(path));
+  expect(decode(path)).toEqual(Result.succeed(link));
+});
+
+const faultOf = (path: string) =>
+  Result.match(decodeLink(path), {
+    onFailure: ({ field, index, step }) => ({ field, index, step }),
+    onSuccess: () => "decoded",
+  });
+
+it("a statement id of a spec section or a v0 statement is refused, and so is one after a commit", () => {
+  expect(faultOf("/statement/spec.viewer%23v1")).toEqual({
+    field: Option.some("id"),
+    index: 0,
+    step: "statement",
+  });
+  expect(faultOf("/statement/prd.x%23v0")).toEqual({
+    field: Option.some("id"),
+    index: 0,
+    step: "statement",
+  });
+  expect(faultOf(`/commit/${SHA}/statement/prd.x%23v1`)).toEqual({
+    field: Option.none(),
+    index: 1,
+    step: "statement",
+  });
 });
 
 it("the empty link is /, and a trailing / is read but never written", () => {
