@@ -307,7 +307,12 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
     const kept =
       saved.value.hash !== localHash.value
         ? yield* replaceIfUnchanged(file, local, saved.value.markdown)
-        : yield* Effect.map(readDocument(file), (now) => Equal.equals(now, local));
+        : yield* readDocument(file).pipe(
+            Effect.map((now) => Equal.equals(now, local)),
+            // A file that cannot be read now may not hold what was saved, but the save happened:
+            // record it and hold the plan.
+            Effect.catchTag("PlatformError", () => Effect.succeed(false)),
+          );
     return yield* settled(Option.some(markOf(saved.value)), !kept);
   }
   if (remoteChanged && input.current !== null) {
