@@ -34,6 +34,7 @@ import {
   Number,
   Option,
   Record,
+  Ref,
   Result,
   Schema,
   String,
@@ -45,7 +46,7 @@ import { initialTransition, transition } from "xstate";
 
 import { branch } from "./chat.ts";
 import { Judge } from "./judge.ts";
-import type { JudgeError } from "./judge.ts";
+import type { AskedRequest, JudgeError } from "./judge.ts";
 import { Planner } from "./planner.ts";
 import type { PlannerError, SplitDependency } from "./planner.ts";
 
@@ -74,8 +75,11 @@ export interface RefineInput {
  * What `refine` returns: the spec and drafts after the checkpoints, and every judgment it made.
  * A judgment with `action: "split"` or `"routed"` is behind a change; the rest only report.
  * Draft judgments name the draft by title, since a draft has no task ID yet.
+ * `asked` holds the requests that gave them (`spec.judging.labels.example-store`), each named and
+ * numbered by round as its judgments are, so `storeExamples` pairs them.
  */
 export interface Refined {
+  readonly asked: ReadonlyArray<AskedRequest>;
   readonly spec: string;
   readonly drafts: ReadonlyArray<TaskDraft>;
   readonly judgments: ReadonlyArray<Judgment>;
@@ -612,6 +616,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
 ) {
   const judge = yield* Judge;
   const planner = yield* Planner;
+  const asked = yield* Ref.make<ReadonlyArray<AskedRequest>>([]);
   const { maxRounds, minProbability } = config.judge;
   const prdSections = sectionsOf(input.prd);
   const prdById = byId(prdSections);
@@ -647,6 +652,28 @@ export const refineWith = Effect.fn("refineWith")(function* (
     );
     const inRound = (judgment: Judgment, target: JudgmentTarget) =>
       Struct.evolve(judgment, { round: () => round, target: () => target });
+    yield* Ref.update(
+      asked,
+      Array.appendAll(
+        Array.filterMap(result.asked, (request) =>
+          JudgmentTarget.match(request.target, {
+            draft: () => Result.failVoid,
+            file: () => Result.failVoid,
+            prd: () => Result.failVoid,
+            section: () => Result.succeed(Struct.assign(request, { round })),
+            stack: () => Result.failVoid,
+            task: ({ id }) =>
+              Option.match(HashMap.get(titles, id), {
+                onNone: () => Result.failVoid,
+                onSome: ({ title }) =>
+                  Result.succeed(
+                    Struct.assign(request, { round, target: { kind: "draft" as const, title } }),
+                  ),
+              }),
+          }),
+        ),
+      ),
+    );
     return Array.filterMap(result.judgments, (judgment) =>
       JudgmentTarget.match(judgment.target, {
         draft: () => Result.failVoid,
@@ -980,6 +1007,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
   );
   const routedDrafts = Array.map(drafts.current, (entry) => routed(entry, config));
   return {
+    asked: yield* Ref.get(asked),
     drafts: Array.map(routedDrafts, Struct.get("draft")),
     judgments: Array.flatten([
       sections.judgments,
@@ -992,6 +1020,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
 
 /** The input as it came, with no judgments: what `refine` returns when it cannot judge. */
 const unchanged = (input: RefineInput): Refined => ({
+  asked: [],
   drafts: input.drafts,
   judgments: [],
   spec: input.spec,

@@ -2,6 +2,7 @@ import { operations, type Config } from "@prddd/contract";
 import { Array, Effect, Layer, Option, Ref, Struct } from "effect";
 import { judgePlan } from "../commands/judge.ts";
 import { JUDGING_SKIPPED } from "../commands/plan.ts";
+import { ExampleStore } from "../examples.ts";
 import { Judge } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { loadConfig } from "../workspace.ts";
@@ -44,7 +45,7 @@ export const judgeOperation = Struct.assign(operations.judge, {
       }
       const { judgments } = yield* judgePlan(input).pipe(
         Effect.provideService(Judge, judge.value),
-        Effect.provide(callProgress),
+        Effect.provide(Layer.mergeAll(callProgress, ExampleStore.inOperation)),
       );
       return {
         judgments,

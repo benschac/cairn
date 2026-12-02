@@ -27,6 +27,7 @@ import { runOperation } from "../operations/run.ts";
 import { reportOperationError } from "../operations/cli.ts";
 import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { replaceFile } from "../atomic-write.ts";
+import { storeExamples } from "../examples.ts";
 import { Judge } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { checkedEntry } from "../operations/paths.ts";
@@ -215,7 +216,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
         catalogVersion: routing.catalog.version,
       }
     : {};
-  const attributed = { ...judged, ...provenance };
+  const attributed = { ...Struct.omit(judged, ["asked"]), ...provenance };
   const judgments = Struct.evolve(attributed, {
     judgments: (all) =>
       Array.map(all, (judgment) => {
@@ -264,6 +265,8 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   const path = yield* Path.Path;
   const root = yield* (yield* MainCheckout).root;
   const written = Struct.evolve(judgments, { judgments: Array.appendAll(history) });
+  // Before the file is written and any judgment is shown: a label can then name its example.
+  yield* storeExamples(written.judgments, judged.asked);
   const text = yield* judgmentsText(written);
   const target = path.join(root, CAIRN_DIRECTORY, "judgments.json");
   const recorder = yield* Effect.serviceOption(WriteLog);

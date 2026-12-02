@@ -921,7 +921,7 @@ it.effect("without TYPESAFE_API_KEY refine returns its input unchanged with no j
     });
     const result = yield* refine(given, defaults);
     const splits = yield* taskSplitsOf;
-    expect(result).toEqual({ drafts: given.drafts, judgments: [], spec: given.spec });
+    expect(result).toEqual({ asked: [], drafts: given.drafts, judgments: [], spec: given.spec });
     expect(splits).toEqual([]);
   }).pipe(
     Effect.provide(

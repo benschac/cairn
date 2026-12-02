@@ -806,8 +806,8 @@ const recordingJudge = Effect.gen(function* () {
                 ordered: Array.map(tasks, ({ id }) => id),
                 stack: Array.map(stack.prdSections, ({ id }) => id),
               }),
-            ).pipe(Effect.as(previous))
-          : Effect.succeed(previous),
+            ).pipe(Effect.as({ ...previous, asked: [] }))
+          : Effect.succeed({ ...previous, asked: [] }),
     }),
   );
   return { judge, listed };
