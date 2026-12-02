@@ -3,8 +3,10 @@ import { Mount as UiMount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Effect, Option, Record, Stream, String } from "effect";
 
+import { nodeSearchOf } from "../highlight.ts";
 import { Message } from "../message.ts";
-import { ranOf } from "../reader.ts";
+import { ranOf, statusWordOf } from "../reader.ts";
+import type { SearchResult } from "../search.ts";
 import {
   ChainRow,
   chainCountsOf,
@@ -17,6 +19,7 @@ import { isTaskDimmed } from "../wires.ts";
 import type { Chain } from "../trace.ts";
 import { dotView, gateView, labelView } from "../ui/marks.ts";
 import { modelChipView } from "./modelView.ts";
+import { fieldView, titleView, withSearched } from "./nodeView.ts";
 
 /**
  * Brings the focused task's row to the middle of the stacks pane. The column is keyed by its
@@ -77,17 +80,25 @@ const taskRowView = (
   sections: Record.ReadonlyRecord<string, TraceSection>,
   isShowingModels: boolean,
   maybeChain: Option.Option<Chain>,
+  results: ReadonlyArray<SearchResult>,
+  maybeActive: Option.Option<Node>,
 ) => {
   const node: Node = { id: task.id, kind: "task" };
+  const search = nodeSearchOf(results, maybeActive, node);
   const isDone = task.status === "done" || task.status === "landed";
-  return h.button
-    .key(`chain-task-${task.id}`)
-    .attr("type", "button")
-    .class("chain-task")
-    .attr("data-chain-task", task.id)
-    .attr("data-side", row.side)
-    .attr("data-wire", `task:${task.id}`)
-    .attr("title", `${task.id} · ${task.title}`)
+  // It carries `data-task` as a chip does, so a search result or a link scrolls to it.
+  return withSearched(
+    h.button
+      .key(`chain-task-${task.id}`)
+      .attr("type", "button")
+      .class("chain-task")
+      .attr("data-task", task.id)
+      .attr("data-chain-task", task.id)
+      .attr("data-side", row.side)
+      .attr("data-wire", `task:${task.id}`)
+      .attr("title", `${task.id} · ${task.title} · ${statusWordOf(task.status)}`),
+    search,
+  )
     .attrs({
       "data-focus": row.side === "focus" ? "" : undefined,
       "data-done": isDone ? "" : undefined,
@@ -100,15 +111,18 @@ const taskRowView = (
     .on("focus", Message.HoveredNode({ node }))
     .on("blur", Message.LeftNode())
     .children(
-      h.span
-        .class("chain-task-head")
-        .children(
-          dotView(h, task.status),
-          h.span.class("chain-task-id").children(task.id),
-          h.span.class("chain-task-title").children(task.title),
-          task.gate.required && gateView(h),
-          isShowingModels && modelChipView(h, ranOf(task)),
-        ),
+      h.span.class("chain-task-head").children(
+        dotView(h, task.status),
+        h.span.class("chain-task-id").children(fieldView(h, search, "id", task.id)),
+        h.span.class("chain-task-title").children(titleView(h, search, task.title)),
+        // The dot is hidden from assistive technology; the status is said in words.
+        h.span
+          .class("chain-task-status")
+          .attr("data-chain-status", "")
+          .children(statusWordOf(task.status)),
+        task.gate.required && gateView(h),
+        isShowingModels && modelChipView(h, ranOf(task)),
+      ),
       Array.match(row.needs, {
         onEmpty: () => null,
         onNonEmpty: (needs) =>
@@ -134,19 +148,24 @@ const runView = (
     .attr("type", "button")
     .class("chain-run")
     .attr("data-chain-run", run.first)
-    .attr(
-      "data-holds",
-      Array.join(
-        Array.map(run.tasks, (task) => task.id),
-        " ",
-      ),
-    )
     .attr("data-side", run.side)
     .attr("aria-expanded", `${run.isOpen}`)
     .on("click", Message.ClickedChainRun({ first: run.first }));
   return run.isOpen
     ? Array.append(taskRows, button.children(`Fold ${range}`))
-    : [button.attr("data-wire", `run:${run.first}`).children(dotView(h, "done"), label)];
+    : [
+        button
+          .attr("data-wire", `run:${run.first}`)
+          // A closed run stands for its tasks, as a folded segment does, so a search finds it.
+          .attr(
+            "data-holds",
+            Array.join(
+              Array.map(run.tasks, (task) => task.id),
+              " ",
+            ),
+          )
+          .children(dotView(h, "done"), label),
+      ];
 };
 
 /** Over the column, where the count and legend are over the diagram. */
@@ -180,12 +199,14 @@ export const chainView = (
   chain: TaskChain,
   isShowingModels: boolean,
   maybeChain: Option.Option<Chain>,
+  results: ReadonlyArray<SearchResult>,
+  maybeActive: Option.Option<Node>,
 ) => {
   const tasks = Record.fromIterableWith(trace.tasks, (task) => [task.id, task]);
   const sections = specSectionsOf(trace);
   const taskView = (row: TaskRow) =>
     Array.map(Array.fromOption(Record.get(tasks, row.id)), (task) =>
-      taskRowView(h, task, row, sections, isShowingModels, maybeChain),
+      taskRowView(h, task, row, sections, isShowingModels, maybeChain, results, maybeActive),
     );
   const rows = Array.flatMap(Array.reverse(chain.rows), (row) =>
     ChainRow.match(row, {

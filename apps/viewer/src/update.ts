@@ -234,7 +234,8 @@ const isPrdSection = Schema.is(PrdSectionId);
 
 /**
  * What a link holds is cleared before its steps apply: the pin, the passage, the focus, the trail,
- * the code view and its highlighted turn. A link opens on the reader unless a step opens code.
+ * the code view and its highlighted turn. A task's chain goes too, so a stack or segment step finds
+ * its box in the diagram. A link opens on the reader unless a step opens code.
  */
 const clearedForLink = (model: Model): Model =>
   UiStruct.evolve(model, {
@@ -243,6 +244,8 @@ const clearedForLink = (model: Model): Model =>
     maybeTurnScroll: () => Option.none(),
     reader: (reader) =>
       UiStruct.evolve(reader, {
+        chainOpened: () => ({}),
+        maybeChained: () => Option.none(),
         maybeFocus: () => Option.none(),
         maybePassage: () => Option.none(),
         maybePinned: () => Option.none(),

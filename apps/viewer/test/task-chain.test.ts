@@ -1,9 +1,17 @@
 import { TaskId, TaskStatus } from "@prddd/contract";
 import { indexOf } from "@prddd/core/relation-index";
 import { expect, it } from "@effect/vitest";
-import { Array, Number, Option, Record, Result, Schema } from "effect";
+import { Array, HashSet, Number, Option, Record, Result, Schema } from "effect";
 
-import { ChainRow, chainTasksOf, taskChainIn, type ChainTask } from "../src/task-chain.ts";
+import {
+  ChainRow,
+  chainKeyOf,
+  chainTasksOf,
+  closedRunsOf,
+  taskChainIn,
+  type ChainTask,
+} from "../src/task-chain.ts";
+import { isKeyInChain } from "../src/wires.ts";
 
 const id = (n: number): TaskId => TaskId.make(`t${n}`);
 
@@ -149,6 +157,8 @@ it.prop(
       Record.fromEntries(Array.map(firsts, (first) => [first, true] as const)),
     ).chain;
     expect(Array.every(reopened.rows, (row) => !ChainRow.guards.Run(row) || row.isOpen)).toBe(true);
+    // Opening a run moves the rows, so what the wires are measured against changes with it.
+    expect(chainKeyOf(reopened) === chainKeyOf(chain)).toBe(Array.isReadonlyArrayEmpty(firsts));
   },
 );
 
@@ -156,3 +166,23 @@ it("a focus that names no task has no chain", () => {
   const tasks = planOf([{ back: [], status: "pending" }], 0);
   expect(Option.isNone(taskChainIn(tasks, indexOf({ tasks }), id(99), {}))).toBe(true);
 });
+
+it.prop(
+  "a curve's end on a closed run is in a hovered chain exactly when the chain holds one of its tasks",
+  [Plan, Pick, Finished, Pick],
+  ([generated, pick, finished, hovered]) => {
+    const tasks = planOf(generated, finished);
+    const { chain } = chainOf(tasks, pick);
+    const lit = id((hovered % Array.length(tasks)) + 1);
+    const hover = {
+      prd: HashSet.empty<string>(),
+      spec: HashSet.empty<string>(),
+      tasks: HashSet.fromIterable<string>([lit]),
+    };
+    Array.forEach(closedRunsOf(chain), (run) =>
+      expect(isKeyInChain(hover, `run:${run.root}`, closedRunsOf(chain))).toBe(
+        Array.contains(run.tasks, lit),
+      ),
+    );
+  },
+);
