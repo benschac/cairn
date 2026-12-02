@@ -1,0 +1,19 @@
+packages/cli/prompts/split-task-opening.md
+  s_b1a56e535d7c3d::t_10d55315569e63 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4861788909a40e209e63ecb825fdd3ba89bf8f60",
+  "prompts": {},
+  "sessions": {
+    "s_b1a56e535d7c3d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13b3c7a6-a688-4ee1-9f06-019922e87448",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
