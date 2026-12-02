@@ -1,0 +1,49 @@
+packages/cli/test/plan.test.ts
+  s_2e010eb98e75fd::t_20cc0b4bc5036d 486,553-554
+packages/cli/src/task-context.ts
+  s_2e010eb98e75fd::t_c6ff93ddeb750f 1-15,17-39,41-54,57-68
+  s_2e010eb98e75fd::t_fa53fb53c46d7d 16,40,55-56
+.cairn/prd.md
+  s_2e010eb98e75fd::t_60805a11726b8b 414-415
+packages/cli/src/commands/plan.ts
+  s_2e010eb98e75fd::t_c6ff93ddeb750f 135,1718-1721,1730-1734,1737-1738
+packages/cli/src/refine.ts
+  s_2e010eb98e75fd::t_c6ff93ddeb750f 225,227
+packages/cli/prompts/tasks.md
+  s_2e010eb98e75fd::t_c6ff93ddeb750f 8-9,42,56-57,64
+  s_2e010eb98e75fd::t_81a098dec4cc31 65
+packages/cli/src/planner.ts
+  s_2e010eb98e75fd::t_60805a11726b8b 806-809
+apps/viewer/src/demo-trace.json
+  s_2e010eb98e75fd::t_01ea7e00b4dba8 225,4835
+.cairn/spec.md
+  s_2e010eb98e75fd::t_60805a11726b8b 1006,2863
+packages/cli/test/plan-part.test.ts
+  s_2e010eb98e75fd::t_20cc0b4bc5036d 187-188,198,246,249,413-417,419-424,426,429,434-440,442-448,450,453-454,456-458
+  s_2e010eb98e75fd::t_319cbbafc0d3f6 401-412,425,427-428,430-433,449,451-452,455
+  s_2e010eb98e75fd::t_56a4c4ab624545 418,441
+  s_2e010eb98e75fd::t_952931762b7aa0 459
+.cairn/spec.json
+  s_2e010eb98e75fd::t_01ea7e00b4dba8 6992,7107,10853
+  s_2e010eb98e75fd::t_4533a10087398c 7191,11153,11315
+packages/cli/test/task-context.test.ts
+  s_2e010eb98e75fd::t_0d0346bb39f708 62,140
+  s_2e010eb98e75fd::t_20cc0b4bc5036d 1-61,63-96,98-139,141-148
+  s_2e010eb98e75fd::t_319cbbafc0d3f6 97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "09e9df319eb73831c01a06669fe0726ec5165ada",
+  "prompts": {},
+  "sessions": {
+    "s_2e010eb98e75fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9789eb3-1394-4fc6-9b80-5ee540462e75",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
