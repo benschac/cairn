@@ -53161,7 +53161,7 @@
         {
           "id": "spec.refactors.branching-conversations#r8",
           "level": "must",
-          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` from `sectionsMarkdownOf(spec, sections)`, which splits the spec's lines once, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds."
+          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` from `sectionsMarkdownOf(spec, sections)`, which joins each section's heading line to its parsed body, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds. A section the draft names twice is sent once, in the order first named, and an ID the spec does not have adds nothing."
         },
         {
           "id": "spec.refactors.branching-conversations#r9",
@@ -53316,7 +53316,7 @@
           "id": "spec.refactors.branching-conversations#t5",
           "kind": "example",
           "proves": [],
-          "text": "In `refine.test.ts`, two drafts split in one round share the rendered opening, which holds nothing of the spec, and each is sent only its own request and the sections it builds; splitting outside a branch, sending a split the whole spec, or dropping the opening fails it."
+          "text": "In `refine.test.ts`, two drafts split in one round share the rendered opening, which holds nothing of the spec, and each is sent only its own request and the sections it builds; one draft names its section twice and is sent it once. Splitting outside a branch, sending a split the whole spec, dropping the opening, or sending a repeated section twice fails it."
         },
         {
           "id": "spec.refactors.branching-conversations#t6",
@@ -53359,7 +53359,7 @@
           "prd.refactors.branching-conversations": "c0d8eab53d65cf81163ec6fab437a941b5f70839338a56bd2b6035f30e9bc5ca"
         }
       },
-      "indexedFrom": "cdf487519e98cd1acafd0fb20f7023a0621a17002a3af780753ceb086287f275"
+      "indexedFrom": "8285f838887c2b15d74636ffc184550d4a7db42453548b963c7c4ee364699a5c"
     },
     {
       "id": "spec.refactors.carrying-context",
