@@ -1,0 +1,21 @@
+.cairn/prd.md
+  s_2e010eb98e75fd::t_072ed8930968c3 414
+apps/viewer/src/demo-trace.json
+  s_2e010eb98e75fd::t_974ace7385c103 225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2289c6d76c1034fbbcee1b7421c53261e6fb5f2d",
+  "prompts": {},
+  "sessions": {
+    "s_2e010eb98e75fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9789eb3-1394-4fc6-9b80-5ee540462e75",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
