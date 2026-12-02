@@ -4,9 +4,9 @@ import { Array, HashSet, Match, Number, Option, Record, Schema } from "effect";
 
 import type { Box } from "./boxes.ts";
 import { ArrowLink, endKeyInOf } from "./boxes.ts";
+import { DetailNode } from "./detail.ts";
 import { Rect } from "./geometry.ts";
 import type { Model } from "./model.ts";
-import { Node } from "./trace.ts";
 import type { Measured } from "./wires.ts";
 
 /** The `data-wire` key of the stacks list: the origin the arrows are drawn from. */
@@ -120,8 +120,13 @@ export const arrowsOf = (
   );
 
 /** The task a node is, when it is one. */
-const taskOfNode = (node: Node): Option.Option<TaskId> =>
-  Node.match(node, { section: () => Option.none(), task: ({ id }) => Option.some(id) });
+const taskOfNode = (node: DetailNode): Option.Option<TaskId> =>
+  DetailNode.match(node, {
+    draft: () => Option.none(),
+    section: () => Option.none(),
+    task: ({ id }) => Option.some(id),
+    thread: () => Option.none(),
+  });
 
 /**
  * The task in focus: the hovered node when it is a task, which a chip sends on pointer enter and on

@@ -34,6 +34,7 @@ import {
 } from "./command.ts";
 import {
   DETAIL_HEADING_ID,
+  DetailNode,
   cutBackTo,
   endingOn,
   extendedBy,
@@ -54,7 +55,8 @@ import {
 import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } from "./dom.ts";
 import { Opened } from "./hosted/directory.ts";
 import { History, Reading } from "./hosted/historyModel.ts";
-import type { HostedModel } from "./hosted/model.ts";
+import { Account, Switcher, type HostedModel } from "./hosted/model.ts";
+import { Dialog } from "./hosted/sharing.ts";
 import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
 import {
@@ -125,7 +127,7 @@ export interface Return {
   readonly model: Model;
 }
 
-const nodeEquivalence = Schema.toEquivalence(Node);
+const nodeEquivalence = Schema.toEquivalence(DetailNode);
 
 const sameNode = Option.makeEquivalence(nodeEquivalence);
 
@@ -206,8 +208,10 @@ const withCodeRequested = (model: Model): Fetches => {
 /** The task the detail panel is on; none for a section or a task the trace lacks. */
 const detailTaskOf = (model: Model): Option.Option<TraceTask> =>
   Option.flatMap(nodeShownBy(model.detail), (node) =>
-    Node.match(node, {
+    DetailNode.match(node, {
+      draft: () => Option.none(),
       section: () => Option.none(),
+      thread: () => Option.none(),
       task: ({ id }) => Option.flatMap(traceOf(model), (trace) => taskOf(trace, id)),
     }),
   );
@@ -403,7 +407,7 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
       }),
     // A diff follows its task's step, so the trail ends on that task.
     diff: ({ head }) =>
-      Option.match(Option.filter(nodeShownBy(model.detail), Node.guards.task), {
+      Option.match(Option.filter(nodeShownBy(model.detail), DetailNode.guards.task), {
         onNone: () => model,
         onSome: ({ id }) =>
           UiStruct.evolve(model, {
@@ -852,11 +856,30 @@ export const update = (model: Model, message: Message): Return =>
   Option.match(model.maybeHosted, {
     onNone: () => pendingCancelled(model, message, updated(model, message)),
     onSome: (hosted) =>
-      isPrdPaneControl(message) &&
-      (Opened.guards.Shown(hosted.documents.opened) || isReadingRevision(hosted))
+      isReaderMessage(model, hosted, message)
         ? updated(model, message)
         : hostedUpdate(model, hosted, message),
   });
+
+/** Whether the reader of a hosted PRD answers a Message itself: its pane controls, and its passage selection and detail panel. */
+const isReaderMessage = (model: Model, hosted: HostedModel, message: Message): boolean => {
+  const isShown = Opened.guards.Shown(hosted.documents.opened);
+  return (
+    (isPrdPaneControl(message) && (isShown || isReadingRevision(hosted))) ||
+    (isShown &&
+      (isPanelControl(message) ||
+        (Message.is("PressedEscape")(message) && isEscapeForPanel(model, hosted))))
+  );
+};
+
+/**
+ * Escape closes the detail panel, a comment thread in the hosted reader, one step at a time. The
+ * sharing dialog and the workspace switcher, which are over the reader, take it first.
+ */
+const isEscapeForPanel = (model: Model, hosted: HostedModel): boolean =>
+  Array.isReadonlyArrayNonEmpty(model.detail) &&
+  Dialog.guards.Closed(hosted.sharing.dialog) &&
+  !(Account.guards.SignedIn(hosted.account) && !Switcher.guards.Closed(hosted.account.switcher));
 
 /** A revision's text is on the screen, in the same reader as a PRD, so its pane controls work. */
 const isReadingRevision = (hosted: HostedModel): boolean =>
@@ -872,6 +895,18 @@ const isPrdPaneControl = Message.isAnyOf([
   "ClickedSectionId",
   "CompletedCopySectionId",
   "ScrolledPrd",
+]);
+
+/**
+ * What the detail panel and the passage selection do by themselves, which the hosted reader of a PRD
+ * keeps for its comment threads: selecting a passage to comment on, and closing or stepping back
+ * in the panel.
+ */
+const isPanelControl = Message.isAnyOf([
+  "ClearedPassageSelection",
+  "ClickedCloseDetail",
+  "ClickedTrailStep",
+  "SelectedPassage",
 ]);
 
 // THE ADDRESS

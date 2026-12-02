@@ -5,6 +5,7 @@ import { Schema } from "effect";
 import { Refused } from "./api.ts";
 import { BillingMessage } from "./billing.ts";
 import { DocumentsMessage } from "./directory.ts";
+import { DiscussionMessage } from "./discussion.ts";
 import { DocLinksMessage } from "./docLinks.ts";
 import { EditorMessage } from "./editorModel.ts";
 import { HistoryMessage } from "./historyModel.ts";
@@ -23,6 +24,8 @@ export const HostedMessage = UiSchema.TaggedEnum({
   Documents: { message: DocumentsMessage },
   /** What happens to the links between PRDs and the backlinks (`docLinksUpdate.ts`). */
   DocLinks: { message: DocLinksMessage },
+  /** What happens to the comment threads (`discussion.ts`). */
+  Discussion: { message: DiscussionMessage },
   /** What happens to the plan's source revision and approvals (`planSource.ts`). */
   PlanSource: { message: PlanSourceMessage },
   /** What happens on the Members and Agents pages and the invitation page (`settings.ts`). */

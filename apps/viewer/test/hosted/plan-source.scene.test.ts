@@ -20,6 +20,7 @@ import { fetchApprovals, fetchPlanRecord, fetchRevisions } from "../../src/hoste
 import { DocumentsMessage, Opened } from "../../src/hosted/directory.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
+import { LoadThreads } from "../../src/hosted/discussionUpdate.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { PlanSource, PlanSourceMessage, type PlanFacts } from "../../src/hosted/plan.ts";
 import { LoadPlanSource, planSourceMessage } from "../../src/hosted/planSource.ts";
@@ -33,7 +34,15 @@ import { detailView } from "../../src/view/detailView.ts";
 import { PressDivider } from "../../src/view/dividerView.ts";
 import { INITIAL_WIDTHS } from "../../src/panes.ts";
 import { byRole, containing, data, notContaining, prdScrolledTo } from "../fixtures.ts";
-import { PERSONAL, docLinksLoaded, documentOf, inHostedBuild, meOf, signedIn } from "./support.ts";
+import {
+  PERSONAL,
+  threadsLoaded,
+  docLinksLoaded,
+  documentOf,
+  inHostedBuild,
+  meOf,
+  signedIn,
+} from "./support.ts";
 
 // What a plan says of the PRD revision it was made from, and what an approval says of the one it was
 // approved against (spec.hosted-launch.plan-source). The server's routes are not built: the Scenes
@@ -123,6 +132,7 @@ const opened = (view: ReturnType<typeof viewAt>) =>
       ),
     );
     s.resolve(LoadDocLinks.make({ document: view.id }), docLinksLoaded(view.id));
+    s.resolve(LoadThreads.make({ document: view.id }), threadsLoaded(view.id));
     s.pipe(prdScrolledTo("prd.roadmap"));
     return s;
   });

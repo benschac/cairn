@@ -4,7 +4,7 @@ import { Array, HashSet, MutableRef, Number, Option, Order, Schema, String } fro
 
 import { stackBoxesOf } from "./boxes.ts";
 import { codeScreenOf } from "./codeView.ts";
-import { nodeShownBy } from "./detail.ts";
+import { nodeShownBy, planNodeOf } from "./detail.ts";
 import { copyLinksOf } from "./links.ts";
 import { Message } from "./message.ts";
 import { Screen, loadedTraceOf, type Menu, type MenuPage, type Model } from "./model.ts";
@@ -183,7 +183,10 @@ const pageCommand = (id: CommandId, title: string, page: MenuPage): MenuCommand 
 /** The task the detail panel shows, when it has commits to open the code view on. */
 const codeTaskOf = (model: Model): Option.Option<TaskId> =>
   Option.flatMap(
-    Option.all({ node: nodeShownBy(model.detail), trace: loadedTraceOf(model.trace) }),
+    Option.all({
+      node: Option.flatMap(nodeShownBy(model.detail), planNodeOf),
+      trace: loadedTraceOf(model.trace),
+    }),
     ({ node, trace }) =>
       Node.match(node, {
         section: () => Option.none(),

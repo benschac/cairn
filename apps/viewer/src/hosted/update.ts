@@ -34,6 +34,7 @@ import {
   type HostedModel,
   type Way,
 } from "./model.ts";
+import { discussionFollowed, discussionUpdated } from "./discussionUpdate.ts";
 import { docLinksFollowed, docLinksUpdated } from "./docLinksUpdate.ts";
 import { isOpenAt } from "./guard.ts";
 import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
@@ -469,6 +470,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
           opened(next, nextHosted, Option.some(route), "push"),
         ),
       ),
+    Discussion: ({ message }) => discussionUpdated(model, hosted, message),
     DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
     Settings: ({ message }) => settingsUpdated(model, hosted, message),
@@ -680,7 +682,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
  * settles) is ignored rather than drawn on a screen that has no reader.
  */
 export const hostedUpdate = (model: Model, hosted: HostedModel, message: Message): Return =>
-  docLinksFollowed(planSourceFollowed(hostedStep(model, hosted, message)));
+  discussionFollowed(docLinksFollowed(planSourceFollowed(hostedStep(model, hosted, message))));
 
 const hostedStep = (model: Model, hosted: HostedModel, message: Message): Return =>
   Match.value(message).pipe(

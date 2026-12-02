@@ -10,6 +10,7 @@ import {
   roomEvents,
 } from "../../src/hosted/live.ts";
 import { NO_BILLING } from "../../src/hosted/billing.ts";
+import { NO_DISCUSSION } from "../../src/hosted/discussion.ts";
 import { NO_DOC_LINKS } from "../../src/hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "../../src/hosted/plan.ts";
 import { NO_SETTINGS } from "../../src/hosted/settings.ts";
@@ -168,6 +169,7 @@ const OTHER = "doc_dddddddddddd";
 const gettingDocuments = (document: string): HostedModel => ({
   account: Account.Checking(),
   billing: NO_BILLING,
+  discussion: NO_DISCUSSION,
   docLinks: NO_DOC_LINKS,
   documents: UiStruct.evolve(NO_DOCUMENTS, { opened: () => Opened.Loading({ document }) }),
   editor: Editor.Loading({ document, kind: "prd" }),
