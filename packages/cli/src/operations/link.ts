@@ -46,6 +46,7 @@ const rendered = (step: Step): Option.Option<LinkArg> =>
       segment: ({ root }) => Option.some<LinkArg>({ segment: root }),
       turn: ({ session, turn }) => Option.some<LinkArg>({ turn: `${session}/${turn}` }),
       note: ({ id }) => Option.some<LinkArg>({ note: id }),
+      statement: () => Option.none<LinkArg>(),
     }),
   );
 export const linkError = toolFailure(

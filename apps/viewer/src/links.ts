@@ -456,6 +456,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
       });
     },
     note: () => stops("notes-unavailable", "Notes are not stored yet."),
+    statement: () => stops("section-missing", "Statements do not open in the viewer yet."),
     passage: ({ quote, section }) =>
       Option.match(sectionOf(trace, section), {
         onNone: () => deleted(section),
@@ -582,6 +583,7 @@ const stepNameOf: (step: Step) => string = Step.match({
   passage: ({ section }) => `a passage of ${section}`,
   section: ({ id }) => `section ${id}`,
   segment: ({ root }) => `the finished trunk from ${root}`,
+  statement: ({ id }) => `statement ${id}`,
   stack: ({ root }) => `the stack from ${root}`,
   task: ({ id }) => `task ${id}`,
   turn: ({ turn }) => `turn ${turn}`,
@@ -942,6 +944,7 @@ export const linkTargetsOf = (trace: Trace, step: Step): ReadonlyArray<ScrollTar
     file: () => [],
     lines: () => [],
     note: () => [],
+    statement: () => [],
     passage: ({ section }) => nearest([LINK_PASSAGE_SELECTOR, sectionSelector(section)]),
     section: ({ id }) =>
       isPrdSection(id)

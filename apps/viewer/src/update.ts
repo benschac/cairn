@@ -394,6 +394,7 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
     lines: (lines) =>
       inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.some(lines) })),
     note: () => model,
+    statement: () => model,
     passage: (passage) =>
       isPrdSection(passage.section)
         ? marked(pinnedOn(shownInPrd(model, passage.section), passage.section), passage)
