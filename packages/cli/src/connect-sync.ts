@@ -332,13 +332,20 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
   yield* Effect.forEach(["cairn.db", "cairn.db-wal", "cairn.db-shm"], (name) =>
     checkedConnectEntry(path.join(directory, name), "File"),
   );
+  const before = yield* fs.readFile(manifestFile);
   const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
   const encoded = yield* Schema.encodeEffect(Trace)(built.trace());
   const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
   const shared = yield* encodeShared(snapshot);
   const hash = sha256(shared);
   if (state.traceHash === hash) return false;
+  // The record must describe the manifest the trace was built from: one replaced while the trace
+  // was read goes up with the next sync, which its change starts under --watch.
   const bytes = yield* fs.readFile(manifestFile);
+  if (sha256(before) !== sha256(bytes)) {
+    yield* Console.log("The manifest changed while the plan was built; the next sync uploads it.");
+    return false;
+  }
   yield* client.call(
     client.api.plans.upload({
       params: { id: documentId },
