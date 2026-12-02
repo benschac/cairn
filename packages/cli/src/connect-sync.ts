@@ -257,12 +257,13 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   });
   // Settled means both sides agree, so a conflict copy left from before is stale: a later edit
   // must not be taken for a merge against it.
-  const settled = (mark: Option.Option<Mark>) =>
+  // `deferred` is a local edit the hosted side has not saved, which the plan must not carry.
+  const settled = (mark: Option.Option<Mark>, deferred = false) =>
     Effect.as(
       fs
         .remove(conflictCopy)
         .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void)),
-      { mark, conflict: Option.none<string>(), deferred: false },
+      { mark, conflict: Option.none<string>(), deferred },
     );
   if (Option.isSome(localHash) && localChanged && remoteChanged && input.current !== null) {
     const hosted = yield* read(input.current);
@@ -296,15 +297,18 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
       const view = yield* reader.call(reader.api.documents.read({ params }));
       const now = kind === "prd" ? view.current.prd : view.current.spec;
       return yield* now === null
-        ? Effect.succeed({ mark: recorded, conflict: Option.none<string>(), deferred: false })
+        ? Effect.succeed({ mark: recorded, conflict: Option.none<string>(), deferred: true })
         : Effect.flatMap(read(now), conflict);
     }
     // The Worker gives sections their IDs, so what it stored can differ from what was sent. The
     // local file takes the stored text unless it was edited again during the save, and then the next
     // sync saves that edit on top of this revision.
-    if (saved.value.hash !== localHash.value)
-      yield* replaceIfUnchanged(file, local, saved.value.markdown);
-    return yield* settled(Option.some(markOf(saved.value)));
+    // An edit that is still in the file is not saved, so the plan waits for the next sync.
+    const kept =
+      saved.value.hash !== localHash.value
+        ? yield* replaceIfUnchanged(file, local, saved.value.markdown)
+        : yield* Effect.map(readDocument(file), (now) => Equal.equals(now, local));
+    return yield* settled(Option.some(markOf(saved.value)), !kept);
   }
   if (remoteChanged && input.current !== null) {
     const hosted = yield* read(input.current);
@@ -312,7 +316,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
     const placed =
       Option.contains(localHash, hosted.hash) ||
       (yield* replaceIfUnchanged(file, local, hosted.markdown));
-    if (!placed) return { mark: recorded, conflict: Option.none<string>(), deferred: false };
+    if (!placed) return { mark: recorded, conflict: Option.none<string>(), deferred: true };
     return yield* settled(Option.some(markOf(hosted)));
   }
   return yield* settled(Option.isSome(merged) ? merged : recorded);
@@ -564,7 +568,7 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
   const state = yield* reader.call(reader.api.roomState.state({ params }));
   // The trace carries the documents' text, so a plan waits while an edit to them waits.
   if (prd.deferred || spec.deferred)
-    yield* Console.log("The plan waits until a person's session saves the document edits.");
+    yield* Console.log("The plan waits until the document edits are saved.");
   else if (Option.isSome(prd.conflict) || Option.isSome(spec.conflict))
     yield* Console.log("The plan waits until the documents are merged.");
   else if (yield* syncPlan(root, directory, documentId, state, reader))
