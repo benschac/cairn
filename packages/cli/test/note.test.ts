@@ -241,6 +241,8 @@ it.effect("a session with no task among the arguments gives its task, and a stra
           id,
           log: "",
           model: null,
+          parentId: null,
+          purpose: null,
           redactions: {},
           startedAt: null,
           taskId: taskId("t76"),
