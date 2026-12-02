@@ -1,0 +1,41 @@
+packages/cli/test/connect-sync.test.ts
+  s_b204c1df8b45b9::t_dd6ec82f648f45 724
+  s_b204c1df8b45b9::t_a5adecb33bae56 589-597,605-607,621,623,716-723,725-736
+  s_e716d089e5ebe4::t_e23b41c963d1af 737-738
+packages/cli/src/connect-sync.ts
+  s_b204c1df8b45b9::t_8cb26c0d68135a 332
+  s_b204c1df8b45b9::t_f4ec4bb6e4abb4 2,26,39,148-153,327,331,333-338,346-347,349,417,424,433-443,451-453,455-460,486-488,502-503,555,570,620-621,623
+  s_b204c1df8b45b9::t_dde73209e21919 77-78,98-103,108-114,119,122-126
+  s_b204c1df8b45b9::t_9c1dd1aa2cd16b 489
+  s_b204c1df8b45b9::t_6d6d60faf68ee3 60-71,104-105,107
+  s_b204c1df8b45b9::t_4456ea9a5c7869 348
+  s_b204c1df8b45b9::t_791c0666e19c0e 106
+  s_b204c1df8b45b9::t_0ab0cd01e9ef13 498
+packages/cli/src/file-lock.ts
+  s_b204c1df8b45b9::t_00cfc3b202764a 39-41,55-64
+  s_e716d089e5ebe4::t_639e90c3f8a75a 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "345c076f426796bd65e794116fbabf89f843c7c6",
+  "prompts": {},
+  "sessions": {
+    "s_b204c1df8b45b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fd4732c-4b0a-4305-932f-d21ec0c3e226",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_e716d089e5ebe4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23851-3b34-7f80-b04a-1ce790575c60",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
