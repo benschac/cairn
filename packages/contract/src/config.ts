@@ -470,6 +470,19 @@ const AttemptLimits = Schema.Struct({
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
 });
+/**
+ * The check the orchestrator runs in a task's worktree when its agent stops
+ * (`spec.orchestrator-adapter.attempts-and-verification`).
+ */
+const Verify = Schema.Struct({
+  command: Schema.NonEmptyString.check(Schema.isPattern(/\S/u))
+    .annotate({
+      description:
+        "The shell command the orchestrator runs in the task's worktree when the agent stops. Exit 0 verifies the attempt; any other exit fails it with reason `checks`.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed("pnpm check"))),
+});
+
 export const Config = Schema.Struct({
   attempts: AttemptLimits.annotate({
     description: "When a task that keeps failing stops being tried again.",
@@ -505,6 +518,9 @@ export const Config = Schema.Struct({
   })
     .annotate({ description: "What else to remove from session logs before they are stored." })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  verify: Verify.annotate({
+    description: "How the orchestrator decides whether an attempt passed.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   version: Schema.Literal(1)
     .annotate({ description: "The config format's version. 1 is the only one." })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
