@@ -3,6 +3,7 @@ import { Array, DateTime, Effect, Number, Option, Predicate, Schema } from "effe
 import { Route } from "./attempts.ts";
 import { Slug } from "./ids.ts";
 import { Reasoning } from "./manifest.ts";
+import { WellFormedText } from "./note.ts";
 import { MaxRefinementRounds } from "./refinement.ts";
 
 /** The task categories the PRD names (`prd.outcomes.categories`), and what each is for. */
@@ -436,6 +437,43 @@ const Routing = Schema.Struct({
 });
 
 /**
+ * A subscription prddd's sessions run on (`spec.sessions.subscription-allowance`). Its allowance
+ * snapshots are kept per window, and an optional fee is allocated to its sessions. None of it is a
+ * provider charge, and none of it caps spending.
+ */
+export const Subscription = Schema.Struct({
+  id: WellFormedText.check(Schema.isPattern(/^[^:]+$/u)).annotate({
+    description:
+      "The subscription's name, such as `codex-pro`, with no colon. Its allowances are named `<id>:<window>`.",
+  }),
+  harness: Schema.NonEmptyString.annotate({
+    description: "The agent CLI the subscription signs in, such as `codex`.",
+  }),
+  exclusive: Schema.Boolean.annotate({
+    description:
+      "Whether the account is used for nothing but prddd. Only then can a session's share of the allowance be claimed, and only when no other stored session overlaps it.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  fee: Schema.optionalKey(
+    Schema.Struct({
+      amount: rate.annotate({ description: "What the subscription costs each period." }),
+      currency: Schema.NonEmptyString.annotate({
+        description: "The fee's currency, such as `USD`.",
+      }),
+      period: Schema.Literals(["month", "year"]).annotate({
+        description: "How often the fee is charged.",
+      }),
+      share: Unit.annotate({
+        description: "The part of the fee, from 0 to 1, allocated to prddd.",
+      }),
+    }).annotate({
+      description:
+        "The subscription fee. Its share is spread over the period's sessions in proportion to their API-equivalent estimates, as `Allocated subscription cost`.",
+    }),
+  ),
+});
+export type Subscription = typeof Subscription.Type;
+
+/**
  * `.cairn/config.json`. Every field has a default, so `{}` decodes to the defaults, and a
  * missing file is read as `{}`.
  */
@@ -518,6 +556,20 @@ export const Config = Schema.Struct({
   })
     .annotate({ description: "What else to remove from session logs before they are stored." })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
+  subscriptions: Schema.Array(Subscription)
+    .annotate({
+      description:
+        "The subscriptions sessions run on, for allowance tracking and fee allocation, each with its own id. They stay in `cairn.db` and the private trace fields.",
+    })
+    .check(
+      Schema.makeFilter((subscriptions) =>
+        Array.length(Array.dedupeWith(subscriptions, (a, b) => a.id === b.id)) ===
+        Array.length(subscriptions)
+          ? undefined
+          : "Each subscription needs its own id.",
+      ),
+    )
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed<ReadonlyArray<Subscription>>([]))),
   verify: Verify.annotate({
     description: "How the orchestrator decides whether an attempt passed.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
