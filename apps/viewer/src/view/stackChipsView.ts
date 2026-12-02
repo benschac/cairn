@@ -25,6 +25,7 @@ import { Message } from "../message.ts";
 import type { Focus } from "../model.ts";
 import { currentTasksOf, planCountsOf, ranOf, relationsOf } from "../reader.ts";
 import type { SearchResult } from "../search.ts";
+import type { TaskChain } from "../task-chain.ts";
 import { Node, type Chain } from "../trace.ts";
 import { dotView, labelView } from "../ui/marks.ts";
 import {
@@ -36,6 +37,7 @@ import {
   type Measured,
 } from "../wires.ts";
 import { arrowsView } from "./arrowsView.ts";
+import { chainView } from "./chainView.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { withModel, modelMarkView } from "./modelView.ts";
 import { fieldView, withSearched } from "./nodeView.ts";
@@ -148,7 +150,7 @@ const chipView = (
       .attr("data-wire", taskKey(task.id))
       .attr("title", title)
       .attr("aria-label", title)
-      .on("click", Message.ClickedTask({ id: task.id }))
+      .on("click", Message.ClickedChip({ id: task.id }))
       // A node is hovered on pointer enter and on focus, and left on pointer leave and on blur.
       .on("mouseenter", Message.HoveredNode({ node }))
       .on("mouseleave", Message.LeftNode())
@@ -454,24 +456,21 @@ export const stackChipsView = (
   maybeActive: Option.Option<Node>,
   maybeLinkFocus: Option.Option<Focus>,
   maybeCopiedLink: Option.Option<string>,
+  maybeTaskChain: Option.Option<TaskChain> = Option.none(),
 ) => {
   const current = currentTasksOf(trace, maybeCurrent);
   const maybeChain = hoverChainOf(trace, maybeHovered);
   const hasCurrent = Option.isSome(maybeCurrent);
-  const boxes = stackBoxesOf(trace.tasks, unfolded, relationsOf(trace));
-  const dependencies = dependencyLinksOf(trace, boxes, maybeFocus);
-  const levels = pipe(
-    Array.groupBy(boxes, (box) => `${box.stack.level}`),
-    Record.values,
-    Array.sortWith((row) => Array.headNonEmpty(row).stack.level, Order.flip(Order.Number)),
-  );
-  return h.div
-    .class("stacks-pane")
-    .attr("role", "region")
-    .attr("aria-label", "Stacks")
-    .attr("data-stacks-pane", "")
-    .onMount(ScrollStacksToBottom())
-    .children(
+  // The diagram is worked out only when it is drawn: a chain in the pane draws no box or arrow.
+  const diagramView = () => {
+    const boxes = stackBoxesOf(trace.tasks, unfolded, relationsOf(trace));
+    const dependencies = dependencyLinksOf(trace, boxes, maybeFocus);
+    const levels = pipe(
+      Array.groupBy(boxes, (box) => `${box.stack.level}`),
+      Record.values,
+      Array.sortWith((row) => Array.headNonEmpty(row).stack.level, Order.flip(Order.Number)),
+    );
+    return [
       overviewView(h, trace, current, isShowingModels),
       h.div
         .class("stacks-list")
@@ -509,6 +508,19 @@ export const stackChipsView = (
               ),
           ),
         ),
+    ];
+  };
+  return h.div
+    .class("stacks-pane")
+    .attr("role", "region")
+    .attr("aria-label", "Stacks")
+    .attr("data-stacks-pane", "")
+    .onMount(ScrollStacksToBottom())
+    .children(
+      Option.match(maybeTaskChain, {
+        onNone: diagramView,
+        onSome: (chain) => chainView(h, trace, chain, isShowingModels, maybeChain),
+      }),
       h.div.class("base-bar").attr("data-base-branch", trace.baseBranch).children(trace.baseBranch),
     );
 };

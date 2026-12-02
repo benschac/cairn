@@ -157,6 +157,10 @@ export const Reader = Schema.Struct({
   density: Density,
   /** The finished trunks opened, by the root of their stack. A trunk not named here is folded. */
   unfolded: Schema.Record(TaskId, Schema.Boolean),
+  /** The task whose chain the stacks pane shows in place of the diagram, if a chip was clicked. */
+  maybeChained: Schema.Option(TaskId),
+  /** The runs of finished tasks opened in the chain, by their first task. */
+  chainOpened: Schema.Record(TaskId, Schema.Boolean),
   /** The cards opened or closed on their own, apart from the density. */
   opened: Schema.Record(SectionId, Schema.Boolean),
   /** The PRD pane shows its headings without their prose. Off at first. */

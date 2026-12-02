@@ -12,6 +12,7 @@ import { roomReaders, type Model } from "../model.ts";
 import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
+import { chainTasksOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
@@ -28,20 +29,28 @@ import { MeasureWires, WIRES_ATTRIBUTE, wiresView } from "./wiresView.ts";
 const unfoldedRootsOf = (unfolded: Record.ReadonlyRecord<string, boolean>): ReadonlyArray<string> =>
   Record.keys(Record.filter(unfolded, (isUnfolded) => isUnfolded));
 
-/** What the body's `data-wires` holds: the current section, the chip style and the unfolded roots. */
+/**
+ * What the body's `data-wires` holds: the current section, the chip style, the unfolded roots and
+ * the tasks of a chain the stacks pane shows.
+ */
 const wiresAttributeOf = (
   maybeCurrent: Option.Option<string>,
   isShowingModels: boolean,
   unfolded: Record.ReadonlyRecord<string, boolean>,
+  maybeTaskChain: Option.Option<TaskChain>,
 ): string =>
   Array.join(
-    Array.appendAll(
+    Array.flatten([
       [Option.getOrElse(maybeCurrent, () => ""), isShowingModels ? "models" : "plain"],
       Array.match(unfoldedRootsOf(unfolded), {
         onEmpty: () => [],
         onNonEmpty: (roots) => [Array.join(roots, " ")],
       }),
-    ),
+      // A chain shown, or a run opened in it, moves every row without resizing a pane.
+      Array.map(Option.toArray(maybeTaskChain), (chain) =>
+        Array.join(Array.prepend(chainTasksOf(chain), "chain"), " "),
+      ),
+    ]),
     "|",
   );
 
@@ -175,6 +184,9 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
     onSome: (button) => button.section,
   });
   const isSelectionOverLimit = Option.exists(maybePassageButton, (button) => button.isOverLimit);
+  const maybeTaskChain = Option.flatMap(model.reader.maybeChained, (focus) =>
+    taskChainOf(trace, focus, model.reader.chainOpened),
+  );
   return h.div
     .class("reader")
     .attr("data-reader", "")
@@ -226,7 +238,12 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
         // current section, whether the model chips wrap the rows, and the unfolded trunks.
         .attr(
           WIRES_ATTRIBUTE,
-          wiresAttributeOf(maybeCurrent, model.isShowingModels, model.reader.unfolded),
+          wiresAttributeOf(
+            maybeCurrent,
+            model.isShowingModels,
+            model.reader.unfolded,
+            maybeTaskChain,
+          ),
         )
         .onMount(MeasureWires())
         .children(
@@ -279,6 +296,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             active,
             model.reader.maybeFocus,
             copiedLink,
+            maybeTaskChain,
           ),
           dividerView(h, "stacks", model.widths),
           wiresView(
@@ -288,6 +306,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.maybeMeasuredWires,
             maybePreview,
             model.reader.unfolded,
+            maybeTaskChain,
           ),
         ),
       Array.match(model.detail, {
