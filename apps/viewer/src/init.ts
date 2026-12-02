@@ -94,10 +94,12 @@ export const init = (url?: Url): Return => {
       turnScrollRequest: 0,
       presenceConnection: PresenceConnection.Connecting(),
       reader: {
+        chainOpened: {},
         density: "summary",
         isLinksTransitive: false,
         isPrdCondensed: false,
         maybeAtTop: Option.none(),
+        maybeChained: Option.none(),
         maybeFocus: Option.none(),
         maybeLinksOpen: Option.none(),
         maybeMarked: Option.none(),

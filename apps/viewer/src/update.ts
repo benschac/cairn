@@ -679,6 +679,13 @@ const searchedWith = (model: Model, search: SearchState) => ({
 const pinToggled = (maybePinned: Option.Option<PrdSectionId>, id: PrdSectionId) =>
   Option.contains(maybePinned, id) ? Option.none() : Option.some(id);
 
+/** The stacks pane shows every stack again, and the chain's runs are forgotten. */
+const withoutChain = (model: Model): Model =>
+  UiStruct.evolve(model, {
+    reader: (reader) =>
+      UiStruct.evolve(reader, { chainOpened: () => ({}), maybeChained: () => Option.none() }),
+  });
+
 /** Nothing is marked by a spec card's chip any more. */
 const unmarked = (model: Model): Model =>
   UiStruct.evolve(model, {
@@ -914,6 +921,31 @@ const updated = (model: Model, message: Message) =>
     }),
     // A task row or a chip starts a new trail on that task.
     ClickedTask: ({ id }) => detailTrailed(unmarked(model), openedOn({ id, kind: "task" })),
+    // A chip opens the detail as a task row does, and the stacks pane shows the task's chain.
+    ClickedChip: ({ id }) =>
+      UiStruct.evolve(detailTrailed(unmarked(model), openedOn({ id, kind: "task" })), {
+        model: (opened) =>
+          UiStruct.evolve(opened, {
+            reader: (reader) =>
+              UiStruct.evolve(reader, {
+                chainOpened: () => ({}),
+                maybeChained: () => Option.some(id),
+              }),
+          }),
+      }),
+    // A run in the chain opens or folds on its own: it sends no command and is not in the link.
+    ClickedChainRun: ({ first }) => ({
+      model: UiStruct.evolve(model, {
+        reader: (reader) =>
+          UiStruct.evolve(reader, {
+            chainOpened: Record.set(
+              first,
+              !Option.getOrElse(Record.get(reader.chainOpened, first), () => false),
+            ),
+          }),
+      }),
+    }),
+    ClickedAllStacks: () => ({ model: withoutChain(model) }),
     ClickedDetailNode: ({ node }) => detailTrailed(model, extendedBy(model.detail, node)),
     ClickedTrailStep: ({ index }) => detailTrailed(model, cutBackTo(model.detail, index)),
     ClickedCloseDetail: () => ({ model: UiStruct.evolve(model, { detail: () => [] }) }),
@@ -1139,8 +1171,8 @@ const updated = (model: Model, message: Message) =>
     }),
     // It is the reader's key: on any other screen it does nothing. With the detail panel open it
     // goes back one step, which closes the panel at the first; then an open links list closes;
-    // otherwise it unpins, which takes a linked PRD passage with the pin, and clears a linked
-    // stack's focus.
+    // then a chain in the stacks pane gives way to every stack; otherwise it unpins, which takes a
+    // linked PRD passage with the pin, and clears a linked stack's focus.
     PressedEscape: () =>
       Screen.guards.Reader(model.screen)
         ? Array.match(model.detail, {
@@ -1152,17 +1184,21 @@ const updated = (model: Model, message: Message) =>
                         UiStruct.evolve(reader, { maybeLinksOpen: () => Option.none() }),
                     }),
                   }
-                : {
-                    model: UiStruct.evolve(unmarked(model), {
-                      clipboard: dismissCopy,
-                      reader: (reader) =>
-                        UiStruct.evolve(reader, {
-                          maybeFocus: () => Option.none(),
-                          maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
-                          maybePinned: () => Option.none(),
-                        }),
-                    }),
-                  },
+                : Option.isSome(model.reader.maybeChained)
+                  ? { model: withoutChain(model) }
+                  : {
+                      model: UiStruct.evolve(unmarked(model), {
+                        clipboard: dismissCopy,
+                        reader: (reader) =>
+                          UiStruct.evolve(reader, {
+                            maybeFocus: () => Option.none(),
+                            maybePassage: Option.filter(
+                              (passage) => !isPrdSection(passage.section),
+                            ),
+                            maybePinned: () => Option.none(),
+                          }),
+                      }),
+                    },
             onNonEmpty: (trail) => detailTrailed(model, wentBack(trail)),
           })
         : { model },

@@ -74,6 +74,12 @@ export const Message = UiSchema.TaggedEnum({
   ClickedSegment: { root: TaskId },
   /** A task row in a spec card: opens the task's detail. */
   ClickedTask: { id: TaskId },
+  /** A chip in the stacks pane, or a task in its chain: opens the task's detail and shows its chain. */
+  ClickedChip: { id: TaskId },
+  /** A run of finished tasks in the chain: opens it, or folds it again. Only the window keeps it. */
+  ClickedChainRun: { first: TaskId },
+  /** The chain's "All stacks" button: the stacks pane shows every stack again. */
+  ClickedAllStacks: {},
   /** A commit in the code view's tree. */
   ClickedTreeCommit: { sha: Sha },
   /** A file in the code view's tree. */

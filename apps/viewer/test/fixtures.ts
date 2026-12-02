@@ -24,6 +24,7 @@ import { PushUrl } from "../src/route.ts";
 import { PressDivider } from "../src/view/dividerView.ts";
 import { TrackPrdScroll } from "../src/view/prdPaneView.ts";
 import { ScrollStacksToBottom } from "../src/view/stackChipsView.ts";
+import { ScrollChainToFocus } from "../src/view/chainView.ts";
 import { MeasureWires } from "../src/view/wiresView.ts";
 import type { Measured } from "../src/wires.ts";
 import { init } from "../src/init.ts";
@@ -139,6 +140,9 @@ export const stacksScrolled = (s: ViewerSteps) =>
     ScrollStacksToBottom,
     stacksScrolledOf({ _tag: "CompletedScrollStacks", maybeChartWidth: Option.none() }),
   );
+
+/** A task's chain in the stacks pane brings its focus into view and sends nothing. */
+export const chainScrolled = (s: ViewerSteps) => s.expectMount(ScrollChainToFocus());
 
 /** The wires' mount answering with what it measured. */
 export const wiresMeasuredAs = (measured: Measured) => (s: ViewerSteps) =>

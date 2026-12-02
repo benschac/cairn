@@ -1,4 +1,4 @@
-import type { PrdSectionId, Trace } from "@prddd/contract";
+import type { PrdSectionId, TaskId, Trace } from "@prddd/contract";
 import { Mount as UiMount } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {
@@ -22,6 +22,7 @@ import { svgFor } from "../effect-ui/svg.ts";
 import { endKeyInOf, stackBoxesOf, type Trunk } from "../boxes.ts";
 import { rectOf, type Rect } from "../geometry.ts";
 import { Message } from "../message.ts";
+import { chainEndKeyOf, type TaskChain } from "../task-chain.ts";
 import { cardsOf, itemSpecsOf, relationsOf } from "../reader.ts";
 import type { Chain, Node } from "../trace.ts";
 import { Measured, hoverChainOf, isWireLit, linksOf, wiresOf, type Wire } from "../wires.ts";
@@ -232,15 +233,23 @@ export const wiresView = (
   maybeMeasured: Option.Option<Measured>,
   maybeHovered: Option.Option<Node>,
   unfolded: Record.ReadonlyRecord<string, boolean>,
+  maybeTaskChain: Option.Option<TaskChain> = Option.none(),
 ) => {
   const maybeChain = hoverChainOf(trace, maybeHovered);
   const boxes = stackBoxesOf(trace.tasks, unfolded, relationsOf(trace));
   const trunks = Array.flatMap(boxes, (box) => Option.toArray(box.maybeTrunk));
+  // While a chain shows, a task's curve ends on its row or its closed run, and a task the column
+  // does not hold has no end, so its key is one nothing in the page carries.
+  const endKey = Option.match(maybeTaskChain, {
+    onNone: () => endKeyInOf(boxes),
+    onSome: (chain) => (id: TaskId) =>
+      Option.getOrElse(chainEndKeyOf(chain)(id), () => `off-chain:${id}`),
+  });
   const wires = Option.match(Option.all({ current: maybeCurrent, measured: maybeMeasured }), {
     onNone: (): ReadonlyArray<Wire> => [],
     onSome: ({ current, measured }) =>
       wiresOf(
-        linksOf(current, cardsOf(trace, current), endKeyInOf(boxes), itemSpecsOf(trace, current)),
+        linksOf(current, cardsOf(trace, current), endKey, itemSpecsOf(trace, current)),
         measured.boxes,
         measured.panes,
       ),

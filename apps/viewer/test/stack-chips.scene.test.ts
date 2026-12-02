@@ -14,6 +14,7 @@ import { PressDivider } from "../src/view/dividerView.ts";
 import {
   both,
   byRole,
+  chainScrolled,
   containing,
   data,
   forEachStep,
@@ -204,11 +205,12 @@ it.effect(
         .toHaveText(containing(`of ${demoTrace.tasks.length} tasks done`))
         .expect(summary)
         .toHaveText(containing("read up from main"))
-        // A dimmed chip still takes clicks.
+        // A dimmed chip still takes clicks: it opens the task and shows its chain.
         .click(chip(other.id))
         .pipe(pushedUrl, resolved(FocusDetailHeading, Message.CompletedFocusDetailHeading()))
         .expectMount(PressDivider({ pane: "detail" }))
-        .expect(chip(other.id))
+        .pipe(chainScrolled)
+        .expect(data("chain", other.id))
         .toExist();
     }),
 );

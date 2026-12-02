@@ -23,6 +23,7 @@ import {
   pushedUrl,
   stacksScrolled,
   styled,
+  chainScrolled,
   unfolded,
   unmeasuredWires,
   viewerScene,
@@ -212,12 +213,17 @@ it.effect(
  * Clicking a chip opens the panel on its task and moves focus to its heading. The task has commits,
  * so the panel asks for its whole diff, and the test answers it and the diff's mount.
  */
+/**
+ * Opens the task from its chip, then goes back to every stack: a chip's click shows the task's
+ * chain in the stacks pane, and the arrows are drawn over the diagram with the detail still open.
+ */
 const opening = (id: string) => (s: ViewerSteps) =>
   s
     .click(chip(id))
     .pipe(pushedUrl, focusedHeading)
     .expectMount(PressDivider({ pane: "detail" }))
-    .pipe(fetchedWholeOf(taskOf(id)), drawnDiff);
+    .pipe(chainScrolled, fetchedWholeOf(taskOf(id)), drawnDiff)
+    .click(data("all-stacks"));
 
 it.effect(
   "opening t68 in the detail panel with nothing hovered draws the same arrows, and closing it clears them",

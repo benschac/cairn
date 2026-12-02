@@ -1750,3 +1750,133 @@ li[data-item] > p > .links-button {
 .editor-text[readonly] {
   color: var(--muted);
 }
+
+/*
+ * A task's chain in the stacks pane: one column read up from the base branch, the first task
+ * needed at the bottom. Each row is a task with its title, gate, model and spec summaries, or a
+ * run of finished tasks folded into one row. A short line joins each row to the one above it.
+ */
+/* The pane keeps the diagram's width, which can be very wide; the column stays readable. */
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 44rem;
+  margin-top: auto;
+  padding: 12px 0 10px;
+}
+
+.chain-task,
+.chain-run {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 10px;
+  border: var(--line) solid var(--edge);
+  border-radius: var(--r-s);
+  background-color: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity var(--d-fade) ease-out,
+    border-color var(--d-fade) ease-out,
+    transform var(--d-press) var(--ease);
+}
+
+.chain-task:active,
+.chain-run:active {
+  transform: scale(0.99);
+}
+
+/* The line up to the row above: every row but the first in the column has one row over it. */
+.chain > * + *::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  height: 10px;
+  border-left: var(--line) solid var(--edge);
+}
+
+.chain-task[data-done] {
+  background-color: var(--green);
+}
+
+.chain-task[data-gated] {
+  border-color: var(--blocked);
+}
+
+.chain-task[data-focus] {
+  border-color: var(--ink);
+  box-shadow: var(--lift);
+}
+
+.chain-task[data-dimmed] {
+  opacity: 0.45;
+}
+
+.chain-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-s);
+}
+
+.chain-task-id {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.chain-task-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.chain-task-needs {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.chain-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chain-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--t-xs);
+}
+
+.chain-spec-title {
+  font-weight: 700;
+}
+
+.chain-spec-summary {
+  color: var(--muted);
+}
+
+.chain-run {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background-color: var(--green);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-run[aria-expanded="true"] {
+  padding: 1px 10px;
+  background-color: transparent;
+  color: var(--muted);
+}
