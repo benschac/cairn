@@ -483,7 +483,7 @@ it.effect("an edit at the first review reaches both the task proposal and the in
         {
           tasks: (_prd, spec, sections) =>
             Effect.sync(() => {
-              expect(spec).toContain(edit);
+              expect(spec).toContain(String.trimEnd(edit));
               expect(sections).toContain("spec.review-edit");
               return DRAFTS;
             }),
@@ -550,7 +550,8 @@ it.effect("a second run does not call Planner.spec and plans from the edited fil
       const manifest = yield* decodeManifest(manifestText);
       expect(Result.isSuccess(result)).toBe(true);
       expect(calls.specs).toEqual([]);
-      expect(Array.map(calls.tasks, ({ spec }) => spec)).toEqual([edited]);
+      // Every section is one to draft for, so the tasks call is sent all of them.
+      expect(Array.map(calls.tasks, ({ spec }) => spec)).toEqual([String.trimEnd(edited)]);
       expect(shown).toEqual([`${WRITE_QUESTION} `]);
       expect(Array.map(manifest.tasks, (task) => [task.id, task.title, task.branch])).toEqual([
         ["t1", "Add capture", "notes/01-add-capture"],

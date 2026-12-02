@@ -6989,7 +6989,7 @@
         {
           "id": "spec.planning.planner-service#r4",
           "level": "must",
-          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning."
+          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning; `prd plan` must pass it `taskContextOf(prd, spec, specSections)`, the sections to draft for, the sections they name in `Depends on` and the PRD sections they name in `Implements`, `Defers` and `Context`, each whole, once and in document order, and every existing task."
         },
         {
           "id": "spec.planning.planner-service#r5",
@@ -7104,7 +7104,7 @@
           "signature": "sections(prd, spec, prdSections)"
         },
         {
-          "description": "Returns TaskDraft[] for the given spec sections.",
+          "description": "Returns TaskDraft[] for the given spec sections, from the part of the PRD and spec that taskContextOf cuts for them.",
           "id": "spec.planning.planner-service#function:tasks",
           "kind": "function",
           "location": "packages/cli/src/planner.ts",
@@ -7188,7 +7188,7 @@
           "prd.planning.diagrams": "cb75e6c7115ed7763ec0156c260744c16280b5098b5886ced74e8c163e76611c"
         }
       },
-      "indexedFrom": "9c3387faf0510f95574ab707bd1c18e6329dc3fea93d07e56a1b4bbd1e972bbb"
+      "indexedFrom": "c53fca8075ba8724d3348982050fa7390243dac711e210ae6e9244ad5881e7b2"
     },
     {
       "id": "spec.planning.stack-order",
@@ -10850,7 +10850,7 @@
         {
           "id": "spec.planning.planning-a-part#r17",
           "level": "must",
-          "text": "`Planner.sections` and `Planner.tasks` get the whole PRD, the whole spec, every existing task and also `part.ids`, so new drafts can depend on any manifest task and new sections can name any existing spec section in `Depends on`."
+          "text": "`Planner.sections` gets the whole PRD and the whole spec, so new sections can name any existing spec section in `Depends on`; `Planner.tasks` gets every existing task, so new drafts can depend on any manifest task, and of the PRD and the spec what `taskContextOf` gives for the sections it drafts for; both also get `part.ids`."
         },
         {
           "id": "spec.planning.planning-a-part#r18",
@@ -11150,7 +11150,7 @@
           "prd.planning.part": "7ea4e27db1995a02832cfae23d82867cdf992750398d8d7ad4682851595364f4"
         }
       },
-      "indexedFrom": "3555f045c2ab33c677dd3c0fffffef287a1a26c0e4f160382ede6a8ad148c7e8"
+      "indexedFrom": "61725a50333981c16cb4ba5566a879994f6ade9223958c3abb497fa807bb4d3c"
     },
     {
       "id": "spec.planning.planning-a-part.index",
@@ -11312,7 +11312,7 @@
         "body": null,
         "prd": {},
         "spec": {
-          "spec.planning.planning-a-part": "3555f045c2ab33c677dd3c0fffffef287a1a26c0e4f160382ede6a8ad148c7e8",
+          "spec.planning.planning-a-part": "61725a50333981c16cb4ba5566a879994f6ade9223958c3abb497fa807bb4d3c",
           "spec.contract.spec-index": "5925c0edf51db137d8ff63d498285d15bf740bdf292a9745e82c6d6830fe068e",
           "spec.lint": "b7180420d88783037b257f79e7285b358ae81863c7e8618020304e2cffb6573d"
         }

@@ -184,6 +184,8 @@ interface Asked {
     readonly prdSections: ReadonlyArray<string>;
     readonly rewrite: ReadonlyArray<string>;
   }>;
+  /** The PRD and spec text each tasks call was sent. */
+  readonly sent: ReadonlyArray<{ readonly prd: string; readonly spec: string }>;
   readonly specs: number;
   readonly statements: ReadonlyArray<ReadonlyArray<string>>;
   readonly tasks: ReadonlyArray<{
@@ -193,7 +195,7 @@ interface Asked {
   }>;
 }
 
-const NOTHING: Asked = { sections: [], specs: 0, statements: [], tasks: [] };
+const NOTHING: Asked = { sections: [], sent: [], specs: 0, statements: [], tasks: [] };
 
 const sortedPart = (part: PartIds | undefined) =>
   Option.getOrUndefined(
@@ -241,9 +243,10 @@ const scriptedPlanner = (asked: Ref.Ref<Asked>, fixed: Option.Option<string>) =>
           ...seen,
           statements: Array.append(seen.statements, targets),
         })).pipe(Effect.as(Array.map(targets, (target) => ({ drafts: [], target })))),
-      tasks: (_prd, _spec, specSections, existing, part) =>
+      tasks: (prd, spec, specSections, existing, part) =>
         Ref.update(asked, (seen) => ({
           ...seen,
+          sent: Array.append(seen.sent, { prd, spec }),
           tasks: Array.append(seen.tasks, {
             existing: Array.map(existing, (task) => task.id),
             part: sortedPart(part),
@@ -394,6 +397,65 @@ const bodyOf = (spec: string) =>
   );
 
 const isPartLine = String.startsWith("part: ");
+
+/** The PRD and spec text of every tasks call of a run, which is one call in the tests that read it. */
+const sentOf = (asked: Asked) => ({
+  prd: Array.join(
+    Array.map(asked.sent, ({ prd }) => prd),
+    "\n",
+  ),
+  spec: Array.join(
+    Array.map(asked.sent, ({ spec }) => spec),
+    "\n",
+  ),
+});
+
+it.effect(
+  "the tasks call is sent the sections it drafts for and their PRD sections, not the rest",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { run } = yield* setup({ "prd.md": PRD });
+        yield* run({ part: ["prd.beta"] });
+        const { asked, result } = yield* run({ part: ["prd.alpha"] });
+        expect(Result.isSuccess(result)).toBe(true);
+        expect(Array.map(asked.tasks, ({ specSections }) => specSections)).toEqual([
+          ["spec.alpha"],
+        ]);
+        const sent = sentOf(asked);
+        // Of the spec: the section to draft for. spec.beta is planned, and spec.alpha does not name it.
+        expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual(["spec.alpha"]);
+        expect(sent.spec).toContain("- Files: `src/alpha.ts`\n\nKeep a note.");
+        // Of the PRD: the two sections spec.alpha implements, each with its statements.
+        expect(sent.prd).toContain("## Alpha {#prd.alpha}");
+        expect(sent.prd).toContain("- The detail shows. {#prd.alpha.detail#v1}");
+        expect(sent.prd).not.toContain("prd.beta");
+        expect(sent.prd).not.toContain("{#prd.notes}");
+      }),
+    ),
+);
+
+it.effect("the tasks call is also sent a section the one it drafts for depends on", () =>
+  inRepository(
+    Effect.gen(function* () {
+      const { run } = yield* setup({ "prd.md": PRD });
+      yield* run({ part: ["prd.beta"] });
+      const needsBeta = String.replace(
+        "- Files: `src/alpha.ts`",
+        "- Files: `src/alpha.ts`\n- Depends on: `spec.beta`",
+      )(ALPHA_SPEC);
+      const { asked, result } = yield* run({ part: ["prd.alpha"], sections: needsBeta });
+      expect(Result.isSuccess(result)).toBe(true);
+      const sent = sentOf(asked);
+      // Both sections whole, in the order the spec has them, and still only spec.alpha to draft for.
+      expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual(["spec.beta", "spec.alpha"]);
+      expect(sent.spec).toContain("Share a note.");
+      expect(Array.map(asked.tasks, ({ specSections }) => specSections)).toEqual([["spec.alpha"]]);
+      // A dependency brings no PRD text: the draft's prdSections come from spec.alpha alone.
+      expect(sent.prd).not.toContain("prd.beta");
+    }),
+  ),
+);
 
 /** The failure of a run, which is what the tests below refuse with. */
 it.effect(
