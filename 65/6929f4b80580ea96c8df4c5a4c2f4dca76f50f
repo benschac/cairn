@@ -1,0 +1,24 @@
+packages/cli/test/doctor.test.ts
+  s_1453c770965b5a::t_8376e2bf5f5074 10,19,282-283,285-294
+  s_1453c770965b5a::t_6cfa67de2b4bb2 297
+  s_1453c770965b5a::t_08f59c3d81a7a2 284,295-296,298-299
+packages/cli/src/doctor.ts
+  s_1453c770965b5a::t_145fcaf0d88828 22-24,27,31,33,86,94,104,115,122,133,151-152,163,172,177,190,197,204,217
+  s_1453c770965b5a::t_08af867319874b 222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "656929f4b80580ea96c8df4c5a4c2f4dca76f50f",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
