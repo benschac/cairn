@@ -41,12 +41,16 @@ export const HostedMessage = UiSchema.TaggedEnum({
   ChangedEmail: { email: Schema.String },
   /** The new workspace's name field changed. */
   ChangedWorkspaceName: { name: Schema.String },
+  /** "Back" on the sign-in screen that "Sign in" drew in place of a screen open to anyone. */
+  ClickedBackFromSignIn: {},
   /** "Cancel" beside the new workspace's name. */
   ClickedCancelNewWorkspace: {},
   /** "New team workspace…" in the switcher. */
   ClickedNewTeamWorkspace: {},
   /** "Shared with you" in the switcher. */
   ClickedSharedWithYou: {},
+  /** "Sign in" in the top bar, or on a screen that asks for an account: the sign-in screen in its place. */
+  ClickedSignIn: {},
   /** One of the sign-in screen's provider buttons. */
   ClickedSignInWith: { provider: Provider },
   /** The switcher's button in the top bar. */

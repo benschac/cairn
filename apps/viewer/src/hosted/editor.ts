@@ -17,6 +17,7 @@ import {
   isUnsaved,
   type Loaded,
 } from "./editorModel.ts";
+import { Guarded, guard } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { HostedRoute, pathOfRoute } from "./route.ts";
@@ -220,14 +221,15 @@ export const editorEntered = (
       commands: keptOf(editor),
       editor: Editor.guards.Closed(editor) ? editor : Editor.Closed(),
     }),
-    onSome: ({ params }) =>
-      Account.guards.SignedIn(account) && (!isShown || !isHolding(editor, params.document))
+    onSome: (route) =>
+      Guarded.guards.Allowed(guard(route, account)) &&
+      (!isShown || !isHolding(editor, route.params.document))
         ? {
             commands: Array.append(
               keptOf(editor),
-              LoadEditor.make({ document: params.document, kind: "prd" }),
+              LoadEditor.make({ document: route.params.document, kind: "prd" }),
             ),
-            editor: Editor.Loading({ document: params.document, kind: "prd" }),
+            editor: Editor.Loading({ document: route.params.document, kind: "prd" }),
           }
         : { commands: [], editor },
   });

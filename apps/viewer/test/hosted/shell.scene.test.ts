@@ -30,8 +30,7 @@ import type { Model } from "../../src/model.ts";
 import { LoadUrl, PushUrl, ReplaceUrl } from "../../src/route.ts";
 import { update } from "../../src/update.ts";
 import { urlFromString } from "../../src/url.ts";
-import { SCREEN_ATTRIBUTE } from "../../src/public-article.ts";
-import { attr, byRole, data, viewerProps, type ViewerSteps } from "../fixtures.ts";
+import { byRole, data, viewerProps, type ViewerSteps } from "../fixtures.ts";
 import {
   ACME,
   PERSONAL,
@@ -451,20 +450,6 @@ it.effect(
         t.resolve(LoadMe, signedOut(KNOWN_WAYS));
         t.expect(data("sign-in")).toExist();
         t.expect(data("screen")).toBeAbsent();
-      }),
-    ),
-);
-
-it.effect(
-  "a signed-out visitor at a public PRD's address gets the sign-in card and no screen to hide its article",
-  () =>
-    inHostedBuild(
-      Effect.gen(function* () {
-        const s = yield* openedAt(`/w/${PERSONAL.id}/d/doc_cccccccccccc-roadmap`);
-        s.resolve(LoadMe, signedOut(KNOWN_WAYS));
-        s.expect(data("sign-in")).toExist();
-        // The server's article hides under an element with this attribute, which every screen has.
-        s.expect(attr(SCREEN_ATTRIBUTE)).toBeAbsent();
       }),
     ),
 );

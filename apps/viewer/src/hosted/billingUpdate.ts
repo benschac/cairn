@@ -19,6 +19,7 @@ import {
   type BillingModel,
   type Standing,
 } from "./billing.ts";
+import { memberWorkspaceOf } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { HostedRoute } from "./route.ts";
@@ -92,10 +93,8 @@ export const billingEntered = (
 ): { readonly billing: BillingModel; readonly commands: Commands } => {
   const unchanged = { billing, commands: [] };
   return Option.match(
-    Option.flatMap(Option.liftPredicate(account, Account.guards.SignedIn), ({ me }) =>
-      Option.flatMap(Option.filter(maybeRoute, HostedRoute.guards.Billing), ({ params }) =>
-        Array.findFirst(me.workspaces, (workspace) => workspace.id === params.workspace),
-      ),
+    Option.flatMap(Option.filter(maybeRoute, HostedRoute.guards.Billing), (route) =>
+      memberWorkspaceOf(route, account),
     ),
     {
       onNone: () => unchanged,

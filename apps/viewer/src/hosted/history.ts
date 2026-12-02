@@ -21,6 +21,7 @@ import { fetchDocument, fetchRevision, fetchRevisions, restoreRevision } from ".
 import { SaveFailure } from "./editorModel.ts";
 import { History, HistoryMessage, Reading, revisionsOfKind, type Loaded } from "./historyModel.ts";
 import { prdTraceOf } from "./prdTrace.ts";
+import { Guarded, guard } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { HostedRoute } from "./route.ts";
@@ -218,7 +219,7 @@ export const historyEntered = (
         commands: [LoadHistory.make({ document, maybeRevision })],
         history: History.Loading({ document, maybeRevision }),
       };
-      return !Account.guards.SignedIn(account)
+      return !Option.exists(maybeRoute, (route) => Guarded.guards.Allowed(guard(route, account)))
         ? { commands: [], history }
         : History.guards.Open(history) &&
             history.document === document &&

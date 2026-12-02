@@ -75,7 +75,13 @@ export const Account = UiSchema.TaggedEnum({
   Checking: {},
   Failed: { error: Schema.String },
   SignedIn: { me: Schema.toType(Me), switcher: Switcher },
-  SignedOut: { email: Schema.String, status: SignInStatus, ways: Schema.Array(Way) },
+  SignedOut: {
+    email: Schema.String,
+    /** The sign-in screen stands in place of a screen open to anyone, which "Sign in" drew. */
+    isSigningIn: Schema.Boolean,
+    status: SignInStatus,
+    ways: Schema.Array(Way),
+  },
 });
 export type Account = typeof Account.Type;
 
