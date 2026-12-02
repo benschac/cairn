@@ -18,6 +18,7 @@ import {
   documentsMessage,
 } from "../../src/hosted/documents.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
+import { LoadThreads } from "../../src/hosted/discussionUpdate.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { prdTraceOf } from "../../src/hosted/prdTrace.ts";
 import { LoadMe, RememberWorkspace } from "../../src/hosted/update.ts";
@@ -31,6 +32,7 @@ import {
   FREE_LIMITS,
   PERSONAL,
   docLinksLoaded,
+  threadsLoaded,
   documentOf,
   entitlementsOf,
   inHostedBuild,
@@ -205,6 +207,7 @@ it.effect(
           settledDocument(ROADMAP.id, Result.succeed(viewOf(renamed, MARKDOWN))),
         );
         s.resolve(LoadDocLinks.make({ document: ROADMAP.id }), docLinksLoaded(ROADMAP.id));
+        s.resolve(LoadThreads.make({ document: ROADMAP.id }), threadsLoaded(ROADMAP.id));
         s.pipe(
           prdScrolledTo(
             Option.getOrThrow(Array.head(prdTraceOf("Roadmap", MARKDOWN).prd.sections)).id,
@@ -428,6 +431,7 @@ it.effect("New PRD opens the PRD it made, and Back to the list asks for the PRDs
         settledDocument(made.id, Result.succeed(viewOf(made, "# Untitled PRD\n"))),
       );
       s.resolve(LoadDocLinks.make({ document: made.id }), docLinksLoaded(made.id));
+      s.resolve(LoadThreads.make({ document: made.id }), threadsLoaded(made.id));
       s.pipe(prdScrolledTo("prd.untitled-prd"));
       s.expect(byRole("heading", { name: "Connect implementation" })).toExist();
       s.subscription(
@@ -457,6 +461,7 @@ const openedReader = (path: string, view: ReturnType<typeof viewOf>, isLinked = 
     );
     if (isLinked) {
       s.resolve(LoadDocLinks.make({ document: view.id }), docLinksLoaded(view.id));
+      s.resolve(LoadThreads.make({ document: view.id }), threadsLoaded(view.id));
     }
     return s;
   });

@@ -17,6 +17,8 @@ import { markedItemsOf } from "../trace.ts";
 import { chainKeyOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
+import { NO_DISCUSSION_VIEW, type DiscussionView } from "../hosted/discussion.ts";
+import { planNodeOf } from "../detail.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
@@ -115,11 +117,13 @@ export const readerView = (
   layout: ReaderLayout = PLANNED,
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
   footer: View.Children<Message, never> = [],
+  discussion: DiscussionView = NO_DISCUSSION_VIEW,
 ) =>
   Match.value(layout).pipe(
     Match.tagsExhaustive({
       Planned: () => plannedReaderView(h, trace, model, presence),
-      PrdOnly: ({ maybeCard }) => prdOnlyReaderView(h, trace, model, maybeCard, docLinks, footer),
+      PrdOnly: ({ maybeCard }) =>
+        prdOnlyReaderView(h, trace, model, maybeCard, docLinks, footer, discussion),
     }),
   );
 
@@ -140,6 +144,7 @@ const prdOnlyReaderView = (
   maybeCard: Option.Option<View.Content<Message>>,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
   footer: View.Children<Message, never>,
+  discussion: DiscussionView,
 ) => {
   const active = activeNodeOf(model.search);
   const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, previewedNodeOf(model)));
@@ -174,19 +179,40 @@ const prdOnlyReaderView = (
         footer,
         notesFor(trace, model),
         model.openedNotes,
+        discussion.threads,
+        discussion.canComment,
       ),
     );
-  const columns = Array.appendAll(
-    [prdColumn],
-    Option.toArray(
-      Option.map(maybeCard, (card) =>
-        h.div
-          .attr("data-reader-card", "")
-          .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
-          .children(card),
+  // A comment thread opens in the detail panel, as a task does in the planned reader.
+  const maybeDetail = Option.map(
+    Array.match(model.detail, { onEmpty: () => Option.none(), onNonEmpty: Option.some }),
+    (trail) =>
+      detailView(
+        h,
+        trace,
+        trail,
+        model.widths,
+        model.patches,
+        model.sessions,
+        model.diffStyle,
+        { maybeCopied: Option.none(), trailPaths: [] },
+        undefined,
+        model.isCostOpen,
+        notesFor(trace, model),
+        discussion.threadsOf,
       ),
-    ),
   );
+  const maybeCardColumn = Option.map(maybeCard, (card) =>
+    h.div
+      .attr("data-reader-card", "")
+      .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
+      .children(card),
+  );
+  const columns = Array.flatten([
+    [prdColumn],
+    Option.toArray(maybeCardColumn),
+    Option.toArray(maybeDetail),
+  ]);
   return h.div
     .class("reader")
     .attr("data-reader", "")
@@ -338,7 +364,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.isShowingModels,
             model.reader.unfolded,
             model.maybeMeasuredWires,
-            Array.last(model.detail),
+            Option.flatMap(Array.last(model.detail), planNodeOf),
             maybePreview,
             focusTaskOf(model),
             results,

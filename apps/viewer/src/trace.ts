@@ -11,15 +11,19 @@ import {
 } from "@prddd/contract";
 import { Array, HashSet, Option, Order, Record, Schema, String } from "effect";
 
+/** A PRD or spec section as a node. */
+export const SectionNode = Schema.Struct({ id: SectionId, kind: Schema.Literal("section") });
+
+/** A task as a node. */
+export const TaskNode = Schema.Struct({ id: TaskId, kind: Schema.Literal("task") });
+
 /** A node in the viewer: a PRD or spec section, or a task. */
-export const Node = Schema.Union([
-  Schema.Struct({ id: SectionId, kind: Schema.Literal("section") }),
-  Schema.Struct({ id: TaskId, kind: Schema.Literal("task") }),
-]).pipe(Schema.toTaggedUnion("kind"));
+export const Node = Schema.Union([SectionNode, TaskNode]).pipe(Schema.toTaggedUnion("kind"));
 export type Node = typeof Node.Type;
 
 /** A node's kind and id, unique across the trace: "section:spec.viewer" or "task:t9". */
-export const nodeKeyOf = (node: Node): string => `${node.kind}:${node.id}`;
+export const nodeKeyOf = (node: { readonly id: string; readonly kind: string }): string =>
+  `${node.kind}:${node.id}`;
 
 export interface Chain {
   readonly prd: HashSet.HashSet<string>;

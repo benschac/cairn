@@ -26,7 +26,7 @@ const traceSectionOf = (section: Section): Option.Option<TraceSection> =>
   }));
 
 /** Whether the first line with text is a level 1 heading, which is the document's title. */
-const startsWithTitle = (markdown: string): boolean =>
+export const startsWithTitle = (markdown: string): boolean =>
   pipe(
     String.split(markdown, "\n"),
     Array.findFirst((line) => String.isNonEmpty(String.trim(line))),

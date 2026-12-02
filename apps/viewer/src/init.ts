@@ -6,6 +6,7 @@ import { NO_EDITOR } from "./hosted/editorModel.ts";
 import { NO_HISTORY } from "./hosted/historyModel.ts";
 import { NO_LIVE } from "./hosted/liveModel.ts";
 import { Account, type HostedModel } from "./hosted/model.ts";
+import { NO_DISCUSSION } from "./hosted/discussion.ts";
 import { NO_DOC_LINKS } from "./hosted/docLinks.ts";
 import { NO_PLAN_SOURCE } from "./hosted/plan.ts";
 import { HostedRoute, callbackErrorOf, routeOfUrl } from "./hosted/route.ts";
@@ -26,6 +27,7 @@ import { type Url } from "./url.ts";
 /** The hosted build at an address: nobody known yet, on the screen the address names. */
 export const hostedAt = (url?: Url): HostedModel => ({
   account: Account.Checking(),
+  discussion: NO_DISCUSSION,
   docLinks: NO_DOC_LINKS,
   documents: NO_DOCUMENTS,
   editor: NO_EDITOR,

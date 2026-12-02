@@ -26,6 +26,8 @@ import { inPage } from "../subscription/page.ts";
 import type { Return } from "../update.ts";
 import { fetchDocument, fetchRoomState } from "./api.ts";
 import { Opened } from "./directory.ts";
+import { Threads, threadReceived } from "./discussion.ts";
+import { LoadThreads } from "./discussionUpdate.ts";
 import { documentIdOf } from "./documents.ts";
 import { StoreDraft } from "./editor.ts";
 import { Editor, draftKeptOf } from "./editorModel.ts";
@@ -435,6 +437,12 @@ const applied = (hosted: HostedModel, document: string, message: RoomMessage): S
       access: ({ access }) =>
         access === "none" ? accessLost(hosted, document) : accessChanged(hosted, document, access),
       revision: ({ revision }) => revisionApplied(hosted, document, revision),
+      thread: ({ thread }) => ({
+        commands: [],
+        hosted: UiStruct.evolve(hosted, {
+          discussion: (discussion) => threadReceived(discussion, document, thread),
+        }),
+      }),
       visibility: ({ visibility }) => ({
         commands: [],
         hosted: viewChanged(hosted, document, (view) =>
@@ -442,7 +450,7 @@ const applied = (hosted: HostedModel, document: string, message: RoomMessage): S
         ),
       }),
     }),
-    // A thread, the trace, an event, an approval and who is reading are for the screens that show them.
+    // The trace, an event, an approval and who is reading are for the screens that show them.
     Match.orElse((): Step => ({ commands: [], hosted })),
   );
 
@@ -465,8 +473,8 @@ const newestSeq = (held: Option.Option<number>, seq: number): Option.Option<numb
   Option.some(Option.match(held, { onNone: () => seq, onSome: (known) => Number.max(known, seq) }));
 
 /** The room's state, fetched as the socket opened: its `seq` is the newest held, and each current revision is one announced. */
-const stateTaken = (hosted: HostedModel, watching: Watching, state: RoomState): Step =>
-  Array.reduce(
+const stateTaken = (hosted: HostedModel, watching: Watching, state: RoomState): Step => {
+  const taken = Array.reduce(
     state.revisions,
     {
       commands: [],
@@ -483,6 +491,16 @@ const stateTaken = (hosted: HostedModel, watching: Watching, state: RoomState): 
       return { commands: Array.appendAll(step.commands, next.commands), hosted: next.hosted };
     },
   );
+  // A socket that opened again, after one that held state, catches up on the threads it missed.
+  return Option.isSome(watching.maybeSeq) &&
+    Threads.guards.Shown(hosted.discussion.threads) &&
+    hosted.discussion.threads.document === watching.document
+    ? {
+        commands: Array.append(taken.commands, LoadThreads.make({ document: watching.document })),
+        hosted: taken.hosted,
+      }
+    : taken;
+};
 
 // THE MESSAGES
 

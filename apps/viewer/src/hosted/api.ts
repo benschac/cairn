@@ -14,8 +14,15 @@ import {
   RevisionBody,
   RevisionId,
   RevisionKind,
+  Anchor,
+  CommentCreate,
+  CommentEdit,
   SaveInput,
+  StaleComment,
   StaleRevision,
+  StartThread,
+  ThreadView,
+  Comment,
   randomId,
   WaysIn,
   type Access,
@@ -25,6 +32,7 @@ import { HtmlFiles } from "@effect/ui/html";
 import { Effect, Number, Option, Schema, String, Struct, identity } from "effect";
 import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
 
+import { CommentFailure } from "./discussion.ts";
 import { Backlink, ResolvedLink } from "./docLinks.ts";
 import { CheckoutBody, PAID_PLAN, RedirectReply } from "./billing.ts";
 import { SaveFailure } from "./editorModel.ts";
@@ -725,3 +733,111 @@ export const restoreRevision = Effect.fn("restoreRevision")(function* (
  */
 export const fetchRoomState = (document: string) =>
   answeredAs(RoomState)(HttpClientRequest.get(`/api/documents/${document}/state`));
+
+// THE DISCUSSION (spec.hosted-launch.comments-in-the-reader)
+//
+// The routes of `spec.hosted-launch.discussion`. A write that fails is a `CommentFailure`: the
+// current comment when someone edited it first (`stale-comment`), else the reason.
+
+/** `GET /api/documents/:id/threads`: every thread of the PRD, open and resolved. */
+export const fetchThreads = (document: string) =>
+  answeredAs(Schema.Array(ThreadView))(HttpClientRequest.get(`${documentPath(document)}/threads`));
+
+const refusedComment = (error: { readonly message: string }) =>
+  CommentFailure.Refused({ message: error.message });
+
+/** What a refused write says: the current comment of a `stale-comment`, else the reason it gave, else its status. */
+const commentFailureOf = (response: HttpClientResponse.HttpClientResponse) =>
+  response.json.pipe(
+    Effect.orElseSucceed((): unknown => null),
+    Effect.map((body) =>
+      Option.match(Schema.decodeUnknownOption(StaleComment)(body), {
+        onNone: () =>
+          CommentFailure.Refused({
+            message: Option.match(Schema.decodeUnknownOption(ErrorBody)(body), {
+              onNone: () => `HTTP ${response.status}`,
+              onSome: messageOf,
+            }),
+          }),
+        onSome: ({ current }) => CommentFailure.Stale({ current }),
+      }),
+    ),
+  );
+
+/** The reply of a write: its JSON body decoded as `schema`, or the `CommentFailure`. */
+const writtenAs =
+  <S extends Schema.Constraint & { readonly DecodingServices: never }>(schema: S) =>
+  (request: HttpClientRequest.HttpClientRequest) =>
+    HttpClient.execute(request).pipe(
+      Effect.mapError(refusedComment),
+      Effect.flatMap((response) =>
+        isRefusal(response)
+          ? Effect.flatMap(commentFailureOf(response), Effect.fail)
+          : response.json.pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+              Effect.mapError(refusedComment),
+            ),
+      ),
+    );
+
+/** A request with `body` encoded as `schema`, as JSON; a body the contract refuses is not sent. */
+const commentBody = <S extends Schema.Constraint & { readonly EncodingServices: never }>(
+  request: HttpClientRequest.HttpClientRequest,
+  schema: S,
+  body: S["Type"],
+) => HttpClientRequest.schemaBodyJson(schema)(body)(request).pipe(Effect.mapError(refusedComment));
+
+/** What a reply sends: the comment's text, and a client ID that makes a retry of the call harmless. */
+const ReplyBody = CommentCreate.pipe(Schema.fieldsAssign({ clientId: Schema.NonEmptyString }));
+
+/**
+ * `POST /api/documents/:id/threads`: a new thread whose first comment is `body`. A fresh `clientId`
+ * goes with each call, so a retry of this one makes no second thread.
+ */
+export const startThread = Effect.fn("startThread")(function* (
+  document: string,
+  input: { readonly anchor: Anchor; readonly body: string },
+) {
+  const request = yield* commentBody(
+    HttpClientRequest.post(`${documentPath(document)}/threads`),
+    StartThread,
+    { anchor: input.anchor, body: input.body, clientId: randomId("cl") },
+  );
+  return yield* writtenAs(Comment)(request);
+});
+
+/** `POST /api/documents/:id/threads/:root/replies`: a reply, which a retry of the same call does not repeat. */
+export const replyToThread = Effect.fn("replyToThread")(function* (
+  document: string,
+  root: string,
+  body: string,
+) {
+  const request = yield* commentBody(
+    HttpClientRequest.post(`${documentPath(document)}/threads/${root}/replies`),
+    ReplyBody,
+    { body, clientId: randomId("cl") },
+  );
+  return yield* writtenAs(Comment)(request);
+});
+
+/** `PATCH /api/documents/:id/comments/:note`: the new text, based on `version`; a later one is a `stale-comment`. */
+export const editComment = Effect.fn("editComment")(function* (
+  document: string,
+  note: string,
+  edit: { readonly body: string; readonly version: number },
+) {
+  const request = yield* commentBody(
+    HttpClientRequest.patch(`${documentPath(document)}/comments/${note}`),
+    CommentEdit,
+    edit,
+  );
+  return yield* writtenAs(Comment)(request);
+});
+
+/** `POST /api/documents/:id/threads/:root/resolve` or `/reopen`: the thread as it is now. */
+export const setThreadResolved = (document: string, root: string, isResolved: boolean) =>
+  writtenAs(ThreadView)(
+    HttpClientRequest.post(
+      `${documentPath(document)}/threads/${root}/${isResolved ? "resolve" : "reopen"}`,
+    ),
+  );
