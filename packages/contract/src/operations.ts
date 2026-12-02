@@ -200,6 +200,49 @@ export const LinkArg = Schema.Union([
   Schema.Struct({ note: NoteId }),
 ]);
 export type LinkArg = typeof LinkArg.Type;
+/** The 1-based lines of a spec section in `spec.md`, both included. */
+export const BriefRange = Schema.Struct({
+  end: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  start: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+export type BriefRange = typeof BriefRange.Type;
+
+/** A spec section a task builds, and where to read it. */
+export const BriefSpecSection = Schema.Struct({
+  id: SpecSectionId,
+  /** The spec's path in the repo, from the trace. */
+  path: Schema.String,
+  /** `null` when `spec.md` has no heading with this ID. */
+  range: Schema.NullOr(BriefRange),
+});
+export type BriefSpecSection = typeof BriefSpecSection.Type;
+
+/**
+ * What a brief says about one task: each field of its part (see `spec.cli.prd-brief`). `prd brief
+ * --json` prints these, and the markdown writes the same fields.
+ */
+export const BriefTask = Schema.Struct({
+  /** The task's branch. */
+  branch: Schema.String,
+  /** The text under `Done when`: the statements, or the sentence that none names this task. */
+  doneWhen: Schema.String,
+  files: Schema.Array(Schema.String),
+  id: TaskId,
+  model: Schema.String,
+  /** The parent task's branch, or the base branch for a task with no parent. */
+  onBranch: Schema.String,
+  reasoning: Schema.String,
+  specSections: Schema.Array(BriefSpecSection),
+  title: Schema.String,
+  /** `Cairn-Task` and one `Cairn-Section` per spec section: the lines to end every commit with. */
+  trailers: Schema.Array(Schema.String),
+  /** `base` and the link path of the task. */
+  viewer: Schema.String,
+  /** Tasks on other stacks that this one needs and that have not landed, in `TaskIdOrder`. */
+  waitsFor: Schema.Array(TaskId),
+});
+export type BriefTask = typeof BriefTask.Type;
+
 export const operations = {
   judge: {
     name: operationName("judge"),
@@ -335,6 +378,22 @@ export const operations = {
     longRunning: false,
     input: Empty,
     output: Schema.Struct({ findings: Schema.Array(Finding), errors: Count, warnings: Count }),
+  },
+  brief: {
+    name: operationName("brief"),
+    command: "prd brief",
+    description: "Print the brief an agent starts the named tasks from",
+    effects: ["read"],
+    longRunning: false,
+    input: Schema.Struct({
+      tasks: Schema.NonEmptyArray(TaskId),
+      base: Schema.NullOr(Schema.String),
+    }),
+    output: Schema.Struct({
+      tasks: Schema.Array(BriefTask),
+      steps: Schema.NullOr(Schema.String),
+      markdown: Schema.String,
+    }),
   },
   status: {
     name: operationName("status"),

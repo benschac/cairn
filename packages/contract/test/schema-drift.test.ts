@@ -41,6 +41,8 @@ it.layer(NodeServices.layer)("the committed JSON Schemas", (t) => {
         "operation-ids-output.schema.json",
         "operation-lint-input.schema.json",
         "operation-lint-output.schema.json",
+        "operation-brief-input.schema.json",
+        "operation-brief-output.schema.json",
         "operation-status-input.schema.json",
         "operation-status-output.schema.json",
         "operation-error.schema.json",

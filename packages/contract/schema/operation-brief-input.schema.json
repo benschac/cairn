@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tasks": {
+      "type": "array",
+      "prefixItems": [{ "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }],
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+    },
+    "base": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+  },
+  "required": ["tasks", "base"],
+  "additionalProperties": true,
+  "$defs": {}
+}

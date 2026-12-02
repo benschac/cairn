@@ -1,49 +1,18 @@
 import { LinkFromPath, SessionId, formatStatements, formatTrailers } from "@prddd/contract";
-import type { SpecSectionId, TaskId, Trace, TraceTask } from "@prddd/contract";
+import type {
+  BriefRange,
+  BriefSpecSection,
+  BriefTask,
+  TaskId,
+  Trace,
+  TraceTask,
+} from "@prddd/contract";
 import { Array, Number, Option, Order, Record, Schema, String, pipe } from "effect";
 
 import { sectionsOf } from "./sections.ts";
 import { TaskIdOrder, stacksOf } from "./stacks.ts";
 
-/** The 1-based lines of a spec section in `spec.md`, both included. */
-export interface BriefRange {
-  readonly end: number;
-  readonly start: number;
-}
-
-/** A spec section a task builds, and where to read it. */
-export interface BriefSpecSection {
-  readonly id: SpecSectionId;
-  /** The spec's path in the repo, from the trace. */
-  readonly path: string;
-  /** `null` when `spec.md` has no heading with this ID. */
-  readonly range: BriefRange | null;
-}
-
-/**
- * What a brief says about one task: each field of its part (see `spec.cli.prd-brief`). `prd brief
- * --json` prints these, and `formatBriefTask` writes the same fields as markdown.
- */
-export interface BriefTask {
-  /** The task's branch. */
-  readonly branch: string;
-  /** The text under `Done when`: the statements, or the sentence that none names this task. */
-  readonly doneWhen: string;
-  readonly files: ReadonlyArray<string>;
-  readonly id: TaskId;
-  readonly model: string;
-  /** The parent task's branch, or the base branch for a task with no parent. */
-  readonly onBranch: string;
-  readonly reasoning: string;
-  readonly specSections: ReadonlyArray<BriefSpecSection>;
-  readonly title: string;
-  /** `Cairn-Task` and one `Cairn-Section` per spec section: the lines to end every commit with. */
-  readonly trailers: ReadonlyArray<string>;
-  /** `base` and the link path of the task. */
-  readonly viewer: string;
-  /** Tasks on other stacks that this one needs and that have not landed, in `TaskIdOrder`. */
-  readonly waitsFor: ReadonlyArray<TaskId>;
-}
+export type { BriefRange, BriefSpecSection, BriefTask };
 
 /** What `briefOf` reads besides the trace. */
 export interface BriefOptions {
