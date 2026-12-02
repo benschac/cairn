@@ -95,7 +95,7 @@ export interface Operational {
     Partial<Pick<OperationError, "changed">>;
 }
 
-export const humanOnly = ["approve"] as const;
+export const humanOnly = ["approve", "label"] as const;
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Empty = Schema.Record(Schema.String, Schema.Never);
