@@ -24,6 +24,7 @@ import {
   Option,
   Path,
   Ref,
+  Schedule,
   Schema,
   Stream,
   String,
@@ -33,6 +34,7 @@ import { buildTrace } from "./api.ts";
 import { replaceFile } from "./atomic-write.ts";
 import { checkedConnectEntry, connectedRepo } from "./connect-files.ts";
 import { credentialsFor, syncIdentity } from "./credentials.ts";
+import { holdLock } from "./file-lock.ts";
 import { apiFor, ConnectError } from "./hosted-client.ts";
 import { storedNotes } from "./load-trace.ts";
 import { TraceStore } from "./trace-store.ts";
@@ -379,6 +381,19 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
  */
 export const syncOnce = Effect.fn("connect.sync")(function* () {
   const path = yield* Path.Path;
+  const repo = yield* connectedRepo;
+  // One sync at a time in a checkout: a manual one waits for the watcher's, and connect.json is read
+  // only once the lock is held, so neither discards what the other recorded.
+  yield* holdLock(path.join(repo.directory, "connect.lock"), {
+    times: 600,
+    spacing: Schedule.spaced("100 millis"),
+  }).pipe(
+    Effect.catchTag("FileAlreadyExists", () =>
+      Effect.fail(
+        new ConnectError({ message: "Another prd connect sync is running in this checkout." }),
+      ),
+    ),
+  );
   const { directory, file, existing } = yield* connectedRepo;
   if (Option.isNone(existing))
     return yield* new ConnectError({
@@ -482,11 +497,12 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
   if (Array.isReadonlyArrayNonEmpty(conflicts))
     return yield* new SyncConflict({ message: Array.join(conflicts, "\n") });
   return yield* Ref.get(connection);
-});
+}, Effect.scoped);
 
 /** What a sync writes itself, or what no step reads: a change to one starts no sync. */
 const ignored = (name: string) =>
   name === "connect.json" ||
+  name === "connect.lock" ||
   String.endsWith(".hosted.md")(name) ||
   String.startsWith(".write-")(name) ||
   String.startsWith("cairn.db")(name);

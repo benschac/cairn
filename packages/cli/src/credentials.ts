@@ -1,19 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { homedir, platform } from "node:os";
-import {
-  Config,
-  Effect,
-  FileSystem,
-  Option,
-  Predicate,
-  Path,
-  Record,
-  Redacted,
-  Schedule,
-  Schema,
-} from "effect";
-import { createFile } from "./atomic-write.ts";
-import { isAbandoned, ownerBirth, runtimeOrigin } from "./operations/owner.ts";
+import { Config, Effect, FileSystem, Option, Path, Record, Redacted, Schema } from "effect";
+import { holdLock } from "./file-lock.ts";
 
 const Secret = Schema.RedactedFromValue(Schema.NonEmptyString);
 const OriginCredentials = Schema.Struct({
@@ -60,15 +47,6 @@ export const credentialsFor = Effect.fn("credentials.forOrigin")(function* (orig
   const entries = yield* read(file);
   return Option.getOrElse(Record.get(entries, origin), () => empty);
 });
-/** Who holds `credentials.json.lock`: the process, as the operation journal records an owner, and this save. */
-const LockOwner = Schema.fromJsonString(
-  Schema.Struct({
-    pid: Schema.Int,
-    birth: Schema.NullOr(Schema.String),
-    origin: Schema.NullOr(Schema.String),
-    token: Schema.String,
-  }),
-);
 /** Agent tokens are scoped to one PRD, so two PRDs on one origin may each have an agent of the same name. */
 const agentKey = (document: string, name: string) => document + "/" + name;
 /** Serialize read-modify-replace across CLI processes and publish only a complete 0600 file. */
@@ -82,39 +60,7 @@ export const saveCredential = Effect.fn("credentials.save")(function* (
   const file = yield* location;
   const directory = path.dirname(file);
   yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-  const lock = file + ".lock";
-  const birth = yield* ownerBirth;
-  const mine = yield* Schema.encodeEffect(LockOwner)({
-    pid: process.pid,
-    birth,
-    origin: runtimeOrigin,
-    token: randomUUID(),
-  });
-  // Another holder's lock is taken only once its process is gone, and only if it still holds what was judged.
-  const reclaim = Effect.gen(function* () {
-    const held = yield* fs.readFileString(lock);
-    const owner = yield* Schema.decodeEffect(LockOwner)(held);
-    const abandoned = yield* isAbandoned(owner.pid, owner.birth, owner.origin);
-    const still = yield* fs.readFileString(lock);
-    if (abandoned && still === held) yield* fs.remove(lock);
-  }).pipe(Effect.ignore);
-  const acquire = createFile(lock, mine).pipe(
-    Effect.tapError((e) => (Predicate.isTagged(e, "FileAlreadyExists") ? reclaim : Effect.void)),
-    Effect.retry({
-      while: (e) => Predicate.isTagged(e, "FileAlreadyExists"),
-      times: 50,
-      schedule: Schedule.spaced("100 millis"),
-    }),
-  );
-  // Removes the lock only while it is still this save's own.
-  const release = Effect.gen(function* () {
-    const held = yield* fs.readFileString(lock);
-    if (held === mine) yield* fs.remove(lock);
-  }).pipe(
-    Effect.catchReason("PlatformError", "NotFound", () => Effect.void),
-    Effect.orDie,
-  );
-  yield* Effect.acquireRelease(acquire, () => release);
+  yield* holdLock(file + ".lock");
   const entries = yield* read(file);
   const old = Option.getOrElse(Record.get(entries, origin), () => empty);
   const next =
