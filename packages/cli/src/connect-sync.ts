@@ -41,6 +41,18 @@ import { loadEvents } from "./workspace.ts";
 // `prd connect sync` (spec.hosted-launch.cairn-connect): documents, events, plan and approvals, in that
 // order, between one repo's `.cairn/` and the hosted PRD that `connect.json` names.
 
+/** UTF-8 that keeps a leading byte order mark, so a document's hash is of the bytes on disk. */
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/** A document's text as stored, byte order mark and all, or none when there is no file. */
+const readDocument = Effect.fn("connectSync.readDocument")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFile(file).pipe(
+    Effect.map((bytes) => Option.some(utf8.decode(bytes))),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+  );
+});
+
 type Mark = Connection["prd"];
 const markOf = (body: { readonly id: RevisionId; readonly hash: Sha256Hex }): Mark => ({
   revision: body.id,
@@ -128,13 +140,13 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   // A link could publish a file from outside the checkout.
   yield* checkedConnectEntry(file, "File");
   yield* checkedConnectEntry(conflictCopy, "File");
-  const local = yield* readOptional(file);
+  const local = yield* readDocument(file);
   const localHash = Option.map(local, sha256);
   // A conflict copy that is still the hosted current text, with the local file edited after it was
   // written, is what the person merged against. Until then the conflict stands.
   const merged = yield* Effect.gen(function* () {
     if (input.current === null || Option.isNone(local)) return Option.none<Mark>();
-    const copy = yield* readOptional(conflictCopy);
+    const copy = yield* readDocument(conflictCopy);
     if (Option.isNone(copy)) return Option.none<Mark>();
     const [mine, theirs] = yield* Effect.all([fs.stat(file), fs.stat(conflictCopy)]);
     const editedAfter = Option.getOrElse(
@@ -210,7 +222,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
     }
     // The Worker gives sections their IDs, so what it stored can differ from what was sent. The
     // local file takes the stored text unless it was edited again during the save.
-    const again = yield* readOptional(file);
+    const again = yield* readDocument(file);
     if (saved.value.hash !== localHash.value && Option.contains(again, local.value))
       yield* replaceFile(file, saved.value.markdown);
     return yield* settled(Option.some(markOf(saved.value)));
@@ -218,7 +230,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   if (remoteChanged && input.current !== null) {
     const hosted = yield* read(input.current);
     // An edit made while the revision was read is left for the next sync to find.
-    const again = yield* readOptional(file);
+    const again = yield* readDocument(file);
     if (!Equal.equals(again, local))
       return { mark: recorded, conflict: Option.none<string>(), deferred: false };
     if (!Option.contains(localHash, hosted.hash)) yield* replaceFile(file, hosted.markdown);
