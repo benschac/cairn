@@ -48,6 +48,12 @@ export const Message = UiSchema.TaggedEnum({
   ClickedTraceSection: { id: PrdSectionId },
   /** The top bar's models and reasoning switch: shows or hides them everywhere. */
   ClickedModelsSwitch: {},
+  /** The "Show resolved notes" switch: lists resolved notes too, or hides them again. */
+  ClickedResolvedNotesSwitch: {},
+  /** A note marker beside a heading or a card's header: opens its notes, or closes them again. */
+  ClickedNoteMarker: { id: Schema.String },
+  /** A note's link: opens the anchor the note is about. */
+  ClickedNoteLink: { path: Schema.String },
   /** "Open code" on a task in the detail panel, or a commit listed there: the code view on that task. */
   ClickedOpenCode: { id: TaskId, maybeSha: Schema.Option(Sha) },
   /** A "Copy link" button: copies the link's path, with the page's origin in front. */

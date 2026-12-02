@@ -7,6 +7,7 @@ import { styleText } from "../effect-ui/attributes.ts";
 import { copyLinksOf } from "../links.ts";
 import { Message } from "../message.ts";
 import { PresenceConnection, Screen, TraceData, loadedTraceOf, type Model } from "../model.ts";
+import { notesFor } from "../notes.ts";
 import { labelOf } from "../readers.ts";
 import { hostedView } from "../hosted/view/shellView.ts";
 import { codeView, type CodeMessages } from "./codeView.ts";
@@ -79,6 +80,8 @@ const viewerView = (h: Html.H<Message>, model: Model) =>
               model.maybeLinkNotice,
               copyLinksOf(model),
               codeMessages,
+              notesFor(trace, model),
+              model.isShowingResolvedNotes,
             ),
         }),
       ),

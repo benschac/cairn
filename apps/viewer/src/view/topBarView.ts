@@ -1,12 +1,13 @@
 import type { Trace } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
-import { String } from "effect";
+import { Array, String } from "effect";
 
 import { switchView } from "../effect-ui/controls.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { svgFor } from "../effect-ui/svg.ts";
 import { Message } from "../message.ts";
 import type { Model } from "../model.ts";
+import { resolvedNotesSwitchView } from "./noteView.ts";
 import { searchView } from "./searchView.ts";
 
 const svg = svgFor<Message>();
@@ -63,5 +64,8 @@ export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, prese
         label: "Models and reasoning",
         onToggle: () => Message.ClickedModelsSwitch(),
       }),
+      // Only a trace with notes has any to show.
+      Array.isReadonlyArrayNonEmpty(trace.notes) &&
+        resolvedNotesSwitchView(h, model.isShowingResolvedNotes),
       String.isNonEmpty(presence) ? h.p.attr("role", "status").children(presence) : null,
     );

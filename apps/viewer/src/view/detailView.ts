@@ -28,8 +28,10 @@ import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { usageBlockView } from "./costView.ts";
 import { prdReferenceMessageOf, prdReferenceView } from "./referenceView.ts";
-import { patchView } from "./diffView.ts";
+import { NO_MARKS, patchView } from "./diffView.ts";
 import { sessionSummaryView } from "./sessionView.ts";
+import { NO_NOTES, atSection, ofTask, onLinesOf, type Notes } from "../notes.ts";
+import { notesListView } from "./noteView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
 import { modelChipView } from "./modelView.ts";
 import { NO_APPROVALS, type ApprovalsOf } from "../hosted/view/planSourceView.ts";
@@ -384,6 +386,7 @@ const codePartView = (
   task: TraceTask,
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
+  notes: Notes,
 ) =>
   partView(
     h,
@@ -406,7 +409,12 @@ const codePartView = (
                 "style",
                 styleText({ display: "flex", "flex-direction": "column", height: "60vh" }),
               )
-              .children(patchView(h, patches, path, diffStyle, Option.none())),
+              .children(
+                patchView(h, patches, path, diffStyle, Option.none(), {
+                  ...NO_MARKS,
+                  notes: onLinesOf(notes, path),
+                }),
+              ),
         }),
       ],
     }),
@@ -544,8 +552,10 @@ const taskView = (
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
   isCostOpen: boolean,
+  notes: Notes,
 ): View.Children<Message, never> => {
   const ran = ranOf(task);
+  const taskNotes = ofTask(notes, task.id);
   const others = Array.filter(task.dependsOn, (id) => id !== task.parent);
   const neededBy = neededByOf(trace, task.id);
   return Array.flatten([
@@ -580,8 +590,10 @@ const taskView = (
     attemptsView(h, trace, task),
     [
       task.gate.required && gateView(h, task),
+      Array.isReadonlyArrayNonEmpty(taskNotes) &&
+        partView(h, "notes", "Notes", notesListView(h, taskNotes)),
       commitsView(h, task),
-      codePartView(h, task, patches, diffStyle),
+      codePartView(h, task, patches, diffStyle, notes),
     ],
     sessionPartView(h, task, sessions),
     [
@@ -640,6 +652,7 @@ const sectionView = (
   h: Html.H<Message>,
   trace: Trace,
   id: string,
+  notes: Notes,
 ): View.Children<Message, never> => {
   const maybeSection = Array.findFirst(trace.spec.sections, (section) => section.id === id);
   const tasks = Array.filter(trace.tasks, (task) =>
@@ -654,6 +667,9 @@ const sectionView = (
         ),
         [keysView(h, trace, section)],
       ),
+    ),
+    Array.map(Array.filter([atSection(notes, id)], Array.isReadonlyArrayNonEmpty), (here) =>
+      partView(h, "notes", "Notes", notesListView(h, here)),
     ),
     [
       partView(
@@ -681,16 +697,17 @@ const bodyOf = (
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
   isCostOpen: boolean,
+  notes: Notes,
 ): View.Children<Message, never> =>
   Node.match(node, {
-    section: ({ id }) => sectionView(h, trace, id),
+    section: ({ id }) => sectionView(h, trace, id, notes),
     task: ({ id }) =>
       Option.match(
         Array.findFirst(trace.tasks, (task) => task.id === id),
         {
           onNone: () => [headingView(h, id)],
           onSome: (task) =>
-            taskView(h, trace, task, patches, sessions, diffStyle, approvals, isCostOpen),
+            taskView(h, trace, task, patches, sessions, diffStyle, approvals, isCostOpen, notes),
         },
       ),
   });
@@ -736,6 +753,7 @@ export const detailView = (
   copy: DetailCopy,
   approvals: ApprovalsOf = NO_APPROVALS,
   isCostOpen = false,
+  notes: Notes = NO_NOTES,
 ) => {
   const node = Array.lastNonEmpty(trail);
   return h.aside
@@ -787,7 +805,7 @@ export const detailView = (
           trailView(h, trace, trail, copy),
           withHeadingCopy(
             h,
-            bodyOf(h, trace, node, patches, sessions, diffStyle, approvals, isCostOpen),
+            bodyOf(h, trace, node, patches, sessions, diffStyle, approvals, isCostOpen, notes),
             node,
             copy.maybeCopied,
           ),

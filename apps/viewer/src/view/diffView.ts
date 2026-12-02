@@ -8,10 +8,13 @@ import {
   DIFF_STYLE_ATTRIBUTE,
   FILE_ATTRIBUTE,
   LINES_ATTRIBUTE,
+  NOTES_ATTRIBUTE,
   linesTextOf,
+  notesTextOf,
   RenderDiff,
   TURN_ATTRIBUTE,
   TURN_FROM_ATTRIBUTE,
+  type LineNote,
 } from "../diff.ts";
 import type { Message } from "../message.ts";
 import { PatchData, type DiffStyle, type HighlightedTurn } from "../model.ts";
@@ -47,10 +50,12 @@ const noteView = (h: Html.H<Message>, note: string, isAlert: boolean) =>
 
 /**
  * What the diff marks its hunks with: the session of the commit shown, once it is read, the
- * turn a person highlighted from either pane, and the lines of the selected file a link names.
+ * turn a person highlighted from either pane, the lines of the selected file a link names and the
+ * notes on its lines.
  */
 export interface DiffMarks {
   readonly maybeLines: Option.Option<typeof LinesStep.Type>;
+  readonly notes: ReadonlyArray<LineNote>;
   readonly maybeSession: Option.Option<Session>;
   readonly maybeTurn: Option.Option<HighlightedTurn>;
 }
@@ -58,6 +63,7 @@ export interface DiffMarks {
 /** A diff with no session to mark it, such as the one in the detail panel. */
 export const NO_MARKS: DiffMarks = {
   maybeLines: Option.none(),
+  notes: [],
   maybeSession: Option.none(),
   maybeTurn: Option.none(),
 };
@@ -67,7 +73,8 @@ export const NO_MARKS: DiffMarks = {
  * It is keyed by the patch's route path, and by the session once it is read, so another task or
  * commit, or the session arriving to mark the hunks, is a new element and a new list. It scrolls
  * on its own to fill the pane. What the model changes later (the style, the selected file, the
- * highlighted turn, the lines a link names) is written to its attributes, which the mount watches.
+ * highlighted turn, the lines a link names, the notes on its lines) is written to its attributes,
+ * which the mount watches.
  */
 const diffListView = (
   h: Html.H<Message>,
@@ -89,6 +96,7 @@ const diffListView = (
       [DIFF_STYLE_ATTRIBUTE]: diffStyle,
       [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile),
       [LINES_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeLines, linesTextOf)),
+      [NOTES_ATTRIBUTE]: notesTextOf(marks.notes),
       [TURN_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeTurn, ({ id }) => id)),
       [TURN_FROM_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeTurn, ({ from }) => from)),
       // The list scrolls inside the pane and fills it.

@@ -1,4 +1,4 @@
-import { LinesStep, Session } from "@prddd/contract";
+import { LinesStep, NoteKind, NoteLabel, NoteStatus, Session } from "@prddd/contract";
 import {
   CodeView,
   parsePatchFiles,
@@ -89,14 +89,65 @@ export const TURN_ATTRIBUTE = "data-turn";
 /** Which pane chose the highlighted turn reaches the mount through this attribute. */
 export const TURN_FROM_ATTRIBUTE = "data-turn-from";
 
+/**
+ * The notes on a diff's lines reach the mount through this attribute on its element, as the JSON
+ * of a list of `LineNote`s; none leaves it off.
+ */
+export const NOTES_ATTRIBUTE = "data-notes";
+
+/** A note on lines of one file of the diff, as the mount draws it. */
+export const LineNote = Schema.Struct({
+  author: Schema.String,
+  body: Schema.String,
+  end: Schema.Int,
+  file: Schema.String,
+  id: Schema.String,
+  kind: NoteKind,
+  label: Schema.NullOr(NoteLabel),
+  side: Schema.Literals(["new", "old"]),
+  start: Schema.Int,
+  status: NoteStatus,
+});
+export type LineNote = typeof LineNote.Type;
+
+const LineNotes = Schema.Array(LineNote);
+
+const LineNotesJson = Schema.fromJsonString(LineNotes);
+
+const sameNotes = Schema.toEquivalence(LineNotes);
+
+/** What the notes attribute holds for these notes: their JSON, and nothing for none. */
+export const notesTextOf = (notes: ReadonlyArray<LineNote>): string | undefined =>
+  Array.isReadonlyArrayEmpty(notes) ? undefined : Schema.encodeSync(LineNotesJson)(notes);
+
+/** The notes in the element's attribute; none when it is missing or is not a list of them. */
+export const lineNotesOf = (element: Pick<Element, "getAttribute">): ReadonlyArray<LineNote> =>
+  Option.getOrElse(
+    Option.flatMap(
+      Option.fromNullOr(element.getAttribute(NOTES_ATTRIBUTE)),
+      Schema.decodeUnknownOption(LineNotesJson),
+    ),
+    () => [],
+  );
+
 /** A hunk's mark as the list draws it: the turns that wrote the hunk, and whether one is highlighted. */
 export interface HunkMark {
   readonly attribution: HunkAttribution;
   readonly isActive: boolean;
 }
 
-/** Draws a hunk's mark into the list; none draws nothing. */
-export type RenderMark = (annotation: { readonly metadata: HunkMark }) => HTMLElement | undefined;
+/** The notes that end on one line of a file, as the list draws them. */
+export interface NoteMark {
+  readonly notes: ReadonlyArray<LineNote>;
+}
+
+/** What a line annotation carries: a hunk's mark, or the notes on a line. */
+export type LineMark = HunkMark | NoteMark;
+
+const isNoteMark = (mark: LineMark): mark is NoteMark => Predicate.hasProperty(mark, "notes");
+
+/** Draws an annotation into the list; none draws nothing. */
+export type RenderMark = (annotation: { readonly metadata: LineMark }) => HTMLElement | undefined;
 
 const NO_MARK: RenderMark = () => undefined;
 
@@ -122,7 +173,7 @@ export const diffOptionsOf = (
   style: DiffStyle,
   renderMark: RenderMark = NO_MARK,
   onLines: LinesSelected = NO_SELECTION,
-): CodeViewOptions<HunkMark, undefined> => ({
+): CodeViewOptions<LineMark, undefined> => ({
   diffStyle: style,
   enableLineSelection: true,
   hunkSeparators: "line-info",
@@ -175,20 +226,47 @@ export const annotationsOf = (
 };
 
 /**
+ * A file's notes: one line annotation for each line a note ends on, on the side the note names,
+ * holding every note that ends there.
+ */
+export const noteAnnotationsOf = (
+  file: FileDiffMetadata,
+  notes: ReadonlyArray<LineNote>,
+): ReadonlyArray<DiffLineAnnotation<NoteMark>> =>
+  Array.map(
+    Record.values(
+      Array.groupBy(
+        Array.filter(notes, (note) => note.file === file.name),
+        (note) => `${note.side}:${note.end}`,
+      ),
+    ),
+    (group) => ({
+      lineNumber: Array.headNonEmpty(group).end,
+      metadata: { notes: group },
+      side: Array.headNonEmpty(group).side === "new" ? "additions" : "deletions",
+    }),
+  );
+
+/**
  * One `diff` item per file, in the order the patch has them, with its hunks' marks when the
- * commit's session has been read. A changed mark needs a new version for the list to draw it.
+ * commit's session has been read and the notes on its lines. A changed mark or note needs a new
+ * version for the list to draw it.
  */
 export const itemsOf = (
   files: ReadonlyArray<FileDiffMetadata>,
   maybeAttribution: Option.Option<Attribution> = Option.none(),
   maybeTurnId: Option.Option<string> = Option.none(),
   version = 0,
-): ReadonlyArray<CodeViewItem<HunkMark>> =>
+  notes: ReadonlyArray<LineNote> = [],
+): ReadonlyArray<CodeViewItem<LineMark>> =>
   Array.map(files, (file) => ({
-    annotations: Option.match(maybeAttribution, {
-      onNone: () => [],
-      onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
-    }),
+    annotations: Array.appendAll<DiffLineAnnotation<LineMark>, DiffLineAnnotation<LineMark>>(
+      Option.match(maybeAttribution, {
+        onNone: () => [],
+        onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
+      }),
+      noteAnnotationsOf(file, notes),
+    ),
     fileDiff: file,
     id: itemIdOf(file.name),
     type: "diff" as const,
@@ -305,7 +383,7 @@ const reasonOf = (cause: unknown): string =>
   Predicate.isError(cause) ? cause.message : globalThis.String(cause);
 
 /** Scrolls the file's item to the top of the list. A file the patch does not hold scrolls nothing. */
-const scrollToFile = (list: CodeView<HunkMark>, path: string): void => {
+const scrollToFile = (list: CodeView<LineMark>, path: string): void => {
   const id = itemIdOf(path);
   if (Predicate.isNotUndefined(list.getItem(id))) {
     list.scrollTo({ align: "start", id, type: "item" });
@@ -317,7 +395,7 @@ const scrollToFile = (list: CodeView<HunkMark>, path: string): void => {
  * lines, or lines in a file the patch does not hold, leave nothing selected.
  */
 const showLines = (
-  list: CodeView<HunkMark>,
+  list: CodeView<LineMark>,
   maybeFile: Option.Option<string>,
   maybeLines: Option.Option<typeof LinesStep.Type>,
 ): void =>
@@ -351,7 +429,7 @@ const showLines = (
 
 /** Scrolls the list to the first hunk the turn wrote. A turn that wrote none scrolls nothing. */
 const scrollToTurn = (
-  list: CodeView<HunkMark>,
+  list: CodeView<LineMark>,
   files: ReadonlyArray<FileDiffMetadata>,
   attribution: Attribution,
   id: string,
@@ -427,6 +505,40 @@ const markElement = (
   return mark;
 };
 
+/**
+ * The notes on one line: a block for each, naming its kind, label, author and status over its
+ * body. The library owns this DOM, so it is built here, and the text goes in as text, not as
+ * markup.
+ */
+const notesElement = (document: Document, { notes }: NoteMark): HTMLElement => {
+  const box = document.createElement("div");
+  box.setAttribute("data-line-notes", "");
+  Array.forEach(notes, (note) => {
+    const item = document.createElement("div");
+    item.setAttribute("data-line-note", note.id);
+    item.setAttribute("data-note-kind", note.kind);
+    item.setAttribute("data-note-status", note.status);
+    const head = document.createElement("strong");
+    const words = Array.join(
+      Array.appendAll(
+        [note.kind],
+        Array.appendAll(
+          Array.fromNullishOr(note.label),
+          note.status === "resolved" ? ["resolved"] : [],
+        ),
+      ),
+      " · ",
+    );
+    head.textContent = `${words} by ${note.author}`;
+    const body = document.createElement("p");
+    body.setAttribute("data-line-note-body", "");
+    body.textContent = note.body;
+    item.append(head, body);
+    box.append(item);
+  });
+  return box;
+};
+
 /** Puts a sentence where the list would be. The text goes in as text, not as markup. */
 const showNote = (element: Element, note: string, isAlert: boolean): void => {
   const paragraph = element.ownerDocument.createElement("p");
@@ -447,7 +559,7 @@ interface Drawn {
  * diff's own mark leaves the list where it is, as does a list with no session.
  */
 const followTurn = (
-  list: CodeView<HunkMark>,
+  list: CodeView<LineMark>,
   drawn: Drawn,
   maybeTurn: Option.Option<HighlightedTurn>,
 ): void =>
@@ -464,14 +576,15 @@ const followTurn = (
 
 /**
  * Applies each change the model makes to the element's attributes: a new style goes to the list as
- * options, a new file is scrolled to, and a new highlighted turn redraws the marks with its hunks
- * active and, when the session pane chose it, scrolls to its first hunk. The element's attributes
+ * options, a new file is scrolled to, a new highlighted turn redraws the marks with its hunks
+ * active and, when the session pane chose it, scrolls to its first hunk, and new notes redraw the
+ * line annotations that hold them. The element's attributes
  * at mount are what the list started with, so only a difference from them is applied. The observer
  * disconnects when the scope closes.
  */
 const watchAttributes = (
   element: Element,
-  list: CodeView<HunkMark>,
+  list: CodeView<LineMark>,
   drawn: Drawn,
   shown: {
     readonly file: MutableRef.MutableRef<Option.Option<string>>;
@@ -483,6 +596,7 @@ const watchAttributes = (
     Effect.sync(() => {
       const shownStyle = MutableRef.make(diffStyleOf(element));
       const shownTurn = MutableRef.make(turnOf(element));
+      const shownNotes = MutableRef.make(lineNotesOf(element));
       const version = MutableRef.make(0);
       const watcher = new MutationObserver(() => {
         const style = diffStyleOf(element);
@@ -505,19 +619,24 @@ const watchAttributes = (
           showLines(list, maybeFile, maybeLines);
         }
         const maybeTurn = turnOf(element);
-        if (!sameTurn(maybeTurn, MutableRef.get(shownTurn))) {
-          MutableRef.set(shownTurn, maybeTurn);
-          Option.match(drawn.maybeAttribution, {
-            onNone: Function.constVoid,
-            onSome: () => {
-              const next = MutableRef.incrementAndGet(version);
-              const turnId = Option.map(maybeTurn, ({ id }) => id);
-              Array.forEach(itemsOf(drawn.files, drawn.maybeAttribution, turnId, next), (item) => {
-                list.updateItem(item);
-              });
-              followTurn(list, drawn, maybeTurn);
+        const notes = lineNotesOf(element);
+        const isNewTurn = !sameTurn(maybeTurn, MutableRef.get(shownTurn));
+        const isNewNotes = !sameNotes(notes, MutableRef.get(shownNotes));
+        MutableRef.set(shownTurn, maybeTurn);
+        MutableRef.set(shownNotes, notes);
+        // The marks need the session; the notes do not.
+        if (isNewNotes || (isNewTurn && Option.isSome(drawn.maybeAttribution))) {
+          const next = MutableRef.incrementAndGet(version);
+          const turnId = Option.map(maybeTurn, ({ id }) => id);
+          Array.forEach(
+            itemsOf(drawn.files, drawn.maybeAttribution, turnId, next, notes),
+            (item) => {
+              list.updateItem(item);
             },
-          });
+          );
+        }
+        if (isNewTurn) {
+          followTurn(list, drawn, maybeTurn);
         }
       });
       watcher.observe(element, {
@@ -525,6 +644,7 @@ const watchAttributes = (
           DIFF_STYLE_ATTRIBUTE,
           FILE_ATTRIBUTE,
           LINES_ATTRIBUTE,
+          NOTES_ATTRIBUTE,
           TURN_ATTRIBUTE,
           TURN_FROM_ATTRIBUTE,
         ],
@@ -578,12 +698,15 @@ const drawFiles = (
     const drawn: Drawn = {
       files,
       maybeAttribution: Option.map(maybeSession, (session) => attributionOf(files, session)),
-      renderMark: ({ metadata }) => markElement(element.ownerDocument, metadata, onTurn),
+      renderMark: ({ metadata }) =>
+        isNoteMark(metadata)
+          ? notesElement(element.ownerDocument, metadata)
+          : markElement(element.ownerDocument, metadata, onTurn),
     };
     const list = yield* Effect.acquireRelease(
       Effect.sync(
         () =>
-          new CodeView<HunkMark>(
+          new CodeView<LineMark>(
             diffOptionsOf(diffStyleOf(element), drawn.renderMark, linesSelected),
           ),
       ),
@@ -598,6 +721,8 @@ const drawFiles = (
             files,
             drawn.maybeAttribution,
             Option.map(turnOf(element), ({ id }) => id),
+            0,
+            lineNotesOf(element),
           ),
         );
         Option.match(fileOf(element), {

@@ -1,6 +1,7 @@
 import {
   LinesStep,
   PrdSectionId,
+  decodeLink,
   SectionId,
   Link,
   Step,
@@ -1395,6 +1396,28 @@ const updated = (model: Model, message: Message): Return =>
             ),
         },
       ),
+    ClickedResolvedNotesSwitch: () => ({
+      model: UiStruct.evolve(model, { isShowingResolvedNotes: Boolean.not }),
+    }),
+    // A marker opens and closes; one that was never opened counts as closed.
+    ClickedNoteMarker: ({ id }) => ({
+      model: UiStruct.evolve(model, {
+        openedNotes: (opened) =>
+          Record.set(
+            opened,
+            id,
+            Boolean.not(Option.getOrElse(Record.get(opened, id), () => false)),
+          ),
+      }),
+    }),
+    // A note's anchor is a link, so it opens as one the address holds does.
+    ClickedNoteLink: ({ path }) =>
+      Result.match(decodeLink(path), {
+        onFailure: (error) => ({
+          model: UiStruct.evolve(model, { maybeLinkNotice: () => noticeOf(Result.fail(error)) }),
+        }),
+        onSuccess: (link) => openLink(model, link),
+      }),
     // The room is unknown once the socket is gone, so nobody is shown and you are no one.
     ClosedPresence: () => ({
       model: UiStruct.evolve(model, {

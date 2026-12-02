@@ -71,6 +71,8 @@ export const init = (url?: Url): Return => {
       detail: [],
       isCostOpen: false,
       isShowingModels: true,
+      isShowingResolvedNotes: false,
+      openedNotes: {},
       clipboard: Clipboard.Idle({ request: 0 }),
       maybeMenu: Option.none(),
       maybeLinkNotice: Result.match(opened, {

@@ -2112,3 +2112,90 @@ li[data-item] > p > .links-button {
   background-color: transparent;
   color: var(--muted);
 }
+
+/* Notes (see spec.viewer.notes): a count on a row and a chip, a marker beside a heading, and the list it opens. */
+.note-count {
+  flex: none;
+  margin-left: 6px;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.note-marker {
+  flex: none;
+  padding: 1px 7px;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.note-panel {
+  margin: 0 0 10px;
+}
+
+.note-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.note {
+  min-width: 0;
+  padding: 8px 10px;
+  border: var(--line) solid var(--hair);
+  border-radius: var(--r-m);
+  background-color: var(--card);
+  color: var(--ink-soft);
+  font-size: var(--t-s);
+}
+
+.note[data-note-state="resolved"] {
+  opacity: 0.7;
+}
+
+.note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--ink);
+}
+
+.note-body {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.note-missing {
+  margin: 4px 0 0;
+  color: var(--blocked-ink);
+}
+
+.note > .lnk {
+  display: inline-block;
+  margin-top: 4px;
+}
+
+/* On a line of a diff, in the annotation the mount draws. */
+[data-line-notes] {
+  display: grid;
+  gap: 6px;
+  padding: 6px 10px;
+  border-top: var(--line) solid var(--hair);
+  border-bottom: var(--line) solid var(--hair);
+  background-color: var(--card);
+  color: var(--ink-soft);
+  font-size: var(--t-s);
+  white-space: normal;
+}
+
+[data-line-note][data-note-status="resolved"] {
+  opacity: 0.7;
+}
+
+[data-line-note-body] {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

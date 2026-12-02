@@ -64,9 +64,11 @@ import { disclosureView } from "../effect-ui/controls.ts";
 import { dotView } from "../ui/marks.ts";
 import { prdKey } from "../wires.ts";
 import { withHover } from "./wiresView.ts";
+import { NO_NOTES, atSection, orphans, type Notes } from "../notes.ts";
 import { copyButtonView, copyPassageView, passageButtonFor } from "./copyLinkView.ts";
 import { linksView } from "./linksView.ts";
 import { fieldView, matchView, withSearched } from "./nodeView.ts";
+import { notePanelView, noteMarkerView } from "./noteView.ts";
 
 /** How far below the pane's top the line is that decides which section is being read. */
 export const TOP_LINE = 140;
@@ -181,7 +183,37 @@ interface Markup {
   readonly isLinksTransitive: boolean;
   /** What each `doc:` link of a hosted PRD resolved to, by href. */
   readonly docLinks: Readonly<Record<string, DocLinkTarget>>;
+  /** The notes shown, and the markers opened by the ID of the heading they sit beside. */
+  readonly notes: Notes;
+  readonly openedNotes: Record.ReadonlyRecord<string, boolean>;
 }
+
+/** The list of notes whose anchor points nowhere the trace has: it is opened by this ID, at the head of the document. */
+const ORPHANS = "orphans";
+
+const NO_OPENED: Record.ReadonlyRecord<string, boolean> = {};
+
+/** The marker of the notes that have no place, and the list it opens. */
+const orphanNotesView = (h: Html.H<Message>, markup: Markup) => {
+  const lost = orphans(markup.notes);
+  return Array.isReadonlyArrayEmpty(lost)
+    ? null
+    : h.div
+        .class("note-orphans")
+        .attr("data-note-orphans", "")
+        .children(
+          noteMarkerView(h, ORPHANS, lost, markup.openedNotes),
+          notePanelView(h, ORPHANS, lost, markup.openedNotes),
+        );
+};
+
+/** The marker of the notes beside a heading. */
+const headingNotesView = (h: Html.H<Message>, markup: Markup, id: string) =>
+  noteMarkerView(h, id, atSection(markup.notes, id), markup.openedNotes);
+
+/** The notes of an opened marker, under the heading. */
+const headingNotePanelView = (h: Html.H<Message>, markup: Markup, id: string) =>
+  notePanelView(h, id, atSection(markup.notes, id), markup.openedNotes);
 
 /**
  * The links part of a status line or an annotation: `needs 3 · needed by 1 · 2 ready`, a button
@@ -480,6 +512,7 @@ const headerView = (
             .children(
               h.h2.class("prd-doc-heading").attr("data-prd-title", "").children(trace.feature),
             ),
+          orphanNotesView(h, markup),
           progressView(h, trace, folded),
         ],
         onSome: (section) => [
@@ -506,7 +539,10 @@ const headerView = (
                 readers,
               ),
             ),
+            headingNotesView(h, markup, section.id),
           ),
+          headingNotePanelView(h, markup, section.id),
+          orphanNotesView(h, markup),
           h.div.class("prose").children(proseView(h, markup, section.id)),
           progressView(h, trace, folded),
         ],
@@ -591,7 +627,9 @@ const sectionView = (
                   readers,
                 ),
               ),
+              headingNotesView(h, markup, section.id),
             ),
+            headingNotePanelView(h, markup, section.id),
             Array.flatMap(Array.fromOption(maybeId), (id) =>
               Array.flatMap(Array.fromOption(sectionStatusOf(trace, id)), (status) =>
                 statusLineView(
@@ -646,6 +684,8 @@ const prdBodyView = (
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
+  notes: Notes,
+  openedNotes: Record.ReadonlyRecord<string, boolean>,
 ) => {
   const maybeCurrent = Option.fromUndefinedOr(current);
   const maybeCopied = Option.fromUndefinedOr(copied);
@@ -668,6 +708,8 @@ const prdBodyView = (
     maybeCurrent,
     maybeLinksOpen,
     maybePinned,
+    notes,
+    openedNotes,
     trace,
   };
   const folded: Folded = { isPrdCondensed, prdOpened };
@@ -737,6 +779,8 @@ export const prdPaneView = (
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
   footer: View.Children<Message, never> = [],
+  notes: Notes = NO_NOTES,
+  openedNotes: Record.ReadonlyRecord<string, boolean> = NO_OPENED,
 ) =>
   h.div
     .attr("role", "region")
@@ -775,6 +819,8 @@ export const prdPaneView = (
         maybeLinksOpen,
         isLinksTransitive,
         docLinks,
+        notes,
+        openedNotes,
       ),
       footer,
     );

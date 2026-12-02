@@ -14,7 +14,9 @@ import { styleText } from "../effect-ui/attributes.ts";
 import type { CopyLinks } from "../links.ts";
 import type { Message } from "../message.ts";
 import { Shown, type CodeScreen, type DiffStyle, type PatchData } from "../model.ts";
+import { NO_NOTES, onLinesOf, type Notes } from "../notes.ts";
 import { copyButtonView } from "./copyLinkView.ts";
+import { resolvedNotesSwitchView } from "./noteView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
 import { diffStyleToggleView, patchView, type DiffMarks } from "./diffView.ts";
 import {
@@ -83,6 +85,7 @@ const barView = (
   diffStyle: DiffStyle,
   copy: CopyLinks,
   messages: CodeMessages,
+  maybeResolvedNotes: Option.Option<boolean>,
 ) =>
   h.header
     .class("topbar")
@@ -108,15 +111,26 @@ const barView = (
         copyButtonView(h, copy.maybeCopied, path, "Copy alone"),
       ),
       diffStyleToggleView(h, diffStyle, messages.onDiffStyle),
+      Option.getOrUndefined(
+        Option.map(maybeResolvedNotes, (isChecked) => resolvedNotesSwitchView(h, isChecked)),
+      ),
     );
 
-/** The session the right pane shows, once it is read, and the turn highlighted in it. */
+/**
+ * What the diff is marked with: the session the right pane shows, once it is read, the turn
+ * highlighted in it, and the notes on the lines of the patch shown.
+ */
 const marksOf = (
   task: Option.Option<TraceTask>,
   code: CodeScreen,
   state: SessionState,
+  notes: Notes,
 ): DiffMarks => ({
   maybeLines: code.maybeLines,
+  notes: Option.match(
+    Option.flatMap(task, (found) => patchPathOf(found, code.shown)),
+    { onNone: () => [], onSome: (path) => onLinesOf(notes, path) },
+  ),
   maybeSession: Option.flatMap(
     Option.flatMapNullishOr(
       Option.flatMap(task, (found) => shownCommitOf(found, code.shown)),
@@ -197,13 +211,26 @@ export const codeView = (
   maybeNotice: Option.Option<string>,
   copy: CopyLinks,
   messages: CodeMessages,
+  notes: Notes = NO_NOTES,
+  isShowingResolvedNotes = false,
 ) => {
   const task = taskOf(trace, code.taskId);
   return h.div
     .class("code-screen")
     .attr("data-code-view", code.taskId)
     .children(
-      barView(h, task, code, diffStyle, copy, messages),
+      barView(
+        h,
+        task,
+        code,
+        diffStyle,
+        copy,
+        messages,
+        // The switch is in the bar of a trace that has notes.
+        Option.liftPredicate(isShowingResolvedNotes, () =>
+          Array.isReadonlyArrayNonEmpty(trace.notes),
+        ),
+      ),
       Option.getOrUndefined(
         Option.map(maybeNotice, (text) =>
           linkNoticeView(h, text, { onDismiss: messages.onDismissNotice }),
@@ -214,7 +241,7 @@ export const codeView = (
         .class("code-body")
         .children(
           treeView(h, trace, code, messages),
-          diffPane(h, task, code, patches, diffStyle, marksOf(task, code, state)),
+          diffPane(h, task, code, patches, diffStyle, marksOf(task, code, state, notes)),
           sessionPane(h, task, code, state, copy, messages),
         ),
     );
