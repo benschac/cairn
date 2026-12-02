@@ -1711,6 +1711,7 @@ flowchart BT
     t252["t252 · 252-read-each-labels-probability-and-start-at-0-7-and-0-3<br/>Read each label's probability and start at 0.7 and 0.3<br/>wt-71"]
     t253["t253 · 253-ask-built-per-prd-section-and-ordered-per-task<br/>Ask built per PRD section and ordered per task<br/>wt-71"]
     t254["t254 · 254-ask-the-judge-narrow-questions-during-planning<br/>Ask the judge narrow questions during planning<br/>wt-71"]
+    t296["t296 · 296-add-the-label-contract-and-label-questions<br/>Add the label contract and label questions<br/>wt-86"]
     t255["t255 · 255-draft-no-statements-for-parts-with-nothing-to-build<br/>Draft no statements for parts with nothing to build<br/>wt-71"]
     t257["t257 · 257-keep-a-cosmetic-prd-edit-from-rewriting-its-spec-sections<br/>Keep a cosmetic PRD edit from rewriting its spec sections<br/>wt-72"]
     t259["t259 · 259-label-notes-when-they-are-written · GATE<br/>Label notes when they are written<br/>wt-73"]
@@ -1799,6 +1800,35 @@ flowchart BT
     direction BT
     t294["t294 · 294-replace-the-doctor-check-result-s-ok-flag-with-a-three-level-result<br/>Replace the doctor check result's ok flag with a three-level result<br/>wt-85"]
     t295["t295 · 295-report-out-of-date-agent-files-in-prd-doctor<br/>Report out-of-date agent files in prd doctor<br/>wt-85"]
+  end
+  subgraph s156["Stack 156 · judging"]
+    direction BT
+    t297["t297 · 297-store-judged-examples-with-their-inputs-and-answers-in-cairn-db · GATE<br/>Store judged examples with their inputs and answers in cairn.db<br/>wt-86"]
+  end
+  subgraph s157["Stack 157 · judging"]
+    direction BT
+    t298["t298 · 298-add-prd-label-and-resolve-effective-labels<br/>Add prd label and resolve effective labels<br/>wt-86"]
+  end
+  subgraph s158["Stack 158 · judging"]
+    direction BT
+    t299["t299 · 299-derive-outcome-labels-from-a-task-s-attempts<br/>Derive outcome labels from a task's attempts<br/>wt-86"]
+    t300["t300 · 300-export-labelled-examples-as-redacted-json-lines<br/>Export labelled examples as redacted JSON Lines<br/>wt-86"]
+  end
+  subgraph s159["Stack 159 · judging"]
+    direction BT
+    t301["t301 · 301-print-the-prd-label-line-under-flagged-and-unsure-judgments-in-reviews<br/>Print the prd label line under flagged and unsure judgments in reviews<br/>wt-87"]
+  end
+  subgraph s160["Stack 160 · judging"]
+    direction BT
+    t302["t302 · 302-declare-side-questions-and-ask-them-in-the-same-request<br/>Declare side questions and ask them in the same request<br/>wt-88"]
+  end
+  subgraph s161["Stack 161 · judging"]
+    direction BT
+    t303["t303 · 303-record-side-answers-beside-their-judgments-without-changing-verdicts<br/>Record side answers beside their judgments without changing verdicts<br/>wt-88"]
+  end
+  subgraph s162["Stack 162 · judging"]
+    direction BT
+    t304["t304 · 304-score-questions-and-side-questions-against-labels-in-prd-stats-judge<br/>Score questions and side questions against labels in prd stats --judge<br/>wt-88"]
   end
   main --> t1
   main --> t2
@@ -2321,10 +2351,32 @@ flowchart BT
   t292 -.-> t294
   t293 -.-> t294
   t294 --> t295
-  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281 opus
-  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285,t286,t287,t288,t289,t290,t291,t292,t293,t294,t295 sonnet
+  t253 --> t296
+  t2 -.-> t297
+  t3 -.-> t297
+  t64 -.-> t297
+  t65 -.-> t297
+  t296 -.-> t297
+  t36 -.-> t298
+  t174 -.-> t298
+  t297 -.-> t298
+  t144 -.-> t299
+  t298 -.-> t299
+  t299 --> t300
+  t178 -.-> t301
+  t298 -.-> t301
+  t60 -.-> t302
+  t253 -.-> t302
+  t265 -.-> t302
+  t297 -.-> t303
+  t302 -.-> t303
+  t151 -.-> t304
+  t299 -.-> t304
+  t303 -.-> t304
+  class t1,t3,t20,t31,t32,t58,t60,t62,t80,t105,t111,t112,t116,t118,t120,t121,t122,t138,t139,t140,t142,t144,t145,t148,t149,t150,t152,t154,t155,t158,t171,t175,t176,t179,t196,t198,t199,t200,t201,t203,t205,t206,t207,t208,t209,t212,t228,t231,t237,t238,t246,t247,t248,t249,t253,t257,t258,t281,t299 opus
+  class t2,t5,t6,t7,t8,t9,t10,t12,t13,t14,t15,t16,t17,t18,t19,t21,t22,t23,t25,t26,t28,t29,t30,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t45,t46,t47,t48,t49,t50,t51,t52,t53,t54,t55,t57,t59,t61,t63,t64,t65,t67,t68,t69,t70,t71,t72,t73,t74,t75,t76,t77,t78,t79,t81,t82,t83,t84,t85,t86,t87,t88,t89,t90,t91,t92,t93,t94,t95,t96,t97,t98,t99,t100,t101,t103,t104,t106,t108,t109,t110,t113,t114,t115,t117,t119,t123,t124,t125,t126,t127,t128,t129,t130,t131,t132,t133,t134,t135,t136,t137,t141,t143,t146,t147,t151,t153,t156,t157,t159,t160,t161,t162,t163,t164,t165,t166,t167,t168,t169,t170,t172,t173,t174,t177,t178,t180,t181,t182,t183,t184,t185,t186,t187,t188,t189,t190,t191,t192,t193,t194,t195,t197,t202,t204,t211,t213,t214,t215,t216,t217,t218,t219,t220,t221,t222,t223,t224,t225,t226,t227,t229,t230,t232,t233,t234,t235,t236,t239,t240,t241,t242,t243,t244,t245,t250,t251,t252,t254,t255,t256,t259,t260,t261,t262,t263,t264,t265,t266,t267,t268,t269,t270,t271,t272,t273,t274,t275,t276,t277,t278,t279,t280,t282,t283,t284,t285,t286,t287,t288,t289,t290,t291,t292,t293,t294,t295,t296,t297,t298,t300,t301,t302,t303,t304 sonnet
   class t11,t24,t27,t44,t56,t66,t102,t107,t210 haiku
-  class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276,t286,t287,t288,t289 gate
+  class t1,t2,t3,t81,t97,t126,t144,t147,t153,t155,t162,t175,t176,t194,t195,t200,t202,t205,t206,t214,t232,t237,t259,t276,t286,t287,t288,t289,t297 gate
   classDef opus fill:#7c3aed,color:#ffffff,stroke:#4c1d95
   classDef sonnet fill:#2563eb,color:#ffffff,stroke:#1e3a8a
   classDef haiku fill:#facc15,color:#111111,stroke:#a16207
@@ -3381,6 +3433,391 @@ Tests:
 - Two eligible models with five finished tasks each in a category: the one with lower cost per verified task that meets the thresholds is recommended, and the plan output names the metrics and task counts. With four tasks each, the plan says there is no history.
 - With `routing.adaptive` off, the recommendation is recorded and no task's model changes.
 - Property: `explore: 0` never explores, and a gated task never explores.
+
+### Labels {#spec.judging.labels}
+
+- Implements: `prd.judging-the-plan.labels`
+
+A verdict says what the judge thought. A label says what the right answer was. prddd keeps every judged input as an example in `cairn.db`. A label is attached to one example, never to a target in general.
+
+Labels come from two places:
+
+- **People.** A person gives a label with `prd label`, and it is stored.
+- **Outcomes.** Code derives a label from a task's attempts each time labels are read. These are never stored.
+
+`prd labels export` writes the labelled examples out. `prd stats --judge` scores the questions against them.
+
+Labels are data only. Nothing in planning, judging, routing, gates or the orchestrator reads them. So a label never changes a verdict, a model, a gate or the plan.
+
+The diagram shows the path from a judgment to an export or a score:
+
+```mermaid
+flowchart LR
+  judge["Judge answers a target"] --> examples["judge_examples in cairn.db, redacted"]
+  person["prd label"] --> labels["labels in cairn.db"]
+  attempts["attempts from events.jsonl"] --> derived["outcomeLabelsOf"]
+  examples --> effective["effectiveLabelsOf"]
+  labels --> effective
+  derived --> effective
+  effective --> exportFile["prd labels export"]
+  effective --> stats["prd stats --judge"]
+```
+
+The statements of this section are proved in its subsections:
+
+- `prd.judging-the-plan.labels#v1` in `spec.judging.labels.review-hints`.
+- `prd.judging-the-plan.labels#v2` in `spec.judging.labels.prd-label`.
+- `prd.judging-the-plan.labels#v3` in `spec.judging.labels.prd-label` and `spec.judging.labels.judge-stats`.
+
+#### Example store {#spec.judging.labels.example-store}
+
+- Implements: `prd.judging-the-plan.labels.record`, `prd.judging-the-plan.labels.example`
+- Files: `packages/contract/src/labels.ts`, `packages/contract/src/index.ts`, `packages/contract/schema/`, `packages/cli/src/examples.ts`, `packages/cli/src/judge.ts`, `packages/cli/src/trace-store.ts`, `packages/cli/src/migrations/`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/commands/judge.ts`, `packages/contract/test/labels.test.ts`, `packages/cli/test/examples.test.ts`
+- Depends on: `spec.judging.judge-service`, `spec.contract.judgments`, `spec.sessions.trace-store`, `spec.sessions.redaction`, `spec.judging.cairn-judge`, `spec.planning.cairn-plan`
+
+**Contract.** `labels.ts` declares a label. It imports IDs from `ids.ts`, and `index.ts` re-exports it.
+
+```ts
+LabelQuestion = Judgment["question"]
+LabelAnswer =
+  | { type: "yesNo"; value: "yes" | "no" }
+  | { type: "level"; value: string } // a rate question's level: too_small, right, too_large, or a reasoning level
+  | { type: "option"; value: string } // a classify question's option: a model or a category name
+  | { type: "enough"; ran: string; value: "enough" | "not enough" } // outcome labels on model and reasoning only
+Label = {
+  example: string // the judge_examples row it answers
+  target: Judgment["target"]
+  question: LabelQuestion
+  answer: LabelAnswer
+  source: "person" | "outcome"
+  actor: `human:${string}` | "outcome"
+  at: DateTime.Utc
+  reason: string | null // an outcome label's rule, such as "verified on its first attempt"
+}
+```
+
+**Label questions.** A label question is named as its judgment question is named, and its answer has that question's own type. A task's `size` is labelled with one of its levels, as a section's is: `right` means one reviewable diff.
+
+`labelQuestionOf(target, question)` in `labels.ts` gives each label question and its answer type:
+
+| Answer type | Questions                                                                       |
+| ----------- | ------------------------------------------------------------------------------- |
+| yes or no   | `faithful`, `inScope`, `buildable`, `matches`, `ordered`, `built`, `oneFeature` |
+| level       | `size`, for a section and for a task, and `reasoning`                           |
+| option      | `model` and `category`, among the names config gives                            |
+
+A label whose answer type is not its question's type fails to decode. So a level or option question never holds a yes or no.
+
+**Storing examples.** A new migration adds:
+
+```sql
+create table judge_examples (id text primary key, target text not null, question text not null, input_hash text not null,
+  input text not null, answers text not null, side text not null, side_key text not null, wording text not null,
+  criteria text not null, provider text not null, model text not null, verdict text not null, at text not null,
+  unique (target, question, input_hash, model, side_key));
+create table labels (id text primary key, example_id text not null, question text not null, answer text not null,
+  actor text not null, at text not null, unique (example_id, question, actor));
+```
+
+`Judge.judge` returns, beside its `Judgments`, the inputs and decisions it asked about, kept in memory. `storeExamples(judgments, asked)` in `examples.ts` writes one row per judgment of a question that was asked. It runs wherever judgments are saved:
+
+- in `prd plan`, when the section judgments are saved before the spec decision, and when `judgments.json` is written at step 11;
+- in `prd judge`, on every run.
+
+Each row holds:
+
+- `input`: the encoded input. A task target is stored under its task ID, assigned by the time the row is written.
+- `answers`: every decision of the request as answered, the side answers included (see `spec.judging.side-questions.recording`).
+- `wording` and `criteria`: the question's description and its levels' or options' descriptions from its `Decision` definition.
+- `verdict`, `provider` and `model`.
+
+A judgment that was kept without a call adds no row. `on conflict do nothing` keeps a row as it was first written.
+
+**Redaction.** `input`, `answers` and `side` go through the `Redactor` before they are written. Redaction fails closed: an example whose redaction fails is not stored. The run prints `example not stored for <target> <question>: redaction failed` and judging goes on.
+
+**Kept whole.** A row is never updated. Editing a section or task makes a new input hash, and judging it again adds a new row with no label. A label stays on the row it was given to, so a label is never moved to a later version of its target.
+
+Tests:
+
+- In `labels.test.ts`, a property: every `Label` round-trips through its schema.
+- A `reasoning` label answered `yes`, and a `model` label answered with `{ type: "yesNo" }`, are each refused. A `model` label answered with an option and a section `size` label answered with a level both decode. (proves prd.judging-the-plan.labels.record#v2)
+- In `examples.test.ts`, with the scripted judge in a temporary repository:
+  - `prd judge` stores one row per judgment asked, holding the section text and every answer, side answers included.
+  - The section is then edited. Its first row still holds the original text and answers. (proves prd.judging-the-plan.labels.example#v1)
+  - After the section is judged again, a second row exists, and only the first row has the label given before the edit. (proves prd.judging-the-plan.labels.example#v2)
+- A second `prd judge` with nothing changed adds no row.
+- A `Redactor` that fails leaves no row and prints the warning.
+
+#### `prd label` {#spec.judging.labels.prd-label}
+
+- Implements: `prd.judging-the-plan.labels`, `prd.judging-the-plan.labels.person`, `prd.cli.label`
+- Files: `packages/cli/src/commands/label.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/core/src/labels.ts`, `packages/contract/src/operations.ts`, `packages/cli/test/label.test.ts`, `packages/core/test/labels.test.ts`
+- Depends on: `spec.judging.labels.example-store`, `spec.status.cairn-status-and-cairn-approve`
+
+**The command.** `prd label <target> <question> <answer>` records a person's answer.
+
+- **Target.** A spec section ID, a task ID, a PRD section ID, or `stack`.
+- **Question.** A label question (see `spec.judging.labels.example-store`).
+- **Answer.** `yes` or `no` for a yes or no question; a level; or an option name.
+
+**Which example it labels.** The label goes on the newest `judge_examples` row for that target and question. It does so whatever that row's verdict is: `pass`, `flag` or `unsure`.
+
+**Who gives it.** The actor is `human:<git user.name>`, as for `prd approve`. A person who labels the same example and question again replaces their own earlier label. This is the upsert on `(example_id, question, actor)`. The command prints `labelled t3 size too_large (example ex_…, judged flag)`.
+
+**Refusals.** Each exits 1 and writes nothing:
+
+- An unknown target or question.
+- An answer outside the question's type, with a message that lists the allowed answers.
+- No stored example: `t3 has no recorded judgment of size. Run prd judge first.`
+- An unset `user.name`.
+
+**Writes.** The command writes only the `labels` table in `cairn.db`. It never touches `manifest.json`, `spec.md`, `spec.json`, `judgments.json` or `events.jsonl`.
+
+**Not an agent tool.** `label` joins `humanOnly` in `operations.ts`. A label records a `human:` actor, so it is not exposed as an agent tool. That is my choice.
+
+**Effective labels.** `effectiveLabelsOf(examples, personLabels, outcomeLabels)` in `packages/core/src/labels.ts` is pure. Per example and question:
+
+1. Every person label is kept.
+2. A person label drops the outcome labels for the same example and question.
+3. When person labels disagree, the example is `disputed`. It is left out of every score until the labels agree, which happens when one person changes theirs.
+
+Tests:
+
+- Properties in `labels.test.ts`:
+  - `effectiveLabelsOf` never keeps an outcome label beside a person label for the same example and question.
+  - An example is disputed exactly when its person labels hold two different answers.
+- In `label.test.ts`, with the scripted judge in a temporary repository:
+  - `prd label t3 size right` stores a label whose actor is `human:<the configured user.name>`.
+  - The same command succeeds when t3's judgment was a `pass`, a `flag` and `unsure`. (proves prd.judging-the-plan.labels.person#v1)
+- After `prd plan` and then `prd label` on a flagged task:
+  - `manifest.json`, `spec.md`, `spec.json` and `judgments.json` are byte for byte as they were.
+  - A `prd judge` that follows gives that task the same verdicts, model and gate. (proves prd.judging-the-plan.labels#v2)
+- Two people label one example `yes` and `no`. Both labels are kept and the example is disputed. When one of them labels `yes` again, the dispute ends. A person's label on an example that has an outcome label leaves only the person's. (proves prd.judging-the-plan.labels#v3)
+- `prd label t3 model yes` is refused and lists the model names. A target with no example is refused with the message above.
+
+#### Outcome labels {#spec.judging.labels.outcome-labels}
+
+- Implements: `prd.judging-the-plan.labels.outcomes`
+- Files: `packages/core/src/outcome-labels.ts`, `packages/contract/src/events.ts`, `packages/contract/schema/`, `packages/core/test/outcome-labels.test.ts`
+- Depends on: `spec.status.attempts`, `spec.contract.attempts`, `spec.judging.labels.prd-label`
+
+`outcomeLabelsOf(tasks, attempts, examples, events)` is pure. A task's labels attach to its newest example of each question judged before its first attempt started. When there is no such example, the task gets no label.
+
+The rules, in the order they are read:
+
+| Outcome                                                                                                          | Labels                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| First attempt verified                                                                                           | `size` `right`; `model` `enough` for the model it ran on; `reasoning` `enough` for the level it ran on                            |
+| An attempt failed for `checks` or `agent`, and a later escalation verified                                       | `model` `not enough` for the first model when the escalation changed the model; `reasoning` `not enough` when it raised the level |
+| An attempt failed for `checks` or `agent`, and a later `failed` event with a `human:` actor carries `replacedBy` | `size` `too_large`                                                                                                                |
+| Every failed attempt failed for `infra` or `upstream`                                                            | None                                                                                                                              |
+
+**Breaking a task up.** The table needs a record of a person breaking a task into smaller ones. The contract has none, so `StatusEvent` gains `replacedBy?: Array<TaskId>`. The person or the orchestrator writes it with `appendEvent` when they break the task up. That field is my choice.
+
+**Limits on what is labelled.**
+
+- A hand-off to a person changes neither the model nor the reasoning, so it gives no `model` or `reasoning` label.
+- An `enough` label names only what ran. It never says the model was the cheapest that would have done.
+- `infra` and `upstream` attempts never give a label.
+
+Each label carries its rule as its `reason`.
+
+Tests:
+
+- A property: no task whose failed attempts are all `infra` or `upstream` gets a label from those attempts.
+- A task verified on its first attempt gets `size` `right`, and `model` and `reasoning` `enough` for what ran. (proves prd.judging-the-plan.labels.outcomes#v1)
+- A task that failed for `checks` and then verified after an escalation from sonnet to opus gets `model` `not enough` for sonnet. A task with a human `failed` event that carries `replacedBy` gets `size` `too_large`. (proves prd.judging-the-plan.labels.outcomes#v2)
+- A task whose only failure was `infra`, and that verified on a retry, gets no label from the failed attempt. (proves prd.judging-the-plan.labels.outcomes#v3)
+- An old event without `replacedBy` decodes.
+
+#### Export {#spec.judging.labels.export}
+
+- Implements: `prd.judging-the-plan.labels.record`, `prd.judging-the-plan.labels.export`, `prd.cli.label`
+- Files: `packages/cli/src/commands/labels.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/contract/src/labels.ts`, `.gitignore`, `packages/cli/test/labels-export.test.ts`
+- Depends on: `spec.judging.labels.outcome-labels`, `spec.refactors.atomic-writes`
+
+`prd labels export [--out <file>]` writes JSON Lines, one labelled example per line. The default file is `.cairn/labels.jsonl`, which `.gitignore` lists because it holds PRD and spec text. The file is written with `replaceFile`, and the command prints its path and the number of examples.
+
+```ts
+LabelledExample = {
+  version: 1
+  example: string
+  target: Judgment["target"]
+  question: { name: LabelQuestion; judged: Judgment["question"]; wording: string; criteria: string; answerType: "yesNo" | "level" | "option" }
+  provider: string
+  model: string
+  input: unknown // the encoded input, as stored
+  answers: unknown // every decision as answered, side answers included
+  verdict: "pass" | "flag" | "unsure"
+  labels: NonEmptyArray<Label> // the effective labels
+  disputed: boolean
+  at: DateTime.Utc
+}
+```
+
+**What is written.**
+
+- Only examples with at least one effective label are written.
+- Each line holds the question's wording and criteria, the input, every answer and the labels. This is what a tool outside prddd needs.
+
+**Redaction.** Before writing, each line goes through the `Redactor` again, so a secret added since the example was stored is caught too. A redaction error fails the command closed, and no file is written.
+
+Tests:
+
+- `prd label spec.saved-views.persist faithful no`, followed by `prd labels export`, writes a file holding that example with that label. (proves prd.cli.label#v1)
+- Every line of an export of three labelled examples decodes as one `LabelledExample`. (proves prd.judging-the-plan.labels.export#v1)
+- A judged section whose text holds `sk-ant-` followed by a key exports with `[REDACTED:anthropic]` in its place. (proves prd.judging-the-plan.labels.export#v2)
+- After `prd label t3 size too_large`, the exported line's label holds the question `size`, the target t3, the answer `too_large`, the source `person`, the `human:` actor and the time it was given. (proves prd.judging-the-plan.labels.record#v1)
+- An example with no label is not exported.
+
+#### Review hints {#spec.judging.labels.review-hints}
+
+- Implements: `prd.judging-the-plan.labels`
+- Files: `packages/core/src/labels.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/operations/plan.ts`, `packages/cli/test/plan.test.ts`
+- Depends on: `spec.judging.labels.prd-label`, `spec.cli.agent-access.review-checkpoints`
+
+`labelHintOf(judgment)` in `packages/core/src/labels.ts` is pure. For a `flag` or `unsure` judgment, it gives the command that would settle it, listing the allowed answers: `prd label t12 size too_small|right|too_large`. A `draft` target has no ID and gets no hint.
+
+Both reviews print the hint on the line after each `flag` or `unsure` judgment. It also goes in the review's `judged` lines, so an MCP decision carries it too. The question that follows is unchanged, and the run neither waits for a label nor reads one.
+
+Tests:
+
+- With the scripted judge, a task review that shows a `flag` and an `unsure` prints a `prd label` line under each. The scripted terminal then answers the review question as before, with no label given. (proves prd.judging-the-plan.labels#v1)
+- A `pass` gets no hint.
+
+#### Judge stats {#spec.judging.labels.judge-stats}
+
+- Implements: `prd.judging-the-plan.labels`, `prd.judging-the-plan.labels.stats`, `prd.judging-the-plan.side-questions.stats`
+- Files: `packages/core/src/judge-stats.ts`, `packages/cli/src/commands/stats.ts`, `packages/core/test/judge-stats.test.ts`, `packages/cli/test/stats.test.ts`
+- Depends on: `spec.judging.labels.outcome-labels`, `spec.status.cairn-stats`, `spec.judging.side-questions.recording`
+
+`judgeStatsOf(examples, effective)` is pure. It returns one entry per label question.
+
+**Counts.** Effective labels, counted by source: person and outcome. Disputed examples are counted, and shown apart.
+
+**Agreement.** Over the undisputed examples whose verdict is `pass` or `flag`, the share where the verdict agrees with the label:
+
+- A yes or no label agrees with `pass` on `yes` and with `flag` on `no`.
+- A `size` label agrees with `pass` on `right`, and with `flag` when the judge's label equals the labelled level.
+- An `option` or `level` label on `model`, `reasoning` or `category` agrees when the judge's label is the labelled value.
+- An `enough` label agrees when the judge chose what ran and the label is `enough`. It also agrees when the judge chose something else, a higher level for reasoning, and the label is `not enough`.
+
+I chose these rules; the PRD does not give them.
+
+**Split.** For each labelled answer, how many of its examples got `pass`, `flag` or `unsure`.
+
+**The threshold.** A question with fewer than 30 effective labels shows its count and no agreement or split.
+
+**Side questions.** For each side question of a question that has labels, grouped by wording hash, `judgeStatsOf` counts the labelled answers among the examples where the side question's answer read `yes`, and among those where it read `no`. The answer is read with `yesNoOf`, and an `unsure` side answer is left out. A wording that is no longer in the declarations is marked `earlier wording`. Its counts are shown apart and never added to the current wording's.
+
+**Output.** `prd stats --judge` prints:
+
+```text
+judge
+  section faithful   41 labels (person 30 · outcome 11 · disputed 1)   agrees 83%
+    yes  pass 22 · flag 3 · unsure 5
+    no   pass 2 · flag 7 · unsure 1
+    side "Every behaviour its PRD sections name has a sentence that builds it"
+      when yes: label yes 20 · no 2    when no: label yes 3 · no 8
+  task size          29 labels (person 4 · outcome 25)   rates at 30 labels
+```
+
+`--judge --json` prints the same data, decoded through a schema.
+
+Tests:
+
+- Properties:
+  - A disputed example adds to no agreement or split.
+  - The split counts sum to the undisputed labelled examples.
+- A fixture with labels from both sources prints, per question, the count by source, the agreement and the pass, flag and unsure split. (proves prd.judging-the-plan.labels.stats#v1)
+- A question with 29 labels prints its count and no rates. After a thirtieth label, the rates appear. (proves prd.judging-the-plan.labels.stats#v2)
+- With labels on `faithful`, each of its side questions shows the labelled answers split under its yes and its no. (proves prd.judging-the-plan.side-questions.stats#v1)
+- Two people disagreeing on one example leave it out of the agreement and split, and counted as disputed. (proves prd.judging-the-plan.labels#v3)
+
+### Side questions {#spec.judging.side-questions}
+
+- Implements: `prd.judging-the-plan.side-questions`
+
+A side question is a narrower yes or no question asked about the same input, in the same request, as a section's `faithful` or `inScope` question. This version records the answers and acts on none of them.
+
+**Off by default.** Side questions are off unless `judge.sideQuestions` is `true`, because each one adds to the cost of every call. With the setting off, the judge's requests, its judgments and the stored examples are as they were.
+
+**Not in this section.** Three things change how a verdict is reached, and none is built here:
+
+- combining side answers into a verdict;
+- fitting thresholds per question from labels;
+- writing side questions with an optimizer.
+
+**Proofs.** The section's statements are proved in `spec.judging.side-questions.recording`.
+
+#### Declaring side questions {#spec.judging.side-questions.declaring}
+
+- Implements: `prd.judging-the-plan.side-questions.declared`, `prd.judging-the-plan.side-questions.same-request`
+- Files: `packages/core/src/judging/side-questions.ts`, `packages/core/src/judging/questions.ts`, `packages/contract/src/config.ts`, `packages/contract/schema/`, `packages/cli/src/judge.ts`, `packages/core/test/side-questions.test.ts`, `packages/cli/test/judge.test.ts`
+- Depends on: `spec.judging.questions`, `spec.judging.judge-service`, `spec.planning.telemetry.breakdown`
+
+**Config.** `Config.judge` gains `sideQuestions: boolean`, which defaults to `false`.
+
+**The declarations.** `side-questions.ts` holds the side questions as data, written by hand beside the questions in `questions.ts`:
+
+```ts
+SideQuestion = { id: Slug; wording: string } // wording is the probability's description, asked as written
+SideQuestions = { faithful: Array<SideQuestion> /* at most 5 */; inScope: Array<SideQuestion> /* at most 5 */ }
+```
+
+`sideQuestionsFrom(input)` decodes through that schema. It refuses a sixth entry and any key other than `faithful` or `inScope`. The module decodes its own list once, so a list that breaks either rule fails `pnpm check`.
+
+The first questions:
+
+- `faithful`:
+  - `named`: every behaviour its PRD sections name has a sentence in it that builds it;
+  - `statements`: every done-when statement of its PRD sections has a test that proves it;
+  - `edges`: it says what happens in each failure or empty case its PRD sections mention.
+- `inScope`:
+  - `noExtraCommand`: it adds no command, flag or setting its PRD sections do not name;
+  - `noExtraStore`: it adds no stored field or file its PRD sections do not need.
+
+**One request.** `withSideQuestions(definition, sides)` in `questions.ts` adds one probability decision per side question to the section definition. Each is named `side.<question>.<id>`. With side questions on, `Judge` asks the extended definition in the one `decideSettled` request per target it already makes. The input is sent once and the request count does not change. The wording's SHA-256, `wordingHash`, identifies the side question from then on.
+
+Tests:
+
+- The shipped list decodes. A list with six entries for `faithful` is refused, and so is a `buildable` key. (proves prd.judging-the-plan.side-questions.declared#v2)
+- With the scripted `DecisionModel` and side questions on, judging a section sends one request per target. That request holds the main decisions and every `side.faithful.*` and `side.inScope.*` decision. (proves prd.judging-the-plan.side-questions.declared#v1)
+- With `RunLog.memory`, a section's run log has the same number of `judge` call entries with side questions on as off. The scripted model receives the section's input once per request. (proves prd.judging-the-plan.side-questions.same-request#v1)
+
+#### Recording side answers {#spec.judging.side-questions.recording}
+
+- Implements: `prd.judging-the-plan.side-questions`, `prd.judging-the-plan.side-questions.advisory`
+- Files: `packages/contract/src/judgments.ts`, `packages/contract/schema/`, `packages/cli/src/judge.ts`, `packages/cli/src/examples.ts`, `packages/cli/src/commands/judge.ts`, `packages/cli/test/side-answers.test.ts`
+- Depends on: `spec.judging.side-questions.declaring`, `spec.judging.labels.example-store`, `spec.judging.cairn-judge`, `spec.judging.checkpoints`
+
+**The judgment.** `Judgment` gains `side: Array<SideAnswer>`, which defaults to `[]`, so an older `judgments.json` decodes.
+
+```ts
+SideAnswer = { id: Slug; wording: string; wordingHash: Sha256Hex; answer: ProbabilityAnswer | Unanswered }
+```
+
+- **Where it is recorded.** A side answer goes on the `faithful` or `inScope` judgment it belongs to, with the exact wording that was asked.
+- **No verdict.** A side answer has no verdict.
+- **What it does not touch.** `verdictOf`, `routeOf`, `refine`, the split rules and `prd judge --strict` never read `side`. Each verdict still comes from one answer to one question.
+- **Run cost.** The run log records each call's cost as it does now.
+- **Examples.** The example store writes `side` and the side questions' wording hashes, sorted and joined, as `side_key`.
+
+**Rewording.** A reworded side question has a new hash.
+
+- `Judge.judge` keeps a previous judgment only when side questions are off, or when its side wording hashes equal the current set. Otherwise it asks again.
+- The answers to the old wording stay in `judge_examples` under the old hash, and are never mixed with the new.
+
+Tests:
+
+- With side questions on, a section's `faithful` and `inScope` judgments each list one side answer per declared side question. Each has its wording, its hash and its answer, and none has a verdict. (proves prd.judging-the-plan.side-questions.advisory#v1)
+- With every main answer passing and one side answer at 0.05, `prd judge --strict` exits 0. (proves prd.judging-the-plan.side-questions.advisory#v2)
+- A `prd plan --yes` with scripted answers, run once with side questions off and once on, writes the same `manifest.json`. Its `judgments.json` has the same verdicts, actions and recommendations once `side` is removed. (proves prd.judging-the-plan.side-questions.advisory#v3)
+- With `judge.sideQuestions` off, no judgment has a side answer. With it on, every section judgment of `faithful` and `inScope` has them, and the run log records a cost for each judge call that reported one. (proves prd.judging-the-plan.side-questions#v1)
+- After a side question's wording is changed:
+  - The section is asked again.
+  - The earlier example still holds the old wording's answers.
+  - `prd stats --judge` lists the old wording, marked `earlier wording`, with its own counts, apart from the new. (proves prd.judging-the-plan.side-questions#v2)
 
 ## Status {#spec.status}
 

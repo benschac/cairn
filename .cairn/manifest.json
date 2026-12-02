@@ -3,7 +3,7 @@
   "feature": "cairn-mvp",
   "baseBranch": "main",
   "source": {
-    "prd": "c44d484b33c119abbc124c45f0b1bb5b73052e3fa26b5671fae69a5c55480705"
+    "prd": "0b1493b0dfedbe273d9e009917a22aaf13d914420aafaab5afe78a6868021dfc"
   },
   "tasks": [
     {
@@ -8033,6 +8033,271 @@
       "parent": "t294",
       "dependsOn": ["t294"],
       "worktree": "wt-85",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t296",
+      "title": "Add the label contract and label questions",
+      "prdSections": ["prd.judging-the-plan.labels.record"],
+      "specSections": ["spec.judging.labels.example-store"],
+      "files": [
+        "packages/contract/src/labels.ts",
+        "packages/contract/src/index.ts",
+        "packages/contract/schema/",
+        "packages/contract/test/labels.test.ts"
+      ],
+      "branch": "cairn-mvp/296-add-the-label-contract-and-label-questions",
+      "parent": "t253",
+      "dependsOn": ["t253"],
+      "worktree": "wt-86",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "schema"
+    },
+    {
+      "id": "t297",
+      "title": "Store judged examples with their inputs and answers in cairn.db",
+      "prdSections": ["prd.judging-the-plan.labels.example", "prd.judging-the-plan.labels.record"],
+      "specSections": ["spec.judging.labels.example-store"],
+      "files": [
+        "packages/cli/src/examples.ts",
+        "packages/cli/src/judge.ts",
+        "packages/cli/src/trace-store.ts",
+        "packages/cli/src/migrations/",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/commands/judge.ts",
+        "packages/cli/test/examples.test.ts"
+      ],
+      "branch": "cairn-mvp/297-store-judged-examples-with-their-inputs-and-answers-in-cairn-db",
+      "parent": null,
+      "dependsOn": ["t2", "t3", "t64", "t65", "t296"],
+      "worktree": "wt-86",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": true,
+        "reasons": ["path:**/migrations/**"]
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t298",
+      "title": "Add prd label and resolve effective labels",
+      "prdSections": [
+        "prd.judging-the-plan.labels",
+        "prd.judging-the-plan.labels.person",
+        "prd.cli.label"
+      ],
+      "specSections": ["spec.judging.labels.prd-label"],
+      "files": [
+        "packages/cli/src/commands/label.ts",
+        "packages/cli/src/commands/index.ts",
+        "packages/cli/src/main.ts",
+        "packages/core/src/labels.ts",
+        "packages/contract/src/operations.ts",
+        "packages/cli/test/label.test.ts",
+        "packages/core/test/labels.test.ts"
+      ],
+      "branch": "cairn-mvp/298-add-prd-label-and-resolve-effective-labels",
+      "parent": null,
+      "dependsOn": ["t36", "t174", "t297"],
+      "worktree": "wt-86",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t299",
+      "title": "Derive outcome labels from a task's attempts",
+      "prdSections": ["prd.judging-the-plan.labels.outcomes"],
+      "specSections": ["spec.judging.labels.outcome-labels"],
+      "files": [
+        "packages/core/src/outcome-labels.ts",
+        "packages/contract/src/events.ts",
+        "packages/contract/schema/",
+        "packages/core/test/outcome-labels.test.ts"
+      ],
+      "branch": "cairn-mvp/299-derive-outcome-labels-from-a-task-s-attempts",
+      "parent": null,
+      "dependsOn": ["t144", "t298"],
+      "worktree": "wt-86",
+      "model": "opus",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t300",
+      "title": "Export labelled examples as redacted JSON Lines",
+      "prdSections": [
+        "prd.judging-the-plan.labels.export",
+        "prd.judging-the-plan.labels.record",
+        "prd.cli.label"
+      ],
+      "specSections": ["spec.judging.labels.export"],
+      "files": [
+        "packages/cli/src/commands/labels.ts",
+        "packages/cli/src/commands/index.ts",
+        "packages/cli/src/main.ts",
+        "packages/contract/src/labels.ts",
+        ".gitignore",
+        "packages/cli/test/labels-export.test.ts"
+      ],
+      "branch": "cairn-mvp/300-export-labelled-examples-as-redacted-json-lines",
+      "parent": "t299",
+      "dependsOn": ["t299"],
+      "worktree": "wt-86",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t301",
+      "title": "Print the prd label line under flagged and unsure judgments in reviews",
+      "prdSections": ["prd.judging-the-plan.labels"],
+      "specSections": ["spec.judging.labels.review-hints"],
+      "files": [
+        "packages/core/src/labels.ts",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/operations/plan.ts",
+        "packages/cli/test/plan.test.ts"
+      ],
+      "branch": "cairn-mvp/301-print-the-prd-label-line-under-flagged-and-unsure-judgments-in-reviews",
+      "parent": null,
+      "dependsOn": ["t178", "t298"],
+      "worktree": "wt-87",
+      "model": "sonnet",
+      "reasoning": "medium",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t302",
+      "title": "Declare side questions and ask them in the same request",
+      "prdSections": [
+        "prd.judging-the-plan.side-questions.declared",
+        "prd.judging-the-plan.side-questions.same-request"
+      ],
+      "specSections": ["spec.judging.side-questions.declaring"],
+      "files": [
+        "packages/core/src/judging/side-questions.ts",
+        "packages/core/src/judging/questions.ts",
+        "packages/contract/src/config.ts",
+        "packages/contract/schema/",
+        "packages/cli/src/judge.ts",
+        "packages/core/test/side-questions.test.ts",
+        "packages/cli/test/judge.test.ts"
+      ],
+      "branch": "cairn-mvp/302-declare-side-questions-and-ask-them-in-the-same-request",
+      "parent": null,
+      "dependsOn": ["t60", "t253", "t265"],
+      "worktree": "wt-88",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t303",
+      "title": "Record side answers beside their judgments without changing verdicts",
+      "prdSections": [
+        "prd.judging-the-plan.side-questions",
+        "prd.judging-the-plan.side-questions.advisory"
+      ],
+      "specSections": ["spec.judging.side-questions.recording"],
+      "files": [
+        "packages/contract/src/judgments.ts",
+        "packages/contract/schema/",
+        "packages/cli/src/judge.ts",
+        "packages/cli/src/examples.ts",
+        "packages/cli/src/commands/judge.ts",
+        "packages/cli/test/side-answers.test.ts"
+      ],
+      "branch": "cairn-mvp/303-record-side-answers-beside-their-judgments-without-changing-verdicts",
+      "parent": null,
+      "dependsOn": ["t297", "t302"],
+      "worktree": "wt-88",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
+      "id": "t304",
+      "title": "Score questions and side questions against labels in prd stats --judge",
+      "prdSections": [
+        "prd.judging-the-plan.labels.stats",
+        "prd.judging-the-plan.labels",
+        "prd.judging-the-plan.side-questions.stats"
+      ],
+      "specSections": ["spec.judging.labels.judge-stats"],
+      "files": [
+        "packages/core/src/judge-stats.ts",
+        "packages/cli/src/commands/stats.ts",
+        "packages/core/test/judge-stats.test.ts",
+        "packages/cli/test/stats.test.ts"
+      ],
+      "branch": "cairn-mvp/304-score-questions-and-side-questions-against-labels-in-prd-stats-judge",
+      "parent": null,
+      "dependsOn": ["t151", "t299", "t303"],
+      "worktree": "wt-88",
       "model": "sonnet",
       "reasoning": "high",
       "humanGate": {
