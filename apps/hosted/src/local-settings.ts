@@ -1,5 +1,5 @@
 import { Slug } from "@prddd/contract";
-import { Schema } from "effect";
+import { Array, Schema } from "effect";
 
 import { LOCAL_ONLY_PREFIX } from "./config.ts";
 import { Plans } from "./plans.ts";
@@ -26,11 +26,13 @@ const localPlans: Plans = {
  * Worker answers at. The two secrets are in the repo on purpose and protect nothing: `config.ts`
  * refuses them on any origin but `localhost` and `127.0.0.1`.
  *
+ * `ways` are the providers turned on besides email, in the order the sign-in screen lists them.
+ *
  * The Worker's port is not here: the runner passes it in `PRDDD_DEV_PORT`.
  */
-export const localSettings = (origin: string) => ({
+export const localSettings = (origin: string, ways: ReadonlyArray<string> = []) => ({
   AUTH_SECRET: `${LOCAL_ONLY_PREFIX}auth-secret-that-signs-no-real-session`,
-  PRDDD_AUTH: "email",
+  PRDDD_AUTH: Array.join(Array.append(ways, "email"), ","),
   PRDDD_BILLING: "managed",
   PRDDD_DOMAIN: "localhost",
   PRDDD_MAIL: "print",
