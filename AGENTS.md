@@ -94,13 +94,10 @@ the commit hooks.
 - `commit-msg` refuses a commit on a task's branch without its trailers; see
   "Commit trailers" below.
 
-Submit the committed stack with `gt submit --stack`. GitHub Actions runs
-`pnpm check` on the head of each stack tip, including standalone PRs. An open
-same-repository PR targeting a branch makes that branch an intermediate PR.
-CI checks fork PRs independently. If closing or retargeting a child exposes a
-new tip, run `gh workflow run ci.yml --ref <top-branch>` to check it.
-By default, `pnpm land` requires a passing `check` on the tip and reviews on
-every PR. A push to `main` runs the full suite before deployment.
+Submit the committed stack with `gt submit --stack`. GitHub Actions does not
+run on pull requests: it runs `pnpm check` and deploys on each push to `main`,
+and `gh workflow run ci.yml` runs it by hand. `pnpm land` requires a passing
+`check` on the tip unless the owner chooses `--skip-ci`, and reviews on every PR.
 
 ## Commit trailers
 
@@ -135,8 +132,8 @@ again. Do not weaken a check, a lint rule or `lefthook.yml` to get it
 through; ask the owner first.
 
 The guard stops an agent running in Claude Code. From a plain terminal, git
-still honours `--no-verify`. The GitHub Actions check on the stack tip
-covers the combined changes before landing.
+still honours `--no-verify`. The GitHub Actions check on `main` covers the
+combined changes after landing.
 
 ## Where things go
 
@@ -165,8 +162,8 @@ covers the combined changes before landing.
   conventions for writing a view.
 - `apps/site`: the Alchemy stack that hosts the demo on Cloudflare. It is
   declared in `alchemy.run.ts` and deploys the viewer to `prdtrace.com`.
-  CI deploys the `prod` stage on every push to `main` that passes
-  `pnpm check`, with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+  CI deploys the `prod` stage on every push to `main`, beside
+  `pnpm check` rather than after it, with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
   repository secrets, which the owner manages. A deploy from a laptop,
   `pnpm --filter @prddd/site run deploy`, uses the owner's default Alchemy
   profile in `~/.alchemy`. No token goes in the repo or in an env file.
@@ -221,7 +218,7 @@ land on `main` with one fast-forward push, and what blocks each one. Without
 - Do not pass `--push` or add the `reviewed` label unless the owner asks for
   it in the current conversation. The label is the owner's record that they
   reviewed that pull request; GitHub does not let an author approve their own.
-- After rebasing the stack onto the current `main`, resubmit it and wait for CI.
+- After rebasing the stack onto the current `main`, resubmit it.
 - If the owner explicitly chooses `--skip-ci`, no CI check blocks landing:
   failed, pending and missing checks are waived. The script warns when no
   recorded local `pnpm check` covers the stack tip. Review, draft and
