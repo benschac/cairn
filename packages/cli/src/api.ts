@@ -1,6 +1,19 @@
 import { createHash } from "node:crypto";
 
-import { type Note, Session, SessionId, Sha, Trace } from "@prddd/contract";
+import {
+  type Config,
+  type Event,
+  type Manifest,
+  type Note,
+  type TaskStatus,
+  Session,
+  SessionId,
+  Sha,
+  Trace,
+  isStatusEvent,
+} from "@prddd/contract";
+import { EventOrder } from "@prddd/core/event-order";
+import type { Live } from "@prddd/core/schedule";
 import { sessionOf } from "@prddd/core/session";
 import { type TraceInput, traceOf } from "@prddd/core/trace";
 import type { UsageInput } from "@prddd/core/trace-usage";
@@ -12,6 +25,7 @@ import {
   ErrorReporter,
   Layer,
   Option,
+  Record,
   Schema,
   Stream,
   String,
@@ -20,6 +34,7 @@ import {
 import { HttpRouter, HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { Git } from "./git.ts";
 import { loadInputWithNotes, storedNotes } from "./load-trace.ts";
 import { TraceStore } from "./trace-store.ts";
 import type { SqlError } from "effect/sql/SqlError";
@@ -217,9 +232,65 @@ export const storedUsage: Effect.Effect<StoredUsage, SqlError, TraceStore> = Eff
 /** No stored usage: a Trace built without it has each task's billed cost and an unknown estimate. */
 export const noStoredUsage: Effect.Effect<Option.Option<StoredUsage>> = Effect.succeedNone;
 
+/** The statuses after which a task's branch no longer changes. */
+const FINISHED: ReadonlyArray<TaskStatus> = ["done", "landed"];
+
+/**
+ * The tasks of `manifest` that have run and not finished: a `running` event, and a latest status
+ * event, as `EventOrder` sorts them, that is neither `done` nor `landed`. The Trace derives
+ * statuses through the task machine, which can ignore a later event; this reads every branch such
+ * an event could leave running, and only chooses which branches git reads.
+ */
+const ranOf = (manifest: Manifest, events: ReadonlyArray<Event>) => {
+  const ran = Record.filter(
+    Array.groupBy(Array.filter(events, isStatusEvent), (event) => event.taskId),
+    (group) =>
+      Array.some(group, ({ status }) => status === "running") &&
+      !Array.contains(FINISHED, Array.max(group, EventOrder).status),
+  );
+  return Array.filter(manifest.tasks, (task) => Record.has(ran, task.id));
+};
+
+/**
+ * What git says for the schedule (see `spec.orchestrator-adapter.conflict-aware-running`): the base
+ * branch's history, and the changed files and patch against the base branch of each task that has
+ * run and not finished. A task whose branch git cannot diff keeps its planned files and has no patch.
+ */
+export const liveOf = Effect.fn("liveOf")(function* (input: {
+  readonly config: Pick<Config, "conflicts">;
+  readonly events: ReadonlyArray<Event>;
+  readonly manifest: Manifest;
+}) {
+  const reader = yield* Git;
+  const base = input.manifest.baseBranch;
+  const [history, reads] = yield* Effect.all(
+    [
+      reader.history(base, input.config.conflicts.history),
+      Effect.forEach(
+        ranOf(input.manifest, input.events),
+        (task) =>
+          Effect.all([reader.changedFiles(task.branch, base), reader.patch(task.branch, base)], {
+            concurrency: "unbounded",
+          }).pipe(
+            Effect.map(([files, diff]) => ({ diff, files, id: task.id })),
+            Effect.option,
+          ),
+        { concurrency: 4 },
+      ),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const read = Array.getSomes(reads);
+  return {
+    changed: Record.fromIterableWith(read, ({ files, id }) => [id, files]),
+    history,
+    patches: Record.fromIterableWith(read, ({ diff, id }) => [id, diff]),
+  } satisfies Live;
+});
+
 /**
  * Reads the Trace's inputs once, from the main checkout's `.cairn/` files, git and the notes
- * `notes` reads, and gives back their hash and the Trace built from them. The route, the trace
+ * `notes` reads, with what `liveOf` reads of the running tasks, and gives back their hash and the Trace built from them. The route, the trace
  * stream and `prd status` all build through it. Both are computed only when a caller asks:
  * `hash` serializes the inputs the first time it runs and remembers the result, so `prd status`,
  * which never reads it, hashes nothing; `trace` runs only when a caller wants the Trace, so a
@@ -239,7 +310,7 @@ export const buildTrace = <E, R, E2 = never, R2 = never>(
       usage,
       DateTime.now,
     ]);
-    const input = Option.match(stored, {
+    const withUsage = Option.match(stored, {
       onNone: () => loaded,
       onSome: (read) =>
         Struct.assign(loaded, {
@@ -250,6 +321,7 @@ export const buildTrace = <E, R, E2 = never, R2 = never>(
           }),
         }),
     });
+    const input = Struct.assign(withUsage, { live: yield* liveOf(loaded) });
     const hash = yield* Effect.cached(Effect.sync(() => traceInputsHash(input)));
     return { hash, input, trace: () => traceOf(input) };
   });

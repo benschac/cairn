@@ -9,6 +9,7 @@ import {
   type TraceJudgment,
   type TraceSection,
   type TraceTask,
+  isStatusEvent,
 } from "@prddd/contract";
 import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
@@ -90,12 +91,16 @@ export const eventsView = (h: Html.H<Message>, task: TraceTask) =>
                   .item({
                     element: h.li
                       .key(`${index}`)
-                      .attr("data-event", event.status)
+                      .attr("data-event", isStatusEvent(event) ? event.status : event.kind)
                       // The number stays the event's place in the task's events as rows leave the page.
                       .attr("value", `${index + 1}`),
                     index,
                   })
-                  .children(`${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`),
+                  .children(
+                    isStatusEvent(event)
+                      ? `${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`
+                      : `${event.action} ${DateTime.formatIso(event.ts)} ${event.detail}`,
+                  ),
               ),
             ),
           ),
@@ -459,7 +464,8 @@ const approvedByHuman = (task: TraceTask): boolean =>
   (task.status === "done" || task.status === "landed") &&
   Array.some(
     task.events,
-    (event) => event.status === "done" && String.startsWith("human:")(event.actor),
+    (event) =>
+      isStatusEvent(event) && event.status === "done" && String.startsWith("human:")(event.actor),
   );
 
 /**

@@ -2,6 +2,7 @@ import { defaultConfig, type Config, TaskId, TaskStatus, TraceCommit } from "@pr
 import type {
   Event,
   StatusEvent,
+  TaskEvent,
   HumanGate,
   Manifest,
   ManifestTask,
@@ -296,6 +297,14 @@ export const commitsByTaskOf = (
   );
 };
 
+/** How a warning names an event: its status, its usage's purpose or its conflict action. */
+const whatOf = (event: Event): string =>
+  event.kind === "usage"
+    ? `${event.purpose} usage`
+    : event.kind === "conflict"
+      ? `${event.action} conflict`
+      : event.status;
+
 /**
  * Recomputes every task from scratch (see `spec.status.derivation`). Commits are grouped by their
  * `Cairn-Task` trailer, and a commit with none that the base branch reaches stays with the task the
@@ -323,7 +332,7 @@ export const derive = (
   const byActivity = Array.groupBy(events, (event) => event.taskId);
   const commitsByTask = commitsByTaskOf(manifest, commits);
   const folded = Array.map(manifest.tasks, (task) => {
-    const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<StatusEvent> => []);
+    const own = Option.getOrElse(Record.get(byTask, task.id), (): ReadonlyArray<TaskEvent> => []);
     // `Git.log` lists commits newest first. A task's own go on oldest first: the code view's range
     // runs from the first one's parent to the last one, and the manifest snapshot keeps that order.
     const ownCommits = Array.reverse(
@@ -393,7 +402,7 @@ export const derive = (
       warning(
         "unknown-task",
         event.taskId,
-        `${event.taskId}: ${event.kind === "usage" ? event.purpose + " usage" : event.status} at ${at(event)} is for a task the manifest does not have`,
+        `${event.taskId}: ${whatOf(event)} at ${at(event)} is for a task the manifest does not have`,
       ),
   );
   return {

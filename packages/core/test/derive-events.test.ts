@@ -1,4 +1,12 @@
-import { Config, Event, Manifest, Section, TaskStatus, UsageEvent } from "@prddd/contract";
+import {
+  Config,
+  Event,
+  Manifest,
+  Section,
+  TaskStatus,
+  UsageEvent,
+  isStatusEvent,
+} from "@prddd/contract";
 import type { Actor, TaskId, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Schema, String, Struct, pipe } from "effect";
@@ -350,12 +358,31 @@ it("a landed line lands a task from any status, and a gated one no human approve
   ]);
 });
 
+it("a conflict event joins its task's events and leaves the held task pending", () => {
+  const hold = Schema.decodeSync(Event)({
+    action: "hold",
+    detail: "held behind t1",
+    files: ["src/lint.ts"],
+    first: null,
+    kind: "conflict",
+    other: "t1",
+    score: 0.72,
+    taskId: "t4",
+    ts: DateTime.formatIso(DateTime.makeUnsafe(2000)),
+  });
+  const derived = run([line("t1", "running", 1), hold]);
+  const held = taskOf(derived, "t4");
+  expect(held.status).toBe("pending");
+  expect(held.events).toStrictEqual([hold]);
+  expect(held.attempts).toStrictEqual([]);
+  expect(kindsOf(derived, "t4")).toStrictEqual([]);
+});
+
 it("a task keeps only its own events, in the order they were folded", () => {
   const derived = run([line("t4", "done", 3), line("t1", "running", 1), line("t4", "running", 2)]);
-  expect(Array.map(taskOf(derived, "t4").events, ({ status }) => status)).toStrictEqual([
-    "running",
-    "done",
-  ]);
+  expect(
+    Array.map(Array.filter(taskOf(derived, "t4").events, isStatusEvent), ({ status }) => status),
+  ).toStrictEqual(["running", "done"]);
   expect(taskOf(derived, "t4").status).toBe("done");
 });
 

@@ -1,4 +1,4 @@
-import { encodeLink } from "@prddd/contract";
+import { encodeLink, isStatusEvent } from "@prddd/contract";
 import type { Attempt, TaskId, TaskStatus, TraceTask } from "@prddd/contract";
 import { ranOf } from "@prddd/core/ran";
 import { Array, DateTime, Match, Number, Option, Result, String } from "effect";
@@ -72,7 +72,7 @@ const stampOf = (ts: DateTime.Utc) =>
 /** The task's status events and its review and conflict usage, in the order they happened. */
 const timelineOf = (task: TraceTask, symbols: Symbols): ReadonlyArray<DetailLine> => {
   const entries: ReadonlyArray<TimedLine> = Array.appendAll(
-    Array.map(task.events, (event): TimedLine => {
+    Array.map(Array.filter(task.events, isStatusEvent), (event): TimedLine => {
       const found = symbols.status[event.status];
       return {
         line: [

@@ -1,5 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ConnectionJson, Manifest, Sha256Hex, TraceShared, type Connection } from "@prddd/contract";
+import {
+  ConflictEvent,
+  ConnectionJson,
+  Manifest,
+  Sha256Hex,
+  TraceShared,
+  isStatusEvent,
+  type Connection,
+} from "@prddd/contract";
 import { appendEvent } from "@prddd/contract/js";
 import {
   EventId,
@@ -327,8 +335,14 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   return yield* settled(Option.isSome(merged) ? merged : recorded);
 });
 
+const decodeConflict = Schema.decodeOption(Schema.fromJsonString(ConflictEvent));
+
+/** A conflict event stays on this machine: the room keeps status and usage events. */
+const isConflictLine = (line: string) => Option.isSome(decodeConflict(line));
+
 /**
- * The finished lines of `events.jsonl`, each with the SHA-256 of its bytes as its ID. A last line with
+ * The finished lines of `events.jsonl`, each with the SHA-256 of its bytes as its ID. A conflict
+ * event is left out. A last line with
  * no newline that is not yet a whole event is still being written and waits for the next sync. An agent sends no `human:` event:
  * the Worker refuses an agent that claims a human actor.
  */
@@ -351,7 +365,7 @@ const localEvents = Effect.fn("connectSync.localEvents")(function* (
   // A last line with no newline is sent once it is a whole event: appendEvent starts the next
   // event on a new line and leaves its bytes, so its ID does not change.
   const tail = Option.getOrElse(Array.last(split), () => "");
-  const whole = Option.isSome(Schema.decodeOption(ProgressEventJson)(tail));
+  const whole = Option.isSome(Schema.decodeOption(ProgressEventJson)(tail)) || isConflictLine(tail);
   const lines = Array.map(whole ? split : Array.dropRight(split, 1), (line) =>
     // A writer that ends lines with CRLF completes a tail without changing its ID.
     String.endsWith("\r")(line) ? String.slice(0, -1)(line) : line,
@@ -359,7 +373,7 @@ const localEvents = Effect.fn("connectSync.localEvents")(function* (
   const events = yield* Effect.forEach(
     Array.filter(
       Array.map(lines, (content, index) => ({ content, line: index + 1 })),
-      ({ content }) => String.isNonEmpty(String.trim(content)),
+      ({ content }) => String.isNonEmpty(String.trim(content)) && !isConflictLine(content),
     ),
     ({ content, line }) =>
       Schema.decodeEffect(ProgressEventJson)(content).pipe(
@@ -394,7 +408,7 @@ const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
   const appended = Array.some(
     events,
     (event) =>
-      event.kind !== "usage" &&
+      isStatusEvent(event) &&
       event.taskId === approval.task &&
       event.actor === actor &&
       event.detail === detail &&
@@ -452,8 +466,16 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
     ),
   );
   const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
-  const encoded = yield* Schema.encodeEffect(TraceShared)(built.trace());
-  const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
+  // Conflict events stay on this machine: a shared task carries its status events only.
+  const local = built.trace();
+  const encoded = yield* Schema.encodeEffect(TraceShared)(
+    Struct.assign(local, {
+      tasks: Array.map(local.tasks, (task) =>
+        Struct.assign(task, { events: Array.filter(task.events, isStatusEvent) }),
+      ),
+    }),
+  );
+  const snapshot = yield* Schema.decodeUnknownEffect(SharedTrace)(encoded);
   const shared = yield* encodeShared(snapshot);
   const hash = sha256(shared);
   if (state.traceHash === hash) return false;

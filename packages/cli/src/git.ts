@@ -1,5 +1,6 @@
 import { Manifest, Sha } from "@prddd/contract";
 import { GitCommit } from "@prddd/core/derive";
+import type { FilePatch, Hunk, Patch } from "@prddd/core/schedule";
 import {
   Array,
   Context,
@@ -10,8 +11,10 @@ import {
   Layer,
   Option,
   Order,
+  Number,
   Predicate,
   Record,
+  Result,
   Schema,
   String,
   Struct,
@@ -164,6 +167,18 @@ export class Git extends Context.Service<
       path: string,
       limit: number,
     ) => Effect.Effect<ReadonlyArray<Sha>, GitError>;
+    /**
+     * The files a running task's `branch` changes since it left `base` (see
+     * `spec.orchestrator-adapter.conflict-aware-running`): the files of its commits, and the
+     * uncommitted changes and new files of the worktree that has it checked out, read against the
+     * merge base of `base` and `branch`.
+     */
+    readonly changedFiles: (
+      branch: string,
+      base: string,
+    ) => Effect.Effect<ReadonlyArray<string>, GitError>;
+    /** The same diff as `changedFiles`, as hunks in lines of the merge base's version of each file. */
+    readonly patch: (branch: string, base: string) => Effect.Effect<Patch, GitError>;
   }
 >()("@prddd/cli/Git") {
   /**
@@ -171,7 +186,8 @@ export class Git extends Context.Service<
    * `GitHistory`, which writes to the same repository, so a test builds a history and reads it back
    * as the live layer reads the same history from git. `userName` is what `git config user.name`
    * answers; it defaults to unset. `HEAD` is `baseBranch`, and a file's content is the sha of
-   * the commit that last wrote it.
+   * the commit that last wrote it. A file is one line long, so a branch's `patch` changes line 1 of
+   * each file it changes, and it has no worktree with uncommitted changes.
    */
   static readonly memory = (baseBranch = "main", userName: Option.Option<string> = Option.none()) =>
     Layer.effectContext(
@@ -244,7 +260,35 @@ export class Git extends Context.Service<
               }),
             ),
         });
+        const changedOf = Effect.fnUntraced(function* (branch: string, base: string) {
+          const repo = yield* SynchronizedRef.get(ref);
+          const [ours, theirs] = yield* both(repo, base, branch);
+          const before = Option.match(mergeBaseOf(repo, ours, theirs), {
+            onNone: () => HashMap.empty<string, string>(),
+            onSome: ({ tree }) => tree,
+          });
+          const after = nodeOf(repo, theirs).tree;
+          return sortedPaths(
+            Array.filter(
+              Array.appendAll(
+                Array.fromIterable(HashMap.keys(before)),
+                Array.fromIterable(HashMap.keys(after)),
+              ),
+              (path) => !Equal.equals(HashMap.get(before, path), HashMap.get(after, path)),
+            ),
+          );
+        });
         const git = Git.of({
+          changedFiles: changedOf,
+          patch: (branch, base) =>
+            Effect.map(changedOf(branch, base), (files) =>
+              Array.map(files, (file): FilePatch => ({
+                added: 1,
+                file,
+                hunks: [{ count: 1, start: 1 }],
+                removed: 1,
+              })),
+            ),
           fileAt: Effect.fnUntraced(function* (path: string, revision: string) {
             const repo = yield* SynchronizedRef.get(ref);
             const sha = yield* revisionOf(repo, revision);
@@ -480,3 +524,80 @@ const commitTo = (
     },
   ];
 };
+
+/** `@@ -40,3 +40,5 @@`: where a hunk starts in the old file and the new, and how many lines each has. */
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u;
+
+const countOf = (text: string | undefined): number =>
+  Option.getOrElse(
+    Option.flatMap(Option.fromUndefinedOr(text), (digits) =>
+      Schema.decodeOption(Schema.NumberFromString)(digits),
+    ),
+    () => 1,
+  );
+
+const decodeQuoted = Schema.decodeOption(Schema.fromJsonString(Schema.String));
+
+/**
+ * A path as a diff header gives it, without the tab git puts after a path with a space, git's
+ * quotes and escapes, or its `a/` or `b/` prefix. Git quotes a path the way a JSON string is
+ * quoted, short of its octal escapes, which only a name outside UTF-8 needs with
+ * `core.quotePath=false`.
+ */
+const pathOf = (field: string): string => {
+  const header = String.endsWith("\t")(field) ? String.slice(0, -1)(field) : field;
+  const unquoted =
+    String.startsWith('"')(header) && String.endsWith('"')(header)
+      ? Option.getOrElse(decodeQuoted(header), () => String.slice(1, -1)(header))
+      : header;
+  return String.startsWith("a/")(unquoted) || String.startsWith("b/")(unquoted)
+    ? String.slice(2)(unquoted)
+    : unquoted;
+};
+
+/**
+ * One file of `git diff -U0` output: its path from the `+++` line, or the `---` line for a
+ * deleted file, or the `diff --git` line when the diff has neither (a binary or a mode change); its
+ * hunks in old-file lines; and the lines they add and remove.
+ */
+const filePatchOf = (block: string): Option.Option<FilePatch> => {
+  const lines = String.split(block, "\n");
+  const header = (prefix: string) =>
+    Option.map(
+      Array.findFirst(lines, (line) => String.startsWith(prefix)(line)),
+      (line) => String.slice(String.length(prefix))(line),
+    );
+  const named = (prefix: string) => Option.filter(header(prefix), (path) => path !== "/dev/null");
+  const file = pipe(
+    named("+++ "),
+    Option.orElse(() => named("--- ")),
+    Option.map(pathOf),
+    Option.orElse(() =>
+      Option.flatMap(Array.head(lines), (first) =>
+        Option.flatMap(String.match(/ b\/(.+)$/u)(first), (found) => Array.get(found, 1)),
+      ),
+    ),
+  );
+  const hunks = Array.filterMap(lines, (line) =>
+    Option.match(String.match(HUNK)(line), {
+      onNone: () => Result.failVoid,
+      onSome: (found) =>
+        Result.succeed({
+          added: countOf(found[4]),
+          hunk: { count: countOf(found[2]), start: countOf(found[1]) } satisfies Hunk,
+        }),
+    }),
+  );
+  return Option.map(file, (path): FilePatch => ({
+    added: Number.sumAll(Array.map(hunks, ({ added }) => added)),
+    file: path,
+    hunks: Array.map(hunks, ({ hunk }) => hunk),
+    removed: Number.sumAll(Array.map(hunks, ({ hunk }) => hunk.count)),
+  }));
+};
+
+/** The files of `git diff -U0` output, each with its hunks: what `Git.patch` returns. */
+export const patchOf = (diff: string): Patch =>
+  Array.getSomes(
+    Array.map(Array.filter(String.split(diff, /^diff --git /mu), String.isNonEmpty), filePatchOf),
+  );

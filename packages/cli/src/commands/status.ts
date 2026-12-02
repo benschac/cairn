@@ -3,6 +3,8 @@ import { TaskId, Trace, TraceShared } from "@prddd/contract";
 import { Manifest } from "@prddd/contract";
 import type { Note, TraceTask } from "@prddd/contract";
 import type { DerivedTask } from "@prddd/core/derive";
+import { formatLanding } from "@prddd/core/schedule";
+import { stacksOf } from "@prddd/core/stacks";
 import { statusTreeOf } from "@prddd/core/status-tree";
 import {
   Array,
@@ -10,6 +12,7 @@ import {
   Effect,
   Equal,
   FileSystem,
+  HashMap,
   Layer,
   Match,
   Option,
@@ -190,9 +193,36 @@ const encodeShared = Schema.encodeSync(Schema.fromJsonString(TraceShared, { spac
 /** The Trace as JSON with the private fields, for the person's own use: `prd status --json --private`. */
 const encodePrivate = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 }));
 
-/** The text of `prd status`: each stack as a tree, then one line per warning. */
+/**
+ * The landing order as `prd status` prints it. The schedule numbers stacks as the plan diagram does,
+ * by root id; `prd status` numbers them in the order it prints them, so each number is translated
+ * through the stack's root.
+ */
+const landingLines = (trace: TraceShared): ReadonlyArray<string> => {
+  const shown = HashMap.fromIterable(
+    Array.map(statusTreeOf(trace), ({ stack, task }) => [task.id, stack] as const),
+  );
+  const numbers = HashMap.fromIterable(
+    Array.map(
+      stacksOf(trace.tasks),
+      ({ number, root }) =>
+        [number, Option.getOrElse(HashMap.get(shown, root), () => number)] as const,
+    ),
+  );
+  const shownAs = (number: number) => Option.getOrElse(HashMap.get(numbers, number), () => number);
+  return Array.map(trace.schedule.landing, (order) =>
+    formatLanding(
+      Struct.assign(order, { first: shownAs(order.first), second: shownAs(order.second) }),
+    ),
+  );
+};
+
+/**
+ * The text of `prd status`: each stack as a tree, then the order conflicting stacks land in
+ * (`land stack 12 before stack 9 (shares packages/core/src/lint.ts)`), then one line per warning.
+ */
 export const statusLines = (trace: TraceShared): ReadonlyArray<string> =>
-  Array.appendAll(
+  Array.flatten([
     withStackHeaders(statusTreeOf(trace), ({ task, depth }) =>
       lineOfTask(
         Struct.assign(task, { commits: shasOf(task.commits), humanGate: task.gate }),
@@ -203,8 +233,9 @@ export const statusLines = (trace: TraceShared): ReadonlyArray<string> =>
         },
       ),
     ),
+    landingLines(trace),
     Array.map(trace.warnings, (warning) => `warning: ${warning.message}`),
-  );
+  ]);
 
 export class StatusTaskError extends Schema.TaggedError<
   StatusTaskError,

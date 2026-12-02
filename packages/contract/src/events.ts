@@ -92,7 +92,48 @@ export const UsageEvent = Schema.Struct({
 }).check(subscriptionCost);
 export type UsageEvent = typeof UsageEvent.Type;
 
-export const Event = Schema.Union([StatusEvent, UsageEvent]);
+/**
+ * What the orchestrator did about a conflict (see
+ * `spec.orchestrator-adapter.conflict-aware-running`): held a ready task back, released it, told two
+ * running tasks they change the same lines, or restacked a stack after another landed.
+ */
+export const ConflictAction = Schema.Literals(["hold", "release", "notice", "restack"]);
+export type ConflictAction = typeof ConflictAction.Type;
+
+/**
+ * A hold, release, notice or restack the orchestrator wrote. `other` is the task a hold waits on, or
+ * the one the task conflicts with; `first`, on a notice, the task that lands first. `score` is the
+ * pair's score at that moment, and `conflicted`, on a restack, whether git stopped on `files`. A
+ * held task stays `pending`: the event changes no status.
+ */
+export const ConflictEvent = Schema.Struct({
+  kind: Schema.Literal("conflict"),
+  v: StatusEvent.fields.v,
+  ts: StatusEvent.fields.ts,
+  taskId: TaskId,
+  action: ConflictAction,
+  other: Schema.NullOr(TaskId),
+  first: Schema.NullOr(TaskId),
+  files: Schema.Array(Schema.String),
+  /** In [0, 1]; `-0` is refused, since a JSON line writes it as `0`. */
+  score: Schema.Finite.check(
+    Schema.isBetween({ maximum: 1, minimum: 0 }),
+    Schema.makeFilter((value) => !Object.is(value, -0)),
+  ),
+  conflicted: Schema.optionalKey(Schema.Boolean),
+  detail: Schema.String,
+});
+export type ConflictEvent = typeof ConflictEvent.Type;
+
+export const Event = Schema.Union([StatusEvent, UsageEvent, ConflictEvent]);
 export type Event = typeof Event.Type;
+
+/** An event in a task's timeline: what moved its status, and what the orchestrator did about its conflicts. */
+export const TaskEvent = Schema.Union([StatusEvent, ConflictEvent]);
+export type TaskEvent = typeof TaskEvent.Type;
+
+/** A status event: one with no `kind`, or `kind: "status"`. */
+export const isStatusEvent = (event: Event): event is StatusEvent =>
+  event.kind !== "usage" && event.kind !== "conflict";
 
 export const EventJson = Schema.fromJsonString(Event);

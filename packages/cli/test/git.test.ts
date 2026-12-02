@@ -1,10 +1,19 @@
-import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
+import {
+  Event,
+  Manifest,
+  SessionId,
+  Sha,
+  SpecSectionId,
+  TaskId,
+  defaultConfig,
+} from "@prddd/contract";
 import type { GitCommit } from "@prddd/core/derive";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
   Context,
+  DateTime,
   Effect,
   FileSystem,
   HashMap,
@@ -14,6 +23,7 @@ import {
   Option,
   Order,
   Path,
+  Record,
   Ref,
   Schema,
   Stream,
@@ -22,8 +32,9 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { liveOf } from "../src/api.ts";
 import * as GitLive from "../src/git-live.ts";
-import { Git, GitError, GitHistory, assemble, mergeSubject } from "../src/git.ts";
+import { Git, GitError, GitHistory, assemble, mergeSubject, patchOf } from "../src/git.ts";
 import type { Authored } from "../src/git.ts";
 
 const SESSION = SessionId.make("s_abc123");
@@ -666,4 +677,142 @@ it.effect("fileAt of a path the revision does not have is an error, in both laye
     expect(Array.map([fromGit, fromMemory], Schema.is(GitError))).toStrictEqual([true, true]);
     expect(fromGit.exitCode).toBe(128);
   }),
+);
+
+/** `live` with the temporary repository's directory, for a test that runs git there itself. */
+const liveWithDirectory = Layer.merge(GitWrites, LiveGit).pipe(
+  Layer.provideMerge(TempRepository),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+it.effect(
+  "changedFiles and patch read a branch's commits since it left the base, in both layers",
+  () =>
+    Effect.gen(function* () {
+      const read = Effect.andThen(
+        perform([commitOn("t1", ["src/b.ts", "a.txt"], true), commitOn("t1", ["a.txt"], true)]),
+        Git.use((reader) =>
+          Effect.all([
+            reader.changedFiles(branchOf("t1"), "main"),
+            Effect.map(
+              reader.patch(branchOf("t1"), "main"),
+              Array.map(({ file }) => file),
+            ),
+          ]),
+        ),
+      );
+      const [fromGit, fromMemory] = yield* Effect.all([
+        read.pipe(Effect.provide(live)),
+        read.pipe(Effect.provide(Git.memory())),
+      ]);
+      expect(fromGit).toStrictEqual([
+        ["a.txt", "src/b.ts"],
+        ["a.txt", "src/b.ts"],
+      ]);
+      expect(fromMemory).toStrictEqual(fromGit);
+    }),
+);
+
+it.effect(
+  "in the worktree that has the branch, changedFiles and patch add its uncommitted changes",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* Directory;
+        yield* perform([commitOn("t1", ["a.txt"], true)]);
+        yield* git(directory, ["switch", "--quiet", "main"]);
+        const scratch = yield* fs.makeTempDirectoryScoped();
+        const worktree = path.join(scratch, "wt");
+        yield* git(directory, ["worktree", "add", "--quiet", worktree, branchOf("t1")]);
+        yield* fs.writeFileString(path.join(worktree, "a.txt"), "Commit 0\nmore\n");
+        yield* fs.writeFileString(path.join(worktree, "new.txt"), "new\n");
+        const reader = yield* Git;
+        const files = yield* reader.changedFiles(branchOf("t1"), "main");
+        const patch = yield* reader.patch(branchOf("t1"), "main");
+        expect(files).toStrictEqual(["a.txt", "new.txt"]);
+        expect(patch).toStrictEqual([
+          { added: 2, file: "a.txt", hunks: [{ count: 0, start: 0 }], removed: 0 },
+          { added: 0, file: "new.txt", hunks: [{ count: 0, start: 0 }], removed: 0 },
+        ]);
+      }),
+    ).pipe(Effect.provide(liveWithDirectory)),
+);
+
+it("patchOf reads each file's hunks in base lines, with what they add and remove", () => {
+  const diff = Array.join(
+    [
+      "diff --git a/src/lint.ts b/src/lint.ts",
+      "index 1111111..2222222 100644",
+      "--- a/src/lint.ts",
+      "+++ b/src/lint.ts",
+      "@@ -40,3 +40,5 @@ export const lint = () => {",
+      "-a",
+      "+b",
+      "@@ -80 +82,0 @@",
+      "-c",
+      "diff --git a/gone.ts b/gone.ts",
+      "deleted file mode 100644",
+      "--- a/gone.ts",
+      "+++ /dev/null",
+      "@@ -1,2 +0,0 @@",
+      "diff --git a/logo.png b/logo.png",
+      "Binary files a/logo.png and b/logo.png differ",
+      "diff --git a/has space.ts b/has space.ts",
+      "--- a/has space.ts\t",
+      "+++ b/has space.ts\t",
+      "@@ -3 +3 @@",
+      'diff --git "a/has\\"quote.ts" "b/has\\"quote.ts"',
+      '--- "a/has\\"quote.ts"',
+      '+++ "b/has\\"quote.ts"',
+      "@@ -1 +1 @@",
+      "",
+    ],
+    "\n",
+  );
+  expect(patchOf(diff)).toStrictEqual([
+    {
+      added: 5,
+      file: "src/lint.ts",
+      hunks: [
+        { count: 3, start: 40 },
+        { count: 1, start: 80 },
+      ],
+      removed: 4,
+    },
+    { added: 0, file: "gone.ts", hunks: [{ count: 2, start: 1 }], removed: 2 },
+    { added: 0, file: "logo.png", hunks: [], removed: 0 },
+    { added: 1, file: "has space.ts", hunks: [{ count: 1, start: 3 }], removed: 1 },
+    { added: 1, file: 'has"quote.ts', hunks: [{ count: 1, start: 1 }], removed: 1 },
+  ]);
+});
+
+/** A status line of `events.jsonl`, `second` seconds after the epoch. */
+const statusEvent = (taskId: string, status: string, second: number) =>
+  Schema.decodeUnknownSync(Event)({
+    status,
+    taskId,
+    ts: DateTime.formatIso(DateTime.makeUnsafe(second * 1000)),
+  });
+
+it.effect(
+  "liveOf reads each task that ran and has not finished, even after an event the machine ignores",
+  () =>
+    Effect.gen(function* () {
+      yield* perform([commitOn("t1", ["a.txt"], true), commitOn("t2", ["src/b.ts"], true)]);
+      const read = yield* liveOf({
+        config: defaultConfig,
+        events: [
+          statusEvent("t1", "running", 1),
+          statusEvent("t1", "pending", 2),
+          statusEvent("t2", "running", 1),
+          statusEvent("t2", "done", 2),
+        ],
+        manifest,
+      });
+      expect(read.changed).toStrictEqual({ t1: ["a.txt"] });
+      expect(Record.keys(read.patches)).toStrictEqual(["t1"]);
+      expect(Array.length(read.history)).toBeGreaterThan(0);
+    }).pipe(Effect.provide(Git.memory())),
 );

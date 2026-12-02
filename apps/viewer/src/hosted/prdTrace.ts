@@ -1,6 +1,6 @@
 import { slugOfTitle } from "@prddd/core/document-title";
 import type { Section, Trace, TraceSection } from "@prddd/contract";
-import { Slug } from "@prddd/contract";
+import { Slug, emptySchedule } from "@prddd/contract";
 import { assignSectionIds } from "@prddd/core/section-ids";
 import { sectionsOf } from "@prddd/core/sections";
 import { Array, Option, Schema, String, pipe } from "effect";
@@ -60,6 +60,7 @@ export const prdTraceOf = (title: string, markdown: string): Trace => {
       sections: Array.getSomes(Array.map(sectionsOf(shown), traceSectionOf)),
       statements: [],
     },
+    schedule: emptySchedule,
     sections: [],
     spec: { items: [], markdown: "", path: "spec.md", sections: [], statements: [] },
     tasks: [],

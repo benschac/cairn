@@ -157,6 +157,9 @@ it.effect(
           "  t3  pending  Title of t3  plan/03-task  sonnet/high  can start",
           "Stack 2",
           "  t1  pending  Title of t1  plan/01-task  sonnet/high  GATE  can start",
+          // Both stacks change src/store.ts. The schedule numbers them by root id, t1's first;
+          // status names each by the number it prints.
+          "land stack 2 before stack 1 (shares src/store.ts)",
         ]);
         const isHeader = String.startsWith("Stack ");
         expect(Array.filter(lines, isHeader)).toEqual(

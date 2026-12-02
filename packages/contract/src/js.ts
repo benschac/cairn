@@ -58,7 +58,8 @@ export {
    */
   parseConfig,
   /**
-   * Decodes one line of `events.jsonl`: a status event or a usage event. A line without `v` gets
+   * Decodes one line of `events.jsonl`: a status event, a usage event, or a conflict event (a
+   * `hold`, `release`, `notice` or `restack` the orchestrator wrote). A line without `v` gets
    * `1`, and a status line without `actor` gets `"orchestrator"`.
    *
    * **Example** (Decoding a status line)
@@ -107,7 +108,9 @@ const NEWLINE = 10;
  * caller has to hand (`ts` a string; `v` and `actor` may be left out and are written in);
  * an invalid one throws a `PrdddContractError` and writes nothing. A file whose last line has no
  * newline gets one first, in the same write (readers skip the blank line two such writers can leave).
- * A short write throws instead of leaving a torn line behind.
+ * A short write throws instead of leaving a torn line behind. A conflict event is appended the
+ * same way: `{ kind: "conflict", taskId, ts, action: "hold", other: "t12", first: null, files,
+ * score, detail }` records a held task, which stays `pending`.
  *
  * **Example** (Recording that a task started)
  *

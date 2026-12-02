@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { VariantSchema } from "effect/schema";
 
 import { Attempt } from "./attempts.ts";
-import { UsageEvent, StatusEvent } from "./events.ts";
+import { TaskEvent, UsageEvent } from "./events.ts";
 import {
   PrdSectionId,
   SectionId,
@@ -233,7 +233,8 @@ const TraceTaskFields = Variants.Struct({
   terminal: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   usage: usageIn,
   commits: Schema.Array(TraceCommit),
-  events: Schema.Array(StatusEvent),
+  /** Its status and conflict events, in `EventOrder`. */
+  events: Schema.Array(TaskEvent),
   gate: HumanGate,
   /** The statements the task is to prove; empty in a trace written before statements existed. */
   statements: Schema.Array(StatementId)
@@ -286,6 +287,56 @@ export type TraceWarning = typeof TraceWarning.Type;
 export const TraceJudgment = Judgment.pipe(Schema.fieldsAssign({ stale: Schema.Boolean }));
 export type TraceJudgment = typeof TraceJudgment.Type;
 
+/** A ready task and its highest score against a running task (see `spec.orchestrator-adapter.conflict-aware-running`). */
+export const ScheduledTask = Schema.Struct({
+  task: TaskId,
+  /** 0 when it scores against no running task. */
+  score: Schema.Finite,
+  /** The running task it scores highest against, or null. */
+  against: Schema.NullOr(TaskId),
+  /** Whether `score` is at or above `conflicts.high`. */
+  hold: Schema.Boolean,
+});
+export type ScheduledTask = typeof ScheduledTask.Type;
+
+/** Lines `from` to `to` of the base version of `file` that both tasks of a notice change. */
+export const NoticeLines = Schema.Struct({
+  file: Schema.String,
+  from: Schema.Int,
+  to: Schema.Int,
+});
+export type NoticeLines = typeof NoticeLines.Type;
+
+/** Two running tasks whose hunks change overlapping lines of the same files, and which lands first. */
+export const Notice = Schema.Struct({
+  tasks: Schema.Tuple([TaskId, TaskId]),
+  files: Schema.Array(Schema.String),
+  first: TaskId,
+  lines: Schema.Array(NoticeLines),
+});
+export type Notice = typeof Notice.Type;
+
+/**
+ * Two stacks that score high against each other, by number: `first` lands before `second`. The
+ * spec calls `second` `then`, a key no object may carry, since it would make the object thenable.
+ */
+export const LandingOrder = Schema.Struct({
+  first: Schema.Int,
+  second: Schema.Int,
+  files: Schema.Array(Schema.String),
+});
+export type LandingOrder = typeof LandingOrder.Type;
+
+/** What the orchestrator starts next, what to tell running agents and the order stacks land in. */
+export const Schedule = Schema.Struct({
+  ready: Schema.Array(ScheduledTask),
+  notices: Schema.Array(Notice),
+  landing: Schema.Array(LandingOrder),
+});
+export type Schedule = typeof Schedule.Type;
+
+export const emptySchedule: Schedule = { landing: [], notices: [], ready: [] };
+
 /**
  * The trace, declared once. `Trace`, the `local` variant, is what `GET /api/trace` and
  * `prd status --json --private` encode; `TraceShared` is what `prd status --json` and every export
@@ -304,6 +355,10 @@ export const TraceFields = Variants.Struct({
     .annotate({ default: [] })
     .pipe(Schema.withDecodingDefaultKey(emptyArray)),
   prd: TraceDocument,
+  /** Empty in a trace written before schedules existed. */
+  schedule: Schedule.annotate({ default: emptySchedule }).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(emptySchedule)),
+  ),
   sections: Schema.Array(Schema.Struct({ id: SectionId, status: SectionStatus })),
   spec: TraceDocument,
   tasks: Variants.Field({
