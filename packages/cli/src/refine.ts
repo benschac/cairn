@@ -218,16 +218,36 @@ const markdownOf = (spec: string, { end, start }: Span) =>
   );
 
 /**
- * The markdown of the sections `ids` name, in that order, as `Planner.splitTask` reads them: all
- * of the spec a split is sent. An ID the spec does not have adds nothing.
+ * The markdown of the sections some IDs name, in the order given, as `Planner.splitTask` reads
+ * them: all of the spec a split is sent. An ID the spec does not have adds nothing. `sections` is
+ * `spec` as `sectionsOf` parsed it; the spec's lines are split once here, so a round's splits
+ * never parse the spec again.
  */
-const sectionsMarkdownOf = (spec: string, ids: ReadonlyArray<string>) =>
-  Array.join(
+const sectionsMarkdownOf = (spec: string, sections: ReadonlyArray<Section>) => {
+  const lines = String.split(spec, "\n");
+  const own: Record.ReadonlyRecord<string, string> = Record.fromEntries(
     Array.getSomes(
-      Array.map(ids, (id) => Option.map(spanOf(spec, id), (span) => markdownOf(spec, span))),
+      Array.map(sections, (section, index) =>
+        Option.map(Option.fromUndefinedOr(section.id), (id) => {
+          const end = Option.getOrElse(
+            Option.map(Array.get(sections, index + 1), (next) => next.line - 1),
+            () => Array.length(lines),
+          );
+          const start = section.line - 1;
+          return [
+            id,
+            Array.join(
+              withoutTrailingBlanks(Array.take(Array.drop(lines, start), end - start)),
+              "\n",
+            ),
+          ] as const;
+        }),
+      ),
     ),
-    "\n\n",
   );
+  return (ids: ReadonlyArray<string>) =>
+    Array.join(Array.getSomes(Array.map(ids, (id) => Record.get(own, id))), "\n\n");
+};
 
 /**
  * The spec with section `id` replaced by `reply`, the sections `Planner.splitSection` wrote, and
@@ -763,6 +783,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
         return { state, added: [] };
       }
       const specSections = sectionsOf(spec);
+      const ownSectionsOf = sectionsMarkdownOf(spec, specSections);
       const specById = byId(specSections);
       const sections = Array.appendAll(prdSections, specSections);
       const withEvidence = (draft: TaskDraft): TaskJudgingInput => {
@@ -806,11 +827,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
                   })
                 : Effect.map(
                     branch(
-                      planner.splitTask(
-                        draft,
-                        size.message,
-                        sectionsMarkdownOf(spec, draft.specSections),
-                      ),
+                      planner.splitTask(draft, size.message, ownSectionsOf(draft.specSections)),
                     ),
                     (replacements) => ({ draft, own, split: Option.some(replacements) }),
                   ),

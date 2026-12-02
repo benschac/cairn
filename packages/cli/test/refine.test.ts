@@ -36,7 +36,7 @@ import { DecisionModel } from "effect/ai";
 import type { Decision } from "effect/ai";
 
 import { Judge } from "../src/judge.ts";
-import { Planner, SplitDrafts } from "../src/planner.ts";
+import { Planner, SplitDrafts, loadPrompts } from "../src/planner.ts";
 import { historyRoute, refine, refineWith } from "../src/refine.ts";
 import type { RefineInput } from "../src/refine.ts";
 import {
@@ -457,9 +457,15 @@ it.effect(
       const requests = yield* ModelScript.use((script) => script.requests);
       const conversations = Array.map(requests, turnsOf);
       expect(Array.length(conversations)).toBe(2);
+      const rules = yield* loadPrompts(defaults.judge.models, defaults.categories).pipe(
+        Effect.flatMap((prompts) => prompts.splitOpening),
+        Effect.provide(NodeServices.layer),
+      );
       const asked = Array.map(conversations, (turns) => {
         expect(Array.map(turns, Struct.get("role"))).toEqual(["system", "user"]);
         const [opening = { text: "" }, own = { text: "" }] = turns;
+        // Every split opens with the rules, the categories and the models, and nothing of the spec.
+        expect(opening.text).toBe(rules);
         expect(opening.text).not.toContain(CHECKPOINTS);
         expect(opening.text).not.toContain(VERDICTS);
         return own.text;
