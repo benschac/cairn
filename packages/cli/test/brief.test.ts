@@ -1,5 +1,6 @@
 import { Manifest } from "@prddd/contract";
 import type { ManifestTask } from "@prddd/contract";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { PlatformError } from "effect/PlatformError";
 import { expect, it } from "@effect/vitest";
 import {
@@ -11,10 +12,13 @@ import {
   Path,
   Predicate,
   Record,
+  Ref,
   Schema,
+  Sink,
+  Stdio,
   String,
+  Struct,
 } from "effect";
-import { McpSchema } from "effect/ai";
 import { TestConsole } from "effect/testing";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
@@ -22,12 +26,11 @@ import { operations } from "@prddd/contract";
 import { trailerProblems } from "../../../scripts/trailers/check.ts";
 import { layer as gitLayer } from "../src/git-live.ts";
 import { Git } from "../src/git.ts";
-import { tools } from "../src/mcp/tools.ts";
-import { LocalViewer } from "../src/operations/serve.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { briefOperation } from "../src/operations/brief.ts";
 import { runOperation } from "../src/operations/run.ts";
 import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
+import { clientFor } from "./fixtures/mcp-client.ts";
 
 /**
  * `fixtures/brief/.cairn/` is this repo's `.cairn/` cut down to what a brief of t283 reads: the
@@ -64,6 +67,8 @@ interface Box {
 interface Setup {
   /** Whether the checkout has `.cairn/brief.md`. */
   readonly brief?: boolean;
+  /** The text of `.cairn/brief.md`, in place of the fixture's. */
+  readonly steps?: string;
   /** Makes `.cairn/brief.md` a directory, which cannot be read as the repo's steps. */
   readonly briefIsDirectory?: boolean;
   /** Task IDs with a `landed` event. */
@@ -80,6 +85,8 @@ const install = (dir: string, setup: Setup) =>
     const source = yield* path.fromFileUrl(FIXTURE);
     yield* fs.copy(source, dir);
     if (setup.brief === false) yield* fs.remove(path.join(dir, "brief.md"));
+    if (setup.steps !== undefined)
+      yield* fs.writeFileString(path.join(dir, "brief.md"), setup.steps);
     if (setup.briefIsDirectory === true) {
       yield* fs.remove(path.join(dir, "brief.md"));
       yield* fs.makeDirectory(path.join(dir, "brief.md"));
@@ -439,26 +446,43 @@ const encodeJsonOutput = Schema.encodeSync(Schema.fromJsonString(operations.brie
 type Repo = Effect.Success<typeof sandbox>;
 
 /** The three ways to ask the same question of a checkout. */
-const legsOf = (repo: Repo) => {
+const legsOf = (repo: Repo, client: Client) => {
   const services = Layer.merge(repo.checkout, gitLayer(repo.root));
-  const tool = Option.getOrThrow(Array.findFirst(tools, (t) => t.descriptor.name === "brief"));
-  type Services = Effect.Services<ReturnType<(typeof tools)[number]["call"]>>;
   return {
     /** `prd brief <args>` through the CLI. */
     cli: (args: ReadonlyArray<string>) =>
       cliLeg(Array.prepend(args, "brief")).pipe(Effect.provide(repo.checkout)),
     /** The `brief` operation, as the JSON adapter runs it. */
     json: (input: unknown) => runOperation(briefOperation, input).pipe(Effect.provide(services)),
-    /** The `brief` MCP tool. */
-    mcp: (input: unknown) => {
-      const request: Effect.Effect<McpSchema.CallToolResult, never, Services> = tool.call(
-        input,
-        () => Effect.void,
-      );
-      return request.pipe(Effect.provide(LocalViewer.layer.pipe(Layer.provideMerge(services))));
-    },
+    /** The `brief` MCP tool, called through the SDK client of a `prd mcp` child process on stdio. */
+    mcp: (input: Record<string, unknown>) =>
+      Effect.promise(() => client.callTool({ name: "brief", arguments: input })),
   };
 };
+
+/** What `run` writes on standard output, byte for byte, as `Stdio` is given it. */
+const stdoutOf = <A, E, R>(run: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const stdio = yield* Stdio.Stdio;
+    const chunks = yield* Ref.make<ReadonlyArray<string>>([]);
+    const decoder = new TextDecoder();
+    yield* run.pipe(
+      Effect.provideService(
+        Stdio.Stdio,
+        Struct.assign(stdio, {
+          stdout: () =>
+            Sink.forEach((chunk: string | Uint8Array) =>
+              Ref.update(
+                chunks,
+                Array.append(Predicate.isString(chunk) ? chunk : decoder.decode(chunk)),
+              ),
+            ),
+        }),
+      ),
+    );
+    const written = yield* Ref.get(chunks);
+    return Array.join(written, "");
+  });
 
 /** A real git checkout holding the fixture's `.cairn/`, changed as `setup` says. */
 const inRepo = <A, E, R>(
@@ -470,7 +494,8 @@ const inRepo = <A, E, R>(
       const path = yield* Path.Path;
       const repo = yield* sandbox;
       yield* install(path.join(repo.root, ".cairn"), setup);
-      return yield* body(legsOf(repo));
+      const client = yield* clientFor(repo.root);
+      return yield* body(legsOf(repo, client));
     }),
   ).pipe(withPlatform);
 
@@ -481,10 +506,9 @@ it.effect("a stack gives the same brief through the CLI, JSON and MCP", () =>
     Effect.gen(function* () {
       const result = yield* json({ tasks: ["t283"], base: null });
       const encoded = encodeOutput(result);
-      // The CLI prints the markdown, which already ends in the steps' newline, once.
-      yield* cli(["t283"]);
-      const printed = yield* TestConsole.logLines;
-      expect(printed).toEqual([String.slice(0, -1)(encoded.markdown)]);
+      // The CLI writes the markdown to standard output, byte for byte.
+      const printed = yield* stdoutOf(cli(["t283"]));
+      expect(printed).toBe(encoded.markdown);
       yield* cli(["t283", "--json"]);
       const printedJson = yield* lastLine;
       expect(printedJson).toBe(encodeJsonOutput(result));
@@ -493,6 +517,7 @@ it.effect("a stack gives the same brief through the CLI, JSON and MCP", () =>
       expect(called.content).toEqual([
         expect.objectContaining({ type: "text", text: encoded.markdown }),
       ]);
+      expect(called.isError).toBeFalsy();
       // `--base ""` is the path alone in each.
       yield* cli(["t284", "--base", "", "--json"]);
       const alone = yield* lastLine;
@@ -501,6 +526,34 @@ it.effect("a stack gives the same brief through the CLI, JSON and MCP", () =>
       expect(viaMcp.structuredContent).toMatchObject({ tasks: [{ viewer: "/task/t284" }] });
     }),
   ),
+);
+
+it.effect(
+  "brief.md without a final newline is printed byte for byte, with nothing added",
+  () =>
+    Effect.gen(function* () {
+      const steps = "- Run pnpm check\n- Open the pull request";
+      yield* inRepo({ steps }, ({ cli, json, mcp }) =>
+        Effect.gen(function* () {
+          const printed = yield* stdoutOf(cli(["t283"]));
+          const result = yield* json({ tasks: ["t283"], base: null });
+          expect(String.endsWith(`\n\n---\n\n${steps}`)(printed)).toBe(true);
+          expect(printed).toBe(encodeOutput(result).markdown);
+          const called = yield* mcp({ tasks: ["t283"], base: null });
+          expect(called.content).toEqual([expect.objectContaining({ text: printed })]);
+        }),
+      );
+      // With no brief.md the plan's part alone ends in a trailer line, which gets the one newline
+      // every command's output ends in.
+      yield* inRepo({ brief: false }, ({ cli, json }) =>
+        Effect.gen(function* () {
+          const printed = yield* stdoutOf(cli(["t283"]));
+          const result = yield* json({ tasks: ["t283"], base: null });
+          expect(printed).toBe(`${encodeOutput(result).markdown}\n`);
+        }),
+      );
+    }),
+  60_000,
 );
 
 it.effect("an unknown task gives the same unknown-task code through the CLI, JSON and MCP", () =>
