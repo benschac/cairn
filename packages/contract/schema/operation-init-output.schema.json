@@ -1,8 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "properties": { "created": { "type": "array", "items": { "type": "string" } } },
-  "required": ["created"],
+  "properties": {
+    "created": { "type": "array", "items": { "type": "string" } },
+    "agentFiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "change": { "type": "string", "enum": ["created", "updated", "unchanged"] }
+        },
+        "required": ["path", "change"],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": ["created", "agentFiles"],
   "additionalProperties": true,
   "$defs": {}
 }

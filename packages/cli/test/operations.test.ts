@@ -184,10 +184,10 @@ it.effect(
             const context = yield* OperationContext;
             yield* context.progress("writing", 0, 1);
             yield* write(".cairn/prd.md", "draft");
-            return { created: [".cairn/prd.md"] };
+            return { created: [".cairn/prd.md"], agentFiles: [] };
           }),
       };
-      const output = yield* runOperation(init, {}, (message) =>
+      const output = yield* runOperation(init, { agentFiles: false }, (message) =>
         Effect.sync(() => {
           reported.push(message);
         }),
@@ -237,9 +237,15 @@ it.effect("rejects linked checkout entries during initial and deferred journal o
     yield* fs.remove(directory);
     const init = {
       ...operations.init,
-      run: () => fs.symlink(target, directory).pipe(Effect.as({ created: [] }), Effect.orDie),
+      run: () =>
+        fs
+          .symlink(target, directory)
+          .pipe(Effect.as({ created: [], agentFiles: [] }), Effect.orDie),
     };
-    const lazy = yield* runOperation(init, {}).pipe(Effect.result, Effect.provide(checkout));
+    const lazy = yield* runOperation(init, { agentFiles: false }).pipe(
+      Effect.result,
+      Effect.provide(checkout),
+    );
     expect(Result.isFailure(lazy)).toBe(true);
     const targetFiles = yield* fs.readDirectory(target);
     expect(targetFiles).toEqual([]);

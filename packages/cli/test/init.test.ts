@@ -12,15 +12,17 @@ import {
   Option,
   Path,
   PlatformError,
+  Predicate,
   Schema,
   String,
   Struct,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { TestClock } from "effect/testing";
+import { TestClock, TestConsole } from "effect/testing";
 
 import { ConfigJson, defaultConfig } from "@prddd/contract";
+import { AGENTS_OPEN, agentBlockOf } from "@prddd/core/agent-block";
 
 import {
   AlreadyInitialized,
@@ -29,10 +31,12 @@ import {
   init,
   withIgnoredLine,
 } from "../src/commands/init.ts";
+import { AGENTS_PATH, SKILL_PATH, shippedAgentFiles } from "../src/agent-files.ts";
 import { MainCheckout, NotARepository } from "../src/main-checkout.ts";
 import { initOperation } from "../src/operations/init.ts";
 import { runOperation } from "../src/operations/run.ts";
 import { sqliteClient } from "../src/trace-store.ts";
+import { cliLeg, sandbox, withPlatform } from "./equivalence.ts";
 
 const directoryOf = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -269,7 +273,9 @@ it.effect("init with a .gitignore that is a symbolic link fails with file-error"
       yield* fs.writeFileString(target, "node_modules\n");
       yield* fs.symlink(target, path.join(root, ".gitignore"));
       const error = yield* Effect.flip(
-        runOperation(initOperation, {}).pipe(Effect.provide(MainCheckout.fixed(root))),
+        runOperation(initOperation, { agentFiles: false }).pipe(
+          Effect.provide(MainCheckout.fixed(root)),
+        ),
       );
       expect(error).toMatchObject({
         code: "file-error",
@@ -367,7 +373,7 @@ it.effect("init renews its lease once its .cairn/ is in place, until it ends", (
           });
         }),
       );
-      const fiber = yield* runOperation(initOperation, {}).pipe(
+      const fiber = yield* runOperation(initOperation, { agentFiles: false }).pipe(
         Effect.provide(Layer.merge(MainCheckout.fixed(root), waiting)),
         Effect.forkChild,
       );
@@ -429,4 +435,225 @@ it.effect("outside a repository the lookup fails with NotARepository", () =>
       expect(Schema.is(NotARepository)(error)).toBe(true);
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
+);
+
+const agentFixture = (name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const location = yield* path.fromFileUrl(
+      new URL(`./fixtures/agent-files/${name}`, import.meta.url),
+    );
+    return yield* fs.readFileString(location);
+  });
+
+type Box = Effect.Success<typeof sandbox>;
+
+const textAt = (box: Box, relative: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* fs.readFileString(path.join(box.root, relative));
+  });
+
+const putAt = (box: Box, relative: string, contents: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.makeDirectory(path.dirname(path.join(box.root, relative)), { recursive: true });
+    yield* fs.writeFileString(path.join(box.root, relative), contents);
+  });
+
+const initRepo = (box: Box, ...flags: ReadonlyArray<string>) =>
+  cliLeg(Array.prepend(flags, "init")).pipe(Effect.provide(box.checkout));
+
+/** What `prd init` run by `run` printed. */
+const printedBy = <A, E, R>(run: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const before = yield* TestConsole.logLines;
+    yield* run;
+    const after = yield* TestConsole.logLines;
+    return Array.filter(Array.drop(after, Array.length(before)), Predicate.isString);
+  });
+
+/** Every file in the repository but git's own and the operation journal, with its contents and modification time. */
+const repoFiles = (box: Box) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const names = yield* fs.readDirectory(box.root, { recursive: true });
+    return yield* Effect.forEach(
+      Array.sort(
+        Array.filter(
+          names,
+          (name) =>
+            name !== ".git" &&
+            !String.startsWith(".git/")(name) &&
+            !String.startsWith(".cairn/cairn.db")(name),
+        ),
+        String.Order,
+      ),
+      Effect.fn("init.test.repoFile")(function* (name: string) {
+        const info = yield* fs.stat(path.join(box.root, name));
+        const text =
+          info.type === "File" ? yield* fs.readFileString(path.join(box.root, name)) : "";
+        // A directory's time moves when the operation journal's files come and go.
+        const modified =
+          info.type === "File"
+            ? Option.map(info.mtime, (date) => date.getTime())
+            : Option.none<number>();
+        return { name, text, modified };
+      }),
+    );
+  });
+
+const created = [
+  { path: SKILL_PATH, change: "created" },
+  { path: AGENTS_PATH, change: "created" },
+] as const;
+
+it.effect("init in a new repo writes the shipped skill and an AGENTS.md whose block names it", () =>
+  Effect.gen(function* () {
+    const box = yield* sandbox;
+    const shipped = yield* shippedAgentFiles;
+    const lines = yield* printedBy(initRepo(box));
+    const skill = yield* textAt(box, SKILL_PATH);
+    const agents = yield* textAt(box, AGENTS_PATH);
+    expect(skill).toBe(shipped.skill);
+    // The skill's directory is named for it, which is how Claude Code finds a project skill.
+    expect(String.startsWith("---\nname: cairn\n")(skill)).toBe(true);
+    expect(Option.getOrThrow(agentBlockOf(agents))).toEqual(shipped.block);
+    expect(Array.some(shipped.block, String.includes(SKILL_PATH))).toBe(true);
+    expect(Array.filter(lines, String.includes("created  "))).toEqual([
+      `created  ${SKILL_PATH}`,
+      `created  ${AGENTS_PATH}`,
+    ]);
+    expect(Array.some(lines, String.startsWith("Created "))).toBe(true);
+  }).pipe(withPlatform),
+);
+
+it.effect("init through the operation reports each file as created in a new repo", () =>
+  Effect.gen(function* () {
+    const box = yield* sandbox;
+    const result = yield* runOperation(initOperation, { agentFiles: true }).pipe(
+      Effect.provide(box.checkout),
+    );
+    expect(result.agentFiles).toEqual(created);
+    expect(result.created).toContain(".cairn/prd.md");
+  }).pipe(withPlatform),
+);
+
+it.effect(
+  "init adds the block to an AGENTS.md that has text, keeps its bytes, and a second init changes nothing",
+  () =>
+    Effect.gen(function* () {
+      const box = yield* sandbox;
+      const fixture = yield* agentFixture("agents-crlf.txt");
+      // Git may normalise the fixture's line endings, so the CRLF is made here, with no final newline.
+      const own = String.trimEnd(String.replaceAll(/\r?\n/gu, "\r\n")(fixture));
+      yield* putAt(box, AGENTS_PATH, own);
+      yield* initRepo(box);
+      const agents = yield* textAt(box, AGENTS_PATH);
+      expect(String.startsWith(`${own}\r\n\r\n${AGENTS_OPEN}\r\n`)(agents)).toBe(true);
+      const before = yield* repoFiles(box);
+      const lines = yield* printedBy(initRepo(box));
+      const after = yield* repoFiles(box);
+      expect(lines).toEqual([`unchanged  ${SKILL_PATH}`, `unchanged  ${AGENTS_PATH}`]);
+      expect(after).toEqual(before);
+    }).pipe(withPlatform),
+);
+
+it.effect(
+  "init again brings an older skill up to date and leaves .cairn/ and .gitignore alone",
+  () =>
+    Effect.gen(function* () {
+      const box = yield* sandbox;
+      const shipped = yield* shippedAgentFiles;
+      yield* initRepo(box);
+      const older = yield* agentFixture("old-skill/SKILL.md");
+      yield* putAt(box, SKILL_PATH, older);
+      const workspace = yield* box.snapshot;
+      const ignored = yield* textAt(box, ".gitignore");
+      const lines = yield* printedBy(initRepo(box));
+      const skill = yield* textAt(box, SKILL_PATH);
+      expect(lines).toEqual([`updated  ${SKILL_PATH}`, `unchanged  ${AGENTS_PATH}`]);
+      expect(skill).toBe(shipped.skill);
+      const after = yield* box.snapshot;
+      const ignoredAfter = yield* textAt(box, ".gitignore");
+      expect(after).toEqual(workspace);
+      expect(ignoredAfter).toBe(ignored);
+    }).pipe(withPlatform),
+);
+
+it.effect("init --no-agent-files writes neither file, and fails in a repo that has .cairn/", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const box = yield* sandbox;
+    yield* initRepo(box, "--no-agent-files");
+    const files = yield* Effect.forEach([SKILL_PATH, AGENTS_PATH], (file) =>
+      fs.exists(path.join(box.root, file)),
+    );
+    const made = yield* fs.exists(path.join(box.root, ".cairn", "prd.md"));
+    expect([files, made]).toEqual([[false, false], true]);
+    const error = yield* Effect.flip(initRepo(box, "--no-agent-files"));
+    expect(error).toMatchObject({ code: "already-initialized" });
+    const none = yield* fs.exists(path.join(box.root, SKILL_PATH));
+    expect(none).toBe(false);
+  }).pipe(withPlatform),
+);
+
+it.effect("an AGENTS.md linked to a file in the repo keeps the link and gets the block there", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const box = yield* sandbox;
+    yield* putAt(box, "CLAUDE.md", "# Notes\n");
+    yield* fs.symlink("CLAUDE.md", path.join(box.root, AGENTS_PATH));
+    yield* initRepo(box);
+    const link = yield* fs.readLink(path.join(box.root, AGENTS_PATH));
+    const target = yield* textAt(box, "CLAUDE.md");
+    const shipped = yield* shippedAgentFiles;
+    expect(link).toBe("CLAUDE.md");
+    expect(String.startsWith(`# Notes\n\n${AGENTS_OPEN}\n`)(target)).toBe(true);
+    expect(Option.getOrThrow(agentBlockOf(target))).toEqual(shipped.block);
+  }).pipe(withPlatform),
+);
+
+it.effect(
+  "an AGENTS.md linked to a file outside the repo fails with file-error and leaves it",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const box = yield* sandbox;
+      const outside = yield* sandbox;
+      const target = path.join(outside.root, "AGENTS.md");
+      yield* fs.writeFileString(target, "# Elsewhere\n");
+      yield* fs.symlink(target, path.join(box.root, AGENTS_PATH));
+      const error = yield* Effect.flip(initRepo(box));
+      expect(error).toMatchObject({ code: "file-error" });
+      const kept = yield* fs.readFileString(target);
+      const link = yield* fs.readLink(path.join(box.root, AGENTS_PATH));
+      const skillMade = yield* fs.exists(path.join(box.root, SKILL_PATH));
+      expect([kept, link, skillMade]).toEqual(["# Elsewhere\n", target, false]);
+    }).pipe(withPlatform),
+);
+
+it.effect(
+  "an AGENTS.md with only the opening marker fails, names the line and is left as it was",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const box = yield* sandbox;
+      const broken = `# Notes\n${AGENTS_OPEN}\nleft over\n`;
+      yield* putAt(box, AGENTS_PATH, broken);
+      const error = yield* Effect.flip(initRepo(box));
+      expect(error).toMatchObject({ code: "invalid-agent-block" });
+      expect(error.message).toContain("line 2");
+      const kept = yield* textAt(box, AGENTS_PATH);
+      const skillMade = yield* fs.exists(path.join(box.root, SKILL_PATH));
+      expect([kept, skillMade]).toEqual([broken, false]);
+    }).pipe(withPlatform),
 );

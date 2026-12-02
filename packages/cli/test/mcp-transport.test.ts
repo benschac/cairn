@@ -25,7 +25,10 @@ Array.forEach(["eof", "SIGTERM", "SIGINT"] as const, (end) => {
           {},
           end === "SIGTERM" ? ["--log-level", "debug"] : [],
         );
-        const result = yield* call(2, "tools/call", { name: "init", arguments: {} });
+        const result = yield* call(2, "tools/call", {
+          name: "init",
+          arguments: { agentFiles: false },
+        });
         const legacy = yield* Schema.decodeUnknownEffect(
           Schema.Struct({
             content: Schema.Tuple([

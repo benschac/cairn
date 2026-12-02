@@ -72,7 +72,7 @@ it.effect(
 it.effect("empty-input operations redact unknown field names", () =>
   Effect.gen(function* () {
     const layer = yield* checkout;
-    const errors = yield* Effect.forEach([operations.init, operations.lint], (op) =>
+    const errors = yield* Effect.forEach([operations["serve-stop"], operations.lint], (op) =>
       runOperation(
         { ...op, output: Schema.Never, run: () => Effect.die("unexpected execution") },
         { privateField: "private value" },
