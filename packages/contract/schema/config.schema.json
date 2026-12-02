@@ -488,6 +488,19 @@
       "additionalProperties": true,
       "description": "What else to remove from session logs before they are stored."
     },
+    "verify": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "The shell command the orchestrator runs in the task's worktree when the agent stops. Exit 0 verifies the attempt; any other exit fails it with reason `checks`."
+        }
+      },
+      "additionalProperties": true,
+      "description": "How the orchestrator decides whether an attempt passed."
+    },
     "version": {
       "type": "number",
       "enum": [1],

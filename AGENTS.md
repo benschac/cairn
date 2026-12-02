@@ -248,6 +248,25 @@ reads it: Codex reviews what Claude built, and Claude reviews what Codex built.
   left and why. The review replaces neither `pnpm check` nor the owner's
   `reviewed` label.
 
+## Writing an orchestrator adapter
+
+An orchestrator appends these fields to `events.jsonl` with `appendEvent` from
+`@prddd/contract/js`
+(`spec.orchestrator-adapter.attempts-and-verification`):
+
+- `running`: `session`, `harness`, `model`, `modelId` (the concrete catalog ID the model
+  ran as), `reasoning` and `attempt`: `first`, `retry` (same model and reasoning),
+  `escalation` (a higher model or reasoning, or a person) or `repair` (after review).
+- When the agent stops, run `config.verify.command` (default `pnpm check`) in the task's
+  worktree. Exit 0 gives `done`, or `blocked_on_human` for a gated task. Anything else gives
+  `failed` with `failure: "checks"`. The agent giving up is `agent`, a runner, provider or
+  network error is `infra`, and a wrong dependency is `upstream`.
+- `done`, `blocked_on_human` and `failed` carry `usage`, `cost` and `route`. A subscription run reports
+  `cost: null` and route `subscription`.
+- Send the session to `prd session put` with the `running` event's `session` as `--id`, and the provider's raw usage report to `--usage`.
+- A review or conflict-resolution session is a `usage` event with its `purpose`.
+- Never start a task whose `terminal` is `true` in `prd status --json`.
+
 ## Tests
 
 - Prefer a property over an example. `it.prop` from `@effect/vitest` generates
