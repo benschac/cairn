@@ -83,12 +83,14 @@ it.effect(
         .toHaveCount(3)
         .expect(doneWhen)
         .toHaveText(
-          containing("[ ] The redaction notice reads well.[ ] Secrets never reach the log."),
+          containing(
+            "[ ] The redaction notice reads well. prd.redaction#v3[ ] Secrets never reach the log. prd.redaction#v1",
+          ),
         )
         .expect(data("done-when-statement", "prd.redaction#v2"))
         .toHaveText(containing("Draft"))
         .expect(data("done-when-statement", "prd.redaction#v1"))
-        .toHaveText("[ ] Secrets never reach the log.")
+        .toHaveText("[ ] Secrets never reach the log. prd.redaction#v1")
         .expect(settled)
         .toHaveCount(0);
     }),

@@ -4,7 +4,9 @@ import {
   SectionId,
   Link,
   Step,
+  ownerOf as statementOwnerOf,
   type PassageStep,
+  type StatementId,
   type Sha,
   type TaskId,
   type Trace,
@@ -85,7 +87,9 @@ import {
   type CodeScreen,
   type Menu,
   type Model,
+  PrdReference,
 } from "./model.ts";
+
 import {
   NO_SEARCH,
   SearchState,
@@ -97,7 +101,14 @@ import {
 } from "./search.ts";
 import { Resize, deltaOf, dividerUsed, draggedTo, fittedTo, resized, stepOf } from "./panes.ts";
 import type { Trail } from "./detail.ts";
-import { ScrollTarget, isCardless, isOpenCard, isOpenPrdSection, targetsOf } from "./reader.ts";
+import {
+  ScrollTarget,
+  holdingSectionsOf,
+  isCardless,
+  isOpenCard,
+  isOpenPrdSection,
+  targetsOf,
+} from "./reader.ts";
 import { chainTasksOf, taskChainOf } from "./task-chain.ts";
 import { Node } from "./trace.ts";
 import { UrlRequest, hrefOfUrl } from "./url.ts";
@@ -286,15 +297,31 @@ const clearedForLink = (model: Model): Model =>
     reader: (reader) =>
       UiStruct.evolve(reader, {
         maybeFocus: () => Option.none(),
+        maybeLinkedStatement: () => Option.none(),
         maybePassage: () => Option.none(),
         maybePinned: () => Option.none(),
       }),
     screen: () => Screen.Reader(),
   });
 
+/** Pins the section or item. Pinning another one leaves the statement a link opened behind. */
 const pinnedOn = (model: Model, id: PrdSectionId): Model =>
   UiStruct.evolve(model, {
-    reader: (reader) => UiStruct.evolve(reader, { maybePinned: () => Option.some(id) }),
+    reader: (reader) =>
+      UiStruct.evolve(reader, {
+        maybeLinkedStatement: () => Option.none(),
+        maybePinned: () => Option.some(id),
+      }),
+  });
+
+/** A statement's owner is pinned and the statement is the one linked and marked, in place of a PRD passage. */
+const statementLinked = (model: Model, id: StatementId): Model =>
+  UiStruct.evolve(pinnedOn(model, statementOwnerOf(id)), {
+    reader: (reader) =>
+      UiStruct.evolve(reader, {
+        maybeLinkedStatement: () => Option.some(id),
+        maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
+      }),
   });
 
 const marked = (model: Model, passage: typeof PassageStep.Type): Model =>
@@ -342,6 +369,10 @@ const specPassageOpened = (trace: Trace, model: Model, passage: typeof PassageSt
       UiStruct.evolve(marked(model, passage), {
         reader: (reader) =>
           UiStruct.evolve(reader, {
+            maybeLinkedStatement: (maybeLinked) =>
+              Option.exists(reader.maybePinned, (pinned) => Array.contains(prds, pinned))
+                ? maybeLinked
+                : Option.none(),
             maybePinned: (maybePinned) =>
               Option.exists(maybePinned, (pinned) => Array.contains(prds, pinned))
                 ? maybePinned
@@ -394,7 +425,7 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
     lines: (lines) =>
       inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.some(lines) })),
     note: () => model,
-    statement: () => model,
+    statement: ({ id }) => statementLinked(model, id),
     passage: (passage) =>
       isPrdSection(passage.section)
         ? marked(pinnedOn(shownInPrd(model, passage.section), passage.section), passage)
@@ -776,6 +807,7 @@ const pinClicked = (model: Model, id: PrdSectionId): Return => ({
     clipboard: dismissCopy,
     reader: (reader) =>
       UiStruct.evolve(reader, {
+        maybeLinkedStatement: () => Option.none(),
         maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
         maybePinned: (maybePinned) => pinToggled(maybePinned, id),
       }),
@@ -783,7 +815,7 @@ const pinClicked = (model: Model, id: PrdSectionId): Return => ({
 });
 
 /** The model with the section holding the item opened, so the item is in the PRD pane. A heading is already. */
-const shownInPrd = (model: Model, id: PrdSectionId): Model =>
+const shownInPrd = (model: Model, id: PrdReference): Model =>
   UiStruct.evolve(model, {
     reader: (reader) =>
       UiStruct.evolve(reader, {
@@ -801,7 +833,7 @@ const shownInPrd = (model: Model, id: PrdSectionId): Model =>
  * A spec card's chip: the PRD pane scrolls to the section or item it names and it is marked. An
  * item inside a folded section opens that section first, so there is something to scroll to.
  */
-const chipClicked = (model: Model, id: PrdSectionId): Return => ({
+const chipClicked = (model: Model, id: PrdReference): Return => ({
   commands: [ScrollPrdSection.make({ id })],
   model: UiStruct.evolve(shownInPrd(model, id), {
     reader: (reader) => UiStruct.evolve(reader, { maybeMarked: () => Option.some(id) }),
@@ -1040,6 +1072,7 @@ const escapedOnReader = (model: Model): Return =>
                     reader: (reader) =>
                       UiStruct.evolve(reader, {
                         maybeFocus: () => Option.none(),
+                        maybeLinkedStatement: () => Option.none(),
                         maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
                         maybePinned: () => Option.none(),
                       }),
@@ -1105,10 +1138,24 @@ const updated = (model: Model, message: Message): Return =>
       }),
     }),
     // A PRD section opens or closes alone, to the opposite of what it shows now.
+    // A section shown open only because it holds what a reference marked closes, and the mark ends.
     ClickedPrdHeading: ({ id }) => ({
-      model: UiStruct.evolve(model, {
+      model: UiStruct.evolve(unmarked(model), {
         reader: (reader) =>
-          UiStruct.evolve(reader, { prdOpened: Record.set(id, !isOpenPrdSection(reader, id)) }),
+          UiStruct.evolve(reader, {
+            prdOpened: Record.set(
+              id,
+              !(
+                isOpenPrdSection(reader, id) ||
+                Option.exists(traceOf(model), (trace) =>
+                  Array.contains(
+                    holdingSectionsOf(trace, Option.toArray<string>(model.reader.maybeMarked)),
+                    id,
+                  ),
+                )
+              ),
+            ),
+          }),
       }),
     }),
     // A finished trunk folds or unfolds on its own: it sends no command and is not in the link.
@@ -1125,7 +1172,7 @@ const updated = (model: Model, message: Message): Return =>
     }),
     // Collapsing or expanding every section forgets the sections opened or closed on their own.
     ClickedCondensePrd: () => ({
-      model: UiStruct.evolve(model, {
+      model: UiStruct.evolve(unmarked(model), {
         reader: (reader) =>
           UiStruct.evolve(reader, { isPrdCondensed: Boolean.not, prdOpened: () => ({}) }),
       }),
@@ -1157,10 +1204,10 @@ const updated = (model: Model, message: Message): Return =>
       }),
     }),
     ClickedAllStacks: () => ({ model: withoutChain(model) }),
-    ClickedDetailNode: ({ node }) => detailTrailed(model, extendedBy(model.detail, node)),
-    ClickedTrailStep: ({ index }) => detailTrailed(model, cutBackTo(model.detail, index)),
+    ClickedDetailNode: ({ node }) => detailTrailed(unmarked(model), extendedBy(model.detail, node)),
+    ClickedTrailStep: ({ index }) => detailTrailed(unmarked(model), cutBackTo(model.detail, index)),
     ClickedCloseDetail: () => ({
-      model: UiStruct.evolve(model, { detail: () => [], isCostOpen: () => false }),
+      model: UiStruct.evolve(unmarked(model), { detail: () => [], isCostOpen: () => false }),
     }),
     // A row's estimate opens its task with the cost block expanded, even when the task is shown.
     ClickedCostEstimate: ({ id }) => {
@@ -1238,6 +1285,8 @@ const updated = (model: Model, message: Message): Return =>
     ClickedStatusLine: ({ id }) => pinClicked(model, id),
     ClickedItemAnnotation: ({ id }) => pinClicked(model, id),
     ClickedImplementsChip: ({ id }) => chipClicked(model, id),
+    // A statement is not folded away: its section shows open while it is marked.
+    ClickedPrdReference: ({ id }) => chipClicked(model, id),
     ClickedLinkedSection: ({ id }) => chipClicked(model, id),
     ClickedLinks: ({ id }) => ({
       model: UiStruct.evolve(model, {
@@ -1531,14 +1580,14 @@ export const FocusDetailHeading = Command.make("FocusDetailHeading", { args: {} 
   ),
 );
 
-/** The heading of a PRD section in the PRD pane, or the list item with that ID; the document's own title is not one. */
-const prdHeadingSelector = (id: PrdSectionId): string =>
-  `[data-section="${id}"]:not([data-title]), [data-item="${id}"]`;
+/** The heading of a PRD section in the PRD pane, the list item or the statement with that ID; the document's own title is not one. */
+const prdHeadingSelector = (id: PrdReference): string =>
+  `[data-section="${id}"]:not([data-title]), [data-item="${id}"], [data-statement="${id}"]`;
 
-/** Scrolls the PRD pane so a section's heading, or an item, is at its top. */
+/** Scrolls the PRD pane so a section's heading, an item or a statement is at its top. */
 export const ScrollPrdSection = Command.make(
   "ScrollPrdSection",
-  { args: { id: PrdSectionId } },
+  { args: { id: PrdReference } },
   ({ id }) =>
     scrollElementIntoView(prdHeadingSelector(id), "start").pipe(
       Effect.ignore,

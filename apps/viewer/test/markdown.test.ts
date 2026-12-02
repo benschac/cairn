@@ -1,4 +1,7 @@
 import { PrdSectionId, Quote, SectionId, Trace } from "@prddd/contract";
+import { itemsOf } from "@prddd/core/items";
+import { sectionsOf } from "@prddd/core/sections";
+import { statementsOf } from "@prddd/core/statements";
 import { View } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";
@@ -7,6 +10,7 @@ import { it } from "@effect/vitest";
 import {
   Array,
   Effect,
+  MutableRef,
   Number,
   Option,
   Order,
@@ -1099,4 +1103,153 @@ it("a selection across two items is a passage, and the attributes are not search
     Array.getSomes(Array.map(searchTrace(trace, query), blockKeyOf));
   assert(proseHits("Check the plan.")).toHaveLength(1);
   assert(proseHits("prd.cli.lint")).toEqual([]);
+});
+
+// DONE-WHEN STATEMENTS
+
+const statementMarkdown = Array.join(
+  [
+    "# Doc {#prd.doc}",
+    "",
+    "## Section {#prd.doc.s}",
+    "",
+    "- An item. {#prd.doc.s.item}",
+    "",
+    "  Done when:",
+    "",
+    "  - Draft: The item works. {#prd.doc.s.item#v1}",
+    "  - A person judges it. <!-- human --> {#prd.doc.s.item#v2}",
+    "",
+    "Done when the page has loaded, we ship.",
+    "",
+    "- Not a statement. {#prd.doc.s.other}",
+    "",
+    "Done when:",
+    "",
+    "- The section works `{#…}` as written. {#prd.doc.s#v1}",
+  ],
+  "\n",
+);
+
+/** What the trace holds of the document's statements: its IDs by the line the item starts on. */
+const statementLines = Record.fromIterableWith(
+  statementsOf(
+    statementMarkdown,
+    sectionsOf(statementMarkdown),
+    itemsOf(statementMarkdown, sectionsOf(statementMarkdown)),
+  ),
+  (statement) => [`${statement.line}`, statement.id] as const,
+);
+
+const statementHooks: SectionHooks<never> = {
+  statementAnnotation: (id) => [`[id ${id}]`],
+  statementAt: (line) =>
+    Option.flatMap(Record.get(statementLines, `${line}`), Option.fromUndefinedOr),
+  statementAttributesOf: (id) => ({ "data-seen": id }),
+};
+
+it("the statements of a Done when list are shown without their IDs, with Draft and the tag kept", () => {
+  const root = render(statementMarkdown, statementHooks);
+  const found = Array.filter(
+    walk(root),
+    (element) => attr(element, "data-statement") !== undefined,
+  );
+  assert(Array.map(found, (element) => attr(element, "data-statement"))).toEqual([
+    "prd.doc.s.item#v1",
+    "prd.doc.s.item#v2",
+    "prd.doc.s#v1",
+  ]);
+  assert(Array.map(found, (element) => attr(element, "data-wire"))).toEqual([
+    "statement:prd.doc.s.item#v1",
+    "statement:prd.doc.s.item#v2",
+    "statement:prd.doc.s#v1",
+  ]);
+  assert(Array.map(found, (element) => attr(element, "data-seen"))).toEqual([
+    "prd.doc.s.item#v1",
+    "prd.doc.s.item#v2",
+    "prd.doc.s#v1",
+  ]);
+  assert(Array.map(found, textOf)).toEqual([
+    "Draft: The item works.[id prd.doc.s.item#v1]",
+    "A person judges it. [id prd.doc.s.item#v2]",
+    "The section works {#…} as written.[id prd.doc.s#v1]",
+  ]);
+});
+
+it("a prose Done when paragraph and the items around a statement list are not statements", () => {
+  const root = render(statementMarkdown, statementHooks);
+  const statements = Array.filter(
+    walk(root),
+    (element) => attr(element, "data-statement") !== undefined,
+  );
+  assert(Array.map(statements, tagOf)).toEqual(["li", "li", "li"]);
+  const prose = Option.getOrThrow(
+    Array.findFirst(walk(root), (element) =>
+      String.startsWith("Done when the page")(textOf(element)),
+    ),
+  );
+  assert(attr(prose, "data-statement")).toBeUndefined();
+  const other = Option.getOrThrow(
+    Array.findFirst(walk(root), (element) => attr(element, "data-item") === "prd.doc.s.other"),
+  );
+  assert(attr(other, "data-statement")).toBeUndefined();
+  // The item holding the first statements is still an item, and its text has no ID.
+  const item = Option.getOrThrow(
+    Array.findFirst(walk(root), (element) => attr(element, "data-item") === "prd.doc.s.item"),
+  );
+  assert(textOf(item)).not.toContain("{#prd.doc.s.item}");
+});
+
+it("a statement's ID is stripped after a standalone comment", () => {
+  const markdown = Array.join(
+    [
+      "## Section {#prd.doc.s}",
+      "",
+      "Done when:",
+      "",
+      "- A person judges it.",
+      "  <!-- human -->",
+      "  {#prd.doc.s#v1}",
+    ],
+    "\n",
+  );
+  const ids = Record.fromIterableWith(
+    statementsOf(markdown, sectionsOf(markdown), itemsOf(markdown, sectionsOf(markdown))),
+    (statement) => [`${statement.line}`, statement.id] as const,
+  );
+  assert(Record.size(ids)).toBe(1);
+  const root = render(markdown, {
+    statementAt: (line) => Option.flatMap(Record.get(ids, `${line}`), Option.fromUndefinedOr),
+  });
+  const found = Option.getOrThrow(
+    Array.findFirst(walk(root), (element) => attr(element, "data-statement") !== undefined),
+  );
+  assert(textOf(found)).not.toContain("{#");
+});
+
+it("a PRD ID in plain text is asked for whole, not as the start or end of a longer word or ID", () => {
+  const asked = MutableRef.make<ReadonlyArray<string>>([]);
+  render(
+    "See prd.cli, (prd.cli.lint#v2) and prd.cli. But not prd.cli#v0, prd.cliTool, xprd.cli or prd.cli-.",
+    {
+      prdReference: (id) => {
+        MutableRef.update(asked, Array.append(id));
+        return Option.none();
+      },
+    },
+  );
+  assert(MutableRef.get(asked)).toEqual(["prd.cli", "prd.cli.lint#v2", "prd.cli"]);
+});
+
+it("without the hook no item is a statement, and an ID the caller does not know stays text", () => {
+  const plain = render(statementMarkdown);
+  assert(Array.some(walk(plain), (element) => attr(element, "data-statement") !== undefined)).toBe(
+    false,
+  );
+  const refused = render("A `prd.doc.s` and prd.doc.s#v1 and `spec.x`.", {
+    prdReference: () => Option.none(),
+  });
+  assert(Array.some(walk(refused), (element) => element.tag === "button")).toBe(false);
+  assert(textOf(refused)).toBe("A prd.doc.s and prd.doc.s#v1 and spec.x.");
+  assert(Array.filter(walk(refused), (element) => element.tag === "code")).toHaveLength(2);
 });

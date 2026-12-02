@@ -36,6 +36,7 @@ import { cardCostListView, cardCostView, costButtonView } from "./costView.ts";
 import { copyButtonView, copyPassageView, passageButtonFor } from "./copyLinkView.ts";
 import { modelChipView, modelSquareView } from "./modelView.ts";
 import { fieldView, matchView, titleView, withSearched } from "./nodeView.ts";
+import { prdReferenceMessageOf } from "./referenceView.ts";
 import { withHover } from "./wiresView.ts";
 
 const isPrdSection = Schema.is(PrdSectionId);
@@ -178,6 +179,8 @@ const fullSectionView = (
     ),
     marks: marksOf("spec", results),
     markView: (text: string) => matchView(h, text),
+    // A PRD section, item or statement ID the trace holds is a button that scrolls the PRD to it.
+    prdReference: prdReferenceMessageOf(trace),
   };
   return h.div.attr("data-full-spec", section.id).children(
     h.div.class("card-meta").children(fieldView(h, search, "id", section.id)),

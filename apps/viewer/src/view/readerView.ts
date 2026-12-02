@@ -11,7 +11,7 @@ import { copiedLinkOf, copiedSectionOf } from "../clipboard.ts";
 import { roomReaders, type Model } from "../model.ts";
 import { previewedNodeOf } from "../menu.ts";
 import { activeNodeOf, resultsOf } from "../search.ts";
-import { currentOf, searchedSectionOf } from "../reader.ts";
+import { currentOf, holdingSectionsOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
 import { chainKeyOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
@@ -60,8 +60,28 @@ const wiresAttributeOf = (
 const markedOf = (trace: Trace, model: Model): string =>
   Array.join(
     Array.appendAll(
-      Option.toArray(model.reader.maybeMarked),
+      Array.appendAll(
+        Option.toArray(model.reader.maybeMarked),
+        Option.toArray(model.reader.maybeLinkedStatement),
+      ),
       markedItemsOf(trace, model.maybeHovered),
+    ),
+    " ",
+  );
+
+/**
+ * The PRD sections shown open for what a person named, as one string: the section that holds the
+ * statement a link opened, and the one that holds the item or statement a PRD ID named. Hovering
+ * a task marks items too but opens nothing.
+ */
+const heldOf = (trace: Trace, model: Model): string =>
+  Array.join(
+    holdingSectionsOf(
+      trace,
+      Array.appendAll(
+        Option.toArray<string>(model.reader.maybeMarked),
+        Option.toArray<string>(model.reader.maybeLinkedStatement),
+      ),
     ),
     " ",
   );
@@ -152,6 +172,7 @@ const prdOnlyReaderView = (
           Option.exists(maybePassageButton, (button) => button.isOverLimit),
           roomReaders(model.presenceConnection),
           markedOf(trace, model),
+          heldOf(trace, model),
           model.reader.maybeLinksOpen,
           model.reader.isLinksTransitive,
           docLinks,
@@ -264,6 +285,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             isSelectionOverLimit,
             roomReaders(model.presenceConnection),
             markedOf(trace, model),
+            heldOf(trace, model),
             model.reader.maybeLinksOpen,
             model.reader.isLinksTransitive,
           ),

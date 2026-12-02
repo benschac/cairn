@@ -107,6 +107,7 @@ export const init = (url?: Url): Return => {
         maybeAtTop: Option.none(),
         maybeChained: Option.none(),
         maybeFocus: Option.none(),
+        maybeLinkedStatement: Option.none(),
         maybeLinksOpen: Option.none(),
         maybeMarked: Option.none(),
         maybePassage: Option.none(),

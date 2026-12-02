@@ -16,7 +16,7 @@ import type {
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
-import { PrdSectionId, SectionId } from "@prddd/contract";
+import { PrdSectionId, SectionId, type StatementId } from "@prddd/contract";
 import {
   Array,
   Hash,
@@ -48,6 +48,16 @@ const ITEM_ATTRIBUTE_PATTERN = /\s*\{#([^\s{}]*)\}\s*$/u;
 
 /** The line that starts a section's or an item's done-when statements. */
 const DONE_WHEN_PATTERN = /^\s*Done when:\s*$/u;
+
+/**
+ * A PRD ID in plain text, which the `prdReference` hook may turn into a button: a section or list
+ * item, with a statement's `#v<n>`. It cannot start or end inside a longer word or ID.
+ */
+const PRD_TOKEN_PATTERN =
+  /(?<![A-Za-z0-9._#-])prd\.[a-z0-9]+(?:[.-][a-z0-9]+)*(?:#v[1-9][0-9]*)?(?![A-Za-z0-9#_-])/gu;
+
+/** A statement's `{#<owner>#v<n>}` at the end of its text. */
+const STATEMENT_ATTRIBUTE_PATTERN = /\s*\{#prd(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9][0-9]*\}\s*$/u;
 
 /** "Key: " with nothing after it but whitespace; the IDs follow as inline code. */
 const KEY_LINE_PATTERN = /^([^:]*): \s*$/u;
@@ -222,6 +232,59 @@ const ownParagraphsOf = (node: ListItem): ReadonlyArray<Paragraph> =>
     (child) => (child.type === "paragraph" ? Result.succeed(child) : Result.failVoid),
   );
 
+/** A list item with the trailing `{#...}` of its child `at` removed, whatever it holds. */
+const withoutAttributeAt = (node: ListItem, at: number): ListItem =>
+  Struct.evolve(node, {
+    children: Array.map((child, index) =>
+      index === at && child.type === "paragraph"
+        ? Struct.evolve(child, {
+            children: (parts) =>
+              Array.match(parts, {
+                onEmpty: () => parts,
+                onNonEmpty: Array.modifyLastNonEmpty(stripItemAttribute),
+              }),
+          })
+        : child,
+    ),
+  });
+
+/** A list item with the trailing `{#...}` of the last of its own paragraphs removed, whatever it holds. */
+const withoutAttribute = (node: ListItem): ListItem =>
+  withoutAttributeAt(node, Array.length(ownParagraphsOf(node)) - 1);
+
+/**
+ * The child of a list item that ends in a statement's `{#owner#v<n>}`: the last paragraph before
+ * the item's first block of another kind. A standalone `<!-- human -->` comment between its
+ * paragraphs does not end the text, as core reads the item to its end.
+ */
+const statementParagraphOf = (node: ListItem): Option.Option<number> => {
+  const leading = Array.takeWhile(
+    node.children,
+    (child, index) =>
+      child.type === "html" || (child.type === "paragraph" && (index === 0 || !isDoneWhen(child))),
+  );
+  return Option.filter(
+    Array.findLastIndex(leading, (child) => child.type === "paragraph"),
+    (index) =>
+      Option.exists(
+        Array.get(leading, index),
+        (child) =>
+          child.type === "paragraph" &&
+          Option.exists(
+            Array.last(child.children),
+            (last) => last.type === "text" && STATEMENT_ATTRIBUTE_PATTERN.test(last.value),
+          ),
+      ),
+  );
+};
+
+/** A list item whose text ends in a statement's `{#owner#v<n>}`, shown without it; any other is as it was. */
+const withoutStatementAttribute = (node: ListItem): ListItem =>
+  Option.match(statementParagraphOf(node), {
+    onNone: () => node,
+    onSome: (at) => withoutAttributeAt(node, at),
+  });
+
 /**
  * A list item with its trailing `{#id}` or `{#}` removed from the last of its own paragraphs; an
  * item without one is as it was.
@@ -229,22 +292,7 @@ const ownParagraphsOf = (node: ListItem): ReadonlyArray<Paragraph> =>
 const strippedItem = (node: ListItem): ListItem =>
   Option.match(itemAttributeOf(node), {
     onNone: () => node,
-    onSome: () => {
-      const last = Array.length(ownParagraphsOf(node)) - 1;
-      return Struct.evolve(node, {
-        children: Array.map((child, index) =>
-          index === last && child.type === "paragraph"
-            ? Struct.evolve(child, {
-                children: (parts) =>
-                  Array.match(parts, {
-                    onEmpty: () => parts,
-                    onNonEmpty: Array.modifyLastNonEmpty(stripItemAttribute),
-                  }),
-              })
-            : child,
-        ),
-      });
-    },
+    onSome: () => withoutAttribute(node),
   });
 
 /**
@@ -287,6 +335,21 @@ export interface SectionHooks<Message> {
    * button, and any other is a span.
    */
   readonly chipMessageOf?: (key: string, id: string) => Option.Option<Message>;
+  /**
+   * The done-when statement whose list item starts on this line of the markdown, as the trace
+   * lists it by line. The item is shown without its `{#...}` ID, with `data-statement` and
+   * `data-wire`; without the hook no item is a statement.
+   */
+  readonly statementAt?: (line: number) => Option.Option<StatementId>;
+  /** Attributes for a statement's list item. */
+  readonly statementAttributesOf?: (id: StatementId) => HookAttributes;
+  /** Nodes at the end of a statement's own text, such as its ID. */
+  readonly statementAnnotation?: (id: StatementId) => Rendered<Message>;
+  /**
+   * What clicking a PRD ID sends, when the ID is one the caller knows: an inline code span that is
+   * the ID, or the ID in plain text, renders as a button. An ID it answers none for stays text.
+   */
+  readonly prdReference?: (id: string) => Option.Option<Message>;
   /** What the heading's title renders as, such as a button holding it. */
   readonly wrapTitle?: (sectionId: SectionId, title: Rendered<Message>) => Rendered<Message>;
   /** Levels added to every heading, so "# " can render below the page's own h1; h6 is the deepest. */
@@ -328,6 +391,10 @@ interface RenderContext<Message> {
   readonly wrapTitle: (sectionId: SectionId, title: Rendered<Message>) => Rendered<Message>;
   readonly itemAttributesOf: (sectionId: SectionId) => HookAttributes;
   readonly itemAnnotation: (sectionId: SectionId) => Rendered<Message>;
+  readonly statementAt: (line: number) => Option.Option<StatementId>;
+  readonly statementAttributesOf: (id: StatementId) => HookAttributes;
+  readonly statementAnnotation: (id: StatementId) => Rendered<Message>;
+  readonly prdReference: (id: string) => Option.Option<Message>;
   readonly chipMessageOf: (key: string, id: string) => Option.Option<Message>;
   readonly headingOffset: number;
   readonly fenceViews: NonNullable<SectionHooks<Message>["fenceViews"]>;
@@ -581,26 +648,25 @@ const paragraphView = <Message>(
   return context.h.p.attrs(block.attributes).children(content);
 };
 
-/** The blocks of a list item, with `tail` at the end of the last of its own paragraphs. */
+/** The blocks of a list item, with `tail` at the end of the child `last`: its last own paragraph unless told. */
 const itemBlocksView = <Message>(
   context: RenderContext<Message>,
   node: ListItem,
   tail: Rendered<Message>,
-): Rendered<Message> => {
-  const last = Array.length(ownParagraphsOf(node)) - 1;
-  return Array.flatMap(node.children, (child, index): Rendered<Message> =>
+  last: number = Array.length(ownParagraphsOf(node)) - 1,
+): Rendered<Message> =>
+  Array.flatMap(node.children, (child, index): Rendered<Message> =>
     child.type === "paragraph" && index === last
       ? [paragraphView(context, child, tail)]
       : render(context, child),
   );
-};
 
 /**
  * A list item. One whose text ends in `{#id}` or `{#}` is shown without it; an `{#id}` that is a
  * section ID makes it a small section: `data-item`, `data-wire` in the PRD, the caller's
  * attributes, and the caller's annotation at the end of its own text.
  */
-const itemView = <Message>(context: RenderContext<Message>, node: ListItem) => {
+const plainItemView = <Message>(context: RenderContext<Message>, node: ListItem) => {
   const { h } = context;
   const leading = checkbox(node.checked);
   return Option.match(itemAttributeOf(node), {
@@ -626,6 +692,111 @@ const itemView = <Message>(context: RenderContext<Message>, node: ListItem) => {
       });
     },
   });
+};
+
+/**
+ * A list item that is a done-when statement, found by the line it starts on, is shown without its
+ * `{#...}` ID: `data-statement`, `data-wire`, the caller's attributes, and the caller's
+ * annotation at the end of its own text. `Draft:` and the human tag are part of its text and stay.
+ * Any other item is a plain or a section item.
+ */
+const itemView = <Message>(context: RenderContext<Message>, node: ListItem) =>
+  Option.match(
+    Option.flatMap(
+      Option.map(Option.fromNullishOr(node.position), (position) => position.start.line),
+      context.statementAt,
+    ),
+    {
+      onNone: () => plainItemView(context, node),
+      onSome: (id) =>
+        context.h.li
+          .attrs({ "data-statement": id, "data-wire": `statement:${id}` })
+          .attrs(context.statementAttributesOf(id))
+          .children(
+            Array.appendAll(
+              checkbox(node.checked),
+              itemBlocksView(
+                context,
+                withoutStatementAttribute(node),
+                context.statementAnnotation(id),
+                Option.getOrElse(
+                  statementParagraphOf(node),
+                  () => Array.length(ownParagraphsOf(node)) - 1,
+                ),
+              ),
+            ),
+          ),
+    },
+  );
+
+/** A PRD ID the caller knows, as a native button that sends its message. */
+const referenceView = <Message>(
+  context: RenderContext<Message>,
+  id: string,
+  message: Message,
+  at: At,
+) =>
+  context.h.button
+    .attr("type", "button")
+    .class("ref ref-button")
+    .attr("data-prd-reference", id)
+    .on("click", message)
+    .children(isMarked(at) ? leafView(context, id, at) : [id]);
+
+/** A stretch of plain text, with the part of the block's ranges that falls in it marked. */
+const plainTextView = <Message>(
+  context: RenderContext<Message>,
+  text: string,
+  at: At,
+): Rendered<Message> => (isMarked(at) ? leafView(context, text, at) : context.textView(text));
+
+/**
+ * Plain text, with each PRD ID in it that the caller knows as a button. Text with none renders as
+ * it always did. The pieces between the IDs are told where they start, so search marks still fall
+ * on the right characters.
+ */
+const proseTextView = <Message>(
+  context: RenderContext<Message>,
+  text: string,
+  at: At,
+): Rendered<Message> => {
+  const found = Array.filterMap(
+    Array.fromIterable(String.matchAll(PRD_TOKEN_PATTERN)(text)),
+    (match) => {
+      const id = Option.getOrElse(Array.head(match), () => "");
+      return Option.match(context.prdReference(id), {
+        onNone: () => Result.failVoid,
+        onSome: (message) =>
+          Result.succeed({
+            from: Option.getOrElse(Option.fromUndefinedOr(match.index), () => 0),
+            id,
+            message,
+          }),
+      });
+    },
+  );
+  if (Array.isReadonlyArrayEmpty(found)) {
+    return plainTextView(context, text, at);
+  }
+  const between = (from: number, to: number): Rendered<Message> =>
+    from < to
+      ? plainTextView(context, String.slice(from, to)(text), {
+          from: at.from + from,
+          linked: at.linked,
+          ranges: at.ranges,
+        })
+      : [];
+  const [end, pieces] = Array.mapAccum(found, 0, (from, reference) => [
+    reference.from + String.length(reference.id),
+    Array.appendAll(between(from, reference.from), [
+      referenceView(context, reference.id, reference.message, {
+        from: at.from + reference.from,
+        linked: at.linked,
+        ranges: at.ranges,
+      }),
+    ]),
+  ]);
+  return Array.appendAll(Array.flatten(pieces), between(end, String.length(text)));
 };
 
 const render = <Message>(
@@ -661,20 +832,27 @@ const render = <Message>(
           Option.getOrElse(Option.fromNullishOr(node.alt), () => ""),
           at,
         ),
-      inlineCode: (node) => [
-        h.code
-          .class(isSectionId(node.value) ? "ref" : undefined)
-          .children(
-            isMarked(at) ? leafView(context, node.value, at) : context.textView(node.value),
-          ),
-      ],
+      inlineCode: (node) =>
+        Option.match(context.prdReference(node.value), {
+          onNone: () => [
+            h.code
+              .class(isSectionId(node.value) ? "ref" : undefined)
+              .children(plainTextView(context, node.value, at)),
+          ],
+          onSome: (message) => [referenceView(context, node.value, message, at)],
+        }),
       linkReference: (node) =>
         Option.match(Record.get(context.references, node.identifier), {
           onNone: () => renderInline(context, node.children, at),
           onSome: (url) => render(context, { type: "link", url, children: node.children }, at),
         }),
       link: (node) => {
-        const text = renderInline(context, node.children, at);
+        // A button inside a link is not valid, so an ID in a link's text stays text.
+        const text = renderInline(
+          Struct.evolve(context, { prdReference: () => () => Option.none() }),
+          node.children,
+          at,
+        );
         return Option.getOrElse(
           Option.flatMap(Option.liftPredicate(node.url, String.startsWith("doc:")), (href) =>
             context.docLink(href, text),
@@ -696,8 +874,7 @@ const render = <Message>(
       root: (node) => renderBlocks(context, node.children),
       strong: (node) => [h.strong.children(renderInline(context, node.children, at))],
       table: (node) => [tableView(context, node)],
-      text: (node) =>
-        isMarked(at) ? leafView(context, node.value, at) : context.textView(node.value),
+      text: (node) => proseTextView(context, node.value, at),
       thematicBreak: () => [h.hr],
     }),
     // Raw HTML, including comments, never reaches the page: those nodes render nothing.
@@ -872,6 +1049,10 @@ const contextOf = <Message>(
     decorate = () => [],
     itemAnnotation = () => [],
     itemAttributesOf = () => ({}),
+    statementAt = () => Option.none(),
+    statementAttributesOf = () => ({}),
+    statementAnnotation = () => [],
+    prdReference = () => Option.none(),
     fenceViews = {},
     codeBlock = (html, code, lang, textView = (text) => [text]) =>
       html.pre
@@ -905,6 +1086,10 @@ const contextOf = <Message>(
   linked,
   marks,
   markView,
+  prdReference,
+  statementAnnotation,
+  statementAt,
+  statementAttributesOf,
   textView,
   wrapTitle,
 });

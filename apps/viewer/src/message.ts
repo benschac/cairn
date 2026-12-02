@@ -3,7 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { HostedMessage } from "./hosted/message.ts";
-import { Density, DiffStyle, MenuPage } from "./model.ts";
+import { Density, DiffStyle, MenuPage, PrdReference } from "./model.ts";
 import { DividerKey, Pane } from "./panes.ts";
 import { Node } from "./trace.ts";
 import { Url, UrlRequest } from "./url.ts";
@@ -62,6 +62,11 @@ export const Message = UiSchema.TaggedEnum({
   ClickedItemAnnotation: { id: PrdSectionId },
   /** A PRD section or item named by a spec card's `Implements` chip: scrolls the PRD pane to it and marks it. */
   ClickedImplementsChip: { id: PrdSectionId },
+  /**
+   * A PRD section, list item or statement ID shown as a button in a spec section's text or a
+   * task's done-when list: scrolls the PRD pane to it and marks it. The pin and the panel stay.
+   */
+  ClickedPrdReference: { id: PrdReference },
   /** The links part of a heading's status line or an item's annotation: opens that section's list, or closes it. */
   ClickedLinks: { id: PrdSectionId },
   /** A section or item in an open list: scrolls the PRD pane to it and marks it, as a spec card's chip does. */
