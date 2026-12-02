@@ -22,6 +22,7 @@
   --m-other: light-dark(#e4ded2, #3f3a33);
   --edge: color-mix(in srgb, var(--ink) 50%, transparent);
   --tint: color-mix(in srgb, var(--ink) 6%, transparent);
+  --current: color-mix(in srgb, var(--spec) 70%, transparent);
 
   --line: 1.5px;
   --r-s: 4px;
@@ -40,6 +41,18 @@
   --t-2xl: 20px;
   --t-3xl: 30px;
   --t-prose: 16.5px;
+  --t-reading: 18px;
+  --t-reading-s: 17px;
+  --t-note: 15px;
+  --t-note-s: 14.5px;
+  --t-requirement: 16px;
+  --t-outline: 15px;
+  --t-outline-s: 13.5px;
+  --t-h-evidence: 22px;
+  --t-h-sub: clamp(20px, 1.6vw, 24px);
+  --t-h-section: clamp(26px, 2.2vw, 34px);
+  --t-h-ledger: clamp(30px, 3vw, 44px);
+  --t-h-doc: clamp(36px, 3.4vw, 52px);
 
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   --d-fade: 150ms;

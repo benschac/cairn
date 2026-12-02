@@ -2256,3 +2256,641 @@ li[data-item] > p > .links-button {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/*
+ * The reader and the ledger (data-layout on .reader): the outline, the document with the evidence
+ * beside it, and the ledger over both. Serif prose and headings, monospace metadata, hairline
+ * dividers. The stacks layout keeps the look above.
+ */
+.reading {
+  display: grid;
+  grid-template-columns: minmax(200px, 264px) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.outline {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 28px 16px 48px 24px;
+  border-right: var(--line) solid var(--hair);
+  overflow-y: auto;
+}
+
+.outline-find {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 14px 0 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--ink);
+  font: var(--t-m) var(--mono);
+}
+
+.outline-find:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.outline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outline-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 1px 0;
+  padding: 7px 10px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+  background: none;
+  color: var(--ink);
+  font: var(--t-outline) / 1.3 var(--prose);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--d-fade) ease-out;
+}
+
+.outline-entry[data-depth="3"] {
+  padding-left: 22px;
+  color: var(--ink-soft);
+  font-size: var(--t-outline-s);
+}
+
+.outline-entry:hover {
+  background-color: var(--tint);
+}
+
+.outline-entry[data-trail] {
+  border-left-color: var(--hair);
+}
+
+.outline-entry[aria-current="location"] {
+  border-left-color: var(--ink);
+  background-color: var(--current);
+  color: var(--ink);
+}
+
+.outline-entry:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.outline-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font: var(--t-xs) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.outline-meter {
+  flex: 0 0 44px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: var(--hair);
+}
+
+.outline-meter > span {
+  display: block;
+  height: 100%;
+  background-color: var(--done);
+}
+
+.outline-empty {
+  color: var(--muted);
+  font: var(--t-s) var(--mono);
+}
+
+.reading-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.reading-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 340px);
+  height: 100%;
+  min-height: 0;
+}
+
+/* Under the ledger the document keeps its layout and its scroll, unseen. */
+.reading-doc[inert] {
+  visibility: hidden;
+}
+
+.reading .prd-body {
+  max-width: 760px;
+  margin: 0 auto;
+  /* Room under the last section, so any heading can reach the line that decides the current one. */
+  padding: 0 clamp(20px, 3vw, 48px) 70vh;
+}
+
+.reading .prd-doc-title {
+  font: 600 var(--t-h-doc) / 1.1 var(--prose);
+  letter-spacing: -0.035em;
+}
+
+.reading .prd-title {
+  font: 600 var(--t-h-section) / 1.15 var(--prose);
+  letter-spacing: -0.03em;
+}
+
+.reading .prd-title[data-depth="3"],
+.reading .prd-title[data-depth="4"],
+.reading .prd-title[data-depth="5"],
+.reading .prd-title[data-depth="6"] {
+  font-size: var(--t-h-sub);
+  letter-spacing: -0.02em;
+}
+
+.reading .prd-body .prose {
+  font-size: var(--t-reading);
+  line-height: 1.6;
+}
+
+.reading .prd-pinrow > .btn {
+  border-color: var(--hair);
+  box-shadow: none;
+}
+
+.evidence {
+  min-height: 0;
+  padding: 28px 22px 48px;
+  border-left: var(--line) solid var(--hair);
+  overflow-y: auto;
+}
+
+.evidence-title {
+  margin: 10px 0 6px;
+  font: 600 var(--t-h-evidence) / 1.2 var(--prose);
+  letter-spacing: -0.02em;
+}
+
+.evidence-counts {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font: var(--t-s)/1.5 var(--mono);
+}
+
+.evidence-spec {
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.evidence-spec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.evidence-spec-title {
+  margin: 0;
+  font: 600 var(--t-l)/1.35 var(--mono);
+}
+
+.evidence-spec-count {
+  flex: none;
+  color: var(--muted);
+  font: var(--t-s) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.evidence-summary {
+  margin: 6px 0 10px;
+  color: var(--ink-soft);
+  font: var(--t-note) / 1.5 var(--prose);
+}
+
+.evidence-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-task {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.evidence-task-open {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--ink);
+  font: var(--t-s)/1.4 var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.evidence-task-open:hover {
+  background-color: var(--tint);
+}
+
+.evidence-task-open:focus-visible,
+.evidence-diff:focus-visible,
+.ledger-link:focus-visible,
+.ledger-disclosure:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.evidence-task-title {
+  min-width: 0;
+  font: var(--t-note-s) / 1.4 var(--prose);
+}
+
+.evidence-diff,
+.evidence-task-note {
+  align-self: flex-start;
+  margin-left: 40px;
+  color: var(--muted);
+  font: var(--t-xs) var(--mono);
+}
+
+.evidence-diff {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.evidence-note {
+  color: var(--muted);
+  font: var(--t-s)/1.5 var(--mono);
+}
+
+.evidence-foot {
+  margin: 18px 0 0;
+}
+
+.ledger {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 32px clamp(20px, 3vw, 56px) 64px;
+  overflow: auto;
+  background-color: var(--bg);
+}
+
+.ledger-head,
+.ledger-scroll,
+.ledger-empty {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.ledger-head {
+  margin-bottom: 18px;
+}
+
+.ledger-title {
+  margin: 10px 0 16px;
+  font: 600 var(--t-h-ledger) / 1.1 var(--prose);
+  letter-spacing: -0.035em;
+}
+
+.ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ledger-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: var(--t-s) var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-progress > .meter {
+  width: 160px;
+}
+
+.ledger-scroll {
+  overflow-x: auto;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--t-s)/1.45 var(--mono);
+}
+
+.ledger-table caption {
+  padding: 6px 0 10px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.ledger-table thead th {
+  padding: 8px 10px;
+  border-bottom: var(--line) solid var(--ink);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.ledger-table tbody th,
+.ledger-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--hair);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ledger-table tbody th {
+  width: 26%;
+}
+
+.ledger-disclosure {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 var(--t-m)/1.4 var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ledger-arrow {
+  display: inline-block;
+  transition: transform var(--d-press) var(--ease);
+}
+
+.ledger-disclosure[aria-expanded="true"] > .ledger-arrow {
+  transform: rotate(90deg);
+}
+
+.ledger-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger-tasks > li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.ledger-task-title {
+  font: var(--t-note) / 1.35 var(--prose);
+}
+
+.ledger-task-status {
+  color: var(--muted);
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.ledger-state {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ledger-state[data-state="landed"] {
+  border-color: transparent;
+  background-color: var(--green);
+}
+
+.ledger-landed {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-detail > td {
+  background-color: var(--card);
+}
+
+.ledger-detail-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 22px;
+  padding: 6px 4px;
+}
+
+.ledger-requirements,
+.ledger-evidence,
+.ledger-commits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ledger-commits {
+  margin: 4px 0 0 16px;
+}
+
+.ledger-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ledger-link:hover > span,
+.ledger-requirement:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ledger-requirement {
+  font: var(--t-requirement) / 1.45 var(--prose);
+}
+
+.ledger-summary {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font: var(--t-note) / 1.5 var(--prose);
+}
+
+.ledger-none,
+.ledger-empty {
+  color: var(--muted);
+}
+
+.ledger-empty {
+  font: var(--t-m)/1.5 var(--mono);
+}
+
+/*
+ * A narrow window: the outline is a strip of its own under the top bar, scrolled sideways inside
+ * itself, and the evidence sits under the document. Nothing makes the page scroll sideways.
+ */
+@media (max-width: 900px) {
+  .reader[data-layout="reader"] .topbar,
+  .reader[data-layout="ledger"] .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .reading {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .outline {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: var(--line) solid var(--hair);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .outline > .label,
+  .outline-meta {
+    display: none;
+  }
+
+  .outline-find {
+    flex: none;
+    width: 150px;
+    margin: 0;
+  }
+
+  .outline-list {
+    display: flex;
+    gap: 4px;
+  }
+
+  .outline-entry {
+    padding: 5px 9px;
+    border-left: 0;
+    border-radius: var(--r-s);
+    white-space: nowrap;
+  }
+
+  .outline-entry[data-depth="3"] {
+    padding-left: 9px;
+  }
+
+  .reading-doc {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .evidence {
+    max-height: 34vh;
+    padding: 12px 16px;
+    border-top: var(--line) solid var(--hair);
+    border-left: 0;
+  }
+
+  .reading .prd-body {
+    padding: 0 18px 70vh;
+  }
+
+  .reading .prd-body .prose {
+    font-size: var(--t-reading-s);
+  }
+
+  .ledger {
+    padding: 18px 14px 40px;
+  }
+
+  /* Each row stacks: its title, state and count on one line, its tasks under them. */
+  .ledger-table,
+  .ledger-table tbody {
+    display: block;
+  }
+
+  .ledger-table caption {
+    display: block;
+  }
+
+  .ledger-table thead {
+    display: none;
+  }
+
+  .ledger-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .ledger-row > th,
+  .ledger-row > td {
+    border-bottom: 0;
+  }
+
+  .ledger-table tbody .ledger-row > th {
+    width: auto;
+  }
+
+  .ledger-row > td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    padding-top: 0;
+  }
+
+  .ledger-detail,
+  .ledger-detail > td {
+    display: block;
+  }
+
+  .ledger-task-status {
+    display: none;
+  }
+}

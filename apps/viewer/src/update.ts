@@ -67,6 +67,7 @@ import {
   commandMessageOf,
   firstActiveOf,
   menuResultsOf,
+  previewedNodeOf,
   trunksOf,
   wrappedIndex,
   type MenuResult,
@@ -89,6 +90,7 @@ import {
   loadedTraceOf,
   settledTrace,
   type CodeScreen,
+  type Layout,
   type Menu,
   type Model,
   PrdReference,
@@ -107,12 +109,16 @@ import { Resize, deltaOf, dividerUsed, draggedTo, fittedTo, resized, stepOf } fr
 import type { Trail } from "./detail.ts";
 import {
   ScrollTarget,
+  currentOf,
   holdingSectionsOf,
   isCardless,
   isOpenCard,
   isOpenPrdSection,
+  searchedSectionOf,
   targetsOf,
 } from "./reader.ts";
+import { neighbourOf, outlineOf } from "./reading.ts";
+import { outlineEntrySelector } from "./view/outlineView.ts";
 import { chainTasksOf, taskChainOf } from "./task-chain.ts";
 import { Node } from "./trace.ts";
 import { UrlRequest, hrefOfUrl } from "./url.ts";
@@ -443,10 +449,12 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
     // A stack or segment is a box in the diagram, which a chain replaces.
     segment: (focus) =>
       UiStruct.evolve(withoutChain(model), {
+        layout: () => "stacks",
         reader: (reader) => UiStruct.evolve(reader, { maybeFocus: () => Option.some(focus) }),
       }),
     stack: (focus) =>
       UiStruct.evolve(withoutChain(model), {
+        layout: () => "stacks",
         reader: (reader) => UiStruct.evolve(reader, { maybeFocus: () => Option.some(focus) }),
       }),
     task: ({ id }) => trailedOn(showingTask(trace, model, id), { id, kind: "task" }),
@@ -846,6 +854,44 @@ const chipClicked = (model: Model, id: PrdReference): Return => ({
   }),
 });
 
+/**
+ * The section the reader was reading, scrolled back to the top of a PRD pane drawn again: the
+ * pinned section, else the one at the top. None before the pane was measured.
+ */
+const readingPlaceKept = (model: Model) =>
+  Array.map(Option.toArray(currentOf(model.reader, Option.none())), (id) =>
+    ScrollPrdSection.make({ id }),
+  );
+
+/**
+ * The plan screen laid out another way. The reader and the ledger share one PRD pane, which keeps
+ * its scroll; going to or from the stacks draws the pane again, so it is scrolled back to the
+ * section being read.
+ */
+const layoutChosen = (model: Model, layout: Layout): Return =>
+  layout === model.layout
+    ? { model }
+    : {
+        commands:
+          (layout === "stacks") === (model.layout === "stacks") ? [] : readingPlaceKept(model),
+        model: UiStruct.evolve(model, { layout: () => layout }),
+      };
+
+/**
+ * A section chosen in the outline becomes the current section at once, unpinned, and the PRD
+ * scrolls to it; a folded section opens first, so there is something to scroll to.
+ */
+const outlineSectionChosen = (model: Model, id: PrdSectionId): Return => ({
+  commands: [ScrollPrdSection.make({ id })],
+  model: UiStruct.evolve(shownInPrd(unmarked(model), id), {
+    reader: (reader) =>
+      UiStruct.evolve(reader, {
+        maybeAtTop: () => Option.some(id),
+        maybePinned: () => Option.none(),
+      }),
+  }),
+});
+
 /** No buttons held: the pointer is up, whether or not its release was heard. */
 const NO_BUTTONS = 0;
 
@@ -900,6 +946,11 @@ const isReadingRevision = (hosted: HostedModel): boolean =>
  * all of them, copying a section's ID, and following the section at the top.
  */
 const isPrdPaneControl = Message.isAnyOf([
+  "ChangedOutlineQuery",
+  "ClickedOutlineSection",
+  "CompletedFocusOutlineEntry",
+  "CompletedScrollPrdSection",
+  "PressedOutlineArrow",
   "ClickedCondensePrd",
   "ClickedPrdHeading",
   "ClickedSectionId",
@@ -1170,7 +1221,11 @@ const updated = (model: Model, message: Message): Return =>
     // A hosted screen's fact reaches a build with no hosted screens only by mistake.
     Hosted: () => ({ model }),
     // Back to the plan changes only the screen: what the reader holds stayed.
-    ClickedBackToPlan: () => ({ model: UiStruct.evolve(model, { screen: () => Screen.Reader() }) }),
+    // The reader is drawn again, so the PRD is scrolled back to the section it was on.
+    ClickedBackToPlan: () => ({
+      commands: readingPlaceKept(model),
+      model: UiStruct.evolve(model, { screen: () => Screen.Reader() }),
+    }),
     // A card opens or closes alone, to the opposite of what it shows now.
     ClickedCardHeader: ({ id }) => ({
       model: UiStruct.evolve(model, {
@@ -1281,6 +1336,50 @@ const updated = (model: Model, message: Message): Return =>
       commands: [ScrollPrdSection.make({ id })],
       model: shownInPrd(model, id),
     }),
+    ClickedLayout: ({ layout }) => layoutChosen(model, layout),
+    ClickedOutlineSection: ({ id }) => outlineSectionChosen(model, id),
+    // The ledger's requirement opens the reader at it.
+    ClickedLedgerRequirement: ({ id }) =>
+      outlineSectionChosen(UiStruct.evolve(model, { layout: () => "reader" }), id),
+    PressedOutlineArrow: ({ id, isDown }) =>
+      Option.match(
+        Option.flatMap(traceOf(model), (trace) =>
+          neighbourOf(
+            outlineOf(
+              trace,
+              currentOf(model.reader, searchedSectionOf(trace, previewedNodeOf(model))),
+              model.reader.outlineQuery,
+            ),
+            id,
+            isDown,
+          ),
+        ),
+        {
+          onNone: () => ({ model }),
+          onSome: (next) => ({ commands: [FocusOutlineEntry.make({ id: next })], model }),
+        },
+      ),
+    ChangedOutlineQuery: ({ query }) => ({
+      model: UiStruct.evolve(model, {
+        reader: (reader) => UiStruct.evolve(reader, { outlineQuery: () => query }),
+      }),
+    }),
+    ClickedLedgerFilter: ({ filter }) => ({
+      model: UiStruct.evolve(model, {
+        reader: (reader) => UiStruct.evolve(reader, { ledgerFilter: () => filter }),
+      }),
+    }),
+    // One row is open at a time; clicking the open one closes it.
+    ClickedLedgerRow: ({ key }) => ({
+      model: UiStruct.evolve(model, {
+        reader: (reader) =>
+          UiStruct.evolve(reader, {
+            maybeLedgerRow: (maybeRow) =>
+              Option.contains(maybeRow, key) ? Option.none() : Option.some(key),
+          }),
+      }),
+    }),
+    CompletedFocusOutlineEntry: () => ({ model }),
     // "Open code" and a detail panel commit open the code view; a task or commit the trace lacks opens nothing.
     ClickedOpenCode: ({ id, maybeSha }) => codeOn(model, id, maybeSha),
     // The tree selects within the code view; with the reader showing there is no tree to click.
@@ -1652,6 +1751,17 @@ export const FocusDetailHeading = Command.make("FocusDetailHeading", { args: {} 
 /** The heading of a PRD section in the PRD pane, the list item or the statement with that ID; the document's own title is not one. */
 const prdHeadingSelector = (id: PrdReference): string =>
   `[data-section="${id}"]:not([data-title]), [data-item="${id}"], [data-statement="${id}"]`;
+
+/** Moves focus to a section's entry in the outline. */
+export const FocusOutlineEntry = Command.make(
+  "FocusOutlineEntry",
+  { args: { id: PrdSectionId } },
+  ({ id }) =>
+    focusElement(outlineEntrySelector(id)).pipe(
+      Effect.ignore,
+      Effect.as(Message.CompletedFocusOutlineEntry()),
+    ),
+);
 
 /** Scrolls the PRD pane so a section's heading, an item or a statement is at its top. */
 export const ScrollPrdSection = Command.make(

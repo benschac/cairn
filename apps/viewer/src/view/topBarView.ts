@@ -6,7 +6,7 @@ import { switchView } from "../effect-ui/controls.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { svgFor } from "../effect-ui/svg.ts";
 import { Message } from "../message.ts";
-import type { Model } from "../model.ts";
+import type { Layout, Model } from "../model.ts";
 import { resolvedNotesSwitchView } from "./noteView.ts";
 import { searchView } from "./searchView.ts";
 
@@ -45,9 +45,44 @@ export const brandView = (h: Html.H<Message>) =>
       h.h1.attr("style", styleText({ "font-size": "var(--t-xl)", margin: "0" })).children("prddd"),
     );
 
+const LAYOUTS: ReadonlyArray<{ readonly layout: Layout; readonly label: string }> = [
+  { label: "Reader", layout: "reader" },
+  { label: "Ledger", layout: "ledger" },
+];
+
 /**
- * The bar over the reader: the logo and name, the feature the trace plans, the search, the models
- * switch and, where the build has a presence server, who else is here.
+ * The Reader / Ledger switch and the way to the stacks. The two views of a section are one group;
+ * "View stacks" is its own button, pressed while the stacks show.
+ */
+const layoutControlsView = (h: Html.H<Message>, layout: Layout) => [
+  h.div
+    .class("seg")
+    .attr("role", "group")
+    .attr("aria-label", "View")
+    .attr("data-layout-switch", "")
+    .children(
+      Array.map(LAYOUTS, (option) =>
+        h.button
+          .attr("type", "button")
+          .attr("data-layout-button", option.layout)
+          .attr("aria-pressed", `${option.layout === layout}`)
+          .on("click", Message.ClickedLayout({ layout: option.layout }))
+          .children(option.label),
+      ),
+    ),
+  h.button
+    .attr("type", "button")
+    .class("btn")
+    .attr("data-view-stacks", "topbar")
+    .attr("aria-pressed", `${layout === "stacks"}`)
+    .on("click", Message.ClickedLayout({ layout: "stacks" }))
+    .children("View stacks"),
+];
+
+/**
+ * The bar over the plan screen: the logo and name, the feature the trace plans, the search, the
+ * Reader / Ledger switch and View stacks, the models switch while the stacks show, notes,
+ * and presence where the build has a presence server.
  */
 export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) =>
   h.header
@@ -58,12 +93,14 @@ export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, prese
       brandView(h),
       h.span.attr("data-feature", "").children(trace.feature),
       searchView(h, model.search),
-      switchView(h, {
-        id: "models-switch",
-        isChecked: model.isShowingModels,
-        label: "Models and reasoning",
-        onToggle: () => Message.ClickedModelsSwitch(),
-      }),
+      layoutControlsView(h, model.layout),
+      model.layout === "stacks" &&
+        switchView(h, {
+          id: "models-switch",
+          isChecked: model.isShowingModels,
+          label: "Models and reasoning",
+          onToggle: () => Message.ClickedModelsSwitch(),
+        }),
       // Only a trace with notes has any to show.
       Array.isReadonlyArrayNonEmpty(trace.notes) &&
         resolvedNotesSwitchView(h, model.isShowingResolvedNotes),

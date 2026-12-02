@@ -147,6 +147,18 @@ export type Menu = typeof Menu.Type;
 export const Focus = Schema.Union([StackStep, SegmentStep]);
 export type Focus = typeof Focus.Type;
 
+/**
+ * How the plan screen is laid out: the reader (the outline, the PRD and the evidence beside it),
+ * the ledger (the same outline over a table of the current section's work), or the stacks (the
+ * PRD, the spec cards and the stack diagram with curves between them). Only this window keeps it.
+ */
+export const Layout = Schema.Literals(["reader", "ledger", "stacks"]);
+export type Layout = typeof Layout.Type;
+
+/** Which of the ledger's rows show: every one, those with work still open, or those landed. */
+export const LedgerFilter = Schema.Literals(["all", "open", "landed"]);
+export type LedgerFilter = typeof LedgerFilter.Type;
+
 /** How much of every spec card shows: the titles, the summaries, or the full sections. */
 export const Density = Schema.Literals(["titles", "summary", "full"]);
 export type Density = typeof Density.Type;
@@ -196,6 +208,12 @@ export const Reader = Schema.Struct({
   isPrdCondensed: Schema.Boolean,
   /** The PRD sections opened or closed on their own, apart from the condensed switch. */
   prdOpened: Schema.Record(SectionId, Schema.Boolean),
+  /** What the outline's find field holds; empty shows every section. */
+  outlineQuery: Schema.String,
+  /** Which of the ledger's rows show. */
+  ledgerFilter: LedgerFilter,
+  /** The ledger row opened to its source requirement and evidence, by its key; one at a time. */
+  maybeLedgerRow: Schema.Option(Schema.String),
 });
 export type Reader = typeof Reader.Type;
 
@@ -284,6 +302,8 @@ export const Model = Schema.Struct({
   search: SearchState,
   /** The reader or the code view. */
   screen: Screen,
+  /** How the plan screen is laid out. The reader at first. */
+  layout: Layout,
   trace: TraceData,
   /** What a person chose for each pane, in pixels. Not kept across reloads. */
   widths: Widths,
