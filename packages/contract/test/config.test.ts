@@ -291,3 +291,68 @@ it.prop(
     expect(refused(withPlanner({ provider }))).toBe(true);
   },
 );
+
+it("the judge provider defaults to typesafe, with OpenAI's own pinned model and thresholds beside it", () => {
+  expect(defaultConfig.judge.provider).toBe("typesafe");
+  expect(defaultConfig.judge.automaticRouting).toBe(true);
+  expect(defaultConfig.judge.openai).toEqual({
+    automaticRouting: false,
+    flag: 0.3,
+    minProbability: 0.5,
+    model: "gpt-6-luna",
+    pass: 0.7,
+  });
+  expect(defaultConfig.judge.openai.keyEnv).toBeUndefined();
+});
+
+it.prop(
+  "OpenAI's thresholds are its own: setting judge.pass leaves judge.openai.pass alone",
+  [Config],
+  ([config]) => {
+    const decoded = decode({
+      ...encode(config),
+      judge: { flag: 0.1, openai: { flag: 0.2, pass: 0.9 }, pass: 0.5 },
+    });
+    expect(decoded.judge.pass).toBe(0.5);
+    expect(decoded.judge.openai.pass).toBe(0.9);
+    expect(decoded.judge.openai.flag).toBe(0.2);
+    expect(decoded.judge.flag).toBe(0.1);
+  },
+);
+
+it("an unknown judge provider is refused", () => {
+  expect(refused({ judge: { provider: "anthropic" }, version: 1 })).toBe(true);
+  expect(refused({ judge: { provider: "openai" }, version: 1 })).toBe(false);
+});
+
+it.prop(
+  "judge.openai.model is pinned: a name with latest in it is refused",
+  [Schema.NonEmptyString, Schema.Literals(["latest", "Latest", "-LATEST"])],
+  ([prefix, alias]) => {
+    const reason = String(
+      decodeExit({ judge: { openai: { model: `${prefix}${alias}` } }, version: 1 }),
+    );
+    expect(reason).toContain("pinned");
+    expect(refused({ judge: { openai: { model: "gpt-6-luna" } }, version: 1 })).toBe(false);
+  },
+);
+
+it("OpenAI's pass must be above its flag when OpenAI is the provider", () => {
+  const openai = { flag: 0.6, pass: 0.4 };
+  expect(refused({ judge: { openai, provider: "openai" }, version: 1 })).toBe(true);
+  expect(refusal({ judge: { openai, provider: "openai" }, version: 1 })).toContain(
+    "judge.openai.pass must be greater than judge.openai.flag",
+  );
+  expect(refused({ judge: { openai }, version: 1 })).toBe(false);
+});
+
+it("judge.openai.automaticRouting stays off until a person sets it", () => {
+  expect(
+    decode({ judge: { automaticRouting: true, provider: "openai" }, version: 1 }).judge.openai
+      .automaticRouting,
+  ).toBe(false);
+  expect(
+    decode({ judge: { openai: { automaticRouting: true } }, version: 1 }).judge.openai
+      .automaticRouting,
+  ).toBe(true);
+});

@@ -1,4 +1,4 @@
-import { Array, DateTime, Effect, Number, Option, Predicate, Schema } from "effect";
+import { Array, DateTime, Effect, Number, Option, Predicate, Schema, String, pipe } from "effect";
 
 import { Route } from "./attempts.ts";
 import { Reasoning, Slug } from "./manifest.ts";
@@ -202,13 +202,58 @@ const Planner = PlannerFields.annotate({
 );
 
 /**
+ * The OpenAI Decisions provider's settings (`spec.judging.openai-decisions`). Its thresholds are its
+ * own: they are never copied from `judge.pass`, `judge.flag` and `judge.minProbability`, which are
+ * TypeSafe's, and its automatic routing stays off until a person has compared it with TypeSafe's.
+ */
+const OpenAiJudgeFields = Schema.Struct({
+  automaticRouting: Schema.Boolean.annotate({
+    description:
+      "Whether OpenAI's confident choice of model changes a task's model. Off until a person has compared OpenAI's answers with TypeSafe's; when off, the choice is recorded and shown only.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  flag: Unit.annotate({
+    description:
+      "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is below this is flagged. Must be less than `pass`.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),
+  keyEnv: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The name of the environment variable that holds the OpenAI API key, never the key itself. Defaults to `OPENAI_API_KEY`.",
+    }),
+  ),
+  minProbability: Unit.annotate({
+    description:
+      "The score an OpenAI choice's label needs to count. Below it the answer is unsure, and the planner's choice stands. A choice's score is never read as a probability of success.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.5))),
+  model: Schema.String.annotate({
+    description:
+      "The OpenAI decision model to ask, pinned to a version: a name with `latest` in it is refused.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed("gpt-6-luna"))),
+  pass: Unit.annotate({
+    description:
+      "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is at or above this passes. Between `flag` and `pass` it is unsure.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
+});
+
+/** `judge.openai.model` is pinned: a floating alias would change what the thresholds mean. */
+const openAiModelPinned = Schema.makeFilter<{ readonly model: string }>(({ model }) =>
+  pipe(model, String.toLowerCase, String.includes("latest"))
+    ? "judge.openai.model must be a pinned version, not latest"
+    : undefined,
+);
+
+const OpenAiJudge = OpenAiJudgeFields.annotate({
+  description: "The OpenAI Decisions provider, used when `judge.provider` is `openai`.",
+}).pipe(Schema.check(openAiModelPinned));
+
+/**
  * The judge's fields (`spec.contract.config`). `gatewayTokenEnv` names the variable holding a
  * Cloudflare AI Gateway token, never the token itself.
  */
 const JudgeFields = Schema.Struct({
   automaticRouting: Schema.Boolean.annotate({
     description:
-      "Whether the judge's confident choice of model changes a task's model. When off, the choice is recorded and shown only.",
+      "Whether TypeSafe's confident choice of model changes a task's model. When off, the choice is recorded and shown only. OpenAI has its own, `openai.automaticRouting`.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(true))),
   baseUrl: Schema.optionalKey(
     Schema.String.annotate({
@@ -242,10 +287,17 @@ const JudgeFields = Schema.Struct({
         "The model names a task can use, each with when to use it. The judge chooses among them when `routing.catalog` has no models.",
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(JUDGE_MODELS))),
+  openai: OpenAiJudge.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   pass: Unit.annotate({
     description:
       "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
+  provider: Schema.Literals(["typesafe", "openai"])
+    .annotate({
+      description:
+        "Which service answers the judge's questions. `pass`, `flag`, `minProbability`, `model` and `automaticRouting` here are TypeSafe's; the `openai` settings are OpenAI's, and thresholds are never copied between them.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed("typesafe" as const))),
 });
 
 /** `judge.pass` must be greater than `judge.flag`. */
@@ -265,11 +317,25 @@ const judgeGatewayNeedsBaseUrl = Schema.makeFilter<typeof JudgeFields.Type>(
       : undefined,
 );
 
+/**
+ * `judge.openai.pass` must be greater than `judge.openai.flag` when OpenAI is the provider. It is
+ * checked there, with the provider that reads it, rather than on `openai` itself.
+ */
+const openAiPassAboveFlag = Schema.makeFilter<typeof JudgeFields.Type>(({ openai, provider }) =>
+  provider === "openai" && !Number.isGreaterThan(openai.flag)(openai.pass)
+    ? "judge.openai.pass must be greater than judge.openai.flag"
+    : undefined,
+);
+
 // Annotate before the checks: an annotation on a checked schema lands on its last check, and the
 // generated JSON Schema leaves out a check with no JSON Schema form, its description with it.
 const Judge = JudgeFields.annotate({
   description: "The decision model that checks the plan at each planning step.",
-}).pipe(Schema.check(passAboveFlag), Schema.check(judgeGatewayNeedsBaseUrl));
+}).pipe(
+  Schema.check(passAboveFlag),
+  Schema.check(judgeGatewayNeedsBaseUrl),
+  Schema.check(openAiPassAboveFlag),
+);
 
 const rate = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 const effectiveDate = Schema.String.annotate({

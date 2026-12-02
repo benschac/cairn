@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
-import type { Config, Judgment, Judgments } from "@prddd/contract";
+import type { Config, Judgment, Judgments, ScoreAnswer } from "@prddd/contract";
 import {
   catalogTaskQuestions,
   TaskJudgingInput,
@@ -11,7 +11,7 @@ import {
   taskQuestionsFor,
 } from "@prddd/core/judging/questions";
 import { eligibleOf } from "@prddd/core/catalog";
-import { policyOf, verdictOf } from "@prddd/core/judging/verdicts";
+import { activeJudge, policyOf, verdictOf } from "@prddd/core/judging/verdicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
 import type { Answer } from "@prddd/core/judging/verdicts";
 import {
@@ -89,16 +89,47 @@ const providerDelay = Schedule.identity<AiError.AiError>().pipe(
 
 const isQuestion = Schema.is(JudgmentQuestion);
 
-/** A decision outcome as `judgments.json` stores it. A classify answer takes a rating's shape. */
-const answerOf = (
-  outcome: Result.Result<
-    | Decision.ClassifyAnswer<string>
-    | Decision.LocateAnswer
-    | Decision.ProbabilityAnswer
-    | Decision.RateAnswer<string>,
-    Decision.Unanswered
-  >,
-): Answer =>
+/** What a decision settled to: an answer, or why it has none. */
+type Outcome = Result.Result<
+  | Decision.ClassifyAnswer<string>
+  | Decision.LocateAnswer
+  | Decision.ProbabilityAnswer
+  | Decision.RateAnswer<string>,
+  Decision.Unanswered
+>;
+
+/**
+ * A decision outcome as `judgments.json` stores it (`spec.judging.openai-decisions`). A probability
+ * is a `ProbabilityAnswer`. A classify answer takes a rating's shape, and its numbers are TypeSafe's
+ * `"probability"` values or OpenAI's `"score"` values, which are never read as probabilities of
+ * success. A rate answer is TypeSafe's rating the same way, and OpenAI's rubric score, a
+ * `ScoreAnswer` on a scale from 0 to the last level. An answer of any other kind is `Invalid`.
+ */
+/** The level a rubric answer gives the most probability to, when it has levels. */
+const topLevel = (probabilities: Readonly<Record<string, number>>): Option.Option<string> =>
+  Function.pipe(
+    Array.sortWith(
+      Record.toEntries(probabilities),
+      ([, probability]) => probability,
+      Order.flip(Order.Number),
+    ),
+    Array.head,
+    Option.map(([label]) => label),
+  );
+
+/** OpenAI's rubric answer as a `ScoreAnswer`: the score on its scale, and the levels it chose from. */
+const scoreOf = (answer: Decision.RateAnswer<string>): ScoreAnswer => ({
+  ...(Predicate.isUndefined(answer.confidence) ? {} : { confidence: answer.confidence }),
+  ...Option.match(topLevel(answer.probabilities), {
+    onNone: () => ({}),
+    onSome: (label) => ({ label, probabilities: answer.probabilities }),
+  }),
+  max: Record.size(answer.probabilities) - 1,
+  min: 0,
+  score: answer.rating,
+});
+
+const answerOf = (outcome: Outcome, provider: Config["judge"]["provider"]): Answer =>
   Result.match(outcome, {
     onFailure: ({ description, reason }) => ({
       description: reason === "NoDistribution" ? `NoDistribution: ${description}` : description,
@@ -107,25 +138,27 @@ const answerOf = (
     onSuccess: (answer) =>
       Predicate.hasProperty(answer, "probability")
         ? { probability: answer.probability }
-        : Predicate.hasProperty(answer, "label")
-          ? Option.match(Option.fromUndefinedOr(answer.confidence), {
-              onNone: () => ({ label: answer.label, probabilities: answer.probabilities }),
-              onSome: (confidence) => ({
-                confidence,
+        : Predicate.hasProperty(answer, "rating") && provider === "openai"
+          ? scoreOf(answer)
+          : Predicate.hasProperty(answer, "label")
+            ? {
+                ...(Predicate.isUndefined(answer.confidence)
+                  ? {}
+                  : { confidence: answer.confidence }),
                 label: answer.label,
                 probabilities: answer.probabilities,
-              }),
-            })
-          : {
-              description: "a locate answer, which no judging question asks for",
-              unanswered: "Invalid",
-            },
+                scoreKind: provider === "openai" ? ("score" as const) : ("probability" as const),
+              }
+            : {
+                description: "a locate answer, which no judging question asks for",
+                unanswered: "Invalid",
+              },
   });
 
 /** One target's request: its hash, the questions it asks, and the call that answers them. */
 interface Request {
   readonly ask: Effect.Effect<
-    ReadonlyArray<readonly [JudgmentQuestion, Answer]>,
+    ReadonlyArray<readonly [JudgmentQuestion, Outcome]>,
     AiError.AiError,
     DecisionModel.DecisionModel
   >;
@@ -184,14 +217,12 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
     DecisionModel.decideSettled(narrowed, { input }).pipe(
       Effect.map(({ outcomes }) =>
         Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
-          isQuestion(question)
-            ? Result.succeed([question, answerOf(outcome)] as const)
-            : Result.failVoid,
+          isQuestion(question) ? Result.succeed([question, outcome] as const) : Result.failVoid,
         ),
       ),
     );
   const ask = Array.isReadonlyArrayEmpty(questions)
-    ? Effect.succeed<ReadonlyArray<readonly [JudgmentQuestion, Answer]>>([])
+    ? Effect.succeed<ReadonlyArray<readonly [JudgmentQuestion, Outcome]>>([])
     : asked(
         Array.length(questions) === Record.size(definition.decisions)
           ? definition
@@ -321,28 +352,35 @@ export const inputHashesOf = (
     Array.map(({ hash, target }) => ({ hash, target })),
   );
 
-/** A request's answers as new judgments: round 1, action `none`, verdicts from `verdictOf`. */
+/**
+ * A request's outcomes as new judgments: round 1, action `none`, verdicts from `verdictOf` against
+ * the thresholds of the provider that answered, and that provider and its pinned model recorded.
+ */
 const judgmentsOf = (
   request: Request,
-  answers: ReadonlyArray<readonly [JudgmentQuestion, Answer]>,
-  thresholds: Config["judge"],
+  outcomes: ReadonlyArray<readonly [JudgmentQuestion, Outcome]>,
+  judge: Config["judge"],
 ) =>
-  Effect.map(DateTime.now, (at) =>
-    Array.map(answers, ([question, answer]): Judgment => {
-      const { message, verdict } = verdictOf(question, answer, thresholds);
+  Effect.map(DateTime.now, (at) => {
+    const active = activeJudge(judge);
+    return Array.map(outcomes, ([question, outcome]): Judgment => {
+      const answer = answerOf(outcome, judge.provider);
+      const { message, verdict } = verdictOf(question, answer, active);
       return {
         action: "none",
         answer,
         at,
         inputHash: request.hash,
         message,
+        model: active.model,
+        provider: judge.provider,
         question,
         round: 1,
         target: request.target,
         verdict,
       };
-    }),
-  );
+    });
+  });
 
 /** One input of `Judge.ask`: what to ask about, and the label that names it in an error. */
 export interface AskInput<A> {
@@ -410,7 +448,7 @@ export class Judge extends Context.Service<
                 attempt: number,
                 call: "judge",
                 kind: "call",
-                model: config.judge.model,
+                model: activeJudge(config.judge).model,
                 seq,
                 startedAt,
                 target,
@@ -452,7 +490,24 @@ export class Judge extends Context.Service<
           previous: Judgments,
           { asks = Function.constTrue }: JudgeOptions = {},
         ) {
-          const reusable = previous.model === config.judge.model ? previous.judgments : [];
+          const { model } = activeJudge(config.judge);
+          // A judgment is kept only when the provider and the model that gave it are the ones now
+          // asked. One written before each recorded its own was its file's, and a file with no
+          // provider was TypeSafe's.
+          const filed = Option.getOrElse(
+            Option.fromUndefinedOr(previous.provider),
+            () => "typesafe",
+          );
+          const reusable =
+            previous.model === model
+              ? Array.filter(
+                  previous.judgments,
+                  (judgment) =>
+                    Option.getOrElse(Option.fromUndefinedOr(judgment.provider), () => filed) ===
+                      config.judge.provider &&
+                    Option.getOrElse(Option.fromUndefinedOr(judgment.model), () => model) === model,
+                )
+              : [];
           const requests = yield* requestsOf(
             inputs,
             config.judge.models,
@@ -481,13 +536,13 @@ export class Judge extends Context.Service<
             ...(config.routing !== undefined &&
             Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
               ? {
-                  provider: "typesafe",
+                  provider: config.judge.provider,
                   policy: policyOf(config.routing.prefer),
                   catalogVersion: config.routing.catalog.version,
                 }
               : {}),
             judgments: Array.flatten(judgments),
-            model: config.judge.model,
+            model,
             version: 1,
           } satisfies Judgments;
         });

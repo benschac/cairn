@@ -104,10 +104,27 @@
                 "properties": {
                   "confidence": { "type": "number" },
                   "label": { "type": "string" },
+                  "max": { "type": "number" },
+                  "min": { "type": "number" },
                   "probabilities": {
                     "type": "object",
                     "additionalProperties": { "type": "number" }
-                  }
+                  },
+                  "score": { "type": "number" }
+                },
+                "required": ["max", "min", "score"],
+                "additionalProperties": true
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "confidence": { "type": "number" },
+                  "label": { "type": "string" },
+                  "probabilities": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number" }
+                  },
+                  "scoreKind": { "type": "string", "enum": ["probability", "score"] }
                 },
                 "required": ["label", "probabilities"],
                 "additionalProperties": true
@@ -132,6 +149,8 @@
           "at": { "type": "string" },
           "inputHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "message": { "type": "string" },
+          "model": { "type": "string" },
+          "provider": { "type": "string" },
           "question": {
             "type": "string",
             "enum": [

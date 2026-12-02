@@ -1,4 +1,4 @@
-import { JUDGING_SKIPPED } from "../commands/plan.ts";
+import { JUDGING_SKIPPED_PREFIX } from "../commands/plan.ts";
 import { liveJudgeOperation } from "../operations/judge.ts";
 import { statsOperation } from "../operations/stats.ts";
 import { briefOperation } from "../operations/brief.ts";
@@ -83,9 +83,10 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
     legacy = false,
   ) =>
     Effect.gen(function* () {
-      let skipped = false;
+      let skipped: string | undefined;
       const value = yield* runOperation(operation, payload, (message, done, total) => {
-        if (name === "judge" && message === JUDGING_SKIPPED) skipped = true;
+        if (name === "judge" && String.startsWith(JUDGING_SKIPPED_PREFIX)(message))
+          skipped = message;
         return progress(message, done, total);
       });
       const structuredContent = yield* Schema.encodeEffect(output)(value).pipe(Effect.orDie);
@@ -95,14 +96,14 @@ const tool = <I extends Schema.Top, O extends Schema.Top, R>(
       // skipped review from a clean one.
       const summarized = !legacy && summary !== undefined;
       const text = summarized
-        ? Array.join(Array.append(skipped ? [JUDGING_SKIPPED] : [], summary(value)), "\n")
+        ? Array.join(Array.append(skipped === undefined ? [] : [skipped], summary(value)), "\n")
         : yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(structuredContent).pipe(
             Effect.orDie,
           );
       return new McpSchema.CallToolResult({
         structuredContent,
         content: Array.map(
-          Array.appendAll([text], skipped && !summarized ? [JUDGING_SKIPPED] : []),
+          Array.appendAll([text], skipped !== undefined && !summarized ? [skipped] : []),
           (block) => McpSchema.TextContent.make({ text: block }),
         ),
       });

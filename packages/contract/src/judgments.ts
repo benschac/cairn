@@ -9,15 +9,40 @@ export const Sha256Hex = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u)
 );
 export type Sha256Hex = typeof Sha256Hex.Type;
 
+/**
+ * What a `RateAnswer`'s numbers mean. TypeSafe's are calibrated `"probability"` values; OpenAI's
+ * choice scores are `"score"`s, which are never read as probabilities of success. A judgment
+ * written before the field existed has none, and was TypeSafe's, so it reads as `"probability"`.
+ */
+export const ScoreKind = Schema.Literals(["probability", "score"]);
+export type ScoreKind = typeof ScoreKind.Type;
+
 export const RateAnswer = Schema.Struct({
   confidence: Schema.optionalKey(Schema.Finite),
   label: Schema.String,
   probabilities: Schema.Record(Schema.String, Schema.Finite),
+  scoreKind: Schema.optionalKey(ScoreKind),
 });
 export type RateAnswer = typeof RateAnswer.Type;
 
 export const ProbabilityAnswer = Schema.Struct({ probability: Schema.Finite });
 export type ProbabilityAnswer = typeof ProbabilityAnswer.Type;
+
+/**
+ * A rubric score on a scale from `min` to `max`, as OpenAI's `score` question gives it. When the
+ * rubric's levels have labels, `label` is the level the model gave the most probability to and
+ * `probabilities` holds its distribution over the levels, so a question that acts on a level, such
+ * as `size`, can still read it. The numbers are OpenAI's scores, never probabilities of success.
+ */
+export const ScoreAnswer = Schema.Struct({
+  confidence: Schema.optionalKey(Schema.Finite),
+  label: Schema.optionalKey(Schema.String),
+  max: Schema.Finite,
+  min: Schema.Finite,
+  probabilities: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
+  score: Schema.Finite,
+});
+export type ScoreAnswer = typeof ScoreAnswer.Type;
 
 export const Unanswered = Schema.Struct({
   description: Schema.String,
@@ -97,10 +122,15 @@ export const Judgment = Schema.Struct({
   explanation: Schema.optionalKey(Schema.String),
   recommendation: Schema.optionalKey(Recommendation),
   action: Schema.Literals(["none", "split", "routed"]),
-  answer: Schema.Union([RateAnswer, ProbabilityAnswer, Unanswered]),
+  // `ScoreAnswer` goes before `RateAnswer`: a score that names its levels has a rating's fields too.
+  answer: Schema.Union([ScoreAnswer, RateAnswer, ProbabilityAnswer, Unanswered]),
   at: Schema.DateTimeUtcFromString,
   inputHash: Sha256Hex,
   message: Schema.String,
+  /** The pinned model that answered this judgment. */
+  model: Schema.optionalKey(Schema.String),
+  /** The service that answered this judgment: `typesafe` or `openai`. */
+  provider: Schema.optionalKey(Schema.String),
   question: JudgmentQuestion,
   round: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   target: JudgmentTarget,

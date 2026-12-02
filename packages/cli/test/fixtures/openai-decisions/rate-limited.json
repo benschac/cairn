@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Rate limit reached for gpt-6-luna",
+    "type": "requests",
+    "code": "rate_limit_exceeded"
+  }
+}

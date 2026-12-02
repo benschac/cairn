@@ -25,6 +25,7 @@ import { LanguageModel } from "effect/ai";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { CliNotFound, layer as cliLanguageModel } from "./cli-model.ts";
+import { layer as openAiDecisionModel } from "./decision-openai.ts";
 
 /** The environment variable the Anthropic provider's key is read from unless `planner.keyEnv` names another. */
 export const ANTHROPIC_API_KEY = "ANTHROPIC_API_KEY";
@@ -351,14 +352,34 @@ const missingJudgeGatewayToken = (variable: string) =>
     variable,
   });
 
-/** Whether the judge can be built from the config and the environment (`spec.judging.checkpoints`). */
+/** The variable the OpenAI key is read from unless `judge.openai.keyEnv` names another. */
+export const OPENAI_JUDGE_KEY = "OPENAI_API_KEY";
+
+/** The variable the OpenAI judge's key is read from: `judge.openai.keyEnv`, or `OPENAI_API_KEY`. */
+export const openAiJudgeKeyVariable = (config: PrdddConfig) =>
+  Option.getOrElse(Option.fromUndefinedOr(config.judge.openai.keyEnv), () => OPENAI_JUDGE_KEY);
+
+/**
+ * Whether the judge can be built from the config and the environment (`spec.judging.checkpoints`).
+ * With `judge.provider` `typesafe` that is `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv`; with
+ * `openai` it is the OpenAI key's variable.
+ */
 export const judgingAvailable = (config: PrdddConfig) =>
-  Config.String(TYPESAFE_API_KEY).pipe(
-    Config.option,
-    Effect.map(
-      (key) =>
-        Option.isSome(key) || Option.isSome(Option.fromUndefinedOr(config.judge.gatewayTokenEnv)),
+  Match.value(config.judge.provider).pipe(
+    Match.when("typesafe", () =>
+      Config.String(TYPESAFE_API_KEY).pipe(
+        Config.option,
+        Effect.map(
+          (key) =>
+            Option.isSome(key) ||
+            Option.isSome(Option.fromUndefinedOr(config.judge.gatewayTokenEnv)),
+        ),
+      ),
     ),
+    Match.when("openai", () =>
+      Config.String(openAiJudgeKeyVariable(config)).pipe(Config.option, Effect.map(Option.isSome)),
+    ),
+    Match.exhaustive,
   );
 
 /**
@@ -391,7 +412,8 @@ const typeSafeClient = (config: PrdddConfig) =>
   );
 
 /**
- * The `DecisionModel` the Judge uses: `TypeSafeDecisionModel.model(judge.model)` over a TypeSafe
+ * The `DecisionModel` the Judge uses, by `judge.provider`. For `typesafe`:
+ * `TypeSafeDecisionModel.model(judge.model)` over a TypeSafe
  * client, with `judge.model` passed as written (it defaults to the pinned `jev-1.14.0`, never
  * `jev-latest`). The client reads its key with `Config.Redacted` when this layer is built, so a
  * command that never provides it never reads one, and building it without the key fails with a
@@ -399,8 +421,36 @@ const typeSafeClient = (config: PrdddConfig) =>
  * routes calls through a proxy; TypeSafe's own host is the default. `judge.gatewayTokenEnv` sends a
  * Cloudflare AI Gateway token with every request (see `typeSafeClient`).
  */
-export const decisionModel = (config: PrdddConfig) =>
+const typeSafeDecisionModel = (config: PrdddConfig) =>
   TypeSafeDecisionModel.model(config.judge.model).pipe(Layer.provide(typeSafeClient(config)));
+
+const missingOpenAiKey = (variable: string) =>
+  new ModelKeyError({
+    reason: `${variable} is not set, or could not be read. The judge needs it to call OpenAI because judge.provider is openai: set it in your environment, name another variable in judge.openai.keyEnv, or set judge.provider to typesafe in .cairn/config.json.`,
+    variable,
+  });
+
+/**
+ * The OpenAI `DecisionModel` (`spec.judging.openai-decisions`): `judge.openai.model` over the OpenAI
+ * Decisions API, with the key read by `Config.Redacted` from `judge.openai.keyEnv`, or
+ * `OPENAI_API_KEY`, when the layer is built. A missing key is a `ModelKeyError` naming the variable.
+ */
+const openAiDecisions = (config: PrdddConfig) => {
+  const variable = openAiJudgeKeyVariable(config);
+  return Layer.unwrap(
+    Config.Redacted(variable).pipe(
+      Effect.mapError(() => missingOpenAiKey(variable)),
+      Effect.map((apiKey) => openAiDecisionModel({ apiKey, model: config.judge.openai.model })),
+    ),
+  );
+};
+
+export const decisionModel = (config: PrdddConfig) =>
+  Match.value(config.judge.provider).pipe(
+    Match.when("typesafe", () => typeSafeDecisionModel(config)),
+    Match.when("openai", () => openAiDecisions(config)),
+    Match.exhaustive,
+  );
 
 /** `decisionModel` over `fetch`: what the CLI composition root provides. */
 export const liveDecisionModel = (config: PrdddConfig) =>

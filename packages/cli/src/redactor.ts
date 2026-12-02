@@ -148,6 +148,7 @@ export class Redactor extends Context.Service<
                   config.planner.keyEnv,
                   config.planner.gatewayTokenEnv,
                   config.judge.gatewayTokenEnv,
+                  config.judge.openai.keyEnv,
                 ],
                 Option.fromUndefinedOr,
               ),

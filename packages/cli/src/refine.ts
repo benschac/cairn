@@ -1,4 +1,4 @@
-import { defaultConfig, JudgmentTarget, RateAnswer, SpecSectionId, TaskId } from "@prddd/contract";
+import { defaultConfig, JudgmentTarget, SpecSectionId, TaskId } from "@prddd/contract";
 import type {
   Config,
   Judgment,
@@ -13,7 +13,13 @@ import type { MetricTask } from "@prddd/core/metrics";
 import type { DateTime } from "effect";
 import { routingOf } from "@prddd/core/catalog";
 import { StackJudgingInput, statementEvidence } from "@prddd/core/judging/questions";
-import { taskRecommendation, routeOf, verdictOf } from "@prddd/core/judging/verdicts";
+import {
+  activeJudge,
+  ratedOf,
+  taskRecommendation,
+  routeOf,
+  verdictOf,
+} from "@prddd/core/judging/verdicts";
 import { gateOf } from "@prddd/core/gates";
 import { statementsOf, type TestedSection } from "@prddd/core/statements";
 import { itemsOf } from "@prddd/core/items";
@@ -96,7 +102,6 @@ const PLACEHOLDER_STACK: StackJudgingInput = {
 };
 
 const isSpecSectionId = Schema.is(SpecSectionId);
-const isRate = Schema.is(RateAnswer);
 
 /** The sections that have an ID, keyed by it as a plain string, so a PRD or spec ID finds it. */
 const byId = (sections: ReadonlyArray<Section>): HashMap.HashMap<string, Section> =>
@@ -156,11 +161,14 @@ const confidentlyTooLarge = (
     judgments,
     (judgment) =>
       judgment.question === "size" &&
-      isRate(judgment.answer) &&
-      judgment.answer.label === "too_large" &&
       Option.exists(
-        Record.get(judgment.answer.probabilities, judgment.answer.label),
-        Number.isGreaterThanOrEqualTo(minProbability),
+        ratedOf(judgment.answer),
+        (rated) =>
+          rated.label === "too_large" &&
+          Option.exists(
+            Record.get(rated.probabilities, rated.label),
+            Number.isGreaterThanOrEqualTo(minProbability),
+          ),
       ),
   );
 
@@ -461,7 +469,12 @@ const comparedWith = (judgment: Judgment, task: RoutedTask, config: Pick<Config,
   if (judgment.question !== "category") {
     return judgment;
   }
-  const { message, verdict } = verdictOf(judgment.question, judgment.answer, config.judge, task);
+  const { message, verdict } = verdictOf(
+    judgment.question,
+    judgment.answer,
+    activeJudge(config.judge),
+    task,
+  );
   return Struct.evolve(judgment, { message: () => message, verdict: () => verdict });
 };
 
@@ -500,7 +513,7 @@ const routed = (
       Option.orElse(() => Array.findFirst(judgments, (j) => j.question === "reasoning")),
     ),
   );
-  const routing = config.judge.automaticRouting
+  const routing = activeJudge(config.judge).automaticRouting
     ? config.routing
     : routingOf({ ...defaultConfig, ...config, routing: config.routing ?? defaultConfig.routing });
   if (
@@ -531,7 +544,7 @@ const routed = (
           (recommendation.model !== draft.model || recommendation.reasoning !== draft.reasoning)
             ? ("routed" as const)
             : ("none" as const),
-        message: `${draft.model} ${draft.reasoning} → ${recommendation.model} ${recommendation.reasoning} (judge typesafe ${config.judge.model}; catalog ${catalogVersion}; ${recommendation.policy}; ${recommendation.applied ? "applied" : "advisory"})${recommendation.alternative === null ? "" : ` · alternative ${recommendation.alternative.model} ${recommendation.alternative.reasoning}`} ${Array.join(recommendation.uncertainties, ", ")}`,
+        message: `${draft.model} ${draft.reasoning} → ${recommendation.model} ${recommendation.reasoning} (judge ${config.judge.provider} ${activeJudge(config.judge).model}; catalog ${catalogVersion}; ${recommendation.policy}; ${recommendation.applied ? "applied" : "advisory"})${recommendation.alternative === null ? "" : ` · alternative ${recommendation.alternative.model} ${recommendation.alternative.reasoning}`} ${Array.join(recommendation.uncertainties, ", ")}`,
       });
     };
     return {
@@ -545,7 +558,7 @@ const routed = (
       judgments: Array.map(judgments, report),
     };
   }
-  if (!config.judge.automaticRouting)
+  if (!activeJudge(config.judge).automaticRouting)
     return {
       draft,
       judgments: Array.map(judgments, (j) =>
@@ -560,7 +573,7 @@ const routed = (
   const route = routeOf(
     { model: answerTo("model"), reasoning: answerTo("reasoning") },
     draft,
-    config.judge,
+    activeJudge(config.judge),
   );
   return {
     draft: Struct.evolve(draft, {
@@ -612,7 +625,8 @@ export const refineWith = Effect.fn("refineWith")(function* (
 ) {
   const judge = yield* Judge;
   const planner = yield* Planner;
-  const { maxRounds, minProbability } = config.judge;
+  const { maxRounds } = config.judge;
+  const { minProbability } = activeJudge(config.judge);
   const prdSections = sectionsOf(input.prd);
   const prdById = byId(prdSections);
   const items = itemsOf(input.prd, prdSections);
@@ -642,7 +656,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
         stack: PLACEHOLDER_STACK,
         tasks: Array.zipWith(ids, drafts, (id, draft) => ({ id, input: draft.input })),
       },
-      { judgments: [], model: config.judge.model, version: 1 },
+      { judgments: [], model: activeJudge(config.judge).model, version: 1 },
       { asks: (question) => question !== "ordered" && question !== "oneFeature" },
     );
     const inRound = (judgment: Judgment, target: JudgmentTarget) =>
