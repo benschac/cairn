@@ -84,6 +84,19 @@ it("the link to a statement pins its owner, marks the statement and scrolls the 
   );
 });
 
+it("choosing an outline section releases the linked statement and its pin", () => {
+  const inLedger = UiStruct.evolve(reading, { layout: () => "ledger" });
+  const opened = openLink(inLedger, linkToStatement).model;
+  assert(opened.layout).toBe("reader");
+  assert(opened.reader.maybeLinkedStatement).toEqual(Option.some(decodeStatementId(STATEMENT)));
+  const chosen = update(
+    opened,
+    Message.ClickedOutlineSection({ id: decodePrdSectionId("prd.goal") }),
+  ).model;
+  assert(chosen.reader.maybeLinkedStatement).toEqual(Option.none());
+  assert(chosen.reader.maybePinned).toEqual(Option.none());
+});
+
 it("a statement that follows a passage of its own section replaces it in the link", () => {
   const quote = "After signing up, a person sees their personal workspace";
   const link: Link = Array.prepend(

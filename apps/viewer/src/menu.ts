@@ -109,6 +109,8 @@ interface MenuCommand {
 
 const onReader = (model: Model): boolean => Screen.guards.Reader(model.screen);
 
+const onStacks = (model: Model): boolean => onReader(model) && model.layout === "stacks";
+
 /** The last trunks laid out, for the trace and folds they were laid out for. */
 const trunksCache = MutableRef.make<
   Option.Option<{
@@ -148,7 +150,7 @@ export const trunksOf = (model: Model): ReturnType<typeof trunksFor> =>
       ),
   });
 
-/** A command on the reader that applies while some finished trunk is folded, or open. */
+/** A Stacks command that applies while some finished trunk is folded or open. */
 const trunkCommand = (
   id: CommandId,
   title: string,
@@ -157,20 +159,20 @@ const trunkCommand = (
 ): MenuCommand => ({
   id,
   maybeMessageOf: (model) =>
-    onReader(model) && Array.some(trunksOf(model), (trunk) => trunk.isFolded === isFoldedWanted)
+    onStacks(model) && Array.some(trunksOf(model), (trunk) => trunk.isFolded === isFoldedWanted)
       ? Option.some(message)
       : Option.none(),
   titleOf: () => title,
 });
 
-/** The command that only applies on the reader, and always sends `message`. */
-const readerCommand = (
+/** A command that applies whenever the Stacks layout is visible. */
+const stacksCommand = (
   id: CommandId,
   titleOf: (model: Model) => string,
   message: Message,
 ): MenuCommand => ({
   id,
-  maybeMessageOf: (model) => (onReader(model) ? Option.some(message) : Option.none()),
+  maybeMessageOf: (model) => (onStacks(model) ? Option.some(message) : Option.none()),
   titleOf,
 });
 
@@ -204,14 +206,14 @@ const codeTaskOf = (model: Model): Option.Option<TaskId> =>
 
 /** Every command, in the order the menu lists them. Each applies to some of what can be in view. */
 const COMMANDS: ReadonlyArray<MenuCommand> = [
-  readerCommand(
+  stacksCommand(
     "models",
     (model) => (model.isShowingModels ? "Hide models and reasoning" : "Show models and reasoning"),
     Message.ClickedModelsSwitch(),
   ),
-  readerCommand("titles", () => "Cards: Titles", Message.ClickedDensity({ density: "titles" })),
-  readerCommand("summary", () => "Cards: Summary", Message.ClickedDensity({ density: "summary" })),
-  readerCommand("full", () => "Cards: Full spec", Message.ClickedDensity({ density: "full" })),
+  stacksCommand("titles", () => "Cards: Titles", Message.ClickedDensity({ density: "titles" })),
+  stacksCommand("summary", () => "Cards: Summary", Message.ClickedDensity({ density: "summary" })),
+  stacksCommand("full", () => "Cards: Full spec", Message.ClickedDensity({ density: "full" })),
   trunkCommand("foldTrunks", "Fold finished trunks", false, Message.ClickedFoldTrunks()),
   trunkCommand("unfoldTrunks", "Unfold finished trunks", true, Message.ClickedUnfoldTrunks()),
   {

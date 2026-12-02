@@ -165,6 +165,21 @@ it("a command that does not apply to what is in view is not listed", () => {
   assert(commandTitles(withTask)).toContain("Copy a link to what is in view");
 });
 
+it("the menu offers stack controls only while the stacks are visible", () => {
+  const stacks = menuOn("root", "");
+  const task = UiStruct.evolve(stacks, {
+    detail: () => [{ id: oneCommitTask.id, kind: "task" as const }],
+  });
+  const stackCommands = ["Cards: Full spec", "Hide models and reasoning", "Unfold finished trunks"];
+  assert(commandTitles(stacks)).toEqual(assert.arrayContaining(stackCommands));
+  Array.forEach(["reader", "ledger"] as const, (layout) => {
+    const titles = commandTitles(UiStruct.evolve(task, { layout: () => layout }));
+    assert(titles).toContain("Search the PRD…");
+    assert(titles).toContain("Open the code view");
+    Array.forEach(stackCommands, (title) => assert(titles).not.toContain(title));
+  });
+});
+
 it("a command is found by its title among the other results", () => {
   const results = menuResultsOf(menuOn("root", "search the prd"));
   assert(

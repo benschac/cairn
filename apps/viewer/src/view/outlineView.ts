@@ -29,6 +29,10 @@ const revealCurrent = (outline: HTMLElement) =>
       const above = Number.min(0, at.top - box.top - 12);
       const below = Number.max(0, at.bottom - box.bottom + 12);
       outline.scrollTop += above < 0 ? above : below;
+      // A narrow window lays the outline out as a strip: the same, sideways.
+      const before = Number.min(0, at.left - box.left - 12);
+      const after = Number.max(0, at.right - box.right + 12);
+      outline.scrollLeft += before < 0 ? before : after;
     },
   });
 
