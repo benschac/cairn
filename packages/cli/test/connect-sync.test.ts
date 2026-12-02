@@ -586,7 +586,15 @@ it.live("an events.jsonl or cairn.db that is a link is refused before anything i
         yield* fs.writeFileString(elsewhere, statusLine(1) + "\n");
         yield* fs.symlink(elsewhere, path.join(root, ".cairn", "events.jsonl"));
         const linkedEvents = yield* Effect.exit(sync);
-        expect(Exit.isFailure(linkedEvents)).toBe(true);
+        const refusedEvents = {
+          message: ".cairn/events.jsonl must be a file of its own, not a link.",
+        };
+        expect(failureOf(linkedEvents)).toMatchObject(refusedEvents);
+        expect(fake.hosted.events).toHaveLength(0);
+        yield* fs.remove(path.join(root, ".cairn", "events.jsonl"));
+        yield* fs.link(elsewhere, path.join(root, ".cairn", "events.jsonl"));
+        const hardLinked = yield* Effect.exit(sync);
+        expect(failureOf(hardLinked)).toMatchObject(refusedEvents);
         expect(fake.hosted.events).toHaveLength(0);
         yield* fs.remove(path.join(root, ".cairn", "events.jsonl"));
         yield* write("events.jsonl", "");
@@ -594,7 +602,9 @@ it.live("an events.jsonl or cairn.db that is a link is refused before anything i
         yield* fs.writeFileString(otherDb, "");
         yield* fs.symlink(otherDb, path.join(root, ".cairn", "cairn.db"));
         const linkedDb = yield* Effect.exit(sync);
-        expect(Exit.isFailure(linkedDb)).toBe(true);
+        expect(failureOf(linkedDb)).toMatchObject({
+          message: "The notes database in .cairn/ must be files of their own, not links.",
+        });
         expect(fake.hosted.uploads).toBe(0);
       }),
   ),
@@ -608,8 +618,9 @@ it.live("a whole last event with no newline is sent, once", () =>
         yield* sync;
         expect(fake.hosted.events).toHaveLength(2);
         const before = yield* read("events.jsonl");
-        yield* write("events.jsonl", before + "\n" + statusLine(3) + "\n");
+        yield* write("events.jsonl", before + "\r\n" + statusLine(3) + "\r\n");
         yield* sync;
+        // A writer that ends lines with CRLF completes the tail without changing its ID.
         expect(fake.hosted.events).toHaveLength(3);
       }),
   ),
@@ -700,5 +711,28 @@ it.live("a document is replaced only while it holds what the sync read", () =>
     expect([created, notCreated, exists]).toEqual([true, false, false]);
     const left = yield* fs.readDirectory(root);
     expect(Array.sort(left, Order.String)).toEqual(["prd.md", "spec.md"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("a checkout that is not connected says so", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const root = yield* fs.makeTempDirectoryScoped();
+    const result = yield* Effect.exit(
+      syncOnce().pipe(
+        hostedTransport,
+        Effect.provide(
+          Layer.mergeAll(
+            MainCheckout.fixed(root),
+            Git.memory("main"),
+            ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home })),
+          ),
+        ),
+      ),
+    );
+    expect(failureOf(result)).toMatchObject({
+      message: "Run prd connect <address> in this repository first.",
+    });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

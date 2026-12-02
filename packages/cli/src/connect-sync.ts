@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ConnectionJson, Sha256Hex, Trace, type Connection } from "@prddd/contract";
+import { ConnectionJson, Manifest, Sha256Hex, Trace, type Connection } from "@prddd/contract";
 import { appendEvent } from "@prddd/contract/js";
 import {
   EventId,
@@ -23,6 +23,7 @@ import {
   FileSystem,
   Option,
   Path,
+  Predicate,
   Ref,
   Schedule,
   Schema,
@@ -35,6 +36,7 @@ import { replaceFile } from "./atomic-write.ts";
 import { checkedConnectEntry, connectedRepo } from "./connect-files.ts";
 import { credentialsFor, syncIdentity } from "./credentials.ts";
 import { holdLock } from "./file-lock.ts";
+import { checkDatabasePaths, checkedEntry } from "./operations/paths.ts";
 import { apiFor, ConnectError } from "./hosted-client.ts";
 import { storedNotes } from "./load-trace.ts";
 import { TraceStore } from "./trace-store.ts";
@@ -55,12 +57,25 @@ const readDocument = Effect.fn("connectSync.readDocument")(function* (file: stri
   );
 });
 
+/** Links `file` in at `target` when nothing is there, and answers whether it did. */
+const linkWhereNothingIs = Effect.fn("connectSync.linkWhereNothingIs")(function* (
+  file: string,
+  target: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.link(file, target).pipe(
+    Effect.as(true),
+    Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
+  );
+});
+
 /**
  * Replaces `target` with `contents` only while it still holds `expected` (none: no file), and
  * answers whether it did. The old file is first moved aside in one rename and compared there, so an
  * edit saved at any moment is either in what was moved, which then goes back, or in a file the
  * editor wrote after the move, which the new contents never replace: they are linked in only where
- * nothing is.
+ * nothing is. An edit that reaches the moved file through a handle an editor kept open is kept as a
+ * recovery copy beside the target, and so is the moved file when anything after the move fails.
  */
 export const replaceIfUnchanged = Effect.fn("connectSync.replaceIfUnchanged")(function* (
   target: string,
@@ -80,31 +95,35 @@ export const replaceIfUnchanged = Effect.fn("connectSync.replaceIfUnchanged")(fu
     Effect.as(true),
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
   );
-  if (!moved && Option.isSome(expected)) return false;
-  if (moved) {
+  if (!moved) {
+    if (Option.isSome(expected)) return false;
+    return yield* linkWhereNothingIs(staged, target);
+  }
+  // The moved file is the same file, mode and all, so a recovery copy is a second link to it.
+  const recover = Effect.gen(function* () {
+    const kept = String.replace(
+      /\.md$/u,
+      `.unsynced-${String.slice(0, 8)(randomUUID())}.md`,
+    )(target);
+    yield* fs.link(aside, kept);
+    yield* Console.log(`An edit made during the sync was kept in ${path.basename(kept)}.`);
+  });
+  const restore = Effect.flatMap(linkWhereNothingIs(aside, target), (back) =>
+    back ? Effect.void : recover,
+  );
+  return yield* Effect.gen(function* () {
     const previous = yield* readDocument(aside);
     const info = yield* fs.stat(aside);
     yield* fs.chmod(staged, info.mode & 0o7777);
     if (!Equal.equals(previous, expected)) {
-      // Edited since it was read: it goes back, or, when the editor has written a new file in its
-      // place meanwhile, beside it, so neither edit is lost.
-      const back = yield* fs.link(aside, target).pipe(
-        Effect.as(true),
-        Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
-      );
-      if (!back) {
-        const kept = String.replace(/\.md$/u, ".unsynced.md")(target);
-        const edit = yield* fs.readFile(aside);
-        yield* replaceFile(kept, edit);
-        yield* Console.log(`An edit made during the sync was kept in ${path.basename(kept)}.`);
-      }
+      yield* restore;
       return false;
     }
-  }
-  return yield* fs.link(staged, target).pipe(
-    Effect.as(true),
-    Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
-  );
+    const placed = yield* linkWhereNothingIs(staged, target);
+    const after = yield* readDocument(aside);
+    if (!placed || !Equal.equals(after, expected)) yield* recover;
+    return placed;
+  }).pipe(Effect.onError(() => Effect.orDie(restore)));
 }, Effect.scoped);
 
 type Mark = Connection["prd"];
@@ -125,6 +144,12 @@ export class SyncConflict extends Schema.TaggedError<
 >()("SyncConflict", {
   message: Schema.String,
 }) {}
+
+/** Another sync held the checkout's lock for as long as this one waits. */
+export class SyncBusy extends Schema.TaggedError<SyncBusy, { readonly brand: unique symbol }>()(
+  "SyncBusy",
+  { message: Schema.String },
+) {}
 
 type Identity = Effect.Success<ReturnType<typeof syncIdentity>>;
 
@@ -299,11 +324,18 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
  * the Worker refuses an agent that claims a human actor.
  */
 const localEvents = Effect.fn("connectSync.localEvents")(function* (
+  root: string,
   file: string,
   asAgent: boolean,
 ) {
-  // A link could send another checkout's events to this PRD.
-  yield* checkedConnectEntry(file, "File");
+  // A link, symbolic or hard, could send another checkout's events to this PRD.
+  yield* checkedEntry(root, ".cairn/events.jsonl", "File", true).pipe(
+    Effect.catchDefect(() =>
+      Effect.fail(
+        new ConnectError({ message: ".cairn/events.jsonl must be a file of its own, not a link." }),
+      ),
+    ),
+  );
   const read = yield* readOptional(file);
   const text = Option.getOrElse(read, () => "");
   const split = String.split(text, "\n");
@@ -311,7 +343,10 @@ const localEvents = Effect.fn("connectSync.localEvents")(function* (
   // event on a new line and leaves its bytes, so its ID does not change.
   const tail = Option.getOrElse(Array.last(split), () => "");
   const whole = Option.isSome(Schema.decodeOption(ProgressEventJson)(tail));
-  const lines = whole ? split : Array.dropRight(split, 1);
+  const lines = Array.map(whole ? split : Array.dropRight(split, 1), (line) =>
+    // A writer that ends lines with CRLF completes a tail without changing its ID.
+    String.endsWith("\r")(line) ? String.slice(0, -1)(line) : line,
+  );
   const events = yield* Effect.forEach(
     Array.filter(
       Array.map(lines, (content, index) => ({ content, line: index + 1 })),
@@ -379,12 +414,14 @@ const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
 });
 
 const encodeShared = Schema.encodeEffect(Schema.fromJsonString(SharedTrace));
+const ManifestJson = Schema.fromJsonString(Manifest);
 
 /**
  * The plan step: the trace with its private fields left out, uploaded with the manifest's hash and
  * source unless the room already holds a trace of the same hash.
  */
 const syncPlan = Effect.fn("connectSync.plan")(function* (
+  root: string,
   directory: string,
   documentId: DocumentId,
   state: RoomSnapshot,
@@ -393,22 +430,34 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const manifestFile = path.join(directory, "manifest.json");
-  if (!(yield* fs.exists(manifestFile))) return false;
-  // The plan carries the notes in cairn.db: a link could upload another checkout's notes.
-  yield* Effect.forEach(["cairn.db", "cairn.db-wal", "cairn.db-shm"], (name) =>
-    checkedConnectEntry(path.join(directory, name), "File"),
+  if (!(yield* checkedConnectEntry(manifestFile, "File"))) return false;
+  // The plan carries the notes in cairn.db: a link, symbolic or hard, could upload another
+  // checkout's notes.
+  yield* checkDatabasePaths(root).pipe(
+    Effect.catchDefect(() =>
+      Effect.fail(
+        new ConnectError({
+          message: "The notes database in .cairn/ must be files of their own, not links.",
+        }),
+      ),
+    ),
   );
-  const before = yield* fs.readFile(manifestFile);
   const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
   const encoded = yield* Schema.encodeEffect(Trace)(built.trace());
   const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
   const shared = yield* encodeShared(snapshot);
   const hash = sha256(shared);
   if (state.traceHash === hash) return false;
-  // The record must describe the manifest the trace was built from: one replaced while the trace
-  // was read goes up with the next sync, which its change starts under --watch.
+  // The record must describe the manifest the trace was built from: the bytes hashed must decode to
+  // it. One replaced while the trace was read goes up with the next sync, which its change starts
+  // under --watch.
   const bytes = yield* fs.readFile(manifestFile);
-  if (sha256(before) !== sha256(bytes)) {
+  const hashed = yield* Schema.decodeEffect(ManifestJson)(utf8.decode(bytes)).pipe(
+    Effect.flatMap(Schema.encodeEffect(ManifestJson)),
+    Effect.option,
+  );
+  const builtFrom = yield* Schema.encodeEffect(ManifestJson)(built.input.manifest);
+  if (!Option.contains(hashed, builtFrom)) {
     yield* Console.log("The manifest changed while the plan was built; the next sync uploads it.");
     return false;
   }
@@ -434,6 +483,10 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
 export const syncOnce = Effect.fn("connect.sync")(function* () {
   const path = yield* Path.Path;
   const repo = yield* connectedRepo;
+  const unconnected = new ConnectError({
+    message: "Run prd connect <address> in this repository first.",
+  });
+  if (Option.isNone(repo.existing)) return yield* unconnected;
   // One sync at a time in a checkout: a manual one waits for the watcher's, and connect.json is read
   // only once the lock is held, so neither discards what the other recorded.
   yield* holdLock(path.join(repo.directory, "connect.lock"), {
@@ -442,15 +495,12 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
   }).pipe(
     Effect.catchTag("FileAlreadyExists", () =>
       Effect.fail(
-        new ConnectError({ message: "Another prd connect sync is running in this checkout." }),
+        new SyncBusy({ message: "Another prd connect sync is running in this checkout." }),
       ),
     ),
   );
-  const { directory, file, existing } = yield* connectedRepo;
-  if (Option.isNone(existing))
-    return yield* new ConnectError({
-      message: "Run prd connect <address> in this repository first.",
-    });
+  const { root, directory, file, existing } = yield* connectedRepo;
+  if (Option.isNone(existing)) return yield* unconnected;
   const start = existing.value;
   const { origin, documentId, workspaceId } = start;
   const address = `${origin}/w/${workspaceId}/d/${documentId}`;
@@ -502,7 +552,7 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
 
   // 2. Events
   const eventsFile = path.join(directory, "events.jsonl");
-  const events = yield* localEvents(eventsFile, identity.kind === "agent");
+  const events = yield* localEvents(root, eventsFile, identity.kind === "agent");
   const stored = yield* Effect.forEach(Array.chunksOf(events, BATCH), (batch) =>
     reader.call(reader.api.agents.progress({ params, payload: { events: batch } })),
   );
@@ -517,7 +567,7 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
     yield* Console.log("The plan waits until a person's session saves the document edits.");
   else if (Option.isSome(prd.conflict) || Option.isSome(spec.conflict))
     yield* Console.log("The plan waits until the documents are merged.");
-  else if (yield* syncPlan(directory, documentId, state, reader))
+  else if (yield* syncPlan(root, directory, documentId, state, reader))
     yield* Console.log("Uploaded the plan.");
 
   // 4. Approvals
@@ -567,7 +617,10 @@ export const syncWatch = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { directory } = yield* connectedRepo;
+  // Another sync holding the lock longer than one waits is waited for again, so the change that
+  // started this one is not dropped.
   const once = Effect.scoped(syncOnce()).pipe(
+    Effect.retry({ while: (error) => Predicate.isTagged(error, "SyncBusy") }),
     Effect.catchTag("SyncConflict", (conflict) => Console.error(conflict.message)),
   );
   const changes = fs.watch(directory).pipe(
