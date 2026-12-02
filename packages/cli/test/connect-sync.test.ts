@@ -14,6 +14,7 @@ import {
   Path,
   Record,
   Redacted,
+  Ref,
   Schema,
   String,
 } from "effect";
@@ -71,6 +72,7 @@ const makeHosted = () => {
     batches: [] as Array<number>,
     saves: [] as Array<{ readonly base: string | null; readonly token: string }>,
     uploads: 0,
+    manifestHashes: [] as Array<string>,
     traceHash: null as string | null,
     approvals: [] as Array<Approval>,
     revoked: false,
@@ -179,6 +181,7 @@ const makeHosted = () => {
       const snapshot = Schema.decodeUnknownSync(SharedTrace)(upload.snapshot);
       hosted.traceHash = sha256(Schema.encodeSync(sharedJson)(snapshot));
       hosted.uploads += 1;
+      hosted.manifestHashes.push(upload.manifestHash);
       return Response.json({
         documentId,
         id: "plan_000000000001",
@@ -199,6 +202,7 @@ const connected = <A, E>(
     readonly files?: Record<string, string>;
     readonly agent?: boolean;
     readonly person?: boolean;
+    readonly manifestDuringLog?: string;
   },
   body: (input: {
     readonly root: string;
@@ -236,9 +240,28 @@ const connected = <A, E>(
     yield* Effect.forEach(Record.toEntries(files), ([name, text]) =>
       fs.writeFileString(path.join(cairn, name), text),
     );
+    // A manifest written while the trace reads git, as `prd plan` could write one mid-sync.
+    const firstLog = yield* Ref.make(true);
+    const git = Layer.effect(
+      Git,
+      Effect.gen(function* () {
+        const inner = yield* Git;
+        const rewrite = Effect.flatMap(Ref.getAndSet(firstLog, false), (isFirst) =>
+          isFirst && options.manifestDuringLog !== undefined
+            ? Effect.orDie(
+                fs.writeFileString(path.join(cairn, "manifest.json"), options.manifestDuringLog),
+              )
+            : Effect.void,
+        );
+        return Git.of({
+          ...inner,
+          log: (manifest) => Effect.andThen(rewrite, inner.log(manifest)),
+        });
+      }),
+    ).pipe(Layer.provideMerge(Git.memory("main")));
     const repo = Layer.mergeAll(
       MainCheckout.fixed(root),
-      Git.memory("main"),
+      git,
       Layer.succeed(FetchHttpClient.Fetch, fake.fetch),
       ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home })),
     );
@@ -587,6 +610,29 @@ it.live("a whole last event with no newline is sent, once", () =>
         yield* write("events.jsonl", before + "\n" + statusLine(3) + "\n");
         yield* sync;
         expect(fake.hosted.events).toHaveLength(3);
+      }),
+  ),
+);
+
+const planned = (features: string) =>
+  encodeJson({ baseBranch: "main", feature: features, tasks: [task("t1", false)], version: 1 });
+
+it.live("a manifest replaced while the trace is built waits for the next sync", () =>
+  connected(
+    {
+      files: {
+        "spec.md": "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n",
+        "manifest.json": planned("product"),
+      },
+      manifestDuringLog: planned("renamed"),
+    },
+    ({ sync, fake, read }) =>
+      Effect.gen(function* () {
+        yield* sync;
+        expect(fake.hosted.uploads).toBe(0);
+        yield* sync;
+        const manifest = yield* read("manifest.json");
+        expect(fake.hosted.manifestHashes).toEqual([sha256(manifest)]);
       }),
   ),
 );
