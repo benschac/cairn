@@ -2,6 +2,7 @@ import { NodeServices } from "@effect/platform-node";
 import { Array, Effect, FileSystem, Path, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { Command } from "effect/cli";
+import { briefCommand } from "../src/commands/brief.ts";
 import { judgeCommand } from "../src/commands/judge.ts";
 import { statsCommand } from "../src/commands/stats.ts";
 import { linkCommand } from "../src/commands/link.ts";
@@ -19,6 +20,7 @@ const cli = Command.make("prd").pipe(
     idsCommand,
     lintCommand,
     statusCommand,
+    briefCommand,
     planCommand,
     judgeCommand,
     statsCommand,

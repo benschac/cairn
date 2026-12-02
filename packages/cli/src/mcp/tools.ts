@@ -1,6 +1,7 @@
 import { JUDGING_SKIPPED } from "../commands/plan.ts";
 import { liveJudgeOperation } from "../operations/judge.ts";
 import { statsOperation } from "../operations/stats.ts";
+import { briefOperation } from "../operations/brief.ts";
 import { liveLinkOperation } from "../operations/link.ts";
 import { liveNoteAddOperation, liveNoteResolveOperation } from "../operations/note.ts";
 import { OperationError } from "@prddd/contract";
@@ -157,6 +158,10 @@ export const tools = [
       `Groups: ${Array.length(groups)}, routed: ${Array.length(routed)}, shadow: ${Array.length(shadow)}.`,
   ),
   tool(liveLinkOperation, ({ url }) => url),
+  // The brief is what the agent reads, so it is the whole text of the answer.
+  tool(briefOperation, ({ markdown, tasks }) =>
+    Array.isReadonlyArrayEmpty(tasks) ? "Every task named has landed." : markdown,
+  ),
   tool(liveNoteAddOperation, ({ id, link }) => `${id} ${link}`),
   tool(liveNoteResolveOperation, ({ id }) => `${id} resolved`),
   tool(serveStartOperation),

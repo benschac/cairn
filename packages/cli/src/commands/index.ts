@@ -2,6 +2,7 @@ import { Layer } from "effect";
 import { Command } from "effect/cli";
 import { adminCommand } from "./admin.ts";
 import { approveCommand } from "./approve.ts";
+import { briefCommand } from "./brief.ts";
 import { connectCommand } from "./connect.ts";
 import { doctorCommand } from "./doctor.ts";
 import { idsCommand } from "./ids.ts";
@@ -26,6 +27,7 @@ export const commands = [
   adminCommand,
   connectCommand,
   doctorCommand,
+  Command.provide(briefCommand, runtime),
   Command.provide(idsCommand, runtime),
   Command.provide(judgeCommand, runtime),
   Command.provide(linkCommand, runtime),

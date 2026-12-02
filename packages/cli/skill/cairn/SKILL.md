@@ -11,7 +11,7 @@ Launch the server locally. It accepts stdio requests for one repository per proc
 2. For each `needs-decision`, give the person the full `review`. For statements, show each draft, its ID and owning section. For a spec, show the proposed sections and requirements they implement. For tasks, show the stack, judgments, dependencies and ordering decisions.
 3. Wait for the person's answer. Continue with `plan_continue` using the decision ID. Pass `--yes` only on their explicit instruction. A rejected review stops the corresponding step. Apply an explicitly accepted section edit with `plan_accept`.
 4. Run `lint` or `prd lint` and fix reported errors at their file and line. Use `status` or `prd status` to identify ready work and human gates. Tell the person the required action. Only a person runs `prd approve`.
-5. Use `judge` to review the plan and `stats` to inspect attempts and cost. Use `link`, `note_add` and `note_resolve` to keep evidence attached to its target. Use `serve_start` and `serve_stop` to manage the local reader.
+5. Use `judge` to review the plan and `stats` to inspect attempts and cost. Use `brief` or `prd brief <task>...` to read the prompt a task starts from. Use `link`, `note_add` and `note_resolve` to keep evidence attached to its target. Use `serve_start` and `serve_stop` to manage the local reader.
 
 ## Change a planned PRD
 
