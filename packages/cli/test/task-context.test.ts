@@ -194,3 +194,49 @@ Other.
   // The inherited Implements brings its PRD section.
   expect(Array.map(sectionsOf(sent.prd), ({ id }) => id)).toEqual(["prd.capture"]);
 });
+
+it("a dependency under another heading is sent under its own parents", () => {
+  const spec = `# Notes spec {#spec.notes-spec}
+
+## Api {#spec.api}
+
+- Files: \`src/api.ts\`
+- Depends on: \`spec.storage.adapter\`
+
+Api.
+
+## Storage {#spec.storage}
+
+- Files: \`src/storage/\`
+
+Storage.
+
+### Adapter {#spec.storage.adapter}
+
+Adapter.
+
+### Cache {#spec.storage.cache}
+
+Cache.
+`;
+  expect(idsOf(context(spec, ["spec.api"]).spec)).toEqual([
+    TOP,
+    "spec.api",
+    "spec.storage",
+    "spec.storage.adapter",
+  ]);
+});
+
+it("a heading and its child with one ID do not loop", () => {
+  const spec = `# Notes spec {#spec.notes-spec}
+
+## Twice {#spec.twice}
+
+Outer.
+
+### Twice {#spec.twice}
+
+Inner.
+`;
+  expect(idsOf(context(spec, ["spec.twice"]).spec)).toContain("spec.twice");
+});

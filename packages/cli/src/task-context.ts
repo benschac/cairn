@@ -1,5 +1,6 @@
 import type { Section, SpecSectionId } from "@prddd/contract";
 import type { Item } from "@prddd/core/items";
+import { chainOf } from "@prddd/core/rollup";
 import { Array, HashSet, Option, Record } from "effect";
 
 import { sectionsMarkdownOf } from "./refine.ts";
@@ -21,9 +22,9 @@ const idsIn = (sections: ReadonlyArray<Section>, ids: HashSet.HashSet<string>) =
  * What `Planner.tasks` is sent of the PRD and the spec (`spec.planning.planner-service`), each in
  * document order:
  *
- * - of the spec, the sections in `targets`, which the call drafts tasks for, the sections above
- *   each in the heading tree, whose keys it inherits, and the sections it names in `Depends on`,
- *   inherited ones included;
+ * - of the spec, the sections in `targets`, which the call drafts tasks for, and the sections
+ *   they name in `Depends on`, inherited ones included; and the sections above each of these in
+ *   the heading tree, whose keys it inherits, so every section sent sits under its own parents;
  * - of the PRD, the sections the targets name in `Implements`, `Defers` and `Context`. A list
  *   item named there brings the section that holds it.
  *
@@ -47,18 +48,15 @@ export const taskContextOf = (
       ),
     ),
   );
-  /** The sections above `id`, nearest first. A section's keys are its own and theirs. */
-  const above = (id: string): ReadonlyArray<string> =>
-    Option.match(Record.get(parents, id), {
-      onNone: () => [],
-      onSome: (parent) => Array.prepend(above(parent), parent),
-    });
+  // `chainOf` gives a section and the sections above it, and stops when duplicate IDs loop.
   const needed = HashSet.fromIterable<string>(
-    Array.flatten([
-      targets,
-      Array.flatMap(targets, above),
-      Array.flatMap(drafting, ({ keys }) => keys.dependsOn),
-    ]),
+    Array.flatMap(
+      Array.appendAll<string, string>(
+        targets,
+        Array.flatMap(drafting, ({ keys }) => keys.dependsOn),
+      ),
+      (id) => chainOf(parents, id),
+    ),
   );
   const named = HashSet.fromIterable<string>(
     Array.flatMap(drafting, ({ keys }) =>
