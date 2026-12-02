@@ -229,7 +229,7 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
 
 /**
  * The finished lines of `events.jsonl`, each with the SHA-256 of its bytes as its ID. A last line with
- * no newline is still being written and waits for the next sync. An agent sends no `human:` event:
+ * no newline that is not yet a whole event is still being written and waits for the next sync. An agent sends no `human:` event:
  * the Worker refuses an agent that claims a human actor.
  */
 const localEvents = Effect.fn("connectSync.localEvents")(function* (
@@ -240,7 +240,12 @@ const localEvents = Effect.fn("connectSync.localEvents")(function* (
   yield* checkedConnectEntry(file, "File");
   const read = yield* readOptional(file);
   const text = Option.getOrElse(read, () => "");
-  const lines = Array.dropRight(String.split(text, "\n"), 1);
+  const split = String.split(text, "\n");
+  // A last line with no newline is sent once it is a whole event: appendEvent starts the next
+  // event on a new line and leaves its bytes, so its ID does not change.
+  const tail = Option.getOrElse(Array.last(split), () => "");
+  const whole = Option.isSome(Schema.decodeOption(ProgressEventJson)(tail));
+  const lines = whole ? split : Array.dropRight(split, 1);
   const events = yield* Effect.forEach(
     Array.filter(
       Array.map(lines, (content, index) => ({ content, line: index + 1 })),
