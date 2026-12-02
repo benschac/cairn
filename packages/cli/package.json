@@ -9,6 +9,7 @@
   "files": [
     "src",
     "prompts",
+    "skill/agents-block.md",
     "skill/cairn/SKILL.md"
   ],
   "type": "module",
