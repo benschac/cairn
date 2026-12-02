@@ -52,6 +52,9 @@ export const Action = UiSchema.TaggedEnum({
 });
 export type Action = typeof Action.Type;
 
+/** What the reader says where a PRD was, when a visitor with no account is refused it or it was made private. */
+export const NOT_AVAILABLE = "Not available";
+
 /** The PRD the reader shows, as it loads. Its trace is the PRD alone: no spec, no tasks. */
 export const Opened = UiSchema.TaggedEnum({
   Closed: {},

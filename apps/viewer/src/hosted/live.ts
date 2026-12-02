@@ -25,7 +25,7 @@ import type { Model } from "../model.ts";
 import { inPage } from "../subscription/page.ts";
 import type { Return } from "../update.ts";
 import { fetchDocument, fetchRoomState } from "./api.ts";
-import { Opened } from "./directory.ts";
+import { NOT_AVAILABLE, Opened } from "./directory.ts";
 import { documentIdOf } from "./documents.ts";
 import { StoreDraft } from "./editor.ts";
 import { Editor, draftKeptOf } from "./editorModel.ts";
@@ -35,10 +35,12 @@ import {
   Live,
   LiveMessage,
   NO_LIVE,
+  MADE_PRIVATE,
   isFinalClose,
   waitAfter,
   type RoomState,
 } from "./liveModel.ts";
+import { guard, isOpenAt, isReadable } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { prdTraceOf } from "./prdTrace.ts";
@@ -176,7 +178,10 @@ export const socketWantedBy = (
   hosted: HostedModel,
 ): Option.Option<{ readonly connection: number; readonly document: string }> =>
   Option.flatMap(
-    Option.filter(openDocumentOf(hosted), () => Account.guards.SignedIn(hosted.account)),
+    // The room opens for whoever the guard lets read the PRD, a signed-out visitor to a public one included.
+    Option.filter(openDocumentOf(hosted), () =>
+      Option.exists(hosted.maybeRoute, (route) => isReadable(guard(route, hosted.account))),
+    ),
     (document) =>
       Live.match(hosted.live, {
         Idle: () => Option.some({ connection: 0, document }),
@@ -375,9 +380,15 @@ const accessLost = (hosted: HostedModel, document: string): Step => ({
     onSome: (kept) => (isEditing(hosted, document) ? [StoreDraft.make(kept)] : []),
   }),
   hosted: UiStruct.evolve(hosted, {
+    // A visitor with no account is told the PRD is not available, where a person signed in is told they lost access.
     documents: (documents) =>
       holdsOpened(hosted, document)
-        ? UiStruct.evolve(documents, { opened: () => Opened.Closed() })
+        ? UiStruct.evolve(documents, {
+            opened: () =>
+              isOpenAt(hosted.maybeRoute, hosted.account)
+                ? Opened.Failed({ document, error: NOT_AVAILABLE })
+                : Opened.Closed(),
+          })
         : documents,
     editor: (editor) => (holdsEditor(hosted, document) ? Editor.Closed() : editor),
     history: (history) => (holdsHistory(hosted, document) ? History.Closed() : history),
@@ -536,6 +547,7 @@ export const liveUpdated = (model: Model, hosted: HostedModel, fact: LiveMessage
           ? inSocket(document, connection, step)
           : first(document, connection, isOpen, step),
     });
+  const isAnonymous = isOpenAt(hosted.maybeRoute, hosted.account);
   /** The socket is open: the room's state is fetched, which is what a reconnect catches up with. */
   const openedAs = (watching: Watching): Return =>
     setLive(UiStruct.evolve(watching, { isOpen: () => true }), [
@@ -549,7 +561,19 @@ export const liveUpdated = (model: Model, hosted: HostedModel, fact: LiveMessage
     watching.isStopped
       ? ignored
       : isFinalClose(code)
-        ? setLive(UiStruct.evolve(watching, { isOpen: () => false, isStopped: () => true }))
+        ? set(
+            UiStruct.evolve(hosted, {
+              // A PRD made private under a visitor who has no account is cleared from the Model.
+              documents: (documents) =>
+                code === MADE_PRIVATE && isAnonymous && holdsOpened(hosted, watching.document)
+                  ? UiStruct.evolve(documents, {
+                      opened: () =>
+                        Opened.Failed({ document: watching.document, error: NOT_AVAILABLE }),
+                    })
+                  : documents,
+              live: () => UiStruct.evolve(watching, { isOpen: () => false, isStopped: () => true }),
+            }),
+          )
         : setLive(UiStruct.evolve(watching, { failures: Number.increment, isOpen: () => false }), [
             WaitToReconnect.make({
               connection: watching.connection,

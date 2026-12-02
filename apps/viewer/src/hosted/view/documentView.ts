@@ -2,11 +2,13 @@ import { atLeast, type DocumentView } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Option, Predicate } from "effect";
 
-import type { Message } from "../../message.ts";
+import { hostedMessage, type Message } from "../../message.ts";
 import type { Model } from "../../model.ts";
 import { readerView } from "../../view/readerView.ts";
-import { Opened } from "../directory.ts";
+import { NOT_AVAILABLE, Opened } from "../directory.ts";
 import { readerRoute } from "../documents.ts";
+import { isOpenAt } from "../guard.ts";
+import { HostedMessage } from "../message.ts";
 import type { HostedModel } from "../model.ts";
 import { pathOfRoute } from "../route.ts";
 import { SharingMessage } from "../sharing.ts";
@@ -24,8 +26,11 @@ const originOf = (): string =>
     ? globalThis.location.origin
     : "";
 
-/** The bar over a PRD: its title, and the screens and downloads it offers the person's access. */
-const documentBarView = (h: Html.H<Message>, view: DocumentView) => {
+/**
+ * The bar over a PRD: its title, and the screens and downloads it offers the person's access.
+ * History and Share are for a person signed in, so a visitor with no account is offered Export alone.
+ */
+const documentBarView = (h: Html.H<Message>, view: DocumentView, isVisitor: boolean) => {
   const base = `/w/${view.workspaceId}/d/${view.id}`;
   return h.div
     .class("document-bar")
@@ -35,33 +40,70 @@ const documentBarView = (h: Html.H<Message>, view: DocumentView) => {
       atLeast(view.access, "edit")
         ? h.a.class("btn").attr("href", `${base}/edit`).children("Edit")
         : null,
-      h.a.class("btn").attr("href", `${base}/history`).children("History"),
+      isVisitor ? null : h.a.class("btn").attr("href", `${base}/history`).children("History"),
       h.a.class("btn").attr("href", exportPathOf(view.id)).attr("download", "").children("Export"),
-      h.button
-        .class("btn")
-        .attr("type", "button")
-        .attr("data-share-button", "")
-        .on("click", sharingMessage(SharingMessage.ClickedShare()))
-        .children("Share"),
+      isVisitor
+        ? null
+        : h.button
+            .class("btn")
+            .attr("type", "button")
+            .attr("data-share-button", "")
+            .on("click", sharingMessage(SharingMessage.ClickedShare()))
+            .children("Share"),
     );
 };
 
 /**
- * A PRD in the reader. The hosted build never has a plan to show, so the reader draws the PRD
- * alone, with the card that says how to connect an implementation.
+ * What a visitor with no account is told of a PRD it cannot read: that it is not available, and
+ * how to sign in, and nothing of the document, not even its title.
  */
-export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
+const notAvailableView = (h: Html.H<Message>) =>
   h.section
     .class("hosted-screen")
     .attr("data-screen", "reader")
+    .attr("data-unavailable", "")
     .children(
-      Opened.match(hosted.documents.opened, {
-        Closed: () => null,
-        Failed: ({ error }) => h.p.attr("role", "alert").children(error),
-        Loading: () =>
-          h.p.attr("role", "status").attr("data-loading", "").children("Loading the PRD..."),
-        Shown: ({ trace, view }) => [
-          documentBarView(h, view),
+      h.h2.children(NOT_AVAILABLE),
+      h.button
+        .class("btn")
+        .attr("type", "button")
+        .attr("data-not-available-sign-in", "")
+        .on("click", hostedMessage(HostedMessage.ClickedSignIn()))
+        .children("Sign in"),
+    );
+
+/**
+ * A PRD in the reader. The hosted build never has a plan to show, so the reader draws the PRD
+ * alone, with the card that says how to connect an implementation. A visitor with no account
+ * reads a public PRD without that card, and is told `Not available` of any other.
+ */
+export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) => {
+  const isVisitor = isOpenAt(hosted.maybeRoute, hosted.account);
+  return Opened.match(hosted.documents.opened, {
+    Closed: () => h.section.class("hosted-screen").attr("data-screen", "reader"),
+    Failed: ({ error }) =>
+      isVisitor
+        ? notAvailableView(h)
+        : h.section
+            .class("hosted-screen")
+            .attr("data-screen", "reader")
+            .children(h.p.attr("role", "alert").children(error)),
+    Loading: () => {
+      const loading = h.p
+        .attr("role", "status")
+        .attr("data-loading", "")
+        .children("Loading the PRD...");
+      // The server's article stays until the PRD that replaces it has arrived.
+      return isVisitor
+        ? h.section.class("hosted-screen").children(loading)
+        : h.section.class("hosted-screen").attr("data-screen", "reader").children(loading);
+    },
+    Shown: ({ trace, view }) =>
+      h.section
+        .class("hosted-screen")
+        .attr("data-screen", "reader")
+        .children(
+          documentBarView(h, view, isVisitor),
           // The slot is always drawn, so a notice that arrives does not move the reader.
           h.div.attr("data-plan-slot", "").children(planNoticeView(h, hosted, view)),
           readerView(
@@ -69,18 +111,21 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
             trace,
             model,
             "",
+            // A reader with a card is the PRD alone; a visitor is given a hidden one, as there is nothing to connect.
             Option.some(
-              connectCardView(
-                h,
-                `${originOf()}${pathOfRoute(readerRoute(view.workspaceId, view))}`,
-                hosted.documents.isConnectCopied,
-              ),
+              isVisitor
+                ? h.aside.attr("hidden", "")
+                : connectCardView(
+                    h,
+                    `${originOf()}${pathOfRoute(readerRoute(view.workspaceId, view))}`,
+                    hosted.documents.isConnectCopied,
+                  ),
             ),
             resolvedLinksOf(hosted),
             backlinksView(h, hosted),
           ),
           // After the reader, so the dialog opening does not move the PRD pane, which would mount it again.
           sharingDialogView(h, hosted.sharing),
-        ],
-      }),
-    );
+        ),
+  });
+};

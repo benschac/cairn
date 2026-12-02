@@ -35,6 +35,7 @@ import {
   type Way,
 } from "./model.ts";
 import { docLinksFollowed, docLinksUpdated } from "./docLinksUpdate.ts";
+import { isOpenAt } from "./guard.ts";
 import { planSourceFollowed, planSourceUpdated } from "./planSource.ts";
 import { HostedRoute, pathOfRoute, routeOfUrl, workspaceOf, workspaceRoute } from "./route.ts";
 import { settingsEntered, settingsUpdated } from "./settingsUpdate.ts";
@@ -207,9 +208,13 @@ const opened = (
     Option.exists(route, (next) => pathOfRoute(current) === pathOfRoute(next)),
   );
   const how: Write = Option.isSome(redirect) ? "replace" : isShown ? "none" : write;
-  const account = Account.guards.SignedIn(hosted.account)
-    ? Account.SignedIn({ me: hosted.account.me, switcher: Switcher.Closed() })
-    : hosted.account;
+  // The switcher shuts, and a sign-in screen drawn in place of a screen gives it back.
+  const account = Account.match(hosted.account, {
+    Checking: (checking) => checking,
+    Failed: (failed) => failed,
+    SignedIn: ({ me }) => Account.SignedIn({ me, switcher: Switcher.Closed() }),
+    SignedOut: (out) => (isShown ? out : UiStruct.evolve(out, { isSigningIn: () => false })),
+  });
   // The workspace a signed-in person opens is the one `/` goes back to, however they got there.
   // Except a `/` that lands on a personal workspace which may be empty, while the person has one
   // team workspace: it is left unremembered until the list shows where they go (`landed`).
@@ -378,20 +383,18 @@ const callbackStatusOf = (error: string): SignInStatus =>
 
 /** What a refused sign-in leaves on the screen: a way the server does not have is taken off it. */
 const refusedWith = (model: Model, hosted: HostedModel, way: Way, refused: Refused): Return =>
-  inAccount(model, hosted, "SignedOut", ({ email, ways }) => ({
+  inAccount(model, hosted, "SignedOut", (account) => ({
     model: withAccount(
       model,
       hosted,
       refused.status === NOT_FOUND
-        ? Account.SignedOut({
-            email,
-            status: SignInStatus.Refused({ message: `${WAYS[way].name} is not turned on here.` }),
-            ways: Array.filter(ways, (offered) => offered !== way),
+        ? UiStruct.evolve(account, {
+            status: () =>
+              SignInStatus.Refused({ message: `${WAYS[way].name} is not turned on here.` }),
+            ways: (ways) => Array.filter(ways, (offered) => offered !== way),
           })
-        : Account.SignedOut({
-            email,
-            status: SignInStatus.Refused({ message: refused.message }),
-            ways,
+        : UiStruct.evolve(account, {
+            status: () => SignInStatus.Refused({ message: refused.message }),
           }),
     ),
   }));
@@ -403,14 +406,14 @@ const signInAsked = (
   way: Way,
   command: (callbackURL: string) => NonNullable<Return["commands"]>[number],
 ): Return =>
-  inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
-    Array.contains(ways, way) && !SignInStatus.guards.Asking(status)
+  inAccount(model, hosted, "SignedOut", (account) =>
+    Array.contains(account.ways, way) && !SignInStatus.guards.Asking(account.status)
       ? {
           commands: [command(callbackOf(hosted))],
           model: withAccount(
             model,
             hosted,
-            Account.SignedOut({ email, status: SignInStatus.Asking(), ways }),
+            UiStruct.evolve(account, { status: () => SignInStatus.Asking() }),
           ),
         }
       : { model },
@@ -433,15 +436,30 @@ const switcherSet = (model: Model, hosted: HostedModel, me: Me, switcher: Switch
 
 const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Return =>
   HostedMessage.match(fact, {
+    ClickedBackFromSignIn: () =>
+      inAccount(model, hosted, "SignedOut", (account) => ({
+        model: withAccount(model, hosted, UiStruct.evolve(account, { isSigningIn: () => false })),
+      })),
+    ClickedSignIn: () =>
+      inAccount(model, hosted, "SignedOut", (account) =>
+        isOpenAt(hosted.maybeRoute, account)
+          ? {
+              model: withAccount(
+                model,
+                hosted,
+                UiStruct.evolve(account, { isSigningIn: () => true }),
+              ),
+            }
+          : { model },
+      ),
     ChangedEmail: ({ email }) =>
-      inAccount(model, hosted, "SignedOut", ({ status, ways }) => ({
+      inAccount(model, hosted, "SignedOut", (account) => ({
         model: withAccount(
           model,
           hosted,
-          Account.SignedOut({
-            email,
-            status: SignInStatus.guards.Asking(status) ? status : SignInStatus.Idle(),
-            ways,
+          UiStruct.evolve(account, {
+            email: () => email,
+            status: (status) => (SignInStatus.guards.Asking(status) ? status : SignInStatus.Idle()),
           }),
         ),
       })),
@@ -566,36 +584,40 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
                   "none",
                 ),
               // A sign-in that sent the person back unsigned says why in the address.
-              SignedOut: ({ ways }) => ({
-                model: withAccount(
+              // What the address names is opened as it is: a public PRD asks for its text with no session.
+              SignedOut: ({ ways }) =>
+                opened(
                   model,
-                  hosted,
-                  Account.SignedOut({
-                    email: "",
-                    status: Option.match(hosted.maybeCallbackError, {
-                      onNone: () => SignInStatus.Idle(),
-                      onSome: callbackStatusOf,
-                    }),
-                    ways,
+                  UiStruct.evolve(hosted, {
+                    account: () =>
+                      Account.SignedOut({
+                        email: "",
+                        // A sign-in that failed shows its reason on the sign-in screen, even at an address anyone may open.
+                        isSigningIn: Option.isSome(hosted.maybeCallbackError),
+                        status: Option.match(hosted.maybeCallbackError, {
+                          onNone: () => SignInStatus.Idle(),
+                          onSome: callbackStatusOf,
+                        }),
+                        ways,
+                      }),
                   }),
+                  hosted.maybeRoute,
+                  "none",
                 ),
-              }),
             }),
         }),
       ),
     SettledMagicLink: ({ result }) =>
-      inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
-        SignInStatus.guards.Asking(status)
+      inAccount(model, hosted, "SignedOut", (account) =>
+        SignInStatus.guards.Asking(account.status)
           ? Result.match(result, {
               onFailure: (refused) => refusedWith(model, hosted, "email", refused),
               onSuccess: () => ({
                 model: withAccount(
                   model,
                   hosted,
-                  Account.SignedOut({
-                    email,
-                    status: SignInStatus.Sent({ email: String.trim(email) }),
-                    ways,
+                  UiStruct.evolve(account, {
+                    status: () => SignInStatus.Sent({ email: String.trim(account.email) }),
                   }),
                 ),
               }),
@@ -603,8 +625,8 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
           : { model },
       ),
     SettledProviderSignIn: ({ provider, result }) =>
-      inAccount(model, hosted, "SignedOut", ({ email, status, ways }) =>
-        SignInStatus.guards.Asking(status)
+      inAccount(model, hosted, "SignedOut", (account) =>
+        SignInStatus.guards.Asking(account.status)
           ? Result.match(result, {
               onFailure: (refused) => refusedWith(model, hosted, provider, refused),
               // The page leaves for the provider's. If the browser brings it back as it was, the
@@ -614,7 +636,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
                 model: withAccount(
                   model,
                   hosted,
-                  Account.SignedOut({ email, status: SignInStatus.Idle(), ways }),
+                  UiStruct.evolve(account, { status: () => SignInStatus.Idle() }),
                 ),
               }),
             })

@@ -78,8 +78,11 @@ export const LiveMessage = UiSchema.TaggedEnum({
 });
 export type LiveMessage = typeof LiveMessage.Type;
 
+/** The code the room closes a socket with when the PRD is made private. */
+export const MADE_PRIVATE = 4410;
+
 /** The codes the room closes a socket with for good: the session ended, access went, the PRD is private. */
-const FINAL_CODES: ReadonlyArray<number> = [4401, 4403, 4410];
+const FINAL_CODES: ReadonlyArray<number> = [4401, 4403, MADE_PRIVATE];
 
 /** Whether a close ends the document's live updates, so that no new socket is tried. */
 export const isFinalClose = (code: number): boolean => Array.contains(FINAL_CODES, code);
