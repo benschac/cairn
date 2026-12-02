@@ -679,7 +679,7 @@ A decision model answers each question in one pass. A question that needs severa
 
 Not in this version: combining side answers into a verdict, fitting thresholds per question from labels, and writing side questions with an optimizer such as [SideQuestions](https://github.com/cmpnd-ai/dspy-side-questions). Each of those changes how a verdict is reached. It needs a change to this PRD, at least 100 labels for the question, and a comparison on labelled examples it was not fitted on that shows it beats the single answer.
 
-prddd stays TypeScript. An optimizer written in another language runs outside this repo and outside `pnpm check`, reads the file `prd labels export` writes and nothing else of prddd's, and hands back a list of side questions with their weights and thresholds. A person brings a result in as a change to the questions and the config, reviewed like any other. An exported example therefore carries everything such a tool needs: the question's wording and criteria, the input, every answer and the label. {#prd.judging-the-plan.side-questions.outside}
+- prddd stays TypeScript. An optimizer written in another language runs outside this repo and outside `pnpm check`, reads the file `prd labels export` writes and nothing else of prddd's, and hands back a list of side questions with their weights and thresholds. A person brings a result in as a change to the questions and the config, reviewed like any other. An exported example therefore carries everything such a tool needs: the question's wording and criteria, the input, every answer and the label. {#prd.judging-the-plan.side-questions.outside}
 
 Done when:
 

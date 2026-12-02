@@ -3500,28 +3500,29 @@ Label = {
 
 `labelQuestionOf(target, question)` in `labels.ts` gives each label question and its answer type:
 
-| Answer type | Questions                                                                       |
-| ----------- | ------------------------------------------------------------------------------- |
-| yes or no   | `faithful`, `inScope`, `buildable`, `matches`, `ordered`, `built`, `oneFeature` |
-| level       | `size`, for a section and for a task, and `reasoning`                           |
-| option      | `model` and `category`, among the names config gives                            |
+| Answer type | Questions                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| yes or no   | `faithful`, `inScope`, `buildable`, `matches`, `ordered`, `built`, `oneFeature`                                                     |
+| level       | `size`, for a section and for a task, `reasoning`, and `risk` and `complexity`, which are asked when a runner catalog is configured |
+| option      | `model` and `category`, among the names config gives                                                                                |
 
 A label whose answer type is not its question's type fails to decode. So a level or option question never holds a yes or no.
 
 **Storing examples.** A new migration adds:
 
 ```sql
-create table judge_examples (id text primary key, target text not null, question text not null, input_hash text not null,
-  input text not null, answers text not null, side text not null, side_key text not null, wording text not null,
-  criteria text not null, provider text not null, model text not null, verdict text not null, at text not null,
-  unique (target, question, input_hash, model, side_key));
+create table judge_examples (id text primary key, call text not null, target text not null, question text not null,
+  input_hash text not null, input text not null, answers text not null, side text not null, side_key text not null,
+  wording text not null, criteria text not null, provider text not null, model text not null, verdict text not null,
+  at text not null, unique (call, question));
 create table labels (id text primary key, example_id text not null, question text not null, answer text not null,
   actor text not null, at text not null, unique (example_id, question, actor));
 ```
 
-`Judge.judge` returns, beside its `Judgments`, the inputs and decisions it asked about, kept in memory. `storeExamples(judgments, asked)` in `examples.ts` writes one row per judgment of a question that was asked. It runs wherever judgments are saved:
+`Judge.judge` returns, beside its `Judgments`, the inputs and decisions it asked about, kept in memory. `storeExamples(judgments, asked)` in `examples.ts` writes one row per judgment of a question that was asked. It runs before a person is shown a judgment:
 
-- in `prd plan`, when the section judgments are saved before the spec decision, and when `judgments.json` is written at step 11;
+- in `prd plan`, when the section judgments are saved before the spec decision;
+- in `prd plan`, once the drafted tasks have their IDs and before the task review is shown, so a `prd label` line printed in that review works whether or not the plan is then approved;
 - in `prd judge`, on every run.
 
 Each row holds:
@@ -3531,7 +3532,7 @@ Each row holds:
 - `wording` and `criteria`: the question's description and its levels' or options' descriptions from its `Decision` definition.
 - `verdict`, `provider` and `model`.
 
-A judgment that was kept without a call adds no row. `on conflict do nothing` keeps a row as it was first written.
+**One row per response.** Each request the judge sends gets an ID when it is sent, and `call` holds it. A row is unique on its call and question. Writing the same response twice adds nothing, with `on conflict do nothing`. A new call on the same input, as `prd judge --fresh` makes, adds a new row, because its answer can differ. A judgment that was kept without a call adds no row.
 
 **Redaction.** `input`, `answers` and `side` go through the `Redactor` before they are written. Redaction fails closed: an example whose redaction fails is not stored. The run prints `example not stored for <target> <question>: redaction failed` and judging goes on.
 
@@ -3540,12 +3541,12 @@ A judgment that was kept without a call adds no row. `on conflict do nothing` ke
 Tests:
 
 - In `labels.test.ts`, a property: every `Label` round-trips through its schema.
-- A `reasoning` label answered `yes`, and a `model` label answered with `{ type: "yesNo" }`, are each refused. A `model` label answered with an option and a section `size` label answered with a level both decode. (proves prd.judging-the-plan.labels.record#v2)
+- A `reasoning` label answered `yes`, and a `model` label answered with `{ type: "yesNo" }`, are each refused. A `model` label answered with an option and a section `size` label answered with a level both decode, and so does a `risk` label answered with one of its levels. (proves prd.judging-the-plan.labels.record#v2)
 - In `examples.test.ts`, with the scripted judge in a temporary repository:
   - `prd judge` stores one row per judgment asked, holding the section text and every answer, side answers included.
   - The section is then edited. Its first row still holds the original text and answers. (proves prd.judging-the-plan.labels.example#v1)
   - After the section is judged again, a second row exists, and only the first row has the label given before the edit. (proves prd.judging-the-plan.labels.example#v2)
-- A second `prd judge` with nothing changed adds no row.
+- A second `prd judge` with nothing changed adds no row. A `prd judge --fresh` that follows adds a second row for the same input, and the first row is as it was.
 - A `Redactor` that fails leaves no row and prints the warning.
 
 #### `prd label` {#spec.judging.labels.prd-label}
@@ -3560,7 +3561,7 @@ Tests:
 - **Question.** A label question (see `spec.judging.labels.example-store`).
 - **Answer.** `yes` or `no` for a yes or no question; a level; or an option name.
 
-**Which example it labels.** The label goes on the newest `judge_examples` row for that target and question. It does so whatever that row's verdict is: `pass`, `flag` or `unsure`.
+**Which example it labels.** The label goes on the example of the judgment the person was shown: the newest `judge_examples` row for that target and question whose `input_hash` is the one the current judgment in `judgments.json` records. It does so whatever that row's verdict is: `pass`, `flag` or `unsure`. A row for an earlier input is never used, so a label cannot land on text the person did not review.
 
 **Who gives it.** The actor is `human:<git user.name>`, as for `prd approve`. A person who labels the same example and question again replaces their own earlier label. This is the upsert on `(example_id, question, actor)`. The command prints `labelled t3 size too_large (example ex_…, judged flag)`.
 
@@ -3568,7 +3569,7 @@ Tests:
 
 - An unknown target or question.
 - An answer outside the question's type, with a message that lists the allowed answers.
-- No stored example: `t3 has no recorded judgment of size. Run prd judge first.`
+- No current judgment of that question, or no stored example for its input: `t3 has no stored example of its size judgment. Run prd judge --fresh.` A plain `prd judge` would keep the judgment without a call and store nothing, so the message names `--fresh`.
 - An unset `user.name`.
 
 **Writes.** The command writes only the `labels` table in `cairn.db`. It never touches `manifest.json`, `spec.md`, `spec.json`, `judgments.json` or `events.jsonl`.
@@ -3593,7 +3594,7 @@ Tests:
   - `manifest.json`, `spec.md`, `spec.json` and `judgments.json` are byte for byte as they were.
   - A `prd judge` that follows gives that task the same verdicts, model and gate. (proves prd.judging-the-plan.labels#v2)
 - Two people label one example `yes` and `no`. Both labels are kept and the example is disputed. When one of them labels `yes` again, the dispute ends. A person's label on an example that has an outcome label leaves only the person's. (proves prd.judging-the-plan.labels#v3)
-- `prd label t3 model yes` is refused and lists the model names. A target with no example is refused with the message above.
+- `prd label t3 model yes` is refused and lists the model names. A target with no example is refused with the message above. So is a section that was edited and judged again with a `Redactor` that fails: its earlier example is not labelled.
 
 #### Outcome labels {#spec.judging.labels.outcome-labels}
 
@@ -3605,12 +3606,12 @@ Tests:
 
 The rules, in the order they are read:
 
-| Outcome                                                                                                          | Labels                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| First attempt verified                                                                                           | `size` `right`; `model` `enough` for the model it ran on; `reasoning` `enough` for the level it ran on                            |
-| An attempt failed for `checks` or `agent`, and a later escalation verified                                       | `model` `not enough` for the first model when the escalation changed the model; `reasoning` `not enough` when it raised the level |
-| An attempt failed for `checks` or `agent`, and a later `failed` event with a `human:` actor carries `replacedBy` | `size` `too_large`                                                                                                                |
-| Every failed attempt failed for `infra` or `upstream`                                                            | None                                                                                                                              |
+| Outcome                                                                                                          | Labels                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First attempt verified                                                                                           | `size` `right`; `model` `enough` for the model it ran on; `reasoning` `enough` for the level it ran on                                                                                       |
+| An attempt failed for `checks` or `agent`, and a later escalation verified                                       | `model` `not enough` for the model that failed attempt ran on, when the escalation changed the model; `reasoning` `not enough` for the level it ran at, when the escalation raised the level |
+| An attempt failed for `checks` or `agent`, and a later `failed` event with a `human:` actor carries `replacedBy` | `size` `too_large`                                                                                                                                                                           |
+| Every failed attempt failed for `infra` or `upstream`                                                            | None                                                                                                                                                                                         |
 
 **Breaking a task up.** The table needs a record of a person breaking a task into smaller ones. The contract has none, so `StatusEvent` gains `replacedBy?: Array<TaskId>`. The person or the orchestrator writes it with `appendEvent` when they break the task up. That field is my choice.
 
@@ -3622,17 +3623,19 @@ The rules, in the order they are read:
 
 Each label carries its rule as its `reason`.
 
+**Which attempt.** A `not enough` label names what the attempt that failed for `checks` or `agent` ran with, never an earlier attempt. If model A fails for `infra`, B fails for `checks` and C verifies, B is `not enough` and A gets no label.
+
 Tests:
 
 - A property: no task whose failed attempts are all `infra` or `upstream` gets a label from those attempts.
 - A task verified on its first attempt gets `size` `right`, and `model` and `reasoning` `enough` for what ran. (proves prd.judging-the-plan.labels.outcomes#v1)
-- A task that failed for `checks` and then verified after an escalation from sonnet to opus gets `model` `not enough` for sonnet. A task with a human `failed` event that carries `replacedBy` gets `size` `too_large`. (proves prd.judging-the-plan.labels.outcomes#v2)
+- A task that failed for `checks` and then verified after an escalation from sonnet to opus gets `model` `not enough` for sonnet. A task whose haiku attempt failed for `infra`, whose sonnet attempt failed for `checks` and that verified on opus gets `not enough` for sonnet and nothing for haiku. A task with a human `failed` event that carries `replacedBy` gets `size` `too_large`. (proves prd.judging-the-plan.labels.outcomes#v2)
 - A task whose only failure was `infra`, and that verified on a retry, gets no label from the failed attempt. (proves prd.judging-the-plan.labels.outcomes#v3)
 - An old event without `replacedBy` decodes.
 
 #### Export {#spec.judging.labels.export}
 
-- Implements: `prd.judging-the-plan.labels.record`, `prd.judging-the-plan.labels.export`, `prd.cli.label`
+- Implements: `prd.judging-the-plan.labels.record`, `prd.judging-the-plan.labels.export`, `prd.judging-the-plan.side-questions.outside`, `prd.cli.label`
 - Files: `packages/cli/src/commands/labels.ts`, `packages/cli/src/commands/index.ts`, `packages/cli/src/main.ts`, `packages/contract/src/labels.ts`, `.gitignore`, `packages/cli/test/labels-export.test.ts`
 - Depends on: `spec.judging.labels.outcome-labels`, `spec.refactors.atomic-writes`
 
@@ -3648,6 +3651,7 @@ LabelledExample = {
   model: string
   input: unknown // the encoded input, as stored
   answers: unknown // every decision as answered, side answers included
+  side: Array<SideAnswer> // each side answer with the wording that was asked and its wording hash
   verdict: "pass" | "flag" | "unsure"
   labels: NonEmptyArray<Label> // the effective labels
   disputed: boolean
@@ -3668,6 +3672,7 @@ Tests:
 - Every line of an export of three labelled examples decodes as one `LabelledExample`. (proves prd.judging-the-plan.labels.export#v1)
 - A judged section whose text holds `sk-ant-` followed by a key exports with `[REDACTED:anthropic]` in its place. (proves prd.judging-the-plan.labels.export#v2)
 - After `prd label t3 size too_large`, the exported line's label holds the question `size`, the target t3, the answer `too_large`, the source `person`, the `human:` actor and the time it was given. (proves prd.judging-the-plan.labels.record#v1)
+- Two labelled examples of one section, judged before and after a side question was reworded, export with that side answer under two different wording hashes.
 - An example with no label is not exported.
 
 #### Review hints {#spec.judging.labels.review-hints}
@@ -3676,9 +3681,9 @@ Tests:
 - Files: `packages/core/src/labels.ts`, `packages/cli/src/commands/plan.ts`, `packages/cli/src/operations/plan.ts`, `packages/cli/test/plan.test.ts`
 - Depends on: `spec.judging.labels.prd-label`, `spec.cli.agent-access.review-checkpoints`
 
-`labelHintOf(judgment)` in `packages/core/src/labels.ts` is pure. For a `flag` or `unsure` judgment, it gives the command that would settle it, listing the allowed answers: `prd label t12 size too_small|right|too_large`. A `draft` target has no ID and gets no hint.
+`labelHintOf(judgment)` in `packages/core/src/labels.ts` is pure. For a `flag` or `unsure` judgment, it gives the commands that would settle it, one complete command per allowed answer, each on its own line: `prd label t12 size too_small`, `prd label t12 size right` and `prd label t12 size too_large`. No line holds a `|`, so pasting one into a shell runs that one command. A `draft` target has no ID and gets no hint.
 
-Both reviews print the hint on the line after each `flag` or `unsure` judgment. It also goes in the review's `judged` lines, so an MCP decision carries it too. The question that follows is unchanged, and the run neither waits for a label nor reads one.
+Both reviews print the hint on the lines after each `flag` or `unsure` judgment. It also goes in the review's `judged` lines, so an MCP decision carries it too. The question that follows is unchanged, and the run neither waits for a label nor reads one.
 
 Tests:
 
@@ -3687,7 +3692,7 @@ Tests:
 
 #### Judge stats {#spec.judging.labels.judge-stats}
 
-- Implements: `prd.judging-the-plan.labels`, `prd.judging-the-plan.labels.stats`, `prd.judging-the-plan.side-questions.stats`
+- Implements: `prd.judging-the-plan.labels`, `prd.judging-the-plan.labels.stats`, `prd.judging-the-plan.side-questions`, `prd.judging-the-plan.side-questions.stats`
 - Files: `packages/core/src/judge-stats.ts`, `packages/cli/src/commands/stats.ts`, `packages/core/test/judge-stats.test.ts`, `packages/cli/test/stats.test.ts`
 - Depends on: `spec.judging.labels.outcome-labels`, `spec.status.cairn-stats`, `spec.judging.side-questions.recording`
 
@@ -3700,7 +3705,7 @@ Tests:
 - A yes or no label agrees with `pass` on `yes` and with `flag` on `no`.
 - A `size` label agrees with `pass` on `right`, and with `flag` when the judge's label equals the labelled level.
 - An `option` or `level` label on `model`, `reasoning` or `category` agrees when the judge's label is the labelled value.
-- An `enough` label agrees when the judge chose what ran and the label is `enough`. It also agrees when the judge chose something else, a higher level for reasoning, and the label is `not enough`.
+- An `enough` label is scored only when the judge chose what ran. It agrees when the label is `enough` and disagrees when it is `not enough`. When the judge chose something else, the example is counted as `unscored` and adds to no agreement: the attempts settle nothing about a model or level that did not run.
 
 I chose these rules; the PRD does not give them.
 
@@ -3733,6 +3738,8 @@ Tests:
 - A question with 29 labels prints its count and no rates. After a thirtieth label, the rates appear. (proves prd.judging-the-plan.labels.stats#v2)
 - With labels on `faithful`, each of its side questions shows the labelled answers split under its yes and its no. (proves prd.judging-the-plan.side-questions.stats#v1)
 - Two people disagreeing on one example leave it out of the agreement and split, and counted as disputed. (proves prd.judging-the-plan.labels#v3)
+- A fixture holds labelled examples of one section judged before and after a side question was reworded. `prd stats --judge` lists the old wording, marked `earlier wording`, with its own counts, apart from the new. (proves prd.judging-the-plan.side-questions#v2)
+- A judge that chose opus for a task that verified on sonnet adds to `unscored` and to no agreement.
 
 ### Side questions {#spec.judging.side-questions}
 
@@ -3774,8 +3781,8 @@ The first questions:
   - `statements`: every done-when statement of its PRD sections has a test that proves it;
   - `edges`: it says what happens in each failure or empty case its PRD sections mention.
 - `inScope`:
-  - `noExtraCommand`: it adds no command, flag or setting its PRD sections do not name;
-  - `noExtraStore`: it adds no stored field or file its PRD sections do not need.
+  - `no-extra-command`: it adds no command, flag or setting its PRD sections do not name;
+  - `no-extra-store`: it adds no stored field or file its PRD sections do not need.
 
 **One request.** `withSideQuestions(definition, sides)` in `questions.ts` adds one probability decision per side question to the section definition. Each is named `side.<question>.<id>`. With side questions on, `Judge` asks the extended definition in the one `decideSettled` request per target it already makes. The input is sent once and the request count does not change. The wording's SHA-256, `wordingHash`, identifies the side question from then on.
 
@@ -3800,12 +3807,13 @@ SideAnswer = { id: Slug; wording: string; wordingHash: Sha256Hex; answer: Probab
 - **Where it is recorded.** A side answer goes on the `faithful` or `inScope` judgment it belongs to, with the exact wording that was asked.
 - **No verdict.** A side answer has no verdict.
 - **What it does not touch.** `verdictOf`, `routeOf`, `refine`, the split rules and `prd judge --strict` never read `side`. Each verdict still comes from one answer to one question.
-- **Run cost.** The run log records each call's cost as it does now.
+- **Run cost.** The run log records each judge call as it does now. Its entry holds the call's cost when the provider reports one and `unknown` when it does not, as the gateway to Jev does not today. A cost is never guessed from the number of questions.
 - **Examples.** The example store writes `side` and the side questions' wording hashes, sorted and joined, as `side_key`.
 
 **Rewording.** A reworded side question has a new hash.
 
-- `Judge.judge` keeps a previous judgment only when side questions are off, or when its side wording hashes equal the current set. Otherwise it asks again.
+- With side questions on, `Judge.judge` keeps a previous judgment only when its side wording hashes equal the current set. Otherwise it asks again.
+- With side questions off, a previous judgment is kept without its side answers: its `side` is written as `[]` and no call is made.
 - The answers to the old wording stay in `judge_examples` under the old hash, and are never mixed with the new.
 
 Tests:
@@ -3813,11 +3821,11 @@ Tests:
 - With side questions on, a section's `faithful` and `inScope` judgments each list one side answer per declared side question. Each has its wording, its hash and its answer, and none has a verdict. (proves prd.judging-the-plan.side-questions.advisory#v1)
 - With every main answer passing and one side answer at 0.05, `prd judge --strict` exits 0. (proves prd.judging-the-plan.side-questions.advisory#v2)
 - A `prd plan --yes` with scripted answers, run once with side questions off and once on, writes the same `manifest.json`. Its `judgments.json` has the same verdicts, actions and recommendations once `side` is removed. (proves prd.judging-the-plan.side-questions.advisory#v3)
-- With `judge.sideQuestions` off, no judgment has a side answer. With it on, every section judgment of `faithful` and `inScope` has them, and the run log records a cost for each judge call that reported one. (proves prd.judging-the-plan.side-questions#v1)
+- With `judge.sideQuestions` off, no judgment has a side answer. With it on, every section judgment of `faithful` and `inScope` has them, and with a scripted provider that reports $0.002 for a call the run log shows that cost on the call, and `unknown` for a call that reports none. (proves prd.judging-the-plan.side-questions#v1)
+- Side questions are turned off after a run with them on. The next `prd judge` makes no call, and no judgment has a side answer.
 - After a side question's wording is changed:
   - The section is asked again.
-  - The earlier example still holds the old wording's answers.
-  - `prd stats --judge` lists the old wording, marked `earlier wording`, with its own counts, apart from the new. (proves prd.judging-the-plan.side-questions#v2)
+  - The earlier example still holds the old wording's answers, under the old wording's hash.
 
 ## Status {#spec.status}
 
