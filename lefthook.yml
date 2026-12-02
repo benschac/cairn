@@ -1,4 +1,4 @@
-# Run the fast checks on commit. GitHub Actions runs the full suite at the stack tip.
+# Run the fast checks on commit. GitHub Actions runs the full suite on each push to main.
 pre-commit:
   commands:
     check:

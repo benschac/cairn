@@ -1,4 +1,4 @@
-// Run the full local check and record its clean HEAD for the optional --skip-ci landing path.
+// Run the full local check and record its clean HEAD, so pnpm land can say whether one covers the stack tip.
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -37,7 +37,7 @@ class TipUnchecked extends Schema.TaggedError<TipUnchecked>()("TipUnchecked", {
 }) {
   override readonly [Runtime.errorReported] = false;
   override get message() {
-    return `No local check covers ${this.tip}. Wait for CI or run pnpm check at the stack tip before landing with --skip-ci.`;
+    return `No local check covers ${this.tip}. Run pnpm check at the stack tip to record one.`;
   }
 }
 

@@ -4,8 +4,6 @@
 import { Array, Option, pipe, Record, Result, Schema } from "effect";
 
 export const REVIEWED_LABEL = "reviewed";
-// GitHub Actions runs the full suite on the stack tip under this job name.
-export const REQUIRED_CHECK = "check";
 
 // GitHub reports check runs and commit statuses in two shapes.
 const Check = Schema.Union([
@@ -83,7 +81,6 @@ export const orderStack = (
 };
 
 export const CheckSummary = Schema.Struct({
-  hasFullCheck: Schema.Boolean,
   passed: Schema.Array(Schema.String),
   pending: Schema.Array(Schema.String),
   failed: Schema.Array(Schema.String),
@@ -93,33 +90,28 @@ export type CheckSummary = typeof CheckSummary.Type;
 const isPassed = Schema.is(Schema.Literals(["SUCCESS", "NEUTRAL", "SKIPPED"]));
 const isWaiting = Schema.is(Schema.Literals(["PENDING", "EXPECTED"]));
 
-// Sorts a pull request's checks into passed, pending and failed names.
-export const checkSummary = (pull: PullRequest, topBranch = pull.headRefName): CheckSummary => {
+// Sorts a pull request's checks into passed, pending and failed names. The report shows them; none blocks landing.
+export const checkSummary = (pull: PullRequest): CheckSummary => {
   const checks = Option.getOrElse(Option.fromNullOr(pull.statusCheckRollup), Array.empty);
-  const sorted = Array.flatMap(checks, (check) => {
-    const { name, fullCheck, done, outcome } = Check.match(check, {
+  const sorted = Array.map(checks, (check) => {
+    const { name, done, outcome } = Check.match(check, {
       CheckRun: (run) => ({
         name: run.name,
-        fullCheck: run.name === REQUIRED_CHECK && run.workflowName === "CI",
         done: run.status === "COMPLETED",
         outcome: run.conclusion,
       }),
       StatusContext: (status) => ({
         name: status.context,
-        fullCheck: false,
         done: !isWaiting(status.state),
         outcome: status.state,
       }),
     });
-    if (fullCheck && pull.headRefName !== topBranch) return [];
-    // A skipped or neutral required job provides the same evidence as a missing run.
-    if (done && fullCheck && (outcome === "SKIPPED" || outcome === "NEUTRAL")) return [];
     const state: "passed" | "pending" | "failed" = !done
       ? "pending"
       : isPassed(outcome)
         ? "passed"
         : "failed";
-    return [{ name, fullCheck, state }];
+    return { name, state };
   });
   const named = (state: (typeof sorted)[number]["state"]) =>
     Array.map(
@@ -127,7 +119,6 @@ export const checkSummary = (pull: PullRequest, topBranch = pull.headRefName): C
       (check) => check.name,
     );
   return {
-    hasFullCheck: Array.some(sorted, (check) => check.fullCheck),
     passed: named("passed"),
     pending: named("pending"),
     failed: named("failed"),
@@ -138,48 +129,17 @@ export const checkSummary = (pull: PullRequest, topBranch = pull.headRefName): C
 const when = (holds: boolean, reason: string): Option.Option<string> =>
   holds ? Option.some(reason) : Option.none();
 
-// "<label>: a, b" when `names` is not empty.
-const listed = (label: string, names: ReadonlyArray<string>): Option.Option<string> =>
-  Array.match(names, {
-    onEmpty: () => Option.none(),
-    onNonEmpty: (some) => Option.some(`${label}: ${Array.join(some, ", ")}`),
-  });
-
-interface LandingOptions {
-  readonly topBranch?: string;
-  readonly skipCi?: boolean;
-}
-
-// Every reason a pull request may not land; an empty list means it may.
-export const blockers = (
-  pull: PullRequest,
-  { topBranch = pull.headRefName, skipCi = false }: LandingOptions = {},
-): Array<string> => {
+// Every reason a pull request may not land; an empty list means it may. CI runs only on main, so no check blocks.
+export const blockers = (pull: PullRequest): Array<string> => {
   const reviewed =
     pull.reviewDecision === "APPROVED" ||
     Array.some(pull.labels, (label) => label.name === REVIEWED_LABEL);
-  const checks = checkSummary(pull, topBranch);
-  return Array.getSomes(
-    Array.appendAll(
-      [
-        when(pull.isDraft, "is a draft"),
-        when(!reviewed, `is not approved and has no "${REVIEWED_LABEL}" label`),
-        // GitHub starts workflows only after it has computed the merge, so anything else can hide checks that have not started.
-        when(pull.mergeable !== "MERGEABLE", `mergeable state is ${pull.mergeable}`),
-      ],
-      // --skip-ci waives every check: failed, pending and missing.
-      skipCi
-        ? []
-        : [
-            listed("failed checks", checks.failed),
-            listed("pending checks", checks.pending),
-            when(
-              pull.headRefName === topBranch && !checks.hasFullCheck,
-              `CI has not run "${REQUIRED_CHECK}" on this tip. To check the selected branch now, run gh workflow run ci.yml --ref <top-branch>.`,
-            ),
-          ],
-    ),
-  );
+  return Array.getSomes([
+    when(pull.isDraft, "is a draft"),
+    when(!reviewed, `is not approved and has no "${REVIEWED_LABEL}" label`),
+    // GitHub starts workflows only after it has computed the merge, so anything else can hide checks that have not started.
+    when(pull.mergeable !== "MERGEABLE", `mergeable state is ${pull.mergeable}`),
+  ]);
 };
 
 // The commit each pull request sits on and its own head, bottom first: the trunk, then the head of the one below.

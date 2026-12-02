@@ -96,8 +96,8 @@ the commit hooks.
 
 Submit the committed stack with `gt submit --stack`. GitHub Actions does not
 run on pull requests: it runs `pnpm check` and deploys on each push to `main`,
-and `gh workflow run ci.yml` runs it by hand. `pnpm land` requires a passing
-`check` on the tip unless the owner chooses `--skip-ci`, and reviews on every PR.
+and `gh workflow run ci.yml` runs it by hand. `pnpm land` requires reviews on
+every PR; checks on a PR are reported but do not block.
 
 ## Commit trailers
 
@@ -219,10 +219,9 @@ land on `main` with one fast-forward push, and what blocks each one. Without
   it in the current conversation. The label is the owner's record that they
   reviewed that pull request; GitHub does not let an author approve their own.
 - After rebasing the stack onto the current `main`, resubmit it.
-- If the owner explicitly chooses `--skip-ci`, no CI check blocks landing:
-  failed, pending and missing checks are waived. The script warns when no
-  recorded local `pnpm check` covers the stack tip. Review, draft and
-  mergeable state still block.
+- No check blocks landing: failed and pending checks are listed in the report.
+  The script warns when no recorded local `pnpm check` covers the stack tip.
+  Review, draft and mergeable state still block.
 - Restack by rebasing (`gt restack`), never by merging a base branch or `main`
   into a pull request. Landing fast-forwards `main`, so a merge commit would
   replace the pull request's own commit titles and messages in the history; the

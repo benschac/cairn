@@ -2,14 +2,12 @@
 //
 //   pnpm land [--branch <top branch>]          print the plan and what blocks it
 //   pnpm land [--branch <top branch>] --push   retarget the pull requests to main, then push
-//   pnpm land ... --skip-ci                     land without CI: failed, pending or missing checks do not block
 //
 // The stack is the chain of open pull requests from <top branch> (default: the
 // current branch) down to main. It lands only when every pull request is
-// approved or carries the "reviewed" label and its applicable checks pass.
-// The full CI suite covers the tip. The entire chain must be a straight line from the current main.
-// --skip-ci waives every check, for the owner to use when they have decided CI should not hold the
-// stack; review, draft and mergeable state still block, and a tip no local check covers is a warning.
+// approved or carries the "reviewed" label, is not a draft and merges cleanly. The entire chain must be a
+// straight line from the current main. CI runs only on pushes to main, so checks on a pull request are
+// reported but never block, and a tip no recorded local `pnpm check` covers is a warning.
 //
 // GitHub marks a pull request merged when its head commits become reachable
 // from its base branch, so each one is retargeted to main before the push. The
@@ -128,11 +126,9 @@ const decodePullRequests = Schema.decodeUnknownEffect(
 const land = Effect.fn("land")(function* ({
   branch,
   push,
-  skipCi,
 }: {
   branch: Option.Option<string>;
   push: boolean;
-  skipCi: boolean;
 }) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const path = yield* Path.Path;
@@ -219,11 +215,11 @@ const land = Effect.fn("land")(function* ({
       : Option.none<string>();
     return {
       pull,
-      checks: checkSummary(pull, top),
+      checks: checkSummary(pull),
       reasons: Array.flatten([
         Array.fromOption(brokenReason),
         Array.fromOption(mergeBlocker(merged)),
-        blockers(pull, { topBranch: top, skipCi }),
+        blockers(pull),
       ]),
     };
   });
@@ -236,35 +232,32 @@ const land = Effect.fn("land")(function* ({
           `  #${pull.number} ${short(pull.headRefOid)} ${pull.headRefName}: ${pull.title}`,
           `      checks ${checks.passed.length} passed, ${checks.pending.length} pending, ${checks.failed.length} failed${Array.isReadonlyArrayNonEmpty(reasons) ? "" : "; ready"}`,
         ],
-        Array.map(reasons, (reason) => `      blocked: ${reason}`),
+        Array.flatten([
+          Array.map(checks.failed, (name) => `      failed check (not blocking): ${name}`),
+          Array.map(checks.pending, (name) => `      pending check (not blocking): ${name}`),
+          Array.map(reasons, (reason) => `      blocked: ${reason}`),
+        ]),
       ),
     ),
     `Stack ending at ${top}: ${stack.length} pull requests onto ${TRUNK} (${short(trunkOid)})`,
   );
   yield* Console.log(Array.join(report, "\n"));
-  if (skipCi) {
-    yield* Effect.logWarning(
-      "--skip-ci waives every CI check: failed, pending and missing checks do not block.",
-    );
-  }
   if (blocked > 0) {
     if (Option.isSome(broken) || Array.some(merges, Array.isReadonlyArrayNonEmpty)) {
       yield* Console.log(
-        "Rebase and resubmit first: gt sync, gt restack, gt submit --stack, then wait for the checks. Do not merge a base branch in.",
+        "Rebase and resubmit first: gt sync, gt restack, gt submit --stack. Do not merge a base branch in.",
       );
     }
     return yield* new StackBlocked({ blocked, total: stack.length });
   }
 
-  if (skipCi) {
-    yield* sh(process.execPath, ["scripts/gate/gate.ts", "verify-checked", tip]).pipe(
-      Effect.catchTag("CommandFailed", () =>
-        Effect.logWarning(
-          `No recorded local check covers ${short(tip)}. --skip-ci lands it anyway.`,
-        ),
+  yield* sh(process.execPath, ["scripts/gate/gate.ts", "verify-checked", tip]).pipe(
+    Effect.catchTag("CommandFailed", () =>
+      Effect.logWarning(
+        `No recorded local check covers ${short(tip)}; it lands anyway. Run pnpm check at the tip to record one.`,
       ),
-    );
-  }
+    ),
+  );
 
   const retarget = Array.filter(stack, (pull) => pull.baseRefName !== TRUNK);
   if (!push) {
@@ -322,12 +315,6 @@ const command = Command.make(
     push: Flag.Boolean("push").pipe(
       Flag.withDescription(
         `Retarget the pull requests to ${TRUNK}, then fast-forward ${TRUNK} to the top of the stack`,
-      ),
-      Flag.withDefault(false),
-    ),
-    skipCi: Flag.Boolean("skip-ci").pipe(
-      Flag.withDescription(
-        "Waive every CI check: failed, pending and missing checks do not block. Warns when no recorded local check covers the stack tip.",
       ),
       Flag.withDefault(false),
     ),

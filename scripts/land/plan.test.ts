@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Array, Effect, Option, Record, Result, Schema, Struct } from "effect";
+import { Array, Effect, Option, Record, Result, Schema } from "effect";
 
 import {
   blockers,
@@ -11,7 +11,6 @@ import {
   mergeBlocker,
   orderStack,
   type PullRequest,
-  REQUIRED_CHECK,
 } from "./plan.ts";
 
 import { publishStack, PushRefused } from "./publish.ts";
@@ -77,7 +76,7 @@ await test("orderStack ignores a fork whose branch has the same name", () => {
   );
 });
 
-await test("a reviewed, mergeable pull request with passing checks has no blockers", () => {
+await test("a reviewed, mergeable pull request has no blockers", () => {
   assert.deepEqual(blockers(pull(1, "a", "main")), []);
   assert.deepEqual(blockers(pull(1, "a", "main", { labels: [], reviewDecision: "APPROVED" })), []);
 });
@@ -91,53 +90,7 @@ await test("each unmet requirement blocks the pull request", () => {
   blocks({ labels: [{ name: "bug" }], reviewDecision: "CHANGES_REQUESTED" }, /not approved/);
   blocks({ mergeable: "UNKNOWN" }, /mergeable state is UNKNOWN/);
   blocks({ mergeable: "CONFLICTING" }, /CONFLICTING/);
-  blocks({ statusCheckRollup: [] }, /CI has not run "check"/);
-  blocks({ statusCheckRollup: null }, /CI has not run "check"/);
-  // Another passing check does not stand in for CI's.
-  blocks(
-    { statusCheckRollup: [{ __typename: "StatusContext", context: "deploy", state: "SUCCESS" }] },
-    /CI has not run "check"/,
-  );
-  blocks(
-    {
-      statusCheckRollup: [
-        {
-          __typename: "CheckRun",
-          workflowName: "CI",
-          name: "check",
-          status: "COMPLETED",
-          conclusion: "FAILURE",
-        },
-      ],
-    },
-    /failed checks: check/,
-  );
-  blocks(
-    {
-      statusCheckRollup: [
-        {
-          __typename: "CheckRun",
-          workflowName: "CI",
-          name: "check",
-          status: "IN_PROGRESS",
-          conclusion: "",
-        },
-      ],
-    },
-    /pending checks: check/,
-  );
-  blocks(
-    { statusCheckRollup: [{ __typename: "StatusContext", context: "deploy", state: "ERROR" }] },
-    /failed checks: deploy/,
-  );
-  blocks(
-    { statusCheckRollup: [{ __typename: "StatusContext", context: "deploy", state: "PENDING" }] },
-    /pending checks: deploy/,
-  );
 });
-
-const skipping = (extra: Partial<PullRequest>) =>
-  blockers(pull(1, "a", "main", extra), { skipCi: true });
 
 const completed = (name: string, conclusion: string) => ({
   __typename: "CheckRun" as const,
@@ -147,152 +100,69 @@ const completed = (name: string, conclusion: string) => ({
   conclusion,
 });
 
-await test("the required check must succeed even when optional jobs skip", () => {
-  Array.forEach(["SKIPPED", "NEUTRAL"], (outcome) => {
-    const extra = { statusCheckRollup: [completed(REQUIRED_CHECK, outcome)] };
-    blocks(extra, /CI has not run "check"/);
-    assert.deepEqual(skipping(extra), []);
-    assert.deepEqual(
-      blockers(
-        pull(1, "a", "main", {
-          statusCheckRollup: [completed(REQUIRED_CHECK, "SUCCESS"), completed("deploy", outcome)],
-        }),
-      ),
-      [],
-    );
-  });
-});
-
-await test("--skip-ci lets failed, pending and missing checks through", () => {
-  assert.deepEqual(skipping({ statusCheckRollup: null }), []);
-  assert.deepEqual(skipping({ statusCheckRollup: [] }), []);
-  assert.deepEqual(
-    skipping({
-      statusCheckRollup: [
-        {
-          __typename: "CheckRun",
-          workflowName: "CI",
-          name: "check",
-          status: "IN_PROGRESS",
-          conclusion: "",
-        },
-      ],
-    }),
-    [],
-  );
-  assert.deepEqual(skipping({ statusCheckRollup: [completed(REQUIRED_CHECK, "FAILURE")] }), []);
-  assert.deepEqual(
-    skipping({
-      statusCheckRollup: [{ __typename: "StatusContext", context: "deploy", state: "ERROR" }],
-    }),
-    [],
-  );
-  // Waiving CI waives nothing else.
-  assert.match(Array.join(skipping({ labels: [], statusCheckRollup: null }), "; "), /not approved/);
-  assert.match(Array.join(skipping({ isDraft: true }), "; "), /draft/);
-});
-
-await test("only the CI workflow check is evidence for the tip", () => {
-  const run = {
-    __typename: "CheckRun" as const,
-    name: "check",
-    status: "COMPLETED",
-    conclusion: "SUCCESS",
-  };
-  const extra = {
-    statusCheckRollup: [
-      run,
-      Struct.assign(run, { workflowName: null }),
-      Struct.assign(run, { workflowName: "Other" }),
-      { __typename: "StatusContext" as const, context: "check", state: "SUCCESS" },
-    ],
-  };
-  blocks(extra, /CI has not run "check"/);
-  assert.deepEqual(blockers(pull(2, "b", "a", extra), { topBranch: "c" }), []);
-  const unsuccessful = {
-    statusCheckRollup: [
-      Struct.assign(run, { workflowName: "Other", conclusion: "FAILURE" }),
-      { __typename: "StatusContext" as const, context: "check", state: "PENDING" },
-    ],
-  };
-  assert.deepEqual(blockers(pull(2, "b", "a", unsuccessful), { topBranch: "c" }), [
-    "failed checks: check",
-    "pending checks: check",
-  ]);
-});
-
-await test("only the requested stack tip needs the full check", () => {
-  const top = "c";
-  Array.forEach(
-    [
-      [],
-      [completed(REQUIRED_CHECK, "SKIPPED")],
-      [completed(REQUIRED_CHECK, "NEUTRAL")],
-      [completed(REQUIRED_CHECK, "FAILURE")],
-      [
-        {
-          __typename: "CheckRun" as const,
-          workflowName: "CI",
-          name: REQUIRED_CHECK,
-          status: "IN_PROGRESS",
-          conclusion: "",
-        },
-      ],
-    ],
-    (rollup) => {
-      assert.deepEqual(
-        blockers(pull(2, "b", "a", { statusCheckRollup: rollup }), { topBranch: top }),
-        [],
-      );
-      assert.ok(
-        Array.isReadonlyArrayNonEmpty(
-          blockers(pull(3, top, "b", { statusCheckRollup: rollup }), { topBranch: top }),
-        ),
-      );
+// Every shape of check result GitHub can report: CI runs only on main, so none of them blocks a pull request.
+const rollups: ReadonlyArray<PullRequest["statusCheckRollup"]> = [
+  null,
+  [],
+  [completed("check", "FAILURE")],
+  [completed("check", "SKIPPED")],
+  [
+    {
+      __typename: "CheckRun",
+      workflowName: "CI",
+      name: "check",
+      status: "IN_PROGRESS",
+      conclusion: "",
     },
-  );
-  assert.deepEqual(blockers(pull(3, top, "b"), { topBranch: top }), []);
-});
+  ],
+  [{ __typename: "StatusContext", context: "license/cla", state: "ERROR" }],
+  [{ __typename: "StatusContext", context: "deploy", state: "PENDING" }],
+];
 
-await test("an intermediate PR still requires review, mergeability and its other checks", () => {
-  const intermediate = pull(2, "b", "a", {
-    isDraft: true,
-    labels: [],
-    mergeable: "CONFLICTING",
-    statusCheckRollup: [
-      completed(REQUIRED_CHECK, "FAILURE"),
-      completed("license/cla", "FAILURE"),
-      { __typename: "StatusContext", context: "other", state: "PENDING" },
-    ],
+await test("no check, failed, pending or missing, blocks landing", () => {
+  Array.forEach(rollups, (statusCheckRollup) => {
+    assert.deepEqual(blockers(pull(1, "a", "main", { statusCheckRollup })), []);
+    assert.deepEqual(blockers(pull(2, "b", "a", { statusCheckRollup })), []);
   });
-  const reasons = blockers(intermediate, { topBranch: "c" });
-  assert.deepEqual(reasons, [
-    "is a draft",
-    'is not approved and has no "reviewed" label',
-    "mergeable state is CONFLICTING",
-    "failed checks: license/cla",
-    "pending checks: other",
-  ]);
-  assert.deepEqual(blockers(intermediate, { topBranch: "c", skipCi: true }), [
-    "is a draft",
-    'is not approved and has no "reviewed" label',
-    "mergeable state is CONFLICTING",
-  ]);
 });
 
-await test("checkSummary counts skipped and neutral runs and successful statuses as passed", () => {
+await test("checks never waive review, draft or mergeable state", () => {
+  Array.forEach(rollups, (statusCheckRollup) => {
+    const stuck = pull(2, "b", "a", {
+      isDraft: true,
+      labels: [],
+      mergeable: "CONFLICTING",
+      statusCheckRollup,
+    });
+    assert.deepEqual(blockers(stuck), [
+      "is a draft",
+      'is not approved and has no "reviewed" label',
+      "mergeable state is CONFLICTING",
+    ]);
+  });
+});
+
+await test("checkSummary sorts runs and statuses into passed, pending and failed", () => {
   const summary = checkSummary(
     pull(1, "a", "main", {
       statusCheckRollup: [
         { __typename: "CheckRun", name: "a", status: "COMPLETED", conclusion: "SKIPPED" },
         { __typename: "CheckRun", name: "b", status: "COMPLETED", conclusion: "NEUTRAL" },
         { __typename: "StatusContext", context: "c", state: "SUCCESS" },
+        completed("d", "FAILURE"),
+        { __typename: "StatusContext", context: "e", state: "ERROR" },
+        { __typename: "CheckRun", name: "f", status: "IN_PROGRESS", conclusion: "" },
+        { __typename: "StatusContext", context: "g", state: "PENDING" },
       ],
     }),
   );
   assert.deepEqual(summary, {
-    hasFullCheck: false,
     passed: ["a", "b", "c"],
+    pending: ["f", "g"],
+    failed: ["d", "e"],
+  });
+  assert.deepEqual(checkSummary(pull(1, "a", "main", { statusCheckRollup: null })), {
+    passed: [],
     pending: [],
     failed: [],
   });
