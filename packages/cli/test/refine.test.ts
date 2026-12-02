@@ -447,8 +447,12 @@ it.effect(
             Struct.assign(draft("Refine"), {
               specSections: [specId("spec.judging.checkpoints")] as const,
             }),
+            // "Plan" names its section twice, and is still sent it once.
             Struct.assign(draft("Plan"), {
-              specSections: [specId("spec.judging.verdicts")] as const,
+              specSections: [
+                specId("spec.judging.verdicts"),
+                specId("spec.judging.verdicts"),
+              ] as const,
             }),
           ],
         }),
@@ -470,6 +474,9 @@ it.effect(
         expect(opening.text).not.toContain(VERDICTS);
         return own.text;
       });
+      expect(Array.map(asked, (text) => Array.length(String.split(text, VERDICTS)) - 1)).toEqual(
+        expect.arrayContaining([0, 1]),
+      );
       // One request names "Refine" and holds the section it builds, the other names "Plan" and
       // holds its own, and neither holds the other's draft or section.
       expect(
