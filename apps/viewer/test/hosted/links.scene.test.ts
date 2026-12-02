@@ -7,6 +7,7 @@ import { expect } from "vitest";
 import { Viewer } from "../../src/app.ts";
 import { DocLinks, type LinkFacts } from "../../src/hosted/docLinks.ts";
 import { LoadDocLinks, docLinksFollowed } from "../../src/hosted/docLinksUpdate.ts";
+import { LoadThreads } from "../../src/hosted/discussionUpdate.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
@@ -19,6 +20,7 @@ import {
   ACME,
   PERSONAL,
   docLinksLoaded,
+  threadsLoaded,
   documentOf,
   inHostedBuild,
   meOf,
@@ -102,6 +104,7 @@ const opened = () =>
         }),
       ),
     );
+    s.resolve(LoadThreads.make({ document: DOCUMENT }), threadsLoaded(DOCUMENT));
     s.pipe(prdScrolledTo("prd.roadmap"));
     return s;
   });

@@ -17,6 +17,7 @@ import { exportPathOf } from "./documentListView.ts";
 import { sharingDialogView } from "./sharingView.ts";
 import { connectCardView } from "./emptyView.ts";
 import { backlinksView, resolvedLinksOf } from "./backlinksView.ts";
+import { discussionViewOf, threadsNoticeView } from "./threadView.ts";
 import { planNoticeView } from "./planSourceView.ts";
 
 /** The page's origin, which the connect command names; none where the page has no address. */
@@ -106,6 +107,7 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
           documentBarView(h, view, isVisitor),
           // The slot is always drawn, so a notice that arrives does not move the reader.
           h.div.attr("data-plan-slot", "").children(planNoticeView(h, hosted, view)),
+          threadsNoticeView(h, hosted),
           readerView(
             h,
             trace,
@@ -123,6 +125,7 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
             ),
             resolvedLinksOf(hosted),
             backlinksView(h, hosted),
+            discussionViewOf(h, hosted, trace, view),
           ),
           // After the reader, so the dialog opening does not move the PRD pane, which would mount it again.
           sharingDialogView(h, hosted.sharing),

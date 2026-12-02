@@ -1,4 +1,5 @@
 import {
+  NoteId,
   PrdSectionId,
   type PassageStep,
   type SectionId,
@@ -6,6 +7,7 @@ import {
   type Trace,
   type TraceSection,
 } from "@prddd/contract";
+import type { ThreadView } from "@prddd/contract/hosted";
 import { Mount as UiMount, type View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import {
@@ -37,9 +39,18 @@ import {
   type Marks,
   type Rendered,
   type SectionHooks,
+  type ThreadedRange,
 } from "../markdown.ts";
 import { nodeSearchOf, type NodeSearch } from "../highlight.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
+import {
+  DiscussionMessage,
+  NO_THREAD_LIST,
+  threadsOn,
+  threadsOutside,
+} from "../hosted/discussion.ts";
+import { discussionMessage } from "../hosted/discussionUpdate.ts";
+import { threadMarksOf } from "../hosted/threadMarks.ts";
 import { docLinkView } from "../hosted/view/backlinksView.ts";
 import type { Range } from "../range.ts";
 import {
@@ -174,6 +185,11 @@ interface Markup {
   readonly isLinksTransitive: boolean;
   /** What each `doc:` link of a hosted PRD resolved to, by href. */
   readonly docLinks: Readonly<Record<string, DocLinkTarget>>;
+  /** Whether the person may start a thread: signed in, with comment access. */
+  readonly canComment: boolean;
+  /** The comment threads of the PRD, and the stretches of the text they are about. */
+  readonly threaded: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
+  readonly threads: ReadonlyArray<ThreadView>;
 }
 
 /**
@@ -254,6 +270,17 @@ const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => (
   linked: markup.linked,
   marks: markup.marks,
   markView: (text: string) => matchView(h, text),
+  threaded: markup.threaded,
+  threadMark: (root, shown) => [
+    h.mark
+      .class("thread-mark")
+      .attr("data-thread", root)
+      .on(
+        "click",
+        discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) })),
+      )
+      .children(shown),
+  ],
 });
 
 /** A section's own markdown. */
@@ -265,6 +292,83 @@ const titleContentOf = (h: Html.H<Message>, markup: Markup, section: TraceSectio
   const rendered = renderSectionTitle(markup.document, section.id, h, hooksOf(h, markup));
   return Array.isReadonlyArrayEmpty(rendered) ? [section.title] : rendered;
 };
+
+/** One thread of a section, as a button that opens it in the detail panel. */
+const threadButtonView = (h: Html.H<Message>, thread: ThreadView) =>
+  h.button
+    .key(thread.root)
+    .attr("type", "button")
+    .class("btn thread-button")
+    .attr("data-thread-open", thread.root)
+    .attr("data-thread-state", thread.status)
+    .attr("data-thread-changed", thread.anchorState.state === "changed" ? "" : undefined)
+    .attr(
+      "aria-label",
+      `Open the comment thread by ${Array.headNonEmpty(thread.comments).author.name}, ${thread.status}${
+        thread.anchorState.state === "changed" ? ", its text has changed" : ""
+      }`,
+    )
+    .on("click", discussionMessage(DiscussionMessage.ClickedThread({ thread: thread.root })))
+    .children(`◆ ${Array.length(thread.comments)}`);
+
+/**
+ * What a heading offers for comments: a button for each thread about it, and, to a person who may
+ * comment, "Comment" for the section and "Comment on selection" for the passage selected in it.
+ */
+const commentsRowView = (
+  h: Html.H<Message>,
+  markup: Markup,
+  threads: ReadonlyArray<ThreadView>,
+  maybeSection: Option.Option<SectionId>,
+  maybePassageButton: Option.Option<PassageButton>,
+) =>
+  Array.isReadonlyArrayEmpty(threads) && !markup.canComment
+    ? null
+    : h.div
+        .class("prd-comments")
+        .attr(
+          "data-prd-comments",
+          Option.getOrElse(maybeSection, () => ""),
+        )
+        .children(
+          Array.map(threads, (thread) => threadButtonView(h, thread)),
+          markup.canComment
+            ? Array.flatMap(Array.fromOption(maybeSection), (section) =>
+                Array.prependAll(
+                  Array.flatMap(
+                    Array.fromOption(
+                      Option.filter(
+                        maybePassageButton,
+                        (button) => !button.isOverLimit && button.section === section,
+                      ),
+                    ),
+                    () => [
+                      h.button
+                        .attr("type", "button")
+                        .class("btn")
+                        .attr("data-comment-passage", section)
+                        .on(
+                          "click",
+                          discussionMessage(DiscussionMessage.ClickedCommentOnPassage({ section })),
+                        )
+                        .children("Comment on selection"),
+                    ],
+                  ),
+                  [
+                    h.button
+                      .attr("type", "button")
+                      .class("btn")
+                      .attr("data-comment-section", section)
+                      .on(
+                        "click",
+                        discussionMessage(DiscussionMessage.ClickedCommentOnSection({ section })),
+                      )
+                      .children("Comment"),
+                  ],
+                ),
+              )
+            : [],
+        );
 
 /**
  * A coverage note as text, or the status line as a button that pins the section. The pinned
@@ -436,6 +540,7 @@ const headerView = (
   folded: Folded,
   searchOf: (sectionId: SectionId) => NodeSearch,
   readers: ReadonlyArray<SectionReader>,
+  maybePassageButton: Option.Option<PassageButton>,
 ) =>
   h.div
     .class("prd-head")
@@ -476,7 +581,24 @@ const headerView = (
               ),
             ),
           ),
-          h.div.class("prose").children(proseView(h, markup, section.id)),
+          commentsRowView(
+            h,
+            markup,
+            Array.appendAll(
+              threadsOn(markup.threads, section.id, "prd"),
+              threadsOutside(
+                markup.threads,
+                Array.map(trace.prd.sections, (each) => each.id),
+                "prd",
+              ),
+            ),
+            Option.some(section.id),
+            maybePassageButton,
+          ),
+          h.div
+            .class("prose")
+            .attr(PASSAGE_ATTRIBUTE, section.id)
+            .children(proseView(h, markup, section.id)),
           progressView(h, trace, folded),
         ],
       }),
@@ -574,6 +696,13 @@ const sectionView = (
                 ),
               ),
             ),
+            commentsRowView(
+              h,
+              markup,
+              threadsOn(markup.threads, section.id, "prd"),
+              Option.some(section.id),
+              maybePassageButton,
+            ),
           ),
           isOpen &&
             panel(
@@ -613,12 +742,15 @@ const prdBodyView = (
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
+  threads: ReadonlyArray<ThreadView>,
+  canComment: boolean,
 ) => {
   const maybeCurrent = Option.fromUndefinedOr(current);
   const maybeCopied = Option.fromUndefinedOr(copied);
   const maybeCopiedLink = Option.fromUndefinedOr(copiedLink);
   const maybeActive = Option.fromUndefinedOr(active);
   const markup: Markup = {
+    canComment,
     docLinks,
     document: documentOf(trace.prd.markdown),
     isLinksTransitive,
@@ -629,6 +761,8 @@ const prdBodyView = (
     maybeCurrent,
     maybeLinksOpen,
     maybePinned,
+    threaded: threadMarksOf(trace, threads, "prd"),
+    threads,
     trace,
   };
   const folded: Folded = { isPrdCondensed, prdOpened };
@@ -647,6 +781,9 @@ const prdBodyView = (
       folded,
       searchOf,
       readers,
+      Option.flatMap(maybeTitle, (title) =>
+        passageButtonFor(selectedSection, isSelectionOverLimit, title.id),
+      ),
     ),
     Array.map(bodySections, (section) =>
       sectionView(
@@ -697,6 +834,8 @@ export const prdPaneView = (
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
   footer: View.Children<Message, never> = [],
+  threads: ReadonlyArray<ThreadView> = NO_THREAD_LIST,
+  canComment = false,
 ) =>
   h.div
     .attr("role", "region")
@@ -734,6 +873,8 @@ export const prdPaneView = (
         maybeLinksOpen,
         isLinksTransitive,
         docLinks,
+        threads,
+        canComment,
       ),
       footer,
     );

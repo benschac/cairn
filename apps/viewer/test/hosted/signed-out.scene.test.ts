@@ -7,6 +7,7 @@ import { Effect, Option, Result, Schema, Struct } from "effect";
 import { Viewer } from "../../src/app.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
+import { LoadThreads } from "../../src/hosted/discussionUpdate.ts";
 import { LoadDocument, LoadWorkspace, documentsMessage } from "../../src/hosted/documents.ts";
 import { LoadRoomState, liveMessage } from "../../src/hosted/live.ts";
 import { LiveMessage, RoomState } from "../../src/hosted/liveModel.ts";
@@ -22,6 +23,7 @@ import {
   ACME,
   PERSONAL,
   docLinksLoaded,
+  threadsLoaded,
   documentOf,
   inHostedBuild,
   loadedOf,
@@ -66,6 +68,7 @@ const visiting = (result: Parameters<typeof settledDocument>[0]) =>
 const reading = Effect.gen(function* () {
   const s = yield* visiting(Result.succeed(viewOf(PUBLIC, MARKDOWN, "read")));
   s.resolve(LoadDocLinks.make({ document: PRIVATE.id }), docLinksLoaded(PRIVATE.id));
+  s.resolve(LoadThreads.make({ document: PRIVATE.id }), threadsLoaded(PRIVATE.id));
   s.pipe(prdScrolledTo(FIRST_SECTION));
   return s;
 });
@@ -85,6 +88,7 @@ it.effect(
           settledDocument(Result.succeed(viewOf(PUBLIC, MARKDOWN, "read"))),
         );
         s.resolve(LoadDocLinks.make({ document: PRIVATE.id }), docLinksLoaded(PRIVATE.id));
+        s.resolve(LoadThreads.make({ document: PRIVATE.id }), threadsLoaded(PRIVATE.id));
         s.pipe(prdScrolledTo(FIRST_SECTION));
         s.expect(data("screen", "reader")).toExist();
         s.expect(byRole("region", { name: "PRD" })).toHaveText(/first version/u);
@@ -190,6 +194,7 @@ it.effect(
           settledDocument(Result.succeed(viewOf(invited, MARKDOWN, "read"))),
         );
         t.resolve(LoadDocLinks.make({ document: invited.id }), docLinksLoaded(invited.id));
+        t.resolve(LoadThreads.make({ document: invited.id }), threadsLoaded(invited.id));
         t.pipe(prdScrolledTo(FIRST_SECTION));
         t.expect(byRole("region", { name: "PRD" })).toHaveText(/first version/u);
         // A person signed in has the screens a member's access allows.

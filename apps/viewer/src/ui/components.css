@@ -981,6 +981,52 @@ mark[data-link-passage] {
   text-underline-offset: 3px;
 }
 
+/*
+ * The stretch of the PRD a comment thread is about: a dotted underline, so it shows beside a link's
+ * solid one and a search mark, and the text stays readable. It opens the thread, so it has a pointer.
+ */
+mark[data-thread] {
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.prd-comments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.thread-composer {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.thread-comments {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.thread-button[data-thread-state="resolved"] {
+  opacity: 0.6;
+}
+
 .stack[data-linked],
 .stack > .segment[data-linked],
 .stack .chip[data-linked] {

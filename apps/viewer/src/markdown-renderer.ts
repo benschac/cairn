@@ -261,6 +261,12 @@ const diagramKeyOf = (node: Code): string =>
 /** The fence language that holds a Mermaid diagram. */
 const DIAGRAM_LANGUAGE = "mermaid";
 
+/** A stretch of a block's visible text that a comment thread is about, and the thread's root. */
+export interface ThreadedRange {
+  readonly range: Range;
+  readonly root: string;
+}
+
 /** The stretches of text a search matched, to render in a `mark` element. */
 export interface Marks {
   /** The ranges in each prose block's visible text, by the block's offset in the markdown. */
@@ -312,6 +318,13 @@ export interface SectionHooks<Message> {
    * offset. They are drawn as `mark[data-link-passage]`, around any search mark inside them.
    */
   readonly linked?: Record.ReadonlyRecord<string, ReadonlyArray<Range>>;
+  /**
+   * The stretches of a block's visible text that a comment thread is about, by the block's offset,
+   * in order and apart: each is drawn by `threadMark`, around any other mark inside it.
+   */
+  readonly threaded?: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
+  /** What a thread's stretch renders as, given the thread's root and what the stretch holds. */
+  readonly threadMark?: (root: string, shown: Rendered<Message>) => Rendered<Message>;
   /** What a matched stretch of text renders as. */
   readonly markView?: (text: string) => View.Content<Message>;
   /** Attributes for a prose block that holds marks, given its offset in the markdown. */
@@ -335,6 +348,8 @@ interface RenderContext<Message> {
   readonly docLink: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
   readonly marks: Marks;
   readonly linked: Record.ReadonlyRecord<string, ReadonlyArray<Range>>;
+  readonly threaded: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
+  readonly threadMark: (root: string, shown: Rendered<Message>) => Rendered<Message>;
   readonly textView: (text: string) => Rendered<Message>;
   readonly markView: (text: string) => View.Content<Message>;
   readonly blockAttributesOf: (offset: number) => HookAttributes;
@@ -348,12 +363,15 @@ interface At {
   readonly from: number;
   readonly linked: ReadonlyArray<Range>;
   readonly ranges: ReadonlyArray<Range>;
+  readonly threaded: ReadonlyArray<ThreadedRange>;
 }
 
-const UNMARKED: At = { from: 0, linked: [], ranges: [] };
+const UNMARKED: At = { from: 0, linked: [], ranges: [], threaded: [] };
 
 const isMarked = (at: At): boolean =>
-  Array.isReadonlyArrayNonEmpty(at.ranges) || Array.isReadonlyArrayNonEmpty(at.linked);
+  Array.isReadonlyArrayNonEmpty(at.ranges) ||
+  Array.isReadonlyArrayNonEmpty(at.linked) ||
+  Array.isReadonlyArrayNonEmpty(at.threaded);
 
 /** Text with the search ranges that fall in it wrapped in `mark` elements. */
 const searchedView = <Message>(
@@ -368,18 +386,16 @@ const searchedView = <Message>(
       );
 
 /**
- * A text leaf, with the part of the block's ranges that falls in it wrapped in `mark` elements, and
- * the part of the link's passage wrapped around those in a `mark[data-link-passage]`, which has no
- * fill, so a search mark inside it still shows.
+ * A piece of text, with the search ranges that fall in it wrapped in `mark` elements, and the part
+ * of the link's passage wrapped around those in a `mark[data-link-passage]`, which has no fill, so
+ * a search mark inside it still shows. The ranges are measured from the piece's start.
  */
-const leafView = <Message>(
+const searchedLeafView = <Message>(
   context: RenderContext<Message>,
   text: string,
-  at: At,
+  searched: ReadonlyArray<Range>,
+  linked: ReadonlyArray<Range>,
 ): Rendered<Message> => {
-  const to = at.from + String.length(text);
-  const searched = withinOf(at.ranges, at.from, to);
-  const linked = withinOf(at.linked, at.from, to);
   if (Array.isReadonlyArrayEmpty(linked)) {
     return searchedView(context, text, searched);
   }
@@ -394,6 +410,57 @@ const leafView = <Message>(
   return Array.flatten(pieces);
 };
 
+/**
+ * A text leaf, with the part of the block's ranges that falls in it marked as
+ * `searchedLeafView` marks them, and the stretches comment threads are about drawn around those by
+ * `threadMark`.
+ */
+const leafView = <Message>(
+  context: RenderContext<Message>,
+  text: string,
+  at: At,
+): Rendered<Message> => {
+  const to = at.from + String.length(text);
+  const searched = withinOf(at.ranges, at.from, to);
+  const linked = withinOf(at.linked, at.from, to);
+  const threaded = Array.filterMap(at.threaded, ({ range, root }) =>
+    Option.match(Array.head(withinOf([range], at.from, to)), {
+      onNone: () => Result.failVoid,
+      onSome: (within) => Result.succeed({ range: within, root }),
+    }),
+  );
+  if (Array.isReadonlyArrayEmpty(threaded)) {
+    return searchedLeafView(context, text, searched, linked);
+  }
+  const roots = Array.map(threaded, ({ root }) => root);
+  const [, pieces] = Array.mapAccum(
+    segmentsOf(
+      text,
+      Array.map(threaded, ({ range }) => range),
+    ),
+    [0, 0] as readonly [number, number],
+    ([from, matched], segment) => {
+      const end = from + String.length(segment.text);
+      const shown = searchedLeafView(
+        context,
+        segment.text,
+        withinOf(searched, from, end),
+        withinOf(linked, from, end),
+      );
+      return [
+        [end, segment.isMatch ? matched + 1 : matched] as const,
+        segment.isMatch
+          ? Option.match(Array.get(roots, matched), {
+              onNone: () => shown,
+              onSome: (root) => context.threadMark(root, shown),
+            })
+          : shown,
+      ];
+    },
+  );
+  return Array.flatten(pieces);
+};
+
 /** Renders inline nodes, each told where it starts so its text leaves find their share of the ranges. */
 const renderInline = <Message>(
   context: RenderContext<Message>,
@@ -405,7 +472,7 @@ const renderInline = <Message>(
   }
   const [, rendered] = Array.mapAccum(nodes, at.from, (from, node) => [
     from + String.length(visibleOf(node)),
-    render(context, node, { from, linked: at.linked, ranges: at.ranges }),
+    render(context, node, { from, linked: at.linked, ranges: at.ranges, threaded: at.threaded }),
   ]);
   return Array.flatten(rendered);
 };
@@ -428,7 +495,8 @@ const blockMarksOf = <Message>(
     Option.flatMap(blockOffsetOf(node), (offset) => {
       const ranges = Option.getOrElse(Record.get(context.marks.blocks, `${offset}`), () => []);
       const linked = Option.getOrElse(Record.get(context.linked, `${offset}`), () => []);
-      const at: At = { from: 0, linked, ranges };
+      const threaded = Option.getOrElse(Record.get(context.threaded, `${offset}`), () => []);
+      const at: At = { from: 0, linked, ranges, threaded };
       return Option.some({
         at,
         attributes: Array.isReadonlyArrayNonEmpty(ranges) ? context.blockAttributesOf(offset) : {},
@@ -531,6 +599,7 @@ const headingView = <Message>(context: RenderContext<Message>, node: Heading) =>
       Option.flatMap(maybeSectionId, (id) => Record.get(context.marks.titles, id)),
       () => [],
     ),
+    threaded: [],
   });
   const titled: Rendered<Message> = Array.appendAll(
     Option.match(maybeSectionId, {
@@ -882,6 +951,8 @@ const contextOf = <Message>(
     blockAttributesOf = () => ({}),
     headingOffset = 0,
     linked = {},
+    threaded = {},
+    threadMark = (_root, shown) => shown,
     marks = NO_MARKS,
     textView = (text) => [text],
     markView = (text) => h.mark.children(text),
@@ -903,6 +974,8 @@ const contextOf = <Message>(
   itemAnnotation,
   itemAttributesOf,
   linked,
+  threaded,
+  threadMark,
   marks,
   markView,
   textView,
@@ -992,6 +1065,7 @@ export const renderSectionTitle = <Message>(
           from: 0,
           linked: [],
           ranges: Option.getOrElse(Record.get(context.marks.titles, id), () => []),
+          threaded: [],
         });
       },
     },

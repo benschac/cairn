@@ -15,7 +15,7 @@ import type { Html } from "@effect/ui/html";
 import { VirtualList } from "@effect/ui-kit";
 import { Array, DateTime, Match, Option, Record, Result, Schema, String } from "effect";
 
-import { DETAIL_HEADING_ID, type Trail } from "../detail.ts";
+import { DETAIL_HEADING_ID, DetailNode, planNodeOf, type Trail } from "../detail.ts";
 import { filesOf, patchPathOf, shortSha } from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { trailStepOf, pathOfLink } from "../links.ts";
@@ -27,6 +27,7 @@ import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { patchView } from "./diffView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
+import { NO_THREADS, type ThreadsOf } from "../hosted/discussion.ts";
 import { NO_APPROVALS, type ApprovalsOf } from "../hosted/view/planSourceView.ts";
 import type { Widths } from "../panes.ts";
 
@@ -159,10 +160,12 @@ const partView = (h: Html.H<Message>, part: string, heading: string, body: View.
     .children(labelView(h, heading), body);
 
 /** What a trail step reads: a task by its ID, a spec section by its title. */
-const stepLabelOf = (trace: Trace, node: Node): string =>
-  Node.match(node, {
+const stepLabelOf = (trace: Trace, node: DetailNode): string =>
+  DetailNode.match(node, {
+    draft: () => "New comment",
     section: ({ id }) => sectionTitleOf(trace, id),
     task: ({ id }) => id,
+    thread: () => "Comment thread",
   });
 
 /**
@@ -197,8 +200,12 @@ const trailView = (h: Html.H<Message>, trace: Trace, trail: Trail, copy: DetailC
         .children(
           Array.flatMap(trail, (node, index) =>
             Array.prepend(
-              Array.map(Array.fromOption(Array.get(copy.trailPaths, index)), (path) =>
-                copyButtonView(h, copy.maybeCopied, path, "Copy link"),
+              // A thread has no link of the plan's: each of its comments copies its own.
+              Array.map(
+                Array.flatMap(Array.fromOption(planNodeOf(node)), () =>
+                  Array.fromOption(Array.get(copy.trailPaths, index)),
+                ),
+                (path) => copyButtonView(h, copy.maybeCopied, path, "Copy link"),
               ),
               h.button
                 .attr("type", "button")
@@ -518,12 +525,15 @@ const sectionView = (
 const bodyOf = (
   h: Html.H<Message>,
   trace: Trace,
-  node: Node,
+  node: DetailNode,
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
+  threads: ThreadsOf,
 ): View.Children<Message, never> =>
-  Node.match(node, {
+  DetailNode.match(node, {
+    draft: ({ id }) => threads.draft(id),
+    thread: ({ id }) => threads.thread(id),
     section: ({ id }) => sectionView(h, trace, id),
     task: ({ id }) =>
       Option.match(
@@ -542,7 +552,7 @@ const bodyOf = (
 const withHeadingCopy = (
   h: Html.H<Message>,
   body: View.Children<Message, never>,
-  node: Node,
+  node: DetailNode,
   maybeCopied: Option.Option<string>,
 ): View.Children<Message, never> =>
   Array.matchLeft(body, {
@@ -568,12 +578,13 @@ const withHeadingCopy = (
 export const detailView = (
   h: Html.H<Message>,
   trace: Trace,
-  trail: Trail & Array.NonEmptyReadonlyArray<Node>,
+  trail: Trail & Array.NonEmptyReadonlyArray<DetailNode>,
   widths: Widths,
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
   copy: DetailCopy,
   approvals: ApprovalsOf = NO_APPROVALS,
+  threads: ThreadsOf = NO_THREADS,
 ) => {
   const node = Array.lastNonEmpty(trail);
   return h.aside
@@ -596,19 +607,22 @@ export const detailView = (
     )
     .children(
       // The handle is centred on the panel's left edge, and is narrower than the content's padding.
-      h.div
-        .attr("data-detail-handle", "")
-        .attr(
-          "style",
-          styleText({
-            bottom: "0",
-            display: "grid",
-            left: `-${handleWidthOf("detail") / 2}px`,
-            position: "absolute",
-            top: "0",
-          }),
-        )
-        .children(dividerView(h, "detail", widths)),
+      // A thread's panel has none: the hosted reader has no pane dividers to listen for a press.
+      Option.isSome(planNodeOf(node))
+        ? h.div
+            .attr("data-detail-handle", "")
+            .attr(
+              "style",
+              styleText({
+                bottom: "0",
+                display: "grid",
+                left: `-${handleWidthOf("detail") / 2}px`,
+                position: "absolute",
+                top: "0",
+              }),
+            )
+            .children(dividerView(h, "detail", widths))
+        : null,
       h.div
         .key(nodeKeyOf(node))
         .attr("data-detail-content", "")
@@ -625,7 +639,7 @@ export const detailView = (
           trailView(h, trace, trail, copy),
           withHeadingCopy(
             h,
-            bodyOf(h, trace, node, patches, diffStyle, approvals),
+            bodyOf(h, trace, node, patches, diffStyle, approvals, threads),
             node,
             copy.maybeCopied,
           ),

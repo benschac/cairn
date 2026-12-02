@@ -16,6 +16,7 @@ import { UiSchema } from "@effect/ui";
 import { Option, Result, Schema } from "effect";
 
 import { Clipboard } from "./clipboard.ts";
+import { DetailNode } from "./detail.ts";
 import { HostedModel } from "./hosted/model.ts";
 import { Resize, StacksSizing, Widths } from "./panes.ts";
 import { SectionReader } from "./readers.ts";
@@ -202,7 +203,7 @@ export const Model = Schema.Struct({
   /** The diff style the code view draws diffs in. */
   diffStyle: DiffStyle,
   /** The detail panel's trail: empty is a closed panel, and the last node is the one shown. */
-  detail: Schema.Array(Node),
+  detail: Schema.Array(DetailNode),
   /** The models and reasoning switch: every model chip, mark and square shows. On at first. */
   isShowingModels: Schema.Boolean,
   clipboard: Clipboard,

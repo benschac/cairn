@@ -1,8 +1,17 @@
-import { Document, DocumentView, Entitlements, Me, MyWorkspace } from "@prddd/contract/hosted";
+import {
+  Document,
+  DocumentView,
+  Entitlements,
+  Me,
+  MyWorkspace,
+  type ThreadView,
+} from "@prddd/contract/hosted";
 import { Effect, Option, Record, Result, Schema, Struct } from "effect";
 import { vi } from "vitest";
 
 import { DocumentsMessage, type Loaded } from "../../src/hosted/directory.ts";
+import { DiscussionMessage } from "../../src/hosted/discussion.ts";
+import { discussionMessage } from "../../src/hosted/discussionUpdate.ts";
 import { DocLinksMessage, type LinkFacts } from "../../src/hosted/docLinks.ts";
 import { docLinksMessage } from "../../src/hosted/docLinksUpdate.ts";
 import { documentsMessage } from "../../src/hosted/documents.ts";
@@ -152,6 +161,15 @@ export const workspaceLoaded = (
   result: Result.Result<Loaded, string>,
   filter = "",
 ) => documentsMessage(DocumentsMessage.SettledLoadWorkspace({ filter, result, workspace }));
+
+// THE COMMENT THREADS
+
+/** The Message of `LoadThreads` answering with `threads` (none by default), for the PRD it was asked about. */
+export const threadsLoaded = (
+  document: string,
+  threads: ReadonlyArray<ThreadView> = [],
+  result: Result.Result<ReadonlyArray<ThreadView>, string> = Result.succeed(threads),
+) => discussionMessage(DiscussionMessage.SettledLoadThreads({ document, result }));
 
 // THE LINKS BETWEEN PRDS
 

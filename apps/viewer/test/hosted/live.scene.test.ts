@@ -8,6 +8,7 @@ import { expect } from "vitest";
 import { Viewer } from "../../src/app.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
+import { LoadThreads } from "../../src/hosted/discussionUpdate.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
 import {
   LoadEditor,
@@ -37,6 +38,7 @@ import { byRole, data, prdScrolledTo, sent, type ViewerSteps } from "../fixtures
 import {
   PERSONAL,
   docLinksLoaded,
+  threadsLoaded,
   documentOf,
   inHostedBuild,
   meOf,
@@ -179,6 +181,7 @@ const reading = (
       ),
     );
     s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
+    s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
     s.pipe(prdScrolledTo(FIRST_SECTION));
     return s;
   });
@@ -271,6 +274,7 @@ it.effect(
           ),
         );
         s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
+        s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
         s.pipe(prdScrolledTo(FIRST_SECTION));
         expect(waiting(s, "LoadRoomState")).toBe(0);
         s.subscription(socket(0), opened());
@@ -302,6 +306,8 @@ it.effect(
         // It opens: the room's state is fetched again, and the next close waits 1 second.
         s.subscription(socket(2), opened(2));
         s.resolve(LoadRoomState.make({ document: DOC.id }), stateOf(3, []));
+        // The threads are fetched again too, as a comment sent while it was closed was missed.
+        s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
         s.subscription(socket(2), closed(1006, 2));
         expect(Array.some(s.pending, ({ command }) => command.name === "WaitToReconnect")).toBe(
           true,
@@ -350,6 +356,8 @@ it.effect("a revision someone else saved is fetched and the reader shows its tex
           }),
         ),
       );
+      // The PRD changed, so the threads are asked for again: a passage that changed says so.
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
       s.expect(byRole("region", { name: "PRD" })).toHaveText(/second version/u);
     }),
   ),
@@ -617,6 +625,7 @@ it.effect("a refresh that failed is asked for again when the state still names t
       );
       s.subscription(socket(1), opened(1));
       s.resolve(LoadRoomState.make({ document: DOC.id }), stateOf(4, [encodedRevision("b", 2)]));
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
       expect(waiting(s, "RefreshDocument")).toBe(1);
       s.resolve(
         RefreshDocument.make({ document: DOC.id }),
@@ -624,6 +633,8 @@ it.effect("a refresh that failed is asked for again when the state still names t
           LiveMessage.SettledRefresh({ document: DOC.id, result: Result.succeed(newerView) }),
         ),
       );
+      // The PRD changed, so the threads are asked for again: a passage that changed says so.
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
       s.expect(byRole("region", { name: "PRD" })).toHaveText(/second version/u);
     }),
   ),
@@ -646,6 +657,8 @@ it.effect(
             LiveMessage.SettledRefresh({ document: DOC.id, result: Result.succeed(newerView) }),
           ),
         );
+        // The PRD changed, so the threads are asked for again: a passage that changed says so.
+        s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
         s.expect(byRole("region", { name: "PRD" })).toHaveText(/second version/u);
         s.expect(byRole("link", { name: "Edit" })).toBeAbsent();
       }),

@@ -15,6 +15,8 @@ import { markedItemsOf } from "../trace.ts";
 import { chainKeyOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
+import { NO_DISCUSSION_VIEW, type DiscussionView } from "../hosted/discussion.ts";
+import { planNodeOf } from "../detail.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
@@ -88,10 +90,11 @@ export const readerView = (
   maybeCard: Option.Option<View.Content<Message>> = Option.none(),
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
   footer: View.Children<Message, never> = [],
+  discussion: DiscussionView = NO_DISCUSSION_VIEW,
 ) =>
   Option.match(maybeCard, {
     onNone: () => plannedReaderView(h, trace, model, presence),
-    onSome: (card) => prdOnlyReaderView(h, trace, model, card, docLinks, footer),
+    onSome: (card) => prdOnlyReaderView(h, trace, model, card, docLinks, footer, discussion),
   });
 
 /** The room the card beside a PRD with no plan asks for; a window too narrow for both puts it under the PRD. */
@@ -111,6 +114,7 @@ const prdOnlyReaderView = (
   card: View.Content<Message>,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
   footer: View.Children<Message, never>,
+  discussion: DiscussionView,
 ) => {
   const active = activeNodeOf(model.search);
   const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
@@ -155,11 +159,29 @@ const prdOnlyReaderView = (
           model.reader.isLinksTransitive,
           docLinks,
           footer,
+          discussion.threads,
+          discussion.canComment,
         ),
       ),
       h.div
         .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
         .children(card),
+      // A comment thread opens in the detail panel, as a task does in the planned reader.
+      Array.match(model.detail, {
+        onEmpty: () => null,
+        onNonEmpty: (trail) =>
+          detailView(
+            h,
+            trace,
+            trail,
+            model.widths,
+            model.patches,
+            model.diffStyle,
+            { maybeCopied: Option.none(), trailPaths: [] },
+            undefined,
+            discussion.threadsOf,
+          ),
+      }),
     );
 };
 
@@ -287,7 +309,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             model.isShowingModels,
             model.reader.unfolded,
             model.maybeMeasuredWires,
-            Array.last(model.detail),
+            Option.flatMap(Array.last(model.detail), planNodeOf),
             maybePreview,
             focusTaskOf(model),
             results,

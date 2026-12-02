@@ -59,7 +59,7 @@ import {
 import { Range } from "./range.ts";
 import { relationsOf, stackTaskSelectorOf, type ScrollTarget } from "./reader.ts";
 import { indexOf, type SearchIndex } from "./search.ts";
-import { Node } from "./trace.ts";
+import { DetailNode } from "./detail.ts";
 
 // RESOLUTION
 
@@ -635,11 +635,16 @@ export const loadedOf = (model: Model): Loaded => ({
   ),
 });
 
-/** A trail node as a step: a spec section or a task. A PRD section is the pin's, not the trail's. */
-export const trailStepOf = (node: Node): Result.Result<Step, void> =>
-  Node.match(node, {
+/**
+ * A trail node as a step: a spec section or a task. A PRD section is the pin's, not the trail's. A
+ * thread or the composer of one is no step: the hosted reader's address names its own routes.
+ */
+export const trailStepOf = (node: DetailNode): Result.Result<Step, void> =>
+  DetailNode.match(node, {
+    draft: () => Result.failVoid,
     section: ({ id }) => (isSpecSection(id) ? Result.succeed(sectionStep(id)) : Result.failVoid),
     task: ({ id }) => Result.succeed<Step>({ id, kind: "task" }),
+    thread: () => Result.failVoid,
   });
 
 /**
@@ -703,7 +708,7 @@ export const linkOf = (model: Model): Link => {
   const specPassage = Option.filter(maybePassage, (passage) => isSpecSection(passage.section));
   // A spec passage whose section implements no PRD section has no card, so opening it starts the
   // trail on its section. The passage step implies that first trail step, so it is not written.
-  const isImpliedSection = (node: Node): boolean =>
+  const isImpliedSection = (node: DetailNode): boolean =>
     Option.exists(specPassage, (passage) => {
       const id: string = passage.section;
       return node.kind === "section" && id === node.id;

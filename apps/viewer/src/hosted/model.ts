@@ -5,6 +5,7 @@ import { Schema } from "effect";
 import { BillingModel } from "./billing.ts";
 import { DocumentsModel } from "./directory.ts";
 import { DocLinks } from "./docLinks.ts";
+import { Discussion } from "./discussion.ts";
 import { PlanSource } from "./plan.ts";
 import { Editor } from "./editorModel.ts";
 import { History } from "./historyModel.ts";
@@ -96,6 +97,8 @@ export const HostedModel = Schema.Struct({
   docLinks: DocLinks,
   /** The billing page (`billing.ts`). */
   billing: BillingModel,
+  /** The comment threads of the PRD the reader shows, and what is being written in them (`discussion.ts`). */
+  discussion: Discussion,
   /** The PRD list and the PRD the reader shows (`directory.ts`). */
   documents: DocumentsModel,
   /** The markdown editor and its draft (`editorModel.ts`). */
