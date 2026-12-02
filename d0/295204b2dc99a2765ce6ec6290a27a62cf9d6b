@@ -1,0 +1,57 @@
+packages/cli/test/brief.test.ts
+  s_6c8ea710858b66::t_93e5d64f397307 73-104
+  s_6c8ea710858b66::t_257b6b2e3848db 6-14,418,420,435-440,442-450,452-457,459-485,487-511
+  s_6c8ea710858b66::t_060548db83533e 15,414-417,419,421-434,441,451,458
+  s_6c8ea710858b66::t_216a487dd63030 5,486
+  s_6c8ea710858b66::t_6a1b63e036e96f 16-18,21,23,25-26,30,105-106,115,306,512-524
+packages/cli/src/commands/index.ts
+  s_6c8ea710858b66::t_c95a060f0450ad 5
+  s_6c8ea710858b66::t_f9701a34945b45 30
+packages/cli/src/commands/brief.ts
+  s_6c8ea710858b66::t_86895384bf10fb 56
+  s_6c8ea710858b66::t_392dfb3c595505 60-62
+  s_6c8ea710858b66::t_7504bcdf02b3f2 7
+  s_6c8ea710858b66::t_c99c27acd2b993 1,3-6,8-14,17-47,49-54,57-59,63-65
+  s_6c8ea710858b66::t_304710f604c839 2,15,55
+  s_6c8ea710858b66::t_327d3102856bcb 16
+  s_6c8ea710858b66::t_16e56a1ded2e84 48
+packages/cli/src/mcp/tools.ts
+  s_6c8ea710858b66::t_c7a6bcc98aeccc 163
+  s_6c8ea710858b66::t_df586a6d1ac7d4 4
+  s_6c8ea710858b66::t_327d11c9b0d099 161-162,164
+packages/cli/src/operations/brief.ts
+  s_6c8ea710858b66::t_f360d9d57dd518 12-15,21
+packages/contract/test/schema-drift.test.ts
+  s_6c8ea710858b66::t_a322bea364e35a 44-45
+apps/docs/pages/10-agents.md
+  s_6c8ea710858b66::t_f8e4da04da058d 35
+packages/cli/skill/cairn/SKILL.md
+  s_6c8ea710858b66::t_acedd9a3eb7fd5 14
+packages/cli/src/operations/cli.ts
+  s_6c8ea710858b66::t_ce2a5c2178952a 10-20
+  s_6c8ea710858b66::t_7ba31f5fb81fa1 9
+  s_6c8ea710858b66::t_0b5076d386f36f 21
+packages/cli/test/equivalence.ts
+  s_6c8ea710858b66::t_0b5a7c7afa9737 5
+  s_6c8ea710858b66::t_08f7458c47f12d 23
+packages/contract/schema/operation-brief-input.schema.json
+  s_6c8ea710858b66::t_6c4e4c77800567 1-16
+packages/contract/schema/operation-brief-output.schema.json
+  s_6c8ea710858b66::t_33aa0c589db293 1-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0295204b2dc99a2765ce6ec6290a27a62cf9d6b",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
