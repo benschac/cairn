@@ -1,0 +1,41 @@
+packages/cli/src/load-trace.ts
+  s_1453c770965b5a::t_7de08d61772306 2
+  s_1453c770965b5a::t_1b2c0d97e0b001 10
+  s_1453c770965b5a::t_f0ba32f7aff720 6
+  s_1453c770965b5a::t_73b946df21853b 29
+  s_1453c770965b5a::t_2238636be70901 56-58
+  s_1453c770965b5a::t_9a605e99fa1837 15
+  s_1453c770965b5a::t_d68bf888cede26 62,73-77,82
+  s_1453c770965b5a::t_d2888790c917b3 69-70
+  s_1453c770965b5a::t_1102348e67170f 23-28,30-37,41-44,49-52
+  s_1453c770965b5a::t_b3213ebcdcb8e5 38-40
+  s_1453c770965b5a::t_b63d3233ef0c4b 45-48
+  s_1453c770965b5a::t_eef96ecac9cd51 88
+  s_1453c770965b5a::t_7a45c00564895d 1
+  s_1453c770965b5a::t_c9488cbe7b9d46 22
+packages/cli/test/api.test.ts
+  s_1453c770965b5a::t_dba441d5a34acb 379-394,396-397,401-415
+  s_1453c770965b5a::t_3c289e50998ad7 12
+  s_1453c770965b5a::t_ec275ee1ace158 23,25-34
+  s_1453c770965b5a::t_d5040ffb0a5e16 24
+  s_1453c770965b5a::t_2b5508dfc0b293 45
+  s_1453c770965b5a::t_ea85a3396d769c 50
+  s_1453c770965b5a::t_3de160c7f5ea25 53,395,398-400
+  s_1453c770965b5a::t_503180cbb32083 54-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3ef6f003ff8dcb232b43751290a42655cada97e7",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
