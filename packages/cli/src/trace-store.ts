@@ -15,6 +15,7 @@ import {
   Effect,
   ErrorReporter,
   Layer,
+  Option,
   Path,
   Random,
   Schema,
@@ -24,6 +25,13 @@ import {
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { Model } from "effect/schema";
 import { SqlClient, SqlSchema } from "effect/sql";
+import {
+  Purpose,
+  Shares,
+  type Allocation,
+  type UsageCall,
+  type UsageSession,
+} from "@prddd/core/usage";
 import type { SqlError } from "effect/sql/SqlError";
 
 import { MainCheckout } from "./main-checkout.ts";
@@ -32,6 +40,7 @@ import { migration as usageReports } from "./migrations/0005_usage_reports.ts";
 import { migration as planDecisions } from "./migrations/0006_plan_decisions.ts";
 import { migration as operationLeases } from "./migrations/0007_operation_leases.ts";
 import { migration as judgeExamples } from "./migrations/0008_judge_examples.ts";
+import { migration as usageCalls } from "./migrations/0009_usage_calls.ts";
 import { migration as init } from "./migrations/0001_init.ts";
 import { migration as notes } from "./migrations/0002_notes.ts";
 import { migration as noteLabels } from "./migrations/0003_note_labels.ts";
@@ -51,6 +60,10 @@ const Sessions = Model.Struct({
   id: SessionId,
   log: Text,
   model: Schema.NullOr(Text),
+  /** The session that started this one, when it is a subagent. */
+  parentId: Schema.NullOr(SessionId),
+  /** What the session was for, when the caller said. */
+  purpose: Schema.NullOr(Purpose),
   redactions: Model.JsonFromString(Redactions),
   startedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   storedAt: Model.GeneratedByApp(Schema.DateTimeUtcFromString),
@@ -72,6 +85,51 @@ const SessionRow = Model.extract(Sessions, "select");
 /** The `notes` row `addNote` inserts and the row the reads select. `resolveNote` updates two columns in place. */
 const NoteInsert = Model.extract(Notes, "insert");
 const NoteRow = Model.extract(Notes, "select");
+
+/** The `usage_calls` row `put` and `addUsageCalls` insert and the reads select. Counts a log did not report are null. */
+const UsageCallRow = Schema.Struct({
+  at: Text,
+  cachedInput: Schema.NullOr(Schema.Int),
+  callKey: Text,
+  input: Schema.NullOr(Schema.Int),
+  model: Schema.NullOr(Text),
+  output: Schema.NullOr(Schema.Int),
+  reasoning: Schema.NullOr(Text),
+  reasoningTokens: Schema.NullOr(Schema.Int),
+  sessionId: SessionId,
+});
+
+/** The `allocations` row: the share of a session one task owns. */
+const AllocationRow = Schema.Struct({
+  sessionId: SessionId,
+  share: Schema.Finite,
+  taskId: TaskId,
+});
+
+/** The per-call usage of a session, as the store keeps it: a call is told apart by its `callKey`. */
+export type UsageRecord = Omit<UsageCall, "sessionId">;
+
+const UsageCallKeys = [
+  "at",
+  "cachedInput",
+  "callKey",
+  "input",
+  "model",
+  "output",
+  "reasoning",
+  "reasoningTokens",
+] as const;
+
+/** What `usage` reads of a session: its task and how it is linked. */
+const UsageSessionRow = Schema.Struct({
+  id: SessionId,
+  parentId: Schema.NullOr(SessionId),
+  purpose: Schema.NullOr(Purpose),
+  taskId: Schema.NullOr(TaskId),
+});
+
+/** How many `usage_calls` rows one insert binds: 500 rows of 9 values is far below SQLite's 32766. */
+const CALLS_PER_INSERT = 500;
 
 const ID_CHARACTERS = String.split("abcdefghijklmnopqrstuvwxyz0123456789", "");
 
@@ -101,6 +159,16 @@ export class SessionNotFound
   }
 
   override readonly [ErrorReporter.ignore] = true;
+}
+
+/** A split was asked for a subagent: its usage follows its parent, so only the root session is split. */
+export class SubagentNotSplit extends Schema.TaggedError<
+  SubagentNotSplit,
+  { readonly brand: unique symbol }
+>()("SubagentNotSplit", { id: SessionId, parentId: SessionId }) {
+  override get message() {
+    return `Session ${this.id} is a subagent of ${this.parentId}; split ${this.parentId} instead`;
+  }
 }
 
 /** No note with this id is stored. */
@@ -148,6 +216,7 @@ export const migrations = SqliteMigrator.layer({
     "0006_plan_decisions": planDecisions,
     "0007_operation_leases": operationLeases,
     "0008_judge_examples": judgeExamples,
+    "0009_usage_calls": usageCalls,
   }),
 });
 
@@ -155,10 +224,38 @@ export const migrations = SqliteMigrator.layer({
 export class TraceStore extends Context.Service<
   TraceStore,
   {
-    /** Stores a session, stamped with the current time. An id already stored fails, as does text with a lone surrogate. */
+    /**
+     * Stores a session, stamped with the current time, with its per-call usage when it has any. An id
+     * already stored fails, as does text with a lone surrogate or a parent that is not stored.
+     */
     readonly put: (
-      session: SessionRecord & { readonly usageReport?: string },
+      session: SessionRecord & {
+        readonly usageReport?: string;
+        readonly calls?: ReadonlyArray<UsageRecord>;
+      },
+    ) => Effect.Effect<void, SessionNotFound | TraceStoreError>;
+    /** Stores a session's calls the store does not have yet; a call it has, by its `callKey`, is left as it is. */
+    readonly addUsageCalls: (
+      id: SessionId,
+      calls: ReadonlyArray<UsageRecord>,
     ) => Effect.Effect<void, TraceStoreError>;
+    /**
+     * Splits a session between tasks, replacing any split it had; no shares clears it. Shares lie in
+     * `(0, 1]` and add up to at most 1, and a task has one.
+     */
+    readonly allocate: (
+      id: SessionId,
+      shares: typeof Shares.Encoded,
+    ) => Effect.Effect<void, SessionNotFound | SubagentNotSplit | TraceStoreError>;
+    /** Every session, call and allocation: what `taskUsageOf` takes. */
+    readonly usage: Effect.Effect<
+      {
+        readonly sessions: ReadonlyArray<UsageSession>;
+        readonly calls: ReadonlyArray<UsageCall>;
+        readonly allocations: ReadonlyArray<Allocation>;
+      },
+      TraceStoreError
+    >;
     /** The stored session with this id. */
     readonly get: (
       id: SessionId,
@@ -188,23 +285,94 @@ export class TraceStore extends Context.Service<
         execute: (id) => sql`select * from sessions where id = ${id}`,
       });
 
-      const put = Effect.fn("TraceStore.put")(function* (
-        session: SessionRecord & { readonly usageReport?: string },
-      ) {
-        const storedAt = yield* DateTime.now;
-        yield* Effect.gen(function* () {
-          yield* insert(Struct.assign(Struct.omit(session, ["usageReport"]), { storedAt }));
-          if (session.usageReport !== undefined)
-            yield* sql`insert into usage_reports(session_id, report, stored_at) values (${session.id}, ${session.usageReport}, ${DateTime.formatIso(storedAt)})`;
-        }).pipe(sql.withTransaction);
-      });
-
       const get = Effect.fn("TraceStore.get")(function* (id: SessionId) {
         const row = yield* select(id);
         return yield* Effect.fromOption(row).pipe(
           Effect.mapError(() => new SessionNotFound({ id })),
         );
       });
+
+      const insertCalls = SqlSchema.void({
+        Request: Schema.NonEmptyArray(UsageCallRow),
+        execute: (rows) => sql`insert into usage_calls ${sql.insert(rows)} on conflict do nothing`,
+      });
+
+      const addUsageCalls = Effect.fn("TraceStore.addUsageCalls")(function* (
+        id: SessionId,
+        calls: ReadonlyArray<UsageRecord>,
+      ) {
+        const rows = Array.map(calls, (call) =>
+          Struct.assign(Struct.pick(call, UsageCallKeys), { sessionId: id }),
+        );
+        // Nine bound values a row: batches stay under SQLite's limit on variables in one statement.
+        yield* Effect.forEach(Array.chunksOf(rows, CALLS_PER_INSERT), insertCalls, {
+          discard: true,
+        });
+      });
+
+      const put = Effect.fn("TraceStore.put")(function* (
+        session: SessionRecord & {
+          readonly usageReport?: string;
+          readonly calls?: ReadonlyArray<UsageRecord>;
+        },
+      ) {
+        const storedAt = yield* DateTime.now;
+        yield* Effect.gen(function* () {
+          if (session.parentId !== null) yield* get(session.parentId);
+          yield* insert(
+            Struct.assign(Struct.omit(session, ["usageReport", "calls"]), { storedAt }),
+          );
+          if (session.usageReport !== undefined)
+            yield* sql`insert into usage_reports(session_id, report, stored_at) values (${session.id}, ${session.usageReport}, ${DateTime.formatIso(storedAt)})`;
+          if (session.calls !== undefined) yield* addUsageCalls(session.id, session.calls);
+        }).pipe(sql.withTransaction);
+      });
+
+      const insertAllocations = SqlSchema.void({
+        Request: Schema.NonEmptyArray(AllocationRow),
+        execute: (rows) => sql`insert into allocations ${sql.insert(rows)}`,
+      });
+
+      const allocate = Effect.fn("TraceStore.allocate")(function* (
+        id: SessionId,
+        shares: typeof Shares.Encoded,
+      ) {
+        const valid = yield* Schema.decodeUnknownEffect(Shares)(shares);
+        yield* Effect.gen(function* () {
+          const stored = yield* get(id);
+          yield* Option.match(Option.fromNullOr(stored.parentId), {
+            onNone: () => Effect.void,
+            onSome: (parentId) => Effect.fail(new SubagentNotSplit({ id, parentId })),
+          });
+          yield* sql`delete from allocations where session_id = ${id}`;
+          const rows = Array.map(valid, ({ share, taskId }) => ({ sessionId: id, share, taskId }));
+          if (Array.isReadonlyArrayNonEmpty(rows)) yield* insertAllocations(rows);
+        }).pipe(sql.withTransaction);
+      });
+
+      const sessionLinks = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: UsageSessionRow,
+        execute: () =>
+          sql`select id, task_id, parent_id, purpose from sessions order by stored_at, id`,
+      });
+      const storedCalls = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: UsageCallRow,
+        execute: () => sql`select * from usage_calls order by session_id, at, call_key`,
+      });
+      const storedAllocations = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: AllocationRow,
+        execute: () => sql`select * from allocations order by session_id, task_id`,
+      });
+
+      // One transaction, so a session imported meanwhile shows with its calls or not at all.
+      const usage = Effect.all({
+        allocations: storedAllocations(undefined),
+        calls: storedCalls(undefined),
+        sessions: sessionLinks(undefined),
+      }).pipe(sql.withTransaction);
 
       const insertNote = SqlSchema.void({
         Request: NoteInsert,
@@ -253,10 +421,13 @@ export class TraceStore extends Context.Service<
 
       return TraceStore.of({
         addNote,
+        addUsageCalls,
+        allocate,
         get,
         notes: readNotes.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
         put,
         resolveNote,
+        usage,
       });
     }),
   ).pipe(Layer.provide(migrations));

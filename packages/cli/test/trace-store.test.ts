@@ -20,19 +20,27 @@ import { SqlClient, Statement } from "effect/sql";
 import { SqlError } from "effect/sql/SqlError";
 import { TestClock } from "effect/testing";
 
+import { taskUsageOf } from "@prddd/core/usage";
 import {
   migrations as migrate,
   NoteNotFound,
   SessionNotFound,
   SessionRecord,
   StoredSession,
+  SubagentNotSplit,
   sqliteClient,
   TraceStore,
 } from "../src/trace-store.ts";
 
-/** The store keys sessions by id, so generated sessions keep the first of each id. */
+/**
+ * The store keys sessions by id, so generated sessions keep the first of each id. A parent must be
+ * stored first, so generated sessions have none: the parent link has its own test.
+ */
 const distinct = (sessions: ReadonlyArray<SessionRecord>) =>
-  Array.dedupeWith(sessions, (a, b) => a.id === b.id);
+  Array.map(
+    Array.dedupeWith(sessions, (a, b) => a.id === b.id),
+    Struct.assign({ parentId: null }),
+  );
 
 it.effect.prop(
   "every stored session comes back as it went in, stamped with when it was stored",
@@ -67,6 +75,8 @@ const session = SessionRecord.make({
   id: SessionId.make("s_abc123"),
   log: '{"type":"user","message":"[REDACTED:anthropic]"}\n',
   model: "claude-opus-5-5",
+  parentId: null,
+  purpose: null,
   redactions: { anthropic: 1 },
   startedAt: DateTime.makeUnsafe("2026-11-24T10:00:00.000Z"),
   taskId: TaskId.make("t2"),
@@ -104,6 +114,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 6, name: "plan_decisions" },
       { migration_id: 7, name: "operation_leases" },
       { migration_id: 8, name: "judge_examples" },
+      { migration_id: 9, name: "usage_calls" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -298,6 +309,10 @@ it.effect(
         const sql = yield* SqlClient.SqlClient;
         yield* sql`drop table judge_examples`;
         yield* sql`drop table labels`;
+        yield* sql`drop table usage_calls`;
+        yield* sql`drop table allocations`;
+        yield* sql`alter table sessions drop column parent_id`;
+        yield* sql`alter table sessions drop column purpose`;
         yield* sql`drop table usage_reports`;
         yield* sql`drop table plan_decisions`;
         yield* sql`alter table operations drop column renewed_at`;
@@ -329,6 +344,10 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
       const sql = yield* SqlClient.SqlClient;
       yield* sql`drop table judge_examples`;
       yield* sql`drop table labels`;
+      yield* sql`drop table usage_calls`;
+      yield* sql`drop table allocations`;
+      yield* sql`alter table sessions drop column parent_id`;
+      yield* sql`alter table sessions drop column purpose`;
       yield* sql`drop table usage_reports`;
       yield* sql`alter table operations drop column renewed_at`;
       yield* sql`delete from effect_sql_migrations where migration_id>=6`;
@@ -351,7 +370,119 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
         { name: "plan_decisions" },
         { name: "operation_leases" },
         { name: "judge_examples" },
+        { name: "usage_calls" },
       ]);
     }).pipe(Effect.provide(connection));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const call = (callKey: string, input: number) => ({
+  at: "2026-11-05T02:06:20.754Z",
+  cachedInput: 0,
+  callKey,
+  input,
+  model: "gpt-6.1-sol",
+  output: 1,
+  reasoning: "high",
+  reasoningTokens: 0,
+});
+
+/** The input tokens each task's usage counts, in the order of `tasks`. */
+const totalsOf = (...tasks: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    const { allocations, calls, sessions } = yield* store.usage;
+    return Array.map(tasks, (task) => taskUsageOf(task, sessions, calls, allocations).total.input);
+  });
+
+it.effect("storing a session's calls twice, or putting them with it, changes no total", () =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    yield* store.put(Struct.assign(session, { calls: [call("a", 10), call("b", 5)] }));
+    yield* store.addUsageCalls(session.id, [call("a", 10), call("b", 5)]);
+    yield* store.addUsageCalls(session.id, [call("a", 999), call("c", 1)]);
+    const { calls } = yield* store.usage;
+    const totals = yield* totalsOf("t2");
+    expect(Array.map(calls, ({ callKey, input }) => [callKey, input])).toEqual([
+      ["a", 10],
+      ["b", 5],
+      ["c", 1],
+    ]);
+    expect(totals).toEqual([16]);
+  }).pipe(Effect.provide(TraceStore.layerMemory)),
+);
+
+it.effect("a subagent keeps its parent and purpose and counts once toward the parent's task", () =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    const child = Struct.assign(session, {
+      id: SessionId.make("s_child1"),
+      parentId: session.id,
+      purpose: "review" as const,
+      taskId: TaskId.make("t9"),
+    });
+    yield* store.put(Struct.assign(session, { calls: [call("a", 10)] }));
+    yield* store.put(Struct.assign(child, { calls: [call("a", 7)] }));
+    const missing = yield* Effect.flip(
+      store.put(
+        Struct.assign(child, {
+          id: SessionId.make("s_orphan"),
+          parentId: SessionId.make("s_gone01"),
+        }),
+      ),
+    );
+    const stored = yield* store.get(child.id);
+    const orphan = yield* Effect.flip(store.get(SessionId.make("s_orphan")));
+    const totals = yield* totalsOf("t2", "t9");
+    expect([stored.parentId, stored.purpose]).toEqual([session.id, "review"]);
+    expect(missing).toEqual(new SessionNotFound({ id: SessionId.make("s_gone01") }));
+    expect(orphan).toBeInstanceOf(SessionNotFound);
+    expect(totals).toEqual([17, 0]);
+  }).pipe(Effect.provide(TraceStore.layerMemory)),
+);
+
+it.effect("allocate replaces a session's split and refuses a bad one", () =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    yield* store.put(Struct.assign(session, { calls: [call("a", 100)] }));
+    yield* store.allocate(session.id, [
+      { share: 0.6, taskId: "t2" },
+      { share: 0.4, taskId: "t3" },
+    ]);
+    const split = yield* totalsOf("t2", "t3");
+    const tooMuch = yield* Effect.flip(
+      store.allocate(session.id, [
+        { share: 0.6, taskId: "t2" },
+        { share: 0.5, taskId: "t3" },
+      ]),
+    );
+    const none = yield* Effect.flip(store.allocate(session.id, [{ share: 0, taskId: "t2" }]));
+    const unknown = yield* Effect.flip(store.allocate(SessionId.make("s_gone01"), []));
+    const refused = yield* totalsOf("t2", "t3");
+    yield* store.allocate(session.id, [{ share: 0.3, taskId: "t2" }]);
+    const partial = yield* totalsOf("t2", "t3");
+    yield* store.allocate(session.id, []);
+    const cleared = yield* totalsOf("t2", "t3");
+    expect(split).toEqual([60, 40]);
+    expect(tooMuch).toBeInstanceOf(Schema.SchemaError);
+    expect(none).toBeInstanceOf(Schema.SchemaError);
+    expect(unknown).toEqual(new SessionNotFound({ id: SessionId.make("s_gone01") }));
+    expect(refused).toEqual([60, 40]);
+    expect(partial).toEqual([30, 0]);
+    expect(cleared).toEqual([100, 0]);
+  }).pipe(Effect.provide(TraceStore.layerMemory)),
+);
+
+it.effect("a rollout with thousands of calls is stored whole, and a subagent cannot be split", () =>
+  Effect.gen(function* () {
+    const store = yield* TraceStore;
+    const many = Array.map(Array.range(1, 4000), (n) => call(`k${n}`, 1));
+    yield* store.put(Struct.assign(session, { calls: many }));
+    const child = Struct.assign(session, { id: SessionId.make("s_child1"), parentId: session.id });
+    yield* store.put(child);
+    const refused = yield* Effect.flip(store.allocate(child.id, [{ share: 1, taskId: "t2" }]));
+    const totals = yield* totalsOf("t2");
+    expect(totals).toEqual([4000]);
+    expect(refused).toEqual(new SubagentNotSplit({ id: child.id, parentId: session.id }));
+  }).pipe(Effect.provide(TraceStore.layerMemory)),
 );

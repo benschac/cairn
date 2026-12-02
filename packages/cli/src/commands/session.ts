@@ -1,4 +1,5 @@
 import { SessionId, TaskId } from "@prddd/contract";
+import { codexUsageOf } from "@prddd/core/codex-usage";
 import {
   Array,
   Console,
@@ -12,7 +13,7 @@ import {
   String,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { Command, Flag } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import { Redactor } from "../redactor.ts";
 import { TraceStore } from "../trace-store.ts";
 
@@ -78,8 +79,28 @@ const put = Command.make(
       Flag.withDescription("The session ID to store; generated when omitted"),
       Flag.optional,
     ),
+    format: Flag.ChoiceWithValue("format", [
+      ["claude", "claude"],
+      ["codex", "codex"],
+    ] as const).pipe(
+      Flag.withDescription("The log's format: claude, or a codex rollout whose usage is stored"),
+      Flag.withDefault("claude"),
+    ),
+    parent: Flag.String("parent").pipe(
+      Flag.withSchema(SessionId),
+      Flag.withDescription("The stored session that started this one, when it is a subagent"),
+      Flag.optional,
+    ),
+    purpose: Flag.ChoiceWithValue("purpose", [
+      ["attempt", "attempt"],
+      ["review", "review"],
+      ["conflict", "conflict"],
+    ] as const).pipe(
+      Flag.withDescription("What the session was for: attempt, review or conflict"),
+      Flag.optional,
+    ),
   },
-  Effect.fn("session.put")(function* ({ task, id, usage }) {
+  Effect.fn("session.put")(function* ({ task, id, usage, format, parent, purpose }) {
     const stdio = yield* Stdio.Stdio;
     const input = yield* boundedInput(stdio.stdin, maxSessionBytes);
     const log = yield* Effect.try({
@@ -119,12 +140,15 @@ const put = Command.make(
       onSome: (raw) =>
         Record.union(cleaned.redactions, raw.redactions, (left, right) => left + right),
     });
+    // Read the calls from the redacted log, so nothing unredacted reaches the store.
+    const calls = format === "codex" ? codexUsageOf(cleaned.log) : [];
     const counts = Array.map(Record.toEntries(redactions), ([kind, count]) => `${kind}=${count}`);
     yield* Console.error(
       Array.isArrayNonEmpty(counts)
         ? `Redactions: ${Array.join(counts, ", ")}`
         : "Redactions: none",
     );
+    if (format === "codex") yield* Console.error(`Usage calls: ${Array.length(calls)}`);
     // Opening the store can create its database. Only open it after every source and log line passed redaction.
     yield* TraceStore.use((store) =>
       store.put({
@@ -132,8 +156,11 @@ const put = Command.make(
         taskId: task,
         log: cleaned.log,
         redactions,
-        agent: null,
+        agent: format === "codex" ? "codex" : null,
+        calls,
         model: null,
+        parentId: Option.getOrNull(parent),
+        purpose: Option.getOrNull(purpose),
         startedAt: null,
         endedAt: null,
         ...Option.match(report, {
@@ -146,7 +173,45 @@ const put = Command.make(
   }),
 ).pipe(Command.withDescription("Redact the session JSONL on standard input and store it locally"));
 
+/** `t1=0.6`: a task and its share of the session. */
+const ShareArgument = Schema.TemplateLiteralParser([Schema.String, "=", Schema.NumberFromString]);
+
+const allocate = Command.make(
+  "allocate",
+  {
+    id: Argument.String("session").pipe(
+      Argument.withSchema(SessionId),
+      Argument.withDescription("The stored session to split"),
+    ),
+    shares: Argument.String("task=share").pipe(
+      Argument.withDescription("A task and its share of the session, such as t1=0.6"),
+      Argument.variadic(),
+    ),
+  },
+  Effect.fn("session.allocate")(function* ({ id, shares: texts }) {
+    const shares = yield* Schema.decodeUnknownEffect(Schema.Array(ShareArgument))(texts);
+    yield* TraceStore.use((store) =>
+      store.allocate(
+        id,
+        Array.map(shares, ([taskId, , share]) => ({ share, taskId })),
+      ),
+    ).pipe(Effect.provide(TraceStore.layer));
+    return yield* Console.log(
+      Array.isReadonlyArrayNonEmpty(shares)
+        ? Array.join(
+            Array.map(shares, ([taskId, , share]) => `${taskId}=${share}`),
+            " ",
+          )
+        : "no shares",
+    );
+  }),
+).pipe(
+  Command.withDescription(
+    "Split a stored session between tasks, replacing its split; shares add up to at most 1",
+  ),
+);
+
 export const sessionCommand = Command.make("session").pipe(
   Command.withDescription("Manage local session logs"),
-  Command.withSubcommands([put]),
+  Command.withSubcommands([put, allocate]),
 );

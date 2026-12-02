@@ -1,6 +1,7 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import { SessionId } from "@prddd/contract";
+import { taskUsageOf } from "@prddd/core/usage";
 import { Array, Effect, FileSystem, Path, Stdio, Stream } from "effect";
 import { Command } from "effect/cli";
 import { boundedInput, sessionCommand } from "../src/commands/session.ts";
@@ -106,4 +107,88 @@ it.effect("stops reading stdin past its size limit", () =>
     const failure = yield* Effect.flip(boundedInput(chunks, 5));
     expect(failure.message).toContain("larger than");
   }),
+);
+
+const rollout = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = yield* path.fromFileUrl(
+    new URL("../../core/test/fixtures/codex/usage.jsonl", import.meta.url),
+  );
+  return yield* fs.readFile(file);
+});
+
+const usageOf = (task: string) =>
+  TraceStore.use((store) => store.usage).pipe(
+    Effect.provide(TraceStore.layer),
+    Effect.map(({ allocations, calls, sessions }) =>
+      taskUsageOf(task, sessions, calls, allocations),
+    ),
+  );
+
+const run = (flags: ReadonlyArray<string>, stdin: Uint8Array = new Uint8Array()) =>
+  Command.runWith(sessionCommand, { version: "test", renderErrors: false })(flags).pipe(
+    Effect.provide(Stdio.layerTest({ stdin: Stream.make(stdin) })),
+  );
+
+it.effect(
+  "stores a Codex rollout's calls, a subagent's under its parent, and splits a session",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(root, ".cairn"));
+        const log = yield* rollout;
+        yield* Effect.gen(function* () {
+          yield* run(["put", "--task", "t7", "--id", "s_parent1", "--format", "codex"], log);
+          const missing = yield* Effect.flip(
+            run(["put", "--task", "t7", "--id", "s_orphan1", "--parent", "s_nobody1"], log),
+          );
+          yield* run(
+            [
+              "put",
+              "--task",
+              "t7",
+              "--id",
+              "s_child01",
+              "--format",
+              "codex",
+              "--parent",
+              "s_parent1",
+              "--purpose",
+              "review",
+            ],
+            log,
+          );
+          const stored = yield* TraceStore.use((store) =>
+            store.get(SessionId.make("s_child01")),
+          ).pipe(Effect.provide(TraceStore.layer));
+          const whole = yield* usageOf("t7");
+          yield* run(["allocate", "s_parent1", "t7=0.6", "t8=0.4"]);
+          const shared = yield* Effect.all([usageOf("t7"), usageOf("t8")]);
+          const tooMuch = yield* Effect.flip(run(["allocate", "s_parent1", "t7=0.6", "t8=0.5"]));
+          const malformed = yield* Effect.flip(run(["allocate", "s_parent1", "t7:0.6"]));
+          expect(missing.message).toContain("s_nobody1");
+          expect([stored.agent, stored.parentId, stored.purpose]).toEqual([
+            "codex",
+            "s_parent1",
+            "review",
+          ]);
+          // Two snapshots per rollout, stored under two sessions, counted for one.
+          expect([whole.total.calls, whole.total.input, Array.length(whole.sessions)]).toEqual([
+            4,
+            77253 * 2,
+            1,
+          ]);
+          expect(Array.map(shared, (usage) => usage.total.input)).toEqual([
+            expect.closeTo(77253 * 2 * 0.6, 6),
+            expect.closeTo(77253 * 2 * 0.4, 6),
+          ]);
+          expect(tooMuch.message).toContain("more than 1");
+          expect(malformed).toBeDefined();
+        }).pipe(Effect.provide(MainCheckout.fixed(root)));
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
 );
