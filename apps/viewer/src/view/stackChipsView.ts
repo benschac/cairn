@@ -519,7 +519,8 @@ export const stackChipsView = (
     .children(
       Option.match(maybeTaskChain, {
         onNone: diagramView,
-        onSome: (chain) => chainView(h, trace, chain, isShowingModels, maybeChain),
+        onSome: (chain) =>
+          chainView(h, trace, chain, isShowingModels, maybeChain, results, maybeActive),
       }),
       h.div.class("base-bar").attr("data-base-branch", trace.baseBranch).children(trace.baseBranch),
     );

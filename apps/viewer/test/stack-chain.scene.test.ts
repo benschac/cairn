@@ -7,7 +7,9 @@ import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
 import { ChainRow, chainCountsOf, runLabelOf, taskChainOf } from "../src/task-chain.ts";
-import { FocusDetailHeading } from "../src/update.ts";
+import { linkRoute } from "../src/route.ts";
+import { FocusDetailHeading, update } from "../src/update.ts";
+import { urlFromString } from "../src/url.ts";
 import { PressDivider } from "../src/view/dividerView.ts";
 import {
   both,
@@ -112,6 +114,18 @@ it.effect(
         .toHaveAttribute("aria-expanded", "false")
         .expect(row(runTask))
         .toBeAbsent()
+        .expect(inside(row(FOCUS), data("chain-status")))
+        .toHaveText("not started")
+        .expect(row(FOCUS))
+        .toHaveAttribute("data-task", FOCUS)
+        .expect(data("chain-run", firstRun.first))
+        .toHaveAttribute(
+          "data-holds",
+          Array.join(
+            Array.map(firstRun.tasks, (task) => task.id),
+            " ",
+          ),
+        )
         .expect(data("chain-counts"))
         .toHaveText(chainCountsOf(chain))
         .expect(data("base-branch"))
@@ -132,6 +146,9 @@ it.effect(
         .toHaveAttribute("aria-expanded", "true")
         .expect(data("chain-run", firstRun.first))
         .toHaveText(containing("Fold "))
+        // Open, the run's own rows stand for its tasks, so the fold bar holds none.
+        .expect(data("chain-run", firstRun.first))
+        .toHaveAttribute("data-holds", false)
         .click(row(runTask))
         .pipe(
           pushedUrl,
@@ -197,3 +214,16 @@ it.effect("a task row in a spec card opens its detail and leaves the diagram as 
       .toBeAbsent();
   }),
 );
+
+it("opening a link puts the diagram back, so a stack step finds its box", () => {
+  const chained = UiStruct.evolve(reading, {
+    reader: (reader) => UiStruct.evolve(reader, { maybeChained: () => Option.some(FOCUS) }),
+  });
+  const link = [{ kind: "stack" as const, root: TaskId.make("t45") }];
+  const url = Option.getOrThrow(
+    urlFromString(`http://localhost:4310${Option.getOrThrow(linkRoute.print(link))}`),
+  );
+  const { model } = update(chained, Message.ChangedUrl({ url }));
+  assert(model.reader.maybeChained).toEqual(Option.none());
+  assert(Option.isSome(model.reader.maybeFocus)).toBe(true);
+});

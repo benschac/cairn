@@ -1839,6 +1839,11 @@ li[data-item] > p > .links-button {
   min-width: 0;
 }
 
+.chain-task-status {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
 .chain-task-needs {
   color: var(--muted);
   font-size: var(--t-xs);

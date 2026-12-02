@@ -12,7 +12,7 @@ import { roomReaders, type Model } from "../model.ts";
 import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
-import { chainTasksOf, taskChainOf, type TaskChain } from "../task-chain.ts";
+import { chainKeyOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
@@ -47,9 +47,7 @@ const wiresAttributeOf = (
         onNonEmpty: (roots) => [Array.join(roots, " ")],
       }),
       // A chain shown, or a run opened in it, moves every row without resizing a pane.
-      Array.map(Option.toArray(maybeTaskChain), (chain) =>
-        Array.join(Array.prepend(chainTasksOf(chain), "chain"), " "),
-      ),
+      Array.map(Option.toArray(maybeTaskChain), (chain) => `chain ${chainKeyOf(chain)}`),
     ]),
     "|",
   );

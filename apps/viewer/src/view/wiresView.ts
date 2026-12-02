@@ -22,7 +22,7 @@ import { svgFor } from "../effect-ui/svg.ts";
 import { endKeyInOf, stackBoxesOf, type Trunk } from "../boxes.ts";
 import { rectOf, type Rect } from "../geometry.ts";
 import { Message } from "../message.ts";
-import { chainEndKeyOf, type TaskChain } from "../task-chain.ts";
+import { chainEndKeyOf, closedRunsOf, type TaskChain } from "../task-chain.ts";
 import { cardsOf, itemSpecsOf, relationsOf } from "../reader.ts";
 import type { Chain, Node } from "../trace.ts";
 import { Measured, hoverChainOf, isWireLit, linksOf, wiresOf, type Wire } from "../wires.ts";
@@ -198,7 +198,11 @@ const opacityOf = (wire: Wire, isLit: boolean, isDimmed: boolean): string =>
 
 const svg = svgFor<Message>();
 
-const wireView = (wire: Wire, maybeChain: Option.Option<Chain>, trunks: ReadonlyArray<Trunk>) => {
+const wireView = (
+  wire: Wire,
+  maybeChain: Option.Option<Chain>,
+  trunks: ReadonlyArray<Pick<Trunk, "root" | "tasks">>,
+) => {
   const isLit = Option.exists(maybeChain, (chain) => isWireLit(chain, wire, trunks));
   const isDimmed = Option.isSome(maybeChain) && !isLit;
   return svg.path
@@ -237,7 +241,11 @@ export const wiresView = (
 ) => {
   const maybeChain = hoverChainOf(trace, maybeHovered);
   const boxes = stackBoxesOf(trace.tasks, unfolded, relationsOf(trace));
-  const trunks = Array.flatMap(boxes, (box) => Option.toArray(box.maybeTrunk));
+  // While a chain shows, no segment is drawn, and a curve can end on a closed run instead.
+  const trunks = Option.match(maybeTaskChain, {
+    onNone: () => Array.flatMap(boxes, (box) => Option.toArray(box.maybeTrunk)),
+    onSome: closedRunsOf,
+  });
   // While a chain shows, a task's curve ends on its row or its closed run, and a task the column
   // does not hold has no end, so its key is one nothing in the page carries.
   const endKey = Option.match(maybeTaskChain, {

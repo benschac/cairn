@@ -166,6 +166,35 @@ export const chainEndKeyOf =
       }),
     );
 
+/**
+ * What the column draws, as one string: each task, and each run's first task with `+` when it is
+ * open and `-` when it is closed. Opening a run moves the rows below it without resizing a pane,
+ * so the wires are measured again when this changes.
+ */
+export const chainKeyOf = (chain: TaskChain): string =>
+  Array.join(
+    Array.map(chain.rows, (row) =>
+      ChainRow.match(row, {
+        Run: ({ first, isOpen }) => `${first}${isOpen ? "+" : "-"}`,
+        Task: ({ row: task }) => task.id,
+      }),
+    ),
+    " ",
+  );
+
+/** The closed runs, each as the tasks behind its `run:<first>` key. */
+export const closedRunsOf = (
+  chain: TaskChain,
+): ReadonlyArray<{
+  readonly root: TaskId;
+  readonly tasks: Array.NonEmptyReadonlyArray<TaskId>;
+}> =>
+  Array.flatMap(chain.rows, (row) =>
+    ChainRow.guards.Run(row) && !row.isOpen
+      ? [{ root: row.first, tasks: Array.map(row.tasks, (task) => task.id) }]
+      : [],
+  );
+
 /** `42 before · 5 after · 44 of 48 done`. */
 export const chainCountsOf = (chain: TaskChain): string =>
   `${chain.before} before · ${chain.after} after · ${chain.done} of ${Number.sumAll([chain.before, chain.after, 1])} done`;

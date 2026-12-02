@@ -158,7 +158,8 @@ export const isTaskDimmed = (maybeChain: Option.Option<Chain>, id: string): bool
 
 /**
  * Whether the element a key names is in the chain. A row counts as its task, a segment counts as
- * the tasks of its trunk, and a key that names nothing the chain holds is not in it.
+ * the tasks of its trunk, a run in a task's chain as its tasks, given in `trunks` by its first, and
+ * a key that names nothing the chain holds is not in it.
  */
 export const isKeyInChain = (
   chain: Chain,
@@ -171,7 +172,7 @@ export const isKeyInChain = (
     Match.when("prd", () => HashSet.has(chain.prd, id)),
     Match.when("spec", () => HashSet.has(chain.spec, id)),
     Match.whenOr("row", "task", () => HashSet.has(chain.tasks, id)),
-    Match.when("segment", () =>
+    Match.whenOr("segment", "run", () =>
       Array.some(
         trunks,
         (trunk) =>
