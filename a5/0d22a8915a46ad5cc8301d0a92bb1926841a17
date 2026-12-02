@@ -1,0 +1,117 @@
+apps/viewer/src/hosted/billingUpdate.ts
+  s_1453c770965b5a::t_a7b51c066c1f66 22
+  s_1453c770965b5a::t_b0d52164281440 96-97
+apps/viewer/src/hosted/settingsUpdate.ts
+  s_1453c770965b5a::t_4f7d0bb0696b06 322-323
+  s_1453c770965b5a::t_9a1d32de1498e5 338-339
+  s_1453c770965b5a::t_9b5a9f27f1da85 26
+apps/viewer/src/hosted/view/documentView.ts
+  s_1453c770965b5a::t_85f818f4cb98b0 45-52,57-58,60,64,66-72
+  s_1453c770965b5a::t_2adf1218e89246 114,117
+  s_1453c770965b5a::t_88ef19412683a8 5
+  s_1453c770965b5a::t_f5e7c77c719842 29-33,75
+  s_1453c770965b5a::t_e74ce07ec3fc89 8,10-11
+  s_1453c770965b5a::t_47d74319663857 77-106,119-122,129-131
+  s_1453c770965b5a::t_3479355b4b097a 116,118
+  s_1453c770965b5a::t_c603cbaf1ef62a 43
+  s_1453c770965b5a::t_22e4b30ba7943d 73-74,76
+apps/viewer/src/hosted/history.ts
+  s_1453c770965b5a::t_84f86ffc81335c 24
+  s_1453c770965b5a::t_ceb4c8e81477bc 222
+apps/viewer/test/hosted/signed-out.scene.test.ts
+  s_1453c770965b5a::t_ffda2721091f39 88
+  s_1453c770965b5a::t_b3ec1a39a7cbb7 193
+  s_1453c770965b5a::t_b183ad09593285 69
+  s_1453c770965b5a::t_f557a9c8539502 1
+  s_1453c770965b5a::t_8a87fcad71b77f 134
+  s_1453c770965b5a::t_4bd6e23f88d25d 202-260
+  s_1453c770965b5a::t_7533f6c50c51bb 91
+  s_1453c770965b5a::t_5b83d96ed94a8c 20
+  s_1453c770965b5a::t_02f74b54c2d71f 2-19,21-68,70-87,89-90,92-133,135-164,166-177,179-192,194-201,261-267,269-289
+  s_1453c770965b5a::t_8a884da3e1c6b7 165,178,268
+apps/viewer/src/hosted/update.ts
+  s_1453c770965b5a::t_d9bfb9156daf6a 481-483,485-488,491-497,499-500
+  s_1453c770965b5a::t_4bcd46c215892d 192
+  s_1453c770965b5a::t_3d1c73af09b25a 506-507,514-515
+  s_1453c770965b5a::t_a6d409f61aa013 305-306,312
+  s_1453c770965b5a::t_808b6e87778239 534
+  s_1453c770965b5a::t_6f76611cfe9713 489-490
+  s_1453c770965b5a::t_4ed1ad272334e9 282,287-289,292-293
+  s_1453c770965b5a::t_13a425a96bc4f3 290
+  s_1453c770965b5a::t_527b0a8db09276 341
+  s_1453c770965b5a::t_ef50e4ff46b848 335-340,342-345,348-350
+  s_1453c770965b5a::t_2e18b3bd8e7136 352,356-358
+  s_1453c770965b5a::t_e88d17203e4592 37
+  s_1453c770965b5a::t_e8f475ccb29e34 523-524
+  s_1453c770965b5a::t_9075e18a581a1b 187-191,193
+  s_1453c770965b5a::t_aa1457ffc39f3d 346-347
+apps/viewer/src/hosted/live.ts
+  s_1453c770965b5a::t_43e89340d4be44 43
+  s_1453c770965b5a::t_3233d4a21430c2 383,386-391
+  s_1453c770965b5a::t_1b42228b48c2bf 550
+  s_1453c770965b5a::t_8b69aea8b2f8b4 28
+  s_1453c770965b5a::t_ce633a0d011f4c 181-184
+  s_1453c770965b5a::t_0237bad506281c 564-576
+  s_1453c770965b5a::t_3b7ece7d6d7d4e 38
+apps/viewer/test/hosted/members.scene.test.ts
+  s_1453c770965b5a::t_c636b0f7a03f76 447,449
+  s_1453c770965b5a::t_0f3ccbccca1893 440
+  s_1453c770965b5a::t_298e76bec12e98 448
+apps/viewer/src/hosted/message.ts
+  s_1453c770965b5a::t_1fefd8d65314e4 44-45
+  s_1453c770965b5a::t_4f04cef6182d1d 52-53
+apps/viewer/test/hosted/guard.test.ts
+  s_1453c770965b5a::t_187ad418bcaebc 104
+  s_1453c770965b5a::t_cf613f12ffaad2 1,3-7,9-47,49-103,105-106,108-114
+  s_1453c770965b5a::t_9703fb39082ae1 2
+  s_1453c770965b5a::t_a718d98155b0ec 107
+  s_1453c770965b5a::t_e09bb87818cf41 8,48
+apps/viewer/src/hosted/guard.ts
+  s_1453c770965b5a::t_4cdb274fa3f325 63
+  s_1453c770965b5a::t_7c323ec3981383 72-74
+  s_1453c770965b5a::t_83b24d9c894c3d 1-62,64-71,75-82,84-89
+  s_1453c770965b5a::t_0b6ad97caa3e9c 83
+apps/viewer/src/hosted/editor.ts
+  s_1453c770965b5a::t_2fb4317562c2c7 20
+  s_1453c770965b5a::t_98e9785bb2cde6 224-226
+  s_1453c770965b5a::t_7e58d864060362 230,232
+apps/viewer/src/hosted/documents.ts
+  s_1453c770965b5a::t_6a6845c3d6fa3d 308
+  s_1453c770965b5a::t_eb80d6c3578f92 328
+  s_1453c770965b5a::t_cd0c58738fa497 29
+  s_1453c770965b5a::t_fbba6341a3b85b 295
+apps/viewer/src/hosted/directory.ts
+  s_1453c770965b5a::t_b25f7b9428cee9 55-57
+apps/viewer/src/hosted/view/shellView.ts
+  s_1453c770965b5a::t_cbfee344f44e5d 7-8
+  s_1453c770965b5a::t_6e78b06f39b870 56-64,69,97-99,107-120,133-140,150-169,171
+  s_1453c770965b5a::t_75fbabdb8702de 5
+  s_1453c770965b5a::t_cea4a4d1c50a2b 123
+  s_1453c770965b5a::t_2c0b4d6e39e922 121-122,124-132
+  s_1453c770965b5a::t_628aba91913e14 141-144,148-149
+apps/viewer/src/hosted/view/topbarView.ts
+  s_1453c770965b5a::t_313a5236be6792 35
+  s_1453c770965b5a::t_26fa2a0aa5107e 3,5-6,12-14,29-30,33-34,36-41
+apps/viewer/test/hosted/shell.scene.test.ts
+  s_1453c770965b5a::t_91a18fa1d061cb 33
+apps/viewer/src/hosted/model.ts
+  s_1453c770965b5a::t_f45e3b084d7741 78-84
+apps/viewer/src/hosted/liveModel.ts
+  s_1453c770965b5a::t_9c89e05b037e5e 81-83,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a50d22a8915a46ad5cc8301d0a92bb1926841a17",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
