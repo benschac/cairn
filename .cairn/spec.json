@@ -7131,7 +7131,7 @@
           "kind": "function",
           "location": "packages/cli/src/planner.ts",
           "name": "splitTask",
-          "signature": "splitTask(draft, reason, ownSections): TaskDraft[]"
+          "signature": "splitTask(draft, reason, ownSections, inherited): TaskDraft[]"
         },
         {
           "description": "Opens the Chat used by splitTask with the rules of a split, without the spec.",
@@ -13420,7 +13420,7 @@
           "kind": "function",
           "location": "packages/cli/src/refine.ts",
           "name": "refine",
-          "signature": "refine({ prd, spec, drafts, specGenerated })"
+          "signature": "refine({ prd, spec, drafts, existing, specGenerated })"
         },
         {
           "description": "Planner method that replaces a too-large section with smaller sections.",
@@ -53945,7 +53945,7 @@
           "kind": "function",
           "location": null,
           "name": "splitTask",
-          "signature": "splitTask(draft, reason, ownSections)"
+          "signature": "splitTask(draft, reason, ownSections, inherited)"
         },
         {
           "description": "Planner call that sends only its own section in a chat of its own.",
