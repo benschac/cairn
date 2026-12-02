@@ -1808,6 +1808,13 @@ li[data-item] > p > .links-button {
   background-color: var(--green);
 }
 
+/* Muted grey is too faint on the green of a finished row, in either theme. */
+.chain-task[data-done] .chain-task-status,
+.chain-task[data-done] .chain-task-needs,
+.chain-task[data-done] .chain-spec-summary {
+  color: var(--ink);
+}
+
 .chain-task[data-gated] {
   border-color: var(--blocked);
 }

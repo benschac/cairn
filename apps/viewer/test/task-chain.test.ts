@@ -1,7 +1,8 @@
 import { TaskId, TaskStatus } from "@prddd/contract";
 import { indexOf } from "@prddd/core/relation-index";
 import { expect, it } from "@effect/vitest";
-import { Array, HashSet, Number, Option, Order, Record, Result, Schema } from "effect";
+import { TaskIdOrder } from "@prddd/core/stacks";
+import { Array, HashSet, Number, Option, Order, Record, Result, Schema, String } from "effect";
 
 import {
   ChainRow,
@@ -203,6 +204,54 @@ it.prop(
     expect(chainKeyOf(reopened) === chainKeyOf(chain)).toBe(Array.isReadonlyArrayEmpty(firsts));
   },
 );
+
+it.prop(
+  "each row names the tasks in the column it builds on directly, and every run starts closed",
+  [Plan, Pick, Finished],
+  ([generated, pick, finished]) => {
+    const tasks = planOf(generated, finished);
+    const { chain } = chainOf(tasks, pick);
+    const column = chainTasksOf(chain);
+    const rows = Array.flatMap(chain.rows, (row) =>
+      ChainRow.match(row, { Run: ({ tasks: inRun }) => inRun, Task: ({ row: task }) => [task] }),
+    );
+    Array.forEach(rows, (row) =>
+      expect(row.needs).toEqual(
+        Array.sort(
+          Array.dedupe(
+            Array.filter(belowIn(tasks, row.id), (task) => Array.contains(column, task)),
+          ),
+          TaskIdOrder,
+        ),
+      ),
+    );
+    expect(Array.every(chain.rows, (row) => !ChainRow.guards.Run(row) || !row.isOpen)).toBe(true);
+  },
+);
+
+it.prop(
+  "the wires' key changes with what any row holds",
+  [Plan, Pick, Finished],
+  ([generated, pick, finished]) => {
+    const tasks = planOf(generated, finished);
+    const { chain } = chainOf(tasks, pick);
+    const named = Array.filter(String.split(/[ ,+-]+/u)(chainKeyOf(chain)), String.isNonEmpty);
+    expect(Array.sort(named, Order.String)).toEqual(Array.sort(chainTasksOf(chain), Order.String));
+  },
+);
+
+it("a task built on a cycle comes after it, and the cycle stays whole", () => {
+  const task = (n: number, needs: ReadonlyArray<number>): PlanTask => ({
+    dependsOn: Array.map(needs, id),
+    id: id(n),
+    parent: null,
+    status: "pending",
+  });
+  // t5 and t6 need each other; t2 needs t6, and t9 needs t2.
+  const tasks = [task(2, [6]), task(5, [6]), task(6, [5]), task(9, [2])];
+  const chain = Option.getOrThrow(taskChainIn(tasks, indexOf({ tasks }), id(9), {}));
+  expect(chainTasksOf(chain)).toEqual([id(5), id(6), id(2), id(9)]);
+});
 
 it("a focus that names no task has no chain", () => {
   const tasks = planOf([{ back: [], parentBack: 0, status: "pending" }], 0);

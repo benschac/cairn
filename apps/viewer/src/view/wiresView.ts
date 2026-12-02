@@ -123,10 +123,12 @@ const measureWires = (body: Element, queue: Queue.Queue<WiresMessage, Cause.Done
     const maybeResize = Predicate.hasProperty(globalThis, "ResizeObserver")
       ? Option.some(new ResizeObserver(schedule))
       : Option.none<ResizeObserver>();
+    // What is watched is looked up afresh, so a chain that was replaced is no longer held.
     const watch = () =>
-      Option.map(maybeResize, (observer) =>
-        Array.forEach(watchedIn(body), (element) => observer.observe(element)),
-      );
+      Option.map(maybeResize, (observer) => {
+        observer.disconnect();
+        Array.forEach(watchedIn(body), (element) => observer.observe(element));
+      });
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         // The current section changes what a pane holds, so what is watched is looked up again.

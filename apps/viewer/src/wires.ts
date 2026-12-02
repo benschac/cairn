@@ -86,6 +86,7 @@ const paneOf = (key: string, panes: Panes): Rect =>
       Predicate.some([
         String.startsWith("task:"),
         String.startsWith("segment:"),
+        String.startsWith("run:"),
         String.startsWith("fork:"),
       ]),
       () => panes.stacks,
