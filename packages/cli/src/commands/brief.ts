@@ -1,6 +1,6 @@
 import { operations } from "@prddd/contract";
 import type { OperationError } from "@prddd/contract";
-import { Console, Effect, Option, Schema, String } from "effect";
+import { Console, Effect, Option, Schema, Stdio, Stream, String } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 
 import { briefOperation } from "../operations/brief.ts";
@@ -17,8 +17,10 @@ const render = (error: OperationError) =>
 
 /**
  * `prd brief <task>...` (see `spec.cli.prd-brief`): prints the prompt an agent starts from. The
- * markdown ends the way `brief` returns it, with one newline at most added; with `--json` it
- * prints what the `brief` operation returns. An unknown task prints its line on standard error,
+ * markdown goes to standard output as `brief` returns it, so it ends with the bytes of
+ * `.cairn/brief.md`; with no steps the plan's part ends in a trailer line, and one newline is
+ * added, as every command's output ends in one. With `--json` it prints what the `brief`
+ * operation returns. An unknown task prints its line on standard error,
  * once per ID, and exits 1. A brief of tasks that have all landed says so and exits 0.
  */
 export const briefCommand = Command.make(
@@ -54,12 +56,13 @@ export const briefCommand = Command.make(
       if (json) return yield* Effect.andThen(encodeBrief(result), Console.log);
       if (String.isEmpty(result.markdown))
         return yield* Console.log("Every task named has landed.");
-      // `Console.log` ends its line, so a brief that already ends in one loses it: what is
-      // printed is the markdown, byte for byte.
-      return yield* Console.log(
-        String.endsWith("\n")(result.markdown)
-          ? String.slice(0, -1)(result.markdown)
-          : result.markdown,
-      );
+      // `Console.log` would add a newline to a brief.md that has none, so the markdown is written
+      // to standard output as it is.
+      const stdio = yield* Stdio.Stdio;
+      const text = Option.match(Option.fromNullOr(result.steps), {
+        onNone: () => `${result.markdown}\n`,
+        onSome: () => result.markdown,
+      });
+      return yield* Stream.run(Stream.make(text), stdio.stdout());
     }),
 ).pipe(Command.withDescription("Print the prompt an agent starts the named tasks from"));
