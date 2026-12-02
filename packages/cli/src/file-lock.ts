@@ -36,20 +36,15 @@ export const holdLock = Effect.fn("holdLock")(function* (
     token: randomUUID(),
   });
   const reclaim = Effect.gen(function* () {
+    // Only a lock file is read: a pipe or a device could block the read for good.
+    const info = yield* fs.lstat(lock);
+    if (info.type !== "File") return;
     const held = yield* fs.readFileString(lock);
     const owner = yield* Schema.decodeEffect(LockOwner)(held);
     const abandoned = yield* isAbandoned(owner.pid, owner.birth, owner.origin);
     const still = yield* fs.readFileString(lock);
     if (abandoned && still === held) yield* fs.remove(lock);
   }).pipe(Effect.ignore);
-  const acquire = createFile(lock, mine).pipe(
-    Effect.tapError((e) => (Predicate.isTagged(e, "FileAlreadyExists") ? reclaim : Effect.void)),
-    Effect.retry({
-      while: (e) => Predicate.isTagged(e, "FileAlreadyExists"),
-      times: options.times,
-      schedule: options.spacing,
-    }),
-  );
   const release = Effect.gen(function* () {
     const held = yield* fs.readFileString(lock);
     if (held === mine) yield* fs.remove(lock);
@@ -57,5 +52,15 @@ export const holdLock = Effect.fn("holdLock")(function* (
     Effect.catchReason("PlatformError", "NotFound", () => Effect.void),
     Effect.orDie,
   );
-  yield* Effect.acquireRelease(acquire, () => release);
+  // Each attempt is one create, so only it runs uninterrupted; the waits between attempts can be
+  // interrupted.
+  const attempt = Effect.acquireRelease(createFile(lock, mine), () => release);
+  yield* attempt.pipe(
+    Effect.tapError((e) => (Predicate.isTagged(e, "FileAlreadyExists") ? reclaim : Effect.void)),
+    Effect.retry({
+      while: (e) => Predicate.isTagged(e, "FileAlreadyExists"),
+      times: options.times,
+      schedule: options.spacing,
+    }),
+  );
 });
