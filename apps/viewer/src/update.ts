@@ -82,6 +82,7 @@ import {
 import { Resize, deltaOf, dividerUsed, draggedTo, fittedTo, resized, stepOf } from "./panes.ts";
 import type { Trail } from "./detail.ts";
 import { ScrollTarget, isCardless, isOpenCard, isOpenPrdSection, targetsOf } from "./reader.ts";
+import { chainTasksOf, taskChainOf } from "./task-chain.ts";
 import { Node } from "./trace.ts";
 import { UrlRequest, hrefOfUrl } from "./url.ts";
 
@@ -234,8 +235,7 @@ const isPrdSection = Schema.is(PrdSectionId);
 
 /**
  * What a link holds is cleared before its steps apply: the pin, the passage, the focus, the trail,
- * the code view and its highlighted turn. A task's chain goes too, so a stack or segment step finds
- * its box in the diagram. A link opens on the reader unless a step opens code.
+ * the code view and its highlighted turn. A task's chain stays unless a step needs the diagram. A link opens on the reader unless a step opens code.
  */
 const clearedForLink = (model: Model): Model =>
   UiStruct.evolve(model, {
@@ -244,8 +244,6 @@ const clearedForLink = (model: Model): Model =>
     maybeTurnScroll: () => Option.none(),
     reader: (reader) =>
       UiStruct.evolve(reader, {
-        chainOpened: () => ({}),
-        maybeChained: () => Option.none(),
         maybeFocus: () => Option.none(),
         maybePassage: () => Option.none(),
         maybePinned: () => Option.none(),
@@ -363,15 +361,16 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
       isPrdSection(id)
         ? pinnedOn(shownInPrd(model, id), id)
         : trailedOn(model, { id: SectionId.make(id), kind: "section" }),
+    // A stack or segment is a box in the diagram, which a chain replaces.
     segment: (focus) =>
-      UiStruct.evolve(model, {
+      UiStruct.evolve(withoutChain(model), {
         reader: (reader) => UiStruct.evolve(reader, { maybeFocus: () => Option.some(focus) }),
       }),
     stack: (focus) =>
-      UiStruct.evolve(model, {
+      UiStruct.evolve(withoutChain(model), {
         reader: (reader) => UiStruct.evolve(reader, { maybeFocus: () => Option.some(focus) }),
       }),
-    task: ({ id }) => trailedOn(model, { id, kind: "task" }),
+    task: ({ id }) => trailedOn(showingTask(trace, model, id), { id, kind: "task" }),
     // With no code step before it, a turn opens the code view on its session's newest commit. A
     // code step whose commit is another session's counts as none: its session pane cannot show it.
     turn: ({ session, turn }) =>
@@ -646,9 +645,17 @@ const resizeByPointer = (resize: Resize, pointerId: number) =>
  * case where a result opens the panel. Nothing here moves focus: it stays in the search input.
  */
 const selectedInReader = (model: Model, node: Node): Return => {
-  const selected = UiStruct.evolve(model, {
+  const chosenModel = UiStruct.evolve(model, {
     search: (search) => chosen(search, node),
   });
+  // A task the chain does not show is in the diagram, which comes back to show it.
+  const selected = Option.match(
+    Option.all({ task: Option.filter(Option.some(node), Node.guards.task), trace: traceOf(model) }),
+    {
+      onNone: () => chosenModel,
+      onSome: ({ task, trace }) => showingTask(trace, chosenModel, task.id),
+    },
+  );
   return Option.match(
     Option.all({ result: resultOf(resultsOf(selected.search), node), trace: traceOf(model) }),
     {
@@ -688,6 +695,30 @@ const withoutChain = (model: Model): Model =>
     reader: (reader) =>
       UiStruct.evolve(reader, { chainOpened: () => ({}), maybeChained: () => Option.none() }),
   });
+
+/**
+ * The chain kept when it shows `id`, and cleared otherwise, so that the stacks pane draws the task
+ * a search result or a link step brings into view. A chain whose focus is gone is cleared too.
+ */
+const showingTask = (trace: Trace, model: Model, id: TaskId): Model =>
+  Option.match(model.reader.maybeChained, {
+    onNone: () => model,
+    onSome: (focus) =>
+      Option.exists(taskChainOf(trace, focus, model.reader.chainOpened), (chain) =>
+        Array.contains(chainTasksOf(chain), id),
+      )
+        ? model
+        : withoutChain(model),
+  });
+
+/** The chain cleared when the trace no longer holds its focus, so Escape acts on what is shown. */
+const chainReconciled = (model: Model): Model =>
+  Option.exists(
+    Option.all({ focus: model.reader.maybeChained, trace: traceOf(model) }),
+    ({ focus, trace }) => Option.isNone(taskChainOf(trace, focus, {})),
+  )
+    ? withoutChain(model)
+    : model;
 
 /** Nothing is marked by a spec card's chip any more. */
 const unmarked = (model: Model): Model =>
@@ -1261,10 +1292,11 @@ const updated = (model: Model, message: Message) =>
         reader: (reader) => UiStruct.evolve(reader, { maybeAtTop: () => Option.some(id) }),
       }),
     }),
-    // A refreshed trace is searched again: a result that is gone loses its marks and its chain.
+    // A refreshed trace is searched again: a result that is gone loses its marks and its chain. A
+    // task chain whose focus is gone is cleared.
     // The first trace opens the link that was waiting for it.
     SettledLoadTrace: ({ result }) => {
-      const settled = UiStruct.evolve(model, { trace: settledTrace(result) });
+      const settled = chainReconciled(UiStruct.evolve(model, { trace: settledTrace(result) }));
       const searched = UiStruct.evolve(settled, {
         search: (search) => refreshed(search, loadedTraceOf(settled.trace)),
       });

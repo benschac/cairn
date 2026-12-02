@@ -67,15 +67,19 @@ const sameMeasured = Schema.toEquivalence(Measured);
 
 type WiresMessage = typeof Message.cases.MeasuredWires.Type;
 
-/** A pane and the content inside it, which is what grows when a card opens. */
+/** Each pane and the content inside it, which grows when a card opens, and a task's chain. */
 const watchedIn = (body: Element): ReadonlyArray<Element> =>
-  Array.flatMap(
-    Array.getSomes(
-      Array.map([PRD_PANE, SPEC_PANE, STACKS_PANE], (selector) =>
-        Option.fromNullOr(body.querySelector(selector)),
+  Array.appendAll(
+    Array.flatMap(
+      Array.getSomes(
+        Array.map([PRD_PANE, SPEC_PANE, STACKS_PANE], (selector) =>
+          Option.fromNullOr(body.querySelector(selector)),
+        ),
       ),
+      (pane) => Array.prepend(Array.fromOption(Option.fromNullOr(pane.firstElementChild)), pane),
     ),
-    (pane) => Array.prepend(Array.fromOption(Option.fromNullOr(pane.firstElementChild)), pane),
+    // A task's chain grows when a refreshed row says more, without the pane changing size.
+    Array.fromOption(Option.fromNullOr(body.querySelector(`${STACKS_PANE} [data-chain]`))),
   );
 
 /**
