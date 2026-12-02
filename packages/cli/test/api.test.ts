@@ -9,6 +9,7 @@ import {
   FileSystem,
   Layer,
   Logger,
+  Option,
   Path,
   Schema,
   Scope,
@@ -19,7 +20,18 @@ import { HttpClient, HttpRouter, HttpServerRespondable } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { SqlClient } from "effect/sql";
 
-import { Manifest, Note, Session, SessionId, TaskId, TraceJson } from "@prddd/contract";
+import {
+  Judgment,
+  Judgments,
+  Manifest,
+  Note,
+  Session,
+  SessionId,
+  TaskId,
+  TraceJson,
+  type JudgmentTarget,
+} from "@prddd/contract";
+import { inputsOf } from "@prddd/core/judging/questions";
 import {
   ApiRoutes,
   buildTrace,
@@ -30,11 +42,28 @@ import {
   traceInputsHash,
 } from "../src/api.ts";
 import { Git } from "../src/git.ts";
+import { inputHashesOf } from "../src/judge.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { ReportedFailures } from "../src/serve.ts";
 import { storedNotes } from "../src/load-trace.ts";
 import { migrations, sqliteClient, TraceStore } from "../src/trace-store.ts";
+import { loadConfig, loadManifest, loadPrd, loadSpec } from "../src/workspace.ts";
 import { Recorder } from "./fixtures/recorder.ts";
+
+const staleJudgment = (
+  target: typeof JudgmentTarget.Encoded,
+  inputHash: string,
+): typeof Judgment.Encoded => ({
+  action: "none",
+  answer: { probability: 0.5 },
+  at: "2026-01-01T00:00:00.000Z",
+  inputHash,
+  message: "m",
+  question: "size",
+  round: 1,
+  target,
+  verdict: "flag",
+});
 
 const ZEROS = String.repeat(40)("0");
 
@@ -344,6 +373,43 @@ layer(Server)("trace route", (it) => {
         expect(after.text).toContain("An edit.");
         const restored = yield* getWith({ "if-none-match": before });
         expect(restored.response.status).toBe(304);
+      }),
+  );
+
+  it.effect(
+    "judgments.json's judgments are stale when their target's input hash has moved on",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const [prd, spec, manifest, config] = yield* Effect.all([
+          loadPrd,
+          loadSpec,
+          loadManifest,
+          loadConfig,
+        ]);
+        const hashes = yield* inputHashesOf(inputsOf(prd, spec, manifest), config);
+        const current = Option.getOrThrow(Array.head(hashes));
+        const other = Option.getOrThrow(
+          Array.findFirst(hashes, ({ hash }) => hash !== current.hash),
+        );
+        const text = yield* Schema.encodeEffect(Schema.fromJsonString(Judgments))(
+          Schema.decodeSync(Judgments)({
+            judgments: [
+              staleJudgment(current.target, current.hash),
+              staleJudgment(current.target, other.hash),
+              staleJudgment({ kind: "task", id: "t999" }, current.hash),
+            ],
+            model: "m",
+            version: 1,
+          }),
+        );
+        const file = yield* cairnFile("judgments.json");
+        yield* fs.writeFileString(file, text);
+        const { text: body } = yield* getWith({}).pipe(
+          Effect.ensuring(Effect.orDie(fs.remove(file))),
+        );
+        const trace = yield* Schema.decodeEffect(TraceJson)(body);
+        expect(Array.map(trace.judgments, ({ stale }) => stale)).toEqual([false, true, true]);
       }),
   );
 

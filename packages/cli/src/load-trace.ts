@@ -1,15 +1,18 @@
-import type { Note } from "@prddd/contract";
+import type { Config, Judgment, Judgments, Note, TraceJudgment } from "@prddd/contract";
+import { inputsOf } from "@prddd/core/judging/questions";
 import { rollupOf } from "@prddd/core/rollup";
 import { traceOf } from "@prddd/core/trace";
 import type { TraceInput } from "@prddd/core/trace";
-import { Effect, Option, Schema, Struct } from "effect";
+import { Array, Effect, Equal, Option, Schema, Struct } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
 import { Git } from "./git.ts";
+import { inputHashesOf } from "./judge.ts";
 import { TraceStore } from "./trace-store.ts";
 import {
   loadConfig,
   loadEvents,
+  loadJudgments,
   loadManifest,
   loadPrd,
   loadSpec,
@@ -17,33 +20,72 @@ import {
 } from "./workspace.ts";
 
 /**
+ * `judgments` with `stale` decided: recompute `inputsOf` and `inputHashesOf`, and a judgment is
+ * stale when its target's hash differs or its target has none any more (see `spec.server`). When
+ * the hashes cannot be computed, no judgment can be shown to be current, so all are stale.
+ */
+const staleMarked = Effect.fn("staleMarked")(function* (
+  judgments: ReadonlyArray<Judgment>,
+  inputs: Pick<TraceInput, "manifest" | "prd" | "spec" | "specIndex"> & { readonly config: Config },
+) {
+  if (Array.isReadonlyArrayEmpty(judgments)) {
+    return [];
+  }
+  const { config, manifest, prd, spec, specIndex } = inputs;
+  const tested = Array.isReadonlyArrayNonEmpty(config.routing.catalog.models)
+    ? specIndex
+    : undefined;
+  const hashes = yield* inputHashesOf(inputsOf(prd, spec, manifest, tested), config).pipe(
+    Effect.orElseSucceed(() => []),
+  );
+  return Array.map(judgments, (judgment): TraceJudgment => ({
+    ...judgment,
+    stale: !Array.some(
+      hashes,
+      // `prd plan` stamps a `history` judgment with the PRD's hash, so it is stale only when its task is gone.
+      ({ hash, target }) =>
+        Equal.equals(target, judgment.target) &&
+        (judgment.question === "history" || hash === judgment.inputHash),
+    ),
+  }));
+});
+
+/**
  * Everything `traceOf` reads, from the main checkout's `.cairn/` files and from git: the PRD and
  * spec, the manifest, the spec index and events and config when present, and the commits `Git.log`
- * reads for the manifest. No judgments yet, so the Trace has none. Notes are in `cairn.db`, which
- * `loadInputWithNotes` adds, so these have none.
+ * reads for the manifest. The judgments are `judgments.json`'s, each marked stale when its
+ * `inputHash` is no longer the one `inputHashesOf` gives its target. Notes are in `cairn.db`,
+ * which `loadInputWithNotes` adds, so these have none.
  */
 export const loadTraceInput = Effect.gen(function* () {
   const git = yield* Git;
-  const [prd, spec, manifest, specIndex, events, config] = yield* Effect.all([
+  const [prd, spec, manifest, specIndex, events, config, saved] = yield* Effect.all([
     loadPrd,
     loadSpec,
     loadManifest,
     loadSpecIndex,
     loadEvents,
     loadConfig,
+    // An unreadable judgments.json must not stop `prd approve` or `prd status`: show none.
+    Effect.orElseSucceed(loadJudgments, () => Option.none<Judgments>()),
   ]);
   const commits = yield* git.log(manifest);
+  const index = Option.match(specIndex, { onNone: () => [], onSome: Struct.get("sections") });
+  const judgments = yield* staleMarked(
+    Option.match(saved, { onNone: () => [], onSome: Struct.get("judgments") }),
+    { config, manifest, prd, spec, specIndex: index },
+  );
   return {
     commits,
     config,
     events,
-    judgments: [],
+    judgments,
     manifest,
     notes: [],
     prd,
     rollup: rollupOf,
     spec,
-    specIndex: Option.match(specIndex, { onNone: () => [], onSome: Struct.get("sections") }),
+    specIndex: index,
   } satisfies TraceInput;
 });
 
