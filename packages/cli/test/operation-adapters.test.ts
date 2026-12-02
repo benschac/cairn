@@ -38,6 +38,24 @@ const sameWorkspace = Effect.fn("sameWorkspace")(function* (
   expect(actual).toEqual(expected);
 });
 
+/** The two agent files of a sandbox, read from its checkout. */
+const agentFilesOfBox = (box: Effect.Success<typeof sandbox>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    return yield* Effect.forEach([".claude/skills/cairn/SKILL.md", "AGENTS.md"], (file) =>
+      fs.readFileString(path.join(box.root, file)),
+    );
+  });
+
+const sameAgentFiles = Effect.fn("sameAgentFiles")(function* (
+  cli: Effect.Success<typeof sandbox>,
+  api: Effect.Success<typeof sandbox>,
+) {
+  const [actual, expected] = yield* Effect.all([agentFilesOfBox(cli), agentFilesOfBox(api)]);
+  expect(actual).toEqual(expected);
+});
+
 /** The text of `.cairn/prd.md` in a sandbox. */
 const prdOf = (box: Effect.Success<typeof sandbox>) =>
   Effect.map(
@@ -49,16 +67,60 @@ it.effect("init through CLI and JSON writes the same files and refuses a repeat"
   Effect.gen(function* () {
     const cli = yield* sandbox;
     const api = yield* sandbox;
-    yield* cliLeg(["init"]).pipe(Effect.provide(cli.checkout));
-    const invoke = runOperation(initOperation, json("{}")).pipe(Effect.provide(api.checkout));
-    const result = yield* invoke;
+    yield* cliLeg(["init", "--agent-files"]).pipe(Effect.provide(cli.checkout));
+    const invoke = (agentFiles: boolean) =>
+      runOperation(initOperation, json(`{"agentFiles":${agentFiles}}`)).pipe(
+        Effect.provide(api.checkout),
+      );
+    const result = yield* invoke(true);
     expect(result.created).toContain(".cairn/prd.md");
+    expect(result.agentFiles).toEqual([
+      { path: ".claude/skills/cairn/SKILL.md", change: "created" },
+      { path: "AGENTS.md", change: "created" },
+    ]);
     yield* sameWorkspace(cli, api);
-    const cliError = yield* Effect.flip(cliLeg(["init"]).pipe(Effect.provide(cli.checkout)));
-    const apiError = yield* Effect.flip(invoke);
+    yield* sameAgentFiles(cli, api);
+    const cliError = yield* Effect.flip(
+      cliLeg(["init", "--no-agent-files"]).pipe(Effect.provide(cli.checkout)),
+    );
+    const apiError = yield* Effect.flip(invoke(false));
     expect(cliError).toMatchObject({ code: apiError.code, field: apiError.field });
     expect(apiError.code).toBe("already-initialized");
   }).pipe(withPlatform),
+);
+
+it.effect(
+  "init again through CLI and JSON refreshes the agent files and leaves .cairn/ alone",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cli = yield* sandbox;
+      const api = yield* sandbox;
+      yield* cliLeg(["init"]).pipe(Effect.provide(cli.checkout));
+      yield* runOperation(initOperation, { agentFiles: true }).pipe(Effect.provide(api.checkout));
+      yield* Effect.forEach([cli, api], (box) =>
+        fs.writeFileString(
+          path.join(box.root, ".claude/skills/cairn/SKILL.md"),
+          "an older skill\n",
+        ),
+      );
+      const [before, ...rest] = yield* Effect.all([cli.snapshot, api.snapshot]);
+      yield* cliLeg(["init"]).pipe(Effect.provide(cli.checkout));
+      const refreshed = yield* runOperation(initOperation, { agentFiles: true }).pipe(
+        Effect.provide(api.checkout),
+      );
+      expect(refreshed.created).toEqual([]);
+      expect(refreshed.agentFiles).toEqual([
+        { path: ".claude/skills/cairn/SKILL.md", change: "updated" },
+        { path: "AGENTS.md", change: "unchanged" },
+      ]);
+      const [after] = yield* Effect.all([cli.snapshot, api.snapshot]);
+      expect(after).toEqual(before);
+      expect(rest).toEqual([before]);
+      yield* sameWorkspace(cli, api);
+      yield* sameAgentFiles(cli, api);
+    }).pipe(withPlatform),
 );
 
 it.effect(

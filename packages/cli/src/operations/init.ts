@@ -1,6 +1,7 @@
 import { defaultConfig, operations } from "@prddd/contract";
 import { Array, Effect, FileSystem, Path, Runtime, Schema, String, Struct } from "effect";
 import type { PlatformError } from "effect/PlatformError";
+import { agentFilesOf, shippedAgentFiles } from "../agent-files.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { checkedEntry } from "./paths.ts";
@@ -34,6 +35,22 @@ export class AlreadyInitialized extends Schema.TaggedError<
   }
   override get message() {
     return `${this.directory} already exists; prd init does not overwrite it`;
+  }
+}
+
+/** `AGENTS.md` has a `cairn:agents` marker without its pair, so init left it alone. */
+class AgentBlockInvalid extends Schema.TaggedError<AgentBlockInvalid>()("AgentBlockInvalid", {
+  detail: Schema.String,
+}) {
+  override get message() {
+    return this.detail;
+  }
+  operationError() {
+    return {
+      code: "invalid-agent-block",
+      hint: "Fix the cairn:agents markers in AGENTS.md, then run prd init again.",
+      field: null,
+    };
   }
 }
 
@@ -115,7 +132,8 @@ export const initialize = Effect.fn("initialize")(function* <R>(
   return { created: ignored === existing ? created : Array.append(created, ".gitignore") };
 });
 
-const run = Effect.fn("initOperation")(function* () {
+/** Creates `.cairn/` and ignores its database, or refuses when `.cairn/` is already there. */
+const createWorkspace = Effect.fn("initOperation.createWorkspace")(function* () {
   const log = yield* WriteLog;
   yield* checkedEntry(log.root, ".gitignore", "File").pipe(
     Effect.mapError(fileFailure),
@@ -124,5 +142,34 @@ const run = Effect.fn("initOperation")(function* () {
   return yield* initialize(writeFileAtomic, log.bootstrap).pipe(
     Effect.catchTag("PlatformError", (error) => Effect.fail(fileFailure(error))),
   );
+});
+
+/** The skill and the `AGENTS.md` block of the installed prddd, written into the checkout. */
+const installAgentFiles = Effect.fn("initOperation.installAgentFiles")(function* () {
+  const log = yield* WriteLog;
+  const shipped = yield* shippedAgentFiles.pipe(Effect.mapError(fileFailure));
+  return yield* agentFilesOf(log.root, shipped).pipe(
+    Effect.catchTag("AgentBlockBroken", (error) =>
+      Effect.fail(new AgentBlockInvalid({ detail: error.message })),
+    ),
+  );
+});
+
+/**
+ * Creates `.cairn/` in a checkout without one, then, with `agentFiles`, writes the two agent files after
+ * the rename, so an init that loses a race writes neither. In a checkout that has `.cairn/`, init with
+ * `agentFiles` refreshes only those files and leaves `.cairn/` and `.gitignore` alone; without
+ * `agentFiles` it fails with `AlreadyInitialized`.
+ */
+const run = Effect.fn("initOperation")(function* (input: { readonly agentFiles: boolean }) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const log = yield* WriteLog;
+  const initialized = yield* fs
+    .exists(path.join(log.root, CAIRN_DIRECTORY))
+    .pipe(Effect.mapError(fileFailure));
+  const created = initialized && input.agentFiles ? [] : (yield* createWorkspace()).created;
+  const agentFiles = input.agentFiles ? yield* installAgentFiles() : [];
+  return { created, agentFiles };
 });
 export const initOperation = Struct.assign(operations.init, { run });

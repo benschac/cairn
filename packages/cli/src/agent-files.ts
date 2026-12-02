@@ -1,3 +1,4 @@
+import type { AgentFileChange } from "@prddd/contract";
 import { withAgentBlock } from "@prddd/core/agent-block";
 import { Array, Effect, FileSystem, Option, Path, Result, String, pipe } from "effect";
 import { checkedEntry } from "./operations/paths.ts";
@@ -15,12 +16,6 @@ export interface ShippedAgentFiles {
   readonly skill: string;
   /** The lines of `skill/agents-block.md`, which go between the markers in `AGENTS.md`. */
   readonly block: ReadonlyArray<string>;
-}
-
-/** What `agentFilesOf` did to one file. */
-export interface AgentFileChange {
-  readonly path: string;
-  readonly change: "created" | "updated" | "unchanged";
 }
 
 /** The lines of a shipped block file, without line endings or the newline that ends the file. */
@@ -116,6 +111,7 @@ const plannedFile = Effect.fn("agentFiles.plannedFile")(function* <E>(
     directory === "." ? Effect.void : checkedEntry(root, directory, "Directory"),
     checkedEntry(root, target, "File"),
   ]).pipe(
+    Effect.mapError(fileFailure),
     Effect.catchDefect(() =>
       Effect.fail(fileProblem(`${target} or a directory above it is not a regular entry`)),
     ),

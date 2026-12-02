@@ -47,7 +47,7 @@ it.effect(
         isError: true,
         structuredContent: { code: "not-initialized" },
       });
-      const created = yield* call("init", {});
+      const created = yield* call("init", { agentFiles: false });
       expect(created.structuredContent).toMatchObject({
         created: expect.arrayContaining([".cairn/prd.md"]),
       });
@@ -83,11 +83,11 @@ it.effect(
         const [left, right] = yield* Effect.all([local.snapshot, remote.snapshot]);
         expect(right).toEqual(left);
       });
-      yield* runCli(["init"]);
-      yield* call("init", {});
+      yield* runCli(["init", "--no-agent-files"]);
+      yield* call("init", { agentFiles: false });
       yield* compare;
-      const duplicate = yield* Effect.flip(runCli(["init"]));
-      const repeat = yield* call("init", {});
+      const duplicate = yield* Effect.flip(runCli(["init", "--no-agent-files"]));
+      const repeat = yield* call("init", { agentFiles: false });
       expect(duplicate).toMatchObject({ code: "already-initialized" });
       expect(repeat.structuredContent).toMatchObject({ code: "already-initialized" });
       const prd = "# Store\n";
@@ -164,7 +164,7 @@ it.effect(
       });
       const call = (name: string, args: Record<string, unknown>) =>
         Effect.promise(() => client.callTool({ name, arguments: args }));
-      yield* call("init", {});
+      yield* call("init", { agentFiles: false });
       yield* fs.writeFileString(path.join(repo.root, ".cairn", "prd.md"), reviewedPrd);
       const decision = Effect.fn("mcpTest.decision")(function* (
         name: string,
@@ -256,7 +256,9 @@ Array.forEach(["cancel", "eof"] as const, (end) =>
           PATH: `${bin}${delimiter}${searchPath}`,
           PRD_TEST_PLANNER_PID: marker,
         });
-        yield* Effect.promise(() => client.callTool({ name: "init", arguments: {} }));
+        yield* Effect.promise(() =>
+          client.callTool({ name: "init", arguments: { agentFiles: false } }),
+        );
         const prd = path.join(repo.root, ".cairn/prd.md");
         yield* fs.writeFileString(
           prd,

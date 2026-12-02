@@ -37,9 +37,11 @@ it("keeps finding locations nullable on the wire and rejects malformed status in
   expect(Schema.is(OperationError)({ message: "failed" })).toBe(false);
 });
 
-it("accepts only an empty JSON object as init input", () => {
-  expect(Schema.is(operations.init.input)({})).toBe(true);
-  Array.forEach([false, 0, "input", [], { typo: 1 }], (input) =>
+it("accepts only an object with the agentFiles flag as init input", () => {
+  Array.forEach([true, false], (agentFiles) =>
+    expect(Schema.is(operations.init.input)({ agentFiles })).toBe(true),
+  );
+  Array.forEach([false, 0, "input", [], {}, { agentFiles: "yes" }], (input) =>
     expect(Schema.is(operations.init.input)(input)).toBe(false),
   );
 });

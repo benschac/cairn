@@ -41,6 +41,13 @@ export const LintRule = Schema.Literals([
 ]);
 export type LintRule = typeof LintRule.Type;
 
+/** What `init` did to one of the files that teach a repo's agents to use prddd. */
+export const AgentFileChange = Schema.Struct({
+  path: Schema.String,
+  change: Schema.Literals(["created", "updated", "unchanged"]),
+});
+export type AgentFileChange = typeof AgentFileChange.Type;
+
 export const Severity = Schema.Literals(["error", "warning"]);
 export type Severity = typeof Severity.Type;
 
@@ -346,11 +353,15 @@ export const operations = {
   init: {
     name: operationName("init"),
     command: "prd init",
-    description: "Initialize the shared repository workspace",
+    description:
+      "Initialize the shared repository workspace, and write the cairn skill and the AGENTS.md block into the repository",
     effects: ["local-write"],
     longRunning: false,
-    input: Empty,
-    output: Schema.Struct({ created: Schema.Array(Schema.String) }),
+    input: Schema.Struct({ agentFiles: Schema.Boolean }),
+    output: Schema.Struct({
+      created: Schema.Array(Schema.String),
+      agentFiles: Schema.Array(AgentFileChange),
+    }),
   },
   ids: {
     name: operationName("ids"),
