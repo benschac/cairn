@@ -6043,6 +6043,43 @@
       "sessions": []
     },
     {
+      "id": "t305",
+      "title": "Guard hosted routes by account and open public PRDs signed out",
+      "prdSections": ["prd.launch.sharing"],
+      "specSections": ["spec.hosted-launch.route-guard"],
+      "files": [
+        "apps/viewer/src/hosted/guard.ts",
+        "apps/viewer/src/hosted/route.ts",
+        "apps/viewer/src/hosted/model.ts",
+        "apps/viewer/src/hosted/update.ts",
+        "apps/viewer/src/hosted/documents.ts",
+        "apps/viewer/src/hosted/settingsUpdate.ts",
+        "apps/viewer/src/hosted/billingUpdate.ts",
+        "apps/viewer/src/hosted/editor.ts",
+        "apps/viewer/src/hosted/history.ts",
+        "apps/viewer/src/hosted/live.ts",
+        "apps/viewer/src/hosted/view/shellView.ts",
+        "apps/viewer/src/hosted/view/documentView.ts",
+        "apps/viewer/src/hosted/view/topbarView.ts",
+        "apps/viewer/test/hosted/guard.test.ts",
+        "apps/viewer/test/hosted/signed-out.scene.test.ts"
+      ],
+      "branch": "cairn-mvp/305-guard-hosted-routes-by-account-and-open-public-prds-signed-out",
+      "parent": null,
+      "dependsOn": ["t205", "t217", "t221"],
+      "worktree": "wt-89",
+      "model": "sonnet",
+      "reasoning": "high",
+      "humanGate": {
+        "required": false,
+        "reasons": []
+      },
+      "status": "pending",
+      "commits": [],
+      "sessions": [],
+      "category": "feature"
+    },
+    {
       "id": "t224",
       "title": "Start, read and resolve comment threads in the reader",
       "prdSections": ["prd.launch.discussion"],
@@ -6060,7 +6097,7 @@
       ],
       "branch": "cairn-mvp/224-start-read-and-resolve-comment-threads-in-the-reader",
       "parent": null,
-      "dependsOn": ["t93", "t125", "t221"],
+      "dependsOn": ["t93", "t125", "t221", "t305"],
       "worktree": "wt-65",
       "model": "sonnet",
       "reasoning": "high",
