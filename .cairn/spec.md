@@ -5960,24 +5960,26 @@ ChainRow =
 Side = "needs" | "focus" | "neededBy"
 ```
 
-- The column is `needsAll(focus)`, the focus, then `neededByAll(focus)`, from `relationsOf(trace)`, the index the dependency arrows and the links list read. Both follow parent links and `dependsOn`, so a parent and a dependency on another stack count alike.
-- A Task row's `needs` is the tasks it needs directly that are in the column, in `TaskIdOrder`.
+- The column is every task the focus builds on, directly or not, then the focus, then every task that builds on it, directly or not. A task builds on what it needs and on its parent, read from the `needs` and `builtOn` relations of `relationsOf(trace)`, the index the dependency arrows and the links list read, so a parent and a dependency on another stack count alike. The index's `needsAll` and `neededByAll` follow `needs` only, so the chain walks both relations itself. A task on both sides is in a cycle with the focus and stays below it.
+- Each side is in build order: every task comes after the tasks in the column it builds on, ties in `TaskIdOrder`. Where a cycle leaves no task ready, the first task on a cycle is placed and the order goes on, so a task built on the cycle still comes after it.
+- A Task row's `needs` is the tasks it builds on directly that are in the column, in `TaskIdOrder`.
 - Runs. Two or more `done` or `landed` tasks next to each other on one side of the focus are a Run, keyed by its first task, open when `opened` names that key. A run of one is a Task row. The focus is never in a run, so no run crosses it.
 
 Model. `reader.maybeChained: Option<TaskId>` is the task whose chain the pane shows, none at first. `reader.chainOpened: Record<TaskId, boolean>` holds the runs opened, by first task. Like folding a trunk, both belong to the window: no command, no presence message, nothing in the URL.
 
 Messages:
 
-- `ClickedChip({ id })` is sent by a chip in the stacks pane and by a Task row in the column. It opens the detail as `ClickedTask` does, sets `maybeChained` to the task and empties `chainOpened`. A task row in a spec card and a link step still send `ClickedTask`, which leaves the pane as it is.
+- `ClickedChip({ id })` is sent by a chip in the stacks pane and by a Task row in the column. It opens the detail as `ClickedTask` does, sets `maybeChained` to the task and empties `chainOpened`. A task row in a spec card still sends `ClickedTask`, which leaves the pane as it is.
 - `ClickedChainRun({ first })` opens or closes that run.
 - `ClickedAllStacks` clears `maybeChained` and `chainOpened`.
 - `PressedEscape` goes back in the detail trail first and closes an open links list next, as now. Then, with a chain shown, it clears it. Only after that does it unpin.
+- The diagram comes back when something must be shown in it. A link's stack or segment step clears the chain, and so does a task step, or a chosen search result, for a task the column does not show. A task the column shows keeps it. A refreshed trace without the focus clears it too, so Escape never spends a press on a chain that is not drawn.
 
 View. While `taskChainOf` gives a chain for `maybeChained`, `stackChipsView` draws `chainView` in place of the levels. The base branch bar stays under it, and the pane keeps its width.
 
-- Over the column, held to the top of the pane where the count and legend are: `t156 · <title>`, then `42 before · 5 after · 44 of 48 done`, and an `All stacks` button with `data-all-stacks` that sends `ClickedAllStacks`.
+- Over the column, held to the top of the pane where the count and legend are: `t156 · <title>`, then `42 before · 5 after · 40 of 48 done`, and an `All stacks` button with `data-all-stacks` that sends `ClickedAllStacks`.
 - The column has `data-chain` holding the focus, and is keyed by it, so focusing another task draws a new column. Its rows run from the bottom up, the first task needed next to the bar, with a short line between rows. Its mount scrolls the focus's row to the middle of the pane.
-- A Task row is a native button with `data-chain-task` holding the ID, `data-side` and `data-wire` holding `task:<id>`. It shows a status dot, the ID and the title, `GATE` for a human gate, `model · reasoning` while the switch is on (see `spec.viewer.models`), and `needs t12, t40` when its `needs` is not empty. Under them, for each of its spec sections, it shows the section's title and its `summary` from the trace. A section with no summary shows its title alone. The focus's row has `data-focus` and the ink border and hard shadow of a current chip. A row sends `ClickedChip`, and the hover and focus messages a chip sends, so hovering it lights its chain in the other panes.
+- A Task row is a native button with `data-chain-task` and `data-task` holding the ID, so a search result or a link step finds it as it finds a chip, `data-side` and `data-wire` holding `task:<id>`. It shows a status dot with the status in words, the ID and the title, `GATE` for a human gate, `model · reasoning` while the switch is on (see `spec.viewer.models`), and `needs t12, t40` when its `needs` is not empty. Under them, for each of its spec sections, it shows the section's title and its `summary` from the trace. A section with no summary shows its title alone. The focus's row has `data-focus` and the ink border and hard shadow of a current chip. A row sends `ClickedChip`, and the hover and focus messages a chip sends, so hovering it lights its chain in the other panes.
 - A closed Run is a native button with `data-chain-run` holding its first ID, `data-holds` holding its IDs separated by spaces, `data-wire` holding `run:<first>` and `aria-expanded="false"`. It shows a done dot and `t35–t141 · 39 done`. An open run is its Task rows over a slim `Fold t35–t141` button with `aria-expanded="true"`. Both send `ClickedChainRun`.
 - Curves. A spec card's task row has a curve to the row of its task in the column, through the key function `linksOf` takes: `run:<first>` for a task in a closed run, `task:<id>` for a task with a row, and none for a task not in the column, which has no curve.
 - No parent or dependency arrow is drawn while the column shows.
@@ -5993,9 +5995,9 @@ Decisions:
 Tests:
 
 - Properties in `task-chain.test.ts` over plans generated from the `StackTask` schema with a status for each task, as `boxes.test.ts` generates them:
-  - with every run open, the rows are `needsAll(focus)`, the focus and `neededByAll(focus)`, each once and in that order;
-  - every task comes after every task in the column that it needs;
-  - no run holds an unfinished task or the focus, every run holds two or more tasks, and no done Task row sits next to a closed run or another done Task row on the same side;
+  - the tasks below the focus are every task it builds on through `dependsOn` or a parent, and the tasks above it every task built on it, each once;
+  - every task comes after every task in the column it needs or is built on;
+  - with every run closed, no run holds an unfinished task or the focus, every run holds two or more tasks, and no done Task row sits next to a run or another done Task row on the same side;
   - `before + after + 1` is the number of tasks in the column.
 - Scene tests on the demo trace in `stack-chain.scene.test.ts`:
   - Clicking t156's chip opens its detail and shows the column, with t156's row marked as the focus, the tasks it needs below it and the tasks that need it above. A pending task's row shows its title and its spec section's summary, and finished tasks before it are folded into a run.
