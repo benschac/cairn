@@ -3,7 +3,7 @@ import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Result, Schema, String } from "effect";
 
-import { briefDataOf, briefOf, specRangesOf } from "../src/brief-format.ts";
+import { briefDataOf, briefMarkdownOf, briefOf, specRangesOf } from "../src/brief-format.ts";
 import { rollupOf } from "../src/rollup.ts";
 import { TaskIdOrder } from "../src/task-order.ts";
 import { traceOf } from "../src/trace.ts";
@@ -297,6 +297,18 @@ it.prop(
     expect(withSteps).toBe(`${plan}\n\n---\n\n${steps}`);
     expect(String.endsWith(steps)(withSteps)).toBe(true);
     expect(Array.contains(String.split(plan, "\n"), "---")).toBe(false);
+  },
+);
+
+it.prop(
+  "briefMarkdownOf prints the data briefDataOf already gave, as briefOf does, whatever the steps hold",
+  [Schema.NullOr(Schema.String)],
+  ([steps]) => {
+    const options = { base: BASE, specLines: SPEC_LINES };
+    const data = briefDataOf(EXAMPLE, ids("t1", "t2"), options);
+    expect(briefMarkdownOf(data, steps)).toBe(
+      briefOf(EXAMPLE, ids("t1", "t2"), { ...options, steps }),
+    );
   },
 );
 

@@ -1,6 +1,6 @@
 import { operations } from "@prddd/contract";
 import { briefTasksOf } from "@prddd/core/brief";
-import { briefDataOf, briefOf } from "@prddd/core/brief-format";
+import { briefDataOf, briefMarkdownOf } from "@prddd/core/brief-format";
 import { indexOf } from "@prddd/core/relation-index";
 import { Array, Effect, Option, Schema, String, Struct } from "effect";
 import { buildTrace } from "../api.ts";
@@ -39,21 +39,21 @@ export const briefOperation = Struct.assign(operations.brief, {
   run: Effect.fn("briefOperation")(function* ({ base, tasks }: typeof operations.brief.input.Type) {
     const { trace: traceOf } = yield* buildTrace(Effect.succeed([]));
     const trace = traceOf();
-    const stepsFile = yield* loadBrief;
-    const steps = Option.getOrNull(stepsFile);
     const { tasks: chosen, unknown } = briefTasksOf(trace, indexOf({ trace }), tasks);
+    // An unknown ID is the answer before the steps are read: an unreadable file does not hide it.
     if (Array.isReadonlyArrayNonEmpty(unknown))
       return yield* new UnknownBriefTask({ tasks: unknown });
+    const stepsFile = yield* loadBrief;
+    const steps = Option.getOrNull(stepsFile);
     const options = {
       base: Option.getOrElse(Option.fromNullOr(base), () => DEFAULT_BASE),
       specLines: Array.length(Array.fromIterable(String.linesIterator(trace.spec.markdown))),
     };
+    const data = briefDataOf(trace, chosen, options);
     return {
-      tasks: briefDataOf(trace, chosen, options),
+      tasks: data,
       steps,
-      markdown: Array.isReadonlyArrayEmpty(chosen)
-        ? ""
-        : briefOf(trace, chosen, { ...options, steps }),
+      markdown: Array.isReadonlyArrayEmpty(data) ? "" : briefMarkdownOf(data, steps),
     };
   }),
 });

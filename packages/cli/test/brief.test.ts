@@ -64,6 +64,8 @@ interface Box {
 interface Setup {
   /** Whether the checkout has `.cairn/brief.md`. */
   readonly brief?: boolean;
+  /** Makes `.cairn/brief.md` a directory, which cannot be read as the repo's steps. */
+  readonly briefIsDirectory?: boolean;
   /** Task IDs with a `landed` event. */
   readonly landed?: ReadonlyArray<string>;
   /** Changes the text of `.cairn/prd.md`. */
@@ -78,6 +80,10 @@ const install = (dir: string, setup: Setup) =>
     const source = yield* path.fromFileUrl(FIXTURE);
     yield* fs.copy(source, dir);
     if (setup.brief === false) yield* fs.remove(path.join(dir, "brief.md"));
+    if (setup.briefIsDirectory === true) {
+      yield* fs.remove(path.join(dir, "brief.md"));
+      yield* fs.makeDirectory(path.join(dir, "brief.md"));
+    }
     if (setup.prd !== undefined) {
       const file = path.join(dir, "prd.md");
       const text = yield* fs.readFileString(file);
@@ -311,6 +317,21 @@ it.effect("an unknown ID fails with unknown-task naming it, and prints no brief"
       expect(mixed.message).toContain("t998");
       expect(mixed.message).toContain("t999");
       expect(mixed.message).not.toContain("t283");
+    }),
+  ),
+);
+
+it.effect("an unknown ID fails with unknown-task even when .cairn/brief.md cannot be read", () =>
+  withFixture({ briefIsDirectory: true }, (box) =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(brief(box, ["t283", "t999"]));
+      expect(error).toMatchObject({
+        code: "unknown-task",
+        message: "Unknown task t999: .cairn/manifest.json has no such task.",
+      });
+      // The file is read for a brief, so for known tasks its failure is not hidden.
+      const known = yield* Effect.flip(brief(box, ["t283"]));
+      expect(known.code).not.toBe("unknown-task");
     }),
   ),
 );
