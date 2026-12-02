@@ -61,7 +61,7 @@ These are the PRD sections that the spec sections you draft for implement, defer
 
 ## The spec
 
-These are the spec sections to draft tasks for and the sections they name in `Depends on`, in the order the spec has them. The rest of the spec is not shown. A section that is here only because another depends on it is not yours to draft for: read it to see what its code gives your tasks, and which task already planned builds it.
+These are the spec sections to draft tasks for, the sections above each of them in the heading tree and the sections they name in `Depends on`, in the order the spec has them. The rest of the spec is not shown. A section has the keys it lists and the keys of the sections above it, so an `Implements`, `Files` or `Depends on` of a section above applies to it too. A section that is here only because it is above one of yours, or because one of yours depends on it, is not yours to draft for: read it to see what its code gives your tasks, and which task already planned builds it.
 
 <spec>
 {{spec}}

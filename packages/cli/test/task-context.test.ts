@@ -52,6 +52,7 @@ const specOf = (count: number, needs: (index: number) => ReadonlyArray<number>) 
     "\n\n",
   );
 
+const TOP = "spec.notes-spec";
 const specId = Schema.decodeSync(SpecSectionId);
 const idsOf = (markdown: string) => Array.map(sectionsOf(markdown), ({ id }) => id);
 
@@ -92,7 +93,15 @@ it.prop(
       spec,
       Array.map(targets, (index) => `spec.s${index}`),
     );
-    expect(idsOf(sent.spec)).toEqual(Array.map(expected, (index) => `spec.s${index}`));
+    // The top heading is above every section, so it comes with any target.
+    expect(idsOf(sent.spec)).toEqual(
+      Array.isReadonlyArrayNonEmpty(wanted)
+        ? Array.prepend(
+            Array.map(expected, (index) => `spec.s${index}`),
+            TOP,
+          )
+        : [],
+    );
     // Each section is whole: its keys and its body.
     Array.forEach(expected, (index) => expect(sent.spec).toContain(`Body of section ${index}.`));
   },
@@ -109,13 +118,13 @@ it("every section as a target sends every section", () => {
 
 it("a section two levels down a dependency is not sent", () => {
   const spec = specOf(3, (index) => (index === 0 ? [] : [index - 1]));
-  expect(idsOf(context(spec, ["spec.s2"]).spec)).toEqual(["spec.s1", "spec.s2"]);
+  expect(idsOf(context(spec, ["spec.s2"]).spec)).toEqual([TOP, "spec.s1", "spec.s2"]);
 });
 
 it("a target the spec does not have adds nothing", () => {
   const spec = specOf(2, () => []);
   expect(context(spec, ["spec.missing"])).toEqual({ prd: "", spec: "" });
-  expect(idsOf(context(spec, ["spec.missing", "spec.s1"]).spec)).toEqual(["spec.s1"]);
+  expect(idsOf(context(spec, ["spec.missing", "spec.s1"]).spec)).toEqual([TOP, "spec.s1"]);
 });
 
 it("the PRD sent is the sections the targets implement, defer or name as context", () => {
@@ -131,6 +140,7 @@ Capture.
 ## Share {#spec.share}
 
 - Implements: \`prd.share\`
+- Context: \`prd.notes\`
 
 Share.
 `;
@@ -142,7 +152,45 @@ Share.
   expect(capture).toContain("- Capture from the menu bar. {#prd.capture.menu}");
   expect(capture).not.toContain("Share a note.");
   expect(capture).not.toContain("Every note is plain text.");
-  expect(Array.map(sectionsOf(context(spec, ["spec.share"]).prd), ({ id }) => id)).toEqual([
-    "prd.share",
-  ]);
+  // A section named only in Context is sent too.
+  const share = context(spec, ["spec.share"]).prd;
+  expect(Array.map(sectionsOf(share), ({ id }) => id)).toEqual(["prd.notes", "prd.share"]);
+  expect(share).toContain("Every note is plain text.");
+});
+
+it("a target is sent with the sections above it, whose keys it inherits", () => {
+  const spec = `# Notes spec {#spec.notes-spec}
+
+## Contract {#spec.contract}
+
+- Implements: \`prd.capture\`
+- Files: \`src/schema/\`
+- Depends on: \`spec.models\`
+
+Shared rules.
+
+### Ids {#spec.contract.ids}
+
+- Files: \`src/ids.ts\`
+
+Ids.
+
+### Links {#spec.contract.links}
+
+Links.
+
+## Models {#spec.models}
+
+Models.
+
+## Other {#spec.other}
+
+Other.
+`;
+  const sent = context(spec, ["spec.contract.ids"]);
+  // The parent holds the Files and Depends on that the target inherits; its sibling is not sent.
+  expect(idsOf(sent.spec)).toEqual([TOP, "spec.contract", "spec.contract.ids", "spec.models"]);
+  expect(sent.spec).toContain("- Files: `src/schema/`");
+  // The inherited Implements brings its PRD section.
+  expect(Array.map(sectionsOf(sent.prd), ({ id }) => id)).toEqual(["prd.capture"]);
 });

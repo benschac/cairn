@@ -423,8 +423,12 @@ it.effect(
           ["spec.alpha"],
         ]);
         const sent = sentOf(asked);
-        // Of the spec: the section to draft for. spec.beta is planned, and spec.alpha does not name it.
-        expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual(["spec.alpha"]);
+        // Of the spec: the section to draft for and the heading above it. spec.beta is planned, and
+        // spec.alpha does not name it.
+        expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual([
+          "spec.notes-spec",
+          "spec.alpha",
+        ]);
         expect(sent.spec).toContain("- Files: `src/alpha.ts`\n\nKeep a note.");
         // Of the PRD: the two sections spec.alpha implements, each with its statements.
         expect(sent.prd).toContain("## Alpha {#prd.alpha}");
@@ -448,7 +452,11 @@ it.effect("the tasks call is also sent a section the one it drafts for depends o
       expect(Result.isSuccess(result)).toBe(true);
       const sent = sentOf(asked);
       // Both sections whole, in the order the spec has them, and still only spec.alpha to draft for.
-      expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual(["spec.beta", "spec.alpha"]);
+      expect(Array.map(sectionsOf(sent.spec), ({ id }) => id)).toEqual([
+        "spec.notes-spec",
+        "spec.beta",
+        "spec.alpha",
+      ]);
       expect(sent.spec).toContain("Share a note.");
       expect(Array.map(asked.tasks, ({ specSections }) => specSections)).toEqual([["spec.alpha"]]);
       // A dependency brings no PRD text: the draft's prdSections come from spec.alpha alone.
