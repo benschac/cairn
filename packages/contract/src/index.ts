@@ -19,6 +19,9 @@ export * from "./spec-index.ts";
 export * from "./task-draft.ts";
 export * from "./trailers.ts";
 
+/** Pure, so core can render a task's statements; the rest of the JS entry reads files. */
+export { formatStatements } from "./js-values.ts";
+
 export const TaskEvents = {
   approve: Schema.Struct({}),
   fail: Schema.Struct({}),
