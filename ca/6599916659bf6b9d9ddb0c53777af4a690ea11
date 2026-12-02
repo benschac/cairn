@@ -1,0 +1,35 @@
+packages/cli/test/brief.test.ts
+  s_6c8ea710858b66::t_7b0ac7cd54a634 33
+  s_6c8ea710858b66::t_3e19e4937eb034 497-498
+  s_6c8ea710858b66::t_fca1fdf109a321 88-89
+  s_6c8ea710858b66::t_3adb4a2470f274 483-484
+  s_6c8ea710858b66::t_44d6bb4607c6ee 449,457-459,463-482,485
+  s_6c8ea710858b66::t_7d5dc557151beb 531-545,548-558
+  s_6c8ea710858b66::t_6f0da346721c4e 70-71
+  s_6c8ea710858b66::t_6ee150a359ba60 15,17-18,20
+  s_6c8ea710858b66::t_19f9a977831d52 509-511
+  s_6c8ea710858b66::t_72fca2eee3554c 520
+  s_6c8ea710858b66::t_87716a80458809 3
+  s_6c8ea710858b66::t_c7e4c171220a6d 486
+  s_6c8ea710858b66::t_240e4f0ce25651 546-547
+packages/cli/src/commands/brief.ts
+  s_6c8ea710858b66::t_40daae25e22f44 3
+  s_6c8ea710858b66::t_64a21dee5bc713 20-23
+  s_6c8ea710858b66::t_49aac80e73c47b 59-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ca6599916659bf6b9d9ddb0c53777af4a690ea11",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
