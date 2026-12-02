@@ -3,6 +3,7 @@ import {
   SectionId,
   PrdSectionId,
   SectionStatus,
+  StatementId,
   TaskId,
   Trace,
   TraceSection,
@@ -128,6 +129,66 @@ export const neededByOf = (trace: Trace, task: TaskId): ReadonlyArray<TaskId> =>
     ),
     TaskIdOrder,
   );
+
+/** The last trace the PRD IDs were collected for, with them. */
+const referencesCache = MutableRef.make<
+  Option.Option<{ readonly ids: HashSet.HashSet<string>; readonly trace: Trace }>
+>(Option.none());
+
+/**
+ * The PRD section, list item and statement IDs the trace holds: what a PRD ID in a spec section's
+ * text or a task's done-when list may be a button for. An ID not here, such as one that was
+ * removed, stays text. Kept for as long as the trace is the same one, as every card asks.
+ */
+export const prdReferencesOf = (trace: Trace): HashSet.HashSet<string> =>
+  Option.getOrElse(
+    Option.map(
+      Option.filter(MutableRef.get(referencesCache), (cached) => cached.trace === trace),
+      ({ ids }) => ids,
+    ),
+    () => {
+      const ids = HashSet.fromIterable<string>(
+        Array.flatten([
+          // The document's own title is not a section a reader can be taken to.
+          Array.map(
+            Array.filter(trace.prd.sections, (section) => section.level > 1),
+            ({ id }) => id,
+          ),
+          Array.map(trace.prd.items, ({ id }) => id),
+          Array.map(trace.prd.statements, ({ id }) => id),
+        ]),
+      );
+      MutableRef.set(referencesCache, Option.some({ ids, trace }));
+      return ids;
+    },
+  );
+
+const isStatementId = Schema.is(StatementId);
+
+/**
+ * The PRD sections whose prose holds the statements and items named: each shows open while it is
+ * marked or linked, even when the PRD is condensed. A section's own heading is always shown, so a
+ * section ID holds nothing. An ID the trace does not hold holds nothing either.
+ */
+export const holdingSectionsOf = (
+  trace: Trace,
+  ids: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  // The heading an item sits under; none for an ID that is not an item.
+  const sectionOfItem = (id: string): Option.Option<string> =>
+    Option.map(
+      Array.findFirst(trace.prd.items, (item) => item.id === id),
+      (item): string => item.section,
+    );
+  const holderOf = (id: string): Option.Option<string> =>
+    isStatementId(id)
+      ? Option.flatMap(
+          Array.findFirst(trace.prd.statements, (statement) => statement.id === id),
+          ({ owner }) => Option.orElse(sectionOfItem(owner), () => Option.some<string>(owner)),
+        )
+      : sectionOfItem(id);
+  return Array.dedupe(Array.flatMap(ids, (id) => Array.fromOption(holderOf(id))));
+};
 
 /** What a person chose that decides the current section: the model's `reader`, as far as it goes. */
 export interface Choice {

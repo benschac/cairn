@@ -1362,6 +1362,44 @@ li[data-item][data-marked] {
   outline-style: dashed;
 }
 
+/*
+ * A done-when statement: its ID, small after its text, shows while the statement is hovered or
+ * holds focus; the statement is outlined, as a shape, while it is marked or linked.
+ */
+li[data-statement] > p > .statement-id {
+  margin-left: 6px;
+  opacity: 0;
+  user-select: none;
+}
+
+li[data-statement]:hover > p > .statement-id,
+li[data-statement]:focus-within > p > .statement-id {
+  opacity: 1;
+}
+
+li[data-statement][data-marked] {
+  outline: var(--line) dashed var(--ink);
+  outline-offset: 3px;
+  border-radius: var(--r-s);
+}
+
+/* A PRD ID in a spec section's text or a task's done-when list, which scrolls the PRD to it. */
+.ref-button {
+  padding: 0 4px;
+  border: var(--line) solid var(--hair);
+  border-radius: var(--r-s);
+  background: var(--prd);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.ref-button:hover {
+  border-color: var(--ink);
+}
+
 .prd-sec-head[data-marked] {
   outline: var(--line) dashed var(--ink);
   outline-offset: 3px;

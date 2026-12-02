@@ -2,12 +2,14 @@ import { decodeLink, Link, PrdSectionId, Quote, Step, type Trace } from "@prddd/
 import { stacksOf } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String, Struct, pipe } from "effect";
+import { UiStruct } from "@effect/ui";
 
 import { commitPathOf, diffPathOf, rangeOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import {
   aloneOf,
   isStopping,
+  linkOf as linkOfModel,
   Needs,
   passageOf,
   pathOfLink,
@@ -18,7 +20,9 @@ import {
   type MissReason,
   type Resolution,
 } from "../src/links.ts";
-import { PatchData } from "../src/model.ts";
+import { init } from "../src/init.ts";
+import { PatchData, TraceData } from "../src/model.ts";
+import { openLink } from "../src/update.ts";
 import { indexOf } from "../src/search.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 
@@ -158,7 +162,13 @@ const fieldsOf = (
       section,
     },
     section: { id: section, kind: "section" },
-    statement: { id: `prd.gone-${which}#v1`, kind: "statement" },
+    statement: {
+      id: orFake(
+        Option.map(pick(demoTrace.prd.statements, which), ({ id }) => id),
+        `prd.gone-${which}#v1`,
+      ),
+      kind: "statement",
+    },
     segment: { kind: "segment", root },
     stack: { kind: "stack", root },
     task: {
@@ -478,6 +488,56 @@ it("a trace with a section removed gives section-missing at that step", () => {
   ]);
   expect(reasonsOf(demoTrace, [taskStep("t1"), sectionStep(SECTION)])).toEqual([]);
 });
+
+const STATEMENT = "prd.launch.workspaces#v3";
+const statementStep = (id: string) => decodeStep({ id, kind: "statement" });
+
+it("a statement step on a trace that holds it resolves, and one for a removed statement misses", () => {
+  const resolved = resolveLink(demoTrace, [statementStep(STATEMENT)], NOTHING_LOADED);
+  expect(resolved.missing).toEqual([]);
+  expect(resolved.resolved).toEqual([
+    { index: 0, needs: Needs.Nothing(), step: statementStep(STATEMENT) },
+  ]);
+  const removed = Struct.evolve(demoTrace, {
+    prd: (prd) =>
+      Struct.evolve(prd, { statements: Array.filter((statement) => statement.id !== STATEMENT) }),
+  });
+  const missed = resolveLink(removed, [statementStep(STATEMENT), taskStep("t1")], NOTHING_LOADED);
+  expect(missed.resolved).toEqual([]);
+  expect(missed.missing).toEqual([
+    {
+      index: 0,
+      message: "No done-when statement has this ID, so it was deleted or renumbered.",
+      reason: "statement-missing",
+      step: statementStep(STATEMENT),
+    },
+  ]);
+  expect(isStopping(Option.getOrThrow(Array.head(missed.missing)))).toBe(true);
+});
+
+const READING = UiStruct.evolve(init().model, {
+  trace: () => TraceData.Success({ data: demoTrace }),
+});
+
+const StatementPick = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(10_000),
+);
+
+it.prop(
+  "a canonical link that ends in a statement of the demo trace opens to itself",
+  [StatementPick],
+  ([which]) => {
+    const link: Link = pipe(
+      pick(demoTrace.prd.statements, which),
+      Option.map(({ id }): Link => [statementStep(id)]),
+      Option.getOrThrow,
+    );
+    const opened = openLink(READING, link).model;
+    expect(opened.maybeLinkNotice).toEqual(Option.none());
+    expect(linkOfModel(opened)).toEqual(link);
+  },
+);
 
 /** A task with two commits, and a commit of another task. */
 const twoCommits = Option.getOrThrow(

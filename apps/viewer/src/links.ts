@@ -6,6 +6,7 @@ import {
   SpecSectionId,
   Step,
   encodeLink,
+  ownerOf as statementOwnerOf,
   type SectionId,
   type Link,
   type LinkError,
@@ -82,6 +83,7 @@ export type OpenedStep = typeof OpenedStep.Type;
 /** Why a step did not resolve. Only `passage-changed` lets the steps after it resolve. */
 export const MissReason = Schema.Literals([
   "section-missing",
+  "statement-missing",
   "passage-changed",
   "task-missing",
   "stack-missing",
@@ -456,7 +458,13 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
       });
     },
     note: () => stops("notes-unavailable", "Notes are not stored yet."),
-    statement: () => opens(step, Needs.Nothing()),
+    statement: ({ id }) =>
+      Array.some(trace.prd.statements, (statement) => statement.id === id)
+        ? opens(step, Needs.Nothing())
+        : stops(
+            "statement-missing",
+            "No done-when statement has this ID, so it was deleted or renumbered.",
+          ),
     passage: ({ quote, section }) =>
       Option.match(sectionOf(trace, section), {
         onNone: () => deleted(section),
@@ -691,16 +699,20 @@ const codeStepsOf = (model: Model, trace: Trace, code: CodeScreen): ReadonlyArra
 };
 
 /**
- * The canonical link of what was opened, in this order: the pinned PRD section or a PRD passage in
- * its place, a spec passage, the focused stack or segment, the detail trail, the code view's task
+ * The canonical link of what was opened, in this order: the pinned PRD section, with a PRD
+ * passage or the linked statement in its place, a spec passage, the focused stack or segment, the detail trail, the code view's task
  * when the trail does not end on it, the diff or commit, the file, the lines and the highlighted
  * turn. The section at the top of the PRD pane, the widths, the switches, the cards and the search
  * are each viewer's own and are not in it. Pure.
  */
 export const linkOf = (model: Model): Link => {
-  const { maybePassage, maybePinned } = model.reader;
+  const { maybeLinkedStatement, maybePassage, maybePinned } = model.reader;
   const prdPassage = Option.filter(maybePassage, (passage) =>
     Option.exists(maybePinned, (id) => id === passage.section),
+  );
+  // A linked statement is written in place of the section or item that owns it and is pinned.
+  const linkedStatement = Option.filter(maybeLinkedStatement, (id) =>
+    Option.exists(maybePinned, (pinned) => pinned === statementOwnerOf(id)),
   );
   const specPassage = Option.filter(maybePassage, (passage) => isSpecSection(passage.section));
   // A spec passage whose section implements no PRD section has no card, so opening it starts the
@@ -722,7 +734,11 @@ export const linkOf = (model: Model): Link => {
   });
   return Array.flatten<ReadonlyArray<ReadonlyArray<Step>>>([
     Option.match(prdPassage, {
-      onNone: () => Array.map(Array.fromOption(maybePinned), sectionStep),
+      onNone: () =>
+        Option.match(linkedStatement, {
+          onNone: () => Array.map(Array.fromOption(maybePinned), sectionStep),
+          onSome: (id): ReadonlyArray<Step> => [{ id, kind: "statement" }],
+        }),
       onSome: (passage) => [passage],
     }),
     Array.fromOption(specPassage),
@@ -905,6 +921,8 @@ const prdHeadingSelector = (id: string): string =>
 
 const itemSelector = (id: string): string => `[data-prd-pane] [data-item="${id}"]`;
 
+const statementSelector = (id: string): string => `[data-prd-pane] [data-statement="${id}"]`;
+
 const cardSelector = (id: string): string => `[data-spec="${id}"]`;
 
 const chipSelector = stackTaskSelectorOf;
@@ -944,7 +962,13 @@ export const linkTargetsOf = (trace: Trace, step: Step): ReadonlyArray<ScrollTar
     file: () => [],
     lines: () => [],
     note: () => [],
-    statement: () => [],
+    // The statement itself, and until its section is in the page the owner it is pinned on.
+    statement: ({ id }) =>
+      targetOf("start", [
+        statementSelector(id),
+        prdHeadingSelector(statementOwnerOf(id)),
+        itemSelector(statementOwnerOf(id)),
+      ]),
     passage: ({ section }) => nearest([LINK_PASSAGE_SELECTOR, sectionSelector(section)]),
     section: ({ id }) =>
       isPrdSection(id)

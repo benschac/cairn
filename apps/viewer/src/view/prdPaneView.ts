@@ -3,6 +3,7 @@ import {
   type PassageStep,
   type SectionId,
   type SectionStatus,
+  type StatementId,
   type Trace,
   type TraceSection,
 } from "@prddd/contract";
@@ -27,7 +28,7 @@ import { onAnimationFrame } from "../animation-frame.ts";
 import { diagramView } from "../diagram.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import { memoView } from "../effect-ui/memo.ts";
-import { linkedMarksOf, sectionPathOf, type PassageButton } from "../links.ts";
+import { linkedMarksOf, pathOfLink, sectionPathOf, type PassageButton } from "../links.ts";
 import { Message } from "../message.ts";
 import {
   documentOf,
@@ -167,8 +168,14 @@ interface Markup {
   readonly maybeCurrent: Option.Option<PrdSectionId>;
   readonly maybePinned: Option.Option<PrdSectionId>;
   readonly maybeCopied: Option.Option<PrdSectionId>;
-  /** The IDs of the sections and items marked: the one a spec card's chip named, and the ones a hovered task builds. */
+  /** The IDs of the sections, items and statements marked: the one a PRD ID or a spec card's chip named, the statement a link opened, and the items a hovered task builds. */
   readonly marked: ReadonlyArray<string>;
+  /** The sections shown open because they hold what is marked or linked, even in a condensed PRD. */
+  readonly held: ReadonlyArray<string>;
+  /** The path last copied, which a statement's ID button reads "copied" for. */
+  readonly maybeCopiedLink: Option.Option<string>;
+  /** The statements of the document, by the line their list item starts on. */
+  readonly statements: Record.ReadonlyRecord<string, StatementId>;
   /** The section or item whose list of links is open, and whether it shows everything before and after. */
   readonly maybeLinksOpen: Option.Option<PrdSectionId>;
   readonly isLinksTransitive: boolean;
@@ -239,6 +246,25 @@ const itemAnnotationView = (h: Html.H<Message>, markup: Markup, id: SectionId): 
     );
   });
 
+/** A statement's ID, small after its text; it shows on hover and on focus within the statement and copies the statement's link on click. */
+const statementIdView = (
+  h: Html.H<Message>,
+  markup: Markup,
+  id: StatementId,
+): Rendered<Message> => {
+  const path = pathOfLink([{ id, kind: "statement" }]);
+  return [
+    h.button
+      .attr("type", "button")
+      .class("prd-id statement-id")
+      .attr("data-statement-id", id)
+      .attr("aria-label", `Copy the link to the statement ${id}`)
+      .attr("title", "Copy the statement's link")
+      .on("click", Message.ClickedCopyLink({ path }))
+      .children(Option.contains(markup.maybeCopiedLink, path) ? "copied" : id),
+  ];
+};
+
 const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => ({
   blockAttributesOf: (offset: number) => ({ "data-block": blockKeyFor("prd", offset) }),
   diagramView: (source, key) => diagramView(h, source, key),
@@ -254,6 +280,11 @@ const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => (
   linked: markup.linked,
   marks: markup.marks,
   markView: (text: string) => matchView(h, text),
+  statementAnnotation: (id) => statementIdView(h, markup, id),
+  statementAt: (line) => Record.get(markup.statements, `${line}`),
+  statementAttributesOf: (id) => ({
+    "data-marked": Array.contains(markup.marked, id) ? "" : undefined,
+  }),
 });
 
 /** A section's own markdown. */
@@ -510,6 +541,7 @@ const sectionView = (
   // A section holding the active result's matched prose is shown open for as long as it is active.
   const isOpen =
     isOpenPrdSection(folded, section.id) ||
+    Array.contains(markup.held, section.id) ||
     (search.isActive && Option.exists(search.maybeMatch, (match) => match.field === "prose"));
   return disclosureView(h, {
     id: `prd-section-${section.id}`,
@@ -610,6 +642,7 @@ const prdBodyView = (
   isSelectionOverLimit: boolean,
   readers: ReadonlyArray<SectionReader>,
   marked: string,
+  held: string,
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
@@ -624,8 +657,14 @@ const prdBodyView = (
     isLinksTransitive,
     linked: linkedMarksOf(trace, maybePassage, "prd"),
     marked: String.split(marked, " "),
+    held: String.split(held, " "),
     marks: marksOf("prd", results),
     maybeCopied,
+    maybeCopiedLink,
+    statements: Record.fromIterableWith(trace.prd.statements, (statement) => [
+      `${statement.line}`,
+      statement.id,
+    ]),
     maybeCurrent,
     maybeLinksOpen,
     maybePinned,
@@ -693,6 +732,7 @@ export const prdPaneView = (
   isSelectionOverLimit: boolean,
   readers: ReadonlyArray<SectionReader>,
   marked: string,
+  held: string,
   maybeLinksOpen: Option.Option<PrdSectionId>,
   isLinksTransitive: boolean,
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
@@ -731,6 +771,7 @@ export const prdPaneView = (
         isSelectionOverLimit,
         readers,
         marked,
+        held,
         maybeLinksOpen,
         isLinksTransitive,
         docLinks,

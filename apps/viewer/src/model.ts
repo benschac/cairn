@@ -9,6 +9,7 @@ import {
   Session,
   Sha,
   StackStep,
+  StatementId,
   TaskId,
   Trace,
 } from "@prddd/contract";
@@ -149,6 +150,10 @@ export type Focus = typeof Focus.Type;
 export const Density = Schema.Literals(["titles", "summary", "full"]);
 export type Density = typeof Density.Type;
 
+/** A PRD section, list item or done-when statement, by its ID: what a PRD ID in the viewer can name. */
+export const PrdReference = Schema.Union([PrdSectionId, StatementId]);
+export type PrdReference = typeof PrdReference.Type;
+
 /**
  * What a person chose in the reader (see spec.viewer.reader). The section at the top of the PRD
  * pane is measured, but it is kept here with the pin because the current section is decided
@@ -159,8 +164,13 @@ export const Reader = Schema.Struct({
   maybeAtTop: Schema.Option(PrdSectionId),
   /** The section or item whose status line or annotation was clicked; it stays current while the PRD scrolls. */
   maybePinned: Schema.Option(PrdSectionId),
-  /** The section or item a spec card's chip named; it is marked until the next click or hover elsewhere. */
-  maybeMarked: Schema.Option(PrdSectionId),
+  /**
+   * The section, item or statement a spec card's chip, a PRD ID in a spec section or a task's
+   * done-when list named; it is marked until the next click or hover elsewhere.
+   */
+  maybeMarked: Schema.Option(PrdReference),
+  /** The done-when statement a link opened; its owner is the pin, and the statement is marked while it is linked. */
+  maybeLinkedStatement: Schema.Option(StatementId),
   /** The section or item whose list of what it needs and what needs it is open; one at a time. Opening it pins nothing. */
   maybeLinksOpen: Schema.Option(PrdSectionId),
   /** The open list shows everything before and after the section, not only its direct links. */

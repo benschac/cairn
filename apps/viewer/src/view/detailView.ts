@@ -27,6 +27,7 @@ import { Node, itemsOfTask, judgmentsOf, nodeKeyOf, sectionTitleOf } from "../tr
 import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { usageBlockView } from "./costView.ts";
+import { prdReferenceMessageOf, prdReferenceView } from "./referenceView.ts";
 import { patchView } from "./diffView.ts";
 import { sessionSummaryView } from "./sessionView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
@@ -509,6 +510,8 @@ const doneWhenView = (h: Html.H<Message>, trace: Trace, task: TraceTask) => {
                   ? [h.span.class("chip").attr("data-draft", "").children("Draft"), " "]
                   : undefined,
                 statement.text,
+                " ",
+                prdReferenceView(h, statement.id),
               );
           }),
         ),
@@ -595,8 +598,10 @@ const taskView = (
   ]);
 };
 
-const keysView = (h: Html.H<Message>, section: TraceSection) =>
-  h.div
+/** A spec section's keys: a PRD section, item or statement the trace holds is a button, any other value text. */
+const keysView = (h: Html.H<Message>, trace: Trace, section: TraceSection) => {
+  const referenceOf = prdReferenceMessageOf(trace);
+  return h.div
     .attr("data-detail-part", "keys")
     .attr("style", styleText({ display: "flex", "flex-wrap": "wrap", gap: "6px" }))
     .children(
@@ -610,10 +615,26 @@ const keysView = (h: Html.H<Message>, section: TraceSection) =>
         ] as const,
         ([key, values]) =>
           Array.map(values, (value) =>
-            h.span.class("chip").attr("data-detail-key", key).children(`${key}: ${value}`),
+            h.span
+              .class("chip")
+              .attr("data-detail-key", key)
+              .children(
+                `${key}: `,
+                Option.match(referenceOf(value), {
+                  onNone: () => value,
+                  onSome: (message) =>
+                    h.button
+                      .attr("type", "button")
+                      .class("ref ref-button")
+                      .attr("data-prd-reference", value)
+                      .on("click", message)
+                      .children(value),
+                }),
+              ),
           ),
       ),
     );
+};
 
 const sectionView = (
   h: Html.H<Message>,
@@ -631,7 +652,7 @@ const sectionView = (
         Array.map(Array.fromNullishOr(section.summary), (summary) =>
           h.p.attr("data-detail-part", "summary").children(summary),
         ),
-        [keysView(h, section)],
+        [keysView(h, trace, section)],
       ),
     ),
     [
