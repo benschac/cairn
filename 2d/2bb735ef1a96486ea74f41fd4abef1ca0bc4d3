@@ -1,0 +1,76 @@
+packages/cli/src/operations/init.ts
+  s_1453c770965b5a::t_d06a03444d9d22 41-56
+  s_1453c770965b5a::t_d7da45a3400435 135-136,146-170,174
+  s_1453c770965b5a::t_23a949bcbd2f01 4
+  s_1453c770965b5a::t_734aa074dda703 171,173
+  s_1453c770965b5a::t_a0c3a2c5ff8518 172
+packages/contract/test/operations.test.ts
+  s_1453c770965b5a::t_a9aeb332ed1d50 40-44
+packages/contract/src/operations.ts
+  s_1453c770965b5a::t_1241955b842d88 356-357
+  s_1453c770965b5a::t_43b6ed3c79a346 44-50
+  s_1453c770965b5a::t_6e6e2504f7c626 360-364
+packages/cli/src/commands/init.ts
+  s_1453c770965b5a::t_535afdb4ce9f4a 1-2,26-52
+packages/cli/test/operations-concurrency.test.ts
+  s_1453c770965b5a::t_825a3e997b8ece 75
+packages/cli/test/mcp-transport.test.ts
+  s_1453c770965b5a::t_fa3f22db6393ff 28
+  s_1453c770965b5a::t_7d43fe81ccc649 29-31
+packages/cli/src/agent-files.ts
+  s_1453c770965b5a::t_d3c81065a1ba02 1
+  s_1453c770965b5a::t_a9f7702de994ca 114
+packages/cli/test/operations.test.ts
+  s_1453c770965b5a::t_c4b0c7857db0dd 240-242
+  s_1453c770965b5a::t_9b06940c758285 187,190
+  s_1453c770965b5a::t_971684c0f5f160 243,245-248
+packages/cli/test/mcp.test.ts
+  s_1453c770965b5a::t_9eed0a93e1e270 259
+  s_1453c770965b5a::t_202c24ecabf974 86-87,89-90
+  s_1453c770965b5a::t_d8e1c47585c107 167
+  s_1453c770965b5a::t_c6d1f170a7f19e 50
+  s_1453c770965b5a::t_02cd2e528d4250 260-261
+packages/cli/test/operation-adapters.test.ts
+  s_1453c770965b5a::t_45f5ab55d22b5f 70-75,77-80,82-86,102,107,112,117
+  s_1453c770965b5a::t_a4432182c545dc 41-58,93-95
+  s_1453c770965b5a::t_af953c48f854ab 92,96-101,103-106,108-111,113-116,118-125
+packages/cli/test/init.test.ts
+  s_1453c770965b5a::t_94f81ce4305e72 476
+  s_1453c770965b5a::t_d26294145274ea 25
+  s_1453c770965b5a::t_5b099e02f9af8a 439-467,469-475,477-488,493-494,507-572,575-580,585-617,619-635,640-654,658-659
+  s_1453c770965b5a::t_d5c07d4b723a0a 489-492,495
+  s_1453c770965b5a::t_cb5c0a58da3848 15
+  s_1453c770965b5a::t_e63c8d72dc95bb 500-505
+  s_1453c770965b5a::t_80cc6aabd1184a 618
+  s_1453c770965b5a::t_27a7e33b52ed4d 34
+  s_1453c770965b5a::t_40eb7067932a32 655-657
+  s_1453c770965b5a::t_c96bac3c08db3e 22
+  s_1453c770965b5a::t_80f3fabd99fd94 636-639
+  s_1453c770965b5a::t_f48fc29edb90bf 468
+  s_1453c770965b5a::t_1df9848a4aab0d 39
+  s_1453c770965b5a::t_d1e98760c1e9f1 581-584
+  s_1453c770965b5a::t_c0745b6dbb943a 276-278
+  s_1453c770965b5a::t_9c2049c0bf943c 573-574
+  s_1453c770965b5a::t_1ac470f553e3a3 376
+  s_1453c770965b5a::t_7b150a05b6f964 496-499,506
+packages/contract/schema/operation-init-input.schema.json
+  s_1453c770965b5a::t_40b82005106cc4 4-6
+packages/contract/schema/operation-init-output.schema.json
+  s_1453c770965b5a::t_d06b9fa5ec35b2 4-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d2bb735ef1a96486ea74f41fd4abef1ca0bc4d3",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
