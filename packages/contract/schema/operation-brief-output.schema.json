@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "branch": { "type": "string" },
+          "doneWhen": { "type": "string" },
+          "files": { "type": "array", "items": { "type": "string" } },
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+          "model": { "type": "string" },
+          "onBranch": { "type": "string" },
+          "reasoning": { "type": "string" },
+          "specSections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                "path": { "type": "string" },
+                "range": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "end": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+                        "start": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                      },
+                      "required": ["end", "start"],
+                      "additionalProperties": true
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "required": ["id", "path", "range"],
+              "additionalProperties": true
+            }
+          },
+          "title": { "type": "string" },
+          "trailers": { "type": "array", "items": { "type": "string" } },
+          "viewer": { "type": "string" },
+          "waitsFor": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+          }
+        },
+        "required": [
+          "branch",
+          "doneWhen",
+          "files",
+          "id",
+          "model",
+          "onBranch",
+          "reasoning",
+          "specSections",
+          "title",
+          "trailers",
+          "viewer",
+          "waitsFor"
+        ],
+        "additionalProperties": true
+      }
+    },
+    "steps": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+    "markdown": { "type": "string" }
+  },
+  "required": ["tasks", "steps", "markdown"],
+  "additionalProperties": true,
+  "$defs": {}
+}

@@ -204,6 +204,11 @@ export const loadSpecIndex: Loaded<Option.Option<SpecIndex>> = optional(
   decodeDocument(SpecIndexJson),
 );
 
+/** `.cairn/brief.md` as text, the repo's own steps for `prd brief`. Absent is none. */
+export const loadBrief: Loaded<Option.Option<string>> = optional("brief.md", (_file, text) =>
+  Effect.succeed(text),
+);
+
 /** `.cairn/judgments.json`. Absent is none: it is derived and `prd plan` writes it. */
 export const loadJudgments: Loaded<Option.Option<Judgments>> = optional(
   "judgments.json",
