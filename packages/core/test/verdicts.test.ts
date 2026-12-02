@@ -11,10 +11,11 @@ import {
   Result,
   Schema,
   String,
+  Struct,
   pipe,
 } from "effect";
 
-import { recommend, routeOf, verdictOf, yesNoOf } from "../src/judging/verdicts.ts";
+import { activeJudge, recommend, routeOf, verdictOf, yesNoOf } from "../src/judging/verdicts.ts";
 
 /** Thresholds as config decodes them: `pass` above `flag`, every number in [0, 1]. */
 const Judge = Config.fields.judge;
@@ -439,6 +440,16 @@ it("recommends only accessible models and keeps an unvalidated choice advisory",
       [],
     ),
   ).toMatchObject({ applied: false });
+  // A rubric score that names its levels routes as the same rating does.
+  expect(
+    recommend(
+      draft,
+      { ...answers, reasoning: { ...answers.reasoning, max: 3, min: 0, score: 2 } },
+      validated,
+      at,
+      [],
+    ),
+  ).toMatchObject({ applied: true, model: "available" });
 });
 
 it("accepts a zero-rate API within a ceiling and explains unknown cost and speed", () => {
@@ -493,3 +504,121 @@ it("accepts a zero-rate API within a ceiling and explains unknown cost and speed
     uncertainties: expect.arrayContaining([expect.stringContaining("cost cannot be bounded")]),
   });
 });
+
+/** A scale's `min`, its width above it, and where on it a score falls, as a fraction. */
+const Scale = Schema.Struct({
+  fraction: Unit,
+  min: Schema.Finite.check(Schema.isBetween({ maximum: 100, minimum: -100 })),
+  width: Schema.Finite.check(Schema.isBetween({ maximum: 100, minimum: 0.5 })),
+});
+
+it.prop(
+  "a rubric score is read against the thresholds after scaling it to [0, 1]",
+  [Judge, Scale, ProbabilityQuestion],
+  ([judge, { fraction, min, width }, question]) => {
+    const max = Number.sum(min, width);
+    const score = Number.sum(min, Number.multiply(fraction, width));
+    const scaled = pipe(
+      Number.divide(Number.subtract(score, min), Number.subtract(max, min)),
+      Option.getOrElse(() => 0),
+      Number.clamp({ maximum: 1, minimum: 0 }),
+    );
+    const read = verdictOf(question, { max, min, score }, judge);
+    expect(read.verdict).toBe(verdictOf(question, { probability: scaled }, judge).verdict);
+    expect(read.message).toContain("score");
+    expect(read.message).not.toContain("probability");
+  },
+);
+
+it.prop(
+  "a rubric score on a scale with no width, or on a question that is not a probability, is unsure",
+  [Judge, Schema.Finite, AnyRated],
+  ([judge, score, question]) => {
+    expect(verdictOf("inScope", { max: 3, min: 3, score }, judge).verdict).toBe("unsure");
+    expect(verdictOf(question, { max: 2, min: 0, score: 1 }, judge).verdict).toBe("unsure");
+  },
+);
+
+it.prop(
+  "a rubric score that names its levels is read as the rating of those levels",
+  [Judge, Schema.Literals(["too_small", "right", "too_large"]), Unit],
+  ([judge, label, spread]) => {
+    const confidence = Number.sum(
+      judge.minProbability,
+      Number.multiply(spread, Number.subtract(1, judge.minProbability)),
+    );
+    const rated = rate(label, confidence);
+    const scored = {
+      label: rated.label,
+      max: 2,
+      min: 0,
+      probabilities: rated.probabilities,
+      score: 1,
+    };
+    const read = verdictOf("size", scored, judge);
+    expect(read.verdict).toBe(label === "right" ? "pass" : "flag");
+    expect(String.includes(label)(read.message)).toBe(true);
+  },
+);
+
+it.prop(
+  "a choice's score is never read as the probability of a yes-or-no question",
+  [Judge, Unit, ProbabilityQuestion, Schema.NonEmptyString],
+  ([judge, value, question, label]) => {
+    const choice: RateAnswer = {
+      label,
+      probabilities: Record.singleton(label, value),
+      scoreKind: "score",
+    };
+    expect(verdictOf(question, choice, judge).verdict).toBe("unsure");
+    expect(
+      verdictOf(question, Struct.assign(choice, { scoreKind: "probability" as const }), judge)
+        .verdict,
+    ).toBe("unsure");
+  },
+);
+
+it.prop(
+  "a choice's score counts when it reaches minProbability, and the message calls it a score",
+  [Judge, Unit],
+  ([judge, value]) => {
+    const choice: RateAnswer = {
+      label: "sonnet",
+      probabilities: { sonnet: value },
+      scoreKind: "score",
+    };
+    const read = verdictOf("model", choice, judge);
+    expect(read.verdict).toBe(value >= judge.minProbability ? "pass" : "unsure");
+    if (read.verdict === "unsure") {
+      expect(read.message).toContain("score");
+      expect(read.message).not.toContain("probability " + value);
+    }
+  },
+);
+
+it.prop(
+  "the active judge settings are the provider's own, and are never copied between providers",
+  [Judge],
+  ([judge]) => {
+    expect(activeJudge(Struct.assign(judge, { provider: "typesafe" as const }))).toEqual(
+      Struct.assign(judge, { provider: "typesafe" as const }),
+    );
+    const openai = activeJudge(Struct.assign(judge, { provider: "openai" as const }));
+    expect(openai).toMatchObject(
+      Struct.pick(judge.openai, ["automaticRouting", "flag", "minProbability", "model", "pass"]),
+    );
+    expect(activeJudge(openai)).toEqual(openai);
+    // The same answer is read against each provider's own thresholds.
+    const at = (probability: number, settings: typeof judge) =>
+      verdictOf("inScope", { probability }, settings).verdict;
+    const between = Number.divide(Number.sum(judge.openai.pass, judge.openai.flag), 2);
+    const probability = Option.getOrElse(between, () => 0);
+    expect(at(probability, openai)).toBe(
+      probability >= judge.openai.pass
+        ? "pass"
+        : probability < judge.openai.flag
+          ? "flag"
+          : "unsure",
+    );
+  },
+);

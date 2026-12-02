@@ -3,6 +3,7 @@ import {
   type Attempt,
   ProbabilityAnswer,
   RateAnswer,
+  ScoreAnswer,
   SectionId,
   Unanswered,
   type Trace,
@@ -40,6 +41,10 @@ export const DETAIL_PADDING = 16;
 
 const answerText = Match.type<TraceJudgment["answer"]>().pipe(
   Match.when(Schema.is(ProbabilityAnswer), (answer) => `probability ${answer.probability}`),
+  Match.when(
+    Schema.is(ScoreAnswer),
+    (answer) => `score ${answer.score} of ${answer.min} to ${answer.max}`,
+  ),
   Match.when(Schema.is(Unanswered), (answer) => `${answer.unanswered}: ${answer.description}`),
   Match.when(Schema.is(RateAnswer), (answer) =>
     Option.match(Option.fromUndefinedOr(answer.confidence), {

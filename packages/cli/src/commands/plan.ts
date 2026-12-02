@@ -49,7 +49,7 @@ import {
 import { historyRoute } from "../refine.ts";
 import { attemptsFor } from "@prddd/core/attempts";
 import { eligibleOf, routingOf } from "@prddd/core/catalog";
-import { policyOf, yesNoOf } from "@prddd/core/judging/verdicts";
+import { activeJudge, policyOf, yesNoOf } from "@prddd/core/judging/verdicts";
 import { lint, staleFindings } from "@prddd/core/lint";
 import { partOf, refusalOf } from "@prddd/core/part";
 import { manifestReviewMachine } from "@prddd/core/plan-prompt-machines";
@@ -127,7 +127,7 @@ import { Judge, JudgeError, inputHashesOf } from "../judge.ts";
 import type { AskedRequest } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { effortFor, livePlannerModels } from "../models.ts";
+import { effortFor, livePlannerModels, openAiJudgeKeyVariable } from "../models.ts";
 import { planDocuments, type PlanDocuments } from "../plan-documents.ts";
 import { Planner, PlannerError } from "../planner.ts";
 import { breakdownLines, breakdownOf } from "../print-run.ts";
@@ -216,6 +216,15 @@ export class PartRefused extends Schema.TaggedError<
 
 export const JUDGING_SKIPPED =
   "Judging skipped: set TYPESAFE_API_KEY, or judge.gatewayTokenEnv for Cloudflare AI Gateway.";
+
+/** The start of every notice that judging was skipped, whichever provider's key is missing. */
+export const JUDGING_SKIPPED_PREFIX = "Judging skipped:";
+
+/** The notice that judging was skipped: it names the key the configured provider needs. */
+export const judgingSkipped = (config: PrdddConfig) =>
+  config.judge.provider === "openai"
+    ? `${JUDGING_SKIPPED_PREFIX} set ${openAiJudgeKeyVariable(config)} to judge with OpenAI, or set judge.provider to typesafe.`
+    : JUDGING_SKIPPED;
 export const UP_TO_DATE = "The plan is up to date.";
 export const PART_UP_TO_DATE = "This part is up to date.";
 export const NOT_PLANNED_YET = "Not planned yet:";
@@ -454,11 +463,11 @@ const undoOf = (answer: string): Option.Option<number> =>
  * `Judge` only when `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv` is set
  * (`Judge.whenConfigured`). Without one, the first call prints once that judging was skipped.
  */
-const judging = Effect.fn("plan.judging")(function* (told: Ref.Ref<boolean>) {
+const judging = Effect.fn("plan.judging")(function* (told: Ref.Ref<boolean>, config: PrdddConfig) {
   const judge = yield* Effect.serviceOption(Judge);
   const already = yield* Ref.getAndSet(told, true);
   if (Option.isNone(judge) && !already) {
-    yield* Console.log(JUDGING_SKIPPED);
+    yield* Console.log(judgingSkipped(config));
   }
   return judge;
 });
@@ -701,7 +710,7 @@ const writeCairn = Effect.fn("plan.write")(function* (name: string, content: str
  */
 const refined = Effect.fn("plan.refined")(function* ({ config, told }: Inputs, input: RefineInput) {
   const unjudged: Refined = { asked: [], drafts: input.drafts, judgments: [], spec: input.spec };
-  const maybeJudge = yield* judging(told);
+  const maybeJudge = yield* judging(told, config);
   return yield* Option.match(maybeJudge, {
     onNone: () => Effect.succeed(unjudged),
     onSome: (judge) =>
@@ -739,7 +748,7 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
   addedInputs: Effect.Effect<JudgingInputs>,
 ) {
   const none: StackJudged = { asked: [], judgments: [] };
-  const maybeJudge = yield* judging(told);
+  const maybeJudge = yield* judging(told, config);
   return yield* Option.match(maybeJudge, {
     onNone: () => Effect.succeed(none),
     onSome: (judge) =>
@@ -766,7 +775,7 @@ const stackJudged = Effect.fn("plan.stackJudged")(function* (
               stack,
               tasks: all.tasks,
             },
-            { judgments: [], model: config.judge.model, version: 1 },
+            { judgments: [], model: activeJudge(config.judge).model, version: 1 },
             { asks: (question) => Array.contains(FOURTH_CHECKPOINT, question) },
           )
           .pipe(
@@ -896,19 +905,19 @@ const judgmentsText = Effect.fn("plan.judgmentsText")(function* ({ config, judge
           target.kind !== "file" &&
           !HashSet.has(asked, `${targetName(target)} ${question}`) &&
           (recommendation?.source === "history" ||
-            (model === config.judge.model &&
+            (model === activeJudge(config.judge).model &&
               (recommendation === undefined ||
                 (catalogVersion === config.routing.catalog.version &&
                   policy === policyOf(config.routing.prefer) &&
-                  (!recommendation.applied || config.judge.automaticRouting))))),
+                  (!recommendation.applied || activeJudge(config.judge).automaticRouting))))),
       ),
   });
   const text = yield* Schema.encodeEffect(JudgmentsText)({
     judgments: Array.appendAll(kept, current),
-    provider: "typesafe",
+    provider: config.judge.provider,
     catalogVersion: config.routing.catalog.version,
     policy: policyOf(config.routing.prefer),
-    model: config.judge.model,
+    model: activeJudge(config.judge).model,
     version: 1,
   });
   return withNewline(text);
@@ -1108,7 +1117,7 @@ const withoutCosmetic = Effect.fn("plan.withoutCosmetic")(function* (
   if (Array.isReadonlyArrayEmpty(replan.rewritable)) {
     return replan;
   }
-  const maybeJudge = yield* judging(inputs.told);
+  const maybeJudge = yield* judging(inputs.told, inputs.config);
   if (Option.isNone(maybeJudge)) {
     return replan;
   }
@@ -1155,7 +1164,7 @@ const withoutCosmetic = Effect.fn("plan.withoutCosmetic")(function* (
     .pipe(Effect.catchTag("JudgeError", failedAs([])));
   const noes = Array.getSomes(
     Array.zipWith(asked, outcomes, ({ recorded }, { materialChange }) =>
-      yesNoOf(materialChange, inputs.config.judge) === "no"
+      yesNoOf(materialChange, activeJudge(inputs.config.judge)) === "no"
         ? Option.map(Result.getSuccess(materialChange), ({ probability }) => ({
             id: recorded.id,
             probability,
@@ -1341,7 +1350,7 @@ const mapItems = Effect.fn("plan.mapItems")(function* (
   if (Array.isReadonlyArrayEmpty(asked)) {
     return unchanged(alone);
   }
-  const maybeJudge = yield* judging(inputs.told);
+  const maybeJudge = yield* judging(inputs.told, inputs.config);
   if (Option.isNone(maybeJudge)) {
     return unchanged(alone);
   }
@@ -1352,7 +1361,7 @@ const mapItems = Effect.fn("plan.mapItems")(function* (
     )
     .pipe(Effect.catchTag("JudgeError", failedAs([])));
   const answers = Array.zipWith(asked, outcomes, ({ item, section }, { buildsItem }) => ({
-    answer: yesNoOf(buildsItem, inputs.config.judge),
+    answer: yesNoOf(buildsItem, activeJudge(inputs.config.judge)),
     item,
     probability: Option.getOrElse(
       Option.map(Result.getSuccess(buildsItem), ({ probability }) => probability),
@@ -2326,12 +2335,20 @@ const statementsStep = Effect.fn("plan.statementsStep")(function* (
             ),
           ),
   });
-  const targets = yield* partsToDraft(prd, targetsOf(prd, only, documents.prd), config.judge);
+  const targets = yield* partsToDraft(
+    prd,
+    targetsOf(prd, only, documents.prd),
+    activeJudge(config.judge),
+  );
   const drafted = yield* draftStatements(prd, targets, savePrd);
   const owners = Option.map(part, idsOfPart);
-  const judged = yield* judgeDrafts(drafted, options, savePrd, owners, config.judge).pipe(
-    RunLog.step("judge"),
-  );
+  const judged = yield* judgeDrafts(
+    drafted,
+    options,
+    savePrd,
+    owners,
+    activeJudge(config.judge),
+  ).pipe(RunLog.step("judge"));
   // A dry run asks nothing; any other run stops at the statements decision.
   if (options.dryRun !== true) {
     const drafts = Array.map(pendingOf(judged.prd, owners), (draft) => ({

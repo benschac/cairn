@@ -369,7 +369,7 @@
       "properties": {
         "automaticRouting": {
           "type": "boolean",
-          "description": "Whether the judge's confident choice of model changes a task's model. When off, the choice is recorded and shown only."
+          "description": "Whether TypeSafe's confident choice of model changes a task's model. When off, the choice is recorded and shown only. OpenAI has its own, `openai.automaticRouting`."
         },
         "baseUrl": {
           "type": "string",
@@ -403,11 +403,53 @@
           "additionalProperties": { "type": "string" },
           "description": "The model names a task can use, each with when to use it. The judge chooses among them when `routing.catalog` has no models."
         },
+        "openai": {
+          "type": "object",
+          "properties": {
+            "automaticRouting": {
+              "type": "boolean",
+              "description": "Whether OpenAI's confident choice of model changes a task's model. Off until a person has compared OpenAI's answers with TypeSafe's; when off, the choice is recorded and shown only."
+            },
+            "flag": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is below this is flagged. Must be less than `pass`."
+            },
+            "keyEnv": {
+              "type": "string",
+              "description": "The name of the environment variable that holds the OpenAI API key, never the key itself. Defaults to `OPENAI_API_KEY`."
+            },
+            "minProbability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "The score an OpenAI choice's label needs to count. Below it the answer is unsure, and the planner's choice stands. A choice's score is never read as a probability of success."
+            },
+            "model": {
+              "type": "string",
+              "description": "The OpenAI decision model to ask, pinned to a version: a name with `latest` in it is refused."
+            },
+            "pass": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is at or above this passes. Between `flag` and `pass` it is unsure."
+            }
+          },
+          "additionalProperties": true,
+          "description": "The OpenAI Decisions provider, used when `judge.provider` is `openai`."
+        },
         "pass": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
           "description": "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["typesafe", "openai"],
+          "description": "Which service answers the judge's questions. `pass`, `flag`, `minProbability`, `model` and `automaticRouting` here are TypeSafe's; the `openai` settings are OpenAI's, and thresholds are never copied between them."
         },
         "sideQuestions": {
           "type": "boolean",

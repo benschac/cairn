@@ -3,7 +3,7 @@ import { JudgmentTarget, Judgments } from "@prddd/contract";
 import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
 import { routingOf } from "@prddd/core/catalog";
 import { inputsOf } from "@prddd/core/judging/questions";
-import { policyOf, taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
+import { activeJudge, policyOf, taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
 import { sectionsOf } from "@prddd/core/sections";
 import {
   Array,
@@ -200,18 +200,18 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
     inputsOf(prd, spec, manifest, tested),
     Option.getOrElse(previous, (): Judgments => ({
       judgments: [],
-      model: config.judge.model,
+      model: activeJudge(config.judge).model,
       version: 1,
     })),
   );
-  const routing = config.judge.automaticRouting ? config.routing : routingOf(config);
+  const routing = activeJudge(config.judge).automaticRouting ? config.routing : routingOf(config);
   const at = yield* DateTime.now;
   const byTask = Array.groupBy(judged.judgments, (j): string =>
     j.target.kind === "task" ? j.target.id : "",
   );
   const provenance = Array.isReadonlyArrayNonEmpty(routing.catalog.models)
     ? {
-        provider: "typesafe",
+        provider: config.judge.provider,
         policy: policyOf(routing.prefer),
         catalogVersion: routing.catalog.version,
       }
@@ -224,7 +224,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
           judgment.target.kind !== "task" ||
           (judgment.question !== "model" && judgment.question !== "reasoning")
         )
-          return reverdicted(judgment, manifest, config.judge);
+          return reverdicted(judgment, manifest, activeJudge(config.judge));
         const task = Option.getOrUndefined(taskOf(judgment.target, manifest));
         if (task === undefined || Array.isReadonlyArrayEmpty(routing.catalog.models))
           return reverdicted(
@@ -232,7 +232,7 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
               ? judgment
               : { ...Struct.omit(judgment, ["recommendation"]), action: "none" },
             manifest,
-            config.judge,
+            activeJudge(config.judge),
           );
         const peers = Array.filter(
           Option.getOrElse(Record.get(byTask, task.id), () => []),

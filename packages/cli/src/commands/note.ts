@@ -1,7 +1,7 @@
 import { LinkFromPath, NoteId, NoteKind, SessionId, TaskStep } from "@prddd/contract";
 import type { Config, LabelledNote, Step } from "@prddd/contract";
 import { noteQuestions } from "@prddd/core/judging/questions";
-import { yesNoOf } from "@prddd/core/judging/verdicts";
+import { activeJudge, yesNoOf } from "@prddd/core/judging/verdicts";
 import { sectionsOf } from "@prddd/core/sections";
 import type { NoteInput } from "@prddd/core/judging/questions";
 import {
@@ -198,7 +198,7 @@ export const addAt = Effect.fn("note.addAt")(function* (
   });
   const label = yield* Effect.flatMap(
     Effect.all([loadConfig, titleOf(steps, anchor)]),
-    ([config, title]) => labelOf({ body, kind: options.kind, title }, config.judge),
+    ([config, title]) => labelOf({ body, kind: options.kind, title }, activeJudge(config.judge)),
   );
   // The note and its entry in the operation's changes are stored together, so an operation
   // interrupted after the insert reports the note it stored, and a retry does not add it again.

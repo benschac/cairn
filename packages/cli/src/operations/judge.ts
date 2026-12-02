@@ -1,7 +1,7 @@
 import { operations, type Config } from "@prddd/contract";
 import { Array, Effect, Layer, Option, Ref, Struct } from "effect";
 import { judgePlan } from "../commands/judge.ts";
-import { JUDGING_SKIPPED } from "../commands/plan.ts";
+import { JUDGING_SKIPPED, judgingSkipped } from "../commands/plan.ts";
 import { ExampleStore } from "../examples.ts";
 import { Judge } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
@@ -40,7 +40,11 @@ export const judgeOperation = Struct.assign(operations.judge, {
       const judge = yield* Effect.serviceOption(Judge);
       if (Option.isNone(judge)) {
         const { progress } = yield* OperationContext;
-        yield* progress(JUDGING_SKIPPED);
+        const notice = yield* loadConfig.pipe(
+          Effect.map(judgingSkipped),
+          Effect.orElseSucceed(() => JUDGING_SKIPPED),
+        );
+        yield* progress(notice);
         return { judgments: [], flags: 0 };
       }
       const { judgments } = yield* judgePlan(input).pipe(

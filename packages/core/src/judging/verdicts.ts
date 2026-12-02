@@ -1,4 +1,4 @@
-import { ProbabilityAnswer, RateAnswer, Reasoning, Unanswered } from "@prddd/contract";
+import { ProbabilityAnswer, RateAnswer, Reasoning, ScoreAnswer, Unanswered } from "@prddd/contract";
 import { eligibleOf, priceOf } from "../catalog.ts";
 import type {
   CatalogModel,
@@ -16,12 +16,32 @@ import {
   Match,
   Number,
   Option,
+  Predicate,
   Record,
   Result,
   Schema,
+  Struct,
   pipe,
 } from "effect";
 import type { Decision } from "effect/ai";
+
+/**
+ * The judge settings of the provider that answers (`spec.judging.openai-decisions`): for `openai`,
+ * `judge.openai`'s model, thresholds and automatic routing stand in for the top-level ones, which are
+ * TypeSafe's. Thresholds are never copied from one provider to the other. Applying it twice gives
+ * the same settings.
+ */
+export const activeJudge = (judge: Config["judge"]): Config["judge"] =>
+  Match.value(judge.provider).pipe(
+    Match.when("typesafe", () => judge),
+    Match.when("openai", () =>
+      Struct.assign(
+        judge,
+        Struct.pick(judge.openai, ["automaticRouting", "flag", "minProbability", "model", "pass"]),
+      ),
+    ),
+    Match.exhaustive,
+  );
 
 /** What the decision model answered to one question, as `judgments.json` stores it. */
 export type Answer = Judgment["answer"];
@@ -44,9 +64,32 @@ export type RoutedTask = Pick<ManifestTask, "category" | "model" | "reasoning">;
 const isUnanswered = Schema.is(Unanswered);
 const isRate = Schema.is(RateAnswer);
 const isProbability = Schema.is(ProbabilityAnswer);
+const isScore = Schema.is(ScoreAnswer);
 const isReasoning = Schema.is(Reasoning);
 
 const unsure = (message: string): Verdicted => ({ message, verdict: "unsure" });
+
+/**
+ * An answer as a rating of labelled levels, when it is one: a `RateAnswer` as it is, and a rubric
+ * score that came with its levels' labels and scores as a rating of `"score"`s. A score with no
+ * labels, an unanswered decision and a probability are not ratings.
+ */
+export const ratedOf = (answer: Answer): Option.Option<RateAnswer> =>
+  isScore(answer)
+    ? Option.all({
+        label: Option.fromUndefinedOr(answer.label),
+        probabilities: Option.fromUndefinedOr(answer.probabilities),
+      }).pipe(
+        Option.map(({ label, probabilities }) => ({
+          ...(Predicate.isUndefined(answer.confidence) ? {} : { confidence: answer.confidence }),
+          label,
+          probabilities,
+          scoreKind: "score" as const,
+        })),
+      )
+    : isRate(answer)
+      ? Option.some(answer)
+      : Option.none();
 
 /**
  * How each question is answered: a probability, the `separable` probability, a rating
@@ -71,6 +114,32 @@ const KIND = {
   separable: "separable",
 } as const satisfies {
   readonly [Q in JudgmentQuestion]: "choice" | "probability" | "separable" | "size" | "evidence";
+};
+
+/**
+ * A rubric score read against the provider's own thresholds, after scaling it to [0, 1]: `pass` at
+ * or above `pass`, `flag` below `flag`, `unsure` between. A scale with no width cannot be scaled,
+ * so its score is `unsure`.
+ */
+const scoreVerdict = (answer: ScoreAnswer, { flag, pass }: Thresholds): Verdicted => {
+  const named = `score ${answer.score} on ${answer.min} to ${answer.max}`;
+  return Option.match(
+    Number.divide(
+      Number.subtract(answer.score, answer.min),
+      Number.subtract(answer.max, answer.min),
+    ),
+    {
+      onNone: () => unsure(`${named} has no scale to read it on`),
+      onSome: (position) => {
+        const scaled = Number.clamp(position, { maximum: 1, minimum: 0 });
+        return Number.isGreaterThanOrEqualTo(scaled, pass)
+          ? { message: `${named}, ${scaled} scaled, is at or above pass ${pass}`, verdict: "pass" }
+          : Number.isLessThan(scaled, flag)
+            ? { message: `${named}, ${scaled} scaled, is below flag ${flag}`, verdict: "flag" }
+            : unsure(`${named}, ${scaled} scaled, is between flag ${flag} and pass ${pass}`);
+      },
+    },
+  );
 };
 
 const probabilityVerdict = (answer: ProbabilityAnswer, { flag, pass }: Thresholds): Verdicted =>
@@ -108,12 +177,15 @@ const labelProbability = (answer: RateAnswer): Option.Option<number> =>
 const probabilityOf = (answer: RateAnswer, { minProbability }: Thresholds): Option.Option<number> =>
   pipe(labelProbability(answer), Option.filter(Number.isGreaterThanOrEqualTo(minProbability)));
 
+/** What a rating's numbers are called: OpenAI's choice scores are never called probabilities. */
+const nounOf = (answer: RateAnswer) => (answer.scoreKind === "score" ? "score" : "probability");
+
 const lowProbability = (answer: RateAnswer, { minProbability }: Thresholds): Verdicted =>
   unsure(
     Option.match(labelProbability(answer), {
-      onNone: () => `${answer.label} came with no probability`,
+      onNone: () => `${answer.label} came with no ${nounOf(answer)}`,
       onSome: (probability) =>
-        `${answer.label} has probability ${probability}, below minProbability ${minProbability}`,
+        `${answer.label} has ${nounOf(answer)} ${probability}, below minProbability ${minProbability}`,
     }),
   );
 
@@ -194,6 +266,17 @@ export const verdictOf = (
     Match.when(isUnanswered, ({ description, unanswered }) =>
       unsure(`${unanswered}: ${description}`),
     ),
+    Match.when(isScore, (answer) =>
+      Match.value(KIND[question]).pipe(
+        Match.when("probability", () => scoreVerdict(answer, thresholds)),
+        Match.orElse(() =>
+          Option.match(ratedOf(answer), {
+            onNone: () => wrongShape(question),
+            onSome: (rated) => verdictOf(question, rated, thresholds, task),
+          }),
+        ),
+      ),
+    ),
     Match.when(isRate, (answer) =>
       Match.value(KIND[question]).pipe(
         Match.when("evidence", () =>
@@ -260,7 +343,7 @@ const routeFor = <A extends string>(
   });
   // A confident answer passes only as a rating, so `pass` and a label go together.
   return Option.match(
-    verdict === "pass" && isRate(answer) ? Option.some(answer.label) : Option.none(),
+    verdict === "pass" ? Option.map(ratedOf(answer), Struct.get("label")) : Option.none(),
     {
       onNone: () => keep(message),
       onSome: (label) =>
@@ -346,14 +429,23 @@ export const recommend = (
   at: DateTime.Utc,
   evidence: ReadonlyArray<string>,
 ): Recommendation | undefined => {
-  const { routing, judge } = config;
+  const { routing } = config;
+  const judge = activeJudge(config.judge);
   const models = eligibleOf(routing.catalog, routing.access, routing.harnesses);
   const answer = answers.model;
   const rating = answers.reasoning;
   const only = Array.length(models) === 1;
-  const label = isRate(answer) ? answer.label : draft.model;
-  const reasoning = isRate(rating) && isReasoning(rating.label) ? rating.label : draft.reasoning;
-  const probabilities = isRate(answer) ? answer.probabilities : {};
+  const rated = ratedOf(answer);
+  const reasonRated = ratedOf(rating);
+  const label = Option.match(rated, { onNone: () => draft.model, onSome: Struct.get("label") });
+  const reasoning = Option.getOrElse(
+    Option.filter(Option.map(reasonRated, Struct.get("label")), isReasoning),
+    () => draft.reasoning,
+  );
+  const probabilities = Option.match(rated, {
+    onNone: () => ({}),
+    onSome: Struct.get("probabilities"),
+  });
   const score = (model: CatalogModel) =>
     Option.getOrElse(Record.get(probabilities, model.name), () => 0);
   const subscription = (model: CatalogModel) =>
@@ -400,9 +492,11 @@ export const recommend = (
     ? reasoning
     : Option.getOrUndefined(Array.head(model.reasoning));
   if (supportedReasoning === undefined) return undefined;
-  const confidence = only || (isRate(answer) && score(model) >= judge.minProbability);
-  const reasonConfident =
-    isRate(rating) && isReasoning(rating.label) && Option.isSome(probabilityOf(rating, judge));
+  const confidence = only || (Option.isSome(rated) && score(model) >= judge.minProbability);
+  const reasonConfident = Option.exists(
+    reasonRated,
+    (item) => isReasoning(item.label) && Option.isSome(probabilityOf(item, judge)),
+  );
   const applied = choice !== undefined && confidence && reasonConfident && judge.automaticRouting;
   const alternative = Option.getOrUndefined(
     Array.findFirst(candidates, (item) => item.name !== model.name),
