@@ -1,0 +1,33 @@
+packages/cli/test/connect-sync.test.ts
+  s_6c8ea710858b66::t_9a4446d3d8f1c2 140-143
+  s_6c8ea710858b66::t_b3c2d68db1228c 623
+  s_6c8ea710858b66::t_25adbe0ef8415a 81-86
+  s_6c8ea710858b66::t_2cdb2a4cb725ff 162
+  s_6c8ea710858b66::t_7757acdc299fba 581-599,602-615,618-622,624-640,643-646,682
+  s_6c8ea710858b66::t_0a4afaec908e5e 600-601,616-617,641-642,677-678
+  s_6c8ea710858b66::t_5ab04dcf074f77 145,149-151
+  s_6c8ea710858b66::t_a1740710df817e 647-676,679-681
+packages/cli/src/connect-sync.ts
+  s_6c8ea710858b66::t_d1e189b2b4f410 310
+  s_6c8ea710858b66::t_2e04fd4b6f718e 319
+  s_6c8ea710858b66::t_99463ea968b98c 300
+  s_6c8ea710858b66::t_377bb0c9093126 260-261,266
+  s_6c8ea710858b66::t_63fc5a20f25db7 571
+  s_6c8ea710858b66::t_d9a043857baae3 306-309,311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4aa71f8ff9e8383f8ca1d571e9b0ffe00ec3784",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
