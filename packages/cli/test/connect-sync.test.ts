@@ -1,0 +1,435 @@
+import { createHash } from "node:crypto";
+import { NodeServices } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
+import { SharedTrace } from "@prddd/contract/hosted";
+import { traceOf } from "@prddd/core/trace";
+import {
+  Array,
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  Path,
+  Record,
+  Redacted,
+  Schema,
+  String,
+} from "effect";
+import { FetchHttpClient } from "effect/http";
+import { hostedTransport } from "../src/commands/connect.ts";
+import { syncOnce } from "../src/connect-sync.ts";
+import { saveCredential } from "../src/credentials.ts";
+import { Git } from "../src/git.ts";
+import { loadTraceInput } from "../src/load-trace.ts";
+import { MainCheckout } from "../src/main-checkout.ts";
+
+const origin = "https://prddd.example";
+const workspaceId = "w_123456789012";
+const documentId = "doc_abcdefgh1234";
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+const at = "2026-11-02T10:00:00.000Z";
+const ada = { name: "Ada", principal: { kind: "user", userId: "u_ada" } };
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+const sharedJson = Schema.fromJsonString(SharedTrace);
+const SaveBody = Schema.Struct({
+  base: Schema.NullOr(Schema.String),
+  kind: Schema.Literals(["prd", "spec"]),
+  markdown: Schema.String,
+});
+const EventsBody = Schema.Struct({
+  events: Schema.Array(
+    Schema.Struct({ id: Schema.String, event: Schema.Struct({ actor: Schema.String }) }),
+  ),
+});
+const UploadBody = Schema.Struct({ manifestHash: Schema.String, snapshot: Schema.Unknown });
+type Synced = Effect.Success<ReturnType<typeof syncOnce>>;
+
+interface Revision {
+  readonly id: string;
+  readonly kind: "prd" | "spec";
+  readonly markdown: string;
+  readonly number: number;
+}
+interface Approval {
+  readonly task: string;
+  readonly prdRevision: string;
+}
+
+/**
+ * The hosted API's side of a sync, held in memory: revisions with their base check, events stored
+ * once by ID, the plan's hash and the room's approvals. A request with a token it does not know, or
+ * the agent's once `revoked` is set, is `401`.
+ */
+const makeHosted = () => {
+  const hosted = {
+    revisions: [] as Array<Revision>,
+    events: [] as Array<{ readonly id: string; readonly actor: string; readonly token: string }>,
+    eventPaths: [] as Array<string>,
+    batches: [] as Array<number>,
+    saves: [] as Array<{ readonly base: string | null; readonly token: string }>,
+    uploads: 0,
+    traceHash: null as string | null,
+    approvals: [] as Array<Approval>,
+    revoked: false,
+    tokens: ["person", "agent"],
+  };
+  const add = (kind: "prd" | "spec", markdown: string) => {
+    const revision: Revision = {
+      id: "rev_" + String.padStart(12, "0")(`${hosted.revisions.length + 1}`),
+      kind,
+      markdown,
+      number: Array.length(Array.filter(hosted.revisions, (r) => r.kind === kind)) + 1,
+    };
+    hosted.revisions.push(revision);
+    return revision;
+  };
+  const current = (kind: "prd" | "spec") =>
+    Array.findLast(hosted.revisions, (r) => r.kind === kind);
+  const record = ({ markdown: _, ...revision }: Revision) => ({
+    ...revision,
+    author: ada,
+    at,
+    bytes: Buffer.byteLength(_),
+    documentId,
+    hash: sha256(_),
+    parent: null,
+    restoredFrom: null,
+  });
+  const body = (revision: Revision) => ({ ...record(revision), markdown: revision.markdown });
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const route = request.method + " " + new URL(request.url).pathname;
+    const token = String.replace("Bearer ", "")(request.headers.get("authorization") ?? "");
+    const refused = Response.json({ code: "unauthenticated", message: "Sign in" }, { status: 401 });
+    if (!Array.contains(hosted.tokens, token) || (token === "agent" && hosted.revoked))
+      return refused;
+    const prefix = "/api/documents/" + documentId;
+    if (route === "GET " + prefix)
+      return Response.json({
+        access: "edit",
+        createdAt: at,
+        createdBy: "u_ada",
+        current: {
+          prd: Option.getOrNull(Option.map(current("prd"), (r) => r.id)),
+          spec: Option.getOrNull(Option.map(current("spec"), (r) => r.id)),
+        },
+        hasPlan: false,
+        id: documentId,
+        markdown: "",
+        memberAccess: "edit",
+        title: "Launch plan",
+        updatedAt: at,
+        visibility: "private",
+        workspaceId,
+      });
+    const revision = Array.findFirst(hosted.revisions, (r) =>
+      String.endsWith("/revisions/" + r.id)(route),
+    );
+    if (request.method === "GET" && Option.isSome(revision))
+      return Response.json(body(revision.value));
+    if (route === "POST " + prefix + "/revisions") {
+      const save = Schema.decodeUnknownSync(SaveBody)(await request.json());
+      hosted.saves.push({ base: save.base, token });
+      const now = current(save.kind);
+      if (save.base !== Option.getOrNull(Option.map(now, (r) => r.id)))
+        return Response.json(
+          {
+            code: "stale-revision",
+            message: "stale",
+            current: Option.getOrNull(Option.map(now, body)),
+          },
+          { status: 409 },
+        );
+      return Response.json(body(add(save.kind, save.markdown)), { status: 201 });
+    }
+    if (request.method === "POST" && String.endsWith("/events")(route)) {
+      hosted.eventPaths.push(route);
+      const { events } = Schema.decodeUnknownSync(EventsBody)(await request.json());
+      hosted.batches.push(Array.length(events));
+      const fresh = Array.filter(
+        events,
+        (e) => !Array.some(hosted.events, (stored) => stored.id === e.id),
+      );
+      Array.forEach(fresh, (e) => hosted.events.push({ id: e.id, actor: e.event.actor, token }));
+      return Response.json({ stored: Array.length(fresh) });
+    }
+    if (route === "GET " + prefix + "/state")
+      return Response.json({
+        approvals: Array.map(hosted.approvals, (a) => ({
+          at,
+          by: ada,
+          inputs: {
+            head: null,
+            plan: "plan_000000000001",
+            prdRevision: a.prdRevision,
+            specRevision: null,
+          },
+          task: a.task,
+        })),
+        revisions: Array.map(hosted.revisions, record),
+        seq: 0,
+        threads: [],
+        traceHash: hosted.traceHash,
+      });
+    if (route === "POST " + prefix + "/plan") {
+      const upload = Schema.decodeUnknownSync(UploadBody)(await request.json());
+      const snapshot = Schema.decodeUnknownSync(SharedTrace)(upload.snapshot);
+      hosted.traceHash = sha256(Schema.encodeSync(sharedJson)(snapshot));
+      hosted.uploads += 1;
+      return Response.json({
+        documentId,
+        id: "plan_000000000001",
+        manifestHash: upload.manifestHash,
+        source: { prdHash: null, prdRevision: null, specRevision: null },
+        uploadedAt: at,
+        uploadedBy: ada,
+      });
+    }
+    return Response.json({ code: "not-found", message: route }, { status: 404 });
+  };
+  return { hosted, add, fetch };
+};
+
+/** A repository connected to the hosted PRD at its first revision, with `files` in `.cairn/`. */
+const connected = <A, E>(
+  options: {
+    readonly files?: Record<string, string>;
+    readonly agent?: boolean;
+  },
+  body: (input: {
+    readonly root: string;
+    readonly sync: Effect.Effect<Synced, unknown>;
+    readonly fake: ReturnType<typeof makeHosted>;
+    readonly read: (name: string) => Effect.Effect<string, unknown>;
+    readonly write: (name: string, text: string) => Effect.Effect<void, unknown>;
+  }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const root = yield* fs.makeTempDirectoryScoped();
+    const fake = makeHosted();
+    const first = fake.add("prd", "# Launch plan\n");
+    const cairn = path.join(root, ".cairn");
+    yield* fs.makeDirectory(cairn);
+    const connection = encodeJson({
+      version: 1,
+      origin,
+      workspaceId,
+      documentId,
+      prd: { revision: first.id, hash: sha256(first.markdown) },
+      spec: null,
+      approvalsSeen: [],
+    });
+    const files = {
+      "prd.md": first.markdown,
+      "connect.json": connection + "\n",
+      ...options.files,
+    };
+    yield* Effect.forEach(Record.toEntries(files), ([name, text]) =>
+      fs.writeFileString(path.join(cairn, name), text),
+    );
+    const repo = Layer.mergeAll(
+      MainCheckout.fixed(root),
+      Git.memory("main"),
+      Layer.succeed(FetchHttpClient.Fetch, fake.fetch),
+      ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home })),
+    );
+    yield* saveCredential(origin, Redacted.make("person")).pipe(Effect.provide(repo));
+    if (options.agent === true)
+      yield* saveCredential(origin, Redacted.make("agent"), {
+        name: "ci",
+        document: documentId,
+      }).pipe(Effect.provide(repo));
+    const sync = syncOnce().pipe(
+      hostedTransport,
+      Effect.provide(Layer.provideMerge(repo, NodeServices.layer)),
+    );
+    return yield* body({
+      root,
+      sync,
+      fake,
+      read: (name) => fs.readFileString(path.join(cairn, name)),
+      write: (name, text) => fs.writeFileString(path.join(cairn, name), text),
+    });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+const failureOf = <A, E>(exit: Exit.Exit<A, E>) =>
+  Exit.isFailure(exit) ? Option.getOrUndefined(Exit.findErrorOption(exit)) : undefined;
+
+it.live("each direction of the document step works, and a conflict leaves prd.md unchanged", () =>
+  connected({}, ({ sync, fake, read, write }) =>
+    Effect.gen(function* () {
+      yield* write("prd.md", "# Launch plan\n\nLocal edit.\n");
+      const pushed = yield* sync;
+      const saved = Option.getOrThrow(Array.last(fake.hosted.revisions));
+      expect(saved.markdown).toBe("# Launch plan\n\nLocal edit.\n");
+      expect(fake.hosted.saves).toEqual([{ base: "rev_000000000001", token: "person" }]);
+      expect(pushed.prd.revision).toBe(saved.id);
+
+      const remote = fake.add("prd", "# Launch plan\n\nHosted edit.\n");
+      const pulled = yield* sync;
+      const pulledText = yield* read("prd.md");
+      expect(pulledText).toBe(remote.markdown);
+      expect(pulled.prd).toEqual({ revision: remote.id, hash: sha256(remote.markdown) });
+
+      const mine = "# Launch plan\n\nMine, unsynced.\n";
+      yield* write("prd.md", mine);
+      const theirs = fake.add("prd", "# Launch plan\n\nTheirs.\n");
+      const refused = yield* Effect.exit(sync);
+      expect(failureOf(refused)).toMatchObject({
+        message:
+          "Both .cairn/prd.md and the hosted PRD changed since the last sync. Merge them, then run prd connect sync.",
+      });
+      const keptText = yield* read("prd.md");
+      const copy = yield* read("prd.hosted.md");
+      expect(keptText).toBe(mine);
+      expect(copy).toBe(theirs.markdown);
+      const kept = yield* read("connect.json");
+      expect(kept).toContain(remote.id);
+
+      yield* write("prd.md", "# Launch plan\n\nMine and theirs.\n");
+      const resolved = yield* sync;
+      expect(Option.getOrThrow(Array.last(fake.hosted.saves)).base).toBe(theirs.id);
+      expect(resolved.prd.hash).toBe(sha256("# Launch plan\n\nMine and theirs.\n"));
+      const left = yield* Effect.exit(read("prd.hosted.md"));
+      expect(Exit.isFailure(left)).toBe(true);
+    }),
+  ),
+);
+
+const two = (n: number) => String.padStart(2, "0")(`${n}`);
+const statusLine = (n: number, actor = "orchestrator") =>
+  encodeJson({
+    actor,
+    status: "running",
+    taskId: `t${n % 7}`,
+    ts: `2026-01-01T00:${two(Math.floor(n / 60))}:${two(n % 60)}Z`,
+    v: 1,
+  });
+
+it.live("3,000 events sent twice are stored once, in batches of at most 500", () =>
+  connected(
+    {
+      files: {
+        "events.jsonl":
+          Array.join(
+            Array.makeBy(3000, (n) => statusLine(n)),
+            "\n",
+          ) +
+          "\n" +
+          statusLine(3000),
+      },
+    },
+    ({ sync, fake }) =>
+      Effect.gen(function* () {
+        yield* sync;
+        yield* sync;
+        expect(fake.hosted.events).toHaveLength(3000);
+        expect(fake.hosted.batches).toEqual(Array.makeBy(12, () => 500));
+      }),
+  ),
+);
+
+it.live(
+  "an agent's events land in the PRD connect.json names, and a document saves as the person",
+  () =>
+    connected(
+      {
+        agent: true,
+        files: {
+          "events.jsonl": statusLine(1) + "\n" + statusLine(2, "human:Ada") + "\n",
+          "prd.md": "# Launch plan\n\nLocal edit.\n",
+        },
+      },
+      ({ sync, fake }) =>
+        Effect.gen(function* () {
+          yield* sync;
+          expect(fake.hosted.eventPaths).toEqual([`POST /api/documents/${documentId}/events`]);
+          expect(Array.map(fake.hosted.events, (e) => [e.token, e.actor])).toEqual([
+            ["agent", "orchestrator"],
+          ]);
+          expect(Array.map(fake.hosted.saves, (s) => s.token)).toEqual(["person"]);
+        }),
+    ),
+);
+
+it.live("after the agent is revoked the next sync fails with what to do", () =>
+  connected({ agent: true, files: { "events.jsonl": statusLine(1) + "\n" } }, ({ sync, fake }) =>
+    Effect.gen(function* () {
+      yield* sync;
+      fake.hosted.revoked = true;
+      const refused = yield* Effect.exit(sync);
+      expect(failureOf(refused)).toMatchObject({
+        message: "This agent's credential was revoked. Run prd connect agent ci again.",
+      });
+    }),
+  ),
+);
+
+const task = (id: string, gated: boolean) => ({
+  branch: `plan/01-${id}`,
+  commits: [],
+  dependsOn: [],
+  files: ["src/store.ts"],
+  humanGate: { reasons: gated ? ["tag:human"] : [], required: gated },
+  id,
+  model: "sonnet",
+  parent: null,
+  prdSections: ["prd.store"],
+  reasoning: "high",
+  sessions: [],
+  specSections: ["spec.store"],
+  status: "pending",
+  title: `Title of ${id}`,
+  worktree: null,
+});
+
+it.live("an approval made in the room is appended once, and status then shows the task done", () =>
+  connected(
+    {
+      files: {
+        "prd.md": "# Launch plan\n",
+        "spec.md": "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n",
+        "manifest.json": encodeJson({
+          baseBranch: "main",
+          feature: "product",
+          tasks: [task("t1", true)],
+          version: 1,
+        }),
+        "events.jsonl":
+          encodeJson({ status: "running", taskId: "t1", ts: "2026-01-01T00:01:00Z", v: 1 }) +
+          "\n" +
+          encodeJson({ status: "done", taskId: "t1", ts: "2026-01-01T00:02:00Z", v: 1 }) +
+          "\n",
+      },
+    },
+    ({ root, sync, fake, read }) =>
+      Effect.gen(function* () {
+        // The spec file is new locally, so the first sync saves it as the hosted spec.
+        yield* sync;
+        yield* sync;
+        // An unchanged trace is not uploaded again.
+        expect(fake.hosted.uploads).toBe(1);
+        fake.hosted.approvals.push({ task: "t1", prdRevision: "rev_000000000001" });
+        const first = yield* sync;
+        yield* sync;
+        expect(fake.hosted.saves).toHaveLength(1);
+        const appended = yield* read("events.jsonl");
+        const lines = Array.filter(String.split(appended, "\n"), (line) =>
+          String.includes("approved in")(line),
+        );
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toContain(`"actor":"human:Ada"`);
+        expect(lines[0]).toContain(`approved in ${origin} against PRD revision 1`);
+        expect(first.approvalsSeen).toHaveLength(1);
+        const trace = yield* Effect.map(loadTraceInput, traceOf).pipe(
+          Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), Git.memory("main"))),
+        );
+        expect(Array.map(trace.tasks, (t) => [t.id, t.status])).toEqual([["t1", "done"]]);
+      }),
+  ),
+);

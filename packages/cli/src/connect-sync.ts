@@ -1,0 +1,435 @@
+import { createHash, randomUUID } from "node:crypto";
+import { ConnectionJson, Sha256Hex, Trace, type Connection } from "@prddd/contract";
+import { appendEvent } from "@prddd/contract/js";
+import {
+  EventId,
+  Forbidden,
+  ProgressEventJson,
+  SharedTrace,
+  StaleRevision,
+  Unauthenticated,
+  type DocumentId,
+  type GateApproval,
+  type RevisionId,
+  type RevisionKind,
+  type RoomSnapshot,
+} from "@prddd/contract/hosted";
+import {
+  Array,
+  Console,
+  DateTime,
+  Effect,
+  Equal,
+  FileSystem,
+  Option,
+  Path,
+  Ref,
+  Schema,
+  Stream,
+  String,
+  Struct,
+} from "effect";
+import { buildTrace } from "./api.ts";
+import { replaceFile } from "./atomic-write.ts";
+import { connectedRepo } from "./connect-files.ts";
+import { credentialsFor, syncIdentity } from "./credentials.ts";
+import { apiFor, ConnectError } from "./hosted-client.ts";
+import { storedNotes } from "./load-trace.ts";
+import { TraceStore } from "./trace-store.ts";
+import { loadEvents } from "./workspace.ts";
+
+// `prd connect sync` (spec.hosted-launch.cairn-connect): documents, events, plan and approvals, in that
+// order, between one repo's `.cairn/` and the hosted PRD that `connect.json` names.
+
+type Mark = Connection["prd"];
+const markOf = (body: { readonly id: RevisionId; readonly hash: Sha256Hex }): Mark => ({
+  revision: body.id,
+  hash: body.hash,
+});
+
+/** The room takes at most this many events in one request. */
+const BATCH = 500;
+
+const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
+
+/** A document changed on both sides. The local file is left as it was and the hosted copy is beside it. */
+export class SyncConflict extends Schema.TaggedError<
+  SyncConflict,
+  { readonly brand: unique symbol }
+>()("SyncConflict", {
+  message: Schema.String,
+}) {}
+
+type Identity = Effect.Success<ReturnType<typeof syncIdentity>>;
+
+/** A hosted client for one credential, whose refusals read as what to do about that credential. */
+const clientFor = Effect.fn("connectSync.client")(function* (
+  origin: string,
+  identity: NonNullable<Identity>,
+  address: string,
+) {
+  const api = yield* apiFor(origin, identity.token);
+  const revoked =
+    identity.kind === "agent"
+      ? `This agent's credential was revoked. Run prd connect agent ${identity.name} again.`
+      : `The hosted session was refused. Run prd connect ${address} to sign in again.`;
+  const call = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    effect.pipe(
+      Effect.catchIf(Schema.is(Unauthenticated), () =>
+        Effect.fail(new ConnectError({ message: revoked })),
+      ),
+      Effect.catchIf(Schema.is(Forbidden), (refused) =>
+        Effect.fail(new ConnectError({ message: refused.message })),
+      ),
+    );
+  return { api, call };
+});
+type Client = Effect.Success<ReturnType<typeof clientFor>>;
+
+const fileOf = (kind: RevisionKind) => (kind === "prd" ? "prd.md" : "spec.md");
+const hostedFileOf = (kind: RevisionKind) => (kind === "prd" ? "prd.hosted.md" : "spec.hosted.md");
+
+/** A file's text, or none when there is no file. */
+const readOptional = Effect.fn("connectSync.readOptional")(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString(file).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+  );
+});
+
+const sameMark = (a: Mark | null, b: Mark | null) =>
+  a === null || b === null ? a === b : a.revision === b.revision && a.hash === b.hash;
+
+/**
+ * One document's step. A file changed locally when its hash differs from `recorded`, and remotely when
+ * the hosted current revision is not `recorded`'s. It answers the mark to record and, when both
+ * changed, the conflict to report; no branch writes over local text that was never synced.
+ */
+const syncDocument = Effect.fn("connectSync.document")(function* (input: {
+  readonly kind: RevisionKind;
+  readonly directory: string;
+  readonly documentId: DocumentId;
+  readonly recorded: Option.Option<Mark>;
+  readonly current: RevisionId | null;
+  readonly reader: Client;
+  readonly editor: Client;
+}) {
+  const { kind, directory, recorded, reader, editor } = input;
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const file = path.join(directory, fileOf(kind));
+  const conflictCopy = path.join(directory, hostedFileOf(kind));
+  const params = { id: input.documentId };
+  const read = (rev: RevisionId) =>
+    reader.call(reader.api.revisions.read({ params: { id: input.documentId, rev } }));
+  const local = yield* readOptional(file);
+  const localHash = Option.map(local, sha256);
+  // A conflict copy that is still the hosted current text is what the person merged against.
+  const merged = yield* Effect.gen(function* () {
+    if (input.current === null) return Option.none<Mark>();
+    const copy = yield* readOptional(conflictCopy);
+    if (Option.isNone(copy)) return Option.none<Mark>();
+    const hosted = yield* read(input.current);
+    return sha256(copy.value) === hosted.hash ? Option.some(markOf(hosted)) : Option.none<Mark>();
+  });
+  const base = Option.orElse(merged, () => recorded);
+  const localChanged =
+    Option.isSome(localHash) && !Option.exists(base, (mark) => mark.hash === localHash.value);
+  const remoteChanged =
+    input.current !== Option.getOrNull(Option.map(base, (mark) => mark.revision));
+  const conflict = Effect.fn("connectSync.conflict")(function* (hosted: {
+    readonly markdown: string;
+  }) {
+    yield* replaceFile(conflictCopy, hosted.markdown);
+    const label = kind === "prd" ? "PRD" : "spec";
+    const name = fileOf(kind);
+    return {
+      mark: recorded,
+      conflict: Option.some(
+        `Both .cairn/${name} and the hosted ${label} changed since the last sync. Merge them, then run prd connect sync.`,
+      ),
+    };
+  });
+  const settled = (mark: Option.Option<Mark>) =>
+    Effect.as(
+      Option.isSome(merged)
+        ? fs
+            .remove(conflictCopy)
+            .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.void))
+        : Effect.void,
+      { mark, conflict: Option.none<string>() },
+    );
+  if (Option.isSome(localHash) && localChanged && remoteChanged && input.current !== null)
+    return yield* Effect.flatMap(read(input.current), conflict);
+  if (localChanged && Option.isSome(local) && Option.isSome(localHash)) {
+    const saved = yield* editor
+      .call(
+        editor.api.revisions.save({
+          params,
+          payload: {
+            base: Option.getOrNull(Option.map(base, (mark) => mark.revision)),
+            clientId: randomUUID(),
+            kind,
+            markdown: local.value,
+          },
+        }),
+      )
+      .pipe(
+        Effect.asSome,
+        Effect.catchIf(Schema.is(StaleRevision), () => Effect.succeedNone),
+      );
+    if (Option.isNone(saved)) {
+      const view = yield* reader.call(reader.api.documents.read({ params }));
+      const now = kind === "prd" ? view.current.prd : view.current.spec;
+      return yield* now === null
+        ? Effect.succeed({ mark: recorded, conflict: Option.none<string>() })
+        : Effect.flatMap(read(now), conflict);
+    }
+    // The Worker gives sections their IDs, so what it stored can differ from what was sent. The
+    // local file takes the stored text unless it was edited again during the save.
+    const again = yield* readOptional(file);
+    if (saved.value.hash !== localHash.value && Option.contains(again, local.value))
+      yield* replaceFile(file, saved.value.markdown);
+    return yield* settled(Option.some(markOf(saved.value)));
+  }
+  if (remoteChanged && input.current !== null) {
+    const hosted = yield* read(input.current);
+    // An edit made while the revision was read is left for the next sync to find.
+    const again = yield* readOptional(file);
+    if (!Equal.equals(again, local)) return yield* settled(recorded);
+    if (!Option.contains(localHash, hosted.hash)) yield* replaceFile(file, hosted.markdown);
+    return yield* settled(Option.some(markOf(hosted)));
+  }
+  return yield* settled(Option.isSome(merged) ? merged : recorded);
+});
+
+/**
+ * The finished lines of `events.jsonl`, each with the SHA-256 of its bytes as its ID. A last line with
+ * no newline is still being written and waits for the next sync. An agent sends no `human:` event:
+ * the Worker refuses an agent that claims a human actor.
+ */
+const localEvents = Effect.fn("connectSync.localEvents")(function* (
+  file: string,
+  asAgent: boolean,
+) {
+  const read = yield* readOptional(file);
+  const text = Option.getOrElse(read, () => "");
+  const lines = Array.dropRight(String.split(text, "\n"), 1);
+  const events = yield* Effect.forEach(
+    Array.filter(
+      Array.map(lines, (content, index) => ({ content, line: index + 1 })),
+      ({ content }) => String.isNonEmpty(String.trim(content)),
+    ),
+    ({ content, line }) =>
+      Schema.decodeEffect(ProgressEventJson)(content).pipe(
+        Effect.map((event) => ({ id: EventId.make(sha256(content)), event })),
+        Effect.mapError(
+          () => new ConnectError({ message: `.cairn/events.jsonl line ${line} is not an event.` }),
+        ),
+      ),
+  );
+  return asAgent
+    ? Array.filter(events, ({ event }) => !String.startsWith("human:")(event.actor))
+    : events;
+});
+
+/** The `approvalsSeen` entry for an approval: a task is approved once at a given moment. */
+const approvalKey = (approval: GateApproval) =>
+  approval.task + "@" + DateTime.formatIso(approval.at);
+
+/**
+ * Appends a hosted approval to `events.jsonl` as `prd approve` would: `done` by the person who
+ * approved, stamped now or just after the task's latest event, whichever is later.
+ */
+const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
+  file: string,
+  approval: GateApproval,
+  detail: string,
+) {
+  const events = yield* loadEvents;
+  const now = yield* DateTime.now;
+  const ts = Array.reduce(
+    Array.filter(events, (event) => event.taskId === approval.task),
+    now,
+    (latest, event) => DateTime.max(latest, DateTime.add(event.ts, { milliseconds: 1 })),
+  );
+  yield* Effect.try({
+    try: () =>
+      appendEvent(file, {
+        actor: `human:${approval.by.name}`,
+        detail,
+        status: "done",
+        taskId: approval.task,
+        ts: DateTime.formatIso(ts),
+        v: 1,
+      }),
+    catch: () =>
+      new ConnectError({ message: `Could not append the approval of ${approval.task}.` }),
+  });
+});
+
+const encodeShared = Schema.encodeEffect(Schema.fromJsonString(SharedTrace));
+
+/**
+ * The plan step: the trace with its private fields left out, uploaded with the manifest's hash and
+ * source unless the room already holds a trace of the same hash.
+ */
+const syncPlan = Effect.fn("connectSync.plan")(function* (
+  directory: string,
+  documentId: DocumentId,
+  state: RoomSnapshot,
+  client: Client,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const manifestFile = path.join(directory, "manifest.json");
+  if (!(yield* fs.exists(manifestFile))) return false;
+  const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
+  const encoded = yield* Schema.encodeEffect(Trace)(built.trace());
+  const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
+  const shared = yield* encodeShared(snapshot);
+  const hash = sha256(shared);
+  if (state.traceHash === hash) return false;
+  const bytes = yield* fs.readFile(manifestFile);
+  yield* client.call(
+    client.api.plans.upload({
+      params: { id: documentId },
+      payload: {
+        clientId: randomUUID(),
+        manifestHash: Sha256Hex.make(sha256(bytes)),
+        snapshot,
+        source: Option.getOrNull(Option.fromUndefinedOr(built.input.manifest.source)),
+      },
+    }),
+  );
+  return true;
+});
+
+/**
+ * One `prd connect sync`: documents, events, plan, approvals. Events, the plan and reads go with the
+ * agent's token when there is one; a document is saved with the person's session when there is one.
+ * A document changed on both sides fails the sync with `SyncConflict` after the other steps ran.
+ */
+export const syncOnce = Effect.fn("connect.sync")(function* () {
+  const path = yield* Path.Path;
+  const { directory, file, existing } = yield* connectedRepo;
+  if (Option.isNone(existing))
+    return yield* new ConnectError({
+      message: "Run prd connect <address> in this repository first.",
+    });
+  const start = existing.value;
+  const { origin, documentId, workspaceId } = start;
+  const address = `${origin}/w/${workspaceId}/d/${documentId}`;
+  const identity = yield* syncIdentity(origin, documentId);
+  if (identity === null)
+    return yield* new ConnectError({
+      message: `No credential for ${origin}. Run prd connect ${address} to sign in.`,
+    });
+  const { session } = yield* credentialsFor(origin);
+  const reader = yield* clientFor(origin, identity, address);
+  const editor =
+    session === null || identity.kind === "user"
+      ? reader
+      : yield* clientFor(origin, { kind: "user", token: session }, address);
+  const params = { id: documentId };
+  const connection = yield* Ref.make<Connection>(start);
+  const record = Effect.fn("connectSync.record")(function* (change: (c: Connection) => Connection) {
+    const next = yield* Ref.updateAndGet(connection, change);
+    const text = yield* Schema.encodeEffect(ConnectionJson)(next);
+    yield* replaceFile(file, text + "\n");
+  });
+
+  // 1. Documents
+  const view = yield* reader.call(reader.api.documents.read({ params }));
+  const common = { directory, documentId, reader, editor };
+  const prd = yield* syncDocument({
+    ...common,
+    kind: "prd",
+    recorded: Option.some(start.prd),
+    current: view.current.prd,
+  });
+  const spec = yield* syncDocument({
+    ...common,
+    kind: "spec",
+    recorded: Option.fromNullOr(start.spec),
+    current: view.current.spec,
+  });
+  const prdMark = Option.getOrElse(prd.mark, () => start.prd);
+  const specMark = Option.getOrNull(spec.mark);
+  if (!sameMark(prdMark, start.prd) || !sameMark(specMark, start.spec))
+    yield* record(Struct.assign({ prd: prdMark, spec: specMark }));
+
+  // 2. Events
+  const eventsFile = path.join(directory, "events.jsonl");
+  const events = yield* localEvents(eventsFile, identity.kind === "agent");
+  const stored = yield* Effect.forEach(Array.chunksOf(events, BATCH), (batch) =>
+    reader.call(reader.api.agents.progress({ params, payload: { events: batch } })),
+  );
+  const added = Array.reduce(stored, 0, (sum, answer) => sum + answer.stored);
+  if (Array.isReadonlyArrayNonEmpty(events))
+    yield* Console.log(`Sent ${Array.length(events)} events, ${added} new.`);
+
+  // 3. Plan
+  const state = yield* reader.call(reader.api.roomState.state({ params }));
+  if (yield* syncPlan(directory, documentId, state, reader))
+    yield* Console.log("Uploaded the plan.");
+
+  // 4. Approvals
+  const seen = (yield* Ref.get(connection)).approvalsSeen;
+  const fresh = Array.filter(state.approvals, (a) => !Array.contains(seen, approvalKey(a)));
+  yield* Effect.forEach(fresh, (approval) =>
+    Effect.gen(function* () {
+      const listed = Array.findFirst(state.revisions, (r) => r.id === approval.inputs.prdRevision);
+      const number = Option.isSome(listed)
+        ? listed.value.number
+        : (yield* reader.call(
+            reader.api.revisions.read({
+              params: { id: documentId, rev: approval.inputs.prdRevision },
+            }),
+          )).number;
+      yield* appendApproval(
+        eventsFile,
+        approval,
+        `approved in ${origin} against PRD revision ${number}`,
+      );
+      yield* record((c) =>
+        Struct.assign(c, { approvalsSeen: Array.append(c.approvalsSeen, approvalKey(approval)) }),
+      );
+      yield* Console.log(`Recorded the approval of ${approval.task}.`);
+    }),
+  );
+
+  const conflicts = Array.getSomes([prd.conflict, spec.conflict]);
+  if (Array.isReadonlyArrayNonEmpty(conflicts))
+    return yield* new SyncConflict({ message: Array.join(conflicts, "\n") });
+  return yield* Ref.get(connection);
+});
+
+/** What a sync writes itself, or what no step reads: a change to one starts no sync. */
+const ignored = (name: string) =>
+  name === "connect.json" ||
+  String.endsWith(".hosted.md")(name) ||
+  String.startsWith(".write-")(name) ||
+  String.startsWith("cairn.db")(name);
+
+/**
+ * `prd connect sync --watch`: a sync now and after each change to `.cairn/`, one second after the
+ * last change of a burst. Each sync is scoped on its own; a conflict is printed and the watch goes on.
+ */
+export const syncWatch = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { directory } = yield* connectedRepo;
+  const once = Effect.scoped(syncOnce()).pipe(
+    Effect.catchTag("SyncConflict", (conflict) => Console.error(conflict.message)),
+  );
+  const changes = fs.watch(directory).pipe(
+    Stream.filter((event) => !ignored(path.basename(event.path))),
+    Stream.as(undefined),
+  );
+  yield* Stream.merge(Stream.make(undefined), changes).pipe(
+    Stream.debounce("1 second"),
+    Stream.runForEach(() => once),
+  );
+});
