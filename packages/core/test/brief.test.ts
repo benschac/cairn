@@ -135,6 +135,10 @@ const builtOn = (plan: Plan, root: number): ReadonlyArray<number> =>
     return climb(at);
   });
 
+/** The tasks buildOrder leaves out: those in a cycle of needs, which prd lint rejects as need-cycle. */
+const cyclicOf = (trace: ReturnType<typeof traceFor>) =>
+  HashSet.fromIterable(Array.flatten(indexOf({ trace }).cycles));
+
 const idsOf = (pointers: ReadonlyArray<number>) => Array.map(pointers, idAt);
 const sameIds = (a: ReadonlyArray<TaskId>, b: ReadonlyArray<TaskId>) =>
   expect(Array.sort(a, TaskIdOrder)).toEqual(Array.sort(b, TaskIdOrder));
@@ -146,6 +150,7 @@ it.prop(
     const trace = traceFor(plan);
     const ids = idsOf(named);
     const chosen = briefTasksOf(trace, indexOf({ trace }), ids);
+    const cyclic = cyclicOf(trace);
     const known = Array.map(trace.tasks, ({ id }) => id);
     const landed = Array.map(
       Array.filter(trace.tasks, ({ status }) => status === "landed"),
@@ -164,7 +169,11 @@ it.prop(
     if (!stackCase) {
       sameIds(
         chosen.tasks,
-        Array.filter(single, (id) => Array.contains(known, id) && !Array.contains(landed, id)),
+        Array.filter(
+          single,
+          (id) =>
+            Array.contains(known, id) && !Array.contains(landed, id) && !HashSet.has(cyclic, id),
+        ),
       );
     }
   },
@@ -176,13 +185,19 @@ it.prop(
   ([plan]) => {
     const trace = traceFor(plan);
     const index = indexOf({ trace });
+    const cyclic = cyclicOf(trace);
     Array.forEach(
       Array.filter(Array.range(0, Array.length(plan) - 1), (at) => parentOf(plan, at) === null),
       (root) => {
         const chosen = briefTasksOf(trace, index, [idAt(root)]);
         sameIds(
           chosen.tasks,
-          idsOf(Array.filter(builtOn(plan, root), (at) => !isLanded(plan, at))),
+          idsOf(
+            Array.filter(
+              builtOn(plan, root),
+              (at) => !isLanded(plan, at) && !HashSet.has(cyclic, idAt(at)),
+            ),
+          ),
         );
         expect(chosen.unknown).toEqual([]);
       },
@@ -196,12 +211,14 @@ it.prop(
   ([plan]) => {
     const trace = traceFor(plan);
     const index = indexOf({ trace });
+    const cyclic = cyclicOf(trace);
+    const selectable = (at: number) => !isLanded(plan, at) && !HashSet.has(cyclic, idAt(at));
     const inner = Array.filter(
       Array.range(0, Array.length(plan) - 1),
       (at) => parentOf(plan, at) !== null,
     );
     Array.forEach(inner, (at) =>
-      sameIds(briefTasksOf(trace, index, [idAt(at)]).tasks, isLanded(plan, at) ? [] : [idAt(at)]),
+      sameIds(briefTasksOf(trace, index, [idAt(at)]).tasks, selectable(at) ? [idAt(at)] : []),
     );
     const everyRoot = Array.filter(
       Array.range(0, Array.length(plan) - 1),
@@ -211,14 +228,14 @@ it.prop(
     if (Array.length(everyRoot) >= 2) {
       sameIds(
         briefTasksOf(trace, index, idsOf(everyRoot)).tasks,
-        idsOf(Array.filter(everyRoot, (at) => !isLanded(plan, at))),
+        idsOf(Array.filter(everyRoot, selectable)),
       );
     }
   },
 );
 
 it.prop(
-  "in briefTasksOf's order every task comes after each selected task it needs, and a task in a cycle of needs follows the rest in id order (spec.cli.prd-brief#t3)",
+  "in briefTasksOf's order every task comes after each selected task it needs, and a task in a cycle of needs is left out, as buildOrder leaves it (spec.cli.prd-brief#t3)",
   [Plan],
   ([plan]) => {
     const trace = traceFor(plan);
@@ -237,10 +254,17 @@ it.prop(
         expect(Option.getOrThrow(at(need))).toBeLessThan(Option.getOrThrow(at(task.id)));
       }),
     );
-    // A task in a cycle is not dropped; it follows the others.
-    const rest = Array.dropWhile(tasks, (id) => !HashSet.has(cyclic, id));
-    Array.forEach(rest, (id) => expect(HashSet.has(cyclic, id)).toBe(true));
-    expect(Array.sort(rest, TaskIdOrder)).toEqual(rest);
+    // The order is buildOrder's, so a task in a cycle is not in it, and nothing is put after a
+    // task that needs it.
+    Array.forEach(tasks, (id) => expect(HashSet.has(cyclic, id)).toBe(false));
+    expect(tasks).toEqual(
+      index.buildOrder(
+        Array.map(
+          Array.filter(trace.tasks, ({ status }) => status !== "landed"),
+          ({ id }) => id,
+        ),
+      ),
+    );
   },
 );
 
@@ -255,17 +279,29 @@ it.prop(
   },
 );
 
-it("a task in a cycle of needs is kept after the tasks outside it", () => {
+it("a task in a cycle of needs is left out, so it is never put after a task that needs it", () => {
   const plan: Plan = [
     { needs: [1], parent: 0, progress: 0 },
     { needs: [0], parent: 0, progress: 0 },
     { needs: [], parent: 0, progress: 0 },
+    { needs: [0], parent: 0, progress: 0 },
   ];
   const trace = traceFor(plan);
-  expect(briefTasksOf(trace, indexOf({ trace }), [idAt(0), idAt(1), idAt(2)])).toEqual({
-    tasks: [idAt(2), idAt(0), idAt(1)],
+  expect(briefTasksOf(trace, indexOf({ trace }), [idAt(0), idAt(1), idAt(2), idAt(3)])).toEqual({
+    tasks: [idAt(2), idAt(3)],
     unknown: [],
   });
+});
+
+it("the same ID named twice is one ID, so a root named twice means itself, not its stack", () => {
+  const plan: Plan = [
+    { needs: [], parent: 0, progress: 0 },
+    { needs: [], parent: 1, progress: 0 },
+  ];
+  const trace = traceFor(plan);
+  const index = indexOf({ trace });
+  expect(briefTasksOf(trace, index, [idAt(0)]).tasks).toEqual([idAt(0), idAt(1)]);
+  expect(briefTasksOf(trace, index, [idAt(0), idAt(0)]).tasks).toEqual([idAt(0)]);
 });
 
 it("naming a landed root gives the unlanded tasks built on it; naming two built-on tasks and an unknown ID gives the two, in build order, with the unknown ID apart", () => {
