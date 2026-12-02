@@ -1,0 +1,47 @@
+apps/viewer/test/task-chain.test.ts
+  s_4063addc62a910::t_7386c1711aa220 4,6-14,160-161,169-179,181-188
+  s_4063addc62a910::t_ff0d04a014446b 180
+apps/viewer/src/view/chainView.ts
+  s_4063addc62a910::t_f027ddc2b4c5f2 22,83-84,87,89-101,114-125,156-158,161-168,202-203
+  s_4063addc62a910::t_3fd71b22086d4b 6,8-9
+  s_4063addc62a910::t_6664e1efcf1ad4 159-160
+  s_4063addc62a910::t_d6e0be266d6a21 209
+apps/viewer/src/update.ts
+  s_4063addc62a910::t_df35e89b3b8c84 237-238
+  s_4063addc62a910::t_46e0eaea61fc0b 247-248
+apps/viewer/src/wires.ts
+  s_4063addc62a910::t_5b452b8ded6995 175
+  s_4063addc62a910::t_c6f18d067eb9c4 161-162
+apps/viewer/src/view/readerView.ts
+  s_4063addc62a910::t_24025a0b316844 15,50
+apps/viewer/src/ui/components.css
+  s_4063addc62a910::t_4d8d097bd2b136 1842-1846
+apps/viewer/test/stack-chain.scene.test.ts
+  s_4063addc62a910::t_c0e2c96be98ed0 10-12,117-128,149-151,217-223
+  s_4063addc62a910::t_5f20b6fc1e68d5 224-229
+apps/viewer/src/view/stackChipsView.ts
+  s_4063addc62a910::t_3694294633389d 522-523
+apps/viewer/src/view/wiresView.ts
+  s_4063addc62a910::t_c8f4d3b39c295f 25,244-248
+  s_4063addc62a910::t_c1eeb1222d55f4 201-205
+apps/viewer/src/task-chain.ts
+  s_4063addc62a910::t_1ead511fd9cfc3 178
+  s_4063addc62a910::t_87f7c6483adcd4 188-191
+  s_4063addc62a910::t_62abf58485ff2d 169-177,179-187,192-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "85569fb43e6c15f2f4e6a94eec8eaca92bc77374",
+  "prompts": {},
+  "sessions": {
+    "s_4063addc62a910": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1ed0fd8-91f9-483d-b459-22490d6159c5",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
