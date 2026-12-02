@@ -6,6 +6,7 @@ import {
   Console,
   Effect,
   FileSystem,
+  Layer,
   Option,
   Path,
   Redacted,
@@ -20,6 +21,9 @@ import { createFile } from "../atomic-write.ts";
 import { credentialsFor, saveCredential } from "../credentials.ts";
 import { apiFor, ConnectError, documentAddress, signInDevice } from "../hosted-client.ts";
 import { connectedRepo } from "../connect-files.ts";
+import { syncOnce, syncWatch } from "../connect-sync.ts";
+import { layer as gitLayer } from "../git-live.ts";
+import { MainCheckout } from "../main-checkout.ts";
 
 const remoteAt = Effect.fn("connect.remoteAt")(function* (root: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -155,6 +159,29 @@ export const hostedTransport = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       Effect.fail(new ConnectError({ message: "This PRD is not available to you." })),
     ),
   );
+/** The git of the main checkout, which the plan step's trace reads. */
+const withGit = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.provide(
+      Layer.unwrap(
+        Effect.gen(function* () {
+          const root = yield* (yield* MainCheckout).root;
+          return gitLayer(root);
+        }),
+      ),
+    ),
+  );
+const syncCommand = Command.make(
+  "sync",
+  {
+    watch: Flag.Boolean("watch").pipe(
+      Flag.withDescription("Sync again whenever .cairn/ changes, one second after the last change"),
+    ),
+  },
+  ({ watch }) => hostedTransport(withGit(watch ? syncWatch : Effect.asVoid(syncOnce()))),
+).pipe(
+  Command.withDescription("Sync documents, events, the plan and approvals with the hosted PRD"),
+);
 const agentCommand = Command.make(
   "agent",
   {
@@ -174,10 +201,15 @@ export const connectCommand = Command.make(
             new ConnectError({ message: "Copy the PRD address from the hosted viewer." }),
           ),
         onSome: (value) =>
-          connect(value).pipe(Effect.andThen((c) => Console.log(`Connected to ${c.documentId}.`))),
+          connect(value).pipe(
+            Effect.andThen((c) => Console.log(`Connected to ${c.documentId}.`)),
+            Effect.andThen(syncOnce()),
+            Effect.asVoid,
+            withGit,
+          ),
       }),
     ),
 ).pipe(
-  Command.withSubcommands([agentCommand]),
+  Command.withSubcommands([agentCommand, syncCommand]),
   Command.withDescription("Connect this repository to a hosted PRD"),
 );
