@@ -16,7 +16,7 @@ import {
   String,
 } from "effect";
 
-import { FetchPatch } from "../src/command.ts";
+import { FetchPatch, FetchSession } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Viewer } from "../src/app.ts";
 import { RenderDiff } from "../src/diff.ts";
@@ -261,11 +261,30 @@ export const oneCommitRow = Option.getOrThrow(rowSectionsOf(oneCommitTask));
 export const wholePathOf = (task: TraceTask): string =>
   `/api/diffs/${Option.getOrThrow(Option.flatMap(Array.head(task.commits), (oldest) => Array.head(oldest.parents)))}/${Option.getOrThrow(Array.last(task.commits)).sha}`;
 
-/** The fetch of a task's whole diff answered with an empty patch. */
-export const fetchedWholeOf = (task: TraceTask) =>
-  resolved(
-    FetchPatch,
-    Message.ReceivedPatch({ path: wholePathOf(task), result: Result.succeed("") }),
+/** The session of a task's latest commit, answered as the detail panel asks for it. */
+export const fetchedSessionOf = (task: TraceTask) => (s: ViewerSteps) =>
+  Option.match(
+    Option.flatMapNullishOr(Array.last(task.commits), (commit) => commit.session),
+    {
+      onNone: () => s,
+      onSome: (id) =>
+        s.pipe(
+          resolved(
+            FetchSession,
+            Message.ReceivedSession({ id, result: Result.succeed(sessionWith(id)) }),
+          ),
+        ),
+    },
+  );
+
+/** The fetches opening a task makes: its whole diff, answered with an empty patch, and its latest session. */
+export const fetchedWholeOf = (task: TraceTask) => (s: ViewerSteps) =>
+  s.pipe(
+    resolved(
+      FetchPatch,
+      Message.ReceivedPatch({ path: wholePathOf(task), result: Result.succeed("") }),
+    ),
+    fetchedSessionOf(task),
   );
 
 /** The detail panel took focus on its heading; answers the Command that moved it. */

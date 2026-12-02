@@ -191,17 +191,40 @@ const withCodeRequested = (model: Model): Fetches => {
   };
 };
 
-/** The route of the whole diff of the task the detail panel is on; none for a section or a task without one. */
-const detailPatchPathOf = (model: Model): Option.Option<string> =>
+/** The task the detail panel is on; none for a section or a task the trace lacks. */
+const detailTaskOf = (model: Model): Option.Option<TraceTask> =>
   Option.flatMap(nodeShownBy(model.detail), (node) =>
     Node.match(node, {
       section: () => Option.none(),
-      task: ({ id }) =>
-        Option.flatMap(
-          Option.flatMap(traceOf(model), (trace) => taskOf(trace, id)),
-          (task) => patchPathOf(task, WHOLE_TASK),
-        ),
+      task: ({ id }) => Option.flatMap(traceOf(model), (trace) => taskOf(trace, id)),
     }),
+  );
+
+/** The route of the whole diff of the task the detail panel is on; none for a section or a task without one. */
+const detailPatchPathOf = (model: Model): Option.Option<string> =>
+  Option.flatMap(detailTaskOf(model), (task) => patchPathOf(task, WHOLE_TASK));
+
+/** The session of the latest commit of the task the detail panel is on, when that commit has one. */
+const detailSessionOf = (model: Model): Option.Option<string> =>
+  Option.flatMapNullishOr(
+    Option.flatMap(detailTaskOf(model), (task) => Array.last(task.commits)),
+    (commit) => commit.session,
+  );
+
+/** The patch and the session the detail panel shows, each fetched when the model lacks it. */
+const withDetailRequested = (model: Model): Fetches =>
+  requestedAll(
+    model,
+    Array.appendAll(
+      Array.map(
+        Array.fromOption(detailPatchPathOf(model)),
+        (path) => (current: Model) => patchRequested(current, path),
+      ),
+      Array.map(
+        Array.fromOption(detailSessionOf(model)),
+        (id) => (current: Model) => sessionRequested(current, id),
+      ),
+    ),
   );
 
 /** The code view with what is shown of a task, when the trace has that task and commit. */
@@ -233,17 +256,14 @@ const detailTrailed = (model: Model, trail: Trail): Return => {
     detail: () => trail,
     isCostOpen: (isOpen) => isOpen && sameNode(nodeShownBy(trail), nodeShownBy(model.detail)),
   });
-  // A task with commits shows its whole diff, so it is fetched unless the model has it.
-  const requested = Option.match(detailPatchPathOf(trailed), {
-    onNone: (): Return => ({ model: trailed }),
-    onSome: (path) => patchRequested(trailed, path),
-  });
+  // A task with commits shows its whole diff and its latest session, fetched unless the model has them.
+  const requested = withDetailRequested(trailed);
   return {
     commands: Array.appendAll(
       Option.isSome(nodeShownBy(trail)) && !sameNode(nodeShownBy(trail), nodeShownBy(model.detail))
         ? [FocusDetailHeading.make()]
         : [],
-      Option.getOrElse(Option.fromNullishOr(requested.commands), () => []),
+      requested.commands,
     ),
     model: requested.model,
   };
@@ -443,12 +463,13 @@ const linkRequested = (
   );
   const sessions = Array.dedupe(
     Array.appendAll(
-      Array.fromOption(
+      Array.getSomes([
         Option.flatMapNullishOr(
           Option.flatMap(shown, ({ code, task }) => shownCommitOf(task, code.shown)),
           (commit) => commit.session,
         ),
-      ),
+        detailSessionOf(model),
+      ]),
       Array.filterMap(steps, (step) =>
         Step.guards.turn(step) ? Result.succeed(step.session) : Result.failVoid,
       ),

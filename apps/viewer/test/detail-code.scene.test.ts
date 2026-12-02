@@ -1,12 +1,12 @@
 import { UiStruct } from "@effect/ui";
-import { TaskId } from "@prddd/contract";
+import { Session, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, Option, Result, Schema, Struct } from "effect";
+import { Array, Effect, Option, Record, Result, Schema, Struct } from "effect";
 
-import { FetchPatch } from "../src/command.ts";
+import { FetchPatch, FetchSession } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
-import { PatchData, Screen, TraceData, type Model } from "../src/model.ts";
+import { PatchData, Screen, SessionData, TraceData, type Model } from "../src/model.ts";
 import { update } from "../src/update.ts";
 import rangePatch from "./fixtures/range.patch?raw";
 import {
@@ -19,6 +19,8 @@ import {
   focusedHeading,
   inside,
   loaded,
+  notContaining,
+  nth,
   oneCommitRow,
   oneCommitTask,
   pushedUrl,
@@ -88,7 +90,14 @@ it.effect(
         .click(statusLine)
         .pipe(pushedUrl)
         .click(row)
-        .pipe(pushedUrl, focusedHeading, detailDividerRunning, fetchedWhole, drawnDiff)
+        .pipe(
+          pushedUrl,
+          focusedHeading,
+          detailDividerRunning,
+          fetchedWhole,
+          fetchedSession,
+          drawnDiff,
+        )
         .expect(data("detail-code-summary"))
         .toHaveText(containing("1 commit"))
         .expect(data("detail-code-summary"))
@@ -175,3 +184,99 @@ it.effect("a done task with no commits says no commit carries its trailer", () =
       .toHaveText(containing("Cairn-Task trailer"));
   }),
 );
+
+// SESSION
+
+const sessionId = `${Option.getOrThrow(Array.last(subject.commits)).session}`;
+
+const prompt = {
+  at: "2026-11-25T10:00:00.000Z",
+  id: "p1",
+  kind: "prompt",
+  text: Array.join(
+    Array.makeBy(8, (index) => `prompt line ${index + 1}`),
+    "\n",
+  ),
+};
+const toolTurn = (index: number) => ({
+  at: "2026-11-25T10:00:02.000Z",
+  edits: [],
+  failed: false,
+  id: `c${index}`,
+  input: "ls",
+  kind: "tool",
+  name: "Bash",
+  output: "a.ts",
+  target: `target-${index}`,
+});
+const session = Schema.decodeUnknownSync(Session)({
+  format: "claude-code",
+  id: sessionId,
+  notes: [],
+  redactions: {},
+  skipped: 0,
+  taskId: subject.id,
+  turns: Array.prepend(Array.makeBy(15, toolTurn), prompt),
+  version: 1,
+});
+
+const fetchedSession = resolved(
+  FetchSession,
+  Message.ReceivedSession({ id: sessionId, result: Result.succeed(session) }),
+);
+
+const withSession = UiStruct.evolve(reading, {
+  detail: () => [{ id: subject.id, kind: "task" }],
+  sessions: () => ({ [sessionId]: SessionData.Loaded({ session }) }),
+});
+
+const sessionRequests = (model: Model, message: Message) =>
+  Array.filter(update(model, message).commands ?? [], (command) => command.name === "FetchSession");
+
+it("a session is requested once across two openings, and not when the model has it", () => {
+  const first = update(reading, clickedTask(subject.id));
+  assert(Array.some(first.commands ?? [], (command) => command.name === "FetchSession")).toBe(true);
+  assert(Record.get(first.model.sessions, sessionId)).toEqual(Option.some(SessionData.Loading()));
+  assert(
+    Array.map(
+      Array.filter(first.commands ?? [], (command) => command.name === "FetchSession"),
+      (command) => command.args,
+    ),
+  ).toEqual([{ id: sessionId }]);
+  assert(sessionRequests(first.model, clickedTask(subject.id))).toEqual([]);
+  assert(sessionRequests(withSession, clickedTask(subject.id))).toEqual([]);
+});
+
+it("a failed session is fetched again when the task is shown", () => {
+  const failed = update(
+    update(reading, clickedTask(subject.id)).model,
+    Message.ReceivedSession({ id: sessionId, result: Result.fail("down") }),
+  ).model;
+  assert(Array.length(sessionRequests(failed, clickedTask(subject.id)))).toBe(1);
+});
+
+it.effect("the panel shows the prompt, twelve tool lines and the count of the rest", () =>
+  Effect.gen(function* () {
+    const s = yield* viewerScene(withSession);
+    s.pipe(readerMounted, detailDividerRunning)
+      .expect(inside(data("detail-part", "session"), data("session-prompt")))
+      .toHaveText(containing("prompt line 6"))
+      .expect(inside(data("detail-part", "session"), data("session-prompt")))
+      .toHaveText(notContaining("prompt line 7"))
+      .expect(nth(data("session-tool"), 11))
+      .toHaveText(containing("Bash target-11"))
+      .expect(data("session-more"))
+      .toHaveText(containing("... 3 more tool calls"))
+      .expect(data("detail-open-session"))
+      .toHaveText(containing("Open the session"));
+  }),
+);
+
+it("Open the session opens the code view on the latest commit", () => {
+  const latest = Option.getOrThrow(Array.last(subject.commits));
+  const opened = update(
+    withSession,
+    Message.ClickedOpenCode({ id: subject.id, maybeSha: Option.some(latest.sha) }),
+  ).model;
+  assert(Screen.guards.Code(opened.screen)).toBe(true);
+});

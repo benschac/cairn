@@ -318,6 +318,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
             trail,
             model.widths,
             model.patches,
+            model.sessions,
             model.diffStyle,
             {
               maybeCopied: copiedLink,

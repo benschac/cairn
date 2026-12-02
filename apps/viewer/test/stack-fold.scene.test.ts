@@ -22,6 +22,7 @@ import {
   data,
   dividersRunning,
   forEachStep,
+  fetchedSessionOf,
   inside,
   loaded,
   prdScrolledTo,
@@ -294,6 +295,7 @@ it.effect("opening a task inside the folded trunk selects the segment", () =>
         forEachStep(Option.toArray(patchPathOf(task, WHOLE_TASK)), (step, path) =>
           step
             .pipe(resolved(FetchPatch, Message.ReceivedPatch({ path, result: Result.succeed("") })))
+            .pipe(fetchedSessionOf(task))
             .mounted(RenderDiff, Message.CompletedRenderDiff()),
         ),
       )

@@ -302,6 +302,7 @@ const detailWith = (facts: PlanFacts, current: number, task = TASK) =>
                 [{ id: task, kind: "task" }],
                 INITIAL_WIDTHS,
                 {},
+                {},
                 "unified",
                 { maybeCopied: Option.none(), trailPaths: [""] },
                 approvalsViewOf(h, hosted),
