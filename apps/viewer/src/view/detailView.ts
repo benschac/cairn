@@ -9,6 +9,7 @@ import {
   type TraceSection,
   type TraceTask,
   isStatusEvent,
+  type ConflictEvent,
 } from "@prddd/contract";
 import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
@@ -72,6 +73,30 @@ export const judgmentsView = (h: Html.H<Message>, trace: Trace, node: Node) =>
 /** An event's height before the list measures it: one line. */
 const EVENT_SIZE = 20;
 
+const fileName = (path: string): string =>
+  Option.getOrElse(Array.last(String.split(path, "/")), () => path);
+
+/** What a conflict event says in the timeline: held behind t12 (0.72, a.ts), told: t12 lands first. */
+export const conflictText = (event: ConflictEvent): string => {
+  const other = Option.getOrElse(Option.fromNullishOr(event.other), () => "another task");
+  const files = Array.join(event.files, ", ");
+  return Match.value(event.action).pipe(
+    Match.when("hold", () => `held behind ${other} (${event.score}, ${files})`),
+    Match.when("release", () => `released: ${other} landed`),
+    Match.when(
+      "notice",
+      () =>
+        `told: ${Option.getOrElse(Option.fromNullishOr(event.first), () => other)} lands first (with ${other}${Array.isReadonlyArrayNonEmpty(event.files) ? `, ${files}` : ""})`,
+    ),
+    Match.when("restack", () =>
+      event.conflicted === true
+        ? `restacked onto ${other}, conflicted in ${Array.join(Array.map(event.files, fileName), ", ")}`
+        : `restacked onto ${other}`,
+    ),
+    Match.exhaustive,
+  );
+};
+
 /** A task's events, of which only those near the drawer's visible part are in the page. */
 export const eventsView = (h: Html.H<Message>, task: TraceTask) =>
   h.section.attr("data-drawer-part", "events").children(
@@ -96,7 +121,7 @@ export const eventsView = (h: Html.H<Message>, task: TraceTask) =>
                   .children(
                     isStatusEvent(event)
                       ? `${event.status} ${DateTime.formatIso(event.ts)} ${event.actor}`
-                      : `${event.action} ${DateTime.formatIso(event.ts)} ${event.detail}`,
+                      : `${conflictText(event)} ${DateTime.formatIso(event.ts)}`,
                   ),
               ),
             ),
