@@ -1,0 +1,44 @@
+packages/core/src/brief-format.ts
+  s_6c8ea710858b66::t_f2508851a69dda 13
+  s_6c8ea710858b66::t_767f22444a2faf 65-80,82-85,88-93,95-97
+  s_6c8ea710858b66::t_f91feade76013d 37-39
+  s_6c8ea710858b66::t_c95d849e0b3df6 81,86-87
+  s_6c8ea710858b66::t_a3374c22da72a4 10
+  s_6c8ea710858b66::t_822f909df52c30 130-137
+  s_6c8ea710858b66::t_8fd9c058eaf34d 94
+packages/core/test/brief-format.test.ts
+  s_6c8ea710858b66::t_40c5679a004985 240-241,243-248,250-254,262-263,268-269,272
+  s_6c8ea710858b66::t_fd82a7e12fc4d4 226-230,232,234-238,264-266,273-283
+  s_6c8ea710858b66::t_2e192bfdbbdfce 233
+  s_6c8ea710858b66::t_375958bdaa9505 54
+  s_6c8ea710858b66::t_ba308821d17476 267,270-271
+  s_6c8ea710858b66::t_13e04a5cf1a349 239
+  s_6c8ea710858b66::t_a4d8908f391d51 255-261
+  s_6c8ea710858b66::t_ba8563b002e47b 103
+  s_6c8ea710858b66::t_35206ce498e12d 231
+  s_b204c1df8b45b9::t_637fee2eff03ff 242,249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6dcc9aeaef9e1f7b54408217679df6c0555fa097",
+  "prompts": {},
+  "sessions": {
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_b204c1df8b45b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fd4732c-4b0a-4305-932f-d21ec0c3e226",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
