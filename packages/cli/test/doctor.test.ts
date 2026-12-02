@@ -7,6 +7,7 @@ import {
   FileSystem,
   Layer,
   Path,
+  Schema,
   Stream,
   String,
   Struct,
@@ -15,7 +16,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
 
 import { vi } from "vitest";
-import { doctor, formatChecks, exitCodeOf } from "../src/doctor.ts";
+import { doctor, formatChecks, exitCodeOf, type CheckResult } from "../src/doctor.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 const stub = fileURLToPath(new URL("./fixtures/stub-claude/", import.meta.url));
 
@@ -278,3 +279,21 @@ it.effect(
     ).pipe(Effect.provide(NodeServices.layer)),
   20000,
 );
+
+const Level = Schema.Literals(["ok", "warn", "fail"]);
+const results = (levels: ReadonlyArray<CheckResult["level"]>): Array<CheckResult> =>
+  Array.map(levels, (level, index) => ({ name: "planner", level, message: `check ${index}` }));
+
+it.prop(
+  "a warn line leaves the exit status alone and only a fail makes it 1",
+  [Schema.Array(Level)],
+  ([levels]) => {
+    expect(exitCodeOf(results(levels))).toBe(Array.contains(levels, "fail") ? 1 : 0);
+  },
+);
+
+it.prop("a line starts with its level, padded to six columns", [Level], ([level]) => {
+  expect(formatChecks(results([level]))).toMatch(
+    new RegExp(`^${String.padEnd(6)(level)}planner  check 0$`),
+  );
+});

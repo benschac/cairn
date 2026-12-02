@@ -19,15 +19,18 @@ import { MainCheckout } from "./main-checkout.ts";
 import { DEFAULT_KEY_VARIABLES } from "./models.ts";
 import { CAIRN_DIRECTORY, loadConfig } from "./workspace.ts";
 
+/** How a check came out: `warn` is reported but does not fail `prd doctor`. */
+export type CheckLevel = "ok" | "warn" | "fail";
+
 export interface CheckResult {
   readonly name: "git" | "config" | "planner";
-  readonly ok: boolean;
+  readonly level: CheckLevel;
   readonly message: string;
 }
 
-const check = (name: CheckResult["name"], ok: boolean, message: string): CheckResult => ({
+const check = (name: CheckResult["name"], level: CheckLevel, message: string): CheckResult => ({
   name,
-  ok,
+  level,
   message: String.replace(/\s+/g, " ")(message),
 });
 
@@ -80,7 +83,7 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
   if (Result.isFailure(installed))
     return {
       root: Option.none<string>(),
-      result: check("git", false, installed.failure),
+      result: check("git", "fail", installed.failure),
     };
   const lookup = yield* checkout.root.pipe(Effect.timeout("5 seconds"), Effect.result);
   if (Result.isFailure(lookup))
@@ -88,7 +91,7 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
       root: Option.none<string>(),
       result: check(
         "git",
-        false,
+        "fail",
         Predicate.isTagged("TimeoutError")(lookup.failure)
           ? "git rev-parse timed out after 5 seconds. Run git rev-parse --git-common-dir and check why it hangs."
           : Option.isSome(String.match(NOT_A_REPOSITORY)(lookup.failure.reason))
@@ -98,7 +101,7 @@ const gitCheck = Effect.fn("doctor.git")(function* () {
     };
   return {
     root: Option.some(lookup.success),
-    result: check("git", true, `${installed.success}, in ${lookup.success}`),
+    result: check("git", "ok", `${installed.success}, in ${lookup.success}`),
   };
 });
 
@@ -109,14 +112,14 @@ const configCheck = Effect.fn("doctor.config")(function* (root: string) {
   if (!(yield* fs.exists(directory)))
     return {
       config: Option.some(defaultConfig),
-      result: check("config", false, `No .cairn directory in ${root}. Run prd init.`),
+      result: check("config", "fail", `No .cairn directory in ${root}. Run prd init.`),
     };
   if ((yield* fs.stat(directory)).type !== "Directory")
     return {
       config: Option.none<PrdddConfig>(),
       result: check(
         "config",
-        false,
+        "fail",
         `${directory} must be a directory. Fix .cairn and run prd init.`,
       ),
     };
@@ -127,7 +130,7 @@ const configCheck = Effect.fn("doctor.config")(function* (root: string) {
     config: Option.some(config),
     result: check(
       "config",
-      true,
+      "ok",
       present
         ? `.cairn/config.json decodes (planner: ${planner.source} ${planner.source === "cli" ? planner.cli : planner.provider})`
         : "no config.json; using the defaults",
@@ -145,8 +148,8 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddCo
   if (planner.source === "cli") {
     const installed = yield* version(planner.cli, new CliNotFound({ cli: planner.cli }).message);
     return Result.match(installed, {
-      onFailure: (reason) => check("planner", false, reason),
-      onSuccess: (output) => check("planner", true, `${output} is on PATH`),
+      onFailure: (reason) => check("planner", "fail", reason),
+      onSuccess: (output) => check("planner", "ok", `${output} is on PATH`),
     });
   }
   const variable = Option.getOrElse(
@@ -157,7 +160,7 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddCo
   if (!present && planner.provider !== "openai-compatible")
     return check(
       "planner",
-      false,
+      "fail",
       `${variable} is not set. Set it in the environment, or name another variable in planner.keyEnv in .cairn/config.json.`,
     );
   if (
@@ -166,12 +169,12 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddCo
   )
     return check(
       "planner",
-      false,
+      "fail",
       `${planner.gatewayTokenEnv} is not set. Set it in the environment, or remove planner.gatewayTokenEnv from .cairn/config.json.`,
     );
   return check(
     "planner",
-    true,
+    "ok",
     present ? `${variable} is set` : "no key needed for openai-compatible",
   );
 });
@@ -184,21 +187,21 @@ export const doctor = Effect.fn("doctor")(function* (directory = ".", envFailed:
     Effect.catch((error) =>
       Effect.succeed({
         config: Option.none<PrdddConfig>(),
-        result: check("config", false, `${error.message} Fix .cairn/config.json.`),
+        result: check("config", "fail", `${error.message} Fix .cairn/config.json.`),
       }),
     ),
   );
   const planner = yield* Option.match(configuration.config, {
     onNone: () =>
       Effect.succeed(
-        check("planner", false, "Cannot check the planner until .cairn/config.json decodes."),
+        check("planner", "fail", "Cannot check the planner until .cairn/config.json decodes."),
       ),
     onSome: (config) =>
       envFailed
         ? Effect.succeed(
             check(
               "planner",
-              false,
+              "fail",
               "Cannot load .env. Fix its permissions or contents and run prd doctor again.",
             ),
           )
@@ -211,10 +214,9 @@ export const formatChecks = (results: ReadonlyArray<CheckResult>) =>
   Array.join(
     Array.map(
       results,
-      ({ ok, name, message }) =>
-        `${String.padEnd(6)(ok ? "ok" : "fail")}${String.padEnd(9)(name)}${message}`,
+      ({ level, name, message }) => `${String.padEnd(6)(level)}${String.padEnd(9)(name)}${message}`,
     ),
     "\n",
   );
 export const exitCodeOf = (results: ReadonlyArray<CheckResult>) =>
-  Array.every(results, (result) => result.ok) ? 0 : 1;
+  Array.some(results, (result) => result.level === "fail") ? 1 : 0;
