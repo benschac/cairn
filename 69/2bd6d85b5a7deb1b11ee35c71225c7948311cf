@@ -1,0 +1,39 @@
+.cairn/spec.json
+  s_b1a56e535d7c3d::t_3b58f876ef7d26 7023,7197,13356,13386,13502,13543,53651,53656,53812,53849
+.cairn/spec.md
+  s_b1a56e535d7c3d::t_ad0ee20c364c0a 1008,3122,3125,3133,3137,8412,8416
+apps/viewer/src/demo-trace.json
+  s_b1a56e535d7c3d::t_36c0e054feb966 5419
+packages/cli/prompts/split-task-opening.md
+  s_b1a56e535d7c3d::t_5626cdc6b7dd7d 1,13,20,22
+packages/cli/prompts/split-task.md
+  s_b1a56e535d7c3d::t_ff7866c314afbe 13-18
+packages/cli/src/commands/plan.ts
+  s_b1a56e535d7c3d::t_e76f162100ab19 1431,1546,1769
+packages/cli/src/planner.ts
+  s_b1a56e535d7c3d::t_a4effc21c110d2 352-353,359,394-422,518-524,868-871,877,1112-1117,1121
+packages/cli/src/refine.ts
+  s_b1a56e535d7c3d::t_d4ee59420c3bc6 50,58-63,337-339,341-373,383-402,405,833-836,863-864,881-886,904
+packages/cli/test/planner-live.test.ts
+  s_b1a56e535d7c3d::t_49cf6225b747a0 604-606,663,671
+packages/cli/test/planner.test.ts
+  s_b1a56e535d7c3d::t_b2a83c1eab02be 39,488-497,500,583-610
+packages/cli/test/refine.test.ts
+  s_b1a56e535d7c3d::t_0d5ff44e8412c4 6,263-270,386-422,551-601,936-938,940,945-946,948,957-967,969,978-983
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "692bd6d85b5a7deb1b11ee35c71225c7948311cf",
+  "prompts": {},
+  "sessions": {
+    "s_b1a56e535d7c3d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13b3c7a6-a688-4ee1-9f06-019922e87448",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
