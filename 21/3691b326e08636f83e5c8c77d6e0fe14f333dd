@@ -1,0 +1,52 @@
+packages/contract/src/events.ts
+  s_1453c770965b5a::t_934cb0b30e40cf 69
+  s_1453c770965b5a::t_e06e11f9e31b9e 49-51
+packages/core/src/outcome-labels.ts
+  s_1453c770965b5a::t_408e5b0a6ca603 63
+  s_1453c770965b5a::t_3e6cfa899c6961 13-14,61-62,66-70,72-79,81-86,88-106,111,114,123-124,126-127,129-148,155-159,161,163-172,174-175,181,190,222-224,239-244,248-250
+  s_1453c770965b5a::t_35621086facd27 59
+  s_1453c770965b5a::t_3ba1723619e124 1-7,9-12,15-58,60,80,87,107-110,112-113,115-122,125,151-154,160,162,173,176-178,180,182-189,191-221,225-238,245-247,251-260,262-266,270-276
+  s_1453c770965b5a::t_8d2976ac9746a1 261
+  s_1453c770965b5a::t_c9c3b5eeac093f 71
+  s_1453c770965b5a::t_d68aa7f0aab8a2 128,149-150
+  s_1453c770965b5a::t_794972b35eca3e 267-269
+  s_1453c770965b5a::t_6549e5ce9f6331 64-65
+  s_1453c770965b5a::t_ec22d634a13598 8,179
+packages/core/test/outcome-labels.test.ts
+  s_1453c770965b5a::t_0993d8aa264c32 1-2
+  s_1453c770965b5a::t_44bb0183107d35 125,132-136
+  s_1453c770965b5a::t_56913fb529d9f4 92-97,109-114,126-131,138-144,158,167-168,173-176,178,184-188,190,240,278
+  s_1453c770965b5a::t_ee732ebd712abe 3-16,18,20-31,33-87,89-91,98-108,115-124,137,145-157,159-166,169-172,177,179-183,189,191-193,238-239,241-259,261-277,279-280
+  s_1453c770965b5a::t_2e8e4eef3ffa11 17,19
+  s_1453c770965b5a::t_3ffa1c9ae75e03 88
+  s_1453c770965b5a::t_165712bb1e14fc 194-200,213-237
+  s_1453c770965b5a::t_0e001a6d12df91 201-212
+  s_1453c770965b5a::t_50bea870a99810 32,260
+packages/contract/test/events.test.ts
+  s_1453c770965b5a::t_6a1501d73bc1d5 41-47
+  s_1453c770965b5a::t_139c9f0f92e44a 75-76
+packages/contract/schema/event.schema.json
+  s_1453c770965b5a::t_52e4f174667ede 71-74
+packages/contract/schema/hosted-room-message.schema.json
+  s_1453c770965b5a::t_8cb216c98864e5 423-426
+packages/contract/schema/operation-status-output.schema.json
+  s_1453c770965b5a::t_0be8db5b169a73 987-990
+packages/contract/schema/trace.schema.json
+  s_1453c770965b5a::t_69c70db0b056aa 942-945
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "213691b326e08636f83e5c8c77d6e0fe14f333dd",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
