@@ -1,0 +1,6 @@
+# Team notes
+
+Run `pnpm test` before a push.
+
+- Keep commits small.
+- Ask before adding a dependency.

@@ -19,6 +19,9 @@ class OperationFileError extends Schema.TaggedError<OperationFileError>()("Opera
 export const fileFailure = (error: PlatformError) =>
   new OperationFileError({ detail: error.message });
 
+/** A `file-error` with its own explanation, for a path the operation refuses to write. */
+export const fileProblem = (detail: string) => new OperationFileError({ detail });
+
 /** A repository entry the operation would use that is a symbolic link, a directory or another kind. */
 export const notRegularFile = (relative: string) =>
   new OperationFileError({ detail: `${relative} is not a regular file` });
