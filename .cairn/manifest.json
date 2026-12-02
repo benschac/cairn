@@ -8164,7 +8164,8 @@
       "prdSections": [
         "prd.judging-the-plan.labels.export",
         "prd.judging-the-plan.labels.record",
-        "prd.cli.label"
+        "prd.cli.label",
+        "prd.judging-the-plan.side-questions.outside"
       ],
       "specSections": ["spec.judging.labels.export"],
       "files": [
@@ -8285,7 +8286,8 @@
       "prdSections": [
         "prd.judging-the-plan.labels.stats",
         "prd.judging-the-plan.labels",
-        "prd.judging-the-plan.side-questions.stats"
+        "prd.judging-the-plan.side-questions.stats",
+        "prd.judging-the-plan.side-questions"
       ],
       "specSections": ["spec.judging.labels.judge-stats"],
       "files": [
