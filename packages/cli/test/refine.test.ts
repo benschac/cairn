@@ -434,12 +434,24 @@ const plannerOver = (replies: ReadonlyArray<string>) =>
 
 const encodeSplit = Schema.encodeSync(Schema.fromJsonString(SplitDrafts));
 
+const CHECKPOINTS = "Refine the spec and drafts.";
+const VERDICTS = "Turn answers into verdicts.";
+
 it.effect(
-  "two drafts split in one round each see the spec as the opening and only their own request",
+  "two drafts split in one round share an opening without the spec, and each is sent only its own request and its own spec sections",
   () =>
     Effect.gen(function* () {
       yield* refineWith(
-        Struct.evolve(base, { drafts: () => [draft("Refine"), draft("Plan")] }),
+        Struct.evolve(base, {
+          drafts: (): ReadonlyArray<TaskDraft> => [
+            Struct.assign(draft("Refine"), {
+              specSections: [specId("spec.judging.checkpoints")] as const,
+            }),
+            Struct.assign(draft("Plan"), {
+              specSections: [specId("spec.judging.verdicts")] as const,
+            }),
+          ],
+        }),
         defaults,
       );
       const requests = yield* ModelScript.use((script) => script.requests);
@@ -448,20 +460,23 @@ it.effect(
       const asked = Array.map(conversations, (turns) => {
         expect(Array.map(turns, Struct.get("role"))).toEqual(["system", "user"]);
         const [opening = { text: "" }, own = { text: "" }] = turns;
-        expect(opening.text).toContain(SPEC);
-        expect(own.text).not.toContain(SPEC);
+        expect(opening.text).not.toContain(CHECKPOINTS);
+        expect(opening.text).not.toContain(VERDICTS);
         return own.text;
       });
-      // One request names "Refine" and the other "Plan", and neither names both.
+      // One request names "Refine" and holds the section it builds, the other names "Plan" and
+      // holds its own, and neither holds the other's draft or section.
       expect(
         Array.map(asked, (text) => [
           String.includes('"title": "Refine"')(text),
+          String.includes(CHECKPOINTS)(text),
           String.includes('"title": "Plan"')(text),
+          String.includes(VERDICTS)(text),
         ]),
       ).toEqual(
         expect.arrayContaining([
-          [true, false],
-          [false, true],
+          [true, true, false, false],
+          [false, false, true, true],
         ]),
       );
     }).pipe(

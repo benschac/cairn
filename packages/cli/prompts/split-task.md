@@ -9,3 +9,9 @@ Split this task.
 <task>
 {{draft}}
 </task>
+
+## The spec sections the task builds
+
+<spec>
+{{sections}}
+</spec>

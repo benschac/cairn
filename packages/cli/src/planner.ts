@@ -346,10 +346,17 @@ export interface Prompts {
     existing: ReadonlyArray<ManifestTask>,
     part?: PartIds,
   ) => Effect.Effect<string, PromptError>;
-  /** The system message every `splitTask` of a round shares: the spec, the categories and the models. */
-  readonly splitOpening: (spec: string) => Effect.Effect<string, PromptError>;
-  /** One split's turn after `splitOpening`. `draft` is the draft as JSON. */
-  readonly splitTask: (draft: string, reason: string) => Effect.Effect<string, PromptError>;
+  /** The system message every `splitTask` of a round shares: the rules, the categories and the models. */
+  readonly splitOpening: Effect.Effect<string, PromptError>;
+  /**
+   * One split's turn after `splitOpening`. `draft` is the draft as JSON, and `ownSections` the
+   * markdown of the spec sections it builds.
+   */
+  readonly splitTask: (
+    draft: string,
+    reason: string,
+    ownSections: string,
+  ) => Effect.Effect<string, PromptError>;
   readonly splitSection: (section: string, reason: string) => Effect.Effect<string, PromptError>;
   readonly index: (section: IndexTarget) => Effect.Effect<string, PromptError>;
   readonly statements: (
@@ -474,13 +481,12 @@ export const loadPrompts = Effect.fn("loadPrompts")(function* (
           spec: specText,
         });
       }),
-    splitOpening: (specText) =>
-      fillPrompt("split-task-opening", splitOpening, {
-        categories: categoryTable(categories),
-        models: modelTable(models),
-        spec: specText,
-      }),
-    splitTask: (draft, reason) => fillPrompt("split-task", splitTask, { draft, reason }),
+    splitOpening: fillPrompt("split-task-opening", splitOpening, {
+      categories: categoryTable(categories),
+      models: modelTable(models),
+    }),
+    splitTask: (draft, reason, ownSections) =>
+      fillPrompt("split-task", splitTask, { draft, reason, sections: ownSections }),
     splitSection: (section, reason) =>
       fillPrompt("split-section", splitSection, { reason, section }),
     index: (section) =>
@@ -812,20 +818,23 @@ export class Planner extends Context.Service<
     /** Markdown for two or more sections that replace `section`, because of `reason`. */
     readonly splitSection: (section: string, reason: string) => Effect.Effect<string, PlannerError>;
     /**
-     * The conversation the `splitTask` calls of one round share: it opens with `spec`, the
-     * categories and the models as one system message, and holds nothing else. Each split runs in
-     * a `branch` of it (`chat.ts`), so concurrent splits never see each other's turns and the
-     * trunk keeps only the opening.
+     * The conversation the `splitTask` calls of one round share: it opens with the rules of a
+     * split, the categories and the models as one system message, and holds nothing else. It does
+     * not hold the spec: a split is sent only the sections its draft builds. Each split runs in a
+     * `branch` of it (`chat.ts`), so concurrent splits never see each other's turns and the trunk
+     * keeps only the opening.
      */
-    readonly splitTrunk: (spec: string) => Effect.Effect<Chat.Chat, PlannerError>;
+    readonly splitTrunk: Effect.Effect<Chat.Chat, PlannerError>;
     /**
      * Two or more drafts that together cover `draft`, because of `reason`, asked as the next turn
-     * of the provided `Chat`, which `splitTrunk` opened with the spec. A retry is a turn of that
-     * chat too, so give each split its own `branch` of the trunk.
+     * of the provided `Chat`, which `splitTrunk` opened. `ownSections` is the markdown of the spec
+     * sections `draft` builds, the only part of the spec the model is sent. A retry is a turn of
+     * that chat too, so give each split its own `branch` of the trunk.
      */
     readonly splitTask: (
       draft: TaskDraft,
       reason: string,
+      ownSections: string,
     ) => Effect.Effect<ReadonlyArray<TaskDraft>, PlannerError, Chat.Chat>;
     /** The prose fields of the section's entry in `spec.json`. */
     readonly index: (section: IndexTarget) => Effect.Effect<IndexProse, PlannerError>;
@@ -1042,13 +1051,10 @@ export class Planner extends Context.Service<
           Effect.mapError(failed("splitSection")),
         );
 
-        const splitTrunk = Effect.fn("Planner.splitTrunk")(
-          function* (specText: string) {
-            const opening = yield* prompts.splitOpening(specText);
-            return yield* Chat.fromPrompt([{ content: opening, role: "system" }]);
-          },
-          Effect.mapError(failed("splitTask")),
-        );
+        const splitTrunk = Effect.gen(function* () {
+          const opening = yield* prompts.splitOpening;
+          return yield* Chat.fromPrompt([{ content: opening, role: "system" }]);
+        }).pipe(Effect.mapError(failed("splitTask")), Effect.withSpan("Planner.splitTrunk"));
 
         const splitDraftsFor = (chat: Chat.Chat) => (prompt: string) =>
           timed("splitTask")(
@@ -1063,11 +1069,11 @@ export class Planner extends Context.Service<
           ).pipe(Effect.map((response) => response.value.drafts));
 
         const splitTask = Effect.fn("Planner.splitTask")(
-          function* (draft: TaskDraft, reason: string) {
+          function* (draft: TaskDraft, reason: string, ownSections: string) {
             const chat = yield* Chat.Chat;
             yield* requireModels("splitTask");
             const draftJson = yield* Schema.encodeEffect(DraftJson)(draft);
-            const prompt = yield* prompts.splitTask(draftJson, reason);
+            const prompt = yield* prompts.splitTask(draftJson, reason, ownSections);
             return yield* withRetry(chat, prompt, splitDraftsFor);
           },
           Effect.mapError(failed("splitTask")),
