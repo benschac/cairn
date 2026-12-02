@@ -1,0 +1,39 @@
+packages/core/src/agent-block-markers.ts
+  s_1453c770965b5a::t_f9ba7f93d450db 1,61-63,66-91
+  s_1453c770965b5a::t_96a2e8d605125f 47-49,51,53-56,58-60
+  s_1453c770965b5a::t_edc679a2252f6f 50
+  s_1453c770965b5a::t_b54af27110bdab 57
+  s_1453c770965b5a::t_f1a83f98e9ae52 3-4
+  s_1453c770965b5a::t_3d117685eae56c 64
+  s_1453c770965b5a::t_0e9ba1033bd31c 46
+  s_1453c770965b5a::t_93c1d3859f573e 35
+  s_1453c770965b5a::t_527636beb5627c 40
+  s_1453c770965b5a::t_211efa0fcb0760 2,5-34,36-39,41-45,65,92-93
+  s_1453c770965b5a::t_9f26bed3d19b25 52
+packages/core/test/agent-block-markers.test.ts
+  s_1453c770965b5a::t_de0e5647237db1 85
+  s_1453c770965b5a::t_b68d7bb2a1ed53 14
+  s_1453c770965b5a::t_d4c10d20cd3d12 152-164
+  s_1453c770965b5a::t_620b4fe260d6a7 167
+  s_1453c770965b5a::t_e39c0503e9f430 70,72
+  s_1453c770965b5a::t_5efd41d6a04101 130-138,140-151
+  s_1453c770965b5a::t_658cf4ba45c78f 1-13,15,17-58,60-69,74-80,82-83,86-129,165-166,168-171
+  s_1453c770965b5a::t_7c6b4ce26b7622 81
+  s_1453c770965b5a::t_7a323ae115fe41 16,59,71,73,84,139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "18df4e7317e97501f94d72598fa42f032f608913",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
