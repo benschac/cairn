@@ -7020,7 +7020,7 @@
         {
           "id": "spec.planning.planner-service#r9",
           "level": "must",
-          "text": "`splitTask(draft, reason, ownSections)` returns two or more `TaskDraft`s that together cover the draft's spec sections and files; `ownSections` is the markdown of the spec sections the draft builds, which is all of the spec the model is sent. It asks in the `Chat` it is given, which `splitTrunk` opens with the rules of a split."
+          "text": "`splitTask(draft, reason, ownSections, inherited)` returns two or more `TaskDraft`s that together cover the draft's spec sections and files; `ownSections` is the markdown of the spec sections the draft builds, which is all of the spec the model is sent, and `inherited` is each task the draft's `dependsOn` names, with its title and files, which the prompt lists. It asks in the `Chat` it is given, which `splitTrunk` opens with the rules of a split."
         },
         {
           "id": "spec.planning.planner-service#r10",
@@ -7194,7 +7194,7 @@
           "prd.planning.diagrams": "cb75e6c7115ed7763ec0156c260744c16280b5098b5886ced74e8c163e76611c"
         }
       },
-      "indexedFrom": "f1314a7335e6999a86f12b87e75fe7e756b09a627d6e7a6d4211cf22561217e6"
+      "indexedFrom": "c7417c9b5d45ee3c418297350cf30f0e07c784190b291f961e6bdc169bfbc69c"
     },
     {
       "id": "spec.planning.stack-order",
@@ -13353,7 +13353,7 @@
         {
           "id": "spec.judging.checkpoints#r6",
           "level": "must",
-          "text": "A draft whose `size` is confidently `too_large` must be sent to `Planner.splitTask`, and the new drafts must be judged again."
+          "text": "A draft whose `size` is confidently `too_large` must be sent to `Planner.splitTask` with the title and files of each task it depends on, and the new drafts must be judged again."
         },
         {
           "id": "spec.judging.checkpoints#r7",
@@ -13383,7 +13383,7 @@
         {
           "id": "spec.judging.checkpoints#r12",
           "level": "must",
-          "text": "New drafts from a task split must together keep the original's spec sections and files."
+          "text": "New drafts from a task split must together keep the original's spec sections, files and dependencies, and must name no file the original lacks."
         },
         {
           "id": "spec.judging.checkpoints#r13",
@@ -13499,7 +13499,7 @@
           "id": "spec.judging.checkpoints#t2",
           "kind": "example",
           "proves": [],
-          "text": "A split that drops a spec section is discarded and the original is kept."
+          "text": "A split that drops a spec section or a dependency, or adds a file, is discarded and the original is kept."
         },
         {
           "id": "spec.judging.checkpoints#t3",
@@ -13540,7 +13540,7 @@
         "body": null,
         "prd": {}
       },
-      "indexedFrom": "feeda0fb6559c0852f420ad162abf8a91e522c347a639db549b2aae51d19ce89"
+      "indexedFrom": "7c93355def34296e6deccc71ebf96f5e9de009ef1c8a89d46c0af2b07adb7792"
     },
     {
       "id": "spec.judging.cairn-judge",
@@ -53871,12 +53871,12 @@
         {
           "id": "spec.refactors.branching-conversations#r8",
           "level": "must",
-          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` from `sectionsMarkdownOf(spec, sections)`, which joins each section's heading line to its parsed body, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds. A section the draft names twice is sent once, in the order first named, and an ID the spec does not have adds nothing."
+          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections, inherited)` in a `branch` of it, four at a time, with `ownSections` from `sectionsMarkdownOf(spec, sections)`, which joins each section's heading line to its parsed body, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds. A section the draft names twice is sent once, in the order first named, and an ID the spec does not have adds nothing."
         },
         {
           "id": "spec.refactors.branching-conversations#r9",
           "level": "must",
-          "text": "`split-task.md` must carry the draft, the reason and the markdown of the spec sections the draft builds, and nothing else of the spec."
+          "text": "`split-task.md` must carry the draft, the reason, the tasks the draft depends on and the markdown of the spec sections the draft builds, and nothing else of the spec."
         },
         {
           "id": "spec.refactors.branching-conversations#r10",
@@ -54032,7 +54032,7 @@
           "id": "spec.refactors.branching-conversations#t6",
           "kind": "integration",
           "proves": [],
-          "text": "`planner-live.test.ts` checks that the retry prompt holds the decode error and the split prompt the draft, the reason and its sections."
+          "text": "`planner-live.test.ts` checks that the retry prompt holds the decode error and the split prompt the draft, the reason, its dependencies and its sections."
         },
         {
           "id": "spec.refactors.branching-conversations#t7",
@@ -54069,7 +54069,7 @@
           "prd.refactors.branching-conversations": "c0d8eab53d65cf81163ec6fab437a941b5f70839338a56bd2b6035f30e9bc5ca"
         }
       },
-      "indexedFrom": "8285f838887c2b15d74636ffc184550d4a7db42453548b963c7c4ee364699a5c"
+      "indexedFrom": "78562011b2294c280c4f22363a38eb1b4afd0cd27a56ed34afe3eccdc94d0fcb"
     },
     {
       "id": "spec.refactors.carrying-context",

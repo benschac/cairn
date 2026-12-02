@@ -36,6 +36,7 @@ import { RunLog } from "../src/run-log.ts";
 import type { CallEntry } from "../src/run-log.ts";
 
 import { Planner, PlannerError, StatementDrafts, TaskDrafts } from "../src/planner.ts";
+import type { SplitDependency } from "../src/planner.ts";
 import { Script, scripted, turnsOf, unreachable } from "./fixtures/scripted-language-model.ts";
 import type { Reply } from "./fixtures/scripted-language-model.ts";
 
@@ -484,11 +485,19 @@ it.effect("a failure on the retry is a PlannerError too", () =>
 
 const splitSection = (section: string, reason: string) =>
   Planner.use((planner) => planner.splitSection(section, reason));
-/** A split asked in the trunk `splitTrunk` opens, with `sections` as the draft's spec sections, as `refine` asks one. */
-const splitTask = (draft: TaskDraft, sections: string, reason: string) =>
+/**
+ * A split asked in the trunk `splitTrunk` opens, as `refine` asks one: `sections` is the draft's
+ * spec sections and `inherited` the tasks it depends on.
+ */
+const splitTask = (
+  draft: TaskDraft,
+  sections: string,
+  reason: string,
+  inherited: ReadonlyArray<SplitDependency> = [],
+) =>
   Planner.use((planner) =>
     planner
-      .splitTask(draft, reason, sections)
+      .splitTask(draft, reason, sections, inherited)
       .pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk)),
   );
 const indexOf = (id: SpecSectionId, title: string, body: string) =>
@@ -569,6 +578,34 @@ it.effect.prop(
       }),
     );
   },
+);
+
+it.effect.prop(
+  "the split prompt lists each task the draft depends on with its title and files, and says when there are none",
+  [Draft, Draft, Draft],
+  ([draft, one, two]) =>
+    planning(
+      Array.replicate(encodeReply({ drafts: [one, two] }), 2),
+      Effect.gen(function* () {
+        // A planned task by its ID, another draft by its title, and a name nothing has.
+        yield* splitTask(draft, "spec", "reason", [
+          {
+            files: ["src/store.ts", "test/store.test.ts"],
+            name: "t7",
+            title: Option.some("Store the trace"),
+          },
+          { files: ["src/serve.ts"], name: "Serve the trace", title: Option.none() },
+          { files: [], name: "t99", title: Option.none() },
+        ]);
+        yield* splitTask(draft, "spec", "reason");
+        const [listed = "", bare = ""] = yield* prompts;
+        expect(listed).toContain(
+          "- `t7`: Store the trace (files: `src/store.ts`, `test/store.test.ts`)\n- `Serve the trace` (files: `src/serve.ts`)\n- `t99` (files: none)",
+        );
+        expect(listed).not.toContain("There are none");
+        expect(bare).toContain("There are none: the task depends on no other task.");
+      }),
+    ),
 );
 
 it.effect.prop(

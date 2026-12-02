@@ -1,4 +1,4 @@
-You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, says why, and quotes the spec sections the task builds. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
+You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, says why, lists the tasks it depends on, and quotes the spec sections the task builds. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
 
 ## How to split a task
 
@@ -10,16 +10,16 @@ A task's fields are the same as those of the tasks you write:
 - `prdSections`: the IDs of the PRD sections the task helps to build. At least one.
 - `specSections`: the IDs of the spec sections the task builds, as they appear in the sections the request quotes. At least one.
 - `files`: the files the task creates or changes, tests included.
-- `dependsOn`: the exact titles of the other tasks in your reply that must land before this one, copied character for character. Leave it empty when the task needs no other task of your reply. A task never depends on itself, and the dependencies never form a cycle. A task that needs code another new task writes depends on it.
+- `dependsOn`: the exact titles of the other tasks in your reply that must land before this one, and the names of the tasks the request lists as dependencies that this one needs, all copied character for character. Leave it empty when the task needs none of them. A task never depends on itself, and the dependencies never form a cycle. A task that needs code another new task writes depends on it.
 - `category`: the kind of work the task is, named as in the list of categories below.
 - `model`: which model should build the task, named as in the table below.
 - `reasoning`: how hard that model should think about it: `low`, `medium`, `high`, `xhigh` or `max`.
 
 ## What the new tasks must cover
 
-Reply with two or more tasks. Together they build every spec section of the task being split and change every file it changes: each spec section appears in the `specSections` of some new task, each file in the `files` of some new task, and each PRD section of the task being split in the `prdSections` of some new task. Add nothing the task being split did not do. The new tasks that build the same spec section split its files between them, and a file belongs to one task.
+Reply with two or more tasks. Together they build every spec section of the task being split and change every file it changes: each spec section appears in the `specSections` of some new task, each file in the `files` of some new task, and each PRD section of the task being split in the `prdSections` of some new task. Add nothing the task being split did not do: a reply that names a file the task being split does not list is discarded. The new tasks that build the same spec section split its files between them, and a file belongs to one task.
 
-The task being split may list titles in its `dependsOn`: they are tasks outside your reply, and the first of your tasks to need what they build keeps them. Another task may depend on the task being split by its title: it will depend on the last of your tasks, so order them so that the last one is the one that finishes the work.
+The task being split may list names in its `dependsOn`: the title of another task, or the ID of a task that is already planned, such as `t12`. They are tasks outside your reply, and the request lists each one with the files it changes. Every one of them stays in the `dependsOn` of at least one of your tasks: the first of your tasks to need what it builds keeps it, and the files tell you which task that is. A reply that drops one is discarded. Another task may depend on the task being split by its title: it will depend on the last of your tasks, so order them so that the last one is the one that finishes the work.
 
 ## Categories
 

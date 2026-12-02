@@ -47,7 +47,7 @@ import { branch } from "./chat.ts";
 import { Judge } from "./judge.ts";
 import type { JudgeError } from "./judge.ts";
 import { Planner } from "./planner.ts";
-import type { PlannerError } from "./planner.ts";
+import type { PlannerError, SplitDependency } from "./planner.ts";
 
 /** What `refine` reads (`spec.judging.checkpoints`). */
 export interface RefineInput {
@@ -55,6 +55,12 @@ export interface RefineInput {
   readonly prd: string;
   readonly spec: string;
   readonly drafts: ReadonlyArray<TaskDraft>;
+  /**
+   * The tasks the manifest already has, which a draft may depend on by ID. A split is told the
+   * title and files of each one its draft depends on. Read only when a draft is split, so a run
+   * that gives no drafts passes none.
+   */
+  readonly existing: ReadonlyArray<ManifestTask>;
   /** `Planner.spec` wrote the whole spec in this run, so every section is judged. */
   readonly specGenerated: boolean;
   /**
@@ -328,10 +334,43 @@ const splicedSection = (
   });
 
 /**
- * Why a split of `draft` into `replacements` is discarded: a spec section or a file of the
- * draft that none of them keeps. None when they cover it.
+ * The tasks a draft's `dependsOn` names, as `Planner.splitTask` lists them: another draft by its
+ * title, or a task the manifest already has by its ID, each with its files. A name neither has is
+ * listed with no files, and a name given twice is listed once.
  */
-const droppedBy = (
+const inheritedOf = (drafts: ReadonlyArray<TaskDraft>, existing: ReadonlyArray<ManifestTask>) => {
+  const known = HashMap.fromIterable<string, Pick<SplitDependency, "files" | "title">>(
+    Array.appendAll(
+      Array.map(
+        existing,
+        ({ files, id, title }) => [id, { files, title: Option.some(title) }] as const,
+      ),
+      Array.map(drafts, ({ files, title }) => [title, { files, title: Option.none() }] as const),
+    ),
+  );
+  return (dependsOn: ReadonlyArray<string>): ReadonlyArray<SplitDependency> =>
+    Array.map(Array.dedupe(dependsOn), (name) =>
+      Option.match(HashMap.get(known, name), {
+        onNone: () => ({ files: [], name, title: Option.none() }),
+        onSome: ({ files, title }) => ({ files, name, title }),
+      }),
+    );
+};
+
+/** One clause of why a split is discarded, `verb` and what it is said of, or none for nothing. */
+const clauseOf = (verb: string, items: ReadonlyArray<string>) =>
+  Array.match(items, {
+    onEmpty: () => [],
+    onNonEmpty: (some) => [`${verb} ${Array.join(some, ", ")}`],
+  });
+
+/**
+ * Why a split of `draft` into `replacements` is discarded: a spec section, a file or a dependency
+ * of the draft that none of them keeps, or a file the draft does not have. None when they cover
+ * it and add no file. A dependency is a name in the draft's `dependsOn`, a task outside the split
+ * that still has to land first, so one replacement at least has to keep it.
+ */
+const discardedFor = (
   draft: TaskDraft,
   replacements: ReadonlyArray<TaskDraft>,
 ): Option.Option<string> => {
@@ -341,13 +380,29 @@ const droppedBy = (
       (item) =>
         !Array.some(replacements, (replacement) => Array.contains(field(replacement), item)),
     );
-  const reasons = Array.flatten([
-    Array.map(missing(Struct.get("specSections")), (id) => `spec section ${id}`),
-    Array.map(missing(Struct.get("files")), (path) => `file ${path}`),
-  ]);
+  const reasons = Array.appendAll(
+    clauseOf(
+      "drops",
+      Array.flatten([
+        Array.map(missing(Struct.get("specSections")), (id) => `spec section ${id}`),
+        Array.map(missing(Struct.get("files")), (path) => `file ${path}`),
+        Array.map(missing(Struct.get("dependsOn")), (name) => `dependency ${name}`),
+      ]),
+    ),
+    clauseOf(
+      "adds",
+      Array.map(
+        Array.difference(
+          Array.dedupe(Array.flatMap(replacements, Struct.get("files"))),
+          draft.files,
+        ),
+        (path) => `file ${path}`,
+      ),
+    ),
+  );
   return Array.match(reasons, {
     onEmpty: () => Option.none(),
-    onNonEmpty: (some) => Option.some(`it drops ${Array.join(some, ", ")}`),
+    onNonEmpty: (some) => Option.some(`it ${Array.join(some, " and ")}`),
   });
 };
 
@@ -775,6 +830,10 @@ export const refineWith = Effect.fn("refineWith")(function* (
       }
       const specSections = sectionsOf(spec);
       const ownSectionsOf = sectionsMarkdownOf(spec, specSections);
+      const inheritedBy = inheritedOf(
+        Array.map(state.current, Struct.get("draft")),
+        input.existing,
+      );
       const specById = byId(specSections);
       const sections = Array.appendAll(prdSections, specSections);
       const withEvidence = (draft: TaskDraft): TaskJudgingInput => {
@@ -801,7 +860,8 @@ export const refineWith = Effect.fn("refineWith")(function* (
       );
       // Every split of the round shares one opening, the rules of a split, in a trunk chat, and
       // asks in a branch of it, so the splits running at once never share a history and the trunk
-      // keeps only the opening. A split is sent the sections its draft builds, not the spec.
+      // keeps only the opening. A split is sent the sections its draft builds, not the spec, and
+      // the title and files of each task its draft depends on.
       const outcomes = yield* Effect.forEach(
         fresh,
         ({ draft }) => {
@@ -818,7 +878,12 @@ export const refineWith = Effect.fn("refineWith")(function* (
                   })
                 : Effect.map(
                     branch(
-                      planner.splitTask(draft, size.message, ownSectionsOf(draft.specSections)),
+                      planner.splitTask(
+                        draft,
+                        size.message,
+                        ownSectionsOf(draft.specSections),
+                        inheritedBy(draft.dependsOn),
+                      ),
                     ),
                     (replacements) => ({ draft, own, split: Option.some(replacements) }),
                   ),
@@ -836,7 +901,7 @@ export const refineWith = Effect.fn("refineWith")(function* (
             replacements: Option.none<ReadonlyArray<TaskDraft>>(),
           }),
           onSome: (replacements) =>
-            Option.match(droppedBy(draft, replacements), {
+            Option.match(discardedFor(draft, replacements), {
               onNone: () => ({
                 draft,
                 judgments: notedSize(
