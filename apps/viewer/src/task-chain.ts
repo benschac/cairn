@@ -2,7 +2,7 @@ import { TaskId, type Trace, type TraceTask } from "@prddd/contract";
 import type { RelationIndex } from "@prddd/core/relation-index";
 import { TaskIdOrder } from "@prddd/core/stacks";
 import { UiSchema } from "@effect/ui";
-import { Array, HashSet, Number, Option, Record, Result, Schema } from "effect";
+import { Array, HashSet, Number, Option, Record, Schema } from "effect";
 
 import { relationsOf } from "./reader.ts";
 
@@ -10,7 +10,7 @@ import { relationsOf } from "./reader.ts";
 export const Side = Schema.Literals(["needs", "focus", "neededBy"]);
 export type Side = typeof Side.Type;
 
-/** One task in the column, with the tasks in the column it needs directly. */
+/** One task in the column, with the tasks in the column it builds on directly: needs, or its parent. */
 export const TaskRow = Schema.Struct({
   id: TaskId,
   needs: Schema.Array(TaskId),
@@ -50,17 +50,80 @@ export interface TaskChain {
 export type ChainTask = Pick<TraceTask, "id" | "status">;
 
 /** What the column asks the relation index. */
-export type ChainRelations = Pick<RelationIndex, "needsAll" | "neededByAll" | "out">;
+export type ChainRelations = Pick<RelationIndex, "into" | "out">;
 
 const isFinished = (task: ChainTask): boolean => task.status === "done" || task.status === "landed";
 
 /** The least number of finished tasks next to each other that fold into a run. */
 const RUN_LENGTH = 2;
 
+/** The tasks `id` builds on directly: those it needs and its parent. */
+const belowOf =
+  (relations: ChainRelations) =>
+  (id: TaskId): ReadonlyArray<TaskId> =>
+    Array.dedupe(
+      Array.map(
+        Array.appendAll(relations.out(id, "needs"), relations.out(id, "builtOn")),
+        ({ to }) => TaskId.make(to.id),
+      ),
+    );
+
+/** The tasks that build on `id` directly: those that need it and its children. */
+const aboveOf = (relations: ChainRelations, id: TaskId): ReadonlyArray<TaskId> =>
+  Array.dedupe(
+    Array.map(
+      Array.appendAll(relations.into(id, "needs"), relations.into(id, "builtOn")),
+      ({ from }) => TaskId.make(from.id),
+    ),
+  );
+
+/** Every task reached from `start` by `next`, one step or more, without `start`. */
+const reachedFrom = (
+  start: TaskId,
+  next: (id: TaskId) => ReadonlyArray<TaskId>,
+): HashSet.HashSet<TaskId> => {
+  const walk = (
+    seen: HashSet.HashSet<TaskId>,
+    frontier: ReadonlyArray<TaskId>,
+  ): HashSet.HashSet<TaskId> => {
+    const fresh = Array.dedupe(
+      Array.filter(Array.flatMap(frontier, next), (id) => id !== start && !HashSet.has(seen, id)),
+    );
+    return Array.isReadonlyArrayEmpty(fresh)
+      ? seen
+      : walk(HashSet.union(seen, HashSet.fromIterable(fresh)), fresh);
+  };
+  return walk(HashSet.empty(), [start]);
+};
+
+/**
+ * `ids` in build order: each after every task in `ids` it builds on, ties in `TaskIdOrder`. Tasks
+ * in a cycle cannot be placed and come last, in `TaskIdOrder`.
+ */
+const inBuildOrder = (
+  ids: HashSet.HashSet<TaskId>,
+  below: (id: TaskId) => ReadonlyArray<TaskId>,
+): ReadonlyArray<TaskId> => {
+  const place = (
+    placed: ReadonlyArray<TaskId>,
+    left: ReadonlyArray<TaskId>,
+  ): ReadonlyArray<TaskId> => {
+    const isPlaced = (id: TaskId) => !HashSet.has(ids, id) || !Array.contains(left, id);
+    const isReady = (id: TaskId) => Array.every(below(id), isPlaced);
+    const ready = Array.filter(left, isReady);
+    const waiting = Array.filter(left, (id) => !isReady(id));
+    return Array.isReadonlyArrayEmpty(ready)
+      ? Array.appendAll(placed, waiting)
+      : place(Array.appendAll(placed, ready), waiting);
+  };
+  return place([], Array.sort(Array.fromIterable(ids), TaskIdOrder));
+};
+
 /**
  * The chain of `focus` over `tasks`, with the runs `opened` names open; none when `focus` names no
- * task. The column is `needsAll(focus)`, the focus, then `neededByAll(focus)`. Finished tasks next
- * to each other on one side of the focus fold into a run; the focus never does.
+ * task. Below the focus is every task it builds on, through `dependsOn` or a parent, directly or
+ * not; above it every task that builds on it. Each side is in build order. Finished tasks next to
+ * each other on one side of the focus fold into a run; the focus never does.
  */
 export const taskChainIn = (
   tasks: ReadonlyArray<ChainTask>,
@@ -74,18 +137,21 @@ export const taskChainIn = (
       const finished = HashSet.fromIterable<string>(
         Array.map(Array.filter(tasks, isFinished), (task) => task.id),
       );
-      const before = relations.needsAll(focus);
-      const after = relations.neededByAll(focus);
+      const below = belowOf(relations);
+      const needed = reachedFrom(focus, below);
+      // A task on both sides is in a cycle with the focus; it stays below.
+      const needing = HashSet.difference(
+        reachedFrom(focus, (id) => aboveOf(relations, id)),
+        needed,
+      );
+      const before = inBuildOrder(needed, below);
+      const after = inBuildOrder(needing, below);
       const column = Array.flatten([before, [focus], after]);
       const inColumn = HashSet.fromIterable<string>(column);
       const rowOf = (id: TaskId, side: Side): TaskRow => ({
         id,
         needs: Array.sort(
-          Array.dedupe(
-            Array.filterMap(relations.out(id, "needs"), ({ to }) =>
-              HashSet.has(inColumn, to.id) ? Result.succeed(TaskId.make(to.id)) : Result.failVoid,
-            ),
-          ),
+          Array.dedupe(Array.filter(below(id), (task) => HashSet.has(inColumn, task))),
           TaskIdOrder,
         ),
         side,

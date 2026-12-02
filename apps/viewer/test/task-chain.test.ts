@@ -1,7 +1,7 @@
 import { TaskId, TaskStatus } from "@prddd/contract";
 import { indexOf } from "@prddd/core/relation-index";
 import { expect, it } from "@effect/vitest";
-import { Array, HashSet, Number, Option, Record, Result, Schema } from "effect";
+import { Array, HashSet, Number, Option, Order, Record, Result, Schema } from "effect";
 
 import {
   ChainRow,
@@ -18,6 +18,8 @@ const id = (n: number): TaskId => TaskId.make(`t${n}`);
 /** A generated task: its status and the earlier tasks it needs, by how far back each is. */
 const Generated = Schema.Struct({
   status: TaskStatus,
+  /** How far back its parent is; 0 for none. A parent is often not among the tasks it needs. */
+  parentBack: Schema.Int.check(Schema.isBetween({ maximum: 6, minimum: 0 })),
   back: Schema.Array(Schema.Int.check(Schema.isBetween({ maximum: 6, minimum: 1 }))).check(
     Schema.isMaxLength(3),
   ),
@@ -33,8 +35,8 @@ interface PlanTask extends ChainTask {
 }
 
 /**
- * Tasks `t1`, `t2`, ... each needing only tasks before it, so the plan has no cycle. The nearest
- * task it needs is its parent, as a planned task's parent is one of its dependencies.
+ * Tasks `t1`, `t2`, ... each needing only tasks before it and built on a task before it, so the
+ * plan has no cycle. A parent can be outside `dependsOn`, as one from `orderedAfter` is.
  */
 const planOf = (generated: typeof Plan.Type, finished: number): ReadonlyArray<PlanTask> =>
   Array.map(generated, (task, index) => {
@@ -46,10 +48,42 @@ const planOf = (generated: typeof Plan.Type, finished: number): ReadonlyArray<Pl
     return {
       dependsOn,
       id: id(index + 1),
-      parent: Option.getOrNull(Array.last(dependsOn)),
+      parent:
+        task.parentBack > 0 && index - task.parentBack >= 0
+          ? id(index - task.parentBack + 1)
+          : null,
       status: index < finished ? "done" : task.status,
     };
   });
+
+/** The tasks `task` builds on directly: what it needs and its parent. */
+const belowIn = (tasks: ReadonlyArray<PlanTask>, task: TaskId): ReadonlyArray<TaskId> =>
+  Option.match(
+    Array.findFirst(tasks, (each) => each.id === task),
+    {
+      onNone: () => [],
+      onSome: (each) =>
+        Array.appendAll(each.dependsOn, Option.toArray(Option.fromNullOr(each.parent))),
+    },
+  );
+
+/** Every task reached from `task` by `step`, by a fixpoint over the whole plan. */
+const closureIn = (
+  tasks: ReadonlyArray<PlanTask>,
+  task: TaskId,
+  step: (from: TaskId) => ReadonlyArray<TaskId>,
+): ReadonlyArray<TaskId> => {
+  const grow = (reached: ReadonlyArray<TaskId>): ReadonlyArray<TaskId> => {
+    const next = Array.dedupe(
+      Array.appendAll(reached, Array.flatMap(Array.prepend(reached, task), step)),
+    );
+    return Array.length(next) === Array.length(reached) ? reached : grow(next);
+  };
+  return Array.sort(
+    Array.filter(grow([]), (each) => each !== task),
+    Order.String,
+  );
+};
 
 const chainOf = (tasks: ReadonlyArray<PlanTask>, pick: number, opened = {}) => {
   const focus = id((pick % Array.length(tasks)) + 1);
@@ -71,34 +105,42 @@ const isFinished = (tasks: ReadonlyArray<PlanTask>, task: TaskId): boolean =>
   );
 
 it.prop(
-  "the column is what the focus needs, the focus and what needs it, each once and in that order",
+  "below the focus is every task it builds on, by needs or parent, and above it every task built on it",
   [Plan, Pick, Finished],
   ([generated, pick, finished]) => {
     const tasks = planOf(generated, finished);
-    const { chain, focus, relations } = chainOf(tasks, pick);
+    const { chain, focus } = chainOf(tasks, pick);
     const column = chainTasksOf(chain);
-    expect(column).toEqual(
-      Array.flatten([relations.needsAll(focus), [focus], relations.neededByAll(focus)]),
+    const below = Array.take(column, chain.before);
+    const above = Array.drop(column, chain.before + 1);
+    expect(Array.get(column, chain.before)).toEqual(Option.some(focus));
+    expect(Array.sort(below, Order.String)).toEqual(
+      closureIn(tasks, focus, (task) => belowIn(tasks, task)),
+    );
+    expect(Array.sort(above, Order.String)).toEqual(
+      closureIn(tasks, focus, (task) =>
+        Array.filterMap(tasks, (each) =>
+          Array.contains(belowIn(tasks, each.id), task) ? Result.succeed(each.id) : Result.failVoid,
+        ),
+      ),
     );
     expect(Array.length(Array.dedupe(column))).toBe(Array.length(column));
   },
 );
 
 it.prop(
-  "every task in the column comes after every task in the column that it needs",
+  "every task in the column comes after every task in the column it needs or is built on",
   [Plan, Pick, Finished],
   ([generated, pick, finished]) => {
     const tasks = planOf(generated, finished);
     const column = chainTasksOf(chainOf(tasks, pick).chain);
     const positions = Record.fromEntries(Array.map(column, (task, at) => [task, at] as const));
     Array.forEach(column, (task, at) =>
-      Array.forEach(
-        Option.getOrThrow(Array.findFirst(tasks, (each) => each.id === task)).dependsOn,
-        (needed) =>
-          Option.match(Record.get(positions, needed), {
-            onNone: () => undefined,
-            onSome: (before) => expect(before).toBeLessThan(at),
-          }),
+      Array.forEach(belowIn(tasks, task), (needed) =>
+        Option.match(Record.get(positions, needed), {
+          onNone: () => undefined,
+          onSome: (before) => expect(before).toBeLessThan(at),
+        }),
       ),
     );
   },
@@ -163,7 +205,7 @@ it.prop(
 );
 
 it("a focus that names no task has no chain", () => {
-  const tasks = planOf([{ back: [], status: "pending" }], 0);
+  const tasks = planOf([{ back: [], parentBack: 0, status: "pending" }], 0);
   expect(Option.isNone(taskChainIn(tasks, indexOf({ tasks }), id(99), {}))).toBe(true);
 });
 

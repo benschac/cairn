@@ -1,12 +1,18 @@
 import { UiStruct } from "@effect/ui";
-import { TaskId } from "@prddd/contract";
+import { TaskId, type Link, type Trace } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Array, Effect, Option, Result } from "effect";
 
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
-import { ChainRow, chainCountsOf, runLabelOf, taskChainOf } from "../src/task-chain.ts";
+import {
+  ChainRow,
+  chainCountsOf,
+  chainTasksOf,
+  runLabelOf,
+  taskChainOf,
+} from "../src/task-chain.ts";
 import { linkRoute } from "../src/route.ts";
 import { FocusDetailHeading, update } from "../src/update.ts";
 import { urlFromString } from "../src/url.ts";
@@ -215,15 +221,55 @@ it.effect("a task row in a spec card opens its detail and leaves the diagram as 
   }),
 );
 
-it("opening a link puts the diagram back, so a stack step finds its box", () => {
-  const chained = UiStruct.evolve(reading, {
-    reader: (reader) => UiStruct.evolve(reader, { maybeChained: () => Option.some(FOCUS) }),
-  });
-  const link = [{ kind: "stack" as const, root: TaskId.make("t45") }];
-  const url = Option.getOrThrow(
-    urlFromString(`http://localhost:4310${Option.getOrThrow(linkRoute.print(link))}`),
-  );
-  const { model } = update(chained, Message.ChangedUrl({ url }));
+const chained = UiStruct.evolve(reading, {
+  reader: (reader) => UiStruct.evolve(reader, { maybeChained: () => Option.some(FOCUS) }),
+});
+const offChain = Option.getOrThrow(
+  Array.findFirst(demoTrace.tasks, (task) => !Array.contains(chainTasksOf(chain), task.id)),
+).id;
+const opened = (link: Link) =>
+  update(
+    chained,
+    Message.ChangedUrl({
+      url: Option.getOrThrow(
+        urlFromString(`http://localhost:4310${Option.getOrThrow(linkRoute.print(link))}`),
+      ),
+    }),
+  ).model;
+
+it("opening a stack link puts the diagram back, so the step finds its box", () => {
+  const model = opened([{ kind: "stack", root: TaskId.make("t45") }]);
   assert(model.reader.maybeChained).toEqual(Option.none());
   assert(Option.isSome(model.reader.maybeFocus)).toBe(true);
+});
+
+it("a task link keeps the chain when it shows the task, and puts the diagram back when not", () => {
+  assert(opened([{ id: runTask, kind: "task" }]).reader.maybeChained).toEqual(Option.some(FOCUS));
+  assert(opened([{ id: offChain, kind: "task" }]).reader.maybeChained).toEqual(Option.none());
+});
+
+/** The chain left after a click on the task's search result. */
+const selected = (id: TaskId) =>
+  update(chained, Message.ClickedSearchResult({ node: { id, kind: "task" } })).model.reader
+    .maybeChained;
+
+it("a searched task outside the chain puts the diagram back; one in it keeps the chain", () => {
+  assert(selected(runTask)).toEqual(Option.some(FOCUS));
+  assert(selected(offChain)).toEqual(Option.none());
+});
+
+/** The chain left after the trace is refreshed to `trace`. */
+const refreshed = (trace: Trace) =>
+  update(chained, Message.SettledLoadTrace({ result: Result.succeed(trace) })).model.reader
+    .maybeChained;
+
+it("a refreshed trace without the focus clears the chain, so Escape unpins next", () => {
+  assert(refreshed(demoTrace)).toEqual(Option.some(FOCUS));
+  assert(
+    refreshed(
+      UiStruct.evolve(demoTrace, {
+        tasks: (tasks) => Array.filter(tasks, (task) => task.id !== FOCUS),
+      }),
+    ),
+  ).toEqual(Option.none());
 });
