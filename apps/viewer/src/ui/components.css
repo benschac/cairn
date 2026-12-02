@@ -2391,6 +2391,15 @@ li[data-item] > p > .links-button {
   visibility: hidden;
 }
 
+/*
+ * A jump to a section puts its heading just above the line the scroll tracker reads (TOP_LINE,
+ * 140px), so the section jumped to stays current even when the next heading is close under it.
+ */
+.reading [data-section],
+.reading [data-item] {
+  scroll-margin-top: 120px;
+}
+
 .reading .prd-body {
   max-width: 760px;
   margin: 0 auto;
@@ -2774,7 +2783,8 @@ li[data-item] > p > .links-button {
  */
 @media (max-width: 900px) {
   .reader[data-layout="reader"] .topbar,
-  .reader[data-layout="ledger"] .topbar {
+  .reader[data-layout="ledger"] .topbar,
+  .reader[data-layout="stacks"] .topbar {
     flex-wrap: wrap;
     height: auto;
     min-height: 52px;
@@ -2888,9 +2898,5 @@ li[data-item] > p > .links-button {
   .ledger-detail,
   .ledger-detail > td {
     display: block;
-  }
-
-  .ledger-task-status {
-    display: none;
   }
 }

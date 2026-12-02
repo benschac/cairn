@@ -296,6 +296,9 @@ const detailTrailed = (model: Model, trail: Trail): Return => {
 
 const isPrdSection = Schema.is(PrdSectionId);
 
+/** A search node the PRD document shows: a PRD section, not a spec section or a task. */
+const isPrdNode = (node: Node): boolean => Node.guards.section(node) && isPrdSection(node.id);
+
 /**
  * What a link holds is cleared before its steps apply: the pin, the passage, the focus, the trail,
  * the code view and its highlighted turn. A task's chain stays unless a step needs the diagram. A link opens on the reader unless a step opens code.
@@ -315,6 +318,10 @@ const clearedForLink = (model: Model): Model =>
       }),
     screen: () => Screen.Reader(),
   });
+
+/** A navigation target in the PRD must be visible before the pane can scroll to it. */
+const documentRevealed = (model: Model): Model =>
+  model.layout === "ledger" ? UiStruct.evolve(model, { layout: () => "reader" }) : model;
 
 /** Pins the section or item. Pinning another one leaves the statement a link opened behind. */
 const pinnedOn = (model: Model, id: PrdSectionId): Model =>
@@ -377,8 +384,10 @@ const specPassageOpened = (trace: Trace, model: Model, passage: typeof PassageSt
   );
   return Array.match(implemented, {
     onEmpty: () => trailedOn(marked(model, passage), { id, kind: "section" }),
+    // The card is in the stacks' spec pane, so the link opens there.
     onNonEmpty: (prds) =>
       UiStruct.evolve(marked(model, passage), {
+        layout: () => "stacks",
         reader: (reader) =>
           UiStruct.evolve(reader, {
             maybeLinkedStatement: (maybeLinked) =>
@@ -437,14 +446,17 @@ const appliedStep = (trace: Trace, model: Model, step: Step): Model =>
     lines: (lines) =>
       inCode(model, (code) => UiStruct.evolve(code, { maybeLines: () => Option.some(lines) })),
     note: () => model,
-    statement: ({ id }) => statementLinked(model, id),
+    statement: ({ id }) => statementLinked(documentRevealed(model), id),
     passage: (passage) =>
       isPrdSection(passage.section)
-        ? marked(pinnedOn(shownInPrd(model, passage.section), passage.section), passage)
+        ? marked(
+            pinnedOn(shownInPrd(documentRevealed(model), passage.section), passage.section),
+            passage,
+          )
         : specPassageOpened(trace, model, passage),
     section: ({ id }) =>
       isPrdSection(id)
-        ? pinnedOn(shownInPrd(model, id), id)
+        ? pinnedOn(shownInPrd(documentRevealed(model), id), id)
         : trailedOn(model, { id: SectionId.make(id), kind: "section" }),
     // A stack or segment is a box in the diagram, which a chain replaces.
     segment: (focus) =>
@@ -727,10 +739,8 @@ const resizeByPointer = (resize: Resize, pointerId: number) =>
   );
 
 /**
- * A result chosen by Enter or a click in the reader: it is active, which makes its first PRD
- * section current while it stays so. Its place in each pane is brought into view. A spec section
- * that implements no PRD section has no card to go to, so it opens in the detail panel, the one
- * case where a result opens the panel. Nothing here moves focus.
+ * A result chosen in the menu becomes active, which makes its first PRD section current.
+ * A spec section or task without a visible pane to scroll to opens in the detail panel.
  */
 const selectedInReader = (model: Model, node: Node): Return => {
   const chosenModel = UiStruct.evolve(model, {
@@ -748,18 +758,21 @@ const selectedInReader = (model: Model, node: Node): Return => {
     Option.all({ result: resultOf(resultsOf(selected.search), node), trace: traceOf(model) }),
     {
       onNone: () => ({ model: selected }),
-      onSome: ({ result, trace }) =>
-        isCardless(trace, node)
-          ? {
-              model: UiStruct.evolve(selected, {
-                detail: () => openedOn(node),
-                isCostOpen: () => false,
-              }),
-            }
-          : {
-              commands: [ScrollSearchTargets.make({ targets: targetsOf(result) })],
-              model: selected,
-            },
+      onSome: ({ result, trace }) => {
+        // Outside the stacks, tasks and spec sections have no pane to scroll to.
+        const opensDetail = model.layout !== "stacks" && !isPrdNode(node);
+        if (opensDetail || isCardless(trace, node)) {
+          const detail = UiStruct.evolve(selected, {
+            detail: () => openedOn(node),
+            isCostOpen: () => false,
+          });
+          return opensDetail ? withDetailRequested(detail) : { model: detail };
+        }
+        return {
+          commands: [ScrollSearchTargets.make({ targets: targetsOf(result) })],
+          model: documentRevealed(selected),
+        };
+      },
     },
   );
 };
@@ -849,18 +862,19 @@ const shownInPrd = (model: Model, id: PrdReference): Model =>
  */
 const chipClicked = (model: Model, id: PrdReference): Return => ({
   commands: [ScrollPrdSection.make({ id })],
-  model: UiStruct.evolve(shownInPrd(model, id), {
+  model: UiStruct.evolve(shownInPrd(documentRevealed(model), id), {
     reader: (reader) => UiStruct.evolve(reader, { maybeMarked: () => Option.some(id) }),
   }),
 });
 
 /**
- * The section the reader was reading, scrolled back to the top of a PRD pane drawn again: the
- * pinned section, else the one at the top. None before the pane was measured.
+ * The section the reader was reading, scrolled back to the top of a PRD pane drawn again: the one
+ * at the top, else the pinned one; the pin stays as it was. None before the pane was measured.
  */
 const readingPlaceKept = (model: Model) =>
-  Array.map(Option.toArray(currentOf(model.reader, Option.none())), (id) =>
-    ScrollPrdSection.make({ id }),
+  Array.map(
+    Option.toArray(Option.orElse(model.reader.maybeAtTop, () => model.reader.maybePinned)),
+    (id) => ScrollPrdSection.make({ id }),
   );
 
 /**
@@ -879,14 +893,18 @@ const layoutChosen = (model: Model, layout: Layout): Return =>
 
 /**
  * A section chosen in the outline becomes the current section at once, unpinned, and the PRD
- * scrolls to it; a folded section opens first, so there is something to scroll to.
+ * scrolls to it; a folded section opens first, so there is something to scroll to. A search's
+ * preview ends, so it no longer stands in for the section chosen.
  */
 const outlineSectionChosen = (model: Model, id: PrdSectionId): Return => ({
   commands: [ScrollPrdSection.make({ id })],
   model: UiStruct.evolve(shownInPrd(unmarked(model), id), {
+    search: () => NO_SEARCH,
     reader: (reader) =>
       UiStruct.evolve(reader, {
         maybeAtTop: () => Option.some(id),
+        maybeLinkedStatement: () => Option.none(),
+        maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
         maybePinned: () => Option.none(),
       }),
   }),
@@ -1334,7 +1352,7 @@ const updated = (model: Model, message: Message): Return =>
     // An item in a folded section is shown first, so there is something to scroll to.
     ClickedTraceSection: ({ id }) => ({
       commands: [ScrollPrdSection.make({ id })],
-      model: shownInPrd(model, id),
+      model: shownInPrd(documentRevealed(model), id),
     }),
     ClickedLayout: ({ layout }) => layoutChosen(model, layout),
     ClickedOutlineSection: ({ id }) => outlineSectionChosen(model, id),

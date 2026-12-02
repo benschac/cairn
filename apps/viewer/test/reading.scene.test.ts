@@ -1,13 +1,15 @@
 import { UiStruct } from "@effect/ui";
-import { PrdSectionId } from "@prddd/contract";
+import { PrdSectionId, Step } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, Option, Struct } from "effect";
+import { Array, Effect, Option, Schema, String, Struct } from "effect";
 
 import { demoTrace } from "../src/demo.ts";
 import { init } from "../src/init.ts";
+import { MenuAction, menuResultsOf } from "../src/menu.ts";
 import { Message } from "../src/message.ts";
 import { TraceData, type Model } from "../src/model.ts";
 import { cardsOf } from "../src/reader.ts";
+import { indexOf, NO_SEARCH, SearchState } from "../src/search.ts";
 import { filteredRows, ledgerOf } from "../src/reading.ts";
 import { linkRoute } from "../src/route.ts";
 import { FocusOutlineEntry, ScrollPrdSection, update } from "../src/update.ts";
@@ -283,4 +285,89 @@ it("a link to a stack opens the stacks, and a link to a task keeps the reader", 
   assert(task.layout).toBe("reader");
   assert(Array.map(task.detail, (node) => node.id)).toEqual(["t197"]);
   assert(Option.isSome(linkRoute.print([]))).toBe(true);
+});
+
+const decodeStep = Schema.decodeUnknownSync(Step);
+
+interface Returned {
+  readonly commands?: ReadonlyArray<{ readonly args?: unknown; readonly name: string }>;
+}
+
+/** The names of the commands an update asked for. */
+const namesOf = (result: Returned) =>
+  Array.map(
+    Option.getOrElse(Option.fromUndefinedOr(result.commands), () => []),
+    (command) => command.name,
+  );
+
+/** The first words of a spec section's prose: a passage a link can quote. */
+const specQuoteOf = (id: string) =>
+  Option.getOrThrow(
+    Option.flatMap(
+      Array.findFirst(indexOf(demoTrace).content, (each) => each.node.id === id),
+      (found) =>
+        Option.map(
+          Array.findFirst(found.fields, (field) => field.kind === "prose"),
+          (field) => Array.join(Array.take(String.split(String.trim(field.text), /\s+/u), 4), " "),
+        ),
+    ),
+  );
+
+it("a link to a passage of a spec section opens the stacks, where its card is", () => {
+  const SPEC = "spec.package-layout";
+  const link = [decodeStep({ kind: "passage", quote: specQuoteOf(SPEC), section: SPEC })];
+  const passage = update(
+    opened,
+    Message.ChangedUrl({ url: urlOf(Option.getOrThrow(linkRoute.print(link))) }),
+  ).model;
+  assert(passage.layout).toBe("stacks");
+  assert(Option.isSome(passage.reader.maybePassage)).toBe(true);
+  assert(passage.detail).toEqual([]);
+});
+
+const menuSelection = (model: Model, query: string, id: string) => {
+  const menu = update(model, Message.ClickedMenuTrigger()).model;
+  const queried = update(menu, Message.ChangedMenuQuery({ query })).model;
+  const index = Array.findFirstIndex(
+    menuResultsOf(queried),
+    ({ action }) => MenuAction.guards.Select(action) && action.node.id === id,
+  );
+  return update(queried, Message.ClickedMenuResult({ index: Option.getOrThrow(index) }));
+};
+
+it("outside the stacks, a task chosen from search opens its detail and a PRD section shows in the reader", () => {
+  const task = menuSelection(opened, "t197", "t197");
+  assert(Array.map(task.model.detail, (node) => node.id)).toEqual(["t197"]);
+  assert(Array.contains(namesOf(task), "ScrollSearchTargets")).toBe(false);
+  assert(Array.contains(namesOf(task), "FetchPatch")).toBe(true);
+
+  const inLedger = UiStruct.evolve(opened, { layout: () => "ledger" });
+  const section = menuSelection(inLedger, "Workspaces and PRDs", WORKSPACES);
+  assert(section.model.layout).toBe("reader");
+  assert(Array.contains(namesOf(section), "ScrollSearchTargets")).toBe(true);
+});
+
+it("choosing a section in the outline ends a search's preview", () => {
+  const { model: searching } = menuSelection(opened, "Workspaces and PRDs", WORKSPACES);
+  assert(SearchState.guards.Matches(searching.search)).toBe(true);
+  const chosen = update(searching, Message.ClickedOutlineSection({ id: prd("prd.goal") })).model;
+  assert(chosen.search).toEqual(NO_SEARCH);
+});
+
+it("going to the stacks scrolls back to the section being read, not the pin, and keeps the pin", () => {
+  const pinnedElsewhere = UiStruct.evolve(opened, {
+    reader: (reader) =>
+      UiStruct.evolve(reader, {
+        maybeAtTop: () => Option.some(prd(LAUNCH)),
+        maybePinned: () => Option.some(prd("prd.goal")),
+      }),
+  });
+  const stacks = update(pinnedElsewhere, Message.ClickedLayout({ layout: "stacks" }));
+  assert(
+    Array.map(
+      Option.getOrElse(Option.fromUndefinedOr(stacks.commands), () => []),
+      (command) => [command.name, command.args],
+    ),
+  ).toEqual([["ScrollPrdSection", { id: prd(LAUNCH) }]]);
+  assert(stacks.model.reader.maybePinned).toEqual(Option.some(prd("prd.goal")));
 });
