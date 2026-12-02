@@ -20,6 +20,7 @@ import {
   Option,
   Path,
   Predicate,
+  PubSub,
   Record,
   Ref,
   Runtime,
@@ -40,6 +41,16 @@ import { createFile } from "../../packages/cli/src/atomic-write.ts";
 import { callbackOf, readAuth } from "./env-file.ts";
 import { type IsFree, localPlanOf, type LocalPorts } from "./plan.ts";
 import { HOSTED_DECLARATION, localRunner } from "./runner.ts";
+import {
+  type Mailbox,
+  MailNeverPrinted,
+  peopleBlock,
+  printedLink,
+  recordSeeded,
+  seed,
+  type Seeded,
+  wipedUnlessSeeded,
+} from "./seed.ts";
 
 const VIEWER = join(import.meta.dirname, "../../apps/viewer");
 
@@ -74,6 +85,9 @@ const TAIL = 40;
 
 /** How many lines `startedStack` keeps for a caller that asks what was printed so far. */
 const KEPT = 5_000;
+
+/** How long a printed mail line may take to appear after the request that causes it. */
+const MAIL_WITHIN = "10 seconds";
 
 /** The file in the data directory that says a command is running on it. */
 const RUNNING_FILE = "running.json";
@@ -117,6 +131,35 @@ class NotReady extends Schema.TaggedError<NotReady, { readonly brand: unique sym
   }
 }
 
+/**
+ * The Worker's printed mail, read from the lines the command passes on. A link is looked for only in
+ * lines printed after the request that causes it, so a link of an earlier sign-in is never taken.
+ */
+const mailboxOf = (printed: PubSub.PubSub<string>): Mailbox => ({
+  linkAfter: (email, subject, send) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const lines = yield* PubSub.subscribe(printed);
+        yield* send;
+        const found = yield* Stream.fromSubscription(lines).pipe(
+          Stream.map((line) => printedLink(line, email, subject)),
+          Stream.filter(Option.isSome),
+          Stream.runHead,
+        );
+        return yield* Effect.fromOption(Option.flatten(found));
+      }),
+    ).pipe(
+      Effect.timeoutOrElse({
+        duration: MAIL_WITHIN,
+        orElse: () => Effect.fail(new MailNeverPrinted({ email, subject })),
+      }),
+      // The stream ends only with the stack, and no line then is no link.
+      Effect.catchTag("NoSuchElementError", () =>
+        Effect.fail(new MailNeverPrinted({ email, subject })),
+      ),
+    ),
+});
+
 /** Whether a server can listen with these options: not when something holds the address. */
 const canListen = (options: ListenOptions) =>
   Effect.callback<boolean>((resume) => {
@@ -153,24 +196,29 @@ const isAlive = (pid: number) =>
     catch: (error) => Predicate.hasProperty(error, "code") && error.code === "EPERM",
   }).pipe(Effect.as(true), Effect.catch(Effect.succeed));
 
-/** The lines the command prints once the stack answers. Seeding adds the people to sign in as. */
+/** The lines the command prints once the stack answers, and the people to sign in as. */
 const addressBlock = (shown: {
   readonly address: string;
   readonly workerAddress: string;
   readonly dataDir: string;
   readonly providers: ReadonlyArray<string>;
+  readonly seeded: Seeded;
 }) =>
   Array.appendAll(
-    [
-      "prddd hosted, running locally",
-      `  open     ${shown.address}`,
-      `  worker   ${shown.workerAddress}`,
-      `  data     ${shown.dataDir}   (pnpm dev:hosted --reset starts from nothing)`,
-    ],
-    Array.map(
-      shown.providers,
-      (provider) => `  ${provider}   register the callback ${callbackOf(shown.address, provider)}`,
+    Array.appendAll(
+      [
+        "prddd hosted, running locally",
+        `  open     ${shown.address}`,
+        `  worker   ${shown.workerAddress}`,
+        `  data     ${shown.dataDir}   (pnpm dev:hosted --reset starts from nothing)`,
+      ],
+      Array.map(
+        shown.providers,
+        (provider) =>
+          `  ${provider}   register the callback ${callbackOf(shown.address, provider)}`,
+      ),
     ),
+    peopleBlock(shown.seeded),
   );
 
 /** A path as the person reading the output would type it: relative to where they are, when below it. */
@@ -250,24 +298,17 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
       Effect.ignore,
     ),
   );
-  // A reset empties the directory but for the claim just made.
-  if (options.reset)
-    yield* fs.readDirectory(dataDir).pipe(
-      Effect.map(Array.filter((entry) => entry !== RUNNING_FILE)),
-      Effect.flatMap((entries) =>
-        Effect.forEach(
-          entries,
-          (entry) => fs.remove(path.join(dataDir, entry), { recursive: true, force: true }),
-          { discard: true },
-        ),
-      ),
-    );
+  // A reset empties the directory but for the claim just made. So does a directory with no seed
+  // record: it holds a first start or a seed that was interrupted.
+  const alreadySeeded = yield* wipedUnlessSeeded(dataDir, options.reset);
 
   const output = yield* Ref.make(Array.empty<string>());
+  const printed = yield* PubSub.unbounded<string>();
   const printing = yield* Ref.make(false);
   const tail = Ref.get(output).pipe(Effect.map(Array.takeRight(TAIL)));
   const say = (line: string) =>
     Ref.update(output, (lines) => Array.takeRight(Array.append(lines, line), KEPT)).pipe(
+      Effect.andThen(PubSub.publish(printed, line)),
       Effect.andThen(Ref.get(printing)),
       Effect.flatMap((on) => (on ? onLine(line) : Effect.void)),
     );
@@ -328,8 +369,16 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
     }),
   );
 
-  // Step 7, seeding, goes here: when the data is new, the seed adds the workspace and its people
-  // before the address is printed (spec.hosted-launch.local-development.sign-in-and-seed-data).
+  // Step 7: when the data is new, the seed adds the workspace and its people before the address is
+  // printed. A failed seed leaves no record, so the next start wipes what it made and begins again.
+  const seeded = yield* Option.match(alreadySeeded, {
+    onSome: Effect.succeed,
+    onNone: () =>
+      seed({ origin: address, mailbox: mailboxOf(printed) }).pipe(
+        Effect.tap((made) => recordSeeded(dataDir, made)),
+        Effect.raceFirst(Deferred.await(exited)),
+      ),
+  });
 
   yield* Ref.set(printing, true);
   yield* Effect.forEach(
@@ -338,6 +387,7 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
       workerAddress: worker.address,
       dataDir: shownPath(path, dataDir),
       providers: auth.providers,
+      seeded,
     }),
     say,
     { discard: true },
@@ -346,6 +396,7 @@ const startedStack = Effect.fn("startedStack")(function* (options: StartedStackO
   return {
     address,
     workerAddress: worker.address,
+    seeded,
     /** Everything printed so far, the children's lines and the address block. */
     lines: Ref.get(output),
     /** Never succeeds: fails with `ChildExited` when the Worker or the viewer stops. */
@@ -398,8 +449,9 @@ const command = Command.make(
       return yield* stack.exited;
     }).pipe(
       Effect.scoped,
-      Effect.tapErrorTag(["AlreadyRunning", "ChildExited", "NotReady", "NotInCheckout"], (error) =>
-        Console.error(error.message),
+      Effect.tapErrorTag(
+        ["AlreadyRunning", "ChildExited", "NotReady", "NotInCheckout", "SeedFailed"],
+        (error) => Console.error(error.message),
       ),
     ),
 ).pipe(Command.withDescription("Start the hosted Worker and the viewer on this machine"));
