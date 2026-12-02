@@ -31,7 +31,7 @@ import {
 } from "effect";
 import { buildTrace } from "./api.ts";
 import { replaceFile } from "./atomic-write.ts";
-import { connectedRepo } from "./connect-files.ts";
+import { checkedConnectEntry, connectedRepo } from "./connect-files.ts";
 import { credentialsFor, syncIdentity } from "./credentials.ts";
 import { apiFor, ConnectError } from "./hosted-client.ts";
 import { storedNotes } from "./load-trace.ts";
@@ -114,6 +114,8 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   readonly current: RevisionId | null;
   readonly reader: Client;
   readonly editor: Client;
+  /** Whether `editor` is a person: an agent cannot save a revision. */
+  readonly canSave: boolean;
 }) {
   const { kind, directory, recorded, reader, editor } = input;
   const path = yield* Path.Path;
@@ -123,13 +125,23 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
   const params = { id: input.documentId };
   const read = (rev: RevisionId) =>
     reader.call(reader.api.revisions.read({ params: { id: input.documentId, rev } }));
+  // A link could publish a file from outside the checkout.
+  yield* checkedConnectEntry(file, "File");
+  yield* checkedConnectEntry(conflictCopy, "File");
   const local = yield* readOptional(file);
   const localHash = Option.map(local, sha256);
-  // A conflict copy that is still the hosted current text is what the person merged against.
+  // A conflict copy that is still the hosted current text, with the local file edited after it was
+  // written, is what the person merged against. Until then the conflict stands.
   const merged = yield* Effect.gen(function* () {
-    if (input.current === null) return Option.none<Mark>();
+    if (input.current === null || Option.isNone(local)) return Option.none<Mark>();
     const copy = yield* readOptional(conflictCopy);
     if (Option.isNone(copy)) return Option.none<Mark>();
+    const [mine, theirs] = yield* Effect.all([fs.stat(file), fs.stat(conflictCopy)]);
+    const editedAfter = Option.getOrElse(
+      Option.zipWith(mine.mtime, theirs.mtime, (a, b) => a.getTime() > b.getTime()),
+      () => false,
+    );
+    if (!editedAfter) return Option.none<Mark>();
     const hosted = yield* read(input.current);
     return sha256(copy.value) === hosted.hash ? Option.some(markOf(hosted)) : Option.none<Mark>();
   });
@@ -160,8 +172,17 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
         : Effect.void,
       { mark, conflict: Option.none<string>() },
     );
-  if (Option.isSome(localHash) && localChanged && remoteChanged && input.current !== null)
-    return yield* Effect.flatMap(read(input.current), conflict);
+  if (Option.isSome(localHash) && localChanged && remoteChanged && input.current !== null) {
+    const hosted = yield* read(input.current);
+    // The same text on both sides, as after a sync that stopped before it recorded, is no conflict.
+    return yield* Option.contains(localHash, hosted.hash)
+      ? settled(Option.some(markOf(hosted)))
+      : conflict(hosted);
+  }
+  if (localChanged && !input.canSave) {
+    yield* Console.log(`.cairn/${fileOf(kind)} has edits that wait for a person's session.`);
+    return { mark: recorded, conflict: Option.none<string>() };
+  }
   if (localChanged && Option.isSome(local) && Option.isSome(localHash)) {
     const saved = yield* editor
       .call(
@@ -248,6 +269,17 @@ const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
   detail: string,
 ) {
   const events = yield* loadEvents;
+  const actor = `human:${approval.by.name}` as const;
+  // A sync that stopped after appending and before recording finds its own line.
+  const appended = Array.some(
+    events,
+    (event) =>
+      event.kind !== "usage" &&
+      event.taskId === approval.task &&
+      event.actor === actor &&
+      event.detail === detail,
+  );
+  if (appended) return;
   const now = yield* DateTime.now;
   const ts = Array.reduce(
     Array.filter(events, (event) => event.taskId === approval.task),
@@ -257,7 +289,7 @@ const appendApproval = Effect.fn("connectSync.appendApproval")(function* (
   yield* Effect.try({
     try: () =>
       appendEvent(file, {
-        actor: `human:${approval.by.name}`,
+        actor,
         detail,
         status: "done",
         taskId: approval.task,
@@ -342,23 +374,30 @@ export const syncOnce = Effect.fn("connect.sync")(function* () {
 
   // 1. Documents
   const view = yield* reader.call(reader.api.documents.read({ params }));
-  const common = { directory, documentId, reader, editor };
+  const common = {
+    directory,
+    documentId,
+    reader,
+    editor,
+    canSave: session !== null || identity.kind === "user",
+  };
+  // Each document is recorded before the next is synced, so a failure in one keeps the other.
   const prd = yield* syncDocument({
     ...common,
     kind: "prd",
     recorded: Option.some(start.prd),
     current: view.current.prd,
   });
+  const prdMark = Option.getOrElse(prd.mark, () => start.prd);
+  if (!sameMark(prdMark, start.prd)) yield* record(Struct.assign({ prd: prdMark }));
   const spec = yield* syncDocument({
     ...common,
     kind: "spec",
     recorded: Option.fromNullOr(start.spec),
     current: view.current.spec,
   });
-  const prdMark = Option.getOrElse(prd.mark, () => start.prd);
   const specMark = Option.getOrNull(spec.mark);
-  if (!sameMark(prdMark, start.prd) || !sameMark(specMark, start.spec))
-    yield* record(Struct.assign({ prd: prdMark, spec: specMark }));
+  if (!sameMark(specMark, start.spec)) yield* record(Struct.assign({ spec: specMark }));
 
   // 2. Events
   const eventsFile = path.join(directory, "events.jsonl");

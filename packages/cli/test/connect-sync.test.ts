@@ -197,6 +197,7 @@ const connected = <A, E>(
   options: {
     readonly files?: Record<string, string>;
     readonly agent?: boolean;
+    readonly person?: boolean;
   },
   body: (input: {
     readonly root: string;
@@ -204,6 +205,8 @@ const connected = <A, E>(
     readonly fake: ReturnType<typeof makeHosted>;
     readonly read: (name: string) => Effect.Effect<string, unknown>;
     readonly write: (name: string, text: string) => Effect.Effect<void, unknown>;
+    /** Sets a file's modification time to `seconds` after 1970. */
+    readonly age: (name: string, seconds: number) => Effect.Effect<void, unknown>;
   }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
 ) =>
   Effect.gen(function* () {
@@ -238,7 +241,8 @@ const connected = <A, E>(
       Layer.succeed(FetchHttpClient.Fetch, fake.fetch),
       ConfigProvider.layer(ConfigProvider.fromEnvRecord({ HOME: home })),
     );
-    yield* saveCredential(origin, Redacted.make("person")).pipe(Effect.provide(repo));
+    if (options.person !== false)
+      yield* saveCredential(origin, Redacted.make("person")).pipe(Effect.provide(repo));
     if (options.agent === true)
       yield* saveCredential(origin, Redacted.make("agent"), {
         name: "ci",
@@ -254,6 +258,7 @@ const connected = <A, E>(
       fake,
       read: (name) => fs.readFileString(path.join(cairn, name)),
       write: (name, text) => fs.writeFileString(path.join(cairn, name), text),
+      age: (name, seconds) => fs.utimes(path.join(cairn, name), seconds, seconds),
     });
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
@@ -261,7 +266,7 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Exit.findErrorOption(exit)) : undefined;
 
 it.live("each direction of the document step works, and a conflict leaves prd.md unchanged", () =>
-  connected({}, ({ sync, fake, read, write }) =>
+  connected({}, ({ sync, fake, read, write, age }) =>
     Effect.gen(function* () {
       yield* write("prd.md", "# Launch plan\n\nLocal edit.\n");
       const pushed = yield* sync;
@@ -291,6 +296,16 @@ it.live("each direction of the document step works, and a conflict leaves prd.md
       const kept = yield* read("connect.json");
       expect(kept).toContain(remote.id);
 
+      // Running the sync again without merging keeps the conflict and publishes nothing.
+      yield* age("prd.md", 100);
+      yield* age("prd.hosted.md", 200);
+      const unmerged = yield* Effect.exit(sync);
+      expect(Exit.isFailure(unmerged)).toBe(true);
+      expect(fake.hosted.saves).toHaveLength(1);
+      const stillMine = yield* read("prd.md");
+      expect(stillMine).toBe(mine);
+
+      yield* age("prd.hosted.md", 200);
       yield* write("prd.md", "# Launch plan\n\nMine and theirs.\n");
       const resolved = yield* sync;
       expect(Option.getOrThrow(Array.last(fake.hosted.saves)).base).toBe(theirs.id);
@@ -432,4 +447,28 @@ it.live("an approval made in the room is appended once, and status then shows th
         expect(Array.map(trace.tasks, (t) => [t.id, t.status])).toEqual([["t1", "done"]]);
       }),
   ),
+);
+
+it.live(
+  "an agent with no person session reports progress and leaves a local edit for a person",
+  () =>
+    connected(
+      {
+        agent: true,
+        person: false,
+        files: {
+          "events.jsonl": statusLine(1) + "\n",
+          "prd.md": "# Launch plan\n\nLocal edit.\n",
+        },
+      },
+      ({ sync, fake, read }) =>
+        Effect.gen(function* () {
+          const synced = yield* sync;
+          expect(fake.hosted.saves).toHaveLength(0);
+          expect(Array.map(fake.hosted.events, (e) => e.token)).toEqual(["agent"]);
+          expect(synced.prd.revision).toBe("rev_000000000001");
+          const kept = yield* read("prd.md");
+          expect(kept).toBe("# Launch plan\n\nLocal edit.\n");
+        }),
+    ),
 );
