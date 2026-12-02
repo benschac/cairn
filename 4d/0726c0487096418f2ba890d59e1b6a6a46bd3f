@@ -1,0 +1,23 @@
+packages/cli/test/plan-part.test.ts
+  s_2e010eb98e75fd::t_d40adc0ef290ba 433-444
+.cairn/prd.md
+  s_2e010eb98e75fd::t_d40adc0ef290ba 414
+apps/viewer/src/demo-trace.json
+  s_2e010eb98e75fd::t_d40adc0ef290ba 225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4d0726c0487096418f2ba890d59e1b6a6a46bd3f",
+  "prompts": {},
+  "sessions": {
+    "s_2e010eb98e75fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9789eb3-1394-4fc6-9b80-5ee540462e75",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
