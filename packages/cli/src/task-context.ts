@@ -1,6 +1,6 @@
 import type { Section, SpecSectionId } from "@prddd/contract";
 import type { Item } from "@prddd/core/items";
-import { Array, HashSet, Option } from "effect";
+import { Array, HashSet, Option, Record } from "effect";
 
 import { sectionsMarkdownOf } from "./refine.ts";
 
@@ -21,8 +21,9 @@ const idsIn = (sections: ReadonlyArray<Section>, ids: HashSet.HashSet<string>) =
  * What `Planner.tasks` is sent of the PRD and the spec (`spec.planning.planner-service`), each in
  * document order:
  *
- * - of the spec, the sections in `targets`, which the call drafts tasks for, and the sections
- *   those name in `Depends on`, a key a section also inherits from the sections above it;
+ * - of the spec, the sections in `targets`, which the call drafts tasks for, the sections above
+ *   each in the heading tree, whose keys it inherits, and the sections it names in `Depends on`,
+ *   inherited ones included;
  * - of the PRD, the sections the targets name in `Implements`, `Defers` and `Context`. A list
  *   item named there brings the section that holds it.
  *
@@ -39,9 +40,25 @@ export const taskContextOf = (
   const drafting = Array.filter(spec.sections, ({ id }) =>
     Option.exists(Option.fromUndefinedOr(id), (own) => HashSet.has(wanted, own)),
   );
-  const needed = HashSet.union(
-    wanted,
-    HashSet.fromIterable<string>(Array.flatMap(drafting, ({ keys }) => keys.dependsOn)),
+  const parents: Record.ReadonlyRecord<string, string> = Record.fromEntries(
+    Array.getSomes(
+      Array.map(spec.sections, ({ id, parent }) =>
+        Option.all([Option.fromUndefinedOr(id), Option.fromUndefinedOr(parent)]),
+      ),
+    ),
+  );
+  /** The sections above `id`, nearest first. A section's keys are its own and theirs. */
+  const above = (id: string): ReadonlyArray<string> =>
+    Option.match(Record.get(parents, id), {
+      onNone: () => [],
+      onSome: (parent) => Array.prepend(above(parent), parent),
+    });
+  const needed = HashSet.fromIterable<string>(
+    Array.flatten([
+      targets,
+      Array.flatMap(targets, above),
+      Array.flatMap(drafting, ({ keys }) => keys.dependsOn),
+    ]),
   );
   const named = HashSet.fromIterable<string>(
     Array.flatMap(drafting, ({ keys }) =>

@@ -6989,7 +6989,7 @@
         {
           "id": "spec.planning.planner-service#r4",
           "level": "must",
-          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning; `prd plan` must pass it `taskContextOf(prd, spec, specSections)`, the sections to draft for, the sections they name in `Depends on` and the PRD sections they name in `Implements`, `Defers` and `Context`, each whole, once and in document order, and every existing task."
+          "text": "The `tasks(prd, spec, specSections, existing)` call returns `TaskDraft[]` for the given spec sections, each with title, PRD and spec sections, files, dependencies, model and reasoning; `prd plan` must pass it `taskContextOf(prd, spec, specSections)`, the sections to draft for, the sections above them, the sections they name in `Depends on` and the PRD sections they name in `Implements`, `Defers` and `Context`, each whole, once and in document order, and every existing task."
         },
         {
           "id": "spec.planning.planner-service#r5",
@@ -7188,7 +7188,7 @@
           "prd.planning.diagrams": "cb75e6c7115ed7763ec0156c260744c16280b5098b5886ced74e8c163e76611c"
         }
       },
-      "indexedFrom": "c53fca8075ba8724d3348982050fa7390243dac711e210ae6e9244ad5881e7b2"
+      "indexedFrom": "efbc08aa503c7b1471e86aa64588565277f16aea432e18b3392274fe23c20a00"
     },
     {
       "id": "spec.planning.stack-order",
@@ -11110,7 +11110,7 @@
         },
         {
           "id": "spec.planning.planning-a-part#d2",
-          "text": "Planner.sections and Planner.tasks still receive the whole PRD, spec and every existing task, plus `part.ids`.",
+          "text": "Planner.sections still receives the whole PRD and spec, and Planner.tasks every existing task and what `taskContextOf` cuts of the PRD and spec for the sections it drafts for; both get `part.ids`.",
           "why": "A new draft can then depend on any task in the manifest and a new section can name any existing spec section in `Depends on`."
         },
         {
