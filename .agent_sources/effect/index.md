@@ -26,6 +26,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/sql-sqlite-node | 4.1.6 | 2 | 11 | `packages/cli/node_modules/@effect/sql-sqlite-node/dist` |
 | @effect/ui | 0.0.0 | 48 | 858 | `apps/docs/node_modules/@effect/ui/dist` |
 | @effect/ui-kit | 0.0.0 | 48 | 441 | `apps/viewer/node_modules/@effect/ui-kit/dist` |
+| @effect/ui-opentui | 0.0.0 | 7 | 92 | `packages/cli/node_modules/@effect/ui-opentui/dist` |
 | @effect/vitest | 4.1.6 | 1 | 21 | `apps/docs/node_modules/@effect/vitest/dist` |
 
 ## effect@4.1.6
@@ -755,6 +756,20 @@ Declarations: `apps/viewer/node_modules/@effect/ui-kit/dist/<module>.d.ts`. Guid
 | @effect/ui-kit/Typeahead | 12 | 166 | Matches typed prefixes against enabled items in a labelled list, with repeated-letter cycling. |
 | @effect/ui-kit/VirtualKeyboard | 10 | 265 | Tells where the software keyboard leaves the page visible, so content fixed to the bottom of the screen can sit above it. |
 | @effect/ui-kit/VirtualList | 13 | 535 | A list that renders only the items near the visible part of its scroll container, and leaves room for the others so the scrollbar covers the whole list. |
+
+## @effect/ui-opentui@0.0.0
+
+Declarations: `packages/cli/node_modules/@effect/ui-opentui/dist/<module>.d.ts`. Guides: `packages/cli/node_modules/@effect/ui-opentui/AGENTS.md`, `packages/cli/node_modules/@effect/ui-opentui/ai-docs`, `packages/cli/node_modules/@effect/ui-opentui/README.md`.
+
+| Module | Exports | Lines | Summary |
+| --- | ---: | ---: | --- |
+| @effect/ui-opentui/OpenTui | 42 | 629 | The OpenTUI element vocabulary for `@effect/ui`: terminal tags on `h`, typed plain-data event payloads, controlled properties, the `OpenTui.Host` marker, and refs typed by renderable. |
+| @effect/ui-opentui/OpenTuiCommand | 13 | 135 | Imperative Commands for OpenTUI renderables and the terminal session: `focus`, `blur`, `scrollTo`, `scrollBy`, `measure`, and `quit`. |
+| @effect/ui-opentui/OpenTuiHost | 11 | 136 | The OpenTUI host for `@effect/ui`: mounts a component tree onto an OpenTUI `CliRenderer` (or test renderer), manages controlled input/select/focus state, bridges global terminal events, and owns the renderer's lifecycle. |
+| @effect/ui-opentui/OpenTuiKeyboard | 2 | 49 | Pure keyboard shortcut matcher over `OpenTui.KeyPayload`: turns a table of single-key shortcuts into a handler for `OpenTuiSubscription.onKeyPress` or an element's `keydown` handler. |
+| @effect/ui-opentui/OpenTuiSubscription | 9 | 107 | Global terminal Subscriptions for OpenTUI: `onKeyPress`, `onKeyRelease`, `shortcuts`, `onPaste`, and `onResize`. |
+| @effect/ui-opentui/testing/OpenTuiTest | 4 | 74 | Integration test harness over `@opentui/core/testing`: mounts an `@effect/ui` component on OpenTUI's native test renderer, drives keyboard/mouse/resize input, and captures rendered terminal frames. |
+| @effect/ui-opentui/testing/TestOpenTuiEvents | 11 | 135 | Pure-JS test fakes for `OpenTuiSubscription.GlobalEvents` and `OpenTui.Host`, usable with `TestHost.layer()` without loading OpenTUI's native FFI library. |
 
 ## @effect/vitest@4.1.6
 
