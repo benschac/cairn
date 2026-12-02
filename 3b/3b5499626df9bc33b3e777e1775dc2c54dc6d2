@@ -1,0 +1,32 @@
+packages/cli/src/connect-sync.ts
+  s_b204c1df8b45b9::t_0f9b547b6290a7 421
+  s_b204c1df8b45b9::t_dabe2469dc61d9 422
+packages/cli/test/connect-sync.test.ts
+  s_b204c1df8b45b9::t_ffa4a0a6741922 512-515,517-536
+  s_b204c1df8b45b9::t_1f76b732f832d4 516
+  s_b1a56e535d7c3d::t_56220835467854 537-540
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3b3b5499626df9bc33b3e777e1775dc2c54dc6d2",
+  "prompts": {},
+  "sessions": {
+    "s_b1a56e535d7c3d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13b3c7a6-a688-4ee1-9f06-019922e87448",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_b204c1df8b45b9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fd4732c-4b0a-4305-932f-d21ec0c3e226",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
