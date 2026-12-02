@@ -1,0 +1,148 @@
+import { PrdSectionId, SpecSectionId } from "@prddd/contract";
+import { sectionsOf } from "@prddd/core/sections";
+import { expect, it } from "@effect/vitest";
+import { Array, Schema, String } from "effect";
+
+import { readPrd } from "../src/plan-documents.ts";
+import { taskContextOf } from "../src/task-context.ts";
+
+const PRD = `# Notes {#prd.notes}
+
+Every note is plain text.
+
+## Capture {#prd.capture}
+
+Keep a note.
+
+- Capture from the menu bar. {#prd.capture.menu}
+
+## Share {#prd.share}
+
+Share a note.
+
+## Search {#prd.search}
+
+Find a note.
+`;
+
+/** A spec of `count` sections under one heading, where each section depends on the ones `needs` gives it. */
+const specOf = (count: number, needs: (index: number) => ReadonlyArray<number>) =>
+  Array.join(
+    Array.prepend(
+      Array.makeBy(count, (index) =>
+        Array.join(
+          Array.flatten([
+            [`## Section ${index} {#spec.s${index}}`, "", "- Implements: `prd.share`"],
+            Array.match(needs(index), {
+              onEmpty: () => [],
+              onNonEmpty: (some) => [
+                `- Depends on: ${Array.join(
+                  Array.map(some, (other) => `\`spec.s${other}\``),
+                  ", ",
+                )}`,
+              ],
+            }),
+            ["", `Body of section ${index}.`],
+          ]),
+          "\n",
+        ),
+      ),
+      "# Notes spec {#spec.notes-spec}\n\nShared rules.",
+    ),
+    "\n\n",
+  );
+
+const specId = Schema.decodeSync(SpecSectionId);
+const idsOf = (markdown: string) => Array.map(sectionsOf(markdown), ({ id }) => id);
+
+const context = (spec: string, targets: ReadonlyArray<string>, prd = PRD) =>
+  taskContextOf(
+    { markdown: prd, ...readPrd(prd) },
+    { markdown: spec, sections: sectionsOf(spec) },
+    Array.map(targets, (id) => specId(id)),
+  );
+
+const Shape = Schema.Struct({
+  /** For each section, the earlier sections it depends on, as offsets into the spec. */
+  needs: Schema.Array(Schema.Array(Schema.Int.check(Schema.isBetween({ maximum: 7, minimum: 0 })))),
+  targets: Schema.Array(Schema.Int.check(Schema.isBetween({ maximum: 7, minimum: 0 }))),
+});
+
+it.prop(
+  "the spec sent is the targets and what they name in Depends on, each once, in spec order",
+  [Shape],
+  ([{ needs, targets }]) => {
+    const count = 8;
+    const needed = (index: number) =>
+      Array.dedupe(
+        Array.filter(
+          Array.flatten(Array.take(Array.drop(needs, index), 1)),
+          (other) => other !== index,
+        ),
+      );
+    const spec = specOf(count, needed);
+    const wanted = Array.dedupe(targets);
+    const expected = Array.filter(
+      Array.makeBy(count, (index) => index),
+      (index) =>
+        Array.contains(wanted, index) ||
+        Array.some(wanted, (target) => Array.contains(needed(target), index)),
+    );
+    const sent = context(
+      spec,
+      Array.map(targets, (index) => `spec.s${index}`),
+    );
+    expect(idsOf(sent.spec)).toEqual(Array.map(expected, (index) => `spec.s${index}`));
+    // Each section is whole: its keys and its body.
+    Array.forEach(expected, (index) => expect(sent.spec).toContain(`Body of section ${index}.`));
+  },
+);
+
+it("every section as a target sends every section", () => {
+  const spec = specOf(4, () => []);
+  const all = Array.getSomes(
+    Array.map(sectionsOf(spec), ({ id }) => Schema.decodeUnknownOption(SpecSectionId)(id)),
+  );
+  const sent = context(spec, all);
+  expect(sent.spec).toBe(String.trimEnd(spec));
+});
+
+it("a section two levels down a dependency is not sent", () => {
+  const spec = specOf(3, (index) => (index === 0 ? [] : [index - 1]));
+  expect(idsOf(context(spec, ["spec.s2"]).spec)).toEqual(["spec.s1", "spec.s2"]);
+});
+
+it("a target the spec does not have adds nothing", () => {
+  const spec = specOf(2, () => []);
+  expect(context(spec, ["spec.missing"])).toEqual({ prd: "", spec: "" });
+  expect(idsOf(context(spec, ["spec.missing", "spec.s1"]).spec)).toEqual(["spec.s1"]);
+});
+
+it("the PRD sent is the sections the targets implement, defer or name as context", () => {
+  const spec = `# Notes spec {#spec.notes-spec}
+
+## Capture {#spec.capture}
+
+- Implements: \`prd.capture.menu\`
+- Defers: \`prd.search\`
+
+Capture.
+
+## Share {#spec.share}
+
+- Implements: \`prd.share\`
+
+Share.
+`;
+  const capture = context(spec, ["spec.capture"]).prd;
+  // The item named in Implements brings the section that holds it, with the section's own text.
+  expect(Array.map(sectionsOf(capture), ({ id }) => id)).toEqual(
+    Array.map(["prd.capture", "prd.search"], (id) => Schema.decodeSync(PrdSectionId)(id)),
+  );
+  expect(capture).toContain("- Capture from the menu bar. {#prd.capture.menu}");
+  expect(capture).not.toContain("Share a note.");
+  expect(capture).not.toContain("Every note is plain text.");
+  expect(Array.map(sectionsOf(context(spec, ["spec.share"]).prd), ({ id }) => id)).toEqual([
+    "prd.share",
+  ]);
+});

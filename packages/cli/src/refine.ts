@@ -222,8 +222,9 @@ const markdownOf = (spec: string, { end, start }: Span) =>
  * them: all of the spec a split is sent. An ID the spec does not have adds nothing, and one named
  * twice is sent once. `sections` is `spec` as `sectionsOf` parsed it: each section is its heading
  * line and the body already parsed, so a round's splits never parse the spec again.
+ * `taskContextOf` cuts what `Planner.tasks` is sent with it too, from the spec and from the PRD.
  */
-const sectionsMarkdownOf = (spec: string, sections: ReadonlyArray<Section>) => {
+export const sectionsMarkdownOf = (spec: string, sections: ReadonlyArray<Section>) => {
   const lines = String.split(spec, "\n");
   const own: Record.ReadonlyRecord<string, string> = Record.fromEntries(
     Array.getSomes(

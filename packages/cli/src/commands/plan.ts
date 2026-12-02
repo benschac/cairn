@@ -132,6 +132,7 @@ import { breakdownLines, breakdownOf } from "../print-run.ts";
 import { changeLines, flagsOf, reportLines, targetName } from "../print-judgments.ts";
 import { stackLines, totalsLine } from "../print-stack.ts";
 import { refineWith } from "../refine.ts";
+import { taskContextOf } from "../task-context.ts";
 import type { RefineInput, Refined } from "../refine.ts";
 import { editedOf, specIndexOf, specIndexText } from "../spec-index.ts";
 import { mergeSections } from "../spec-merge.ts";
@@ -1714,7 +1715,10 @@ const recordTasksStep = (startedAt: DateTime.Utc) =>
     }),
   );
 
-/** Drafts tasks for `sectionIds` from `spec.md` as it is on disk, which a person may have edited at the review. */
+/**
+ * Drafts tasks for `sectionIds` from `spec.md` as it is on disk, which a person may have edited at
+ * the review. The planner is sent `taskContextOf` of the PRD and the spec, not the whole of either.
+ */
 const proposeTasks = Effect.fn("plan.proposeTasks")(function* (
   inputs: Inputs,
   kept: Option.Option<Manifest>,
@@ -1723,10 +1727,15 @@ const proposeTasks = Effect.fn("plan.proposeTasks")(function* (
   const spec = yield* loadSpec;
   const planner = yield* Planner;
   const startedAt = yield* DateTime.now;
+  const sent = taskContextOf(
+    { markdown: inputs.prd, ...inputs.documents.prd(inputs.prd) },
+    { markdown: spec, sections: inputs.documents.spec(spec) },
+    sectionIds,
+  );
   const proposed = yield* planner
     .tasks(
-      inputs.prd,
-      spec,
+      sent.prd,
+      sent.spec,
       sectionIds,
       tasksOf(kept),
       Option.getOrUndefined(Option.map(inputs.part, ({ ids }) => ids)),

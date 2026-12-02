@@ -803,8 +803,10 @@ export class Planner extends Context.Service<
       part?: PartIds,
     ) => Effect.Effect<string, PlannerError>;
     /**
-     * The task drafts for `specSections` of the spec. `existing` is the tasks the manifest already
-     * has, which a draft may depend on by ID; it is empty on a first plan. With `part`, a draft
+     * The task drafts for `specSections` of the spec. `prd` and `spec` are the parts of those files
+     * the drafts are written from, which `taskContextOf` cuts: the sections to draft for, the ones
+     * they depend on and the PRD sections they name, not the whole files. `existing` is the tasks
+     * the manifest already has, which a draft may depend on by ID; it is empty on a first plan. With `part`, a draft
      * whose `prdSections` are not all in it, or whose `specSections` are not all in
      * `specSections`, is sent back once with the error, and then fails with a `PlannerError`.
      */
