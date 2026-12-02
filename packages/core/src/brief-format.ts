@@ -229,10 +229,16 @@ export const briefOf = (
   trace: Pick<Trace, "baseBranch" | "prd" | "spec" | "tasks">,
   ids: ReadonlyArray<TaskId>,
   options: BriefOptions,
-): string => {
-  const plan = Array.join(Array.map(briefDataOf(trace, ids, options), formatBriefTask), "\n\n");
-  return Option.match(Option.fromNullOr(options.steps), {
+): string => briefMarkdownOf(briefDataOf(trace, ids, options), options.steps);
+
+/**
+ * The markdown of a brief from the data `briefDataOf` already gave, for a caller that needs both:
+ * `briefOf` is this over `briefDataOf`, so the two are the same text.
+ */
+export const briefMarkdownOf = (tasks: ReadonlyArray<BriefTask>, steps: string | null): string => {
+  const plan = Array.join(Array.map(tasks, formatBriefTask), "\n\n");
+  return Option.match(Option.fromNullOr(steps), {
     onNone: () => plan,
-    onSome: (steps) => `${plan}\n\n---\n\n${steps}`,
+    onSome: (text) => `${plan}\n\n---\n\n${text}`,
   });
 };
