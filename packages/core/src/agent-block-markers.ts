@@ -32,7 +32,7 @@ export interface AgentBlockMarkers {
 }
 
 /** The lines of `text`, without their `\n` or `\r\n`. */
-const linesWithoutEndings = (text: string): ReadonlyArray<string> =>
+export const linesWithoutEndings = (text: string): ReadonlyArray<string> =>
   pipe(text, String.split("\n"), Array.map(String.replace(/\r$/u, "")));
 
 /**
