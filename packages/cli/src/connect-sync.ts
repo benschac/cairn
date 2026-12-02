@@ -55,6 +55,58 @@ const readDocument = Effect.fn("connectSync.readDocument")(function* (file: stri
   );
 });
 
+/**
+ * Replaces `target` with `contents` only while it still holds `expected` (none: no file), and
+ * answers whether it did. The old file is first moved aside in one rename and compared there, so an
+ * edit saved at any moment is either in what was moved, which then goes back, or in a file the
+ * editor wrote after the move, which the new contents never replace: they are linked in only where
+ * nothing is.
+ */
+export const replaceIfUnchanged = Effect.fn("connectSync.replaceIfUnchanged")(function* (
+  target: string,
+  expected: Option.Option<string>,
+  contents: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const directory = yield* fs.makeTempDirectoryScoped({
+    directory: path.dirname(target),
+    prefix: ".write-",
+  });
+  const staged = path.join(directory, "next");
+  const aside = path.join(directory, "previous");
+  yield* fs.writeFileString(staged, contents);
+  const moved = yield* fs.rename(target, aside).pipe(
+    Effect.as(true),
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false)),
+  );
+  if (!moved && Option.isSome(expected)) return false;
+  if (moved) {
+    const previous = yield* readDocument(aside);
+    const info = yield* fs.stat(aside);
+    yield* fs.chmod(staged, info.mode & 0o7777);
+    if (!Equal.equals(previous, expected)) {
+      // Edited since it was read: it goes back, or, when the editor has written a new file in its
+      // place meanwhile, beside it, so neither edit is lost.
+      const back = yield* fs.link(aside, target).pipe(
+        Effect.as(true),
+        Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
+      );
+      if (!back) {
+        const kept = String.replace(/\.md$/u, ".unsynced.md")(target);
+        const edit = yield* fs.readFile(aside);
+        yield* replaceFile(kept, edit);
+        yield* Console.log(`An edit made during the sync was kept in ${path.basename(kept)}.`);
+      }
+      return false;
+    }
+  }
+  return yield* fs.link(staged, target).pipe(
+    Effect.as(true),
+    Effect.catchReason("PlatformError", "AlreadyExists", () => Effect.succeed(false)),
+  );
+}, Effect.scoped);
+
 type Mark = Connection["prd"];
 const markOf = (body: { readonly id: RevisionId; readonly hash: Sha256Hex }): Mark => ({
   revision: body.id,
@@ -223,19 +275,19 @@ const syncDocument = Effect.fn("connectSync.document")(function* (input: {
         : Effect.flatMap(read(now), conflict);
     }
     // The Worker gives sections their IDs, so what it stored can differ from what was sent. The
-    // local file takes the stored text unless it was edited again during the save.
-    const again = yield* readDocument(file);
-    if (saved.value.hash !== localHash.value && Option.contains(again, local.value))
-      yield* replaceFile(file, saved.value.markdown);
+    // local file takes the stored text unless it was edited again during the save, and then the next
+    // sync saves that edit on top of this revision.
+    if (saved.value.hash !== localHash.value)
+      yield* replaceIfUnchanged(file, local, saved.value.markdown);
     return yield* settled(Option.some(markOf(saved.value)));
   }
   if (remoteChanged && input.current !== null) {
     const hosted = yield* read(input.current);
-    // An edit made while the revision was read is left for the next sync to find.
-    const again = yield* readDocument(file);
-    if (!Equal.equals(again, local))
-      return { mark: recorded, conflict: Option.none<string>(), deferred: false };
-    if (!Option.contains(localHash, hosted.hash)) yield* replaceFile(file, hosted.markdown);
+    // An edit made since the file was read is kept, and the next sync finds both sides changed.
+    const placed =
+      Option.contains(localHash, hosted.hash) ||
+      (yield* replaceIfUnchanged(file, local, hosted.markdown));
+    if (!placed) return { mark: recorded, conflict: Option.none<string>(), deferred: false };
     return yield* settled(Option.some(markOf(hosted)));
   }
   return yield* settled(Option.isSome(merged) ? merged : recorded);
