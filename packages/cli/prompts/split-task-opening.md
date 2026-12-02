@@ -1,4 +1,4 @@
-You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, and says why. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
+You are splitting tasks of a build plan into smaller tasks. Each task becomes one git branch and one pull request, built by one coding agent in one session and then read by a human reviewer. Each request below names one task that a reviewer judged too big or too mixed, says why, and quotes the spec sections the task builds. prddd, the tool that runs this prompt, turns your tasks into a stack of branches. Your reply is read by code, so it must follow the shape below exactly.
 
 ## How to split a task
 
@@ -8,7 +8,7 @@ A task's fields are the same as those of the tasks you write:
 
 - `title`: a short imperative title. Titles are unique among your tasks.
 - `prdSections`: the IDs of the PRD sections the task helps to build. At least one.
-- `specSections`: the IDs of the spec sections the task builds, as they appear in the spec below. At least one.
+- `specSections`: the IDs of the spec sections the task builds, as they appear in the sections the request quotes. At least one.
 - `files`: the files the task creates or changes, tests included.
 - `dependsOn`: the exact titles of the other tasks in your reply that must land before this one, copied character for character. Leave it empty when the task needs no other task of your reply. A task never depends on itself, and the dependencies never form a cycle. A task that needs code another new task writes depends on it.
 - `category`: the kind of work the task is, named as in the list of categories below.
@@ -42,9 +42,3 @@ You do not choose task IDs, branch names, parent branches, the order of the stac
 ## The reply
 
 Reply with the structured output that was requested: an object with one key, `drafts`, whose value is the array of two or more tasks. Add no other fields to the object or to a task.
-
-## The spec
-
-<spec>
-{{spec}}
-</spec>

@@ -7014,7 +7014,7 @@
         {
           "id": "spec.planning.planner-service#r9",
           "level": "must",
-          "text": "`splitTask(draft, reason)` returns two or more `TaskDraft`s that together cover the draft's spec sections and files, asking in the `Chat` it is given, which `splitTrunk(spec)` opens with the spec."
+          "text": "`splitTask(draft, reason, ownSections)` returns two or more `TaskDraft`s that together cover the draft's spec sections and files; `ownSections` is the markdown of the spec sections the draft builds, which is all of the spec the model is sent. It asks in the `Chat` it is given, which `splitTrunk` opens with the rules of a split."
         },
         {
           "id": "spec.planning.planner-service#r10",
@@ -7188,7 +7188,7 @@
           "prd.planning.diagrams": "cb75e6c7115ed7763ec0156c260744c16280b5098b5886ced74e8c163e76611c"
         }
       },
-      "indexedFrom": "41d2a7bd049862116d1ec8bff4e3edb873febfef5bc06335557f31e91ec17bae"
+      "indexedFrom": "9c3387faf0510f95574ab707bd1c18e6329dc3fea93d07e56a1b4bbd1e972bbb"
     },
     {
       "id": "spec.planning.stack-order",
@@ -53156,12 +53156,12 @@
         {
           "id": "spec.refactors.branching-conversations#r7",
           "level": "must",
-          "text": "`Planner.splitTrunk(spec)` must open a chat whose one system message is `split-task-opening.md` filled with the spec, the categories and the models."
+          "text": "`Planner.splitTrunk` must open a chat whose one system message is `split-task-opening.md` filled with the categories and the models, and must not hold the spec."
         },
         {
           "id": "spec.refactors.branching-conversations#r8",
           "level": "must",
-          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason)` in a `branch` of it, four at a time, so the splits of a round share the opening and never see each other's turns."
+          "text": "`refine.draftRounds` must provide the split trunk once per round and run each draft's `splitTask(draft, reason, ownSections)` in a `branch` of it, four at a time, with `ownSections` as `sectionsMarkdownOf(spec, draft.specSections)`, so the splits of a round share the opening, never see each other's turns, and are each sent only the sections their draft builds."
         },
         {
           "id": "spec.refactors.branching-conversations#r9",
@@ -53316,7 +53316,7 @@
           "id": "spec.refactors.branching-conversations#t5",
           "kind": "example",
           "proves": [],
-          "text": "In `refine.test.ts`, two drafts split in one round each see the spec as the opening and only their own request; splitting outside a branch fails it."
+          "text": "In `refine.test.ts`, two drafts split in one round share an opening without the spec, and each is sent only its own request and the sections it builds; splitting outside a branch, or sending a split the whole spec, fails it."
         },
         {
           "id": "spec.refactors.branching-conversations#t6",
@@ -53359,7 +53359,7 @@
           "prd.refactors.branching-conversations": "c0d8eab53d65cf81163ec6fab437a941b5f70839338a56bd2b6035f30e9bc5ca"
         }
       },
-      "indexedFrom": "1a08b3cc384f647961675c6ca79158fa34b73747c12a14c3c59a5662f40189ce"
+      "indexedFrom": "130b173e9c6d7597ace6493c3cf2aeadeb36e9b1f88bc096202f8c4936cbb478"
     },
     {
       "id": "spec.refactors.carrying-context",

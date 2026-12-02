@@ -600,8 +600,8 @@ const rendered = Effect.gen(function* () {
   const prompts = yield* loadPrompts(defaultConfig.judge.models, defaultConfig.categories);
   return {
     retry: yield* prompts.retry("the decode error"),
-    splitOpening: yield* prompts.splitOpening("the spec"),
-    splitTask: yield* prompts.splitTask("the draft", "the reason"),
+    splitOpening: yield* prompts.splitOpening,
+    splitTask: yield* prompts.splitTask("the draft", "the reason", "the sections"),
     spec: yield* prompts.spec("the prd"),
     tasks: yield* prompts.tasks("the prd", "the spec", [], []),
   };
@@ -658,15 +658,15 @@ it.effect("the spec prompt says when to draw a Mermaid diagram and when not to",
 );
 
 it.effect(
-  "the retry prompt holds the decode error, and the split prompt only the draft and the reason",
+  "the retry prompt holds the decode error, and the split prompt the draft, the reason and its sections, which the opening leaves out",
   () =>
     Effect.gen(function* () {
       const { retry, splitOpening, splitTask } = yield* rendered;
       expect(retry).toContain("the decode error");
-      expect(splitOpening).toContain("the spec");
+      expect(splitOpening).not.toContain("<spec>");
       expect(splitTask).toContain("the draft");
       expect(splitTask).toContain("the reason");
-      expect(splitTask).not.toContain("the spec");
+      expect(splitTask).toContain("<spec>\nthe sections\n</spec>");
     }),
 );
 

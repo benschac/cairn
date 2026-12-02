@@ -218,6 +218,18 @@ const markdownOf = (spec: string, { end, start }: Span) =>
   );
 
 /**
+ * The markdown of the sections `ids` name, in that order, as `Planner.splitTask` reads them: all
+ * of the spec a split is sent. An ID the spec does not have adds nothing.
+ */
+const sectionsMarkdownOf = (spec: string, ids: ReadonlyArray<string>) =>
+  Array.join(
+    Array.getSomes(
+      Array.map(ids, (id) => Option.map(spanOf(spec, id), (span) => markdownOf(spec, span))),
+    ),
+    "\n\n",
+  );
+
+/**
  * The spec with section `id` replaced by `reply`, the sections `Planner.splitSection` wrote, and
  * the IDs of those sections; or why the split is discarded. A reply heading whose ID the spec
  * already has loses it, and every heading without one gets one from `assignSectionIds`. The
@@ -775,9 +787,9 @@ export const refineWith = Effect.fn("refineWith")(function* (
           title: draft.title,
         })),
       );
-      // Every split of the round shares one opening, the spec, in a trunk chat, and asks in a
-      // branch of it, so the splits running at once never share a history and the trunk keeps
-      // only the opening.
+      // Every split of the round shares one opening, the rules of a split, in a trunk chat, and
+      // asks in a branch of it, so the splits running at once never share a history and the trunk
+      // keeps only the opening. A split is sent the sections its draft builds, not the spec.
       const outcomes = yield* Effect.forEach(
         fresh,
         ({ draft }) => {
@@ -792,15 +804,20 @@ export const refineWith = Effect.fn("refineWith")(function* (
                     own: notedSize(own, "none", `not split: round ${round} is judge.maxRounds`),
                     split: Option.none<ReadonlyArray<TaskDraft>>(),
                   })
-                : Effect.map(branch(planner.splitTask(draft, size.message)), (replacements) => ({
-                    draft,
-                    own,
-                    split: Option.some(replacements),
-                  })),
+                : Effect.map(
+                    branch(
+                      planner.splitTask(
+                        draft,
+                        size.message,
+                        sectionsMarkdownOf(spec, draft.specSections),
+                      ),
+                    ),
+                    (replacements) => ({ draft, own, split: Option.some(replacements) }),
+                  ),
           });
         },
         { concurrency: CONCURRENT_SPLITS },
-      ).pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk(spec)));
+      ).pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk));
       // Every split of the round is settled before any draft is rewired, so a replacement that
       // depends on another draft split in this round is pointed at that draft's replacements.
       const settled = Array.map(outcomes, ({ draft, own, split }) =>

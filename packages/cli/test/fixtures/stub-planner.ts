@@ -25,7 +25,7 @@ export const stubPlanner = (calls: Partial<Calls>): Calls =>
     spec: scriptedOr(calls.spec, unexpected("spec")),
     splitSection: scriptedOr(calls.splitSection, unexpected("splitSection")),
     splitTask: scriptedOr(calls.splitTask, unexpected("splitTask")),
-    splitTrunk: scriptedOr(calls.splitTrunk, () => Chat.empty),
+    splitTrunk: scriptedOr(calls.splitTrunk, Chat.empty),
     statements: scriptedOr(calls.statements, () => Effect.succeed([])),
     tasks: scriptedOr(calls.tasks, unexpected("tasks")),
   });

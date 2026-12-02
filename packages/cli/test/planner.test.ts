@@ -484,12 +484,12 @@ it.effect("a failure on the retry is a PlannerError too", () =>
 
 const splitSection = (section: string, reason: string) =>
   Planner.use((planner) => planner.splitSection(section, reason));
-/** A split asked in the trunk `splitTrunk` opens with `specText`, as `refine` asks one. */
-const splitTask = (draft: TaskDraft, specText: string, reason: string) =>
+/** A split asked in the trunk `splitTrunk` opens, with `sections` as the draft's spec sections, as `refine` asks one. */
+const splitTask = (draft: TaskDraft, sections: string, reason: string) =>
   Planner.use((planner) =>
     planner
-      .splitTask(draft, reason)
-      .pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk(specText))),
+      .splitTask(draft, reason, sections)
+      .pipe(Effect.provideServiceEffect(Chat.Chat, planner.splitTrunk)),
   );
 const indexOf = (id: SpecSectionId, title: string, body: string) =>
   Planner.use((planner) => planner.index({ body, id, reason: "new", title }));
@@ -551,7 +551,7 @@ const splitOf = (one: TaskDraft, two: TaskDraft, rest: ReadonlyArray<TaskDraft>)
 const jsonString = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 
 it.effect.prop(
-  "splitTask returns the two or more drafts the model sent, and the prompt holds the draft, the spec and the reason",
+  "splitTask returns the two or more drafts the model sent, and the prompt holds the draft, its spec sections and the reason",
   [Draft, Schema.NonEmptyString, Schema.NonEmptyString, Draft, Draft, Schema.Array(Draft)],
   ([draft, specText, reason, one, two, rest]) => {
     const drafts = splitOf(one, two, rest);
