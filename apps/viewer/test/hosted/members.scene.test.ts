@@ -437,14 +437,16 @@ it.effect(
     ),
 );
 
-it.effect("a workspace the person is not in is Not available too, and nothing is asked for", () =>
+it.effect("a workspace the person is not in is not one of theirs, and nothing is asked for", () =>
   inHostedBuild(
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, {
         maybeUrl: urlFromString("https://prddd.test/settings/w/w_zzzzzzzzzzzz/members"),
       });
       s.resolve(LoadMe, signedIn(meOf([PERSONAL])));
-      s.expect(byRole("heading", { name: "Not available" })).toExist();
+      s.expect(data("screen", "workspace-missing")).toHaveText(
+        /That workspace is not one of yours\./u,
+      );
       s.expectNone();
     }),
   ),

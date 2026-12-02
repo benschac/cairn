@@ -26,6 +26,7 @@ import {
   type Loaded,
   type NewPrdDimension,
 } from "./directory.ts";
+import { Guarded, guard, isReadable } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { prdTraceOf, slugOfTitle } from "./prdTrace.ts";
@@ -291,7 +292,7 @@ export const entered = (
           Option.match(documentIdOf(params.document), {
             // An address with no PRD in it is not found, whatever was open before.
             onNone: () =>
-              Account.guards.SignedIn(account)
+              isReadable(guard(route, account))
                 ? {
                     commands: [],
                     documents: UiStruct.evolve(documents, {
@@ -304,7 +305,7 @@ export const entered = (
                   }
                 : unchanged,
             onSome: (document) =>
-              Account.guards.SignedIn(account) &&
+              isReadable(guard(route, account)) &&
               (!isShown ||
                 !(
                   (Opened.guards.Loading(documents.opened) ||
@@ -324,8 +325,7 @@ export const entered = (
         Revision: () => unchanged,
         Shared: () => unchanged,
         Workspace: ({ params }) =>
-          Account.guards.SignedIn(account) &&
-          Array.some(account.me.workspaces, (workspace) => workspace.id === params.workspace) &&
+          Guarded.guards.Allowed(guard(route, account)) &&
           (!isShown ||
             !(
               (Directory.guards.Loading(documents.directory) ||

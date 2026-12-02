@@ -23,6 +23,7 @@ import {
   revokeInvitation,
 } from "./api.ts";
 import { readerRoute } from "./documents.ts";
+import { Guarded, guard, memberWorkspaceOf } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { HostedRoute, pathOfRoute, workspaceRoute } from "./route.ts";
@@ -317,16 +318,9 @@ export const settingsEntered = (
   maybeRoute: Option.Option<HostedRoute>,
   isShown: boolean,
 ): { readonly commands: Commands; readonly settings: SettingsModel } => {
-  const maybeSignedIn = Option.liftPredicate(account, Account.guards.SignedIn);
   const onAgents = Option.filter(maybeRoute, HostedRoute.guards.Agents);
-  const workspaceOf = (
-    maybeScreen: Option.Option<{ readonly params: { readonly workspace: string } }>,
-  ) =>
-    Option.flatMap(maybeSignedIn, ({ me }) =>
-      Option.flatMap(maybeScreen, ({ params }) =>
-        Array.findFirst(me.workspaces, (workspace) => workspace.id === params.workspace),
-      ),
-    );
+  const workspaceOf = (maybeScreen: Option.Option<HostedRoute>) =>
+    Option.flatMap(maybeScreen, (route) => memberWorkspaceOf(route, account));
   // A token is kept only on an Agents page the person can reach; an address with no such page, or
   // one of a workspace that is not theirs, closes it.
   const left: SettingsModel =
@@ -341,8 +335,8 @@ export const settingsEntered = (
       Option.match(workspaceOf(onAgents), {
         onNone: () =>
           Option.match(
-            Option.flatMap(maybeSignedIn, () =>
-              Option.filter(maybeRoute, HostedRoute.guards.Invite),
+            Option.filter(Option.filter(maybeRoute, HostedRoute.guards.Invite), (route) =>
+              Guarded.guards.Allowed(guard(route, account)),
             ),
             {
               onNone: () => unchanged,

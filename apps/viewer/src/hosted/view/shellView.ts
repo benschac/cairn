@@ -2,8 +2,10 @@ import type { Me } from "@prddd/contract/hosted";
 import type { Html } from "@effect/ui/html";
 import { Array, Option } from "effect";
 
-import type { Message } from "../../message.ts";
+import { hostedMessage, type Message } from "../../message.ts";
 import type { Model } from "../../model.ts";
+import { Guarded, guard } from "../guard.ts";
+import { HostedMessage } from "../message.ts";
 import { Account, type HostedModel } from "../model.ts";
 import { HostedRoute } from "../route.ts";
 import { documentListView } from "./documentListView.ts";
@@ -51,17 +53,20 @@ const sharedView = (h: Html.H<Message>, me: Me) =>
       }),
     );
 
+/** What a person is told of a workspace that is not in their list. */
+const notYoursView = (h: Html.H<Message>) =>
+  placeholderView(
+    h,
+    "workspace-missing",
+    "No such workspace",
+    "That workspace is not one of yours.",
+  );
+
 const workspaceView = (h: Html.H<Message>, me: Me, id: string, hosted: HostedModel) =>
   Option.match(
     Array.findFirst(me.workspaces, (workspace) => workspace.id === id),
     {
-      onNone: () =>
-        placeholderView(
-          h,
-          "workspace-missing",
-          "No such workspace",
-          "That workspace is not one of yours.",
-        ),
+      onNone: () => notYoursView(h),
       onSome: (workspace) => documentListView(h, workspace, hosted.documents),
     },
   );
@@ -89,9 +94,9 @@ const routeView = (
     Workspace: ({ params }) => workspaceView(h, me, params.workspace, hosted),
   });
 
-/** What the page shows under the top bar, for the account as it stands. */
-const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
-  Account.match(hosted.account, {
+/** What the shell shows until the account is known: that it is being asked for, or why it could not be. */
+const unknownView = (h: Html.H<Message>, account: Account) =>
+  Account.match(account, {
     Checking: () =>
       h.p
         .class("hosted-screen")
@@ -99,22 +104,71 @@ const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
         .attr("data-loading", "")
         .children("Checking who is signed in..."),
     Failed: ({ error }) => h.p.class("hosted-screen").attr("role", "alert").children(error),
-    SignedIn: ({ me }) =>
-      Option.match(hosted.maybeRoute, {
-        onNone: () =>
-          placeholderView(h, "not-found", "Not found", "There is nothing at this address."),
-        onSome: (route) =>
+    SignedIn: () => null,
+    SignedOut: () => null,
+  });
+
+/** The sign-in screen, for a signed-out person; there is none to draw for anyone else. */
+const signInOf = (h: Html.H<Message>, account: Account) =>
+  Account.guards.SignedOut(account) ? signInView(h, account) : null;
+
+/**
+ * A screen anyone may open: public discovery, and the reader of a signed-out visitor. "Sign in"
+ * in the top bar draws the sign-in screen in its place, at the same address, with "Back".
+ */
+const openView = (h: Html.H<Message>, model: Model, hosted: HostedModel, route: HostedRoute) =>
+  Account.guards.SignedOut(hosted.account) && hosted.account.isSigningIn
+    ? // The screen mark keeps the server's article hidden, as the reader's does.
+      h.div
+        .attr("data-screen", "sign-in")
+        .children(
+          signInView(h, hosted.account),
+          h.button
+            .class("btn")
+            .attr("type", "button")
+            .attr("data-back-from-sign-in", "")
+            .on("click", hostedMessage(HostedMessage.ClickedBackFromSignIn()))
+            .children("Back"),
+        )
+    : HostedRoute.guards.Reader(route)
+      ? documentScreenView(h, model, hosted)
+      : exploreView(h);
+
+/** What the page shows under the top bar for a route, as the guard says who may open it. */
+const guardedView = (h: Html.H<Message>, model: Model, hosted: HostedModel, route: HostedRoute) =>
+  Guarded.match(guard(route, hosted.account), {
+    Allowed: () =>
+      Account.match(hosted.account, {
+        Checking: () => null,
+        Failed: () => null,
+        SignedIn: ({ me }) =>
           Option.getOrElse(noAccessView(h, hosted, route), () =>
             routeView(h, model, me, hosted, route),
           ),
+        SignedOut: () => null,
       }),
-    // Public discovery is the one screen a person can open without signing in.
-    SignedOut: (account) =>
-      Option.exists(hosted.maybeRoute, HostedRoute.guards.Explore)
-        ? [exploreView(h), h.a.attr("href", "/").attr("data-sign-in-link", "").children("Sign in")]
-        : Option.exists(hosted.maybeRoute, HostedRoute.guards.Invite)
-          ? [inviteSignInNoteView(h), signInView(h, account)]
-          : signInView(h, account),
+    NotMember: () => notYoursView(h),
+    Open: () => openView(h, model, hosted, route),
+    // The address stays; the sign-in link and the provider's return come back to it.
+    SignInFirst: () =>
+      HostedRoute.guards.Invite(route)
+        ? [inviteSignInNoteView(h), signInOf(h, hosted.account)]
+        : signInOf(h, hosted.account),
+    Unknown: () => unknownView(h, hosted.account),
+  });
+
+/** What the page shows under the top bar, for the account as it stands. */
+const screenView = (h: Html.H<Message>, model: Model, hosted: HostedModel) =>
+  Option.match(hosted.maybeRoute, {
+    onNone: () =>
+      Account.match(hosted.account, {
+        Checking: (account) => unknownView(h, account),
+        Failed: (account) => unknownView(h, account),
+        SignedIn: () =>
+          placeholderView(h, "not-found", "Not found", "There is nothing at this address."),
+        SignedOut: (account) => signInView(h, account),
+      }),
+    onSome: (route) => guardedView(h, model, hosted, route),
   });
 
 /**
