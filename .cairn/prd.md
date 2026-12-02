@@ -295,6 +295,11 @@ The plan is a set of stacks that can be built at the same time, not one long sta
 - `prd lint` checks that every task references real section IDs, every PRD section and every list item with an ID maps to at least one task, and every task's parent follows from its dependencies, so nothing sits below a gated task except what it depends on. It warns about done-when statements nobody confirmed or no test proves (see done when). {#prd.cli.lint}
 - `prd judge` judges the current spec and manifest again and writes `judgments.json`. {#prd.cli.judge}
 - `prd label` records the correct answer to a judge's question about a section, a task or the stack, and `prd labels export` writes the labelled examples out (see labels for judgments). {#prd.cli.label}
+
+  Done when:
+
+  - Running `prd label spec.saved-views.persist faithful no` records that answer, and running `prd labels export` afterwards writes a file with that labelled example in it. {#prd.cli.label#v1}
+
 - `prd status` prints the manifest as a tree with status. {#prd.cli.status}
 - `prd brief` prints the prompt an agent starts from. Given task IDs, or one task that starts a stack, it lists those tasks, or the whole stack, in build order, leaving out tasks that have landed. For each it gives the branch and its parent, the model and reasoning level, the done-when statements with drafts marked, the spec sections with their line ranges in `spec.md`, the files the plan expects it to touch, the trailer lines its commits end with, and its link into the viewer. A repo's own steps, such as how work is claimed and reviewed, come from `.cairn/brief.md` and follow the plan's part; prddd adds no steps of its own. The same brief is an MCP tool, so an agent can ask for it without a terminal. {#prd.cli.brief}
 
@@ -585,33 +590,101 @@ Rules:
 A verdict says what the judge thought. Nothing yet says whether it was right, so no threshold, question or provider can be checked against what happened. A label is the correct answer to one question about one target. prddd collects labels as people plan and as tasks run, so that a later change to the judge can be measured before it is made.
 
 - A label holds the question, the target, the correct answer in the question's own answer type (yes or no, a level, or an option), where it came from, who gave it and when. {#prd.judging-the-plan.labels.record}
+
+  Done when:
+
+  - After a person labels task t3's `size` question `too_large`, the exported label shows the question, the target t3, the answer `too_large`, that it came from a person, who gave it and when. {#prd.judging-the-plan.labels.record#v1}
+  - A label for a question answered with a level or with one of several options holds a level or one of those options, never a yes or no. {#prd.judging-the-plan.labels.record#v2}
+
 - A label is stored with the input the judge was given and the answers it returned, side answers included, as they were at the time. The example stays whole after the section or task changes, and a label is never moved to a later version of its target. {#prd.judging-the-plan.labels.example}
+
+  Done when:
+
+  - After a spec section is labelled and then edited, its exported example still shows the section text the judge was given and the answers it returned at the time, including side answers. {#prd.judging-the-plan.labels.example#v1}
+  - After a labelled section is edited and judged again, the new judgment has no label, and the label stays with the earlier version. {#prd.judging-the-plan.labels.example#v2}
+
 - A person gives a label with `prd label <target> <question> <answer>`, for any judgment and whatever its verdict. A `human:` actor is recorded with it. {#prd.judging-the-plan.labels.person}
+
+  Done when:
+
+  - Running `prd label t3 size right` records the label with a `human:` actor naming the person, and does so whether the judgment it answers was a pass, a flag or unsure. {#prd.judging-the-plan.labels.person#v1}
+
 - When a plan review shows a `flag` or an `unsure`, it prints the `prd label` line that would settle it. The review never waits for a label.
 - Code derives a label from a task's attempts, and only where the outcome settles the question (see cost per verified task). {#prd.judging-the-plan.labels.outcomes}
   - A task verified on its first attempt was one reviewable diff, and its model and reasoning level were enough.
   - A task that failed for `checks` or `agent` and was verified after an escalation needed more than the model or reasoning level it first ran with.
   - A task a person broke into smaller tasks after an attempt failed was too large.
   - `infra` and `upstream` failures give no label. Being enough does not make a model the cheapest that would have been, so an outcome label says `enough` or `not enough` and nothing finer.
+
+  Done when:
+
+  - A task that is verified on its first attempt gets derived labels saying it was one reviewable diff and that its model and reasoning level were `enough`. {#prd.judging-the-plan.labels.outcomes#v1}
+  - A task that fails for `checks` or `agent` and is then verified after an escalation gets a derived label saying its first model or reasoning level was `not enough`. A task a person breaks into smaller tasks after a failed attempt gets a derived label saying it was too large. {#prd.judging-the-plan.labels.outcomes#v2}
+  - A task whose only failed attempts failed for `infra` or `upstream` gets no derived label for those attempts. {#prd.judging-the-plan.labels.outcomes#v3}
+
 - A label from a person replaces a derived label for the same question and input. Two people who disagree are both kept, and the example is left out of any score until one of them changes theirs.
 - Labels are data. A label never changes a verdict, a model, a gate or the plan.
 - Labels stay in the repo's `cairn.db` beside the attempts, subject to redaction. `prd labels export` writes them as JSON Lines, one example per line, for a tool outside prddd to read. {#prd.judging-the-plan.labels.export}
+
+  Done when:
+
+  - Running `prd labels export` writes a JSON Lines file with one labelled example on each line. {#prd.judging-the-plan.labels.export#v1}
+  - In the export, an example whose judged input contained an API key shows that key redacted. {#prd.judging-the-plan.labels.export#v2}
+
 - `prd stats --judge` prints, for each question, how many labels it has by source, how often the verdict agreed with them, and how the labelled answers fall among `pass`, `flag` and `unsure`. A question with fewer than 30 labels shows its count and no rates. {#prd.judging-the-plan.labels.stats}
+
+  Done when:
+
+  - Running `prd stats --judge` shows, for each question, how many labels it has from each source, how often the verdict agreed with the labels, and how the labelled answers are split among `pass`, `flag` and `unsure`. {#prd.judging-the-plan.labels.stats#v1}
+  - A question with 29 labels shows its label count and no rates. When it reaches 30 labels, its rates appear. {#prd.judging-the-plan.labels.stats#v2}
+
+Done when:
+
+- When a plan review shows a `flag` or an `unsure` judgment, it prints the `prd label` command that would settle it, and the review continues without waiting for a label. {#prd.judging-the-plan.labels#v1}
+- After a person labels a flagged task's judgment, the task's verdict, model, gate and place in the plan are the same as before. {#prd.judging-the-plan.labels#v2}
+- When two people give different answers for the same question and input, both labels are kept and that example is left out of the scores in `prd stats --judge` until one of them changes their label. A person's label replaces a derived label for the same question and input. {#prd.judging-the-plan.labels#v3}
 
 ### Side questions {#prd.judging-the-plan.side-questions}
 
 A decision model answers each question in one pass. A question that needs several things weighed at once, such as whether a spec section does everything its PRD sections ask, often comes back near the middle. A side question is a narrower yes-or-no question about the same input, asked in the same request, whose answer might later inform the main one. This version records side answers and does nothing with them.
 
 - A question can carry a short list of side questions, written by hand beside it. The first are for the section questions `faithful` and `inScope`, at most five each. {#prd.judging-the-plan.side-questions.declared}
+
+  Done when:
+
+  - With side questions on, judging a spec section records an answer to each side question written for `faithful` and `inScope`. {#prd.judging-the-plan.side-questions.declared#v1}
+  - A sixth side question written for `faithful` is refused. {#prd.judging-the-plan.side-questions.declared#v2}
+
 - Side questions are asked in the same request as their question, so the input is sent once. {#prd.judging-the-plan.side-questions.same-request}
+
+  Done when:
+
+  - With side questions on, the run log shows the same number of judge calls for a spec section's `faithful` question as with them off, and the section's input is sent once. {#prd.judging-the-plan.side-questions.same-request#v1}
+
 - A side answer is recorded in the judgment beside the answer it belongs to, with the wording that was asked. It gets no verdict, is not counted by `prd judge --strict`, and never changes a verdict, an action or a routing choice. The rule that each verdict comes from one answer to one question still holds. {#prd.judging-the-plan.side-questions.advisory}
+
+  Done when:
+
+  - In a section's judgment, each side answer appears beside the `faithful` or `inScope` answer it belongs to, with the exact wording that was asked, and with no verdict. {#prd.judging-the-plan.side-questions.advisory#v1}
+  - `prd judge --strict` exits zero when every main answer passes and only a side answer is no. {#prd.judging-the-plan.side-questions.advisory#v2}
+  - Turning side questions on leaves every verdict, action and routing choice in the plan the same. {#prd.judging-the-plan.side-questions.advisory#v3}
+
 - Side questions are off unless `judge.sideQuestions` is on in `.cairn/config.json`, because they add to the cost of each call. The run log records what each call cost, as it does now.
 - Rewording a side question starts its record again: answers to the old wording are kept and never mixed with the new.
 - Once a question has labels, `prd stats --judge` shows for each of its side questions how the labelled answers split between its yes and its no. A side question whose split is the same on both sides is telling nothing and can be deleted. {#prd.judging-the-plan.side-questions.stats}
 
+  Done when:
+
+  - Once `faithful` has labels, `prd stats --judge` shows, for each of its side questions, how the labelled answers are split between that side question's yes and its no. {#prd.judging-the-plan.side-questions.stats#v1}
+
 Not in this version: combining side answers into a verdict, fitting thresholds per question from labels, and writing side questions with an optimizer such as [SideQuestions](https://github.com/cmpnd-ai/dspy-side-questions). Each of those changes how a verdict is reached. It needs a change to this PRD, at least 100 labels for the question, and a comparison on labelled examples it was not fitted on that shows it beats the single answer.
 
 prddd stays TypeScript. An optimizer written in another language runs outside this repo and outside `pnpm check`, reads the file `prd labels export` writes and nothing else of prddd's, and hands back a list of side questions with their weights and thresholds. A person brings a result in as a change to the questions and the config, reviewed like any other. An exported example therefore carries everything such a tool needs: the question's wording and criteria, the input, every answer and the label. {#prd.judging-the-plan.side-questions.outside}
+
+Done when:
+
+- When `judge.sideQuestions` is off in `.cairn/config.json`, judging records no side answers. When it is on, judgments include side answers, and the run log shows what each call cost. {#prd.judging-the-plan.side-questions#v1}
+- After a side question is reworded, the answers given to the old wording are kept and are reported apart from the answers to the new wording. {#prd.judging-the-plan.side-questions#v2}
 
 ### Cloudflare AI Gateway {#prd.judging-the-plan.gateway}
 

@@ -7359,7 +7359,7 @@
       "id": "spec.planning.cairn-plan",
       "title": "`prd plan`",
       "level": 3,
-      "line": 2337,
+      "line": 2389,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -7667,7 +7667,7 @@
       "id": "spec.planning.again",
       "title": "Planning again",
       "level": 3,
-      "line": 2368,
+      "line": 2420,
       "parent": "spec.planning",
       "children": ["spec.planning.again.cosmetic-edits", "spec.planning.again.mapping-items"],
       "human": false,
@@ -7882,7 +7882,7 @@
       "id": "spec.planning.again.cosmetic-edits",
       "title": "Cosmetic PRD edits",
       "level": 4,
-      "line": 2391,
+      "line": 2443,
       "parent": "spec.planning.again",
       "children": [],
       "human": false,
@@ -8051,7 +8051,7 @@
       "id": "spec.planning.again.mapping-items",
       "title": "Mapping new items",
       "level": 4,
-      "line": 2409,
+      "line": 2461,
       "parent": "spec.planning.again",
       "children": [],
       "human": false,
@@ -8243,7 +8243,7 @@
       "id": "spec.planning.stack-diagram",
       "title": "Stack diagram",
       "level": 3,
-      "line": 2433,
+      "line": 2485,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -8452,7 +8452,7 @@
       "id": "spec.planning.dry-run",
       "title": "Dry runs",
       "level": 3,
-      "line": 2450,
+      "line": 2502,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -8619,7 +8619,7 @@
       "id": "spec.planning.done-when",
       "title": "Done when",
       "level": 3,
-      "line": 2462,
+      "line": 2514,
       "parent": "spec.planning",
       "children": [
         "spec.planning.done-when.statements",
@@ -8708,7 +8708,7 @@
       "id": "spec.planning.done-when.statements",
       "title": "Statements",
       "level": 4,
-      "line": 2476,
+      "line": 2528,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -8947,7 +8947,7 @@
       "id": "spec.planning.done-when.asking-the-person",
       "title": "Asking the person",
       "level": 4,
-      "line": 2511,
+      "line": 2563,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -9178,7 +9178,7 @@
       "id": "spec.planning.done-when.judging-drafts",
       "title": "Judging drafts",
       "level": 4,
-      "line": 2557,
+      "line": 2609,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -9356,7 +9356,7 @@
       "id": "spec.planning.done-when.tracing-statements",
       "title": "Tracing statements",
       "level": 4,
-      "line": 2580,
+      "line": 2632,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -9607,7 +9607,7 @@
       "id": "spec.planning.done-when.statements-in-briefs-and-reviews",
       "title": "Statements in briefs and reviews",
       "level": 4,
-      "line": 2614,
+      "line": 2666,
       "parent": "spec.planning.done-when",
       "children": [],
       "human": false,
@@ -9772,7 +9772,7 @@
       "id": "spec.planning.task-categories",
       "title": "Task categories",
       "level": 3,
-      "line": 2642,
+      "line": 2694,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -9991,7 +9991,7 @@
       "id": "spec.planning.conflict-scores",
       "title": "Conflict scores",
       "level": 3,
-      "line": 2668,
+      "line": 2720,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -10256,7 +10256,7 @@
       "id": "spec.planning.conflict-ordering",
       "title": "Conflict ordering",
       "level": 3,
-      "line": 2710,
+      "line": 2762,
       "parent": "spec.planning",
       "children": [],
       "human": false,
@@ -10737,7 +10737,7 @@
       "id": "spec.planning.planning-a-part",
       "title": "Planning a part",
       "level": 3,
-      "line": 2771,
+      "line": 2823,
       "parent": "spec.planning",
       "children": ["spec.planning.planning-a-part.index"],
       "human": false,
@@ -11156,7 +11156,7 @@
       "id": "spec.planning.planning-a-part.index",
       "title": "Reading the index in a part run",
       "level": 4,
-      "line": 2849,
+      "line": 2901,
       "parent": "spec.planning.planning-a-part",
       "children": [],
       "human": false,
@@ -11323,7 +11323,7 @@
       "id": "spec.planning.telemetry",
       "title": "Run telemetry",
       "level": 3,
-      "line": 2877,
+      "line": 2929,
       "parent": "spec.planning",
       "children": [
         "spec.planning.telemetry.cli-usage",
@@ -11371,7 +11371,7 @@
       "id": "spec.planning.telemetry.cli-usage",
       "title": "Usage from the agent CLI",
       "level": 4,
-      "line": 2884,
+      "line": 2936,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -11631,7 +11631,7 @@
       "id": "spec.planning.telemetry.run-folder",
       "title": "The run folder",
       "level": 4,
-      "line": 2897,
+      "line": 2949,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -11983,7 +11983,7 @@
       "id": "spec.planning.telemetry.breakdown",
       "title": "Waits, judging and the breakdown",
       "level": 4,
-      "line": 2928,
+      "line": 2980,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -12079,7 +12079,7 @@
       "id": "spec.planning.telemetry.otlp",
       "title": "OpenTelemetry export",
       "level": 4,
-      "line": 2941,
+      "line": 2993,
       "parent": "spec.planning.telemetry",
       "children": [],
       "human": false,
@@ -12233,7 +12233,7 @@
       "id": "spec.lint",
       "title": "Lint",
       "level": 2,
-      "line": 2954,
+      "line": 3006,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -12643,7 +12643,7 @@
       "id": "spec.judging",
       "title": "Judging",
       "level": 2,
-      "line": 2985,
+      "line": 3037,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.judging.questions",
@@ -12656,7 +12656,9 @@
         "spec.judging.openai-decisions",
         "spec.judging.comparing-decision-providers",
         "spec.judging.cloudflare-ai-gateway",
-        "spec.judging.routing-from-history"
+        "spec.judging.routing-from-history",
+        "spec.judging.labels",
+        "spec.judging.side-questions"
       ],
       "human": false,
       "implements": ["prd.judging-the-plan"],
@@ -12709,7 +12711,7 @@
       "id": "spec.judging.questions",
       "title": "Questions",
       "level": 3,
-      "line": 2991,
+      "line": 3043,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -12880,7 +12882,7 @@
       "id": "spec.judging.verdicts",
       "title": "Verdicts",
       "level": 3,
-      "line": 3020,
+      "line": 3072,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -13090,7 +13092,7 @@
       "id": "spec.judging.judge-service",
       "title": "Judge service",
       "level": 3,
-      "line": 3039,
+      "line": 3091,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -13305,7 +13307,7 @@
       "id": "spec.judging.checkpoints",
       "title": "Checkpoints",
       "level": 3,
-      "line": 3050,
+      "line": 3102,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -13538,7 +13540,7 @@
       "id": "spec.judging.cairn-judge",
       "title": "`prd judge`",
       "level": 3,
-      "line": 3072,
+      "line": 3124,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -13664,7 +13666,7 @@
       "id": "spec.judging.asking-during-planning",
       "title": "Asking during planning",
       "level": 3,
-      "line": 3086,
+      "line": 3138,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -13846,7 +13848,7 @@
       "id": "spec.judging.model-catalog",
       "title": "Model catalog",
       "level": 3,
-      "line": 3112,
+      "line": 3164,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -14361,7 +14363,7 @@
       "id": "spec.judging.openai-decisions",
       "title": "OpenAI Decisions",
       "level": 3,
-      "line": 3198,
+      "line": 3250,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -14690,7 +14692,7 @@
       "id": "spec.judging.comparing-decision-providers",
       "title": "Comparing decision providers",
       "level": 3,
-      "line": 3246,
+      "line": 3298,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -14970,7 +14972,7 @@
       "id": "spec.judging.cloudflare-ai-gateway",
       "title": "Cloudflare AI Gateway",
       "level": 3,
-      "line": 3280,
+      "line": 3332,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -15273,7 +15275,7 @@
       "id": "spec.judging.routing-from-history",
       "title": "Routing from history",
       "level": 3,
-      "line": 3327,
+      "line": 3379,
       "parent": "spec.judging",
       "children": [],
       "human": false,
@@ -15538,10 +15540,2164 @@
       "indexedFrom": "e5aecd35103a3129edf06fb44e7db9de11b622a9b574ad99a1a1ff896400ef23"
     },
     {
+      "id": "spec.judging.labels",
+      "title": "Labels",
+      "level": 3,
+      "line": 3437,
+      "parent": "spec.judging",
+      "children": [
+        "spec.judging.labels.example-store",
+        "spec.judging.labels.prd-label",
+        "spec.judging.labels.outcome-labels",
+        "spec.judging.labels.export",
+        "spec.judging.labels.review-hints",
+        "spec.judging.labels.judge-stats"
+      ],
+      "human": false,
+      "implements": ["prd.judging-the-plan.labels"],
+      "files": [],
+      "dependsOn": [],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Defines labels as ground-truth answers attached to stored judge examples in cairn.db. They come from people (stored via `prd label`) or from task outcomes (derived on read). They are exported with `prd labels export` and used for scoring by `prd stats --judge`, and they never affect planning or judging.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels#r1",
+          "level": "must",
+          "text": "prddd must keep every judged input as an example in cairn.db."
+        },
+        {
+          "id": "spec.judging.labels#r2",
+          "level": "must",
+          "text": "A label must be attached to one example, never to a target in general."
+        },
+        {
+          "id": "spec.judging.labels#r3",
+          "level": "must",
+          "text": "A label given by a person with `prd label` must be stored."
+        },
+        {
+          "id": "spec.judging.labels#r4",
+          "level": "must",
+          "text": "Outcome labels must be derived by code from a task's attempts each time labels are read."
+        },
+        {
+          "id": "spec.judging.labels#r5",
+          "level": "must-not",
+          "text": "Outcome labels must not be stored."
+        },
+        {
+          "id": "spec.judging.labels#r6",
+          "level": "must",
+          "text": "`prd labels export` must write the labelled examples out."
+        },
+        {
+          "id": "spec.judging.labels#r7",
+          "level": "must",
+          "text": "`prd stats --judge` must score the judge's questions against the labels."
+        },
+        {
+          "id": "spec.judging.labels#r8",
+          "level": "must-not",
+          "text": "Planning, judging, routing, gates and the orchestrator must not read labels, so a label never changes a verdict, a model, a gate or the plan."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Command a person uses to give a label to a judged example; the label is stored.",
+          "id": "spec.judging.labels#command:prd-label",
+          "kind": "command",
+          "location": null,
+          "name": "prd label"
+        },
+        {
+          "description": "Command that writes the labelled examples out.",
+          "id": "spec.judging.labels#command:prd-labels-export",
+          "kind": "command",
+          "location": null,
+          "name": "prd labels export"
+        },
+        {
+          "description": "Command that scores the judge's questions against the labels.",
+          "id": "spec.judging.labels#command:prd-stats-judge",
+          "kind": "command",
+          "location": null,
+          "name": "prd stats --judge"
+        },
+        {
+          "description": "Database holding the judged examples and the stored labels.",
+          "id": "spec.judging.labels#file:cairn-db",
+          "kind": "file",
+          "location": null,
+          "name": "cairn.db"
+        },
+        {
+          "description": "Table of judged inputs kept as examples, redacted.",
+          "id": "spec.judging.labels#table:judge-examples",
+          "kind": "table",
+          "location": "cairn.db",
+          "name": "judge_examples"
+        },
+        {
+          "description": "Table of labels given by people, each attached to one example.",
+          "id": "spec.judging.labels#table:labels",
+          "kind": "table",
+          "location": "cairn.db",
+          "name": "labels"
+        },
+        {
+          "description": "Source of the attempts from which outcome labels are derived.",
+          "id": "spec.judging.labels#file:events-jsonl",
+          "kind": "file",
+          "location": null,
+          "name": "events.jsonl"
+        },
+        {
+          "description": "Derives outcome labels from a task's attempts each time labels are read.",
+          "id": "spec.judging.labels#function:outcome-labels-of",
+          "kind": "function",
+          "location": null,
+          "name": "outcomeLabelsOf"
+        },
+        {
+          "description": "Combines examples, stored labels and derived outcome labels into the labels used by export and stats.",
+          "id": "spec.judging.labels#function:effective-labels-of",
+          "kind": "function",
+          "location": null,
+          "name": "effectiveLabelsOf"
+        }
+      ],
+      "tests": [],
+      "decisions": [
+        {
+          "id": "spec.judging.labels#d1",
+          "text": "Outcome labels are derived on every read and never stored, while labels from people are stored.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels#d2",
+          "text": "Labels are data only: nothing in planning, judging, routing, gates or the orchestrator reads them.",
+          "why": "So a label never changes a verdict, a model, a gate or the plan."
+        },
+        {
+          "id": "spec.judging.labels#d3",
+          "text": "A label is attached to one example, not to a target in general.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "057a0e8f7abe87f49af2f953a780bd6046c8c26920b83470d3a170d2fbcf1b4e",
+        "prd": {
+          "prd.judging-the-plan.labels": "a66614dd521022156ed045c2280a2338ddc5322a8b0d9a2ceb68c278249f087c"
+        },
+        "spec": {}
+      },
+      "indexedFrom": "057a0e8f7abe87f49af2f953a780bd6046c8c26920b83470d3a170d2fbcf1b4e"
+    },
+    {
+      "id": "spec.judging.labels.example-store",
+      "title": "Example store",
+      "level": 4,
+      "line": 3472,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": ["prd.judging-the-plan.labels.record", "prd.judging-the-plan.labels.example"],
+      "files": [
+        "packages/contract/src/labels.ts",
+        "packages/contract/src/index.ts",
+        "packages/contract/schema/",
+        "packages/cli/src/examples.ts",
+        "packages/cli/src/judge.ts",
+        "packages/cli/src/trace-store.ts",
+        "packages/cli/src/migrations/",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/commands/judge.ts",
+        "packages/contract/test/labels.test.ts",
+        "packages/cli/test/examples.test.ts"
+      ],
+      "dependsOn": [
+        "spec.judging.judge-service",
+        "spec.contract.judgments",
+        "spec.sessions.trace-store",
+        "spec.sessions.redaction",
+        "spec.judging.cairn-judge",
+        "spec.planning.cairn-plan"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t296", "t297"],
+      "summary": "Defines the Label type and label questions in the contract, and adds a judge_examples and labels store so each judgment asked is saved as an immutable, redacted example that labels attach to.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.example-store#r1",
+          "level": "must",
+          "text": "A label question is named as its judgment question is named, and its answer has that question's own type."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r2",
+          "level": "must",
+          "text": "A label whose answer type is not its question's type must fail to decode, so a level or option question never holds a yes or no."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r3",
+          "level": "must",
+          "text": "labelQuestionOf(target, question) must give each label question and its answer type: yes/no for faithful, inScope, buildable, matches, ordered, built, oneFeature; level for size (section and task) and reasoning; option for model and category among the names config gives."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r4",
+          "level": "must",
+          "text": "A new migration must add the judge_examples and labels tables, with the unique constraints stated."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r5",
+          "level": "must",
+          "text": "Judge.judge must return, beside its Judgments, the inputs and decisions it asked about, kept in memory."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r6",
+          "level": "must",
+          "text": "storeExamples(judgments, asked) must write one row per judgment of a question that was asked."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r7",
+          "level": "must",
+          "text": "storeExamples must run in prd plan when the section judgments are saved before the spec decision, and when judgments.json is written at step 11."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r8",
+          "level": "must",
+          "text": "storeExamples must run on every prd judge run."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r9",
+          "level": "must",
+          "text": "Each row must hold the encoded input, with a task target stored under its task ID assigned by the time the row is written."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r10",
+          "level": "must",
+          "text": "Each row must hold answers: every decision of the request as answered, side answers included."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r11",
+          "level": "must",
+          "text": "Each row must hold wording and criteria, the question's description and its levels' or options' descriptions from its Decision definition, plus verdict, provider and model."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r12",
+          "level": "must-not",
+          "text": "A judgment that was kept without a call must not add a row."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r13",
+          "level": "must",
+          "text": "Row insertion must use on conflict do nothing so a row keeps the content first written."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r14",
+          "level": "must",
+          "text": "input, answers and side must go through the Redactor before they are written."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r15",
+          "level": "must",
+          "text": "Redaction must fail closed: an example whose redaction fails is not stored, the run prints `example not stored for <target> <question>: redaction failed`, and judging goes on."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r16",
+          "level": "must-not",
+          "text": "A row must never be updated; editing a section or task makes a new input hash and judging it again adds a new row with no label."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r17",
+          "level": "must-not",
+          "text": "A label must never be moved to a later version of its target; it stays on the row it was given to."
+        },
+        {
+          "id": "spec.judging.labels.example-store#r18",
+          "level": "must",
+          "text": "labels.ts must import IDs from ids.ts, and index.ts must re-export it."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "The label question type, equal to Judgment[\"question\"].",
+          "id": "spec.judging.labels.example-store#type:label-question",
+          "kind": "type",
+          "location": "packages/contract/src/labels.ts",
+          "name": "LabelQuestion"
+        },
+        {
+          "description": "Union of yesNo, level, option and enough answers.",
+          "id": "spec.judging.labels.example-store#type:label-answer",
+          "kind": "type",
+          "location": "packages/contract/src/labels.ts",
+          "name": "LabelAnswer",
+          "values": ["yesNo", "level", "option", "enough"]
+        },
+        {
+          "description": "A label given to a stored judge example.",
+          "fields": [
+            {
+              "description": "The judge_examples row it answers.",
+              "name": "example",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "The judged target.",
+              "name": "target",
+              "optional": false,
+              "type": "Judgment[\"target\"]"
+            },
+            {
+              "description": "The label question.",
+              "name": "question",
+              "optional": false,
+              "type": "LabelQuestion"
+            },
+            {
+              "description": "The answer, typed by the question.",
+              "name": "answer",
+              "optional": false,
+              "type": "LabelAnswer"
+            },
+            {
+              "description": "Where the label came from.",
+              "name": "source",
+              "optional": false,
+              "type": "\"person\" | \"outcome\""
+            },
+            {
+              "description": "Who gave the label.",
+              "name": "actor",
+              "optional": false,
+              "type": "`human:${string}` | \"outcome\""
+            },
+            {
+              "description": "When the label was given.",
+              "name": "at",
+              "optional": false,
+              "type": "DateTime.Utc"
+            },
+            {
+              "description": "An outcome label's rule, such as \"verified on its first attempt\".",
+              "name": "reason",
+              "optional": false,
+              "type": "string | null"
+            }
+          ],
+          "id": "spec.judging.labels.example-store#type:label",
+          "kind": "type",
+          "location": "packages/contract/src/labels.ts",
+          "name": "Label"
+        },
+        {
+          "description": "Gives each label question and its answer type for a target and question.",
+          "id": "spec.judging.labels.example-store#function:label-question-of",
+          "kind": "function",
+          "location": "packages/contract/src/labels.ts",
+          "name": "labelQuestionOf",
+          "signature": "labelQuestionOf(target, question)"
+        },
+        {
+          "description": "Writes one judge_examples row per judgment of a question that was asked.",
+          "id": "spec.judging.labels.example-store#function:store-examples",
+          "kind": "function",
+          "location": "packages/cli/src/examples.ts",
+          "name": "storeExamples",
+          "signature": "storeExamples(judgments, asked)"
+        },
+        {
+          "description": "Immutable stored examples of judged inputs and decisions.",
+          "fields": [
+            {
+              "description": "Row ID.",
+              "name": "id",
+              "optional": false,
+              "type": "text primary key"
+            },
+            {
+              "description": "Judged target.",
+              "name": "target",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Judgment question.",
+              "name": "question",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Hash of the input.",
+              "name": "input_hash",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Encoded, redacted input.",
+              "name": "input",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Every decision answered, side answers included, redacted.",
+              "name": "answers",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Side question data, redacted.",
+              "name": "side",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Key of the side answers, part of uniqueness.",
+              "name": "side_key",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "The question's description.",
+              "name": "wording",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Descriptions of the levels or options.",
+              "name": "criteria",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Judge provider.",
+              "name": "provider",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Judge model.",
+              "name": "model",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "The verdict.",
+              "name": "verdict",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "When written.",
+              "name": "at",
+              "optional": false,
+              "type": "text"
+            }
+          ],
+          "id": "spec.judging.labels.example-store#table:judge-examples",
+          "kind": "table",
+          "location": "packages/cli/src/migrations/",
+          "name": "judge_examples"
+        },
+        {
+          "description": "Labels given to stored examples.",
+          "fields": [
+            {
+              "description": "Label ID.",
+              "name": "id",
+              "optional": false,
+              "type": "text primary key"
+            },
+            {
+              "description": "The example it labels.",
+              "name": "example_id",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Label question.",
+              "name": "question",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "The answer.",
+              "name": "answer",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "Who gave it.",
+              "name": "actor",
+              "optional": false,
+              "type": "text"
+            },
+            {
+              "description": "When given.",
+              "name": "at",
+              "optional": false,
+              "type": "text"
+            }
+          ],
+          "id": "spec.judging.labels.example-store#table:labels",
+          "kind": "table",
+          "location": "packages/cli/src/migrations/",
+          "name": "labels"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.example-store#t1",
+          "kind": "property",
+          "proves": [],
+          "text": "In labels.test.ts, every Label round-trips through its schema."
+        },
+        {
+          "id": "spec.judging.labels.example-store#t2",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.record#v2"],
+          "text": "A reasoning label answered yes and a model label answered with { type: \"yesNo\" } are each refused; a model label answered with an option and a section size label answered with a level both decode."
+        },
+        {
+          "id": "spec.judging.labels.example-store#t3",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.labels.example#v1"],
+          "text": "With the scripted judge in a temporary repository, prd judge stores one row per judgment asked holding the section text and every answer, side answers included; after the section is edited, the first row still holds the original text and answers."
+        },
+        {
+          "id": "spec.judging.labels.example-store#t4",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.labels.example#v2"],
+          "text": "After the edited section is judged again, a second row exists, and only the first row has the label given before the edit."
+        },
+        {
+          "id": "spec.judging.labels.example-store#t5",
+          "kind": "integration",
+          "proves": [],
+          "text": "A second prd judge with nothing changed adds no row."
+        },
+        {
+          "id": "spec.judging.labels.example-store#t6",
+          "kind": "integration",
+          "proves": [],
+          "text": "A Redactor that fails leaves no row and prints the warning."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.example-store#d1",
+          "text": "A task's size is labelled with one of its levels, as a section's is; right means one reviewable diff.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.example-store#d2",
+          "text": "Rows are never updated and labels are never moved; a changed target gets a new row with no label, and a label stays on the row it was given to.",
+          "why": "Editing a section or task makes a new input hash, so each label stays tied to the version it judged."
+        },
+        {
+          "id": "spec.judging.labels.example-store#d3",
+          "text": "Redaction fails closed: an example whose redaction fails is not stored, and judging goes on.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.example-store#d4",
+          "text": "on conflict do nothing keeps a row as it was first written.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "3287877911f542b7ff7433e0b0f47a2d7c41a3e2fded658aa81db3f05d51bbf4",
+        "prd": {},
+        "spec": {
+          "spec.judging.judge-service": "c0ed13fb291b4b97d3c1da6ea889168dcf057e6a44007284487598c943066a6b",
+          "spec.contract.judgments": "ed033d5ecb583d4d97599a1a71b82dcd07ca4797c22786db75bb50d18cf6afec",
+          "spec.sessions.trace-store": "4f2272aa1621b0ecaddb48dd05c39eec8ed6ed5966fca14f69158bbbac36e3de",
+          "spec.sessions.redaction": "9e6bcfd260098142204c9a3116d6f924c321774ff3d9461006bc543dcb4ebb9a",
+          "spec.judging.cairn-judge": "85ba3724c66181a4300c969f3fe775664bbe105543b211e8f1cd0df90780ee09",
+          "spec.planning.cairn-plan": "d347c5a14736ea352da98c97e4380d17934468450ff6448e8de6a71ddf07f89c"
+        }
+      },
+      "indexedFrom": "3287877911f542b7ff7433e0b0f47a2d7c41a3e2fded658aa81db3f05d51bbf4"
+    },
+    {
+      "id": "spec.judging.labels.prd-label",
+      "title": "`prd label`",
+      "level": 4,
+      "line": 3551,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": [
+        "prd.judging-the-plan.labels",
+        "prd.judging-the-plan.labels.person",
+        "prd.cli.label"
+      ],
+      "files": [
+        "packages/cli/src/commands/label.ts",
+        "packages/cli/src/commands/index.ts",
+        "packages/cli/src/main.ts",
+        "packages/core/src/labels.ts",
+        "packages/contract/src/operations.ts",
+        "packages/cli/test/label.test.ts",
+        "packages/core/test/labels.test.ts"
+      ],
+      "dependsOn": [
+        "spec.judging.labels.example-store",
+        "spec.status.cairn-status-and-cairn-approve"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t298"],
+      "summary": "Builds the `prd label <target> <question> <answer>` command, which records a human's answer on the newest stored judge example, plus the pure `effectiveLabelsOf` function that merges person and outcome labels and flags disputed examples. The command writes only the `labels` table and is not exposed as an agent tool.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.prd-label#r1",
+          "level": "must",
+          "text": "`prd label <target> <question> <answer>` records a person's answer, where target is a spec section ID, a task ID, a PRD section ID, or `stack`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r2",
+          "level": "must",
+          "text": "The answer must be `yes` or `no` for a yes/no question, a level, or an option name, according to the question's type."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r3",
+          "level": "must",
+          "text": "The label goes on the newest `judge_examples` row for that target and question, whatever that row's verdict is (`pass`, `flag` or `unsure`)."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r4",
+          "level": "must",
+          "text": "The label's actor is `human:<git user.name>`, as for `prd approve`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r5",
+          "level": "must",
+          "text": "A person who labels the same example and question again replaces their own earlier label, as an upsert on `(example_id, question, actor)`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r6",
+          "level": "must",
+          "text": "On success the command prints a line of the form `labelled t3 size too_large (example ex_…, judged flag)`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r7",
+          "level": "must",
+          "text": "The command exits 1 and writes nothing for an unknown target or question."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r8",
+          "level": "must",
+          "text": "The command exits 1 and writes nothing for an answer outside the question's type, with a message that lists the allowed answers."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r9",
+          "level": "must",
+          "text": "When no example is stored, the command exits 1 and writes nothing, with the message `t3 has no recorded judgment of size. Run prd judge first.`"
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r10",
+          "level": "must",
+          "text": "The command exits 1 and writes nothing when `user.name` is unset."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r11",
+          "level": "must",
+          "text": "The command writes only the `labels` table in `cairn.db`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r12",
+          "level": "must-not",
+          "text": "The command must never touch `manifest.json`, `spec.md`, `spec.json`, `judgments.json` or `events.jsonl`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r13",
+          "level": "must",
+          "text": "`label` is added to `humanOnly` in `operations.ts` so it is not exposed as an agent tool."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r14",
+          "level": "must",
+          "text": "`effectiveLabelsOf(examples, personLabels, outcomeLabels)` is pure and keeps every person label per example and question."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r15",
+          "level": "must",
+          "text": "In `effectiveLabelsOf`, a person label drops the outcome labels for the same example and question."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#r16",
+          "level": "must",
+          "text": "When person labels on an example and question disagree, the example is `disputed` and is left out of every score until the labels agree, which happens when one person changes theirs."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Records a person's answer to a label question on the newest stored judge example for a target.",
+          "id": "spec.judging.labels.prd-label#command:prd-label",
+          "kind": "command",
+          "location": "packages/cli/src/commands/label.ts",
+          "name": "prd label",
+          "signature": "prd label <target> <question> <answer>"
+        },
+        {
+          "description": "Pure function that combines person and outcome labels per example and question, dropping outcome labels beside person labels and marking examples disputed when person labels disagree.",
+          "id": "spec.judging.labels.prd-label#function:effective-labels-of",
+          "kind": "function",
+          "location": "packages/core/src/labels.ts",
+          "name": "effectiveLabelsOf",
+          "signature": "effectiveLabelsOf(examples, personLabels, outcomeLabels)"
+        },
+        {
+          "description": "Table holding labels; upserted on (example_id, question, actor). The only store the label command writes.",
+          "id": "spec.judging.labels.prd-label#table:labels",
+          "kind": "table",
+          "location": "cairn.db",
+          "name": "labels"
+        },
+        {
+          "description": "Stored judgments; the label attaches to the newest row for a target and question.",
+          "id": "spec.judging.labels.prd-label#table:judge-examples",
+          "kind": "table",
+          "location": "cairn.db",
+          "name": "judge_examples"
+        },
+        {
+          "description": "List of operations not exposed as agent tools; `label` joins it.",
+          "id": "spec.judging.labels.prd-label#config-key:human-only",
+          "kind": "config-key",
+          "location": "packages/contract/src/operations.ts",
+          "name": "humanOnly"
+        },
+        {
+          "description": "State of an example whose person labels hold two different answers; excluded from scores.",
+          "id": "spec.judging.labels.prd-label#status:disputed",
+          "kind": "status",
+          "location": "packages/core/src/labels.ts",
+          "name": "disputed"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.prd-label#t1",
+          "kind": "property",
+          "proves": [],
+          "text": "`effectiveLabelsOf` never keeps an outcome label beside a person label for the same example and question."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t2",
+          "kind": "property",
+          "proves": [],
+          "text": "An example is disputed exactly when its person labels hold two different answers."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t3",
+          "kind": "integration",
+          "proves": [],
+          "text": "With the scripted judge in a temporary repository, `prd label t3 size right` stores a label whose actor is `human:<the configured user.name>`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t4",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.labels.person#v1"],
+          "text": "The same label command succeeds when t3's judgment was a `pass`, a `flag` and `unsure`."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t5",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.labels#v2"],
+          "text": "After `prd plan` and then `prd label` on a flagged task, `manifest.json`, `spec.md`, `spec.json` and `judgments.json` are byte for byte unchanged, and a following `prd judge` gives that task the same verdicts, model and gate."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t6",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.labels#v3"],
+          "text": "Two people label one example `yes` and `no`: both labels are kept and the example is disputed. When one labels `yes` again, the dispute ends. A person's label on an example with an outcome label leaves only the person's."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t7",
+          "kind": "integration",
+          "proves": [],
+          "text": "`prd label t3 model yes` is refused and lists the model names."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#t8",
+          "kind": "integration",
+          "proves": [],
+          "text": "A target with no example is refused with the message `t3 has no recorded judgment of size. Run prd judge first.`"
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.prd-label#d1",
+          "text": "`label` is human-only and not exposed as an agent tool, because a label records a `human:` actor.",
+          "why": "A label records a `human:` actor, so it is not exposed as an agent tool."
+        },
+        {
+          "id": "spec.judging.labels.prd-label#d2",
+          "text": "A label attaches to the newest example for the target and question regardless of its verdict (pass, flag or unsure).",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.prd-label#d3",
+          "text": "Disputed examples are left out of every score until the person labels agree, rather than being resolved by picking one label.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "e5031a87070f9086c69ca3068659bdd04865de9d8863ffba79d99de7b7eedea1",
+        "prd": {
+          "prd.judging-the-plan.labels": "1d4c9957637347c5a5a88dd8fc2d953feca95b0d27379839d18e5c6083e537c1"
+        },
+        "spec": {
+          "spec.judging.labels.example-store": "3287877911f542b7ff7433e0b0f47a2d7c41a3e2fded658aa81db3f05d51bbf4",
+          "spec.status.cairn-status-and-cairn-approve": "a4462ba67c40d6d5440da9fd727560fde8fcc72bf1a4b6566cd64163d76fb82d"
+        }
+      },
+      "indexedFrom": "e5031a87070f9086c69ca3068659bdd04865de9d8863ffba79d99de7b7eedea1"
+    },
+    {
+      "id": "spec.judging.labels.outcome-labels",
+      "title": "Outcome labels",
+      "level": 4,
+      "line": 3598,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": ["prd.judging-the-plan.labels.outcomes"],
+      "files": [
+        "packages/core/src/outcome-labels.ts",
+        "packages/contract/src/events.ts",
+        "packages/contract/schema/",
+        "packages/core/test/outcome-labels.test.ts"
+      ],
+      "dependsOn": [
+        "spec.status.attempts",
+        "spec.contract.attempts",
+        "spec.judging.labels.prd-label"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t299"],
+      "summary": "Builds the pure function outcomeLabelsOf, which derives size, model and reasoning labels for tasks from their attempt outcomes, and adds an optional replacedBy field to StatusEvent so a person breaking up a task can be recorded.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.outcome-labels#r1",
+          "level": "must",
+          "text": "outcomeLabelsOf(tasks, attempts, examples, events) must be pure."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r2",
+          "level": "must",
+          "text": "A task's labels must attach to its newest example of each question judged before the task's first attempt started."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r3",
+          "level": "must",
+          "text": "When a task has no example judged before its first attempt started, it must get no label."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r4",
+          "level": "must",
+          "text": "When the first attempt verified, the task must get `size` `right`, `model` `enough` for the model it ran on, and `reasoning` `enough` for the level it ran on."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r5",
+          "level": "must",
+          "text": "When an attempt failed for `checks` or `agent` and a later escalation verified, the task must get `model` `not enough` for the first model if the escalation changed the model."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r6",
+          "level": "must",
+          "text": "When an attempt failed for `checks` or `agent` and a later escalation verified, the task must get `reasoning` `not enough` if the escalation raised the level."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r7",
+          "level": "must",
+          "text": "When an attempt failed for `checks` or `agent` and a later `failed` event with a `human:` actor carries `replacedBy`, the task must get `size` `too_large`."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r8",
+          "level": "must",
+          "text": "When every failed attempt failed for `infra` or `upstream`, the task must get no label from them."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r9",
+          "level": "must",
+          "text": "`StatusEvent` must gain an optional `replacedBy?: Array<TaskId>` field, written with `appendEvent` by the person or orchestrator when they break the task up."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r10",
+          "level": "must-not",
+          "text": "A hand-off to a person must not give a `model` or `reasoning` label, since it changes neither."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r11",
+          "level": "must-not",
+          "text": "An `enough` label must not claim the model was the cheapest that would have done; it names only what ran."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r12",
+          "level": "must-not",
+          "text": "`infra` and `upstream` attempts must never give a label."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r13",
+          "level": "must",
+          "text": "Each label must carry its rule as its `reason`."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#r14",
+          "level": "must",
+          "text": "An old event without `replacedBy` must still decode."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Pure function that derives outcome labels for tasks from their attempts, examples and status events.",
+          "id": "spec.judging.labels.outcome-labels#function:outcome-labels-of",
+          "kind": "function",
+          "location": "packages/core/src/outcome-labels.ts",
+          "name": "outcomeLabelsOf",
+          "signature": "outcomeLabelsOf(tasks, attempts, examples, events)"
+        },
+        {
+          "description": "The status event type in the contract, extended with an optional replacedBy field recording a task broken into smaller ones.",
+          "fields": [
+            {
+              "description": "The tasks that replaced this one when a person or the orchestrator broke it up.",
+              "name": "replacedBy",
+              "optional": true,
+              "type": "Array<TaskId>"
+            }
+          ],
+          "id": "spec.judging.labels.outcome-labels#type:status-event",
+          "kind": "type",
+          "location": "packages/contract/src/events.ts",
+          "name": "StatusEvent"
+        },
+        {
+          "description": "Test file for outcome labels.",
+          "id": "spec.judging.labels.outcome-labels#file:outcome-labels-test",
+          "kind": "file",
+          "location": "packages/core/test/outcome-labels.test.ts",
+          "name": "packages/core/test/outcome-labels.test.ts"
+        },
+        {
+          "description": "Contract schema directory, updated for the replacedBy field.",
+          "id": "spec.judging.labels.outcome-labels#file:contract-schema",
+          "kind": "file",
+          "location": "packages/contract/schema/",
+          "name": "packages/contract/schema/"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.outcome-labels#t1",
+          "kind": "property",
+          "proves": [],
+          "text": "No task whose failed attempts are all `infra` or `upstream` gets a label from those attempts."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#t2",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.outcomes#v1"],
+          "text": "A task verified on its first attempt gets `size` `right`, and `model` and `reasoning` `enough` for what ran."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#t3",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.outcomes#v2"],
+          "text": "A task that failed for `checks` and then verified after an escalation from sonnet to opus gets `model` `not enough` for sonnet. A task with a human `failed` event that carries `replacedBy` gets `size` `too_large`."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#t4",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.outcomes#v3"],
+          "text": "A task whose only failure was `infra`, and that verified on a retry, gets no label from the failed attempt."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#t5",
+          "kind": "example",
+          "proves": [],
+          "text": "An old event without `replacedBy` decodes."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.outcome-labels#d1",
+          "text": "StatusEvent gains `replacedBy?: Array<TaskId>` to record a person breaking a task into smaller ones, since the contract has no such record.",
+          "why": "The label table needs a record of a task being broken up and the contract has none."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#d2",
+          "text": "A hand-off to a person gives no `model` or `reasoning` label.",
+          "why": "A hand-off changes neither the model nor the reasoning."
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#d3",
+          "text": "An `enough` label names only what ran and never says the model was the cheapest that would have done.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.outcome-labels#d4",
+          "text": "`infra` and `upstream` attempts never give a label.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "c2f5ea46c4c137be04b4eb0d3ce5bf6fd99e94987caed13dbec9c2b95294da14",
+        "prd": {},
+        "spec": {
+          "spec.status.attempts": "21ba316d958519ebd86987d7dea0bd2fe96651b3215f7cddff703f58a6eaef52",
+          "spec.contract.attempts": "3f0b40f9e694eba3730e9b3dad86dc23f380d70a634f05bc84df9905e990c2ee",
+          "spec.judging.labels.prd-label": "e5031a87070f9086c69ca3068659bdd04865de9d8863ffba79d99de7b7eedea1"
+        }
+      },
+      "indexedFrom": "c2f5ea46c4c137be04b4eb0d3ce5bf6fd99e94987caed13dbec9c2b95294da14"
+    },
+    {
+      "id": "spec.judging.labels.export",
+      "title": "Export",
+      "level": 4,
+      "line": 3633,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": [
+        "prd.judging-the-plan.labels.record",
+        "prd.judging-the-plan.labels.export",
+        "prd.cli.label"
+      ],
+      "files": [
+        "packages/cli/src/commands/labels.ts",
+        "packages/cli/src/commands/index.ts",
+        "packages/cli/src/main.ts",
+        "packages/contract/src/labels.ts",
+        ".gitignore",
+        "packages/cli/test/labels-export.test.ts"
+      ],
+      "dependsOn": ["spec.judging.labels.outcome-labels", "spec.refactors.atomic-writes"],
+      "defers": [],
+      "context": [],
+      "tasks": ["t300"],
+      "summary": "Adds the `prd labels export [--out <file>]` command, which writes every example that has an effective label to a JSON Lines file after redacting each line. The default file is `.cairn/labels.jsonl`, which `.gitignore` lists.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.export#r1",
+          "level": "must",
+          "text": "`prd labels export` writes JSON Lines, one labelled example per line."
+        },
+        {
+          "id": "spec.judging.labels.export#r2",
+          "level": "must",
+          "text": "The export file defaults to `.cairn/labels.jsonl` when `--out` is not given, and `--out <file>` overrides it."
+        },
+        {
+          "id": "spec.judging.labels.export#r3",
+          "level": "must",
+          "text": "`.gitignore` lists `.cairn/labels.jsonl`, because the file holds PRD and spec text."
+        },
+        {
+          "id": "spec.judging.labels.export#r4",
+          "level": "must",
+          "text": "The export file is written with `replaceFile`."
+        },
+        {
+          "id": "spec.judging.labels.export#r5",
+          "level": "must",
+          "text": "The command prints the file's path and the number of examples written."
+        },
+        {
+          "id": "spec.judging.labels.export#r6",
+          "level": "must",
+          "text": "Only examples with at least one effective label are written."
+        },
+        {
+          "id": "spec.judging.labels.export#r7",
+          "level": "must",
+          "text": "Each line holds the question's wording and criteria, the input, every answer (side answers included) and the labels."
+        },
+        {
+          "id": "spec.judging.labels.export#r8",
+          "level": "must",
+          "text": "Before writing, each line goes through the `Redactor` again, so a secret added since the example was stored is caught too."
+        },
+        {
+          "id": "spec.judging.labels.export#r9",
+          "level": "must",
+          "text": "A redaction error fails the command closed, and no file is written."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Writes labelled examples as JSON Lines to a file and prints the path and the example count.",
+          "id": "spec.judging.labels.export#command:prd-labels-export",
+          "kind": "command",
+          "location": "packages/cli/src/commands/labels.ts",
+          "name": "prd labels export",
+          "signature": "prd labels export [--out <file>]"
+        },
+        {
+          "description": "Sets the export file; the default is `.cairn/labels.jsonl`.",
+          "id": "spec.judging.labels.export#option:out",
+          "kind": "option",
+          "location": "packages/cli/src/commands/labels.ts",
+          "name": "--out",
+          "signature": "--out <file>"
+        },
+        {
+          "description": "The default export file. It holds PRD and spec text, so `.gitignore` lists it.",
+          "id": "spec.judging.labels.export#file:cairn-labels-jsonl",
+          "kind": "file",
+          "location": ".gitignore",
+          "name": ".cairn/labels.jsonl"
+        },
+        {
+          "description": "One exported line: a labelled example with its question, input, answers, verdict and effective labels.",
+          "fields": [
+            {
+              "description": "Format version.",
+              "name": "version",
+              "optional": false,
+              "type": "1"
+            },
+            {
+              "description": "The example's identifier.",
+              "name": "example",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "What was judged.",
+              "name": "target",
+              "optional": false,
+              "type": "Judgment[\"target\"]"
+            },
+            {
+              "description": "The question's name, the judged question, its wording, its criteria and its answer type.",
+              "name": "question",
+              "optional": false,
+              "type": "{ name: LabelQuestion; judged: Judgment[\"question\"]; wording: string; criteria: string; answerType: \"yesNo\" | \"level\" | \"option\" }"
+            },
+            {
+              "description": "The provider that made the judgment.",
+              "name": "provider",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "The model that made the judgment.",
+              "name": "model",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "The encoded input, as stored.",
+              "name": "input",
+              "optional": false,
+              "type": "unknown"
+            },
+            {
+              "description": "Every decision as answered, side answers included.",
+              "name": "answers",
+              "optional": false,
+              "type": "unknown"
+            },
+            {
+              "description": "The verdict of the judgment.",
+              "name": "verdict",
+              "optional": false,
+              "type": "\"pass\" | \"flag\" | \"unsure\""
+            },
+            {
+              "description": "The effective labels.",
+              "name": "labels",
+              "optional": false,
+              "type": "NonEmptyArray<Label>"
+            },
+            {
+              "description": "Whether the example is disputed.",
+              "name": "disputed",
+              "optional": false,
+              "type": "boolean"
+            },
+            {
+              "description": "The time of the example.",
+              "name": "at",
+              "optional": false,
+              "type": "DateTime.Utc"
+            }
+          ],
+          "id": "spec.judging.labels.export#type:labelled-example",
+          "kind": "type",
+          "location": "packages/contract/src/labels.ts",
+          "name": "LabelledExample"
+        },
+        {
+          "description": "The atomic file writer, from the atomic-writes refactor, used to write the export file.",
+          "id": "spec.judging.labels.export#function:replace-file",
+          "kind": "function",
+          "location": null,
+          "name": "replaceFile"
+        },
+        {
+          "description": "Redacts secrets from each line before it is written.",
+          "id": "spec.judging.labels.export#service:redactor",
+          "kind": "service",
+          "location": null,
+          "name": "Redactor"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.export#t1",
+          "kind": "integration",
+          "proves": ["prd.cli.label#v1"],
+          "text": "`prd label spec.saved-views.persist faithful no`, followed by `prd labels export`, writes a file holding that example with that label."
+        },
+        {
+          "id": "spec.judging.labels.export#t2",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.export#v1"],
+          "text": "Every line of an export of three labelled examples decodes as one `LabelledExample`."
+        },
+        {
+          "id": "spec.judging.labels.export#t3",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.export#v2"],
+          "text": "A judged section whose text holds `sk-ant-` followed by a key exports with `[REDACTED:anthropic]` in its place."
+        },
+        {
+          "id": "spec.judging.labels.export#t4",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.record#v1"],
+          "text": "After `prd label t3 size too_large`, the exported line's label holds the question `size`, the target t3, the answer `too_large`, the source `person`, the `human:` actor and the time it was given."
+        },
+        {
+          "id": "spec.judging.labels.export#t5",
+          "kind": "example",
+          "proves": [],
+          "text": "An example with no label is not exported."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.export#d1",
+          "text": "The default export file `.cairn/labels.jsonl` is listed in `.gitignore`.",
+          "why": "It holds PRD and spec text."
+        },
+        {
+          "id": "spec.judging.labels.export#d2",
+          "text": "Each line is run through the `Redactor` again at export time, not only when the example was stored.",
+          "why": "A secret added since the example was stored is caught too."
+        },
+        {
+          "id": "spec.judging.labels.export#d3",
+          "text": "A redaction error fails the command closed and writes no file.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.export#d4",
+          "text": "Each line carries the question's wording and criteria, the input, every answer and the labels.",
+          "why": "A tool outside prddd needs these."
+        }
+      ],
+      "writtenFrom": {
+        "body": "4e635f0be4b75ee2862efd064fafb290584925a2842964dba5835c56ca50e9b7",
+        "prd": {},
+        "spec": {
+          "spec.judging.labels.outcome-labels": "c2f5ea46c4c137be04b4eb0d3ce5bf6fd99e94987caed13dbec9c2b95294da14",
+          "spec.refactors.atomic-writes": "10249fb8f5b23ceafbd7c21ac66da047953c3a964548bdd9c6126c666e6a0c43"
+        }
+      },
+      "indexedFrom": "4e635f0be4b75ee2862efd064fafb290584925a2842964dba5835c56ca50e9b7"
+    },
+    {
+      "id": "spec.judging.labels.review-hints",
+      "title": "Review hints",
+      "level": 4,
+      "line": 3673,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": ["prd.judging-the-plan.labels"],
+      "files": [
+        "packages/core/src/labels.ts",
+        "packages/cli/src/commands/plan.ts",
+        "packages/cli/src/operations/plan.ts",
+        "packages/cli/test/plan.test.ts"
+      ],
+      "dependsOn": ["spec.judging.labels.prd-label", "spec.cli.agent-access.review-checkpoints"],
+      "defers": [],
+      "context": [],
+      "tasks": ["t301"],
+      "summary": "Adds a pure function that turns a flag or unsure judgment into the `prd label` command that would settle it. Both plan reviews print that hint after such judgments, and MCP judged lines carry it too.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.review-hints#r1",
+          "level": "must",
+          "text": "`labelHintOf(judgment)` must be pure."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r2",
+          "level": "must",
+          "text": "For a `flag` or `unsure` judgment, `labelHintOf` must return the command that would settle it, listing the allowed answers, such as `prd label t12 size too_small|right|too_large`."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r3",
+          "level": "must-not",
+          "text": "A `draft` target has no ID, so `labelHintOf` must give it no hint."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r4",
+          "level": "must",
+          "text": "Both reviews must print the hint on the line after each `flag` or `unsure` judgment."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r5",
+          "level": "must",
+          "text": "The hint must also appear in the review's `judged` lines, so an MCP decision carries it too."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r6",
+          "level": "must",
+          "text": "The question that follows the judgments must stay unchanged."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r7",
+          "level": "must-not",
+          "text": "The run must not wait for a label and must not read one."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#r8",
+          "level": "must-not",
+          "text": "A `pass` judgment must get no hint."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Pure function that returns the `prd label` command that would settle a flag or unsure judgment, or no hint for a pass or a draft target.",
+          "id": "spec.judging.labels.review-hints#function:label-hint-of",
+          "kind": "function",
+          "location": "packages/core/src/labels.ts",
+          "name": "labelHintOf",
+          "signature": "labelHintOf(judgment)"
+        },
+        {
+          "description": "The command shown in a hint, as `prd label <id> size too_small|right|too_large`, which records a label answer for a judged target.",
+          "id": "spec.judging.labels.review-hints#command:prd-label",
+          "kind": "command",
+          "location": null,
+          "name": "prd label",
+          "signature": "prd label t12 size too_small|right|too_large",
+          "values": ["too_small", "right", "too_large"]
+        },
+        {
+          "description": "CLI plan command file, involved in printing review hints.",
+          "id": "spec.judging.labels.review-hints#file:plan-command",
+          "kind": "file",
+          "location": "packages/cli/src/commands/plan.ts",
+          "name": "packages/cli/src/commands/plan.ts"
+        },
+        {
+          "description": "Plan operation file, involved in carrying hints in review output and judged lines.",
+          "id": "spec.judging.labels.review-hints#file:plan-operation",
+          "kind": "file",
+          "location": "packages/cli/src/operations/plan.ts",
+          "name": "packages/cli/src/operations/plan.ts"
+        },
+        {
+          "description": "Test file for the review hint behaviour.",
+          "id": "spec.judging.labels.review-hints#file:plan-test",
+          "kind": "file",
+          "location": "packages/cli/test/plan.test.ts",
+          "name": "packages/cli/test/plan.test.ts"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.review-hints#t1",
+          "kind": "scene",
+          "proves": ["prd.judging-the-plan.labels#v1"],
+          "text": "With the scripted judge, a task review that shows a `flag` and an `unsure` prints a `prd label` line under each. The scripted terminal then answers the review question as before, with no label given."
+        },
+        {
+          "id": "spec.judging.labels.review-hints#t2",
+          "kind": "check",
+          "proves": [],
+          "text": "A `pass` judgment gets no hint."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.review-hints#d1",
+          "text": "Hints are advisory only: the review question is unchanged and the run neither waits for a label nor reads one.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.review-hints#d2",
+          "text": "A `draft` target gets no hint.",
+          "why": "It has no ID."
+        }
+      ],
+      "writtenFrom": {
+        "body": "1d42b8f8ddee2b71c10eca6f9d828e391a9b4a9c069d33a3860e67ada41a9641",
+        "prd": {
+          "prd.judging-the-plan.labels": "1d4c9957637347c5a5a88dd8fc2d953feca95b0d27379839d18e5c6083e537c1"
+        },
+        "spec": {
+          "spec.judging.labels.prd-label": "e5031a87070f9086c69ca3068659bdd04865de9d8863ffba79d99de7b7eedea1",
+          "spec.cli.agent-access.review-checkpoints": "9851a270a86d7b678a965a1c985ab6373b9db5a8aa013eedf3ac4f4748236239"
+        }
+      },
+      "indexedFrom": "1d42b8f8ddee2b71c10eca6f9d828e391a9b4a9c069d33a3860e67ada41a9641"
+    },
+    {
+      "id": "spec.judging.labels.judge-stats",
+      "title": "Judge stats",
+      "level": 4,
+      "line": 3688,
+      "parent": "spec.judging.labels",
+      "children": [],
+      "human": false,
+      "implements": [
+        "prd.judging-the-plan.labels",
+        "prd.judging-the-plan.labels.stats",
+        "prd.judging-the-plan.side-questions.stats"
+      ],
+      "files": [
+        "packages/core/src/judge-stats.ts",
+        "packages/cli/src/commands/stats.ts",
+        "packages/core/test/judge-stats.test.ts",
+        "packages/cli/test/stats.test.ts"
+      ],
+      "dependsOn": [
+        "spec.judging.labels.outcome-labels",
+        "spec.status.cairn-stats",
+        "spec.judging.side-questions.recording"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t304"],
+      "summary": "Builds a pure `judgeStatsOf` function and the `prd stats --judge` command. They report, per label question, the label counts by source, how often the judge agrees with the labels, the pass/flag/unsure split, and the side-question breakdowns. Rates are withheld below 30 labels.",
+      "requirements": [
+        {
+          "id": "spec.judging.labels.judge-stats#r1",
+          "level": "must",
+          "text": "`judgeStatsOf(examples, effective)` must be pure and return one entry per label question."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r2",
+          "level": "must",
+          "text": "For each question, effective labels must be counted by source, person and outcome."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r3",
+          "level": "must",
+          "text": "Disputed examples must be counted and shown apart from the other counts."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r4",
+          "level": "must",
+          "text": "Agreement must be computed over the undisputed examples whose verdict is `pass` or `flag`, as the share where the verdict agrees with the label."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r5",
+          "level": "must",
+          "text": "A yes or no label must agree with `pass` on `yes` and with `flag` on `no`."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r6",
+          "level": "must",
+          "text": "A `size` label must agree with `pass` on `right`, and with `flag` when the judge's label equals the labelled level."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r7",
+          "level": "must",
+          "text": "An `option` or `level` label on `model`, `reasoning` or `category` must agree when the judge's label is the labelled value."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r8",
+          "level": "must",
+          "text": "An `enough` label must agree when the judge chose what ran and the label is `enough`, or when the judge chose something else (a higher level for reasoning) and the label is `not enough`."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r9",
+          "level": "must",
+          "text": "For each labelled answer, the split must count how many of its examples got `pass`, `flag` or `unsure`."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r10",
+          "level": "must",
+          "text": "A question with fewer than 30 effective labels must show its count and no agreement or split."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r11",
+          "level": "must",
+          "text": "For each side question of a question that has labels, grouped by wording hash, `judgeStatsOf` must count the labelled answers among the examples where the side answer read `yes` and among those where it read `no`."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r12",
+          "level": "must",
+          "text": "The side answer must be read with `yesNoOf`, and an `unsure` side answer must be left out."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r13",
+          "level": "must",
+          "text": "A side-question wording no longer in the declarations must be marked `earlier wording`, with its counts shown apart and never added to the current wording's."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r14",
+          "level": "must",
+          "text": "`prd stats --judge` must print the judge stats in the given layout: per question the label counts by source with disputed, the agreement, the split per answer, and the side-question lines."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#r15",
+          "level": "must",
+          "text": "`prd stats --judge --json` must print the same data, decoded through a schema."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Pure function that returns one stats entry per label question: counts, agreement, split and side-question counts.",
+          "id": "spec.judging.labels.judge-stats#function:judge-stats-of",
+          "kind": "function",
+          "location": "packages/core/src/judge-stats.ts",
+          "name": "judgeStatsOf",
+          "signature": "judgeStatsOf(examples, effective)"
+        },
+        {
+          "description": "Prints the judge stats per label question; with `--json` it prints the same data decoded through a schema.",
+          "id": "spec.judging.labels.judge-stats#command:prd-stats-judge",
+          "kind": "command",
+          "location": "packages/cli/src/commands/stats.ts",
+          "name": "prd stats --judge"
+        },
+        {
+          "description": "With `--judge`, prints the judge stats as JSON decoded through a schema.",
+          "id": "spec.judging.labels.judge-stats#flag:json",
+          "kind": "flag",
+          "location": "packages/cli/src/commands/stats.ts",
+          "name": "--json"
+        },
+        {
+          "description": "Reads a side question's answer as yes, no or unsure.",
+          "id": "spec.judging.labels.judge-stats#function:yes-no-of",
+          "kind": "function",
+          "location": null,
+          "name": "yesNoOf"
+        },
+        {
+          "description": "Tests for `judgeStatsOf`.",
+          "id": "spec.judging.labels.judge-stats#file:judge-stats-test",
+          "kind": "file",
+          "location": "packages/core/test/judge-stats.test.ts",
+          "name": "packages/core/test/judge-stats.test.ts"
+        },
+        {
+          "description": "Tests for the `prd stats --judge` command.",
+          "id": "spec.judging.labels.judge-stats#file:stats-test",
+          "kind": "file",
+          "location": "packages/cli/test/stats.test.ts",
+          "name": "packages/cli/test/stats.test.ts"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.labels.judge-stats#t1",
+          "kind": "property",
+          "proves": [],
+          "text": "A disputed example adds to no agreement or split."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#t2",
+          "kind": "property",
+          "proves": [],
+          "text": "The split counts sum to the undisputed labelled examples."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#t3",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.stats#v1"],
+          "text": "A fixture with labels from both sources prints, per question, the count by source, the agreement and the pass, flag and unsure split."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#t4",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels.stats#v2"],
+          "text": "A question with 29 labels prints its count and no rates. After a thirtieth label, the rates appear."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#t5",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.side-questions.stats#v1"],
+          "text": "With labels on `faithful`, each of its side questions shows the labelled answers split under its yes and its no."
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#t6",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.labels#v3"],
+          "text": "Two people disagreeing on one example leave it out of the agreement and split, and counted as disputed."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.labels.judge-stats#d1",
+          "text": "The agreement rules for each label type (yes/no, size, option/level, enough) are the spec's own choice; the PRD does not give them.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#d2",
+          "text": "Rates (agreement and split) are withheld for a question with fewer than 30 effective labels; only its count is shown.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#d3",
+          "text": "Counts for an earlier side-question wording are shown apart and never added to the current wording's.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.labels.judge-stats#d4",
+          "text": "An `unsure` side answer is left out of the side-question counts.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "7c65c07424fd27106ae0320d6839095a8ee659c6c10cbbe456998a802368b31b",
+        "prd": {
+          "prd.judging-the-plan.labels": "1d4c9957637347c5a5a88dd8fc2d953feca95b0d27379839d18e5c6083e537c1"
+        },
+        "spec": {
+          "spec.judging.labels.outcome-labels": "c2f5ea46c4c137be04b4eb0d3ce5bf6fd99e94987caed13dbec9c2b95294da14",
+          "spec.status.cairn-stats": "d2e4cb113b1d1a269040ebd91bbf53f070659bb7e468c35db73b01f1f304dbf1",
+          "spec.judging.side-questions.recording": "e5167915039c6c1d2e3f646b4377d15e4ae51b891ca1595e7d71d5709dc1a420"
+        }
+      },
+      "indexedFrom": "7c65c07424fd27106ae0320d6839095a8ee659c6c10cbbe456998a802368b31b"
+    },
+    {
+      "id": "spec.judging.side-questions",
+      "title": "Side questions",
+      "level": 3,
+      "line": 3737,
+      "parent": "spec.judging",
+      "children": [
+        "spec.judging.side-questions.declaring",
+        "spec.judging.side-questions.recording"
+      ],
+      "human": false,
+      "implements": ["prd.judging-the-plan.side-questions"],
+      "files": [],
+      "dependsOn": [],
+      "defers": [],
+      "context": [],
+      "tasks": [],
+      "summary": "Adds optional side questions: narrower yes/no questions asked in the same request and about the same input as a section's faithful or inScope question. Answers are recorded only and acted on in no way; the feature is off by default.",
+      "requirements": [
+        {
+          "id": "spec.judging.side-questions#r1",
+          "level": "must",
+          "text": "A side question must be a narrower yes or no question asked about the same input, in the same request, as a section's `faithful` or `inScope` question."
+        },
+        {
+          "id": "spec.judging.side-questions#r2",
+          "level": "must",
+          "text": "This version must record the answers to side questions and act on none of them."
+        },
+        {
+          "id": "spec.judging.side-questions#r3",
+          "level": "must",
+          "text": "Side questions must be off unless `judge.sideQuestions` is `true`."
+        },
+        {
+          "id": "spec.judging.side-questions#r4",
+          "level": "must",
+          "text": "With `judge.sideQuestions` off, the judge's requests, its judgments and the stored examples must be as they were before the feature."
+        },
+        {
+          "id": "spec.judging.side-questions#r5",
+          "level": "must-not",
+          "text": "This section must not combine side answers into a verdict, fit thresholds per question from labels, or write side questions with an optimizer."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Setting that turns side questions on when `true`; off by default because each question adds to the cost of every call.",
+          "id": "spec.judging.side-questions#config-key:judge-sidequestions",
+          "kind": "config-key",
+          "location": null,
+          "name": "judge.sideQuestions",
+          "values": ["true"]
+        }
+      ],
+      "tests": [],
+      "decisions": [
+        {
+          "id": "spec.judging.side-questions#d1",
+          "text": "Side questions are off by default and enabled only by `judge.sideQuestions` being `true`.",
+          "why": "Each side question adds to the cost of every call."
+        },
+        {
+          "id": "spec.judging.side-questions#d2",
+          "text": "This version records side answers and acts on none of them.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.side-questions#d3",
+          "text": "Combining side answers into a verdict, fitting per-question thresholds from labels, and writing side questions with an optimizer are left out of this section.",
+          "why": "They change how a verdict is reached, and none is built here."
+        }
+      ],
+      "writtenFrom": {
+        "body": "b6f2eea1b7006b38e1676173f7754acd25a383e8409bbc00da0b7280f9293f21",
+        "prd": {
+          "prd.judging-the-plan.side-questions": "70ebe87ba3f52063368a5dac456e28cc547db3f4e54de2e3625357c897686175"
+        },
+        "spec": {}
+      },
+      "indexedFrom": "b6f2eea1b7006b38e1676173f7754acd25a383e8409bbc00da0b7280f9293f21"
+    },
+    {
+      "id": "spec.judging.side-questions.declaring",
+      "title": "Declaring side questions",
+      "level": 4,
+      "line": 3753,
+      "parent": "spec.judging.side-questions",
+      "children": [],
+      "human": false,
+      "implements": [
+        "prd.judging-the-plan.side-questions.declared",
+        "prd.judging-the-plan.side-questions.same-request"
+      ],
+      "files": [
+        "packages/core/src/judging/side-questions.ts",
+        "packages/core/src/judging/questions.ts",
+        "packages/contract/src/config.ts",
+        "packages/contract/schema/",
+        "packages/cli/src/judge.ts",
+        "packages/core/test/side-questions.test.ts",
+        "packages/cli/test/judge.test.ts"
+      ],
+      "dependsOn": [
+        "spec.judging.questions",
+        "spec.judging.judge-service",
+        "spec.planning.telemetry.breakdown"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t302"],
+      "summary": "Adds an opt-in config flag and a hand-written, schema-validated list of side questions (faithful and inScope). When enabled, they are added as extra probability decisions to the existing single decideSettled request per target.",
+      "requirements": [
+        {
+          "id": "spec.judging.side-questions.declaring#r1",
+          "level": "must",
+          "text": "Config.judge must gain a boolean `sideQuestions` that defaults to false."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r2",
+          "level": "must",
+          "text": "side-questions.ts must hold the side questions as hand-written data beside the questions in questions.ts, as SideQuestions with `faithful` and `inScope` arrays of SideQuestion { id: Slug; wording: string }, where wording is the probability's description asked as written."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r3",
+          "level": "must",
+          "text": "`faithful` and `inScope` must each hold at most 5 entries."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r4",
+          "level": "must",
+          "text": "sideQuestionsFrom(input) must decode through the SideQuestions schema, refusing a sixth entry in a list and any key other than `faithful` or `inScope`."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r5",
+          "level": "must",
+          "text": "The module must decode its own list once, so that a list breaking either rule fails `pnpm check`."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r6",
+          "level": "must",
+          "text": "The shipped `faithful` questions must be `named`, `statements` and `edges`, worded as the section gives them."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r7",
+          "level": "must",
+          "text": "The shipped `inScope` questions must be `noExtraCommand` and `noExtraStore`, worded as the section gives them."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r8",
+          "level": "must",
+          "text": "withSideQuestions(definition, sides) in questions.ts must add one probability decision per side question to the section definition, each named `side.<question>.<id>`."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r9",
+          "level": "must",
+          "text": "With side questions on, Judge must ask the extended definition in the one decideSettled request per target it already makes, sending the input once and leaving the request count unchanged."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#r10",
+          "level": "must",
+          "text": "The SHA-256 of a side question's wording, `wordingHash`, must identify the side question from then on."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "Boolean config key turning side questions on; defaults to false.",
+          "id": "spec.judging.side-questions.declaring#config-key:judge-side-questions",
+          "kind": "config-key",
+          "location": "packages/contract/src/config.ts",
+          "name": "Config.judge.sideQuestions"
+        },
+        {
+          "description": "One side question: an id and its wording, the probability's description asked as written.",
+          "fields": [
+            {
+              "description": "Identifier of the side question.",
+              "name": "id",
+              "optional": false,
+              "type": "Slug"
+            },
+            {
+              "description": "The probability's description, asked as written.",
+              "name": "wording",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "id": "spec.judging.side-questions.declaring#type:side-question",
+          "kind": "type",
+          "location": "packages/core/src/judging/side-questions.ts",
+          "name": "SideQuestion"
+        },
+        {
+          "description": "The declared side questions, grouped as faithful and inScope, each at most 5 entries.",
+          "fields": [
+            {
+              "description": "At most 5 faithfulness questions.",
+              "name": "faithful",
+              "optional": false,
+              "type": "Array<SideQuestion>"
+            },
+            {
+              "description": "At most 5 in-scope questions.",
+              "name": "inScope",
+              "optional": false,
+              "type": "Array<SideQuestion>"
+            }
+          ],
+          "id": "spec.judging.side-questions.declaring#type:side-questions",
+          "kind": "type",
+          "location": "packages/core/src/judging/side-questions.ts",
+          "name": "SideQuestions"
+        },
+        {
+          "description": "Decodes input through the SideQuestions schema, refusing a sixth entry and unknown keys.",
+          "id": "spec.judging.side-questions.declaring#function:side-questions-from",
+          "kind": "function",
+          "location": "packages/core/src/judging/side-questions.ts",
+          "name": "sideQuestionsFrom",
+          "signature": "sideQuestionsFrom(input)"
+        },
+        {
+          "description": "Adds one probability decision per side question to a section definition, named side.<question>.<id>.",
+          "id": "spec.judging.side-questions.declaring#function:with-side-questions",
+          "kind": "function",
+          "location": "packages/core/src/judging/questions.ts",
+          "name": "withSideQuestions",
+          "signature": "withSideQuestions(definition, sides)"
+        },
+        {
+          "description": "Holds the hand-written side questions and their decoding.",
+          "id": "spec.judging.side-questions.declaring#file:side-questions-ts",
+          "kind": "file",
+          "location": "packages/core/src/judging/side-questions.ts",
+          "name": "side-questions.ts"
+        },
+        {
+          "description": "The existing per-target request Judge makes, which carries the extended definition when side questions are on.",
+          "id": "spec.judging.side-questions.declaring#function:decide-settled",
+          "kind": "function",
+          "location": null,
+          "name": "decideSettled"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.side-questions.declaring#t1",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.side-questions.declared#v2"],
+          "text": "The shipped list decodes. A list with six entries for `faithful` is refused, and so is a `buildable` key."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#t2",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.side-questions.declared#v1"],
+          "text": "With the scripted DecisionModel and side questions on, judging a section sends one request per target, holding the main decisions and every side.faithful.* and side.inScope.* decision."
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#t3",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.side-questions.same-request#v1"],
+          "text": "With RunLog.memory, a section's run log has the same number of judge call entries with side questions on as off, and the scripted model receives the section's input once per request."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.side-questions.declaring#d1",
+          "text": "Side questions are asked inside the existing single decideSettled request per target rather than in separate requests.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#d2",
+          "text": "Side questions are written by hand as data beside the questions in questions.ts, and the list is limited to at most 5 per group with only the faithful and inScope keys.",
+          "why": null
+        },
+        {
+          "id": "spec.judging.side-questions.declaring#d3",
+          "text": "Side questions are off by default (Config.judge.sideQuestions defaults to false).",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "9319aa851a95da907d0d8fd408321d0fbcc525235b58921b9475afb94dc77c1f",
+        "prd": {},
+        "spec": {
+          "spec.judging.questions": "c1ae76ffee8ff42df3b4b3844c8c1e78ba890c487fdad7dcaa69898e10ffb940",
+          "spec.judging.judge-service": "c0ed13fb291b4b97d3c1da6ea889168dcf057e6a44007284487598c943066a6b",
+          "spec.planning.telemetry.breakdown": "cfa3f5829b0df398f26bb39440f5785793f32f1aa48dd0e2614ad789a3434498"
+        }
+      },
+      "indexedFrom": "9319aa851a95da907d0d8fd408321d0fbcc525235b58921b9475afb94dc77c1f"
+    },
+    {
+      "id": "spec.judging.side-questions.recording",
+      "title": "Recording side answers",
+      "level": 4,
+      "line": 3788,
+      "parent": "spec.judging.side-questions",
+      "children": [],
+      "human": false,
+      "implements": [
+        "prd.judging-the-plan.side-questions",
+        "prd.judging-the-plan.side-questions.advisory"
+      ],
+      "files": [
+        "packages/contract/src/judgments.ts",
+        "packages/contract/schema/",
+        "packages/cli/src/judge.ts",
+        "packages/cli/src/examples.ts",
+        "packages/cli/src/commands/judge.ts",
+        "packages/cli/test/side-answers.test.ts"
+      ],
+      "dependsOn": [
+        "spec.judging.side-questions.declaring",
+        "spec.judging.labels.example-store",
+        "spec.judging.cairn-judge",
+        "spec.judging.checkpoints"
+      ],
+      "defers": [],
+      "context": [],
+      "tasks": ["t303"],
+      "summary": "Records side-question answers on each section's faithful and inScope judgments, with their wording and hash, without affecting verdicts, routing or strict mode. Also handles rewording: a changed wording hash forces a re-ask and keeps old answers in the example store apart.",
+      "requirements": [
+        {
+          "id": "spec.judging.side-questions.recording#r1",
+          "level": "must",
+          "text": "Judgment must gain a field `side` of type Array<SideAnswer> that defaults to [], so an older judgments.json still decodes."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r2",
+          "level": "must",
+          "text": "A side answer must be recorded on the faithful or inScope judgment it belongs to, with the exact wording that was asked."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r3",
+          "level": "must-not",
+          "text": "A side answer must not have a verdict."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r4",
+          "level": "must-not",
+          "text": "verdictOf, routeOf, refine, the split rules and `prd judge --strict` must not read `side`; each verdict still comes from one answer to one question."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r5",
+          "level": "must",
+          "text": "The run log must record each call's cost as it does now."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r6",
+          "level": "must",
+          "text": "The example store must write `side` and the side questions' wording hashes, sorted and joined, as `side_key`."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r7",
+          "level": "must",
+          "text": "A reworded side question must have a new hash."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r8",
+          "level": "must",
+          "text": "Judge.judge must keep a previous judgment only when side questions are off or when its side wording hashes equal the current set; otherwise it must ask again."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#r9",
+          "level": "must-not",
+          "text": "Answers to the old wording must stay in judge_examples under the old hash and must never be mixed with answers to the new wording."
+        }
+      ],
+      "artifacts": [
+        {
+          "description": "One recorded answer to a side question, with its wording and wording hash.",
+          "fields": [
+            {
+              "description": "The side question's id.",
+              "name": "id",
+              "optional": false,
+              "type": "Slug"
+            },
+            {
+              "description": "The exact wording that was asked.",
+              "name": "wording",
+              "optional": false,
+              "type": "string"
+            },
+            {
+              "description": "Hash of the wording.",
+              "name": "wordingHash",
+              "optional": false,
+              "type": "Sha256Hex"
+            },
+            {
+              "description": "The answer given, or unanswered.",
+              "name": "answer",
+              "optional": false,
+              "type": "ProbabilityAnswer | Unanswered"
+            }
+          ],
+          "id": "spec.judging.side-questions.recording#type:side-answer",
+          "kind": "type",
+          "location": "packages/contract/src/judgments.ts",
+          "name": "SideAnswer"
+        },
+        {
+          "description": "The judgment type, gaining a `side` array of side answers.",
+          "fields": [
+            {
+              "description": "Side answers recorded on this judgment; defaults to [].",
+              "name": "side",
+              "optional": false,
+              "type": "Array<SideAnswer>"
+            }
+          ],
+          "id": "spec.judging.side-questions.recording#type:judgment",
+          "kind": "type",
+          "location": "packages/contract/src/judgments.ts",
+          "name": "Judgment"
+        },
+        {
+          "description": "Judges a section, keeping a previous judgment only when side wording hashes still match or side questions are off.",
+          "id": "spec.judging.side-questions.recording#function:judge-judge",
+          "kind": "function",
+          "location": "packages/cli/src/judge.ts",
+          "name": "Judge.judge"
+        },
+        {
+          "description": "The example store table holding answers, including side and side_key, keyed by wording hash.",
+          "fields": [
+            {
+              "description": "The side answers written for the example.",
+              "name": "side",
+              "optional": false,
+              "type": "Array<SideAnswer>"
+            },
+            {
+              "description": "The side questions' wording hashes, sorted and joined.",
+              "name": "side_key",
+              "optional": false,
+              "type": "string"
+            }
+          ],
+          "id": "spec.judging.side-questions.recording#table:judge-examples",
+          "kind": "table",
+          "location": "packages/cli/src/examples.ts",
+          "name": "judge_examples"
+        },
+        {
+          "description": "Turns side questions on or off.",
+          "id": "spec.judging.side-questions.recording#config-key:judge-side-questions",
+          "kind": "config-key",
+          "location": null,
+          "name": "judge.sideQuestions"
+        }
+      ],
+      "tests": [
+        {
+          "id": "spec.judging.side-questions.recording#t1",
+          "kind": "check",
+          "proves": ["prd.judging-the-plan.side-questions.advisory#v1"],
+          "text": "With side questions on, a section's faithful and inScope judgments each list one side answer per declared side question, each with wording, hash and answer, and none with a verdict."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#t2",
+          "kind": "example",
+          "proves": ["prd.judging-the-plan.side-questions.advisory#v2"],
+          "text": "With every main answer passing and one side answer at 0.05, `prd judge --strict` exits 0."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#t3",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.side-questions.advisory#v3"],
+          "text": "A `prd plan --yes` with scripted answers, run once with side questions off and once on, writes the same manifest.json, and judgments.json has the same verdicts, actions and recommendations once `side` is removed."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#t4",
+          "kind": "check",
+          "proves": ["prd.judging-the-plan.side-questions#v1"],
+          "text": "With judge.sideQuestions off no judgment has a side answer; with it on every section judgment of faithful and inScope has them, and the run log records a cost for each judge call that reported one."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#t5",
+          "kind": "integration",
+          "proves": ["prd.judging-the-plan.side-questions#v2"],
+          "text": "After a side question's wording is changed, the section is asked again, the earlier example still holds the old wording's answers, and `prd stats --judge` lists the old wording marked `earlier wording` with its own counts apart from the new."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "spec.judging.side-questions.recording#d1",
+          "text": "Side answers carry no verdict and are never read by verdictOf, routeOf, refine, split rules or --strict, so they stay advisory.",
+          "why": "Each verdict still comes from one answer to one question."
+        },
+        {
+          "id": "spec.judging.side-questions.recording#d2",
+          "text": "Old-wording answers stay in judge_examples under the old hash instead of being migrated or merged with the new wording.",
+          "why": null
+        }
+      ],
+      "writtenFrom": {
+        "body": "e5167915039c6c1d2e3f646b4377d15e4ae51b891ca1595e7d71d5709dc1a420",
+        "prd": {
+          "prd.judging-the-plan.side-questions": "284a8bcab6fca253a5ebb9e7ef40d34fd34e9a310f1507fd8aee49d4bbcebce0"
+        },
+        "spec": {
+          "spec.judging.side-questions.declaring": "9319aa851a95da907d0d8fd408321d0fbcc525235b58921b9475afb94dc77c1f",
+          "spec.judging.labels.example-store": "3287877911f542b7ff7433e0b0f47a2d7c41a3e2fded658aa81db3f05d51bbf4",
+          "spec.judging.cairn-judge": "85ba3724c66181a4300c969f3fe775664bbe105543b211e8f1cd0df90780ee09",
+          "spec.judging.checkpoints": "feeda0fb6559c0852f420ad162abf8a91e522c347a639db549b2aae51d19ce89"
+        }
+      },
+      "indexedFrom": "e5167915039c6c1d2e3f646b4377d15e4ae51b891ca1595e7d71d5709dc1a420"
+    },
+    {
       "id": "spec.status",
       "title": "Status",
       "level": 2,
-      "line": 3385,
+      "line": 3822,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.status.task-machine",
@@ -15579,7 +17735,7 @@
       "id": "spec.status.task-machine",
       "title": "Task machine",
       "level": 3,
-      "line": 3387,
+      "line": 3824,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -15686,7 +17842,7 @@
       "id": "spec.status.derivation",
       "title": "Derivation",
       "level": 3,
-      "line": 3395,
+      "line": 3832,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -15836,7 +17992,7 @@
       "id": "spec.status.section-rollup",
       "title": "Section rollup",
       "level": 3,
-      "line": 3416,
+      "line": 3853,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -15941,7 +18097,7 @@
       "id": "spec.status.cairn-status-and-cairn-approve",
       "title": "`prd status` and `prd approve`",
       "level": 3,
-      "line": 3432,
+      "line": 3869,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -16107,7 +18263,7 @@
       "id": "spec.status.trailer-check",
       "title": "Trailer check",
       "level": 3,
-      "line": 3444,
+      "line": 3881,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -16235,7 +18391,7 @@
       "id": "spec.status.attempts",
       "title": "Attempts",
       "level": 3,
-      "line": 3452,
+      "line": 3889,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -16536,7 +18692,7 @@
       "id": "spec.status.outcome-metrics",
       "title": "Outcome metrics",
       "level": 3,
-      "line": 3491,
+      "line": 3928,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -16806,7 +18962,7 @@
       "id": "spec.status.cairn-stats",
       "title": "`prd stats`",
       "level": 3,
-      "line": 3533,
+      "line": 3970,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -16996,7 +19152,7 @@
       "id": "spec.status.relation-index",
       "title": "Relation index",
       "level": 3,
-      "line": 3574,
+      "line": 4011,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -17232,7 +19388,7 @@
       "id": "spec.status.section-links",
       "title": "Section links",
       "level": 3,
-      "line": 3622,
+      "line": 4059,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -17396,7 +19552,7 @@
       "id": "spec.status.answers-from-the-index",
       "title": "Answers from the index",
       "level": 3,
-      "line": 3642,
+      "line": 4079,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -17646,7 +19802,7 @@
       "id": "spec.status.conflict-record",
       "title": "Conflict record",
       "level": 3,
-      "line": 3662,
+      "line": 4099,
       "parent": "spec.status",
       "children": [],
       "human": false,
@@ -17757,7 +19913,7 @@
       "id": "spec.sessions",
       "title": "Sessions",
       "level": 2,
-      "line": 3692,
+      "line": 4129,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.sessions.trace-store",
@@ -17791,7 +19947,7 @@
       "id": "spec.sessions.trace-store",
       "title": "Trace store",
       "level": 3,
-      "line": 3694,
+      "line": 4131,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -18010,7 +20166,7 @@
       "id": "spec.sessions.redaction",
       "title": "Redaction",
       "level": 3,
-      "line": 3725,
+      "line": 4162,
       "parent": "spec.sessions",
       "children": [],
       "human": true,
@@ -18215,7 +20371,7 @@
       "id": "spec.sessions.cairn-session",
       "title": "`prd session`",
       "level": 3,
-      "line": 3745,
+      "line": 4182,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -18304,7 +20460,7 @@
       "id": "spec.sessions.reading",
       "title": "Reading a session",
       "level": 3,
-      "line": 3755,
+      "line": 4192,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -18453,7 +20609,7 @@
       "id": "spec.sessions.usage-records",
       "title": "Usage records",
       "level": 3,
-      "line": 3780,
+      "line": 4217,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -18929,7 +21085,7 @@
       "id": "spec.sessions.api-equivalent-cost",
       "title": "API-equivalent cost",
       "level": 3,
-      "line": 3842,
+      "line": 4279,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -19171,7 +21327,7 @@
       "id": "spec.sessions.subscription-allowance",
       "title": "Subscription allowance",
       "level": 3,
-      "line": 3868,
+      "line": 4305,
       "parent": "spec.sessions",
       "children": [],
       "human": false,
@@ -19459,7 +21615,7 @@
       "id": "spec.sessions.notes",
       "title": "Notes",
       "level": 3,
-      "line": 3919,
+      "line": 4356,
       "parent": "spec.sessions",
       "children": ["spec.sessions.notes.labels"],
       "human": false,
@@ -19729,7 +21885,7 @@
       "id": "spec.sessions.notes.labels",
       "title": "Note labels",
       "level": 4,
-      "line": 3958,
+      "line": 4395,
       "parent": "spec.sessions.notes",
       "children": [],
       "human": false,
@@ -19923,7 +22079,7 @@
       "id": "spec.orchestrator-adapter",
       "title": "Orchestrator adapter",
       "level": 2,
-      "line": 3972,
+      "line": 4409,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.orchestrator-adapter.attempts-and-verification",
@@ -20147,7 +22303,7 @@
       "id": "spec.orchestrator-adapter.attempts-and-verification",
       "title": "Attempts and verification",
       "level": 3,
-      "line": 3990,
+      "line": 4427,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -20486,7 +22642,7 @@
       "id": "spec.orchestrator-adapter.conflict-aware-running",
       "title": "Conflict-aware running",
       "level": 3,
-      "line": 4014,
+      "line": 4451,
       "parent": "spec.orchestrator-adapter",
       "children": [],
       "human": false,
@@ -20853,7 +23009,7 @@
       "id": "spec.cli",
       "title": "CLI",
       "level": 2,
-      "line": 4073,
+      "line": 4510,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.cli.cairn-link",
@@ -20998,7 +23154,7 @@
       "id": "spec.cli.cairn-link",
       "title": "`prd link`",
       "level": 3,
-      "line": 4082,
+      "line": 4519,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -21267,7 +23423,7 @@
       "id": "spec.cli.documentation",
       "title": "Documentation",
       "level": 3,
-      "line": 4134,
+      "line": 4571,
       "parent": "spec.cli",
       "children": [
         "spec.cli.documentation.reference-from-code",
@@ -21343,7 +23499,7 @@
       "id": "spec.cli.documentation.reference-from-code",
       "title": "Reference from code",
       "level": 4,
-      "line": 4140,
+      "line": 4577,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -21514,7 +23670,7 @@
       "id": "spec.cli.documentation.docs-site",
       "title": "Docs site",
       "level": 4,
-      "line": 4160,
+      "line": 4597,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -21741,7 +23897,7 @@
       "id": "spec.cli.documentation.pages",
       "title": "Pages",
       "level": 4,
-      "line": 4183,
+      "line": 4620,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -21849,7 +24005,7 @@
       "id": "spec.cli.documentation.the-viewer-on-a-page",
       "title": "The viewer on a page",
       "level": 4,
-      "line": 4205,
+      "line": 4642,
       "parent": "spec.cli.documentation",
       "children": [],
       "human": false,
@@ -21963,7 +24119,7 @@
       "id": "spec.cli.agent-access",
       "title": "Agent access",
       "level": 3,
-      "line": 4220,
+      "line": 4657,
       "parent": "spec.cli",
       "children": [
         "spec.cli.agent-access.operations",
@@ -22111,7 +24267,7 @@
       "id": "spec.cli.agent-access.operations",
       "title": "Operations",
       "level": 4,
-      "line": 4234,
+      "line": 4671,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -22627,7 +24783,7 @@
       "id": "spec.cli.agent-access.review-checkpoints",
       "title": "Review checkpoints",
       "level": 4,
-      "line": 4300,
+      "line": 4737,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -23117,7 +25273,7 @@
       "id": "spec.cli.agent-access.mcp-server",
       "title": "MCP server",
       "level": 4,
-      "line": 4390,
+      "line": 4827,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -23453,7 +25609,7 @@
       "id": "spec.cli.agent-access.more-tools",
       "title": "More tools",
       "level": 4,
-      "line": 4448,
+      "line": 4885,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -23804,7 +25960,7 @@
       "id": "spec.cli.agent-access.agent-guide",
       "title": "Agent guide",
       "level": 4,
-      "line": 4482,
+      "line": 4919,
       "parent": "spec.cli.agent-access",
       "children": [],
       "human": false,
@@ -24012,7 +26168,7 @@
       "id": "spec.cli.terminal-view",
       "title": "Terminal view",
       "level": 3,
-      "line": 4512,
+      "line": 4949,
       "parent": "spec.cli",
       "children": [
         "spec.cli.terminal-view.rendering-library",
@@ -24220,7 +26376,7 @@
       "id": "spec.cli.terminal-view.rendering-library",
       "title": "Rendering library",
       "level": 4,
-      "line": 4549,
+      "line": 4986,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -24565,7 +26721,7 @@
       "id": "spec.cli.terminal-view.shared-derivations",
       "title": "Shared derivations",
       "level": 4,
-      "line": 4593,
+      "line": 5030,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -24740,7 +26896,7 @@
       "id": "spec.cli.terminal-view.trace-stream",
       "title": "Trace stream",
       "level": 4,
-      "line": 4614,
+      "line": 5051,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -24979,7 +27135,7 @@
       "id": "spec.cli.terminal-view.model-update-and-view",
       "title": "Model, update and view",
       "level": 4,
-      "line": 4642,
+      "line": 5079,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -25341,7 +27497,7 @@
       "id": "spec.cli.terminal-view.keys",
       "title": "Keys",
       "level": 4,
-      "line": 4690,
+      "line": 5127,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -25567,7 +27723,7 @@
       "id": "spec.cli.terminal-view.cairn-watch",
       "title": "`prd watch`",
       "level": 4,
-      "line": 4729,
+      "line": 5166,
       "parent": "spec.cli.terminal-view",
       "children": [],
       "human": false,
@@ -25777,7 +27933,7 @@
       "id": "spec.cli.cairn-doctor",
       "title": "`prd doctor`",
       "level": 3,
-      "line": 4777,
+      "line": 5214,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -26136,7 +28292,7 @@
       "id": "spec.cli.agent-files",
       "title": "Agent files",
       "level": 3,
-      "line": 4845,
+      "line": 5282,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -26519,7 +28675,7 @@
       "id": "spec.cli.prd-brief",
       "title": "`prd brief`",
       "level": 3,
-      "line": 4907,
+      "line": 5344,
       "parent": "spec.cli",
       "children": [],
       "human": false,
@@ -26906,7 +29062,7 @@
       "id": "spec.patch-routes",
       "title": "Patch routes",
       "level": 2,
-      "line": 4981,
+      "line": 5418,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -27091,7 +29247,7 @@
       "id": "spec.server",
       "title": "Server",
       "level": 2,
-      "line": 5002,
+      "line": 5439,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -27284,7 +29440,7 @@
       "id": "spec.viewer",
       "title": "Viewer",
       "level": 2,
-      "line": 5025,
+      "line": 5462,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.viewer.model-and-messages",
@@ -27339,7 +29495,7 @@
       "id": "spec.viewer.model-and-messages",
       "title": "Model and messages",
       "level": 3,
-      "line": 5027,
+      "line": 5464,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -27604,7 +29760,7 @@
       "id": "spec.viewer.markdown-rendering",
       "title": "Markdown rendering",
       "level": 3,
-      "line": 5043,
+      "line": 5480,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -27770,7 +29926,7 @@
       "id": "spec.viewer.design-system",
       "title": "Design system",
       "level": 3,
-      "line": 5052,
+      "line": 5489,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -28259,7 +30415,7 @@
       "id": "spec.viewer.reader",
       "title": "Reader",
       "level": 3,
-      "line": 5152,
+      "line": 5589,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -28784,7 +30940,7 @@
       "id": "spec.viewer.spec-cards",
       "title": "Spec cards",
       "level": 3,
-      "line": 5204,
+      "line": 5641,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29070,7 +31226,7 @@
       "id": "spec.viewer.fuzzy-matching",
       "title": "Fuzzy matching",
       "level": 3,
-      "line": 5231,
+      "line": 5668,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29242,7 +31398,7 @@
       "id": "spec.viewer.search-interaction",
       "title": "Search controls and chain highlighting",
       "level": 3,
-      "line": 5250,
+      "line": 5687,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29497,7 +31653,7 @@
       "id": "spec.viewer.prose-search",
       "title": "Prose search and inline highlights",
       "level": 3,
-      "line": 5272,
+      "line": 5709,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -29705,7 +31861,7 @@
       "id": "spec.viewer.curves",
       "title": "Curves",
       "level": 3,
-      "line": 5294,
+      "line": 5731,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -30011,7 +32167,7 @@
       "id": "spec.viewer.stacks",
       "title": "Stacks",
       "level": 3,
-      "line": 5321,
+      "line": 5758,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.stacks.boxes",
@@ -30313,7 +32469,7 @@
       "id": "spec.viewer.stacks.boxes",
       "title": "Boxes, forks and finished trunks",
       "level": 4,
-      "line": 5361,
+      "line": 5798,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -30690,7 +32846,7 @@
       "id": "spec.viewer.stacks.box-view",
       "title": "Drawing a box",
       "level": 4,
-      "line": 5403,
+      "line": 5840,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -30950,7 +33106,7 @@
       "id": "spec.viewer.stacks.arrows",
       "title": "Parent arrows",
       "level": 4,
-      "line": 5427,
+      "line": 5864,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -31186,7 +33342,7 @@
       "id": "spec.viewer.stacks.dependencies",
       "title": "Dependency arrows",
       "level": 4,
-      "line": 5451,
+      "line": 5888,
       "parent": "spec.viewer.stacks",
       "children": [],
       "human": false,
@@ -31445,7 +33601,7 @@
       "id": "spec.viewer.models",
       "title": "Models and reasoning",
       "level": 3,
-      "line": 5476,
+      "line": 5913,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -31670,7 +33826,7 @@
       "id": "spec.viewer.panes",
       "title": "Panes",
       "level": 3,
-      "line": 5496,
+      "line": 5933,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -31969,7 +34125,7 @@
       "id": "spec.viewer.presence",
       "title": "Presence in the reader",
       "level": 3,
-      "line": 5517,
+      "line": 5954,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -32141,7 +34297,7 @@
       "id": "spec.viewer.detail-panel",
       "title": "Detail panel",
       "level": 3,
-      "line": 5532,
+      "line": 5969,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -32431,7 +34587,7 @@
       "id": "spec.viewer.code-view",
       "title": "Code view",
       "level": 3,
-      "line": 5566,
+      "line": 6003,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -32812,7 +34968,7 @@
       "id": "spec.viewer.diff-view",
       "title": "Diff view",
       "level": 3,
-      "line": 5593,
+      "line": 6030,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -33120,7 +35276,7 @@
       "id": "spec.viewer.session-view",
       "title": "Session pane",
       "level": 3,
-      "line": 5619,
+      "line": 6056,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -33280,7 +35436,7 @@
       "id": "spec.viewer.attribution",
       "title": "Hunks and turns",
       "level": 3,
-      "line": 5635,
+      "line": 6072,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -33443,7 +35599,7 @@
       "id": "spec.viewer.detail-code",
       "title": "Code in the detail panel",
       "level": 3,
-      "line": 5655,
+      "line": 6092,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -33657,7 +35813,7 @@
       "id": "spec.viewer.canvas-removal",
       "title": "Replacing the canvas",
       "level": 3,
-      "line": 5669,
+      "line": 6106,
       "parent": "spec.viewer",
       "children": [],
       "human": true,
@@ -33942,7 +36098,7 @@
       "id": "spec.viewer.demo-data",
       "title": "Demo data",
       "level": 3,
-      "line": 5690,
+      "line": 6127,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -34140,7 +36296,7 @@
       "id": "spec.viewer.deep-links",
       "title": "Deep links",
       "level": 3,
-      "line": 5711,
+      "line": 6148,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.deep-links.resolving-a-link",
@@ -34221,7 +36377,7 @@
       "id": "spec.viewer.deep-links.resolving-a-link",
       "title": "Resolving a link",
       "level": 4,
-      "line": 5723,
+      "line": 6160,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -34606,7 +36762,7 @@
       "id": "spec.viewer.deep-links.opening-a-link",
       "title": "Opening a link",
       "level": 4,
-      "line": 5782,
+      "line": 6219,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -35024,7 +37180,7 @@
       "id": "spec.viewer.deep-links.copying-a-link",
       "title": "Copying a link",
       "level": 4,
-      "line": 5868,
+      "line": 6305,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -35355,7 +37511,7 @@
       "id": "spec.viewer.deep-links.statement-links",
       "title": "Statement links",
       "level": 4,
-      "line": 5909,
+      "line": 6346,
       "parent": "spec.viewer.deep-links",
       "children": [],
       "human": false,
@@ -35664,7 +37820,7 @@
       "id": "spec.viewer.list-items",
       "title": "List items",
       "level": 3,
-      "line": 5952,
+      "line": 6389,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -35918,7 +38074,7 @@
       "id": "spec.viewer.cost-on-the-graph",
       "title": "Cost on the graph",
       "level": 3,
-      "line": 5978,
+      "line": 6415,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -36156,7 +38312,7 @@
       "id": "spec.viewer.attempts-in-the-detail-panel",
       "title": "Attempts in the detail panel",
       "level": 3,
-      "line": 6016,
+      "line": 6453,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -36296,7 +38452,7 @@
       "id": "spec.viewer.what-depends-on-what",
       "title": "What depends on what",
       "level": 3,
-      "line": 6038,
+      "line": 6475,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -36532,7 +38688,7 @@
       "id": "spec.viewer.command-menu",
       "title": "Command menu",
       "level": 3,
-      "line": 6062,
+      "line": 6499,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -37016,7 +39172,7 @@
       "id": "spec.viewer.notes",
       "title": "Notes",
       "level": 3,
-      "line": 6141,
+      "line": 6578,
       "parent": "spec.viewer",
       "children": [],
       "human": false,
@@ -37246,7 +39402,7 @@
       "id": "spec.viewer.effect-ui",
       "title": "Effect UI",
       "level": 3,
-      "line": 6176,
+      "line": 6613,
       "parent": "spec.viewer",
       "children": [
         "spec.viewer.effect-ui.effect-upgrade",
@@ -37433,7 +39589,7 @@
       "id": "spec.viewer.effect-ui.effect-upgrade",
       "title": "Effect 4.1.6",
       "level": 4,
-      "line": 6194,
+      "line": 6631,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -37593,7 +39749,7 @@
       "id": "spec.viewer.effect-ui.spike",
       "title": "Spike",
       "level": 4,
-      "line": 6205,
+      "line": 6642,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": true,
@@ -37810,7 +39966,7 @@
       "id": "spec.viewer.effect-ui.host",
       "title": "The host",
       "level": 4,
-      "line": 6229,
+      "line": 6666,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -38056,7 +40212,7 @@
       "id": "spec.viewer.effect-ui.scene-tests",
       "title": "Scene tests",
       "level": 4,
-      "line": 6247,
+      "line": 6684,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -38191,7 +40347,7 @@
       "id": "spec.viewer.effect-ui.views",
       "title": "Views",
       "level": 4,
-      "line": 6259,
+      "line": 6696,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -38361,7 +40517,7 @@
       "id": "spec.viewer.effect-ui.foldkit-removal",
       "title": "Removing Foldkit",
       "level": 4,
-      "line": 6279,
+      "line": 6716,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -38606,7 +40762,7 @@
       "id": "spec.viewer.effect-ui.components",
       "title": "Components",
       "level": 4,
-      "line": 6297,
+      "line": 6734,
       "parent": "spec.viewer.effect-ui",
       "children": [],
       "human": false,
@@ -38775,7 +40931,7 @@
       "id": "spec.testing",
       "title": "Testing",
       "level": 2,
-      "line": 6311,
+      "line": 6748,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.testing.model-based",
@@ -38821,7 +40977,7 @@
       "id": "spec.testing.model-based",
       "title": "Model-based tests",
       "level": 3,
-      "line": 6315,
+      "line": 6752,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -39075,7 +41231,7 @@
       "id": "spec.testing.presence-model",
       "title": "Presence against the room machine",
       "level": 3,
-      "line": 6335,
+      "line": 6772,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -39263,7 +41419,7 @@
       "id": "spec.testing.viewer-models",
       "title": "Reader interactions against models",
       "level": 3,
-      "line": 6351,
+      "line": 6788,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -39599,7 +41755,7 @@
       "id": "spec.testing.derivation-model",
       "title": "Derivation against a model of its inputs",
       "level": 3,
-      "line": 6381,
+      "line": 6818,
       "parent": "spec.testing",
       "children": [],
       "human": false,
@@ -39845,7 +42001,7 @@
       "id": "spec.acceptance",
       "title": "Acceptance",
       "level": 2,
-      "line": 6399,
+      "line": 6836,
       "parent": "spec.cairn-mvp-spec",
       "children": [],
       "human": false,
@@ -40249,7 +42405,7 @@
       "id": "spec.hosted-launch",
       "title": "Hosted launch",
       "level": 2,
-      "line": 6425,
+      "line": 6862,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.hosted-launch.hosted-contract",
@@ -40483,7 +42639,7 @@
       "id": "spec.hosted-launch.hosted-contract",
       "title": "Hosted contract",
       "level": 3,
-      "line": 6463,
+      "line": 6900,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -41903,7 +44059,7 @@
       "id": "spec.hosted-launch.policy",
       "title": "Policy",
       "level": 3,
-      "line": 6620,
+      "line": 7057,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -42234,7 +44390,7 @@
       "id": "spec.hosted-launch.worker-and-storage",
       "title": "Worker and storage",
       "level": 3,
-      "line": 6685,
+      "line": 7122,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -43053,7 +45209,7 @@
       "id": "spec.hosted-launch.accounts-and-workspaces",
       "title": "Accounts and workspaces",
       "level": 3,
-      "line": 6728,
+      "line": 7165,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -43332,7 +45488,7 @@
       "id": "spec.hosted-launch.entitlements",
       "title": "Entitlements",
       "level": 3,
-      "line": 6760,
+      "line": 7197,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -43670,7 +45826,7 @@
       "id": "spec.hosted-launch.room",
       "title": "Room",
       "level": 3,
-      "line": 6793,
+      "line": 7230,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -44120,7 +46276,7 @@
       "id": "spec.hosted-launch.revisions",
       "title": "Revisions",
       "level": 3,
-      "line": 6862,
+      "line": 7299,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -44466,7 +46622,7 @@
       "id": "spec.hosted-launch.document-directory",
       "title": "Document directory",
       "level": 3,
-      "line": 6910,
+      "line": 7347,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -44722,7 +46878,7 @@
       "id": "spec.hosted-launch.members-and-invitations",
       "title": "Members and invitations",
       "level": 3,
-      "line": 6936,
+      "line": 7373,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -45041,7 +47197,7 @@
       "id": "spec.hosted-launch.agent-credentials-and-gate-approvals",
       "title": "Agent credentials and gate approvals",
       "level": 3,
-      "line": 6983,
+      "line": 7420,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -45383,7 +47539,7 @@
       "id": "spec.hosted-launch.visibility",
       "title": "Visibility",
       "level": 3,
-      "line": 7021,
+      "line": 7458,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -45788,7 +47944,7 @@
       "id": "spec.hosted-launch.discussion",
       "title": "Discussion",
       "level": 3,
-      "line": 7093,
+      "line": 7530,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46184,7 +48340,7 @@
       "id": "spec.hosted-launch.links-between-prds",
       "title": "Links between PRDs",
       "level": 3,
-      "line": 7137,
+      "line": 7574,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46418,7 +48574,7 @@
       "id": "spec.hosted-launch.data-sources",
       "title": "Data sources",
       "level": 3,
-      "line": 7160,
+      "line": 7597,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46643,7 +48799,7 @@
       "id": "spec.hosted-launch.workspace-screens",
       "title": "Workspace screens",
       "level": 3,
-      "line": 7187,
+      "line": 7624,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -46995,7 +49151,7 @@
       "id": "spec.hosted-launch.workspace-settings",
       "title": "Workspace settings",
       "level": 3,
-      "line": 7244,
+      "line": 7681,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47203,7 +49359,7 @@
       "id": "spec.hosted-launch.sharing-dialog",
       "title": "Sharing dialog",
       "level": 3,
-      "line": 7265,
+      "line": 7702,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47403,7 +49559,7 @@
       "id": "spec.hosted-launch.comments-in-the-reader",
       "title": "Comments in the reader",
       "level": 3,
-      "line": 7301,
+      "line": 7738,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -47591,7 +49747,7 @@
       "id": "spec.hosted-launch.cairn-connect",
       "title": "`prd connect`",
       "level": 3,
-      "line": 7337,
+      "line": 7774,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48021,7 +50177,7 @@
       "id": "spec.hosted-launch.plan-source",
       "title": "Plan source",
       "level": 3,
-      "line": 7379,
+      "line": 7816,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48257,7 +50413,7 @@
       "id": "spec.hosted-launch.billing",
       "title": "Billing",
       "level": 3,
-      "line": 7411,
+      "line": 7848,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -48629,7 +50785,7 @@
       "id": "spec.hosted-launch.self-hosting",
       "title": "Self-hosting",
       "level": 3,
-      "line": 7465,
+      "line": 7902,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -49028,7 +51184,7 @@
       "id": "spec.hosted-launch.launch-acceptance",
       "title": "Launch acceptance",
       "level": 3,
-      "line": 7525,
+      "line": 7962,
       "parent": "spec.hosted-launch",
       "children": [],
       "human": false,
@@ -49178,7 +51334,7 @@
       "id": "spec.hosted-launch.local-development",
       "title": "Local development",
       "level": 3,
-      "line": 7567,
+      "line": 8004,
       "parent": "spec.hosted-launch",
       "children": [
         "spec.hosted-launch.local-development.one-declaration",
@@ -49313,7 +51469,7 @@
       "id": "spec.hosted-launch.local-development.one-declaration",
       "title": "One declaration",
       "level": 4,
-      "line": 7595,
+      "line": 8032,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -49573,7 +51729,7 @@
       "id": "spec.hosted-launch.local-development.pnpm-dev-hosted",
       "title": "`pnpm dev:hosted`",
       "level": 4,
-      "line": 7659,
+      "line": 8096,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -49911,7 +52067,7 @@
       "id": "spec.hosted-launch.local-development.sign-in-and-seed-data",
       "title": "Sign-in and seed data",
       "level": 4,
-      "line": 7728,
+      "line": 8165,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -50323,7 +52479,7 @@
       "id": "spec.hosted-launch.local-development.worktrees-and-agents",
       "title": "Worktrees and agents",
       "level": 4,
-      "line": 7803,
+      "line": 8240,
       "parent": "spec.hosted-launch.local-development",
       "children": [],
       "human": false,
@@ -50557,7 +52713,7 @@
       "id": "spec.refactors",
       "title": "Refactors",
       "level": 2,
-      "line": 7844,
+      "line": 8281,
       "parent": "spec.cairn-mvp-spec",
       "children": [
         "spec.refactors.service-factories",
@@ -50590,7 +52746,7 @@
       "id": "spec.refactors.service-factories",
       "title": "Service factories",
       "level": 3,
-      "line": 7846,
+      "line": 8283,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -50770,7 +52926,7 @@
       "id": "spec.refactors.optional-services",
       "title": "Optional services",
       "level": 3,
-      "line": 7866,
+      "line": 8303,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -50944,7 +53100,7 @@
       "id": "spec.refactors.branching-conversations",
       "title": "Branching conversations",
       "level": 3,
-      "line": 7879,
+      "line": 8316,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -51209,7 +53365,7 @@
       "id": "spec.refactors.carrying-context",
       "title": "Carrying context",
       "level": 3,
-      "line": 7892,
+      "line": 8329,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -51357,7 +53513,7 @@
       "id": "spec.refactors.errors-that-render-themselves",
       "title": "Errors that render themselves",
       "level": 3,
-      "line": 7905,
+      "line": 8342,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -51595,7 +53751,7 @@
       "id": "spec.refactors.atomic-writes",
       "title": "Atomic writes",
       "level": 3,
-      "line": 7920,
+      "line": 8357,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -51744,7 +53900,7 @@
       "id": "spec.refactors.variant-schemas",
       "title": "Variant schemas",
       "level": 3,
-      "line": 7958,
+      "line": 8395,
       "parent": "spec.refactors",
       "children": [],
       "human": false,
@@ -55264,6 +57420,231 @@
           "draft": false,
           "id": "prd.cli.init.agent-files#v3",
           "provedBy": ["spec.cli.agent-files#t8"]
+        }
+      ]
+    },
+    {
+      "id": "t296",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v1",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v2",
+          "provedBy": ["spec.judging.labels.example-store#t2"]
+        }
+      ]
+    },
+    {
+      "id": "t297",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v1",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v2",
+          "provedBy": ["spec.judging.labels.example-store#t2"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.example#v1",
+          "provedBy": ["spec.judging.labels.example-store#t3"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.example#v2",
+          "provedBy": ["spec.judging.labels.example-store#t4"]
+        }
+      ]
+    },
+    {
+      "id": "t298",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.cli.label#v1",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.person#v1",
+          "provedBy": ["spec.judging.labels.prd-label#t4"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v1",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v2",
+          "provedBy": ["spec.judging.labels.prd-label#t5"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v3",
+          "provedBy": ["spec.judging.labels.prd-label#t6"]
+        }
+      ]
+    },
+    {
+      "id": "t299",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.outcomes#v1",
+          "provedBy": ["spec.judging.labels.outcome-labels#t2"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.outcomes#v2",
+          "provedBy": ["spec.judging.labels.outcome-labels#t3"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.outcomes#v3",
+          "provedBy": ["spec.judging.labels.outcome-labels#t4"]
+        }
+      ]
+    },
+    {
+      "id": "t300",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.cli.label#v1",
+          "provedBy": ["spec.judging.labels.export#t1"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v1",
+          "provedBy": ["spec.judging.labels.export#t4"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.record#v2",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.export#v1",
+          "provedBy": ["spec.judging.labels.export#t2"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.export#v2",
+          "provedBy": ["spec.judging.labels.export#t3"]
+        }
+      ]
+    },
+    {
+      "id": "t301",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v1",
+          "provedBy": ["spec.judging.labels.review-hints#t1"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v2",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v3",
+          "provedBy": []
+        }
+      ]
+    },
+    {
+      "id": "t302",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.declared#v1",
+          "provedBy": ["spec.judging.side-questions.declaring#t2"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.declared#v2",
+          "provedBy": ["spec.judging.side-questions.declaring#t1"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.same-request#v1",
+          "provedBy": ["spec.judging.side-questions.declaring#t3"]
+        }
+      ]
+    },
+    {
+      "id": "t303",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.advisory#v1",
+          "provedBy": ["spec.judging.side-questions.recording#t1"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.advisory#v2",
+          "provedBy": ["spec.judging.side-questions.recording#t2"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.advisory#v3",
+          "provedBy": ["spec.judging.side-questions.recording#t3"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions#v1",
+          "provedBy": ["spec.judging.side-questions.recording#t4"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions#v2",
+          "provedBy": ["spec.judging.side-questions.recording#t5"]
+        }
+      ]
+    },
+    {
+      "id": "t304",
+      "statements": [
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.stats#v1",
+          "provedBy": ["spec.judging.labels.judge-stats#t3"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels.stats#v2",
+          "provedBy": ["spec.judging.labels.judge-stats#t4"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v1",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v2",
+          "provedBy": []
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.labels#v3",
+          "provedBy": ["spec.judging.labels.judge-stats#t6"]
+        },
+        {
+          "draft": false,
+          "id": "prd.judging-the-plan.side-questions.stats#v1",
+          "provedBy": ["spec.judging.labels.judge-stats#t5"]
         }
       ]
     }
