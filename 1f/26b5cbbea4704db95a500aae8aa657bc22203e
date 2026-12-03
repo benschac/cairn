@@ -1,0 +1,62 @@
+apps/viewer/src/hosted/live.ts
+  s_6d6a1b827a1d5e::t_5830fc65693905 494-498,500-508
+  s_6d6a1b827a1d5e::t_569b56bb5a87fb 499
+  s_6d6a1b827a1d5e::t_c6f1ecd833d8c8 30
+apps/viewer/src/hosted/discussionUpdate.ts
+  s_6d6a1b827a1d5e::t_599c8e76cbeb42 784-787
+  s_6d6a1b827a1d5e::t_fd1c7b1247c599 622,627
+  s_6d6a1b827a1d5e::t_bf8d546f18cf44 593-594,597-601,603-604,606
+  s_6d6a1b827a1d5e::t_33c04737ae8c29 656
+  s_6d6a1b827a1d5e::t_5c8719fa3f86b5 809-812
+  s_6d6a1b827a1d5e::t_def6b03117af1d 456-462
+  s_6d6a1b827a1d5e::t_121f667877d8c3 755-756,763,767,769,772-773,775-783,791,798
+  s_6d6a1b827a1d5e::t_58e0f72232dada 62-69,72-80,88,91-99
+  s_6d6a1b827a1d5e::t_27d5dd16eb9ce0 245
+  s_6d6a1b827a1d5e::t_61e31bcfabaded 390-394,403-435
+  s_6d6a1b827a1d5e::t_a39e0d7db10d88 596
+  s_6d6a1b827a1d5e::t_b849600e58ae7f 665
+  s_6d6a1b827a1d5e::t_2cd4ec3c2d455c 678,681-683,685-693,695-700
+  s_6d6a1b827a1d5e::t_51b2afc5d6ffa9 2
+  s_6d6a1b827a1d5e::t_6e60ddd8812ed2 81-85,100-104
+  s_6d6a1b827a1d5e::t_13e40f4a800046 395-397,402
+  s_6d6a1b827a1d5e::t_3d63c26c8d211b 336-341
+  s_6d6a1b827a1d5e::t_80c43a70458e1a 398-401
+  s_6d6a1b827a1d5e::t_a734d756db76be 348-353
+  s_6d6a1b827a1d5e::t_e0b7f65ed89547 527
+  s_6d6a1b827a1d5e::t_86307e20fc75b3 572
+  s_6d6a1b827a1d5e::t_96c8ec8f178c20 614
+  s_6d6a1b827a1d5e::t_845760da56ef97 684
+  s_6d6a1b827a1d5e::t_63ce617f9eef6a 694
+apps/viewer/test/hosted/threads.scene.test.ts
+  s_6d6a1b827a1d5e::t_457477c5362405 14,183-184,865
+  s_6d6a1b827a1d5e::t_becd0060e87d91 155-156,177-182,185-188,214,240,289-294,297,334-339,342
+  s_6d6a1b827a1d5e::t_09658395a01066 15,33-38,482-514,525,595,600,641,646,703-864,866-906
+  s_6d6a1b827a1d5e::t_f6059ef868ecd0 907-915
+apps/viewer/src/hosted/api.ts
+  s_6d6a1b827a1d5e::t_fb0ab7a805ff8a 810,814,819
+  s_6d6a1b827a1d5e::t_0d8b0d1be1c960 794-796,800,805
+apps/viewer/src/hosted/discussion.ts
+  s_6d6a1b827a1d5e::t_def8c767e254b8 287-290
+  s_6d6a1b827a1d5e::t_1dc439c4d3aefe 298
+  s_6d6a1b827a1d5e::t_6e09f6c16b5bdd 61-62
+  s_6d6a1b827a1d5e::t_7676be90a1f527 90-93
+  s_6d6a1b827a1d5e::t_0845256ca4b2eb 153-154
+  s_6d6a1b827a1d5e::t_d28bc80479ee94 167-168
+  s_6d6a1b827a1d5e::t_4e9ce473897210 71-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1f26b5cbbea4704db95a500aae8aa657bc22203e",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
