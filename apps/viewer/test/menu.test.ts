@@ -362,6 +362,32 @@ it("a typed query makes its best title match active, wherever its group lists it
   assert(firstActiveOf(menuOn("root", ""))).toBe(0);
 });
 
+it("a command's title typed is the active result, ahead of prose the trace matches", () => {
+  const typed = update(
+    menuOn("root", ""),
+    Message.ChangedMenuQuery({ query: "search the prd" }),
+  ).model;
+  const active = Option.getOrThrow(activeResultOf(typed));
+  assert(MenuAction.guards.Run(active.action) && active.action.command).toBe("searchPrd");
+});
+
+it("on a kind's page a typed query makes the page's best title match active, not its first row", () => {
+  // Each query's best match overall is of another kind, or prose, ahead of a title on the page.
+  Array.forEach(["stack", "order", "layout", "comments"], (query) =>
+    Array.forEach(["prd", "spec", "tasks"] as const, (page) => {
+      const model = menuOn(page, query);
+      const fields = Array.map(menuResultsOf(model), (result) =>
+        Option.map(result.maybeMatch, (match) => match.field),
+      );
+      const activeField = Option.flatten(Array.get(fields, firstActiveOf(model)));
+      const listsTitle = Array.some(fields, (field) => Option.contains(field, "title"));
+      assert(!listsTitle || Option.contains(activeField, "title")).toBe(true);
+    }),
+  );
+  const stack = menuOn("spec", "stack");
+  assert(firstActiveOf(stack)).toBeGreaterThan(0);
+});
+
 it("a task ID typed in full is the active result, ahead of titles it loosely matches", () => {
   const typed = update(menuOn("root", ""), Message.ChangedMenuQuery({ query: "t52" })).model;
   const active = Option.getOrThrow(activeResultOf(typed));

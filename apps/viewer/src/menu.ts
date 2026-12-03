@@ -1,6 +1,6 @@
 import { PrdSectionId, SectionId, TaskId, TaskStatus, type Trace } from "@prddd/contract";
 import { UiSchema } from "@effect/ui";
-import { Array, HashSet, MutableRef, Number, Option, Schema, String } from "effect";
+import { Array, HashSet, MutableRef, Number, Option, Order, Schema, String } from "effect";
 
 import { stackBoxesOf } from "./boxes.ts";
 import { codeScreenOf } from "./codeView.ts";
@@ -10,7 +10,15 @@ import { Message } from "./message.ts";
 import { Screen, loadedTraceOf, type Menu, type MenuPage, type Model } from "./model.ts";
 import { Range } from "./range.ts";
 import { currentOf, searchedSectionOf } from "./reader.ts";
-import { SearchResult, activeNodeOf, buildIndex, fieldOf, search, searchTrace } from "./search.ts";
+import {
+  SearchResult,
+  activeNodeOf,
+  buildIndex,
+  fieldOf,
+  resultOrder,
+  search,
+  searchTrace,
+} from "./search.ts";
 import { Node, chainOf, nodeTitleOf } from "./trace.ts";
 
 /** The trigger in the toolbar, which a click on opens the menu from and focus returns to. */
@@ -78,6 +86,17 @@ export const MenuResult = Schema.Struct({
   title: Schema.String,
 });
 export type MenuResult = typeof MenuResult.Type;
+
+/**
+ * A row as the menu builds it: the result, and the search match that ranks it when the query found
+ * it. A command's match is in its own title, so it ranks against the trace's matches alike.
+ */
+interface Row {
+  readonly maybeRank: Option.Option<SearchResult>;
+  readonly result: MenuResult;
+}
+
+const unranked = (result: MenuResult): Row => ({ maybeRank: Option.none(), result });
 
 // COMMANDS
 
@@ -249,7 +268,7 @@ const commandsOf = (model: Model): ReadonlyArray<MenuResult> =>
  * The commands whose titles the query finds, best first, ranked by the engine the search uses. The
  * titles are indexed as tasks named after their position, which no trace holds.
  */
-const matchingCommandsOf = (model: Model, query: string): ReadonlyArray<MenuResult> => {
+const matchingCommandsOf = (model: Model, query: string): ReadonlyArray<Row> => {
   const applicable = Array.filter(COMMANDS, (command) => appliesTo(command, model));
   const entries = Array.map(applicable, (command, position) => ({
     command,
@@ -268,8 +287,10 @@ const matchingCommandsOf = (model: Model, query: string): ReadonlyArray<MenuResu
     Array.fromOption(
       Option.map(
         Array.findFirst(entries, ({ id }) => id === result.node.id),
-        ({ command }) =>
-          commandResult(command, model, result.field === "title" ? result.ranges : []),
+        ({ command }): Row => ({
+          maybeRank: Option.some(result),
+          result: commandResult(command, model, result.field === "title" ? result.ranges : []),
+        }),
       ),
     ),
   );
@@ -381,42 +402,66 @@ const PAGE_KINDS = {
 
 const isBlank = (query: string): boolean => String.isEmpty(String.trim(query));
 
-const rootResults = (model: Model, menu: Menu): ReadonlyArray<MenuResult> =>
+/** The query's results of one kind, in the search's order, each ranked by its match. */
+const foundRowsOf = (
+  trace: Trace,
+  query: string,
+  kind: Exclude<MenuKind, "command">,
+): ReadonlyArray<Row> =>
+  Array.map(
+    Array.filter(foundOf(trace, query), (result) => kindOf(result.node) === kind),
+    (result) => ({
+      maybeRank: Option.some(result),
+      result: nodeResult(trace, result.node, Option.some(result)),
+    }),
+  );
+
+const rootRows = (model: Model, menu: Menu): ReadonlyArray<Row> =>
   Option.match(loadedTraceOf(model.trace), {
-    onNone: () => (isBlank(menu.query) ? commandsOf(model) : matchingCommandsOf(model, menu.query)),
+    onNone: () =>
+      isBlank(menu.query)
+        ? Array.map(commandsOf(model), unranked)
+        : matchingCommandsOf(model, menu.query),
     onSome: (trace) =>
       isBlank(menu.query)
-        ? Array.appendAll(
-            commandsOf(model),
-            Array.map(currentTasksOf(model, trace), (node) =>
-              nodeResult(trace, node, Option.none()),
+        ? Array.map(
+            Array.appendAll(
+              commandsOf(model),
+              Array.map(currentTasksOf(model, trace), (node) =>
+                nodeResult(trace, node, Option.none()),
+              ),
             ),
+            unranked,
           )
         : Array.appendAll(
             Array.flatMap(["prd", "spec", "task"] as const, (kind) =>
-              Array.map(
-                Array.filter(foundOf(trace, menu.query), (result) => kindOf(result.node) === kind),
-                (result) => nodeResult(trace, result.node, Option.some(result)),
-              ),
+              foundRowsOf(trace, menu.query, kind),
             ),
             matchingCommandsOf(model, menu.query),
           ),
   });
 
-const pageResults = (
+const pageRows = (
   model: Model,
   menu: Menu,
   kind: Exclude<MenuKind, "command">,
-): ReadonlyArray<MenuResult> =>
+): ReadonlyArray<Row> =>
   Option.match(loadedTraceOf(model.trace), {
     onNone: () => [],
     onSome: (trace) =>
       isBlank(menu.query)
-        ? Array.map(nodesOfKind(trace, kind), (node) => nodeResult(trace, node, Option.none()))
-        : Array.map(
-            Array.filter(foundOf(trace, menu.query), (result) => kindOf(result.node) === kind),
-            (result) => nodeResult(trace, result.node, Option.some(result)),
-          ),
+        ? Array.map(nodesOfKind(trace, kind), (node) =>
+            unranked(nodeResult(trace, node, Option.none())),
+          )
+        : foundRowsOf(trace, menu.query, kind),
+  });
+
+/** The open menu's rows, in the order it lists them; nothing while it is closed. */
+const menuRowsOf = (model: Model): ReadonlyArray<Row> =>
+  Option.match(model.maybeMenu, {
+    onNone: () => [],
+    onSome: (menu) =>
+      menu.page === "root" ? rootRows(model, menu) : pageRows(model, menu, PAGE_KINDS[menu.page]),
   });
 
 /**
@@ -426,13 +471,7 @@ const pageResults = (
  * commands the query finds. On a page of its own only that kind is listed.
  */
 export const menuResultsOf = (model: Model): ReadonlyArray<MenuResult> =>
-  Option.match(model.maybeMenu, {
-    onNone: () => [],
-    onSome: (menu) =>
-      menu.page === "root"
-        ? rootResults(model, menu)
-        : pageResults(model, menu, PAGE_KINDS[menu.page]),
-  });
+  Array.map(menuRowsOf(model), (row) => row.result);
 
 /** The active result, when the active index is in the list. */
 export const activeResultOf = (model: Model): Option.Option<MenuResult> =>
@@ -453,36 +492,53 @@ export const previewedNodeOf = (model: Model): Option.Option<Node> =>
     () => activeNodeOf(model.search),
   );
 
-const bestOf = (found: ReadonlyArray<SearchResult>): Option.Option<SearchResult> =>
+/** A listed row's place in the list and the match that ranks it. */
+interface Placed {
+  readonly index: number;
+  readonly match: SearchResult;
+}
+
+const placedOrder: Order.Order<Placed> = Order.mapInput(
+  resultOrder,
+  (placed: Placed) => placed.match,
+);
+
+const bestOf = (ranked: ReadonlyArray<Placed>): Option.Option<Placed> =>
   Option.orElse(
-    // An ID the search ranks first is exact enough to keep ahead of any title.
-    Option.filter(Array.head(found), (result) => result.field === "id"),
+    // An ID ranked first is exact enough to keep ahead of any title.
+    Option.filter(Array.head(ranked), ({ match }) => match.field === "id"),
     () =>
       Option.orElse(
-        Array.findFirst(found, (result) => result.field === "title"),
-        () => Array.head(found),
+        Array.findFirst(ranked, ({ match }) => match.field === "title"),
+        () => Array.head(ranked),
       ),
   );
 
 /**
  * The result a new query makes active, wherever its group lists it, so Enter right after typing
- * runs the best match: an ID the search ranks first, else the best match in a title, which is what
- * a person names, else the best match. The first result when the query is empty, or the page lists no search result.
+ * runs the best match. Only the rows the page lists are ranked, commands among them: an ID ranked
+ * first, else the best match in a title, which is what a person names, else the best match. Rows
+ * that rank the same keep the order the menu lists them in. The first result when the query is
+ * empty, or nothing the page lists was matched.
  */
 export const firstActiveOf = (model: Model): number =>
   Option.getOrElse(
     Option.flatMap(
-      Option.all({ menu: model.maybeMenu, trace: loadedTraceOf(model.trace) }),
-      ({ menu, trace }) =>
-        isBlank(menu.query)
-          ? Option.none()
-          : Option.flatMap(bestOf(foundOf(trace, menu.query)), (best) =>
-              Array.findFirstIndex(
-                menuResultsOf(model),
-                (result) =>
-                  MenuAction.guards.Select(result.action) && result.action.node.id === best.node.id,
+      Option.filter(model.maybeMenu, (menu) => !isBlank(menu.query)),
+      () =>
+        Option.map(
+          bestOf(
+            Array.sort(
+              Array.getSomes(
+                Array.map(menuRowsOf(model), (row, index) =>
+                  Option.map(row.maybeRank, (match): Placed => ({ index, match })),
+                ),
               ),
+              placedOrder,
             ),
+          ),
+          ({ index }) => index,
+        ),
     ),
     () => 0,
   );
