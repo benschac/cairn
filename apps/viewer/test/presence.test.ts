@@ -14,10 +14,11 @@ import {
   String,
 } from "effect";
 import { TestClock } from "effect/testing";
+import { vi } from "vitest";
 
 import { Message } from "../src/message.ts";
 import { init } from "../src/init.ts";
-import { Screen } from "../src/model.ts";
+import { PresenceConnection, Screen } from "../src/model.ts";
 import { update } from "../src/update.ts";
 import { decodePresenceFrame, readingFrames, readingOf } from "../src/subscription/presence.ts";
 import { loaded } from "./fixtures.ts";
@@ -110,3 +111,19 @@ it.effect(
       yield* Fiber.interrupt(fiber);
     }),
 );
+
+/** The presence the viewer starts with when built for `kind`. */
+const startingPresenceIn = (kind: "demo" | "hosted" | "local") => {
+  vi.stubGlobal("__PRDDD_SOURCE__", kind);
+  try {
+    return init().model.presenceConnection;
+  } finally {
+    vi.unstubAllGlobals();
+  }
+};
+
+it("only the prd serve build connects to presence: the demo and the hosted builds have no server for it", () => {
+  assert.deepStrictEqual(startingPresenceIn("local"), PresenceConnection.Connecting());
+  assert.deepStrictEqual(startingPresenceIn("demo"), PresenceConnection.Absent());
+  assert.deepStrictEqual(startingPresenceIn("hosted"), PresenceConnection.Absent());
+});

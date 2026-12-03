@@ -188,8 +188,12 @@ export const Reader = Schema.Struct({
 });
 export type Reader = typeof Reader.Type;
 
-/** The presence socket: opening, open, or closed or failed; a closed socket is not reopened. */
+/**
+ * The presence socket: opening, open, or closed or failed; a closed socket is not reopened.
+ * `Absent` in a build with no presence server, which opens no socket and says nothing about one.
+ */
 export const PresenceConnection = UiSchema.TaggedEnum({
+  Absent: {},
   AwaitingRoom: {},
   Joined: { room: Presence, readers: Schema.Array(SectionReader) },
   Connecting: {},

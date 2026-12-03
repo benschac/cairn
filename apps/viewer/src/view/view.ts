@@ -21,6 +21,7 @@ const joinedText = (others: ReadonlyArray<Participant>) =>
 
 const presenceText = (model: Model) =>
   PresenceConnection.match(model.presenceConnection, {
+    Absent: () => "",
     Joined: ({ room }) =>
       joinedText(Array.filter(room.participants, (person) => person.id !== room.you)),
     AwaitingRoom: () => joinedText([]),
