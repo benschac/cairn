@@ -78,11 +78,11 @@ export const Shares = Schema.Array(Schema.Struct({ share: Share, taskId: TaskId 
 const count = (tokens: number | null) => Option.getOrElse(Option.fromNullOr(tokens), () => 0);
 
 /** The session at the top of a subagent chain. A missing parent or a cycle ends the walk at the last session found. */
-const rootOf = (
-  byId: HashMap.HashMap<string, UsageSession>,
-  session: UsageSession,
+const rootOf = <S extends UsageSession>(
+  byId: HashMap.HashMap<string, S>,
+  session: S,
   seen: ReadonlyArray<string> = [session.id],
-): UsageSession =>
+): S =>
   Option.match(
     Option.flatMap(Option.fromNullOr(session.parentId), (parentId) =>
       Array.contains(seen, parentId) ? Option.none() : HashMap.get(byId, parentId),
@@ -92,6 +92,29 @@ const rootOf = (
       onSome: (parent) => rootOf(byId, parent, Array.append(seen, parent.id)),
     },
   );
+
+/** A session that starts a chain of subagents, and the ids of every session in the chain, itself among them. */
+export interface SessionTree<S extends UsageSession> {
+  readonly root: S;
+  readonly members: ReadonlyArray<string>;
+}
+
+/** The chains of `sessions`, one for each session that no other session started. */
+export const treesOf = <S extends UsageSession>(
+  sessions: ReadonlyArray<S>,
+): ReadonlyArray<SessionTree<S>> => {
+  const byId = HashMap.fromIterable(
+    Array.map(sessions, (session) => [session.id, session] as const),
+  );
+  const owners = Array.map(sessions, (session) => [session.id, rootOf(byId, session)] as const);
+  return Array.map(
+    Record.values(Array.groupBy(owners, ([, root]) => root.id)),
+    (group): SessionTree<S> => ({
+      members: Array.map(group, ([id]) => id),
+      root: Array.headNonEmpty(group)[1],
+    }),
+  );
+};
 
 /**
  * What a task's sessions used. Each distinct session counts once, however many commits name it: the

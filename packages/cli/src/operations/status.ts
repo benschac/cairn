@@ -1,6 +1,6 @@
-import { type Note, operations, TaskId } from "@prddd/contract";
+import { type Note, operations, TaskId, Trace } from "@prddd/contract";
 import { Array, Effect, Schema, Struct } from "effect";
-import { buildTrace } from "../api.ts";
+import { buildTrace, noStoredUsage, storedUsage } from "../api.ts";
 import { storedNotes } from "../load-trace.ts";
 import { TraceStore } from "../trace-store.ts";
 import { OperationContext } from "./run.ts";
@@ -18,10 +18,8 @@ class UnknownTask extends Schema.TaggedError<UnknownTask>()("UnknownStatusTask",
   }
 }
 
-export const statusOperationFor = (includeNotes: boolean) => {
-  const run = Effect.fn("statusOperation")(function* ({
-    task,
-  }: typeof operations.status.input.Type) {
+const runFor = (includeNotes: boolean) =>
+  Effect.fn("statusOperation")(function* ({ task }: typeof operations.status.input.Type) {
     const messages = yield* (yield* OperationContext).interruptedWarnings;
     const built = yield* buildTrace(
       includeNotes
@@ -30,6 +28,12 @@ export const statusOperationFor = (includeNotes: boolean) => {
             Effect.catchTags({ SqlError: Effect.die, MigrationError: Effect.die }),
           )
         : Effect.succeed<ReadonlyArray<Note>>([]),
+      includeNotes
+        ? Effect.asSome(storedUsage).pipe(
+            Effect.provide(TraceStore.layer),
+            Effect.catchTags({ SqlError: Effect.die, MigrationError: Effect.die }),
+          )
+        : noStoredUsage,
     ).pipe(
       Effect.mapError((error) =>
         Array.isReadonlyArrayEmpty(messages)
@@ -68,7 +72,14 @@ export const statusOperationFor = (includeNotes: boolean) => {
     };
   });
 
-  return Struct.assign(operations.status, { run });
-};
+/** Status as an agent reads it: the trace has no private field. */
+export const statusOperationFor = (includeNotes: boolean) =>
+  Struct.assign(operations.status, { run: runFor(includeNotes) });
+
+/** Status for the person's own use, `prd status --json --private`: the trace keeps its private fields. */
+export const privateStatusOperation = Struct.assign(operations.status, {
+  output: Schema.Struct({ ...operations.status.output.fields, trace: Trace }),
+  run: runFor(true),
+});
 
 export const statusOperation = statusOperationFor(true);

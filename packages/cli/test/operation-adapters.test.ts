@@ -1,4 +1,4 @@
-import { Manifest, TaskId, Trace } from "@prddd/contract";
+import { Manifest, TaskId, TraceShared } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import {
   Array,
@@ -271,7 +271,7 @@ it.effect("status shares its trace and unknown-task error across CLI and JSON", 
     const result = yield* invoke('{"task":null}');
     const lines = yield* TestConsole.logLines;
     const printed = Option.getOrThrow(Array.last(lines));
-    expect(json(printed)).toEqual(Schema.encodeSync(Trace)(result.trace));
+    expect(json(printed)).toEqual(Schema.encodeSync(TraceShared)(result.trace));
     const cliError = yield* Effect.flip(
       cliLeg(["status", "unknown"]).pipe(Effect.provide(cli.checkout)),
     );

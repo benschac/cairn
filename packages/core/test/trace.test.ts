@@ -1,7 +1,7 @@
 import { Event, IndexedSection, Manifest, SpecSectionId, Trace, TaskStatus } from "@prddd/contract";
 import type { Actor } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, DateTime, Option, Schema, String, pipe } from "effect";
+import { Array, DateTime, Option, Schema, String, Struct, pipe } from "effect";
 
 import { derive } from "../src/derive.ts";
 import { rollupOf } from "../src/rollup.ts";
@@ -123,7 +123,7 @@ it.prop(
     );
     const trace = traceOf(inputOf(events));
     const derived = derive(manifest, [], { humanPaths: [] }, events, []);
-    expect(trace.tasks).toEqual(derived.tasks);
+    expect(Array.map(trace.tasks, Struct.omit(["usage"]))).toEqual(derived.tasks);
     expect(trace.warnings).toEqual(derived.warnings);
     expect(Array.map(trace.tasks, ({ id }) => id)).toEqual(["t2", "t1"]);
     expect(decode(encode(trace))).toEqual(trace);

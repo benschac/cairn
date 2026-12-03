@@ -24,6 +24,8 @@ import type { Item } from "./items.ts";
 import type { RollupItem } from "./rollup.ts";
 import { sectionsOf } from "./sections.ts";
 import { statementsOf, taskStatementsOf, traceStatementsOf } from "./statements.ts";
+import { usageOf } from "./trace-usage.ts";
+import type { UsageInput } from "./trace-usage.ts";
 
 export const PRD_PATH = ".cairn/prd.md";
 export const SPEC_PATH = ".cairn/spec.md";
@@ -53,6 +55,12 @@ export interface TraceInput {
   readonly prd: string;
   readonly rollup: Rollup;
   readonly spec: string;
+  /**
+   * What `cairn.db` holds of sessions and allowances, with the catalog and subscriptions that
+   * price and place it (see `spec.contract.usage-in-the-trace`). Without it each task still has the
+   * cost its attempts billed, and an unknown estimate.
+   */
+  readonly usage?: UsageInput;
   /** The sections of `spec.json`; empty when there is no index. `tests` say which statements are proved. */
   readonly specIndex: ReadonlyArray<Pick<IndexedSection, "id" | "summary" | "tests">>;
 }
@@ -138,10 +146,12 @@ export const traceOf = (input: TraceInput): Trace => {
     input.commits,
     prdItems,
   );
+  const usage = usageOf(Option.fromUndefinedOr(input.usage), derived.tasks);
   const summaries = HashMap.fromIterable(
     Array.map(input.specIndex, ({ id, summary }): readonly [string, string] => [id, summary]),
   );
   return {
+    account: usage.account,
     baseBranch: input.manifest.baseBranch,
     feature: input.manifest.feature,
     judgments: input.judgments,
@@ -160,6 +170,7 @@ export const traceOf = (input: TraceInput): Trace => {
     tasks: Array.map(derived.tasks, (task) =>
       Struct.assign(task, {
         statements: Array.map(taskStatementsOf(task, statements, input.specIndex), ({ id }) => id),
+        usage: usage.of(task),
       }),
     ),
     version: 1,

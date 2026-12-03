@@ -11,7 +11,14 @@
 // A landed task's commits count as reached by the base branch.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Event, EventJson, Manifest, SpecIndexJson, Trace, defaultConfig } from "@prddd/contract";
+import {
+  Event,
+  EventJson,
+  Manifest,
+  SpecIndexJson,
+  TraceShared,
+  defaultConfig,
+} from "@prddd/contract";
 import { GitCommit } from "@prddd/core/derive";
 import { rollupOf } from "@prddd/core/rollup";
 import { PRD_PATH, SPEC_PATH, traceOf } from "@prddd/core/trace";
@@ -60,7 +67,8 @@ class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed",
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
 const decodeIndex = Schema.decodeUnknownEffect(SpecIndexJson);
-const encodeTrace = Schema.encodeEffect(Trace);
+// The demo is a shared export: it carries none of the private fields.
+const encodeTrace = Schema.encodeEffect(TraceShared);
 const decodeRecorded = Schema.decodeUnknownEffect(EventJson);
 const decodeEvents = Schema.decodeUnknownEffect(Schema.Array(Event));
 const decodeCommits = Schema.decodeUnknownEffect(Schema.Array(GitCommit));

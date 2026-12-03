@@ -23,6 +23,7 @@ import { Manifest, Note, Session, SessionId, TaskId, TraceJson } from "@prddd/co
 import {
   ApiRoutes,
   buildTrace,
+  storedUsage,
   GitFailed,
   MalformedParams,
   Repository,
@@ -278,7 +279,9 @@ layer(Server)("trace route", (it) => {
   it.effect("the ETag is traceInputsHash of the inputs buildTrace reads", () =>
     Effect.gen(function* () {
       const etag = (yield* getWith({})).response.headers["etag"];
-      const { hash, input } = yield* buildTrace(storedNotes).pipe(Effect.provide(Git.memory()));
+      const { hash, input } = yield* buildTrace(storedNotes, Effect.asSome(storedUsage)).pipe(
+        Effect.provide(Git.memory()),
+      );
       const tag = yield* hash;
       expect(tag).toBe(traceInputsHash(input));
       expect(etag).toBe(`"${tag}"`);
