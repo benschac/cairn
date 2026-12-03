@@ -16,6 +16,7 @@ apps/viewer/src/view/detailView.ts
   s_1453c770965b5a::t_bd65df6fc7a8c0 410-415
   s_1453c770965b5a::t_05441d46758c20 30,32
   s_1453c770965b5a::t_fc3baf1bb75b88 663,666,718
+  s_54881f9a8158fd::t_b587abb6134459 672-673,770
 apps/viewer/src/view/chainView.ts
   s_1453c770965b5a::t_d2362deb8530c2 24
   s_1453c770965b5a::t_6130df257138e7 8
@@ -157,6 +158,14 @@ apps/viewer/src/init.ts
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
