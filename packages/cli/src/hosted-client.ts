@@ -1,6 +1,6 @@
 import { HostedOrigin } from "@prddd/contract";
 import { DocumentId, HostedApi, WorkspaceId } from "@prddd/contract/hosted";
-import { Clock, Console, Effect, Option, Redacted, Schema } from "effect";
+import { Clock, Console, Effect, Option, Redacted, Schema, String } from "effect";
 import { HttpApiClient } from "effect/http-api";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
@@ -16,8 +16,12 @@ export const documentAddress = (address: string) =>
       try: () => new URL(address),
       catch: () => refuse("Copy the PRD address from the hosted viewer."),
     });
-    if (url.username !== "" || url.password !== "" || !Schema.is(HostedOrigin)(url.origin))
-      return yield* refuse("Use an HTTPS PRD address, or HTTP on localhost.");
+    if (url.username !== "" || url.password !== "")
+      return yield* refuse("Copy the PRD address without a name or password in it.");
+    if (!Schema.is(HostedOrigin)(url.origin))
+      return yield* refuse(
+        `The ${String.slice(0, -1)(url.protocol)} scheme is refused for ${url.host}: use https, or http on localhost or 127.0.0.1.`,
+      );
     const match = /^\/w\/([^/]+)\/d\/(doc_[a-z0-9]{12})(?:-[^/]*)?(?:\/|$)/u.exec(url.pathname);
     const workspace = Schema.decodeUnknownOption(WorkspaceId)(match?.[1]),
       document = Schema.decodeUnknownOption(DocumentId)(match?.[2]);
