@@ -155,18 +155,19 @@ it.effect(
       // ... and for the second PRD, each way of looking for it gives the answer a missing one gives.
       const hidden = "/api/documents/" + imported.id;
       const missing = "/api/documents/doc_000000000000";
-      const lookups = (id: string) =>
+      // The search asks for the hidden PRD's title, and for a title no PRD has.
+      const lookups = (id: string, title: string) =>
         Effect.forEach(
           [
             send(id, { cookie: guest.cookie }),
             send(id + "/state", { cookie: guest.cookie }),
             send(id + "/live", { cookie: guest.cookie, upgrade: "websocket" }),
-            send(`/api/workspaces/${team.id}/documents?q=Bittern`, { cookie: guest.cookie }),
+            send(`/api/workspaces/${team.id}/documents?q=${title}`, { cookie: guest.cookie }),
           ],
           (request) => Effect.flatMap(request, answered),
         );
-      const real = yield* lookups(hidden);
-      const unknown = yield* lookups(missing);
+      const real = yield* lookups(hidden, "Bittern");
+      const unknown = yield* lookups(missing, "Nosuchtitle");
       expect(Array.map(real, (answer) => answer.status)).toEqual([404, 404, 404, 404]);
       expect(real).toEqual(unknown);
       const publicSearch = yield* send("/api/public/documents?q=Bittern", {
