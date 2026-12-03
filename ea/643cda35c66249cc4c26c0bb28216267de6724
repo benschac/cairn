@@ -1,0 +1,24 @@
+apps/hosted/test/acceptance/steps.ts
+  s_6d6a1b827a1d5e::t_ef515648a0efcd 84
+  s_6d6a1b827a1d5e::t_0e752baccebde7 7
+apps/hosted/test/acceptance/checklist.md
+  s_6d6a1b827a1d5e::t_f7226a6985ddba 28
+apps/hosted/test/acceptance/launch.test.ts
+  s_6d6a1b827a1d5e::t_62802072ac2936 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea643cda35c66249cc4c26c0bb28216267de6724",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
