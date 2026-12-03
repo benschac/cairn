@@ -66,7 +66,7 @@ it.effect(
       expect(html).toContain('property="og:title" content="Tom &amp; Jerry &lt;Plan&gt;"');
       expect(html).toContain('property="og:type" content="article"');
       expect(html).toContain('property="og:image" content="https://hosted.test/social.png"');
-      expect(html).toContain('name="twitter:card"');
+      expect(html).toContain('name="twitter:card" content="summary_large_image"');
       expect(html).toContain(`rel="canonical" href="${origin}${url}-tom-jerry-plan"`);
       expect(html).toContain(`property="og:url" content="${origin}${url}-tom-jerry-plan"`);
       expect(html).not.toContain("noindex");
@@ -129,7 +129,9 @@ it.effect("a private PRD's address gives a signed-out visitor no title, preview 
     expect(owned).toContain('name="robots" content="noindex"');
     expect(owned).not.toContain("og:title");
     expect(owned).not.toContain("<article");
-    expect(owned).not.toContain("Whinchat");
+    yield* Effect.forEach(["Nightjar", "Whinchat", "Stonechat"], (word) =>
+      Effect.sync(() => expect(owned).not.toContain(word)),
+    );
     yield* Effect.forEach(
       ["/explore", "/explore?q=nightjar", "/api/public/documents?q=whinchat", "/sitemap.xml"],
       (route) =>
