@@ -11,6 +11,13 @@ const EMAIL_FIELD_ID = "sign-in-email";
 const statusView = (h: Html.H<Message>, status: SignInStatus) =>
   SignInStatus.match(status, {
     Asking: () => null,
+    Confirming: () =>
+      h.p
+        .attr("role", "status")
+        .attr("data-cloudflare-link-sent", "")
+        .children(
+          "We sent a link to the email on your Cloudflare account. Open it in this browser to finish signing in. It works once and expires in five minutes.",
+        ),
     Idle: () => null,
     Refused: ({ message }) => h.p.attr("role", "alert").children(message),
     Sent: ({ email }) =>

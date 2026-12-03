@@ -43,6 +43,7 @@ export default defineConfig(async () => ({
           GITHUB_CLIENT_ID: "",
           GITHUB_CLIENT_SECRET: "",
           GOOGLE_CLIENT_ID: "",
+          PRDDD_CLOUDFLARE_CLIENT_ID: "",
           STRIPE_SECRET_KEY: "sk_test_fixture",
           STRIPE_WEBHOOK_SECRET: "whsec_fixture",
           GOOGLE_CLIENT_SECRET: "",

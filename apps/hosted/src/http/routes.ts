@@ -6,7 +6,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { BillingLive, WebhookRoute } from "./billing.ts";
 import { BillingStripe } from "../billing/stripe.ts";
 import { BackupRoute } from "../backup.ts";
-import { Auth, AuthenticationLive, AuthRoutes } from "../auth.ts";
+import { Auth, AuthenticationLive, AuthRoutes, CloudflareConfirmRoute } from "../auth.ts";
 import { PlanSettings } from "../plans.ts";
 import { Principals } from "../principal.ts";
 import { ViewerAssetsRoute } from "./assets.ts";
@@ -81,6 +81,7 @@ export const RoutesWithBilling = routesFor(
       Layer.provide(Layer.merge(AuthenticationLive, Principals.layer)),
     ),
     AuthRoutes,
+    CloudflareConfirmRoute,
     DeviceRoutes,
     BackupRoute,
     PublicRoutes.pipe(Layer.provide(Principals.layer)),
