@@ -197,7 +197,7 @@ export const menuView = (h: Html.H<Message>, model: Model, menu: Menu) => {
             ? h.div
                 .id(MENU_LISTBOX_ID)
                 // A new query starts the list at its top, so the first result is in view.
-                .key(menu.query)
+                .key(`${menu.page}:${menu.query}`)
                 .class("menu-list")
                 .attr("role", "listbox")
                 .attr("aria-label", "Results")
