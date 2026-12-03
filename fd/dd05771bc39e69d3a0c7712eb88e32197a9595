@@ -33,6 +33,7 @@ packages/cli/src/trace-store.ts
   s_1453c770965b5a::t_0244551619b134 343-346
   s_1453c770965b5a::t_81c6a59acba630 89-111
   s_1453c770965b5a::t_2cd9b770d800dc 33,309,376
+  s_927881145b489e::t_c72957a8227148 43,219
 packages/cli/test/note.test.ts
   s_1453c770965b5a::t_8076e6570068cb 244-245
 packages/cli/test/api.test.ts
@@ -79,6 +80,7 @@ packages/cli/test/trace-store.test.ts
   s_1453c770965b5a::t_0763bf47cccedb 347-350
   s_1453c770965b5a::t_6c52bcb36cdeba 30,473-488
   s_1453c770965b5a::t_23800298bf3684 35-38,40-43
+  s_927881145b489e::t_6a414ff07a5e3d 117
 packages/cli/test/session.test.ts
   s_1453c770965b5a::t_26968ad40b9c0b 115-116,118
   s_1453c770965b5a::t_aef41a6f4509e6 4,111-114,117,119-120,129-162,164,168-173,175-193
@@ -95,6 +97,14 @@ packages/cli/test/session.test.ts
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_927881145b489e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8e879ec2-880e-4c50-9dd5-0dd9083303ef",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
