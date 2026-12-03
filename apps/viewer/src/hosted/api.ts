@@ -791,31 +791,32 @@ const commentBody = <S extends Schema.Constraint & { readonly EncodingServices: 
 const ReplyBody = CommentCreate.pipe(Schema.fieldsAssign({ clientId: Schema.NonEmptyString }));
 
 /**
- * `POST /api/documents/:id/threads`: a new thread whose first comment is `body`. A fresh `clientId`
- * goes with each call, so a retry of this one makes no second thread.
+ * `POST /api/documents/:id/threads`: a new thread whose first comment is `body`. The room answers a
+ * `clientId` it has written with what it wrote then, so a send again with the same key makes no
+ * second thread.
  */
 export const startThread = Effect.fn("startThread")(function* (
   document: string,
-  input: { readonly anchor: Anchor; readonly body: string },
+  input: { readonly anchor: Anchor; readonly body: string; readonly clientId: string },
 ) {
   const request = yield* commentBody(
     HttpClientRequest.post(`${documentPath(document)}/threads`),
     StartThread,
-    { anchor: input.anchor, body: input.body, clientId: randomId("cl") },
+    input,
   );
   return yield* writtenAs(Comment)(request);
 });
 
-/** `POST /api/documents/:id/threads/:root/replies`: a reply, which a retry of the same call does not repeat. */
+/** `POST /api/documents/:id/threads/:root/replies`: a reply, which a send with the same `clientId` does not repeat. */
 export const replyToThread = Effect.fn("replyToThread")(function* (
   document: string,
   root: string,
-  body: string,
+  input: { readonly body: string; readonly clientId: string },
 ) {
   const request = yield* commentBody(
     HttpClientRequest.post(`${documentPath(document)}/threads/${root}/replies`),
     ReplyBody,
-    { body, clientId: randomId("cl") },
+    input,
   );
   return yield* writtenAs(Comment)(request);
 });

@@ -1,5 +1,5 @@
 import { NoteId, SectionId, type Trace } from "@prddd/contract";
-import { Anchor, atLeast, type DocumentView } from "@prddd/contract/hosted";
+import { Anchor, atLeast, randomId, type DocumentView } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -59,28 +59,49 @@ export const LoadThreads = Command.make(
     ),
 );
 
-/** Sends a new thread: its anchor and its first comment. */
+/** The key a send goes with: the one a failed send of the composer went with, else a new one. */
+const clientIdOf = (maybeClientId: Option.Option<string>) =>
+  Option.match(maybeClientId, {
+    onNone: () => Effect.sync(() => randomId("cl")),
+    onSome: Effect.succeed,
+  });
+
+/** Sends a new thread: its anchor and its first comment, with the key of a failed send of it. */
 export const PostThread = Command.make(
   "PostThread",
-  { args: { anchor: Schema.toType(Anchor), body: Schema.String, document: Schema.String } },
-  ({ anchor, body, document }) =>
-    startThread(document, { anchor, body }).pipe(
-      Effect.result,
-      Effect.map((result) => discussionMessage(DiscussionMessage.SettledStart({ anchor, result }))),
-      Effect.provide(FetchHttpClient.layer),
-    ),
+  {
+    args: {
+      anchor: Schema.toType(Anchor),
+      body: Schema.String,
+      document: Schema.String,
+      maybeClientId: Schema.Option(Schema.String),
+    },
+  },
+  ({ anchor, body, document, maybeClientId }) =>
+    Effect.gen(function* () {
+      const clientId = yield* clientIdOf(maybeClientId);
+      const result = yield* Effect.result(startThread(document, { anchor, body, clientId }));
+      return discussionMessage(DiscussionMessage.SettledStart({ anchor, clientId, result }));
+    }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
-/** Sends a reply to a thread. */
+/** Sends a reply to a thread, with the key of a failed send of it. */
 export const PostReply = Command.make(
   "PostReply",
-  { args: { body: Schema.String, document: Schema.String, thread: NoteId } },
-  ({ body, document, thread }) =>
-    replyToThread(document, thread, body).pipe(
-      Effect.result,
-      Effect.map((result) => discussionMessage(DiscussionMessage.SettledReply({ result, thread }))),
-      Effect.provide(FetchHttpClient.layer),
-    ),
+  {
+    args: {
+      body: Schema.String,
+      document: Schema.String,
+      maybeClientId: Schema.Option(Schema.String),
+      thread: NoteId,
+    },
+  },
+  ({ body, document, maybeClientId, thread }) =>
+    Effect.gen(function* () {
+      const clientId = yield* clientIdOf(maybeClientId);
+      const result = yield* Effect.result(replyToThread(document, thread, { body, clientId }));
+      return discussionMessage(DiscussionMessage.SettledReply({ clientId, result, thread }));
+    }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
 /** Sends the new text of a comment, with the version it was based on. */
@@ -221,6 +242,7 @@ const startedOn = (
                 anchor,
                 body: "",
                 isSending: false,
+                maybeClientId: Option.none(),
                 maybeError: Option.none(),
               }),
             maybeRefusal: () => Option.none(),
@@ -311,14 +333,24 @@ const submitted = (model: Model, hosted: HostedModel, document: string): Return 
         ? { model }
         : sending(
             UiStruct.evolve(replying, { isSending: () => true, maybeError: () => Option.none() }),
-            PostReply.make({ body: replying.body, document, thread: replying.thread }),
+            PostReply.make({
+              body: replying.body,
+              document,
+              maybeClientId: replying.maybeClientId,
+              thread: replying.thread,
+            }),
           ),
     Starting: (starting) =>
       starting.isSending || String.isEmpty(String.trim(starting.body))
         ? { model }
         : sending(
             UiStruct.evolve(starting, { isSending: () => true, maybeError: () => Option.none() }),
-            PostThread.make({ anchor: starting.anchor, body: starting.body, document }),
+            PostThread.make({
+              anchor: starting.anchor,
+              body: starting.body,
+              document,
+              maybeClientId: starting.maybeClientId,
+            }),
           ),
   });
 };
@@ -355,6 +387,52 @@ const sendFailed = (composer: Composer, failure: CommentFailure): Composer =>
       }),
   });
 
+/**
+ * A send of a new thread or a reply that failed keeps the key it went with, so the next send is the
+ * same write: the room may have written it and only its answer been lost.
+ */
+const keyKept = (composer: Composer, clientId: string): Composer =>
+  Composer.match(composer, {
+    Closed: () => composer,
+    Editing: () => composer,
+    Replying: (replying) =>
+      UiStruct.evolve(replying, { maybeClientId: () => Option.some(clientId) }),
+    Starting: (starting) =>
+      UiStruct.evolve(starting, { maybeClientId: () => Option.some(clientId) }),
+  });
+
+/** A write of the person's own changed the threads: a list on its way may have been read before it. */
+const written = (discussion: Discussion): Discussion =>
+  UiStruct.evolve(discussion, { isOutdated: () => true });
+
+/**
+ * The threads asked for, or asked for again. `LoadThreads` is a switch, so the list on its way is
+ * this one and nothing has changed since it was asked for; it is asked at the revision the reader
+ * shows. Threads shown stay while it comes, and any other state is loading.
+ */
+export const threadsAsked = (
+  hosted: HostedModel,
+  discussion: Discussion,
+  document: string,
+): { readonly command: ReturnType<typeof LoadThreads.make>; readonly discussion: Discussion } => ({
+  command: LoadThreads.make({ document }),
+  discussion: UiStruct.evolve(discussion, {
+    isOutdated: () => false,
+    maybeAsked: (asked) =>
+      Option.orElse(
+        Option.map(
+          Option.filter(shownOf(hosted), ({ view }) => view.id === document),
+          ({ view }) => view.current.prd,
+        ),
+        () => asked,
+      ),
+    threads: (threads) =>
+      Threads.guards.Shown(threads) && threads.document === document
+        ? threads
+        : Threads.Loading({ document }),
+  }),
+});
+
 /** The comment being edited, and the thread that holds it, when the model still has both. */
 const editOf = (discussion: Discussion, comment: NoteId) =>
   Option.flatMap(threadWithComment(threadsOf(discussion), comment), (thread) =>
@@ -374,6 +452,13 @@ export const discussionUpdated = (
   const document = Option.map(shownOf(hosted), ({ view }) => view.id);
   const set = (next: Discussion, detail?: Option.Option<ReadonlyArray<DetailNode>>): Return => ({
     model: withDiscussion(model, hosted, next, detail),
+  });
+  const asking = (
+    asked: ReturnType<typeof threadsAsked>,
+    detail?: Option.Option<ReadonlyArray<DetailNode>>,
+  ): Return => ({
+    commands: [asked.command],
+    model: withDiscussion(model, hosted, asked.discussion, detail),
   });
   return DiscussionMessage.match(message, {
     ChangedComposerBody: ({ body }) =>
@@ -439,6 +524,7 @@ export const discussionUpdated = (
             Composer.Replying({
               body: "",
               isSending: false,
+              maybeClientId: Option.none(),
               maybeError: Option.none(),
               thread,
             }),
@@ -483,7 +569,7 @@ export const discussionUpdated = (
               ),
             onSuccess: (edited) =>
               set(
-                UiStruct.evolve(discussion, {
+                UiStruct.evolve(written(discussion), {
                   composer: () => Composer.Closed(),
                   threads: (threads) =>
                     Threads.guards.Shown(threads)
@@ -504,26 +590,20 @@ export const discussionUpdated = (
       (Threads.guards.Loading(discussion.threads) || Threads.guards.Shown(discussion.threads)) &&
       discussion.threads.document === loaded
         ? Result.match(result, {
+            // A reload that fails says so, as the first load does, and Try again asks again: the
+            // threads held may be of an older revision, or lack what the room sent while it was away.
             onFailure: (error) =>
-              // A reload that fails keeps the threads the model has.
-              Threads.guards.Shown(discussion.threads)
-                ? { model }
-                : set(
-                    UiStruct.evolve(discussion, {
-                      threads: () => Threads.Failed({ document: loaded, error }),
-                    }),
-                  ),
+              set(
+                UiStruct.evolve(discussion, {
+                  isOutdated: () => false,
+                  threads: () => Threads.Failed({ document: loaded, error }),
+                }),
+              ),
             onSuccess: (threads) =>
-              // A thread came over the room while this list was on its way: ask again for one that has it.
+              // The threads changed while this list was on its way: ask again for one that has the
+              // change, and keep the threads shown, which the room's messages keep current, meanwhile.
               discussion.isOutdated
-                ? {
-                    commands: [LoadThreads.make({ document: loaded })],
-                    model: withDiscussion(
-                      model,
-                      hosted,
-                      UiStruct.evolve(discussion, { isOutdated: () => false }),
-                    ),
-                  }
+                ? asking(threadsAsked(hosted, discussion, loaded))
                 : set(
                     UiStruct.evolve(discussion, {
                       threads: () => Threads.Shown({ document: loaded, threads }),
@@ -531,7 +611,7 @@ export const discussionUpdated = (
                   ),
           })
         : { model },
-    SettledReply: ({ result, thread }) =>
+    SettledReply: ({ clientId, result, thread }) =>
       Composer.guards.Replying(discussion.composer) &&
       discussion.composer.thread === thread &&
       discussion.composer.isSending
@@ -539,12 +619,12 @@ export const discussionUpdated = (
             onFailure: (failure) =>
               set(
                 UiStruct.evolve(discussion, {
-                  composer: (composer) => sendFailed(composer, failure),
+                  composer: (composer) => keyKept(sendFailed(composer, failure), clientId),
                 }),
               ),
             onSuccess: (reply) =>
               set(
-                UiStruct.evolve(discussion, {
+                UiStruct.evolve(written(discussion), {
                   composer: () => Composer.Closed(),
                   threads: (threads) =>
                     Threads.guards.Shown(threads)
@@ -573,7 +653,7 @@ export const discussionUpdated = (
               set(
                 UiStruct.evolve(
                   threadsResolved(
-                    discussion,
+                    written(discussion),
                     Threads.guards.Shown(discussion.threads) ? discussion.threads.document : "",
                     resolved,
                   ),
@@ -582,7 +662,7 @@ export const discussionUpdated = (
               ),
           })
         : { model },
-    SettledStart: ({ anchor: sent, result }) =>
+    SettledStart: ({ anchor: sent, clientId, result }) =>
       Option.match(
         Option.filter(
           Option.liftPredicate(discussion.composer, Composer.guards.Starting),
@@ -595,23 +675,29 @@ export const discussionUpdated = (
               onFailure: (failure) =>
                 set(
                   UiStruct.evolve(discussion, {
-                    composer: (composer) => sendFailed(composer, failure),
+                    composer: (composer) => keyKept(sendFailed(composer, failure), clientId),
                   }),
                 ),
-              onSuccess: (comment) =>
-                set(
-                  UiStruct.evolve(discussion, {
-                    composer: () => Composer.Closed(),
-                    threads: (threads) =>
-                      Threads.guards.Shown(threads)
-                        ? Threads.Shown({
-                            document: threads.document,
-                            threads: threadStarted(threads.threads, startedThread(anchor, comment)),
-                          })
-                        : threads,
-                  }),
-                  onThread(comment.thread),
-                ),
+              onSuccess: (comment) => {
+                // Shown threads take the new one at once; a list on its way is asked for again,
+                // since it may have been read before the thread was; a list that failed is asked for.
+                const started = UiStruct.evolve(written(discussion), {
+                  composer: () => Composer.Closed(),
+                  threads: (threads) =>
+                    Threads.guards.Shown(threads)
+                      ? Threads.Shown({
+                          document: threads.document,
+                          threads: threadStarted(threads.threads, startedThread(anchor, comment)),
+                        })
+                      : threads,
+                });
+                return Threads.guards.Failed(started.threads)
+                  ? asking(
+                      threadsAsked(hosted, started, started.threads.document),
+                      onThread(comment.thread),
+                    )
+                  : set(started, onThread(comment.thread));
+              },
             }),
         },
       ),
@@ -666,52 +752,50 @@ export const discussionFollowed = (returned: Return): Return =>
             Shown: ({ document }) => Option.some(document),
           });
           if (!Option.contains(heldFor, view.id)) {
-            return reset(
-              UiStruct.evolve(NO_DISCUSSION, {
-                maybeAsked: () => Option.some(view.current.prd),
-                threads: () => Threads.Loading({ document: view.id }),
-              }),
-              [LoadThreads.make({ document: view.id })],
-            );
+            const asked = threadsAsked(hosted, NO_DISCUSSION, view.id);
+            return reset(asked.discussion, [asked.command]);
           }
           // The PRD changed since the threads were asked for: a thread whose passage changed says so.
           if (
             Threads.guards.Shown(discussion.threads) &&
             !Option.contains(discussion.maybeAsked, view.current.prd)
           ) {
+            const asked = threadsAsked(hosted, discussion, view.id);
             return {
               commands: Array.append(
                 Option.getOrElse(Option.fromUndefinedOr(returned.commands), () => []),
-                LoadThreads.make({ document: view.id }),
+                asked.command,
               ),
-              model: withDiscussion(
-                returned.model,
-                hosted,
-                UiStruct.evolve(discussion, { maybeAsked: () => Option.some(view.current.prd) }),
-              ),
+              model: withDiscussion(returned.model, hosted, asked.discussion),
             };
           }
-          const maybeNote = noteOfRoute(hosted);
+          // A comment that is in none of the threads yet may come over the room later: it is
+          // followed only once a thread holds it.
           return Option.match(
-            Option.filter(
-              Option.all({
-                note: maybeNote,
-                threads: Option.liftPredicate(discussion.threads, Threads.guards.Shown),
-              }),
-              ({ note }) => !Option.contains(discussion.maybeFollowed, note),
+            Option.flatMap(
+              Option.filter(
+                Option.all({
+                  note: noteOfRoute(hosted),
+                  threads: Option.liftPredicate(discussion.threads, Threads.guards.Shown),
+                }),
+                ({ note }) => !Option.contains(discussion.maybeFollowed, note),
+              ),
+              ({ note, threads }) =>
+                Option.map(threadWithComment(threads.threads, note), ({ root }) => ({
+                  note,
+                  root,
+                })),
             ),
             {
               onNone: () => returned,
-              onSome: ({ note, threads }) =>
+              onSome: ({ note, root }) =>
                 UiStruct.evolve(returned, {
                   model: () =>
                     withDiscussion(
                       returned.model,
                       hosted,
                       UiStruct.evolve(discussion, { maybeFollowed: () => Option.some(note) }),
-                      Option.flatMap(threadWithComment(threads.threads, note), ({ root }) =>
-                        onThread(root),
-                      ),
+                      onThread(root),
                     ),
                 }),
             },
@@ -722,14 +806,10 @@ export const discussionFollowed = (returned: Return): Return =>
   });
 
 /** The threads asked for again, after a failed load. */
-const retried = (model: Model, hosted: HostedModel, document: string): Return => ({
-  commands: [LoadThreads.make({ document })],
-  model: withDiscussion(
-    model,
-    hosted,
-    UiStruct.evolve(hosted.discussion, { threads: () => Threads.Loading({ document }) }),
-  ),
-});
+const retried = (model: Model, hosted: HostedModel, document: string): Return => {
+  const asked = threadsAsked(hosted, hosted.discussion, document);
+  return { commands: [asked.command], model: withDiscussion(model, hosted, asked.discussion) };
+};
 
 /** The thread with this root, in the threads the model holds. */
 export const threadOf = (discussion: Discussion, root: string) =>

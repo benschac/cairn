@@ -27,7 +27,7 @@ import type { Return } from "../update.ts";
 import { fetchDocument, fetchRoomState } from "./api.ts";
 import { Opened } from "./directory.ts";
 import { Threads, threadReceived } from "./discussion.ts";
-import { LoadThreads } from "./discussionUpdate.ts";
+import { threadsAsked } from "./discussionUpdate.ts";
 import { documentIdOf } from "./documents.ts";
 import { StoreDraft } from "./editor.ts";
 import { Editor, draftKeptOf } from "./editorModel.ts";
@@ -491,15 +491,21 @@ const stateTaken = (hosted: HostedModel, watching: Watching, state: RoomState): 
       return { commands: Array.appendAll(step.commands, next.commands), hosted: next.hosted };
     },
   );
-  // A socket that opened again, after one that held state, catches up on the threads it missed.
-  return Option.isSome(watching.maybeSeq) &&
-    Threads.guards.Shown(hosted.discussion.threads) &&
-    hosted.discussion.threads.document === watching.document
-    ? {
-        commands: Array.append(taken.commands, LoadThreads.make({ document: watching.document })),
-        hosted: taken.hosted,
-      }
-    : taken;
+  // A socket that opened again, after one that held state, catches up on the threads it missed:
+  // the threads shown, and a first list on its way, which may have been read before them.
+  const { threads } = taken.hosted.discussion;
+  if (
+    Option.isSome(watching.maybeSeq) &&
+    (Threads.guards.Shown(threads) || Threads.guards.Loading(threads)) &&
+    threads.document === watching.document
+  ) {
+    const asked = threadsAsked(taken.hosted, taken.hosted.discussion, watching.document);
+    return {
+      commands: Array.append(taken.commands, asked.command),
+      hosted: UiStruct.evolve(taken.hosted, { discussion: () => asked.discussion }),
+    };
+  }
+  return taken;
 };
 
 // THE MESSAGES
