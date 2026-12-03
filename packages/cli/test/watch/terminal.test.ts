@@ -473,6 +473,8 @@ it.live(
             feature: "another-project",
             tasks: Array.map(repoTrace.tasks, (task) => ({ id: task.id })),
           }),
+        // This project's feature, but a trace without the selected task: another checkout's, older.
+        () => Response.json({ feature: repoTrace.feature, tasks: [] }),
         () => new Response("<html>not a trace</html>"),
       ],
       (body) =>

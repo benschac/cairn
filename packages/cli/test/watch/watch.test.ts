@@ -1,8 +1,10 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Stream, String } from "effect";
+import { Cause, Effect, Exit, FileSystem, Stream, String } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
+
+import { ended } from "../../src/commands/watch.ts";
 
 const main = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
 
@@ -33,4 +35,21 @@ it.live(
       expect(stderr).toContain("prd status --json");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   30_000,
+);
+
+it.effect(
+  "leaves quietly when a signal interrupts the session, and reports anything it died of",
+  () =>
+    Effect.gen(function* () {
+      const signalled = yield* Effect.exit(ended(Exit.interrupt(1)));
+      expect(Exit.isFailure(signalled) && Cause.hasInterruptsOnly(signalled.cause)).toBe(true);
+      const broken = yield* Effect.exit(ended(Exit.die(new Error("the view broke"))));
+      expect(
+        Exit.isFailure(broken) &&
+          Cause.hasFails(broken.cause) &&
+          !Cause.hasInterrupts(broken.cause),
+      ).toBe(true);
+      const quit = yield* Effect.exit(ended(Exit.void));
+      expect(quit).toStrictEqual(Exit.void);
+    }),
 );

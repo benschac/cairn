@@ -4,6 +4,15 @@ import { Array, Cause, Effect, Exit, FileSystem, Option, Path, Schema, Stream } 
 
 import { readOnly, WriteRefused } from "../../src/watch/read-only.ts";
 
+/** Died of `WriteRefused` and of nothing else: no failure, and no other defect. */
+const isRefused = (exit: Exit.Exit<unknown, unknown>) =>
+  Exit.isFailure(exit) &&
+  !Cause.hasFails(exit.cause) &&
+  Array.some(
+    exit.cause.reasons,
+    (reason) => Cause.isDieReason(reason) && Schema.is(WriteRefused)(reason.defect),
+  );
+
 it.live("refuses every write with a defect, changes nothing, and reads as before", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -37,18 +46,7 @@ it.live("refuses every write with a defect, changes nothing, and reads as before
       Stream.run(Stream.make(new Uint8Array(1)), guarded.sink(file)),
     ];
     const exits = yield* Effect.forEach(writes, Effect.exit);
-    expect(
-      Array.map(
-        exits,
-        (exit) =>
-          Exit.isFailure(exit) &&
-          !Cause.hasFails(exit.cause) &&
-          Array.some(
-            exit.cause.reasons,
-            (reason) => Cause.isDieReason(reason) && Schema.is(WriteRefused)(reason.defect),
-          ),
-      ),
-    ).toStrictEqual(Array.replicate(true, Array.length(writes)));
+    expect(Array.map(exits, isRefused)).toStrictEqual(Array.replicate(true, Array.length(writes)));
     // Nothing moved, and reading goes through.
     const kept = yield* guarded.readFileString(file);
     const listed = yield* guarded.readDirectory(dir);
@@ -76,10 +74,6 @@ it.live("refuses every write with a defect, changes nothing, and reads as before
       }),
     );
     const [wrote, wroteAll, truncated] = handle;
-    expect([Exit.hasDies(wrote), Exit.hasDies(wroteAll), Exit.hasDies(truncated)]).toStrictEqual([
-      true,
-      true,
-      true,
-    ]);
+    expect(Array.map([wrote, wroteAll, truncated], isRefused)).toStrictEqual([true, true, true]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

@@ -41,7 +41,8 @@ export const commands = [
   Command.provide(sessionCommand, runtime),
   Command.provide(statsCommand, runtime),
   Command.provide(statusCommand, runtime),
-  // Not under `runtime`: it reads `.env`, and a refusal must come before anything is read.
+  // Not under `runtime`: a refusal must come before anything is read, so the command provides
+  // `environmentLayer` itself once it has a terminal.
   watchCommand,
   Command.provide(serveCommand, runtime),
   Command.provide(approveCommand, runtime),
