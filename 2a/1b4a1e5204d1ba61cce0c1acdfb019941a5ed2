@@ -1,0 +1,21 @@
+packages/contract/src/index.ts
+  s_968a28419a3573::t_d638542cbc06b3 80
+packages/cli/src/hosted-client.ts
+  s_968a28419a3573::t_64007be3b0dd71 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2a1b4a1e5204d1ba61cce0c1acdfb019941a5ed2",
+  "prompts": {},
+  "sessions": {
+    "s_968a28419a3573": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-d367-7661-b648-ff653350220c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
