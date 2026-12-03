@@ -3,9 +3,11 @@ import { createHash } from "node:crypto";
 import { type Note, Session, SessionId, Sha, Trace } from "@prddd/contract";
 import { sessionOf } from "@prddd/core/session";
 import { type TraceInput, traceOf } from "@prddd/core/trace";
+import type { UsageInput } from "@prddd/core/trace-usage";
 import {
   Array,
   Context,
+  DateTime,
   Effect,
   ErrorReporter,
   Layer,
@@ -20,6 +22,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { loadInputWithNotes, storedNotes } from "./load-trace.ts";
 import { TraceStore } from "./trace-store.ts";
+import type { SqlError } from "effect/sql/SqlError";
 
 /** The repository the patch routes read. A directory other than the server's own lets a test use a temporary repository. */
 export class Repository extends Context.Service<Repository, { readonly directory: string }>()(
@@ -171,8 +174,48 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
  */
 export const traceInputsHash = (input: TraceInput): string =>
   createHash("sha256")
-    .update(encodeJson(Struct.omit(input, ["rollup"])))
+    .update(
+      encodeJson(
+        Struct.assign(Struct.omit(input, ["rollup", "usage"]), {
+          // The time only decides whether a billing period is open, and a period ends at midnight
+          // UTC, so the hash follows the day: it changes when a period closes and no oftener.
+          usage: Option.getOrUndefined(
+            Option.map(Option.fromUndefinedOr(input.usage), (read) =>
+              Struct.assign(Struct.omit(read, ["now"]), {
+                day: DateTime.formatIso(DateTime.startOf(read.now, "day")),
+              }),
+            ),
+          ),
+        }),
+      ),
+    )
     .digest("hex");
+
+/** What `cairn.db` holds that the trace's usage is built from. */
+export interface StoredUsage {
+  readonly allocations: UsageInput["allocations"];
+  readonly calls: UsageInput["calls"];
+  readonly sessions: UsageInput["sessions"];
+  readonly snapshots: UsageInput["snapshots"];
+}
+
+/** The sessions, calls, allocations and allowance snapshots in the main checkout's `cairn.db`. */
+export const storedUsage: Effect.Effect<StoredUsage, SqlError, TraceStore> = Effect.gen(
+  function* () {
+    const store = yield* TraceStore;
+    const [{ allocations, calls, sessions }, snapshots] = yield* Effect.all([
+      store.usage,
+      store.allowanceSnapshots,
+    ]);
+    return { allocations, calls, sessions, snapshots };
+  },
+).pipe(
+  // A row that does not decode is a defect here, as it is for a session: not a malformed request.
+  Effect.catchTag("SchemaError", (error) => Effect.die(error)),
+);
+
+/** No stored usage: a Trace built without it has each task's billed cost and an unknown estimate. */
+export const noStoredUsage: Effect.Effect<Option.Option<StoredUsage>> = Effect.succeedNone;
 
 /**
  * Reads the Trace's inputs once, from the main checkout's `.cairn/` files, git and the notes
@@ -182,12 +225,31 @@ export const traceInputsHash = (input: TraceInput): string =>
  * which never reads it, hashes nothing; `trace` runs only when a caller wants the Trace, so a
  * request the `ETag` answers, or a hash the stream has already emitted, builds none.
  * The caller chooses where notes come from: the server reads `cairn.db`, the stream a private copy
- * of it. A note row that does not decode fails as `NoteUnreadable` when `notes` is
+ * of it. `usage` is the stored usage the trace's cost and allowance are built from, none by
+ * default; the catalog and subscriptions that price and place it come from the config. A note row that does not decode fails as `NoteUnreadable` when `notes` is
  * `storedNotes` or passed through `readableNotes`.
  */
-export const buildTrace = <E, R>(notes: Effect.Effect<ReadonlyArray<Note>, E, R>) =>
+export const buildTrace = <E, R, E2 = never, R2 = never>(
+  notes: Effect.Effect<ReadonlyArray<Note>, E, R>,
+  usage: Effect.Effect<Option.Option<StoredUsage>, E2, R2> = noStoredUsage,
+) =>
   Effect.gen(function* () {
-    const input = yield* loadInputWithNotes(notes);
+    const [loaded, stored, now] = yield* Effect.all([
+      loadInputWithNotes(notes),
+      usage,
+      DateTime.now,
+    ]);
+    const input = Option.match(stored, {
+      onNone: () => loaded,
+      onSome: (read) =>
+        Struct.assign(loaded, {
+          usage: Struct.assign(read, {
+            catalog: loaded.config.routing.catalog,
+            now,
+            subscriptions: loaded.config.subscriptions,
+          }),
+        }),
+    });
     const hash = yield* Effect.cached(Effect.sync(() => traceInputsHash(input)));
     return { hash, input, trace: () => traceOf(input) };
   });
@@ -202,7 +264,7 @@ const encodeTrace = HttpServerResponse.schemaJson(Trace);
  */
 export const TraceRoute = HttpRouter.add("GET", "/api/trace", (request) =>
   Effect.gen(function* () {
-    const { hash, trace } = yield* buildTrace(storedNotes);
+    const { hash, trace } = yield* buildTrace(storedNotes, Effect.asSome(storedUsage));
     const etag = `"${yield* hash}"`;
     const headers = { "cache-control": "no-cache", etag };
     const fresh = Option.exists(

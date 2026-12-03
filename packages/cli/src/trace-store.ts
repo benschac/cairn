@@ -25,13 +25,8 @@ import {
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 import { Model } from "effect/schema";
 import { SqlClient, SqlSchema } from "effect/sql";
-import {
-  Purpose,
-  Shares,
-  type Allocation,
-  type UsageCall,
-  type UsageSession,
-} from "@prddd/core/usage";
+import { Purpose, Shares, type Allocation, type UsageCall } from "@prddd/core/usage";
+import type { TimedSession } from "@prddd/core/trace-usage";
 import { AllowanceSnapshot } from "@prddd/core/allowance";
 import type { SqlError } from "effect/sql/SqlError";
 
@@ -127,9 +122,12 @@ const UsageCallKeys = [
 
 /** What `usage` reads of a session: its task and how it is linked. */
 const UsageSessionRow = Schema.Struct({
+  agent: Schema.NullOr(Text),
+  endedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   id: SessionId,
   parentId: Schema.NullOr(SessionId),
   purpose: Schema.NullOr(Purpose),
+  startedAt: Schema.NullOr(Schema.DateTimeUtcFromString),
   taskId: Schema.NullOr(TaskId),
 });
 
@@ -257,7 +255,7 @@ export class TraceStore extends Context.Service<
     /** Every session, call and allocation: what `taskUsageOf` takes. */
     readonly usage: Effect.Effect<
       {
-        readonly sessions: ReadonlyArray<UsageSession>;
+        readonly sessions: ReadonlyArray<TimedSession>;
         readonly calls: ReadonlyArray<UsageCall>;
         readonly allocations: ReadonlyArray<Allocation>;
       },
@@ -380,7 +378,7 @@ export class TraceStore extends Context.Service<
         Request: Schema.Void,
         Result: UsageSessionRow,
         execute: () =>
-          sql`select id, task_id, parent_id, purpose from sessions order by stored_at, id`,
+          sql`select id, task_id, parent_id, purpose, agent, started_at, ended_at from sessions order by stored_at, id`,
       });
       const storedCalls = SqlSchema.findAll({
         Request: Schema.Void,

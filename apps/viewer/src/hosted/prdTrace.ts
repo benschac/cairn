@@ -48,6 +48,7 @@ const titled = (title: string, markdown: string): string =>
 export const prdTraceOf = (title: string, markdown: string): Trace => {
   const shown = assignSectionIds(titled(title, markdown), "prd").markdown;
   return {
+    account: [],
     baseBranch: "main",
     feature: Option.getOrElse(decodeSlug(slugOfTitle(title)), () => Slug.make("prd")),
     judgments: [],

@@ -54,7 +54,7 @@ export type GitCommit = typeof GitCommit.Type;
  * trailer, oldest first, `events` are its events in the order they were folded, and `waiting`
  * says a task below it is `blocked_on_human`.
  */
-export type DerivedTask = TraceTask;
+export type DerivedTask = Omit<TraceTask, "usage">;
 
 /** What `derive` returns: every manifest task in manifest order, and what the machine ignored. */
 export interface Derived {

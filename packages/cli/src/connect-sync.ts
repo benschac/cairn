@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ConnectionJson, Manifest, Sha256Hex, Trace, type Connection } from "@prddd/contract";
+import { ConnectionJson, Manifest, Sha256Hex, TraceShared, type Connection } from "@prddd/contract";
 import { appendEvent } from "@prddd/contract/js";
 import {
   EventId,
@@ -452,7 +452,7 @@ const syncPlan = Effect.fn("connectSync.plan")(function* (
     ),
   );
   const built = yield* buildTrace(storedNotes.pipe(Effect.provide(TraceStore.layer)));
-  const encoded = yield* Schema.encodeEffect(Trace)(built.trace());
+  const encoded = yield* Schema.encodeEffect(TraceShared)(built.trace());
   const snapshot = yield* Schema.decodeEffect(SharedTrace)(encoded);
   const shared = yield* encodeShared(snapshot);
   const hash = sha256(shared);
