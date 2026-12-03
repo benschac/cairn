@@ -1,0 +1,55 @@
+apps/viewer/src/hosted/discussionUpdate.ts
+  s_6d6a1b827a1d5e::t_6f2ebc484c934f 455
+  s_6d6a1b827a1d5e::t_5de667ce1fb7f7 327-328,334
+  s_6d6a1b827a1d5e::t_df83e11ad85e7d 585-586
+  s_6d6a1b827a1d5e::t_a99e829178c8da 79,82,86-88
+  s_6d6a1b827a1d5e::t_edc58c82cbb597 320
+  s_6d6a1b827a1d5e::t_601de445066aec 563-564
+  s_6d6a1b827a1d5e::t_105a2cb6e6fb1e 713-716
+  s_6d6a1b827a1d5e::t_45705f5827942a 355-359,363-364
+  s_6d6a1b827a1d5e::t_caae44e71923a7 63
+  s_6d6a1b827a1d5e::t_2676d0397ba6c4 657
+  s_6d6a1b827a1d5e::t_b1ad4afea4ca56 314-319,321-323
+  s_6d6a1b827a1d5e::t_610d6eea7e7fba 253-254
+  s_6d6a1b827a1d5e::t_8f8e37eaac9eab 639-642
+  s_6d6a1b827a1d5e::t_1d367e85740289 421-422,429-431,433-435
+  s_6d6a1b827a1d5e::t_ec6a5707b6d64d 100,104,108-110
+  s_6d6a1b827a1d5e::t_1678546036d4af 21
+  s_6d6a1b827a1d5e::t_8d3c80b92affe8 372-376,381-382
+  s_6d6a1b827a1d5e::t_6df8c8a373b60f 630-632,637-638
+  s_6d6a1b827a1d5e::t_67780af6d6b657 660-661
+  s_6d6a1b827a1d5e::t_ce90d13d9d72fe 709
+apps/viewer/test/hosted/threads.scene.test.ts
+  s_6d6a1b827a1d5e::t_03c0d16e1d558f 730,755-756,771-778,780,792
+  s_6d6a1b827a1d5e::t_3edc4c455af861 918,921-922,924,930,932-977,1128-1175
+  s_6d6a1b827a1d5e::t_444f8a2d5cc6be 210,216,242,295,342,602,650
+  s_6d6a1b827a1d5e::t_e5551ea44411f3 302,349,609,657,724,747,785,797
+  s_6d6a1b827a1d5e::t_a86c5071f72b7b 1176-1181
+apps/viewer/src/hosted/discussion.ts
+  s_6d6a1b827a1d5e::t_c296ef2bf4c7d0 171,174-175
+  s_6d6a1b827a1d5e::t_e5e6765a38540b 43
+  s_6d6a1b827a1d5e::t_c9221235cdd5be 187,190-191
+  s_6d6a1b827a1d5e::t_c50f5fc5425e36 41-42,44
+  s_6d6a1b827a1d5e::t_a01fc1518b088f 104-108,111-112
+  s_6d6a1b827a1d5e::t_9881044fb46467 66-69
+  s_6d6a1b827a1d5e::t_6e23ef821a60bf 77,79-81,83-85
+  s_6d6a1b827a1d5e::t_d7a91d2897638b 126,129
+apps/viewer/src/hosted/view/threadView.ts
+  s_6d6a1b827a1d5e::t_4eda4017a6baa3 409-429,431-446,448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "605cd54728409249661ed47841b3eecd1e69f67a",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
