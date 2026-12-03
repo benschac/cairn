@@ -1,5 +1,6 @@
 import {
   PrdSectionId,
+  type Attempt,
   ProbabilityAnswer,
   RateAnswer,
   SectionId,
@@ -13,7 +14,7 @@ import { stacksOf } from "@prddd/core/stacks";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { VirtualList } from "@effect/ui-kit";
-import { Array, DateTime, Match, Option, Record, Result, Schema, String } from "effect";
+import { Array, DateTime, Duration, Match, Option, Record, Result, Schema, String } from "effect";
 
 import { DETAIL_HEADING_ID, type Trail } from "../detail.ts";
 import { filesOf, patchPathOf, shortSha } from "../codeView.ts";
@@ -27,6 +28,7 @@ import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { patchView } from "./diffView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
+import { modelChipView } from "./modelView.ts";
 import { NO_APPROVALS, type ApprovalsOf } from "../hosted/view/planSourceView.ts";
 import type { Widths } from "../panes.ts";
 
@@ -247,6 +249,121 @@ const commitsView = (h: Html.H<Message>, task: TraceTask) =>
       .children("Open in code view"),
   ]);
 
+const costText = (attempt: Attempt): string =>
+  attempt.route === "subscription"
+    ? "subscription"
+    : Option.match(Option.fromNullOr(attempt.cost), {
+        onNone: () => "unknown",
+        onSome: (cost) => `$${cost}`,
+      });
+
+const tokenText = (tokens: number | null): string =>
+  Option.match(Option.fromNullOr(tokens), {
+    onNone: () => "unknown",
+    onSome: (count) => `${count}`,
+  });
+
+const tokensText = (attempt: Attempt): string =>
+  `${tokenText(attempt.usage.input)} in · ${tokenText(attempt.usage.output)} out`;
+
+const attemptView = (h: Html.H<Message>, attempt: Attempt) =>
+  h.li
+    .key(`${attempt.n}`)
+    .attr("data-attempt", `${attempt.n}`)
+    .attr("data-outcome", attempt.outcome)
+    .children(
+      `#${attempt.n} ${attempt.kind} `,
+      modelChipView(h, { ran: true, model: attempt.model, reasoning: attempt.reasoning }),
+      ` ${Option.match(Option.fromNullOr(attempt.harness), {
+        onNone: () => "no harness",
+        onSome: (harness) => `${harness.name} ${harness.version}`,
+      })} · ${attempt.outcome}${Option.match(Option.fromNullOr(attempt.failure), {
+        onNone: () => "",
+        onSome: (reason) => ` (${reason})`,
+      })} · ${DateTime.formatIso(attempt.startedAt)}${Option.match(
+        Option.fromNullOr(attempt.endedAt),
+        {
+          onNone: () => "",
+          onSome: (end) => ` for ${Duration.format(DateTime.distance(attempt.startedAt, end))}`,
+        },
+      )} · ${tokensText(attempt)} · `,
+      h.span.attr("data-attempt-cost", "").children(costText(attempt)),
+    );
+
+/** The judgment of one question about a task, if the trace holds one. */
+const judgmentOf = (trace: Trace, id: TraceTask["id"], question: TraceJudgment["question"]) =>
+  Array.findFirst(judgmentsOf(trace, taskNode(id)), (judgment) => judgment.question === question);
+
+/** The decision that chose the task's model, from its `model` and `history` judgments. */
+const routingView = (h: Html.H<Message>, trace: Trace, task: TraceTask) => {
+  // A history recommendation that was applied overrides the judge's; otherwise the judge's stands.
+  const recommendations = Array.getSomes([
+    Option.flatMapNullishOr(
+      judgmentOf(trace, task.id, "history"),
+      (judgment) => judgment.recommendation,
+    ),
+    Option.flatMapNullishOr(
+      judgmentOf(trace, task.id, "model"),
+      (judgment) => judgment.recommendation,
+    ),
+  ]);
+  const maybeRecommendation = Option.orElse(
+    Array.findFirst(recommendations, (recommendation) => recommendation.applied),
+    () => Array.head(recommendations),
+  );
+  const candidates = Option.match(
+    Option.flatMapNullishOr(judgmentOf(trace, task.id, "history"), (judgment) => judgment.history),
+    { onNone: () => [], onSome: (history) => history.candidates },
+  );
+  return Option.match(maybeRecommendation, {
+    onNone: () => undefined,
+    onSome: (recommendation) =>
+      h.div.attr("data-routing", recommendation.source).children(
+        h.p(
+          `Routing: ${recommendation.source} chose ${recommendation.model} · ${recommendation.reasoning}, ${recommendation.applied ? "applied" : "not applied"}`,
+        ),
+        h.ul
+          .attr("data-routing-evidence", "")
+          .children(Array.map(recommendation.evidence, (line) => h.li(line))),
+        Option.match(Option.fromNullOr(recommendation.alternative), {
+          onNone: () => undefined,
+          onSome: (alternative) =>
+            h.p
+              .attr("data-routing-alternative", "")
+              .children(`Alternative: ${alternative.model} · ${alternative.reasoning}`),
+        }),
+        recommendation.source === "history" &&
+          h.ul
+            .attr("data-routing-candidates", "")
+            .children(
+              Array.map(candidates, (candidate) =>
+                h.li(
+                  `${candidate.model} · ${candidate.reasoning} on ${candidate.harness}: ${countText(candidate.tasks, "task")}`,
+                ),
+              ),
+            ),
+      ),
+  });
+};
+
+const attemptsView = (h: Html.H<Message>, trace: Trace, task: TraceTask) => {
+  const routing = routingView(h, trace, task);
+  return Array.isReadonlyArrayNonEmpty(task.attempts) || routing !== undefined
+    ? [
+        partView(h, "attempts", "Attempts", [
+          h.ol(Array.map(task.attempts, (attempt) => attemptView(h, attempt))),
+          task.terminal &&
+            h.p
+              .attr("data-attempts-stopped", "")
+              .children(
+                `Stopped at its limit of ${countText(Array.length(task.attempts), "attempt")}`,
+              ),
+          routing,
+        ]),
+      ]
+    : [];
+};
+
 const codeNoteOf = (task: TraceTask): string =>
   task.status === "done" || task.status === "landed"
     ? "No commit carries this task's Cairn-Task trailer."
@@ -442,6 +559,7 @@ const taskView = (
     ],
     doneWhenView(h, trace, task),
     approvals(task.id),
+    attemptsView(h, trace, task),
     [
       task.gate.required && gateView(h, task),
       commitsView(h, task),
