@@ -1,7 +1,12 @@
 packages/core/src/agent-block-markers.ts
   s_953be5a1cedf37::t_75ddbf4fdc89e9 34-35,38,42-44,59
+  s_953be5a1cedf37::t_7d50df41088863 59
+  s_953be5a1cedf37::t_b88c0dcc53fb2a 42-44
+  s_953be5a1cedf37::t_99153d19db34c5 34-35,38
 packages/core/test/agent-block-markers.test.ts
   s_953be5a1cedf37::t_ab44463899dfa2 165-171
+  s_953be5a1cedf37::t_8d8fd2a393ad55 165-166,168-171
+  s_953be5a1cedf37::t_492e6b5422e4c8 167
 ---
 {
   "schema_version": "authorship/3.0.0",
