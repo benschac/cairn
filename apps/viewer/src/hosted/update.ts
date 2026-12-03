@@ -3,6 +3,7 @@ import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Match, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";
 
+import { DocumentsMessage } from "./directory.ts";
 import { hostedMessage, type Message } from "../message.ts";
 import type { Model } from "../model.ts";
 import { LoadUrl, PushUrl, ReplaceUrl } from "../route.ts";
@@ -141,6 +142,29 @@ const homeOf = (me: Me, maybeLast: Option.Option<string>): Option.Option<string>
       ),
   );
 
+/**
+ * The one team workspace a person with no last workspace may land on instead of their personal
+ * one, once that one's list shows no PRD. None when they have a last workspace, or belong to no
+ * team workspace or to several.
+ */
+const loneTeamOf = (me: Me, maybeLast: Option.Option<string>): Option.Option<string> =>
+  Option.isNone(
+    Option.filter(maybeLast, (id) => Array.some(me.workspaces, (workspace) => workspace.id === id)),
+  )
+    ? Array.matchLeft(
+        Array.filter(me.workspaces, (workspace) => workspace.kind === "team"),
+        {
+          onEmpty: () => Option.none(),
+          onNonEmpty: (team, others) =>
+            Array.isArrayEmpty(others) ? Option.some(team.id) : Option.none(),
+        },
+      )
+    : Option.none();
+
+/** Whether `id` is one of the person's personal workspaces. */
+const isPersonal = (me: Me, id: string): boolean =>
+  Array.some(me.workspaces, (workspace) => workspace.id === id && workspace.kind === "personal");
+
 /** How the browser's history records a route: a new entry, the current entry changed, or not at all. */
 type Write = "none" | "push" | "replace";
 
@@ -187,11 +211,18 @@ const opened = (
     ? Account.SignedIn({ me: hosted.account.me, switcher: Switcher.Closed() })
     : hosted.account;
   // The workspace a signed-in person opens is the one `/` goes back to, however they got there.
+  // Except a `/` that lands on a personal workspace which may be empty, while the person has one
+  // team workspace: it is left unremembered until the list shows where they go (`landed`).
   const remembered = Option.filter(
     Option.flatMap(route, workspaceOf),
     (id) =>
       Account.guards.SignedIn(account) &&
-      Array.some(account.me.workspaces, (workspace) => workspace.id === id),
+      Array.some(account.me.workspaces, (workspace) => workspace.id === id) &&
+      !(
+        Option.isSome(redirect) &&
+        isPersonal(account.me, id) &&
+        Option.isSome(loneTeamOf(account.me, hosted.maybeLast))
+      ),
   );
   // The list or the PRD the route names is asked for here (`documents.ts`).
   const loading = entered(hosted.documents, account, route, isShown);
@@ -228,6 +259,60 @@ const opened = (
         // A dialog belongs to the PRD it was opened on: another address shuts it.
         sharing: (sharing) => (isShown ? sharing : shutSharing(sharing)),
       }),
+    ),
+  };
+};
+
+/**
+ * The list of the personal workspace `/` landed on arrived, for a person with no last workspace
+ * and one team workspace. With no PRD in it they go on to the team workspace, replacing the
+ * address; with PRDs it stays their home and is remembered now. None for any other answer.
+ */
+const landed = (
+  model: Model,
+  hosted: HostedModel,
+  message: DocumentsMessage,
+): Option.Option<Return> => {
+  if (!DocumentsMessage.guards.SettledLoadWorkspace(message) || message.filter !== "") {
+    return Option.none();
+  }
+  const { result, workspace } = message;
+  const maybeTeam = Option.flatMap(
+    Option.liftPredicate(hosted.account, Account.guards.SignedIn),
+    ({ me }) => (isPersonal(me, workspace) ? loneTeamOf(me, hosted.maybeLast) : Option.none()),
+  );
+  const isHere = Option.exists(
+    hosted.maybeRoute,
+    (route) => HostedRoute.guards.Workspace(route) && route.params.workspace === workspace,
+  );
+  return isHere && Result.isSuccess(result)
+    ? Option.map(maybeTeam, (team) =>
+        Array.isReadonlyArrayEmpty(result.success.documents)
+          ? opened(model, hosted, Option.some(workspaceRoute(team)), "replace")
+          : listedAndRemembered(model, hosted, message, workspace),
+      )
+    : Option.none();
+};
+
+/** The list is shown as it arrived, and the workspace it is of becomes the one `/` goes back to. */
+const listedAndRemembered = (
+  model: Model,
+  hosted: HostedModel,
+  message: DocumentsMessage,
+  workspace: string,
+): Return => {
+  const remembered = UiStruct.evolve(hosted, { maybeLast: () => Option.some(workspace) });
+  const listed = documentsUpdated(
+    withHosted(model, remembered),
+    remembered,
+    message,
+    (next, nextHosted, route) => opened(next, nextHosted, Option.some(route), "push"),
+  );
+  return {
+    ...listed,
+    commands: Array.prepend(
+      Option.getOrElse(Option.fromUndefinedOr(listed.commands), () => []),
+      RememberWorkspace.make({ id: workspace }),
     ),
   };
 };
@@ -342,8 +427,10 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
         ),
       })),
     Documents: ({ message }) =>
-      documentsUpdated(model, hosted, message, (next, nextHosted, route) =>
-        opened(next, nextHosted, Option.some(route), "push"),
+      Option.getOrElse(landed(model, hosted, message), () =>
+        documentsUpdated(model, hosted, message, (next, nextHosted, route) =>
+          opened(next, nextHosted, Option.some(route), "push"),
+        ),
       ),
     DocLinks: ({ message }) => docLinksUpdated(model, hosted, message),
     PlanSource: ({ message }) => planSourceUpdated(model, hosted, message),
