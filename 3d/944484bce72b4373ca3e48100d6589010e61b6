@@ -1,0 +1,35 @@
+packages/core/src/agent-block.ts
+  s_1453c770965b5a::t_7c076c340ae249 1-5,7,9-23,25-31,35-66,68-74,95-104,106,109-110
+  s_1453c770965b5a::t_9c796dea73fe29 24
+  s_1453c770965b5a::t_32df2c0161ee0d 32-34
+  s_1453c770965b5a::t_2c3e1aace00268 75-83,90-94
+  s_1453c770965b5a::t_bb9d818236beb1 67
+  s_1453c770965b5a::t_7a50a2b65c68ec 84-89
+  s_1453c770965b5a::t_65000eb89e687c 6,8
+  s_1453c770965b5a::t_9e7cafbc40c966 105,107-108
+packages/core/src/agent-block-markers.ts
+  s_1453c770965b5a::t_8fb93fef3d81d9 35
+packages/core/test/agent-block.test.ts
+  s_1453c770965b5a::t_bab64f65e6fed5 60,62
+  s_1453c770965b5a::t_6adef3853798d8 56
+  s_1453c770965b5a::t_44e0fbfa847e89 51-54
+  s_1453c770965b5a::t_1c6e61342553cb 46-47
+  s_1453c770965b5a::t_c76c8842312528 1-45,48-50,55,57-59,61,63-108
+  s_1453c770965b5a::t_9adb0945fc7d4c 109-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d944484bce72b4373ca3e48100d6589010e61b6",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
