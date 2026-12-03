@@ -252,7 +252,9 @@ it.effect("asks whether the server answers on o, then opens the viewer or shows 
       ),
     );
     const [asked, commands] = update(start, Message.cases.PressedKey.make({ key: { char: "o" } }));
-    expect(commands).toEqual([{ _tag: "CheckServe", taskId: id, url: "http://localhost:4310" }]);
+    expect(commands).toEqual([
+      { _tag: "CheckServe", feature: repoTrace.feature, taskId: id, url: "http://localhost:4310" },
+    ]);
     expect(asked).toEqual(start);
     // The selection moves on before the server answers; the link is still the task o was pressed on.
     const [moved] = run(asked, pressing("down", "down"));

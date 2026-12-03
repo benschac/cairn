@@ -17,12 +17,15 @@ type Update = readonly [WatchModel, ReadonlyArray<Command>];
 
 const unchanged = (model: WatchModel): Update => [model, []];
 
-/** The task the selection is on, in the waiting list or the tree. */
+/** The task the selection is on, in the waiting list or the tree, with the trace's feature. */
 const selectedTaskOf = (model: WatchModel) =>
   Option.flatMap(Option.all([model.maybeTrace, model.maybeSelected]), ([trace, key]) =>
-    Array.findFirst(
-      trace.tasks,
-      (task) => key === `waiting:${task.id}` || key === `tree:${task.id}`,
+    Option.map(
+      Array.findFirst(
+        trace.tasks,
+        (task) => key === `waiting:${task.id}` || key === `tree:${task.id}`,
+      ),
+      (task) => ({ feature: trace.feature, task }),
     ),
   );
 
@@ -168,9 +171,9 @@ const act = (model: WatchModel, action: KeyAction, key: Key): Update => {
     Match.when("openInViewer", (): Update =>
       Option.match(selectedTaskOf(model), {
         onNone: () => unchanged(model),
-        onSome: (task): Update => [
+        onSome: ({ feature, task }): Update => [
           model,
-          [{ _tag: "CheckServe", taskId: task.id, url: DEFAULT_BASE }],
+          [{ _tag: "CheckServe", feature, taskId: task.id, url: DEFAULT_BASE }],
         ],
       }),
     ),
