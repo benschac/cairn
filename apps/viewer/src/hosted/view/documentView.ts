@@ -110,16 +110,19 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
             trace,
             model,
             "",
-            // A reader with a card is the PRD alone; a visitor is given a hidden one, as there is nothing to connect.
-            Option.some(
-              isVisitor
-                ? h.aside.attr("hidden", "")
-                : connectCardView(
-                    h,
-                    `${originOf()}${pathOfRoute(readerRoute(view.workspaceId, view))}`,
-                    hosted.documents.isConnectCopied,
+            // The PRD alone; a visitor has nothing to connect, so no card.
+            {
+              _tag: "PrdOnly",
+              maybeCard: isVisitor
+                ? Option.none()
+                : Option.some(
+                    connectCardView(
+                      h,
+                      `${originOf()}${pathOfRoute(readerRoute(view.workspaceId, view))}`,
+                      hosted.documents.isConnectCopied,
+                    ),
                   ),
-            ),
+            },
             resolvedLinksOf(hosted),
             backlinksView(h, hosted),
           ),

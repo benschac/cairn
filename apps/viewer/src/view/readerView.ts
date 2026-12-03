@@ -1,7 +1,7 @@
 import type { Trace } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { Array, Option, Record } from "effect";
+import { Array, Match, Option, Record } from "effect";
 
 import { focusTaskOf } from "../arrows.ts";
 import { styleText } from "../effect-ui/attributes.ts";
@@ -98,23 +98,30 @@ export const TRAILING_ROOM = 320;
  *
  * Every pane is Effect UI (`spec.viewer.effect-ui.views`). The grid's `MeasureWires` is an Effect UI mount.
  *
- * A PRD that has no plan (the hosted build's) is given `maybeCard`: the reader then draws the PRD
- * pane alone, full width, with no top bar, spec or stacks pane, and the card beside it
- * (`spec.hosted-launch.workspace-screens`).
+ * A PRD that has no plan (the hosted build's) is given the `PrdOnly` layout: the reader then draws
+ * the PRD pane alone, full width, with no top bar, spec or stacks pane, and the card beside it when
+ * there is one (`spec.hosted-launch.workspace-screens`).
  */
+export type ReaderLayout =
+  | { readonly _tag: "Planned" }
+  | { readonly _tag: "PrdOnly"; readonly maybeCard: Option.Option<View.Content<Message>> };
+
+export const PLANNED: ReaderLayout = { _tag: "Planned" };
 export const readerView = (
   h: Html.H<Message>,
   trace: Trace,
   model: Model,
   presence: string,
-  maybeCard: Option.Option<View.Content<Message>> = Option.none(),
+  layout: ReaderLayout = PLANNED,
   docLinks: Readonly<Record<string, DocLinkTarget>> = NO_RESOLVED,
   footer: View.Children<Message, never> = [],
 ) =>
-  Option.match(maybeCard, {
-    onNone: () => plannedReaderView(h, trace, model, presence),
-    onSome: (card) => prdOnlyReaderView(h, trace, model, card, docLinks, footer),
-  });
+  Match.value(layout).pipe(
+    Match.tagsExhaustive({
+      Planned: () => plannedReaderView(h, trace, model, presence),
+      PrdOnly: ({ maybeCard }) => prdOnlyReaderView(h, trace, model, maybeCard, docLinks, footer),
+    }),
+  );
 
 /** The room the card beside a PRD with no plan asks for; a window too narrow for both puts it under the PRD. */
 const CARD_BASIS = "22rem";
@@ -130,7 +137,7 @@ const prdOnlyReaderView = (
   h: Html.H<Message>,
   trace: Trace,
   model: Model,
-  card: View.Content<Message>,
+  maybeCard: Option.Option<View.Content<Message>>,
   docLinks: Readonly<Record<string, DocLinkTarget>>,
   footer: View.Children<Message, never>,
 ) => {
@@ -182,9 +189,13 @@ const prdOnlyReaderView = (
           model.openedNotes,
         ),
       ),
-      h.div
-        .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
-        .children(card),
+      Option.match(maybeCard, {
+        onNone: () => null,
+        onSome: (card) =>
+          h.div
+            .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
+            .children(card),
+      }),
     );
 };
 

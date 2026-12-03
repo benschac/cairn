@@ -215,7 +215,7 @@ it.effect(
     ),
 );
 
-it.effect("the room revoking a visitor's access, then closing with 4410, shows Not available", () =>
+it.effect("the room telling a visitor their access is gone shows Not available", () =>
   inHostedBuild(
     Effect.gen(function* () {
       const s = yield* reading;

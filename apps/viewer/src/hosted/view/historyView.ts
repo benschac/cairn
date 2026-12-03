@@ -258,18 +258,15 @@ const readView = (
       atLeast(open.view.access, "edit") ? restoreButtonView(h, open, body, "Restore") : null,
     ),
   noticesView(h, open),
-  readerView(
-    h,
-    trace,
-    model,
-    "",
-    Option.some(
+  readerView(h, trace, model, "", {
+    _tag: "PrdOnly",
+    maybeCard: Option.some(
       h.div
         .class("panel")
         .attr("data-read-only", "")
         .children(h.p.children("This is an earlier revision. It cannot be edited here.")),
     ),
-  ),
+  }),
 ];
 
 /** The reader on one revision of a PRD: its text as it was, read-only. */
