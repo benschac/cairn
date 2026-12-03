@@ -15,6 +15,7 @@ import {
   fetchDocuments,
   fetchEntitlements,
   importMarkdown,
+  isDenied,
   renameDocument,
 } from "./api.ts";
 import {
@@ -26,7 +27,7 @@ import {
   type Loaded,
   type NewPrdDimension,
 } from "./directory.ts";
-import { Guarded, guard, isReadable } from "./guard.ts";
+import { Guarded, guard, isOpenAt, isReadable } from "./guard.ts";
 import { HostedMessage } from "./message.ts";
 import { Account, type HostedModel } from "./model.ts";
 import { prdTraceOf, slugOfTitle } from "./prdTrace.ts";
@@ -310,7 +311,8 @@ export const entered = (
                 !(
                   (Opened.guards.Loading(documents.opened) ||
                     Opened.guards.Shown(documents.opened) ||
-                    Opened.guards.Failed(documents.opened)) &&
+                    Opened.guards.Failed(documents.opened) ||
+                    Opened.guards.Unavailable(documents.opened)) &&
                   documents.opened.document === document
                 ))
                 ? {
@@ -537,12 +539,16 @@ export const documentsUpdated = (
       Opened.guards.Loading(hosted.documents.opened) &&
       hosted.documents.opened.document === document
         ? Result.match(result, {
-            onFailure: (error) => ({
+            onFailure: (refused) => ({
               model: withDocuments(
                 model,
                 hosted,
                 UiStruct.evolve(hosted.documents, {
-                  opened: () => Opened.Failed({ document, error }),
+                  // A visitor refused the PRD is told it is not available; a load that failed says why.
+                  opened: () =>
+                    isOpenAt(hosted.maybeRoute, hosted.account) && isDenied(refused)
+                      ? Opened.Unavailable({ document })
+                      : Opened.Failed({ document, error: refused.message }),
                 }),
               ),
             }),

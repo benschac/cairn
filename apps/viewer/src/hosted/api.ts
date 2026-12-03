@@ -276,10 +276,6 @@ export const fetchDocuments = (workspace: string, filter: string) =>
 export const fetchEntitlements = (workspace: string) =>
   answeredAs(Entitlements)(HttpClientRequest.get(`/api/workspaces/${workspace}/entitlements`));
 
-/** `GET /api/documents/:id`: the PRD's markdown, the caller's access and whether a plan exists. */
-export const fetchDocument = (id: string) =>
-  answeredAs(DocumentView)(HttpClientRequest.get(`/api/documents/${id}`));
-
 /**
  * `POST /api/workspaces/:id/documents`: a new private PRD. With no `markdown` its first revision is
  * its title as a heading; with no `title` the server takes the import's first heading. A fresh
@@ -405,6 +401,23 @@ const doneOrRejected = (request: HttpClientRequest.HttpClientRequest) =>
     Effect.mapError((error) => rejectedWith(messageOf(error), NO_RESPONSE)),
     Effect.flatMap((response) => (isRefusal(response) ? rejectionOf(response) : Effect.void)),
   );
+
+const FORBIDDEN = 403;
+
+/**
+ * Whether the API refused the caller what it asked for: a `404`, which a reader who may not see a
+ * PRD gets like one that does not exist, or a `403`. A request with no response, or a server
+ * error, is not a refusal.
+ */
+export const isDenied = (refused: Rejection): boolean =>
+  refused.status === NOT_FOUND || refused.status === FORBIDDEN;
+
+/**
+ * `GET /api/documents/:id`: the PRD's markdown, the caller's access and whether a plan exists, or
+ * the refusal with its status, so the reader can tell a PRD it may not read from a load that failed.
+ */
+export const fetchDocument = (id: string) =>
+  answeredOrRejected(DocumentView)(HttpClientRequest.get(`/api/documents/${id}`));
 
 /** A request with `body` encoded as `schema`, as JSON; a body the contract refuses is not sent. */
 const withBody = <S extends Schema.Constraint & { readonly EncodingServices: never }>(

@@ -207,7 +207,7 @@ it.effect.each(SCREENS)(
             documentsMessage(
               DocumentsMessage.SettledLoadDocument({
                 document: "doc_cccccccccccc",
-                result: Result.fail("There is no such PRD."),
+                result: Result.fail({ message: "There is no such PRD.", status: 404 }),
               }),
             ),
           );

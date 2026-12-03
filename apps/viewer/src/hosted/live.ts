@@ -25,7 +25,7 @@ import type { Model } from "../model.ts";
 import { inPage } from "../subscription/page.ts";
 import type { Return } from "../update.ts";
 import { fetchDocument, fetchRoomState } from "./api.ts";
-import { NOT_AVAILABLE, Opened } from "./directory.ts";
+import { Opened } from "./directory.ts";
 import { documentIdOf } from "./documents.ts";
 import { StoreDraft } from "./editor.ts";
 import { Editor, draftKeptOf } from "./editorModel.ts";
@@ -77,6 +77,7 @@ export const RefreshDocument = Command.make(
   { args: { document: Schema.String }, mode: "switch" },
   ({ document }) =>
     fetchDocument(document).pipe(
+      Effect.mapError((refused) => refused.message),
       Effect.result,
       Effect.map((result) => liveMessage(LiveMessage.SettledRefresh({ document, result }))),
       Effect.provide(FetchHttpClient.layer),
@@ -386,7 +387,7 @@ const accessLost = (hosted: HostedModel, document: string): Step => ({
         ? UiStruct.evolve(documents, {
             opened: () =>
               isOpenAt(hosted.maybeRoute, hosted.account)
-                ? Opened.Failed({ document, error: NOT_AVAILABLE })
+                ? Opened.Unavailable({ document })
                 : Opened.Closed(),
           })
         : documents,
@@ -567,8 +568,7 @@ export const liveUpdated = (model: Model, hosted: HostedModel, fact: LiveMessage
               documents: (documents) =>
                 code === MADE_PRIVATE && isAnonymous && holdsOpened(hosted, watching.document)
                   ? UiStruct.evolve(documents, {
-                      opened: () =>
-                        Opened.Failed({ document: watching.document, error: NOT_AVAILABLE }),
+                      opened: () => Opened.Unavailable({ document: watching.document }),
                     })
                   : documents,
               live: () => UiStruct.evolve(watching, { isOpen: () => false, isStopped: () => true }),
