@@ -10,6 +10,8 @@ packages/cli/test/mcp-tools.test.ts
   s_953be5a1cedf37::t_0a59039ee2ac00 289-296
 packages/cli/test/spec-index.test.ts
   s_953be5a1cedf37::t_a767761f4ee3b4 24,590-604
+  s_953be5a1cedf37::t_2d7117edfd4646 594,596-598
+  s_953be5a1cedf37::t_ab170195e9f7ae 24
 ---
 {
   "schema_version": "authorship/3.0.0",
