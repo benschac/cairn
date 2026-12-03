@@ -1,0 +1,123 @@
+packages/cli/src/examples.ts
+  s_1453c770965b5a::t_6f7ffc085e8a01 166-171
+  s_1453c770965b5a::t_59a69ced7649fd 191-192
+  s_1453c770965b5a::t_5680de056ad402 11,15
+  s_1453c770965b5a::t_03389ce0fa003b 83,85-91
+  s_1453c770965b5a::t_d2bbfbc51288aa 172-177
+  s_1453c770965b5a::t_77cba53f89c33a 67-68
+  s_1453c770965b5a::t_32a2e0a3c4c180 103-106
+packages/contract/src/config.ts
+  s_1453c770965b5a::t_55e7fc83c4090c 4-5
+packages/contract/src/judgments.ts
+  s_1453c770965b5a::t_5024bcea063241 28-40
+  s_1453c770965b5a::t_6d41bee35dd5e7 4
+  s_1453c770965b5a::t_1509f574861c02 1
+  s_1453c770965b5a::t_bafe9e9d5f0fa8 119-120
+packages/contract/src/trace.ts
+  s_1453c770965b5a::t_868d5089edd78e 5-13
+  s_1453c770965b5a::t_8b67c01869a4ae 15
+packages/cli/test/judge-command.test.ts
+  s_1453c770965b5a::t_add3ac9da7908c 348
+packages/contract/src/manifest.ts
+  s_1453c770965b5a::t_2b04892f721d02 5
+packages/contract/test/judgments.test.ts
+  s_1453c770965b5a::t_11f1bdd9c78809 48-61
+  s_1453c770965b5a::t_77c633f93f48b0 62-66
+packages/contract/src/hosted/api.ts
+  s_1453c770965b5a::t_eba63d59bed7e1 24
+packages/contract/test/hosted.test.ts
+  s_1453c770965b5a::t_85ee5e8384fd37 5
+packages/cli/test/judge.test.ts
+  s_1453c770965b5a::t_eabd7380d81802 595
+packages/cli/test/scripted-judge.ts
+  s_1453c770965b5a::t_526ec815949907 17-18
+  s_1453c770965b5a::t_088da714fed39b 128-131
+  s_1453c770965b5a::t_8e9b671e77f41f 147-155
+  s_1453c770965b5a::t_ebb7cebc77fe19 33-34
+  s_1453c770965b5a::t_7aefa8eeaae7ec 132-137
+packages/cli/src/refine.ts
+  s_1453c770965b5a::t_4415ea92857a18 1074
+packages/cli/test/side-answers.test.ts
+  s_1453c770965b5a::t_0ba38bb9812689 395-401
+  s_1453c770965b5a::t_5150206e1b6278 505
+  s_1453c770965b5a::t_0456addc553dfc 135-149,254,269,284,479-481,504,514-517,520-525
+  s_1453c770965b5a::t_31cae1ff8c78f2 150-156
+  s_1453c770965b5a::t_4d7087e0363f37 402-404
+  s_1453c770965b5a::t_117c1a8fd0edbd 234
+  s_1453c770965b5a::t_ec369408b76042 111
+  s_1453c770965b5a::t_c8f8faa291476f 1-6,8,10-57,59-110,112-134,157-172,174-212,214-233,235-253,255-268,270-277,285-287,310-321,323-324,326-351,353-394,405-478,482,484-485,487-499,503,506-511,513,518,530,532-536
+  s_1453c770965b5a::t_768885a7dc7f5e 288-309
+  s_1453c770965b5a::t_5083de3c077320 500-501
+  s_1453c770965b5a::t_96a4579420a507 7
+  s_1453c770965b5a::t_8531aa4f968124 9,58,173,213,278-283,322,325,352,483,486,502,512,519,526-529,531
+packages/contract/src/hosted/errors.ts
+  s_1453c770965b5a::t_cd73eaacbcb30c 4
+packages/contract/src/hosted/entitlements.ts
+  s_1453c770965b5a::t_fa194f8ec4d918 4
+packages/cli/src/judge.ts
+  s_1453c770965b5a::t_0be69464e2c509 174
+  s_1453c770965b5a::t_06d6aeab7ec6c6 357
+  s_1453c770965b5a::t_4f5914bbb23fed 678-679
+  s_1453c770965b5a::t_539cda766dc1c7 380-383,387
+  s_1453c770965b5a::t_289eb9251d1229 718-720
+  s_1453c770965b5a::t_0f2195f14328eb 668
+  s_1453c770965b5a::t_b40c86436e97d3 4
+  s_1453c770965b5a::t_292820e2aaabdd 17
+  s_1453c770965b5a::t_972aeede4dbe1e 28
+  s_1453c770965b5a::t_9123c82e2ea9ed 618-620,622
+  s_1453c770965b5a::t_1c92d88b118c83 630
+  s_1453c770965b5a::t_54ce4137ce72bf 458-466,476-478,482
+  s_1453c770965b5a::t_0ee218c5f3f06a 596-598
+  s_1453c770965b5a::t_079905b452f429 143
+  s_1453c770965b5a::t_1d6224d16f9a97 569-573
+  s_1453c770965b5a::t_bae9dcf86111f1 544-548
+  s_1453c770965b5a::t_c3d4cd4250aa54 467-475
+  s_1453c770965b5a::t_cd631ce3a1e871 218-219,224-226
+  s_1453c770965b5a::t_21a468c5ab69a7 565-567
+  s_1453c770965b5a::t_b176d6e195eaff 297,303,308-309
+  s_1453c770965b5a::t_40493d3dfaa57e 340
+  s_1453c770965b5a::t_b8bb2a0b36ddc2 207-208
+  s_1453c770965b5a::t_b81a51e02fe550 556
+  s_1453c770965b5a::t_7061e847976d58 637
+  s_1453c770965b5a::t_85909b916857ad 655
+  s_1453c770965b5a::t_f419fc77ba4fe4 284-290
+  s_1453c770965b5a::t_0dc7750b2e5310 304-307,310-313
+  s_1453c770965b5a::t_df0f51513c284b 496
+  s_1453c770965b5a::t_79bd1cdcb4cc6d 652-654,656-658,660-661
+  s_1453c770965b5a::t_6b2bf9cd1b864d 99-131
+  s_1453c770965b5a::t_7629450f4b8213 685-690
+  s_1453c770965b5a::t_a84c25381afc91 320
+  s_1453c770965b5a::t_8ca66230a5042b 642
+  s_1453c770965b5a::t_9a5cb0dcc42dca 227-228,314,621,659
+packages/cli/test/examples.test.ts
+  s_1453c770965b5a::t_b5880949edf7ae 351
+packages/contract/src/operations.ts
+  s_1453c770965b5a::t_e40fe22da97c0c 4
+  s_1453c770965b5a::t_bb13c357aede2f 5
+packages/contract/src/ids.ts
+  s_1453c770965b5a::t_9f12bf229bd51d 10-15
+packages/contract/schema/judgments.schema.json
+  s_1453c770965b5a::t_89b15794ed3619 160-194
+packages/contract/schema/operation-judge-output.schema.json
+  s_1453c770965b5a::t_49fff48bcb44c2 157-191
+packages/contract/schema/operation-status-output.schema.json
+  s_1453c770965b5a::t_e8c90ba56f2314 165-199
+packages/contract/schema/trace.schema.json
+  s_1453c770965b5a::t_35a47219fb3bca 159-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d39ca77c183fd04eba1c5f1150e28f505c1f7067",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
