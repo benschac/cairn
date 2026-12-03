@@ -1,5 +1,6 @@
 import {
   defaultConfig,
+  emptyBackfill,
   Event,
   Manifest,
   SessionId,
@@ -172,6 +173,7 @@ const traceWith = (
   config: typeof defaultConfig = defaultConfig,
 ) =>
   traceOf({
+    backfill: emptyBackfill,
     commits: [],
     config,
     events,
@@ -332,6 +334,7 @@ const decodeCommits = Schema.decodeUnknownSync(Schema.Array(GitCommit));
 it("a session that two commits name, or a call that is stored twice, counts once", () => {
   const commits = decodeCommits([commit(String.repeat(40)("a")), commit(String.repeat(40)("b"))]);
   const trace = traceOf({
+    backfill: emptyBackfill,
     commits,
     config: defaultConfig,
     events: [],
