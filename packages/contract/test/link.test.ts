@@ -70,7 +70,7 @@ const linkOf = (parts: Parts): ReadonlyArray<Step> => {
 };
 
 /** The path a browser keeps after it parses the link as a URL. */
-const throughUrl = (path: string) => new URL(path, "https://prdtrace.com").pathname;
+const throughUrl = (path: string) => new URL(path, "https://prddd.com").pathname;
 
 it.prop(
   "writing a well-formed link and reading it back gives the same steps",

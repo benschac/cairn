@@ -161,7 +161,7 @@ combined changes after landing.
   and assert on what the view shows. `apps/viewer/EFFECT-UI.md` has the
   conventions for writing a view.
 - `apps/site`: the Alchemy stack that hosts the demo on Cloudflare. It is
-  declared in `alchemy.run.ts` and deploys the viewer to `prdtrace.com`.
+  declared in `alchemy.run.ts` and deploys the viewer to `prddd.com`.
   CI deploys the `prod` stage on every push to `main`, beside
   `pnpm check` rather than after it, with the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
   repository secrets, which the owner manages. A deploy from a laptop,

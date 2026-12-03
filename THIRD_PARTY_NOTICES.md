@@ -9,7 +9,7 @@ material.
 
 The viewer is built with [Effect UI](https://github.com/Effect-TS/ui)
 (`@effect/ui` and `@effect/ui-kit`), which is installed from npm and bundled
-into the viewer deployed to prdtrace.com. It is distributed under this license:
+into the viewer deployed to prddd.com. It is distributed under this license:
 
 ```text
 MIT License
@@ -75,4 +75,4 @@ of prddd's code, and are not covered by prddd's license.
 Dependencies installed from npm are not committed here; each package carries
 its own license and notices. [LICENSING.md](LICENSING.md#dependency-audit)
 lists them by license. A build that bundles dependencies, such as the viewer
-deployed to prdtrace.com, has to ship their notices with it.
+deployed to prddd.com, has to ship their notices with it.
