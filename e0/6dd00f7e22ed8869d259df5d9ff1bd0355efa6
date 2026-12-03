@@ -1,7 +1,19 @@
 apps/viewer/src/view/detailView.ts
   s_927881145b489e::t_24b1b5c5a26a4a 3,17,31,252-366,562
+  s_1453c770965b5a::t_16c7c15128d1f8 260-261,264,296-303,340-356
+  s_1453c770965b5a::t_543214e6d5993c 17
+  s_1453c770965b5a::t_9b4b09f36c5a79 3
+  s_1453c770965b5a::t_1d3c854efc18f3 252-259,262-263,265-284,286-295,304-309,312-339,357
+  s_1453c770965b5a::t_428abbaf563743 31
+  s_1453c770965b5a::t_0f938c7a08f724 310-311
+  s_1453c770965b5a::t_91f16fa6ce4d04 285,358-366,562
 apps/viewer/test/attempts.scene.test.ts
   s_927881145b489e::t_d615e3780bf998 1-136
+  s_1453c770965b5a::t_31932199404c24 130
+  s_1453c770965b5a::t_23f70c73a391f7 1-2,4-13,15-43,45-54,56-58,60-122,127-129,131-136
+  s_1453c770965b5a::t_b044875d72ffc1 3,123-126
+  s_1453c770965b5a::t_735efe0ba07e48 44,55,59
+  s_1453c770965b5a::t_4afaffbf5309dd 14
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -9,6 +21,14 @@ apps/viewer/test/attempts.scene.test.ts
   "base_commit_sha": "e06dd00f7e22ed8869d259df5d9ff1bd0355efa6",
   "prompts": {},
   "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
     "s_927881145b489e": {
       "agent_id": {
         "tool": "claude",
