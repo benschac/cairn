@@ -1,0 +1,44 @@
+.github/workflows/ci.yml
+  s_5cf6c555416c46::t_40018a75f7eaac 33
+AGENTS.md
+  s_5cf6c555416c46::t_9388a8d76949eb 164
+THIRD_PARTY_NOTICES.md
+  s_5cf6c555416c46::t_9fa2b2e98625a5 78
+  s_5cf6c555416c46::t_95629f3055f8bc 12
+packages/contract/package.json
+  s_5cf6c555416c46::t_5dc4ce405dd225 5
+apps/docs/test/support.test.ts
+  s_5cf6c555416c46::t_cd25702d19acaf 68
+README.md
+  s_5cf6c555416c46::t_90b87884be79f6 8-9
+packages/cli/skill/agents-block.md
+  s_5cf6c555416c46::t_2b29f68a899999 4
+apps/docs/scripts/build.ts
+  s_5cf6c555416c46::t_f98058a1355551 124
+apps/site/alchemy.run.ts
+  s_5cf6c555416c46::t_af6b0d6bae345b 26-28
+LICENSING.md
+  s_5cf6c555416c46::t_1e2142f75ba1df 123
+  s_5cf6c555416c46::t_fe8e27147cc548 83
+  s_5cf6c555416c46::t_d55af4f5ad97b4 47
+packages/cli/test/agent-files.test.ts
+  s_5cf6c555416c46::t_b412093101207a 142
+packages/contract/test/link.test.ts
+  s_5cf6c555416c46::t_d597caa7d93f30 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce2b86c65fe09d75423e211e74ec545d123e711b",
+  "prompts": {},
+  "sessions": {
+    "s_5cf6c555416c46": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8a8501f-49f6-4082-ae0b-5710217248cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
