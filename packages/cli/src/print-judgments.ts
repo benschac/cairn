@@ -1,5 +1,6 @@
 import { JudgmentTarget } from "@prddd/contract";
 import type { Judgment } from "@prddd/contract";
+import { labelHintOf } from "@prddd/core/labels";
 import { Array, Result } from "effect";
 
 /** How a judgment names its target in the plan's output and when it is matched to another. */
@@ -30,12 +31,16 @@ const reported = (judgments: ReadonlyArray<Judgment>) =>
     ({ action, verdict }) => action === "none" && (verdict === "flag" || verdict === "unsure"),
   );
 
-/** A line for each `flag` or `unsure` judgment that acted on nothing: `<target> judge:<question> <verdict> <message>`. */
+/**
+ * A line for each `flag` or `unsure` judgment that acted on nothing: `<target> judge:<question> <verdict> <message>`,
+ * then the `prd label` commands that would settle it, one per line (`spec.judging.labels.review-hints`).
+ */
 export const reportLines = (judgments: ReadonlyArray<Judgment>): ReadonlyArray<string> =>
-  Array.map(
-    reported(judgments),
-    ({ message, question, target, verdict }) =>
-      `${targetName(target)} judge:${question} ${verdict} ${message}`,
+  Array.flatMap(reported(judgments), (judgment) =>
+    Array.prepend(
+      labelHintOf(judgment),
+      `${targetName(judgment.target)} judge:${judgment.question} ${judgment.verdict} ${judgment.message}`,
+    ),
   );
 
 /** How many judgments flag something that planning did not act on: the flags of a dry run's totals. */

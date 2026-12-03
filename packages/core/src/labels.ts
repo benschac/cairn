@@ -1,6 +1,6 @@
-import type { Label, LabelAnswer, LabelAnswerType, LabelQuestion } from "@prddd/contract";
-import { LabelAnswer as LabelAnswerSchema } from "@prddd/contract";
-import { Array, Match, Predicate, Record, Result, Schema } from "effect";
+import type { Judgment, Label, LabelAnswer, LabelAnswerType, LabelQuestion } from "@prddd/contract";
+import { LabelAnswer as LabelAnswerSchema, labelQuestionOf } from "@prddd/contract";
+import { Array, Match, Option, Predicate, Record, Result, Schema } from "effect";
 
 /** The labels that settle one question of one example, and whether the people who gave them disagree. */
 export interface EffectiveLabels {
@@ -91,3 +91,38 @@ export const labelAnswerOf = (
         : Result.fail(`${text} is not an answer: the answers are ${Array.join(allowed, ", ")}`),
     ),
   );
+
+/**
+ * The commands that would settle a `flag` or `unsure` judgment (`spec.judging.labels.review-hints`):
+ * one complete `prd label` command per allowed answer, each its own line. A `pass`, a draft or file
+ * (no ID to name), a question nobody labels and a judgment with no levels to choose from get none.
+ */
+export const labelHintOf = ({
+  answer,
+  question,
+  target,
+  verdict,
+}: Pick<Judgment, "answer" | "question" | "target" | "verdict">): ReadonlyArray<string> => {
+  const name = Match.value(target).pipe(
+    Match.when({ kind: "task" }, ({ id }) => Option.some<string>(id)),
+    Match.when({ kind: "section" }, ({ id }) => Option.some<string>(id)),
+    Match.when({ kind: "prd" }, ({ id }) => Option.some<string>(id)),
+    Match.when({ kind: "stack" }, () => Option.some("stack")),
+    Match.orElse(() => Option.none<string>()),
+  );
+  if (verdict === "pass") {
+    return [];
+  }
+  return Option.match(Option.all([name, labelQuestionOf(target, question)]), {
+    onNone: () => [],
+    onSome: ([id, { answerType }]) =>
+      Array.map(
+        answerType === "yesNo"
+          ? ["yes", "no"]
+          : "probabilities" in answer
+            ? Record.keys(answer.probabilities)
+            : [],
+        (choice) => `prd label ${id} ${question} ${choice}`,
+      ),
+  });
+};

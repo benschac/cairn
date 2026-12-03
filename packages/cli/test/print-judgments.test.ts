@@ -7,6 +7,9 @@ import { changeLines, flagsOf, reportLines, targetName } from "../src/print-judg
 const Judgments = Schema.Array(Judgment);
 
 const isChange = (judgment: Judgment) => judgment.action !== "none";
+const isHint = String.startsWith("prd label ");
+const reportsOf = (judgments: ReadonlyArray<Judgment>) =>
+  Array.filter(reportLines(judgments), (line) => !isHint(line));
 const isReport = (judgment: Judgment) => judgment.action === "none" && judgment.verdict !== "pass";
 
 it.prop(
@@ -16,12 +19,12 @@ it.prop(
     expect(Array.length(changeLines(judgments))).toBe(
       Array.length(Array.filter(judgments, isChange)),
     );
-    expect(Array.length(reportLines(judgments))).toBe(
+    expect(Array.length(reportsOf(judgments))).toBe(
       Array.length(Array.filter(judgments, isReport)),
     );
     // A judgment is printed once: what acted is a change, never also a report.
     expect(
-      Array.length(changeLines(judgments)) + Array.length(reportLines(judgments)),
+      Array.length(changeLines(judgments)) + Array.length(reportsOf(judgments)),
     ).toBeLessThanOrEqual(Array.length(judgments));
   },
 );
@@ -35,7 +38,7 @@ it.prop(
         Array.filter(judgments, (judgment) => isReport(judgment) && judgment.verdict === "flag"),
       ),
     );
-    expect(flagsOf(judgments)).toBeLessThanOrEqual(Array.length(reportLines(judgments)));
+    expect(flagsOf(judgments)).toBeLessThanOrEqual(Array.length(reportsOf(judgments)));
   },
 );
 
@@ -51,7 +54,7 @@ it.prop("each line names its target and what the judgment said", [Judgments], ([
   ).toBe(true);
   const reports = Array.filter(judgments, isReport);
   expect(
-    Array.every(Array.zip(reports, reportLines(judgments)), ([judgment, line]) =>
+    Array.every(Array.zip(reports, reportsOf(judgments)), ([judgment, line]) =>
       String.startsWith(
         `${targetName(judgment.target)} judge:${judgment.question} ${judgment.verdict} `,
       )(line),
