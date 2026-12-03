@@ -357,7 +357,7 @@ const summaryBodyView = (h: Html.H<Message>, session: Session): View.Children<Me
                 "white-space": "nowrap",
               }),
             )
-            .children(toolLineOf(turn)),
+            .children(withChips(h, toolLineOf(turn))),
         ),
       ),
     ],
