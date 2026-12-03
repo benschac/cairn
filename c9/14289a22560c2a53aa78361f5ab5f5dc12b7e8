@@ -1,0 +1,30 @@
+packages/cli/src/watch/terminal.ts
+  s_372828a7ea5d30::t_df1eed7578fe08 247
+  s_372828a7ea5d30::t_c45772a6328ce2 286
+  s_372828a7ea5d30::t_57485b6570ce97 233
+packages/cli/test/watch/read-only.test.ts
+  s_372828a7ea5d30::t_63cb358a10a1c2 30
+  s_372828a7ea5d30::t_077e1e0840ac9c 3
+  s_372828a7ea5d30::t_e5521e3e4e0726 35-37
+packages/cli/test/watch/terminal.test.ts
+  s_372828a7ea5d30::t_6d8476c30958c3 104
+  s_372828a7ea5d30::t_f01aee972afde6 122-124
+  s_372828a7ea5d30::t_52634e891ceaba 358-396
+  s_372828a7ea5d30::t_49390d5202bd02 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c914289a22560c2a53aa78361f5ab5f5dc12b7e8",
+  "prompts": {},
+  "sessions": {
+    "s_372828a7ea5d30": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21140051-4d8e-4cc0-beb8-a818e1210c79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
