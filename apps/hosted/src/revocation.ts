@@ -55,6 +55,17 @@ export const deliverRevocations = Effect.fn("deliverRevocations")(function* (
 
 export const retryRevocations = deliverRevocations(Option.none());
 
+/** How many revocations still wait to be delivered to their rooms. */
+export const countPendingRevocations = Effect.gen(function* () {
+  const sql = yield* D1Client.D1Client;
+  const rows = yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Schema.Struct({ pending: Schema.Int }),
+    execute: () => sql`select count(*) as pending from pending_revocations`,
+  })();
+  return Array.match(rows, { onEmpty: () => 0, onNonEmpty: ([{ pending }]) => pending });
+});
+
 /** The authorized control-plane handler calls this after deciding the mutation on fresh facts. */
 export const revoke = Effect.fn("revoke")(function* (
   target: RevokeTarget,
