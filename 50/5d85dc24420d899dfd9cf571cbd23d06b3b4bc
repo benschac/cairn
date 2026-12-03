@@ -1,0 +1,29 @@
+.github/workflows/restore-drill.yml
+  s_1453c770965b5a::t_24513876e2696a 36
+  s_1453c770965b5a::t_86c4e46dbd2058 76-80
+  s_1453c770965b5a::t_ddfb7c0940c1db 89
+  s_1453c770965b5a::t_768a104d46d2ac 94
+  s_1453c770965b5a::t_97433ad589ed82 82
+  s_1453c770965b5a::t_b8f293a4dcca42 35
+  s_1453c770965b5a::t_57e5db85e080d0 137-140
+  s_1453c770965b5a::t_4fe5b9cfbe8b15 132
+  s_1453c770965b5a::t_ec284ba699affe 73
+  s_1453c770965b5a::t_c7b9545a4a43fd 1-22,24-34,37-72,74-75,81,83-88,90-93,95-131,133-136,141-165
+  s_1453c770965b5a::t_37458b33ed8c57 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "505d85dc24420d899dfd9cf571cbd23d06b3b4bc",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
