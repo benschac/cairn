@@ -250,8 +250,18 @@ it("a task link keeps the chain when it shows the task, and puts the diagram bac
 
 /** The chain left after a click on the task's search result. */
 const selected = (id: TaskId) =>
-  update(chained, Message.ClickedSearchResult({ node: { id, kind: "task" } })).model.reader
-    .maybeChained;
+  update(
+    UiStruct.evolve(chained, {
+      maybeMenu: () =>
+        Option.some({
+          active: 0,
+          maybeReturnFocus: Option.none(),
+          page: "tasks" as const,
+          query: id,
+        }),
+    }),
+    Message.PressedMenuEnter(),
+  ).model.reader.maybeChained;
 
 it("a searched task outside the chain puts the diagram back; one in it keeps the chain", () => {
   assert(selected(runTask)).toEqual(Option.some(FOCUS));

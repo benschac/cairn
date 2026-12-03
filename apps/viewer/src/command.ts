@@ -4,31 +4,32 @@ import { Effect, Schema } from "effect";
 import { focusElement, scrollElementIntoView } from "./dom.ts";
 import { Message } from "./message.ts";
 import { fetchPatch, fetchSession } from "./load.ts";
-import { Node, nodeKeyOf } from "./trace.ts";
+import { MENU_INPUT_ID, menuOptionId } from "./menu.ts";
 
-/** The id of the search input, which a click on a result returns focus to. */
-export const SEARCH_INPUT_ID = "search-input";
-
-/** Moves focus back to the search input, which a click on one of its results took it from. */
-export const FocusSearchInput = Command.make("FocusSearchInput", { args: {} }, () =>
-  focusElement(`#${SEARCH_INPUT_ID}`).pipe(
+/** Moves focus to the menu's input, as it opens or after a click took focus from it. */
+export const FocusMenuInput = Command.make("FocusMenuInput", { args: {} }, () =>
+  focusElement(`#${MENU_INPUT_ID}`).pipe(
     Effect.ignore,
-    Effect.as(Message.CompletedFocusSearchInput()),
+    Effect.as(Message.CompletedFocusMenuInput()),
   ),
 );
 
-/** A node's option in the search list. */
-export const searchResultSelector = (node: Node): string =>
-  `[data-search-result="${nodeKeyOf(node)}"]`;
+/** Gives focus back to the element the menu opened from, when the page still has it. */
+export const FocusMenuReturn = Command.make(
+  "FocusMenuReturn",
+  { args: { id: Schema.String } },
+  ({ id }) =>
+    focusElement(`[id="${id}"]`).pipe(Effect.ignore, Effect.as(Message.CompletedFocusMenuReturn())),
+);
 
-/** Scrolls the search list so the active result shows; focus stays in the input. */
-export const ScrollSearchResult = Command.make(
-  "ScrollSearchResult",
-  { args: { node: Node } },
-  ({ node }) =>
-    scrollElementIntoView(searchResultSelector(node)).pipe(
+/** Scrolls the menu's list so the active result shows; focus stays in the input. */
+export const ScrollMenuResult = Command.make(
+  "ScrollMenuResult",
+  { args: { index: Schema.Int } },
+  ({ index }) =>
+    scrollElementIntoView(`#${menuOptionId(index)}`).pipe(
       Effect.ignore,
-      Effect.as(Message.CompletedScrollSearchResult()),
+      Effect.as(Message.CompletedScrollMenuResult()),
     ),
 );
 

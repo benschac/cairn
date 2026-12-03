@@ -9,6 +9,7 @@ import type { Rect } from "../src/geometry.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
 import { cardsOf, type Cards } from "../src/reader.ts";
+import { queried } from "../src/search.ts";
 import { chainOf } from "../src/trace.ts";
 import { CopySectionId, update } from "../src/update.ts";
 import { linksOf, rowKey, specKey, taskKey, type Measured, type Panes } from "../src/wires.ts";
@@ -401,7 +402,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const path = "/section/" + example.prd;
-      const searched = update(pinned, Message.ChangedSearchQuery({ query: example.prd })).model;
+      const searched = UiStruct.evolve(pinned, {
+        search: (search) => queried(search, Option.some(demoTrace), example.prd),
+      });
       const linkPending = update(searched, Message.ClickedCopyLink({ path })).model;
       const copiedLink = update(
         linkPending,

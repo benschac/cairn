@@ -37,7 +37,7 @@ replace the ones nothing reads. A Story or a Scene answers one with `s.resolve(X
 The DOM Commands (`src/dom.ts`) look their element up by a selector: `focusElement`,
 `scrollElementIntoView` and `scrollElementIntoViewAfterPaint`. Effect UI's own `HtmlCommand.focus`,
 `scrollIntoView` and `waitForPaint` take a `Renderer.Ref`, and the views do not give their targets
-refs yet, so keep the IDs and data attributes the selectors name (`SEARCH_INPUT_ID`, the detail
+refs yet, so keep the IDs and data attributes the selectors name (`MENU_INPUT_ID`, the detail
 heading's). A Command starts once the render its update caused is committed; these wait one
 animation frame more, two for the after-paint scroll, so a target the same Message brought into the
 page has been laid out.
@@ -208,8 +208,8 @@ the event; `{ preventDefault: true }` cancels the default only when a Message co
 `OnKeyDownPreventDefault`:
 
 ```ts
-.on("input", ({ value }) => Message.ChangedSearchQuery({ query: value }))
-.on("keydown", ({ key }) => Option.getOrUndefined(searchKeyMessage(key)), { preventDefault: true })
+.on("input", ({ value }) => Message.ChangedMenuQuery({ query: value }))
+.on("keydown", ({ key }) => Option.getOrUndefined(menuKeyMessage(key, menu)), { preventDefault: true })
 ```
 
 A payload has no `pointerId`, no target element and no `pointermove`: a handler that needs them is

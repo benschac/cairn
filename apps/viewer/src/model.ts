@@ -125,6 +125,22 @@ export const Screen = UiSchema.TaggedEnum({
 export type Screen = typeof Screen.Type;
 export type CodeScreen = Extract<Screen, { readonly _tag: "Code" }>;
 
+/** A page of the command menu: the first, or one that lists a single kind of result. */
+export const MenuPage = Schema.Literals(["root", "tasks", "prd", "spec"]);
+export type MenuPage = typeof MenuPage.Type;
+
+/**
+ * The command menu while it is open: the page it shows, the query typed there, the result that is
+ * active, and the ID of the element that had focus when it opened, which closing focuses again.
+ */
+export const Menu = Schema.Struct({
+  active: Schema.Int,
+  maybeReturnFocus: Schema.Option(Schema.String),
+  page: MenuPage,
+  query: Schema.String,
+});
+export type Menu = typeof Menu.Type;
+
 /** What a link focuses in the stacks pane: the stack a task starts, or its finished trunk. */
 export const Focus = Schema.Union([StackStep, SegmentStep]);
 export type Focus = typeof Focus.Type;
@@ -206,6 +222,8 @@ export const Model = Schema.Struct({
   /** The models and reasoning switch: every model chip, mark and square shows. On at first. */
   isShowingModels: Schema.Boolean,
   clipboard: Clipboard,
+  /** The command menu, when it is open. Private to this window. */
+  maybeMenu: Schema.Option(Menu),
   /** What the last link that opened left out, or why the address was not a link, until dismissed. */
   maybeLinkNotice: Schema.Option(Schema.String),
   /** The text selected inside a PRD or spec section's passage, when there is some. */
