@@ -10,6 +10,7 @@ import { initCommand } from "./init.ts";
 import { linkCommand } from "./link.ts";
 import { judgeCommand } from "./judge.ts";
 import { labelCommand } from "./label.ts";
+import { labelsCommand } from "./labels.ts";
 import { mcpCommand } from "./mcp.ts";
 import { lintCommand } from "./lint.ts";
 import { noteCommand } from "./note.ts";
@@ -32,6 +33,7 @@ export const commands = [
   Command.provide(idsCommand, runtime),
   Command.provide(judgeCommand, runtime),
   Command.provide(labelCommand, runtime),
+  Command.provide(labelsCommand, runtime),
   Command.provide(linkCommand, runtime),
   Command.provide(lintCommand, runtime),
   Command.provide(mcpCommand, runtime),

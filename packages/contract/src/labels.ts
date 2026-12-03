@@ -1,6 +1,13 @@
 import { Option, Record, Schema } from "effect";
 
-import { JudgmentQuestion, JudgmentTarget } from "./judgments.ts";
+import {
+  JudgmentQuestion,
+  JudgmentTarget,
+  ProbabilityAnswer,
+  Sha256Hex,
+  Unanswered,
+  Verdict,
+} from "./judgments.ts";
 
 /** The question a label answers: named as its judgment question is named. */
 export const LabelQuestion = JudgmentQuestion;
@@ -110,3 +117,50 @@ export const Label = Schema.Union([
   }),
 ]);
 export type Label = typeof Label.Type;
+
+/**
+ * The answer to a side question that was asked beside a judged question, with the wording that was
+ * asked and the SHA-256 of that wording, so answers to a reworded question are never mixed.
+ */
+export const SideAnswer = Schema.Struct({
+  answer: Schema.Union([ProbabilityAnswer, Unanswered]),
+  id: Schema.String,
+  wording: Schema.String,
+  wordingHash: Sha256Hex,
+});
+export type SideAnswer = typeof SideAnswer.Type;
+
+/**
+ * One line of `prd labels export` (`spec.judging.labels.export`): a judged example with what a tool
+ * outside prddd needs to use it: the question's wording and criteria, the input, every answer as
+ * given, side answers included, and the effective labels. It is written after redaction.
+ */
+export const LabelledExample = Schema.Struct({
+  version: Schema.Literal(1),
+  /** The `judge_examples` row. */
+  example: Schema.String,
+  target: JudgmentTarget,
+  question: Schema.Struct({
+    name: LabelQuestion,
+    judged: JudgmentQuestion,
+    /** The instructions the question was asked with. */
+    wording: Schema.String,
+    /** The JSON of the levels or options it was asked with; empty for a yes or no question. */
+    criteria: Schema.String,
+    answerType: LabelAnswerType,
+  }),
+  provider: Schema.String,
+  model: Schema.String,
+  /** The encoded input, as stored. */
+  input: Schema.Unknown,
+  /** Every decision as answered, side answers included. */
+  answers: Schema.Unknown,
+  side: Schema.Array(SideAnswer),
+  verdict: Verdict,
+  /** The effective labels: a person's, or else the outcome's. */
+  labels: Schema.NonEmptyArray(Label),
+  /** Two people gave different answers. */
+  disputed: Schema.Boolean,
+  at: Schema.DateTimeUtcFromString,
+});
+export type LabelledExample = typeof LabelledExample.Type;
