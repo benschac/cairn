@@ -1,0 +1,27 @@
+packages/core/src/outcome-labels.ts
+  s_5340016d4e6abe::t_6be5ceefb432dc 111,128,130,140-145,221,237-242,248,282
+.cairn/spec.json
+  s_5340016d4e6abe::t_35f3ad2cffe5c9 16596
+  s_5340016d4e6abe::t_6be5ceefb432dc 16453
+.cairn/spec.md
+  s_5340016d4e6abe::t_6be5ceefb432dc 3627-3632
+packages/core/test/outcome-labels.test.ts
+  s_5340016d4e6abe::t_6f68f34c553f73 91-109,128,133,141-142,150,152
+  s_5340016d4e6abe::t_38335eb4519309 127,129-132,134-140,143-149,151,153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a2cc975e5b0c94ac73db758f8527682b6d88f27a",
+  "prompts": {},
+  "sessions": {
+    "s_5340016d4e6abe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23849-b2b5-7892-86f8-1df7f2e5ddcd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
