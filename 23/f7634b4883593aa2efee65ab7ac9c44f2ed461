@@ -1,0 +1,19 @@
+apps/viewer/src/ui/components.css
+  s_7df82699f7601d::t_59f20605974804 744-761
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "23f7634b4883593aa2efee65ab7ac9c44f2ed461",
+  "prompts": {},
+  "sessions": {
+    "s_7df82699f7601d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-d63f-7801-b1d7-2de94926c72c",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
