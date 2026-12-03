@@ -1,0 +1,72 @@
+apps/viewer/test/fixtures.ts
+  s_1453c770965b5a::t_a89de1d5c0a8bc 265-277
+  s_1453c770965b5a::t_e6bc98a2bf0e8a 19
+  s_1453c770965b5a::t_0c72c71ff5f8f3 264,278-287
+apps/viewer/src/view/readerView.ts
+  s_1453c770965b5a::t_61401b8db690c7 321
+apps/viewer/test/stack-fold.scene.test.ts
+  s_1453c770965b5a::t_54c7f1e789bad0 25
+  s_1453c770965b5a::t_febf238646c06a 298
+apps/viewer/src/view/sessionView.ts
+  s_1453c770965b5a::t_bd323e4c45a379 361-363
+  s_1453c770965b5a::t_0c3f3ab0d8a6ae 330,334,364
+  s_1453c770965b5a::t_712814106766f8 345-348,360
+  s_1453c770965b5a::t_0f13a89225de69 317-324,329,331-333,335-344,349,359,365-373,375-376,378-396,398-403
+  s_1453c770965b5a::t_83c0e27feca0e7 350-358
+  s_1453c770965b5a::t_dc7d40da97d5d7 325-328,404
+  s_1453c770965b5a::t_ed27dacf1250a1 374
+  s_1453c770965b5a::t_95ba11af1881ce 10
+  s_1453c770965b5a::t_127e824c8bac12 1
+  s_1453c770965b5a::t_9d80a2c46a3cac 377
+  s_1453c770965b5a::t_bbf1eccab99ac8 397
+  s_1453c770965b5a::t_51e49665137e37 12
+  s_1453c770965b5a::t_34d57e89b86b87 405-406
+apps/viewer/test/detail-code.scene.test.ts
+  s_1453c770965b5a::t_73e8b2f1ceaf0a 219
+  s_1453c770965b5a::t_4e15ffaf3db67d 2
+  s_1453c770965b5a::t_bbcef37f9a0f44 223-227
+  s_1453c770965b5a::t_eb16d195bf0246 6
+  s_1453c770965b5a::t_a80bfadba18c77 9
+  s_1453c770965b5a::t_38745d9591cc3d 240,243-245
+  s_1453c770965b5a::t_8744347b03ef02 241-242
+  s_1453c770965b5a::t_7b58ba1d8cba7a 267
+  s_1453c770965b5a::t_1a88cdee014380 187-218,220-222,228-239,246-266,268-282
+  s_1453c770965b5a::t_627889b86c5616 4,22-23
+  s_1453c770965b5a::t_99c2196ac6a640 93-98,100
+  s_1453c770965b5a::t_b0199a2eddce7d 99
+apps/viewer/src/view/detailView.ts
+  s_1453c770965b5a::t_ee211f364dd3ce 659
+  s_1453c770965b5a::t_d4b9de01352817 414-423
+  s_1453c770965b5a::t_f6ad26f00dfe2c 24
+  s_1453c770965b5a::t_bc9458c6d9e558 540
+  s_1453c770965b5a::t_f5859fd558f09c 31
+  s_1453c770965b5a::t_edce0666f83c7e 582-584
+  s_1453c770965b5a::t_5e4c83a9b740a4 712
+apps/viewer/test/detail.scene.test.ts
+  s_1453c770965b5a::t_da63d11b7e2141 257
+  s_1453c770965b5a::t_524307998d008c 6
+apps/viewer/src/update.ts
+  s_1453c770965b5a::t_2056d71b98a1d6 194-195,199,203-228
+  s_1453c770965b5a::t_b3ed5560743200 259-260
+  s_1453c770965b5a::t_cef74ebdc4ab7d 266
+  s_1453c770965b5a::t_6fcebdab6e4c0b 466,471-472
+  s_1453c770965b5a::t_ce99a0482ad50b 229
+apps/viewer/test/hosted/plan-source.scene.test.ts
+  s_1453c770965b5a::t_b66f337ef28306 305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "65d78b33eadc2783acb84f05915f919bb50d60f9",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
