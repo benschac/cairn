@@ -21,7 +21,7 @@ import { RestoreInput, Revision, RevisionBody, RevisionKind, SaveInput } from ".
 import { Context, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware } from "effect/http-api";
 
-import { Slug } from "../manifest.ts";
+import { Slug } from "../ids.ts";
 import { Access, Invitation, MemberAccess } from "./access.ts";
 import { Entitlements } from "./entitlements.ts";
 import {

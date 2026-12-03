@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Effect, ErrorReporter, Exit, Option, Order, Schema, String, Struct } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
-import { Slug } from "../src/manifest.ts";
+import { Slug } from "../src/ids.ts";
 
 import {
   Access,

@@ -45,6 +45,25 @@ it("each answer shape decodes, and a mixed one does not", () => {
   expect(refused(Judgment, { ...stack, answer: { probability: "high" } })).toBe(true);
 });
 
+it("a judgment with no side answers decodes to an empty list, and a side answer has no verdict", () => {
+  const side = {
+    answer: { probability: 0.05 },
+    id: "named",
+    wording: "Every behaviour is named.",
+    wordingHash: String.repeat(64)("b"),
+  };
+  expect(Schema.decodeUnknownSync(Judgment)(stack).side).toEqual([]);
+  expect(Schema.decodeUnknownSync(Judgment)({ ...stack, side: [side] }).side).toEqual([side]);
+  expect(
+    refused(Judgment, {
+      ...stack,
+      side: [{ ...side, answer: { label: "yes", probabilities: {} } }],
+    }),
+  ).toBe(true);
+  expect(refused(Judgment, { ...stack, side: [{ ...side, id: "Not A Slug" }] })).toBe(true);
+  expect(refused(Judgment, { ...stack, side: [{ ...side, wordingHash: "abc" }] })).toBe(true);
+});
+
 it("a draft target carries a title, and a section target a section id", () => {
   expect(refused(Judgment, { ...stack, target: { kind: "draft", title: "Split me" } })).toBe(false);
   expect(refused(Judgment, { ...stack, target: { kind: "draft" } })).toBe(true);

@@ -1071,6 +1071,7 @@ export const historyRoute = (
     verdict: "pass",
     action: "none",
     answer: { unanswered: "Missing", description: "History is derived from recorded outcomes." },
+    side: [],
   } as const;
   if (Option.isNone(selection)) return { ...base, message: `no history in ${category}` };
   const { choice, explored } = selection.value;

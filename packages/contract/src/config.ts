@@ -1,7 +1,8 @@
 import { Array, DateTime, Effect, Number, Option, Predicate, Schema } from "effect";
 
 import { Route } from "./attempts.ts";
-import { Reasoning, Slug } from "./manifest.ts";
+import { Slug } from "./ids.ts";
+import { Reasoning } from "./manifest.ts";
 import { MaxRefinementRounds } from "./refinement.ts";
 
 /** The task categories the PRD names (`prd.outcomes.categories`), and what each is for. */

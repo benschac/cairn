@@ -8,9 +8,11 @@ import {
   Effect,
   Layer,
   Option,
+  Order,
   Record,
   Result,
   Schema,
+  Struct,
 } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -62,13 +64,12 @@ const requestOf = (asked: ReadonlyArray<AskedRequest>, judgment: Judgment) => {
 };
 
 /**
- * What a request keeps of its input, its answers and its side answers once they have gone through
- * the `Redactor`; none when redaction fails, since an example is then not stored.
+ * What a request keeps of its input and its answers, the side answers included, once they have
+ * gone through the `Redactor`; none when redaction fails, since an example is then not stored.
  */
 interface Redacted {
   readonly answers: string;
   readonly input: string;
-  readonly side: string;
   /** The target, whose draft title is free text. */
   readonly target: string;
 }
@@ -79,21 +80,29 @@ const cleaned = (redactor: (typeof Redactor)["Service"], text: string) =>
 
 const redactedOf = (redactor: (typeof Redactor)["Service"], request: AskedRequest) =>
   Effect.gen(function* () {
+    // Every decision of the request, a side question's named as it was asked: `side.<question>.<id>`.
     const answers = yield* encodeJson(
-      Array.map(request.answers, ([question, answer]) => ({ answer, question })),
+      Array.appendAll(
+        Array.map(request.answers, ([question, answer]) => ({ answer, question })),
+        Array.map(request.side, ({ answer, id, question }) => ({
+          answer,
+          question: `side.${question}.${id}`,
+        })),
+      ),
     );
-    // Side answers are not asked yet (`spec.judging.side-questions.recording`): none are kept.
-    const side = "[]";
     const target = yield* encodeTarget(request.target);
     return yield* Effect.option(
       Effect.all({
         answers: cleaned(redactor, answers),
         input: cleaned(redactor, request.input),
-        side: cleaned(redactor, side),
         target: cleaned(redactor, target),
       }),
     );
   });
+
+/** The wording hashes of a judgment's side answers, sorted and joined: the `side_key` of its row. */
+const sideKeyOf = (judgment: Judgment) =>
+  Array.join(Array.sort(Array.map(judgment.side, Struct.get("wordingHash")), Order.String), ",");
 
 /**
  * Stores the examples of `asked` that `judgments` answered (`spec.judging.labels.example-store`): one
@@ -154,6 +163,18 @@ export class ExampleStore extends Context.Service<
             onSome: (redacted: Redacted) =>
               Effect.gen(function* () {
                 const words = Record.get(request.wordings, judgment.question);
+                // No side answers is the same text for every row, with nothing to redact.
+                const side = Array.isReadonlyArrayEmpty(judgment.side)
+                  ? Option.some("[]")
+                  : yield* Effect.option(
+                      Effect.flatMap(encodeJson(judgment.side), (text) => cleaned(redactor, text)),
+                    );
+                if (Option.isNone(side)) {
+                  yield* Console.log(
+                    `example not stored for ${targetName(judgment.target)} ${judgment.question}: redaction failed`,
+                  );
+                  return Option.none<typeof ExampleRow.Type>();
+                }
                 return Option.some({
                   answers: redacted.answers,
                   at: DateTime.formatIso(judgment.at),
@@ -167,8 +188,8 @@ export class ExampleStore extends Context.Service<
                   model: request.model,
                   provider: request.provider,
                   question: judgment.question,
-                  side: redacted.side,
-                  sideKey: "",
+                  side: side.value,
+                  sideKey: sideKeyOf(judgment),
                   target: redacted.target,
                   verdict: judgment.verdict,
                   wording: yield* encodeJson(

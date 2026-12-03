@@ -7,6 +7,12 @@ import { Array, Schema, String } from "effect";
  */
 export const KEBAB = "[a-z0-9]+(?:-[a-z0-9]+)*";
 
+/** A lowercase kebab-case name, such as `cairn-mvp`. */
+export const Slug = Schema.String.check(Schema.isPattern(new RegExp(`^${KEBAB}$`, "u"))).pipe(
+  Schema.brand("Slug"),
+);
+export type Slug = typeof Slug.Type;
+
 /**
  * An id under `prefix`: one or more `.`-separated lowercase kebab-case segments. `suffix` is
  * regex source for what follows the id, such as `#r\d+` for a requirement in a section.

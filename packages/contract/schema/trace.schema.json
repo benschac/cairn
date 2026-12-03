@@ -156,6 +156,41 @@
             ]
           },
           "round": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "side": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "answer": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": { "probability": { "type": "number" } },
+                      "required": ["probability"],
+                      "additionalProperties": true
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "description": { "type": "string" },
+                        "unanswered": {
+                          "type": "string",
+                          "enum": ["Refused", "Missing", "Invalid"]
+                        }
+                      },
+                      "required": ["description", "unanswered"],
+                      "additionalProperties": true
+                    }
+                  ]
+                },
+                "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+                "wording": { "type": "string" },
+                "wordingHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              },
+              "required": ["answer", "id", "wording", "wordingHash"],
+              "additionalProperties": true
+            }
+          },
           "target": {
             "anyOf": [
               {

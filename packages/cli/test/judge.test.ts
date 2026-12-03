@@ -592,6 +592,7 @@ it.effect("a model judgment is dropped once the question is not asked, whatever 
           message: "model haiku",
           question: "model" as const,
           round: 1,
+          side: [],
           target: { id: TaskId.make("t1"), kind: "task" as const },
           verdict: "pass" as const,
         }),

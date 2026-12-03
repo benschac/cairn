@@ -1,7 +1,7 @@
 import { ErrorReporter, Schema } from "effect";
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
-import { Slug } from "../manifest.ts";
+import { Slug } from "../ids.ts";
 import { Comment } from "./discussion.ts";
 import { Dimension } from "./entitlements.ts";
 import { RevisionBody } from "./revision.ts";

@@ -2,9 +2,17 @@ import { Effect, Schema } from "effect";
 
 import { Attempt } from "./attempts.ts";
 import { UsageEvent, StatusEvent } from "./events.ts";
-import { PrdSectionId, SectionId, SpecSectionId, StatementId, TaskId, TestId } from "./ids.ts";
+import {
+  PrdSectionId,
+  SectionId,
+  Slug,
+  SpecSectionId,
+  StatementId,
+  TaskId,
+  TestId,
+} from "./ids.ts";
 import { Judgment } from "./judgments.ts";
-import { HumanGate, ManifestTask, SectionStatus, Slug } from "./manifest.ts";
+import { HumanGate, ManifestTask, SectionStatus } from "./manifest.ts";
 import { Note } from "./note.ts";
 import { SessionId, Sha } from "./trailers.ts";
 
