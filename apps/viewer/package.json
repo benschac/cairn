@@ -36,6 +36,8 @@
     "pele": "1.13.0"
   },
   "devDependencies": {
+    "@effect/platform-node": "4.1.6",
+    "@effect/ui-devtools": "catalog:effect-ui",
     "@effect/vitest": "catalog:",
     "@types/mdast": "4.0.4",
     "@xstate/test": "catalog:",

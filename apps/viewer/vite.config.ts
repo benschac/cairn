@@ -1,3 +1,4 @@
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import { Array, Match, Option, Record, String } from "effect";
 import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
@@ -67,6 +68,9 @@ export default defineConfig(({ mode }) => {
     Match.exhaustive,
   );
   return {
+    // Effect UI's inspector overlay and its MCP server for agents, under `vite dev` only. Both
+    // viewers run under `pnpm dev`, so each takes its own port.
+    plugins: [DevToolsVite.plugin({ port: source.kind === "hosted" ? 4775 : 4774 })],
     define: { __PRDDD_SOURCE__: `"${source.kind}"` },
     // Both viewers run under `pnpm dev` and optimize dependencies independently.
     cacheDir: source.kind === "hosted" ? "node_modules/.vite-hosted" : "node_modules/.vite",
