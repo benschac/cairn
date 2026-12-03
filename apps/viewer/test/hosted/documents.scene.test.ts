@@ -631,7 +631,7 @@ it.effect("a PRD of another workspace, and one that did not load, are not shown"
       t.pipe(remembered(PERSONAL.id));
       t.resolve(
         LoadDocument.make({ document: ROADMAP.id }),
-        settledDocument(ROADMAP.id, Result.fail("There is no such PRD.")),
+        settledDocument(ROADMAP.id, Result.fail({ message: "There is no such PRD.", status: 404 })),
       );
       t.expect(byRole("alert")).toHaveText("There is no such PRD.");
     }),

@@ -3,6 +3,8 @@ import { Document, DocumentView, Entitlements } from "@prddd/contract/hosted";
 import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
+import { Rejection } from "./settings.ts";
+
 // THE PRD LIST AND THE READER'S DOCUMENT (spec.hosted-launch.workspace-screens)
 //
 // Everything the hosted build holds for a workspace's PRDs, and every fact about them, in one place:
@@ -52,7 +54,7 @@ export const Action = UiSchema.TaggedEnum({
 });
 export type Action = typeof Action.Type;
 
-/** What the reader says where a PRD was, when a visitor with no account is refused it or it was made private. */
+/** What the reader says of a PRD that is `Unavailable`. */
 export const NOT_AVAILABLE = "Not available";
 
 /** The PRD the reader shows, as it loads. Its trace is the PRD alone: no spec, no tasks. */
@@ -65,6 +67,8 @@ export const Opened = UiSchema.TaggedEnum({
     trace: Schema.toType(Trace),
     view: Schema.toType(DocumentView),
   },
+  /** A PRD a visitor with no account was refused, or lost when the room revoked access or made it private. */
+  Unavailable: { document: Schema.String },
 });
 export type Opened = typeof Opened.Type;
 
@@ -123,7 +127,7 @@ export const DocumentsMessage = UiSchema.TaggedEnum({
   /** `GET /api/documents/:id`: the PRD to read, or why it did not arrive. */
   SettledLoadDocument: {
     document: Schema.String,
-    result: Schema.Result(Schema.toType(DocumentView), Schema.String),
+    result: Schema.Result(Schema.toType(DocumentView), Rejection),
   },
   /** The workspace's documents and entitlements, for the filter they were asked with. */
   SettledLoadWorkspace: {

@@ -67,7 +67,7 @@ export const clearDrafts = (keys: ReadonlyArray<string>): Effect.Effect<void> =>
  * differs.
  */
 const loadEditor = Effect.fn("loadEditor")(function* (document: string, kind: Loaded["kind"]) {
-  const view = yield* fetchDocument(document);
+  const view = yield* fetchDocument(document).pipe(Effect.mapError((refused) => refused.message));
   const target =
     kind === "prd"
       ? { base: view.current.prd, markdown: view.markdown }

@@ -106,7 +106,7 @@ it.effect(
   () =>
     inHostedBuild(
       Effect.gen(function* () {
-        const s = yield* visiting(Result.fail("Not found."));
+        const s = yield* visiting(Result.fail({ message: "Not found.", status: 404 }));
         s.expect(byRole("heading", { name: "Not available" })).toExist();
         s.expect(data("not-available-sign-in")).toHaveText("Sign in");
         s.expect(byRole("heading", { name: "Roadmap" })).toBeAbsent();
@@ -115,6 +115,22 @@ it.effect(
         s.expect(attr(SCREEN_ATTRIBUTE)).toExist();
         s.click(data("not-available-sign-in"));
         s.expect(data("sign-in")).toExist();
+      }),
+    ),
+);
+
+it.effect.each([
+  ["a server error", { message: "Internal server error.", status: 500 }],
+  ["no response", { message: "Failed to fetch.", status: 0 }],
+] as const)(
+  "signed out, a PRD that failed to load with %s says why, not Not available",
+  ([, refused]) =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* visiting(Result.fail(refused));
+        s.expect(byRole("alert")).toHaveText(refused.message);
+        s.expect(byRole("heading", { name: "Not available" })).toBeAbsent();
+        s.expect(data("not-available-sign-in")).toBeAbsent();
       }),
     ),
 );
@@ -253,7 +269,10 @@ it.effect("a sign-in that sent the visitor back unsigned shows why, at the PRD's
       s.resolve(LoadMe, signedOut(KNOWN_WAYS));
       s.expect(byRole("alert")).toHaveText(/That link did not work/u);
       s.expect(data("way", "email")).toExist();
-      s.resolve(LoadDocument.make({ document: PRIVATE.id }), settledDocument(Result.fail("Nope.")));
+      s.resolve(
+        LoadDocument.make({ document: PRIVATE.id }),
+        settledDocument(Result.fail({ message: "Nope.", status: 404 })),
+      );
     }),
   ),
 );

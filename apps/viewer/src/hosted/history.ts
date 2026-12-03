@@ -57,7 +57,7 @@ const loadHistory = Effect.fn("loadHistory")(function* (
   document: string,
   maybeRevision: Option.Option<string>,
 ) {
-  const view = yield* fetchDocument(document);
+  const view = yield* fetchDocument(document).pipe(Effect.mapError((refused) => refused.message));
   const [revisions, maybeBody] = yield* Effect.all(
     [
       fetchLists(view.id, Option.isSome(Option.fromNullOr(view.current.spec))),

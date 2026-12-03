@@ -81,13 +81,12 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
   const isVisitor = isOpenAt(hosted.maybeRoute, hosted.account);
   return Opened.match(hosted.documents.opened, {
     Closed: () => h.section.class("hosted-screen").attr("data-screen", "reader"),
+    // A load that failed says why, to a visitor too: only a refusal is `Unavailable`.
     Failed: ({ error }) =>
-      isVisitor
-        ? notAvailableView(h)
-        : h.section
-            .class("hosted-screen")
-            .attr("data-screen", "reader")
-            .children(h.p.attr("role", "alert").children(error)),
+      h.section
+        .class("hosted-screen")
+        .attr("data-screen", "reader")
+        .children(h.p.attr("role", "alert").children(error)),
     Loading: () => {
       const loading = h.p
         .attr("role", "status")
@@ -127,5 +126,6 @@ export const documentScreenView = (h: Html.H<Message>, model: Model, hosted: Hos
           // After the reader, so the dialog opening does not move the PRD pane, which would mount it again.
           sharingDialogView(h, hosted.sharing),
         ),
+    Unavailable: () => notAvailableView(h),
   });
 };
