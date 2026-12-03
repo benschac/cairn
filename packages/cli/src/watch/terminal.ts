@@ -1,3 +1,4 @@
+import { Slug, TaskId } from "@prddd/contract";
 import type { Trace } from "@prddd/contract";
 import {
   Array,
@@ -14,7 +15,7 @@ import {
   Stream,
   String,
 } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { emitKeypressEvents } from "node:readline";
 import type { Key as Keypress } from "node:readline";
@@ -116,6 +117,15 @@ const openerOf = (platform: string, url: string): readonly [string, ReadonlyArra
     ]),
     Match.orElse((): readonly [string, ReadonlyArray<string>] => ["xdg-open", [url]]),
   );
+
+/**
+ * As much of `/api/trace` as says whose trace it is. The trace names no checkout, so the feature
+ * and the task stand for it: another project's `prd serve`, or a page that is no trace, fails.
+ */
+const ServedTrace = Schema.Struct({
+  feature: Slug,
+  tasks: Schema.Array(Schema.Struct({ id: TaskId })),
+});
 
 /** How long `CheckServe` waits for `prd serve` to answer. */
 const SERVE_TIMEOUT = "300 millis";
@@ -233,22 +243,27 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
     /** What a command asks for, each in a fiber of its own: a slow one holds up neither a key nor a frame. */
     const run = (command: Command) =>
       Command_.match(command, {
-        CheckServe: ({ taskId, url }) =>
+        CheckServe: ({ feature, taskId, url }) =>
           Effect.gen(function* () {
             const transport = yield* HttpClient.HttpClient;
             const client = HttpClient.filterStatusOk(transport);
             const isServing = yield* client.get(`${url}/api/trace`).pipe(
+              Effect.flatMap(HttpClientResponse.schemaBodyJson(ServedTrace)),
               Effect.timeout(SERVE_TIMEOUT),
-              Effect.as(true),
+              Effect.map(
+                (served) =>
+                  served.feature === feature &&
+                  Array.some(served.tasks, (task) => task.id === taskId),
+              ),
               Effect.orElseSucceed(() => false),
               Effect.scoped,
             );
             yield* Queue.offer(queue, { _tag: "CheckedServe", isServing, taskId });
           }).pipe(Effect.forkScoped, Effect.asVoid),
-        // The opener runs on its own, outside the loop and outside the Scope: a slow one holds up
-        // neither a key nor the terminal's restoring, and closing the Scope does not kill it (an
-        // opener may be the browser itself). Unreferenced, it does not keep `prd watch` running
-        // after `q` either. If it fails, the notice shows the link.
+        // The opener runs in a fiber of the Scope: a slow one holds up no key, and closing the
+        // Scope stops the wait for it. The child is unreferenced first, so it keeps `prd watch`
+        // from exiting no longer, and the spawner's finalizer leaves it running: an opener may be
+        // the browser itself. If it fails, the notice shows the link.
         OpenUrl: ({ taskId, url }) =>
           Effect.gen(function* () {
             const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -273,7 +288,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
                     Queue.offer(queue, { _tag: "CheckedServe", isServing: false, taskId }),
                   ),
             ),
-            Effect.forkDetach,
+            Effect.forkScoped,
             Effect.asVoid,
           ),
         Quit: () => Effect.void,

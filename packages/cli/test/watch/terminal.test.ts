@@ -400,42 +400,107 @@ it.live("draws and reads keys while prd serve has not answered", () =>
   }).pipe(Effect.scoped),
 );
 
-it.live("lets go of a browser opener that is still running, so q can end the process", () =>
+/** A server on the viewer's port that answers `/api/trace` with `body`. */
+const servingWith = (body: () => Response) =>
+  HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, body())));
+
+/** This checkout's trace, as `prd serve` for it answers. */
+const thisCheckout = () =>
+  Response.json({
+    feature: repoTrace.feature,
+    tasks: Array.map(repoTrace.tasks, (task) => ({ id: task.id })),
+  });
+
+/** An opener that waits for the browser to close, as xdg-open can, and records what is done to it. */
+const waitingOpener = () => {
+  const opener = { isUnreferenced: false, isWaitStopped: false, spawned: 0 };
+  const spawner = ChildProcessSpawner.make(() =>
+    Effect.sync(() => {
+      opener.spawned += 1;
+      return ChildProcessSpawner.makeHandle({
+        all: Stream.empty,
+        exitCode: Effect.never.pipe(
+          Effect.onInterrupt(() =>
+            Effect.sync(() => {
+              opener.isWaitStopped = true;
+            }),
+          ),
+        ),
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+        isRunning: Effect.succeed(true),
+        kill: () => Effect.void,
+        pid: ChildProcessSpawner.ProcessId(1),
+        stderr: Stream.empty,
+        stdin: Sink.drain,
+        stdout: Stream.empty,
+        unref: Effect.sync(() => {
+          opener.isUnreferenced = true;
+          return Effect.void;
+        }),
+      });
+    }),
+  );
+  return { opener, spawner };
+};
+
+it.live("lets go of a browser opener that is still running, and stops waiting for it on q", () =>
   Effect.gen(function* () {
     const terminal = fakeTerminal();
-    const serving = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, new Response("{}"))),
-    );
-    const opener = { isUnreferenced: false };
-    // An opener that waits for the browser to close, as xdg-open can.
-    const spawner = ChildProcessSpawner.make(() =>
-      Effect.succeed(
-        ChildProcessSpawner.makeHandle({
-          all: Stream.empty,
-          exitCode: Effect.never,
-          getInputFd: () => Sink.drain,
-          getOutputFd: () => Stream.empty,
-          isRunning: Effect.succeed(true),
-          kill: () => Effect.void,
-          pid: ChildProcessSpawner.ProcessId(1),
-          stderr: Stream.empty,
-          stdin: Sink.drain,
-          stdout: Stream.empty,
-          unref: Effect.sync(() => {
-            opener.isUnreferenced = true;
-            return Effect.void;
-          }),
-        }),
-      ),
-    );
-    const session = yield* start(terminal, scripted(repoTrace), { http: serving, spawner });
+    const { opener, spawner } = waitingOpener();
+    const session = yield* start(terminal, scripted(repoTrace), {
+      http: servingWith(thisCheckout),
+      spawner,
+    });
     yield* until(() => Array.some(terminal.writes, String.includes("Redact")));
     terminal.press("o");
     yield* until(() => opener.isUnreferenced);
+    expect(opener.isWaitStopped).toBe(false);
     terminal.press("q");
     yield* Fiber.join(session);
+    expect(opener.isWaitStopped).toBe(true);
     leftClean(terminal);
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  "shows the link, and opens nothing, when the server on the port is not this checkout's",
+  () =>
+    Effect.forEach(
+      [
+        () =>
+          Response.json({
+            feature: "another-project",
+            tasks: Array.map(repoTrace.tasks, (task) => ({ id: task.id })),
+          }),
+        () => new Response("<html>not a trace</html>"),
+      ],
+      (body) =>
+        Effect.gen(function* () {
+          const terminal = fakeTerminal();
+          const { opener, spawner } = waitingOpener();
+          const notices: Array<string> = [];
+          const recording = (model: WatchModel) => {
+            Option.map(model.maybeNotice, (notice) => notices.push(notice));
+            return view(model);
+          };
+          const session = yield* start(terminal, scripted(repoTrace), {
+            http: servingWith(body),
+            spawner,
+            view: recording,
+          });
+          yield* until(() => Array.some(terminal.writes, String.includes("Redact")));
+          terminal.press("o");
+          yield* until(() => Array.isReadonlyArrayNonEmpty(notices));
+          expect(Array.last(notices)).toStrictEqual(
+            Option.some(expect.stringMatching(/^http:\/\/localhost:4310\/task\//u)),
+          );
+          expect(opener.spawned).toBe(0);
+          terminal.press("q");
+          yield* Fiber.join(session);
+        }).pipe(Effect.scoped),
+      { discard: true },
+    ),
 );
 
 it.live(
