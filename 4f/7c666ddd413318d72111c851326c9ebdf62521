@@ -1,0 +1,55 @@
+apps/viewer/src/ui/components.css
+  s_968a28419a3573::t_fd9ae4514ebf0a 744-761
+apps/viewer/src/links.ts
+  s_54881f9a8158fd::t_e44810b983e084 459
+prototypes/hosted-launch/reader.js
+  s_54881f9a8158fd::t_55d7e9c0192c06 1-187
+prototypes/hosted-launch/index.html
+  s_54881f9a8158fd::t_55d7e9c0192c06 1-27
+prototypes/hosted-launch/base.css
+  s_5340016d4e6abe::t_4200e364ab3478 1-61
+prototypes/hosted-launch/ledger.css
+  s_5340016d4e6abe::t_a5cd2ce4551223 1-240
+prototypes/hosted-launch/ledger.js
+  s_5340016d4e6abe::t_99f51913442b4d 1-72
+prototypes/hosted-launch/picker.css
+  s_5340016d4e6abe::t_4be0b85935fced 1-100
+prototypes/hosted-launch/picker.js
+  s_5340016d4e6abe::t_848cd43ce4ca0a 1-60
+prototypes/hosted-launch/reader.css
+  s_5340016d4e6abe::t_0e4678ec738e7b 1-238
+prototypes/hosted-launch/stones.svg
+  s_5340016d4e6abe::t_3b3c35fa3a6e2c 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f7c666ddd413318d72111c851326c9ebdf62521",
+  "prompts": {},
+  "sessions": {
+    "s_5340016d4e6abe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23849-b2b5-7892-86f8-1df7f2e5ddcd",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_968a28419a3573": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23dd6-d367-7661-b648-ff653350220c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
