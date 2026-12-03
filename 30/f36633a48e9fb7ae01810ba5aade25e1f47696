@@ -35,6 +35,7 @@ packages/cli/src/api.ts
   s_1453c770965b5a::t_48334188fa55ac 244,247,251,253-255,259-264,266-268,270,272,274-275,277-287,289-291
   s_1453c770965b5a::t_ad3a00f0764da6 37
   s_1453c770965b5a::t_623339f62c5b5a 236-243,245-246,248,252,256-258,271
+  s_54881f9a8158fd::t_f33884bb4e5c7a 235,314,325
 apps/hosted/src/public-trace.ts
   s_1453c770965b5a::t_74289d73398a37 39-44
   s_1453c770965b5a::t_715bd463d29c99 91
@@ -52,6 +53,7 @@ packages/cli/src/connect-sync.ts
   s_1453c770965b5a::t_d516a0f953d7ed 3
   s_1453c770965b5a::t_16bccf63965e21 376
   s_1453c770965b5a::t_b5c2c737d19dd6 411
+  s_54881f9a8158fd::t_c111f46d83eb97 7,471
 packages/contract/src/js.ts
   s_1453c770965b5a::t_4a23c8c854ab31 61-62
   s_1453c770965b5a::t_3e4cf78f7ea13a 111-113
@@ -70,6 +72,7 @@ packages/cli/src/commands/status.ts
   s_1453c770965b5a::t_78a9b5dc011970 7
   s_1453c770965b5a::t_ae291fa4459e10 238
   s_1453c770965b5a::t_8cd35aff904560 209
+  s_54881f9a8158fd::t_edeaae2069f78c 201
 packages/core/test/derive-events.test.ts
   s_1453c770965b5a::t_d3f7b20f0f1972 1-9
   s_1453c770965b5a::t_c3cf143d93031a 383-385
@@ -113,6 +116,7 @@ packages/contract/src/trace.ts
   s_1453c770965b5a::t_2f7b022055f31c 319-322
   s_1453c770965b5a::t_6e58dd5f5ce959 290-293,295-318,323-324,326-339
   s_1453c770965b5a::t_eeb76289167b62 325
+  s_54881f9a8158fd::t_3b254198ab5dbd 236-237
 packages/cli/src/git.ts
   s_1453c770965b5a::t_530dbd0830940e 170-181
   s_1453c770965b5a::t_bffe09e24393ef 539-548,551
@@ -184,6 +188,14 @@ packages/contract/schema/trace.schema.json
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
