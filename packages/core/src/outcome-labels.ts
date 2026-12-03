@@ -108,7 +108,7 @@ const firstVerified = (
 
 /**
  * `not enough` for what `failed` ran with, when the attempt that verified after it is an
- * escalation that changed the model or raised the level.
+ * escalation that changed the model or raised the level on the same recorded model.
  */
 const escalated = (
   lifecycle: ReadonlyArray<StatusEvent>,
@@ -125,8 +125,9 @@ const escalated = (
         const reason = outcomeRules.escalated;
         const was = ranWith(lifecycle, failed);
         const now = ranWith(lifecycle, verified);
+        const models = Option.all([was.model, now.model]);
         const settled: ReadonlyArray<Option.Option<Settled>> = [
-          Option.all([was.model, now.model]).pipe(
+          models.pipe(
             Option.filter(([before, after]) => before !== after),
             Option.map(([before]) => ({
               at,
@@ -136,9 +137,12 @@ const escalated = (
               value: "not enough" as const,
             })),
           ),
-          Option.all([was.reasoning, now.reasoning]).pipe(
-            Option.filter(([before, after]) => Order.isGreaterThan(reasoningOrder)(after, before)),
-            Option.map(([before]) => ({
+          Option.all([models, was.reasoning, now.reasoning]).pipe(
+            Option.filter(
+              ([[beforeModel, afterModel], before, after]) =>
+                beforeModel === afterModel && Order.isGreaterThan(reasoningOrder)(after, before),
+            ),
+            Option.map(([, before]) => ({
               at,
               question: "reasoning" as const,
               ran: before,
@@ -214,7 +218,7 @@ const labelOf = (example: JudgedExample, task: TaskId, settled: Settled): Label 
  *   for what it ran with;
  * - an attempt that failed for `checks` or `agent`, followed by an escalation that verified, gives
  *   `model` `not enough` for its model when the escalation changed the model, and `reasoning`
- *   `not enough` for its level when the escalation raised the level;
+ *   `not enough` for its level when the escalation raised the level on the same recorded model;
  * - an attempt that failed for `checks` or `agent`, followed by a `failed` event from a person that
  *   carries `replacedBy`, gives `size` `too_large`;
  * - an attempt that failed for `infra` or `upstream` gives nothing.
@@ -230,17 +234,18 @@ export const outcomeLabelsOf = (
   attempts: Record.ReadonlyRecord<string, ReadonlyArray<Attempt>>,
   examples: ReadonlyArray<JudgedExample>,
   events: ReadonlyArray<Event>,
-): ReadonlyArray<Label> =>
-  Array.flatMap(tasks, ({ id }) => {
+): ReadonlyArray<Label> => {
+  const statusByTask = Array.groupBy(
+    Array.filter(events, (event): event is StatusEvent => event.kind !== "usage"),
+    (event): string => event.taskId,
+  );
+  return Array.flatMap(tasks, ({ id }) => {
     const ran = Option.getOrElse(Record.get(attempts, id), () => []);
     return Option.match(Array.head(ran), {
       onNone: () => [],
       onSome: (first) => {
         const lifecycle = Array.sort(
-          Array.filter(
-            events,
-            (event): event is StatusEvent => event.kind !== "usage" && event.taskId === id,
-          ),
+          Option.getOrElse(Record.get(statusByTask, id), () => []),
           EventOrder,
         );
         const failures = Array.filter(ran, settles);
@@ -274,3 +279,4 @@ export const outcomeLabelsOf = (
       },
     });
   });
+};

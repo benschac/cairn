@@ -88,6 +88,25 @@ it("a task verified on its first attempt gets size right, and model and reasonin
   expect(Array.every(labels, Schema.is(Label))).toBe(true);
 });
 
+it("interleaved events at the same time label each task with its own model", () => {
+  const labels = labelsOf(
+    [
+      event(10, "running", { model: "opus", taskId: "t2" }),
+      event(10, "running", { model: "sonnet" }),
+      event(11, "done"),
+      event(11, "done", { taskId: "t2" }),
+    ],
+    [
+      { at: at(5), id: "model-t1", question: "model", target: { id: t1, kind: "task" } },
+      { at: at(5), id: "model-t2", question: "model", target: { id: t2, kind: "task" } },
+    ],
+  );
+  expect(Array.map(labels, ({ answer, example }) => ({ answer, example }))).toEqual([
+    { answer: { ran: "sonnet", type: "enough", value: "enough" }, example: "model-t1" },
+    { answer: { ran: "opus", type: "enough", value: "enough" }, example: "model-t2" },
+  ]);
+});
+
 it("a task that failed for checks and verified after an escalation from sonnet to opus gets model not enough for sonnet (proves prd.judging-the-plan.labels.outcomes#v2)", () => {
   const labels = labelsOf(
     Array.flatten([
@@ -103,6 +122,33 @@ it("a task that failed for checks and verified after an escalation from sonnet t
       reason: outcomeRules.escalated,
     },
   ]);
+});
+
+it("an escalation that changes the model and raises reasoning labels only the failed model", () => {
+  const labels = labelsOf(
+    Array.flatten([
+      attempt(10, "sonnet", "medium", { failure: "checks", status: "failed" }),
+      attempt(20, "opus", "high", { status: "done" }),
+    ]),
+  );
+  expect(read(labels)).toEqual([
+    {
+      answer: { ran: "sonnet", type: "enough", value: "not enough" },
+      example: "model",
+      question: "model",
+      reason: outcomeRules.escalated,
+    },
+  ]);
+});
+
+it("an escalation needs a recorded model on both attempts to label reasoning", () => {
+  const labels = labelsOf([
+    event(10, "running", { reasoning: "medium" }),
+    event(11, "failed", { failure: "checks" }),
+    event(20, "running", { model: "sonnet", reasoning: "high" }),
+    event(21, "done"),
+  ]);
+  expect(labels).toEqual([]);
 });
 
 it("an escalation that raises the level gives reasoning not enough for the level that failed for agent", () => {
