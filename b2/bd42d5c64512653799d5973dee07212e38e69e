@@ -1,0 +1,23 @@
+apps/viewer/src/menu.ts
+  s_85959ccc926a51::t_f1b6a909ad3337 3,13-21,90-100,271,290-293,405-419,421-424,427-432,434,438,444,448,453-464,474,495-506,508-509,512-513,519-522,527-535,537,539-541
+apps/viewer/src/search.ts
+  s_85959ccc926a51::t_fe8aba2a869e0e 520-521
+apps/viewer/test/menu.test.ts
+  s_85959ccc926a51::t_4d702c270c8201 365-390
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2bd42d5c64512653799d5973dee07212e38e69e",
+  "prompts": {},
+  "sessions": {
+    "s_85959ccc926a51": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "19d1b156-913b-4630-9043-be7798327336",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
