@@ -1,0 +1,20 @@
+apps/hosted/test/public-page.test.ts
+  s_6d6a1b827a1d5e::t_491bc4f66cdc1b 69
+  s_6d6a1b827a1d5e::t_ca98bc2dab4176 132-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73c707f1a0aae7bd059b305474bff4e57f778004",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}

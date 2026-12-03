@@ -1,0 +1,21 @@
+apps/hosted/test/acceptance/launch.test.ts
+  s_6d6a1b827a1d5e::t_578c9857d4da8d 158-159
+  s_6d6a1b827a1d5e::t_4d00c695447fd5 169-170
+  s_6d6a1b827a1d5e::t_ec30629d2b82e8 165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "11963b11b0842eb39fe94964a966b443881e6a87",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
