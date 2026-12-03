@@ -21,6 +21,13 @@ const withJudge = (
 /** A config document whose planner is `planner`. */
 const withPlanner = (planner: Record<string, unknown>) => ({ planner, version: 1 });
 
+/**
+ * Options for a property over generated `Config`s. Its cross-field checks (a route for an api
+ * planner and an OpenAI judge, a gateway block for a gateway route) refuse most generated
+ * configs, and each refused one is a discard.
+ */
+const generatingConfigs = { arbitrary: { maxDiscards: 10_000 } };
+
 /** A number above 1: its negation is below 0. */
 const above = Schema.Finite.check(Schema.isGreaterThan(1));
 
@@ -109,27 +116,42 @@ it("the default models table names haiku, sonnet and opus with their uses", () =
   });
 });
 
-it.prop("a valid config round-trips through JSON", [Config], ([config]) => {
-  // Compare the JSON text: JSON has no -0, so a generated -0 would fail toEqual for no real reason.
-  const json = Schema.encodeSync(ConfigJson)(config);
-  expect(Schema.encodeSync(ConfigJson)(Schema.decodeSync(ConfigJson)(json))).toBe(json);
-});
+it.prop(
+  "a valid config round-trips through JSON",
+  [Config],
+  ([config]) => {
+    // Compare the JSON text: JSON has no -0, so a generated -0 would fail toEqual for no real reason.
+    const json = Schema.encodeSync(ConfigJson)(config);
+    expect(Schema.encodeSync(ConfigJson)(Schema.decodeSync(ConfigJson)(json))).toBe(json);
+  },
+  generatingConfigs,
+);
 
-it.prop("a pass threshold at or below the flag is refused", [Config], ([config]) => {
-  const { flag } = config.judge;
-  expect(refused(withJudge(config, { pass: flag }))).toBe(true);
-  expect(refused(withJudge(config, { pass: flag * 0.5 }))).toBe(true);
-});
+it.prop(
+  "a pass threshold at or below the flag is refused",
+  [Config],
+  ([config]) => {
+    const { flag } = config.judge;
+    expect(refused(withJudge(config, { pass: flag }))).toBe(true);
+    expect(refused(withJudge(config, { pass: flag * 0.5 }))).toBe(true);
+  },
+  generatingConfigs,
+);
 
 it("a pass threshold above the flag is accepted", () => {
   expect(refused({ version: 1, judge: { flag: 0.4, pass: 0.6 } })).toBe(false);
 });
 
-it.prop("a threshold outside [0, 1] is refused", [Config, above], ([config, high]) => {
-  expect(refused(withJudge(config, { pass: high }))).toBe(true);
-  expect(refused(withJudge(config, { flag: -high }))).toBe(true);
-  expect(refused(withJudge(config, { minProbability: high }))).toBe(true);
-});
+it.prop(
+  "a threshold outside [0, 1] is refused",
+  [Config, above],
+  ([config, high]) => {
+    expect(refused(withJudge(config, { pass: high }))).toBe(true);
+    expect(refused(withJudge(config, { flag: -high }))).toBe(true);
+    expect(refused(withJudge(config, { minProbability: high }))).toBe(true);
+  },
+  generatingConfigs,
+);
 
 it("the refusal names the rule that failed", () => {
   const exit = decodeExit({ version: 1, judge: { flag: 0.9, pass: 0.5 } });
@@ -167,23 +189,29 @@ it.prop(
   [Config],
   ([config]) => {
     const planner = pipe(
-      { ...encode(config).planner, source: "api" as const },
+      { ...encode(config).planner, route: "direct" as const, source: "api" as const },
       Struct.omit(["model"]),
     );
     expect(refused({ ...encode(config), planner })).toBe(true);
     expect(refusal({ ...encode(config), planner })).toContain("planner.model");
   },
+  generatingConfigs,
 );
 
 it.prop("an api planner with a model is accepted", [Schema.NonEmptyString], ([model]) => {
-  expect(refused(withPlanner({ model, source: "api" }))).toBe(false);
+  expect(refused(withPlanner({ model, route: "direct", source: "api" }))).toBe(false);
 });
 
 it.prop(
   "an openai-compatible api planner with no planner.baseUrl is refused, and the refusal names the field",
   [Schema.NonEmptyString],
   ([model]) => {
-    const input = withPlanner({ model, provider: "openai-compatible", source: "api" });
+    const input = withPlanner({
+      model,
+      provider: "openai-compatible",
+      route: "direct",
+      source: "api",
+    });
     expect(refused(input)).toBe(true);
     expect(refusal(input)).toContain("planner.baseUrl");
   },
@@ -193,26 +221,36 @@ it.prop(
   "an openai-compatible api planner with a model and a baseUrl is accepted",
   [Schema.NonEmptyString, Schema.NonEmptyString],
   ([model, baseUrl]) => {
-    const input = withPlanner({ baseUrl, model, provider: "openai-compatible", source: "api" });
+    const input = withPlanner({
+      baseUrl,
+      model,
+      provider: "openai-compatible",
+      route: "direct",
+      source: "api",
+    });
     expect(refused(input)).toBe(false);
   },
 );
 
 it.prop(
-  "an api planner with planner.gatewayTokenEnv and no planner.baseUrl is refused, and the refusal names the field",
+  "a direct api planner with planner.gatewayTokenEnv is refused, and the refusal names both fields",
   [Schema.NonEmptyString, Schema.NonEmptyString],
   ([model, gatewayTokenEnv]) => {
-    const input = withPlanner({ gatewayTokenEnv, model, source: "api" });
+    const input = withPlanner({ gatewayTokenEnv, model, route: "direct", source: "api" });
     expect(refused(input)).toBe(true);
-    expect(refusal(input)).toContain("planner.baseUrl");
+    expect(refusal(input)).toContain("planner.gatewayTokenEnv");
+    expect(refusal(input)).toContain("planner.route");
   },
 );
 
 it.prop(
-  "an api planner with planner.gatewayTokenEnv and a baseUrl is accepted, and keeps the variable's name",
-  [Schema.NonEmptyString, Schema.NonEmptyString, Schema.NonEmptyString],
-  ([model, baseUrl, gatewayTokenEnv]) => {
-    const input = withPlanner({ baseUrl, gatewayTokenEnv, model, source: "api" });
+  "a gateway api planner with planner.gatewayTokenEnv and no planner.baseUrl is accepted, and keeps the variable's name",
+  [Schema.NonEmptyString, Schema.NonEmptyString],
+  ([model, gatewayTokenEnv]) => {
+    const input = {
+      gateway: { accountId: "a", billing: "byok", id: "g", logging: "off" },
+      ...withPlanner({ gatewayTokenEnv, model, route: "gateway", source: "api" }),
+    };
     expect(refused(input)).toBe(false);
     expect(decode(input).planner.gatewayTokenEnv).toBe(gatewayTokenEnv);
   },
@@ -318,11 +356,14 @@ it.prop(
     expect(decoded.judge.openai.flag).toBe(0.2);
     expect(decoded.judge.flag).toBe(0.1);
   },
+  generatingConfigs,
 );
 
 it("an unknown judge provider is refused", () => {
   expect(refused({ judge: { provider: "anthropic" }, version: 1 })).toBe(true);
-  expect(refused({ judge: { provider: "openai" }, version: 1 })).toBe(false);
+  expect(refused({ judge: { openai: { route: "direct" }, provider: "openai" }, version: 1 })).toBe(
+    false,
+  );
 });
 
 it.prop(
@@ -348,8 +389,10 @@ it("OpenAI's pass must be above its flag when OpenAI is the provider", () => {
 
 it("judge.openai.automaticRouting stays off until a person sets it", () => {
   expect(
-    decode({ judge: { automaticRouting: true, provider: "openai" }, version: 1 }).judge.openai
-      .automaticRouting,
+    decode({
+      judge: { automaticRouting: true, openai: { route: "direct" }, provider: "openai" },
+      version: 1,
+    }).judge.openai.automaticRouting,
   ).toBe(false);
   expect(
     decode({ judge: { openai: { automaticRouting: true } }, version: 1 }).judge.openai

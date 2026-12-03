@@ -354,6 +354,24 @@ const mapHttpClientError = Effect.fnUntraced(function* (error: HttpClientError.H
 
 const decodeResponse = HttpClientResponse.schemaBodyJson(DecisionsResponse);
 
+/** What a judge through Cloudflare AI Gateway says when the gateway did not serve the endpoint. */
+export const GATEWAY_NOT_SERVED =
+  'The gateway did not serve the Decisions endpoint. Set judge.openai.route to "direct" to call OpenAI directly.';
+
+const gatewayNotServed = AiError.make({
+  method: "decide",
+  module: "OpenAiDecisions",
+  reason: new AiError.InvalidResponseError({ description: GATEWAY_NOT_SERVED }),
+});
+
+/** A `404`, or a body that is not JSON: what a gateway that does not serve `/decisions` answers. */
+const notServed = (error: HttpClientError.HttpClientError) =>
+  Match.value(error.reason).pipe(
+    Match.tag("StatusCodeError", ({ response }) => response.status === 404),
+    Match.tag("DecodeError", "EmptyBodyError", () => true),
+    Match.orElse(() => false),
+  );
+
 /** The label of a choice's value: the API's value is a string or a boolean. */
 const labelOf = (value: string | boolean) => `${value}`;
 
@@ -388,11 +406,17 @@ const providerAnswerOf = (
 
 /** What a `DecisionModel` over OpenAI needs to reach it. */
 export interface OpenAiDecisionsOptions {
-  readonly apiKey: Redacted.Redacted;
-  /** Where the API lives; `OPENAI_API_URL` when not set, such as a test's stub or a proxy. */
+  /** Sent as the bearer token; none through a gateway that holds the key or bills the call itself. */
+  readonly apiKey?: Redacted.Redacted | undefined;
+  /** Where the API lives; `OPENAI_API_URL` when not set, such as a test's stub or a gateway. */
   readonly apiUrl?: string | undefined;
   /** The pinned decision model, `judge.openai.model`. */
   readonly model: string;
+  /**
+   * Whether requests go through Cloudflare AI Gateway. A `404`, or a response that does not decode
+   * as a Decisions answer, is then `GATEWAY_NOT_SERVED`.
+   */
+  readonly viaGateway?: boolean | undefined;
 }
 
 /**
@@ -403,6 +427,7 @@ export interface OpenAiDecisionsOptions {
  * retry: `Judge` retries a `RateLimitError`.
  */
 export const make = Effect.fnUntraced(function* (options: OpenAiDecisionsOptions) {
+  const viaGateway = options.viaGateway === true;
   const base = yield* HttpClient.HttpClient;
   const client = base.pipe(
     HttpClient.mapRequest((request) =>
@@ -411,7 +436,11 @@ export const make = Effect.fnUntraced(function* (options: OpenAiDecisionsOptions
         HttpClientRequest.prependUrl(
           Option.getOrElse(Option.fromUndefinedOr(options.apiUrl), () => OPENAI_API_URL),
         ),
-        HttpClientRequest.bearerToken(Redacted.value(options.apiKey)),
+        (sent) =>
+          Option.match(Option.fromUndefinedOr(options.apiKey), {
+            onNone: () => sent,
+            onSome: (key) => HttpClientRequest.bearerToken(sent, Redacted.value(key)),
+          }),
         HttpClientRequest.acceptJson,
       ),
     ),
@@ -449,14 +478,19 @@ export const make = Effect.fnUntraced(function* (options: OpenAiDecisionsOptions
       const response = yield* client.execute(request).pipe(
         Effect.flatMap(decodeResponse),
         Effect.catchTags({
-          HttpClientError: mapHttpClientError,
+          HttpClientError: (error) =>
+            viaGateway && notServed(error)
+              ? Effect.fail(gatewayNotServed)
+              : mapHttpClientError(error),
           SchemaError: (error) =>
             Effect.fail(
-              AiError.make({
-                method: "decide",
-                module: "OpenAiDecisions",
-                reason: AiError.InvalidResponseError.fromSchemaError(error),
-              }),
+              viaGateway
+                ? gatewayNotServed
+                : AiError.make({
+                    method: "decide",
+                    module: "OpenAiDecisions",
+                    reason: AiError.InvalidResponseError.fromSchemaError(error),
+                  }),
             ),
         }),
       );

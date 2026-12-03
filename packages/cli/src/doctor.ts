@@ -16,7 +16,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { CliNotFound } from "./cli-model.ts";
 import { MainCheckout } from "./main-checkout.ts";
-import { DEFAULT_KEY_VARIABLES } from "./models.ts";
+import { plannerGateway, plannerGatewayToken, plannerKeyVariable } from "./models.ts";
 import { CAIRN_DIRECTORY, loadConfig } from "./workspace.ts";
 
 export interface CheckResult {
@@ -141,7 +141,8 @@ const hasSecret = (variable: string) =>
     Effect.orElseSucceed(() => false),
   );
 
-const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddConfig) {
+const plannerCheck = Effect.fn("doctor.planner")(function* (config: PrdddConfig) {
+  const planner = config.planner;
   if (planner.source === "cli") {
     const installed = yield* version(planner.cli, new CliNotFound({ cli: planner.cli }).message);
     return Result.match(installed, {
@@ -149,30 +150,35 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddCo
       onSuccess: (output) => check("planner", true, `${output} is on PATH`),
     });
   }
-  const variable = Option.getOrElse(
-    Option.fromUndefinedOr(planner.keyEnv),
-    () => DEFAULT_KEY_VARIABLES[planner.provider],
-  );
-  const present = yield* hasSecret(variable);
-  if (!present && planner.provider !== "openai-compatible")
+  // Through a gateway that holds the key or bills the call itself, no provider key is read.
+  const key = plannerKeyVariable(config);
+  const present = yield* Effect.transposeOption(Option.map(key, hasSecret));
+  // An openai-compatible endpoint may need no key, unless a provider-key gateway sends it.
+  const keyRequired =
+    planner.provider !== "openai-compatible" || Option.isSome(plannerGateway(config));
+  if (Option.exists(present, (set) => !set) && keyRequired)
     return check(
       "planner",
       false,
-      `${variable} is not set. Set it in the environment, or name another variable in planner.keyEnv in .cairn/config.json.`,
+      `${Option.getOrElse(key, () => "")} is not set. Set it in the environment, or name another variable in planner.keyEnv in .cairn/config.json.`,
     );
-  if (
-    Predicate.isNotUndefined(planner.gatewayTokenEnv) &&
-    !(yield* hasSecret(planner.gatewayTokenEnv))
-  )
+  const token = plannerGatewayToken(config);
+  if (Option.isSome(token) && !(yield* hasSecret(token.value.variable)))
     return check(
       "planner",
       false,
-      `${planner.gatewayTokenEnv} is not set. Set it in the environment, or remove planner.gatewayTokenEnv from .cairn/config.json.`,
+      `${token.value.variable} is not set. Set it in the environment, or remove ${token.value.field} from .cairn/config.json.`,
     );
   return check(
     "planner",
     true,
-    present ? `${variable} is set` : "no key needed for openai-compatible",
+    Option.match(key, {
+      onNone: () => "no provider key needed: the gateway holds or pays for it",
+      onSome: (variable) =>
+        Option.exists(present, (set) => set)
+          ? `${variable} is set`
+          : "no key needed for openai-compatible",
+    }),
   );
 });
 

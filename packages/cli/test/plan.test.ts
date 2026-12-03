@@ -854,7 +854,10 @@ it.effect("with the key set, every section, task and the stack is judged and rec
           Order.String,
         ),
       );
-      expect(Array.some(lines, String.includes("judge:"))).toBe(false);
+      // The one line about the judge names its route (`spec.judging.cloudflare-ai-gateway`).
+      expect(Array.filter(lines, String.includes("judge:"))).toEqual([
+        "judge: typesafe jev-1.14.0, direct",
+      ]);
     }),
   ),
 );

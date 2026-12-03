@@ -364,6 +364,34 @@
       "items": { "type": "string" },
       "description": "Path patterns for high-trust files, such as migrations and auth. A task that changes a matching file waits for a person's approval."
     },
+    "gateway": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The Cloudflare account ID the gateway belongs to."
+        },
+        "billing": {
+          "type": "string",
+          "enum": ["provider-key", "byok", "unified"],
+          "description": "Who pays for a call. `provider-key` sends the provider's key, so the provider account is billed and its credits apply; `byok` sends no key, and the gateway uses the key stored in it; `unified` sends no key, and the call is billed to the Cloudflare balance, not to OpenAI credits."
+        },
+        "id": { "type": "string", "minLength": 1, "description": "The gateway's name." },
+        "logging": {
+          "type": "string",
+          "enum": ["on", "off"],
+          "description": "Whether the gateway may log request bodies, which carry repository content. Each request says so in its own header; retention is set in the gateway."
+        },
+        "tokenEnv": {
+          "type": "string",
+          "description": "The name of the environment variable that holds the gateway token, never the token itself."
+        }
+      },
+      "required": ["accountId", "billing", "id", "logging"],
+      "additionalProperties": true,
+      "description": "The Cloudflare AI Gateway that API calls go through when their route is `gateway`."
+    },
     "judge": {
       "type": "object",
       "properties": {
@@ -435,6 +463,11 @@
               "minimum": 0,
               "maximum": 1,
               "description": "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is at or above this passes. Between `flag` and `pass` it is unsure."
+            },
+            "route": {
+              "type": "string",
+              "enum": ["gateway", "direct"],
+              "description": "Required when `judge.provider` is `openai`. `gateway` sends Decisions requests through the `gateway` block's Cloudflare AI Gateway, which is experimental until a real response has been checked; `direct` sends them to OpenAI."
             }
           },
           "additionalProperties": true,
@@ -460,7 +493,7 @@
       "properties": {
         "baseUrl": {
           "type": "string",
-          "description": "Where to send API requests in place of the provider, such as a Cloudflare AI Gateway. Required when `provider` is `openai-compatible`, or when `gatewayTokenEnv` is set."
+          "description": "Where to send API requests in place of the provider. Required when `provider` is `openai-compatible`. With `route` `gateway` it replaces the gateway's URL, and the `gateway` block's billing and logging still apply."
         },
         "cli": {
           "type": "string",
@@ -486,7 +519,7 @@
         },
         "gatewayTokenEnv": {
           "type": "string",
-          "description": "The name of the environment variable that holds an AI Gateway token, never the token itself. Read when `source` is `api`, and needs `baseUrl`."
+          "description": "The name of the environment variable that holds an AI Gateway token, never the token itself, in place of `gateway.tokenEnv`. Read only when `source` is `api` and `route` is `gateway`."
         },
         "keyEnv": {
           "type": "string",
@@ -500,6 +533,11 @@
           "type": "string",
           "enum": ["anthropic", "openai", "openrouter", "openai-compatible"],
           "description": "The API to call when `source` is `api`."
+        },
+        "route": {
+          "type": "string",
+          "enum": ["gateway", "direct"],
+          "description": "Required when `source` is `api`. `gateway` sends calls through the `gateway` block's Cloudflare AI Gateway; `direct` sends them to the provider."
         },
         "small": {
           "type": "string",

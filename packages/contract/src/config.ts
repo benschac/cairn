@@ -4,6 +4,41 @@ import { Route } from "./attempts.ts";
 import { Reasoning, Slug } from "./manifest.ts";
 import { MaxRefinementRounds } from "./refinement.ts";
 
+/**
+ * Cloudflare AI Gateway (`spec.judging.cloudflare-ai-gateway`). `provider-key` sends the provider's
+ * key, so the provider account is billed; `byok` sends none, and the gateway uses the key stored in
+ * it; `unified` sends none, and the call is billed to the Cloudflare balance.
+ */
+export const GatewayBilling = Schema.Literals(["provider-key", "byok", "unified"]);
+export type GatewayBilling = typeof GatewayBilling.Type;
+
+/** The `gateway` block: which gateway, its token's variable, how calls are billed and logged. */
+export const Gateway = Schema.Struct({
+  accountId: Schema.NonEmptyString.annotate({
+    description: "The Cloudflare account ID the gateway belongs to.",
+  }),
+  billing: GatewayBilling.annotate({
+    description:
+      "Who pays for a call. `provider-key` sends the provider's key, so the provider account is billed and its credits apply; `byok` sends no key, and the gateway uses the key stored in it; `unified` sends no key, and the call is billed to the Cloudflare balance, not to OpenAI credits.",
+  }),
+  id: Schema.NonEmptyString.annotate({ description: "The gateway's name." }),
+  logging: Schema.Literals(["on", "off"]).annotate({
+    description:
+      "Whether the gateway may log request bodies, which carry repository content. Each request says so in its own header; retention is set in the gateway.",
+  }),
+  tokenEnv: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        "The name of the environment variable that holds the gateway token, never the token itself.",
+    }),
+  ),
+});
+export type Gateway = typeof Gateway.Type;
+
+/** How API calls are sent: through the `gateway`, or straight to the provider. */
+export const ApiRoute = Schema.Literals(["gateway", "direct"]);
+export type ApiRoute = typeof ApiRoute.Type;
+
 /** The task categories the PRD names (`prd.outcomes.categories`), and what each is for. */
 const CATEGORIES = Array.map(
   [
@@ -109,7 +144,7 @@ const PlannerFields = Schema.Struct({
   baseUrl: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "Where to send API requests in place of the provider, such as a Cloudflare AI Gateway. Required when `provider` is `openai-compatible`, or when `gatewayTokenEnv` is set.",
+        "Where to send API requests in place of the provider. Required when `provider` is `openai-compatible`. With `route` `gateway` it replaces the gateway's URL, and the `gateway` block's billing and logging still apply.",
     }),
   ),
   cli: Schema.Literals(["claude", "codex"])
@@ -131,7 +166,7 @@ const PlannerFields = Schema.Struct({
   gatewayTokenEnv: Schema.optionalKey(
     Schema.String.annotate({
       description:
-        "The name of the environment variable that holds an AI Gateway token, never the token itself. Read when `source` is `api`, and needs `baseUrl`.",
+        "The name of the environment variable that holds an AI Gateway token, never the token itself, in place of `gateway.tokenEnv`. Read only when `source` is `api` and `route` is `gateway`.",
     }),
   ),
   keyEnv: Schema.optionalKey(
@@ -149,6 +184,12 @@ const PlannerFields = Schema.Struct({
   provider: PlannerProvider.annotate({
     description: "The API to call when `source` is `api`.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed("anthropic" as const))),
+  route: Schema.optionalKey(
+    ApiRoute.annotate({
+      description:
+        "Required when `source` is `api`. `gateway` sends calls through the `gateway` block's Cloudflare AI Gateway; `direct` sends them to the provider.",
+    }),
+  ),
   small: Schema.optionalKey(
     Schema.String.annotate({
       description:
@@ -182,23 +223,33 @@ const compatibleNeedsBaseUrl = Schema.makeFilter<typeof PlannerFields.Type>(
 );
 
 /**
- * `planner.baseUrl` is required when `planner.gatewayTokenEnv` is set and the source is "api": the
- * token is for the gateway, and a request that goes straight to a provider must not carry it. A CLI
- * planner ignores the field.
+ * `planner.gatewayTokenEnv` is read only on a `gateway` route: the token is for the gateway, and a
+ * direct call to a provider must not carry it. A CLI planner ignores the field.
  */
-const gatewayTokenNeedsBaseUrl = Schema.makeFilter<typeof PlannerFields.Type>(
-  ({ baseUrl, gatewayTokenEnv, source }) =>
-    source === "api" && Predicate.isNotUndefined(gatewayTokenEnv) && Predicate.isUndefined(baseUrl)
-      ? "planner.baseUrl is required when planner.source is api and planner.gatewayTokenEnv is set"
+const gatewayTokenNeedsGatewayRoute = Schema.makeFilter<typeof PlannerFields.Type>(
+  ({ gatewayTokenEnv, route, source }) =>
+    source === "api" && Predicate.isNotUndefined(gatewayTokenEnv) && route !== "gateway"
+      ? "planner.gatewayTokenEnv is set but planner.route is not gateway: a direct call must not carry the gateway token. Set planner.route to gateway, or remove planner.gatewayTokenEnv"
       : undefined,
+);
+
+/**
+ * `planner.route` is required when `planner.source` is "api": direct is never chosen for a person.
+ * A config written before the field fails here, and the message says what to add.
+ */
+const apiNeedsRoute = Schema.makeFilter<typeof PlannerFields.Type>(({ route, source }) =>
+  source === "api" && Predicate.isUndefined(route)
+    ? 'planner.route is required when planner.source is api: add "route": "gateway" to call through the Cloudflare AI Gateway in the gateway block, or "route": "direct" to call the provider'
+    : undefined,
 );
 
 const Planner = PlannerFields.annotate({
   description: "The model that writes the spec and drafts the tasks.",
 }).pipe(
   Schema.check(apiNeedsModel),
+  Schema.check(apiNeedsRoute),
   Schema.check(compatibleNeedsBaseUrl),
-  Schema.check(gatewayTokenNeedsBaseUrl),
+  Schema.check(gatewayTokenNeedsGatewayRoute),
 );
 
 /**
@@ -233,6 +284,12 @@ const OpenAiJudgeFields = Schema.Struct({
     description:
       "An OpenAI answer whose probability, or whose score scaled to 0 to 1, is at or above this passes. Between `flag` and `pass` it is unsure.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
+  route: Schema.optionalKey(
+    ApiRoute.annotate({
+      description:
+        "Required when `judge.provider` is `openai`. `gateway` sends Decisions requests through the `gateway` block's Cloudflare AI Gateway, which is experimental until a real response has been checked; `direct` sends them to OpenAI.",
+    }),
+  ),
 });
 
 /** `judge.openai.model` is pinned: a floating alias would change what the thresholds mean. */
@@ -327,6 +384,16 @@ const openAiPassAboveFlag = Schema.makeFilter<typeof JudgeFields.Type>(({ openai
     : undefined,
 );
 
+/**
+ * `judge.openai.route` is required when OpenAI is the provider. It is checked here rather than on
+ * `openai`, which decodes to its defaults when TypeSafe answers.
+ */
+const openAiNeedsRoute = Schema.makeFilter<typeof JudgeFields.Type>(({ openai, provider }) =>
+  provider === "openai" && Predicate.isUndefined(openai.route)
+    ? 'judge.openai.route is required when judge.provider is openai: add "route": "gateway" to call through the Cloudflare AI Gateway in the gateway block, or "route": "direct" to call OpenAI'
+    : undefined,
+);
+
 // Annotate before the checks: an annotation on a checked schema lands on its last check, and the
 // generated JSON Schema leaves out a check with no JSON Schema form, its description with it.
 const Judge = JudgeFields.annotate({
@@ -335,6 +402,7 @@ const Judge = JudgeFields.annotate({
   Schema.check(passAboveFlag),
   Schema.check(judgeGatewayNeedsBaseUrl),
   Schema.check(openAiPassAboveFlag),
+  Schema.check(openAiNeedsRoute),
 );
 
 const rate = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
@@ -531,7 +599,7 @@ const AttemptLimits = Schema.Struct({
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
 });
-export const Config = Schema.Struct({
+const ConfigFields = Schema.Struct({
   attempts: AttemptLimits.annotate({
     description: "When a task that keeps failing stops being tried again.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
@@ -554,6 +622,12 @@ export const Config = Schema.Struct({
         "Path patterns for high-trust files, such as migrations and auth. A task that changes a matching file waits for a person's approval.",
     })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(HUMAN_PATHS))),
+  gateway: Schema.optionalKey(
+    Gateway.annotate({
+      description:
+        "The Cloudflare AI Gateway that API calls go through when their route is `gateway`.",
+    }),
+  ),
   judge: Judge.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   planner: Planner.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   redact: Schema.Struct({
@@ -570,6 +644,30 @@ export const Config = Schema.Struct({
     .annotate({ description: "The config format's version. 1 is the only one." })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(1 as const))),
 });
+
+/**
+ * A `gateway` route needs the `gateway` block: its billing and logging apply to every request
+ * through the gateway, and `planner.baseUrl`, when set, replaces only the gateway's URL. A CLI
+ * planner reads no route.
+ */
+const plannerGatewayNeedsBlock = Schema.makeFilter<typeof ConfigFields.Type>(
+  ({ gateway, planner }) =>
+    planner.source === "api" && planner.route === "gateway" && Predicate.isUndefined(gateway)
+      ? "planner.route is gateway, so the gateway block is required (accountId, id, billing and logging), with or without planner.baseUrl, which replaces only the gateway URL: add a gateway block, or set planner.route to direct"
+      : undefined,
+);
+
+/** `judge.openai.route` "gateway" needs the `gateway` block when OpenAI is the judge. */
+const judgeGatewayNeedsBlock = Schema.makeFilter<typeof ConfigFields.Type>(({ gateway, judge }) =>
+  judge.provider === "openai" && judge.openai.route === "gateway" && Predicate.isUndefined(gateway)
+    ? "judge.openai.route is gateway, so the gateway block is required (accountId, id, billing and logging): add a gateway block, or set judge.openai.route to direct"
+    : undefined,
+);
+
+export const Config = ConfigFields.pipe(
+  Schema.check(plannerGatewayNeedsBlock),
+  Schema.check(judgeGatewayNeedsBlock),
+);
 export type Config = typeof Config.Type;
 
 /** The `conflicts` block of a config. */

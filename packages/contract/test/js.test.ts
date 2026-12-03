@@ -45,9 +45,15 @@ it.prop("parseEvent decodes what the event schema encodes", [Event], ([event]) =
   expect(parseEvent(line)).toEqual(event);
 });
 
-it.prop("parseConfig decodes what the config schema encodes", [Config], ([config]) => {
-  expect(parseConfig(Schema.encodeSync(Config)(config))).toEqual(config);
-});
+// Config's cross-field checks refuse most generated configs, and each refused one is a discard.
+it.prop(
+  "parseConfig decodes what the config schema encodes",
+  [Config],
+  ([config]) => {
+    expect(parseConfig(Schema.encodeSync(Config)(config))).toEqual(config);
+  },
+  { arbitrary: { maxDiscards: 10_000 } },
+);
 
 it.prop("parseManifest names the field it refused", [Manifest], ([manifest]) => {
   const input = { ...Schema.encodeSync(Manifest)(manifest), feature: "Not Kebab" };

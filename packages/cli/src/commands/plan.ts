@@ -125,7 +125,13 @@ import { hotspotLinesOf } from "../hotspots.ts";
 import { Judge, JudgeError, inputHashesOf } from "../judge.ts";
 import { RunLog } from "../run-log.ts";
 import { MainCheckout } from "../main-checkout.ts";
-import { effortFor, livePlannerModels, openAiJudgeKeyVariable } from "../models.ts";
+import {
+  effortFor,
+  livePlannerModels,
+  openAiJudgeGateway,
+  openAiJudgeKeyVariable,
+  plannerGateway,
+} from "../models.ts";
 import { planDocuments, type PlanDocuments } from "../plan-documents.ts";
 import { Planner, PlannerError } from "../planner.ts";
 import { breakdownLines, breakdownOf } from "../print-run.ts";
@@ -223,6 +229,28 @@ export const judgingSkipped = (config: PrdddConfig) =>
   config.judge.provider === "openai"
     ? `${JUDGING_SKIPPED_PREFIX} set ${openAiJudgeKeyVariable(config)} to judge with OpenAI, or set judge.provider to typesafe.`
     : JUDGING_SKIPPED;
+
+/**
+ * The line `prd plan` prints about its judge (`spec.judging.cloudflare-ai-gateway`): provider,
+ * model and route, so the route is never implied. OpenAI through a gateway is `experimental` until
+ * a person has checked a real response through theirs.
+ */
+export const judgeLine = (config: PrdddConfig) =>
+  config.judge.provider === "openai"
+    ? `judge: openai ${config.judge.openai.model}, ${Option.isSome(openAiJudgeGateway(config)) ? "gateway (experimental)" : "direct"}`
+    : `judge: typesafe ${config.judge.model}, ${Predicate.isUndefined(config.judge.gatewayTokenEnv) ? "direct" : "gateway"}`;
+
+/** What `prd plan` prints when a call goes through a gateway under Unified Billing. */
+export const UNIFIED_BILLING =
+  "AI Gateway billing is unified: these calls are billed to the Cloudflare balance and do not use OpenAI credits.";
+
+/** Whether a call of the run is billed through Unified Billing: the planner's, or the judge's when it judges. */
+const billedUnified = (config: PrdddConfig, judged: boolean) =>
+  Array.some(
+    [plannerGateway(config), judged ? openAiJudgeGateway(config) : Option.none()],
+    (gateway) => Option.exists(gateway, ({ billing }) => billing === "unified"),
+  );
+
 export const UP_TO_DATE = "The plan is up to date.";
 export const PART_UP_TO_DATE = "This part is up to date.";
 export const NOT_PLANNED_YET = "Not planned yet:";
@@ -459,13 +487,17 @@ const undoOf = (answer: string): Option.Option<number> =>
  * The judge of the judging checkpoints (`spec.judging.checkpoints`), when the run was given one.
  * It is asked for, not required (`spec.refactors.optional-services`): `prd plan` provides a
  * `Judge` only when `TYPESAFE_API_KEY` or `judge.gatewayTokenEnv` is set
- * (`Judge.whenConfigured`). Without one, the first call prints once that judging was skipped.
+ * (`Judge.whenConfigured`). Without one, the first call prints once that judging was skipped; with
+ * one, it prints `judgeLine`. Either way it then says when a call is billed through Unified Billing.
  */
 const judging = Effect.fn("plan.judging")(function* (told: Ref.Ref<boolean>, config: PrdddConfig) {
   const judge = yield* Effect.serviceOption(Judge);
   const already = yield* Ref.getAndSet(told, true);
-  if (Option.isNone(judge) && !already) {
-    yield* Console.log(judgingSkipped(config));
+  if (!already) {
+    yield* Console.log(Option.isNone(judge) ? judgingSkipped(config) : judgeLine(config));
+    if (billedUnified(config, Option.isSome(judge))) {
+      yield* Console.log(UNIFIED_BILLING);
+    }
   }
   return judge;
 });

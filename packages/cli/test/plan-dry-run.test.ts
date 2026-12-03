@@ -159,7 +159,7 @@ it.effect("--provider and --model replace the config's planner for the run", () 
   inRepository(
     Effect.gen(function* () {
       const { run, snapshot } = yield* setup({
-        "config.json": '{"planner":{"source":"cli","cli":"codex"}}',
+        "config.json": '{"planner":{"source":"cli","cli":"codex","route":"direct"}}',
         "prd.md": PRD,
       });
       const before = yield* snapshot;

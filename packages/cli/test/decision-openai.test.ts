@@ -90,7 +90,10 @@ const deciding = (fixture: Fixture, failure?: Failure) =>
 const configOf = Schema.decodeSync(PrdddConfig);
 const defaults = configOf({});
 const openaiConfig = configOf({
-  judge: { openai: { flag: 0.2, minProbability: 0.85, pass: 0.8 }, provider: "openai" },
+  judge: {
+    openai: { flag: 0.2, minProbability: 0.85, pass: 0.8, route: "direct" },
+    provider: "openai",
+  },
 });
 
 /** A `Judge` over OpenAI and the stub, with `Wire` to read what was sent. */
@@ -486,7 +489,9 @@ it.effect("a missing OPENAI_API_KEY makes judging skip with a message that names
 
 it.effect("judge.openai.keyEnv names the variable the key is read from", () =>
   Effect.gen(function* () {
-    const own = configOf({ judge: { openai: { keyEnv: "JUDGE_OPENAI_KEY" }, provider: "openai" } });
+    const own = configOf({
+      judge: { openai: { keyEnv: "JUDGE_OPENAI_KEY", route: "direct" }, provider: "openai" },
+    });
     const fallback = yield* availableWith(own, { OPENAI_API_KEY: "k" });
     const named = yield* availableWith(own, { JUDGE_OPENAI_KEY: "k" });
     expect([fallback, named]).toEqual([false, true]);

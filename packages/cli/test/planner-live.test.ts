@@ -97,7 +97,11 @@ const configOf = (planner: {
   readonly small?: string;
 }) =>
   Schema.decodeSync(PrdddConfig)({
-    planner: Struct.assign(planner, { provider: "anthropic" as const, source: "api" as const }),
+    planner: Struct.assign(planner, {
+      provider: "anthropic" as const,
+      route: "direct" as const,
+      source: "api" as const,
+    }),
   });
 
 const apiConfig = configOf({ model: "test-model" });
@@ -384,6 +388,7 @@ const providerConfig = (provider: (typeof Providers)[number]["provider"], keyEnv
       baseUrl: "https://gateway.test/v1",
       model: "test-model",
       provider,
+      route: "direct",
       source: "api",
       ...(keyEnv === undefined ? {} : { keyEnv }),
     },
@@ -443,12 +448,15 @@ const GATEWAY_HEADER = "cf-aig-authorization";
 /** A token as a gateway issues it: a header value with nothing a stub would have to escape. */
 const GatewayToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9._-]{8,40}$/u));
 
+/** An api planner through a gateway at `baseUrl`, whose token is `planner.gatewayTokenEnv` when given. */
 const gatewayConfig = (provider: typeof ApiProvider.Type, gatewayTokenEnv?: string) =>
   Schema.decodeSync(PrdddConfig)({
+    gateway: { accountId: "acct", billing: "provider-key", id: "gw", logging: "off" },
     planner: {
       baseUrl: "https://gateway.test/v1",
       model: "test-model",
       provider,
+      route: "gateway",
       source: "api",
       ...(gatewayTokenEnv === undefined ? {} : { gatewayTokenEnv }),
     },

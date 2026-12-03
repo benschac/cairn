@@ -117,7 +117,7 @@ it.effect(
         yield* fs.makeDirectory(directory);
         yield* fs.writeFileString(
           file,
-          '{"planner":{"source":"api","provider":"anthropic","model":"demo"}}',
+          '{"planner":{"source":"api","route":"direct","provider":"anthropic","model":"demo"}}',
         );
         const missing = yield* run();
         expect(missing.code).toBe(1);
@@ -126,7 +126,7 @@ it.effect(
         );
         yield* fs.writeFileString(
           file,
-          '{"planner":{"source":"api","provider":"anthropic","model":"demo","keyEnv":"MY_KEY","gatewayTokenEnv":"TOKEN","baseUrl":"https://example.org"}}',
+          '{"gateway":{"accountId":"a","id":"g","billing":"provider-key","logging":"off"},"planner":{"source":"api","route":"gateway","provider":"anthropic","model":"demo","keyEnv":"MY_KEY","gatewayTokenEnv":"TOKEN"}}',
         );
         expect((yield* run()).out).toContain("MY_KEY is not set");
         const env = { PATH: "/usr/bin:/bin", MY_KEY: "never-print-this" };
@@ -136,7 +136,7 @@ it.effect(
         expect(pass.out).not.toMatch(/never-print-this|secret-token-value/);
         yield* fs.writeFileString(
           file,
-          '{"planner":{"source":"api","provider":"openai-compatible","model":"demo","baseUrl":"http://localhost:4000"}}',
+          '{"planner":{"source":"api","route":"direct","provider":"openai-compatible","model":"demo","baseUrl":"http://localhost:4000"}}',
         );
         expect((yield* run()).out).toMatch(/ok +planner +no key needed/);
       }),
