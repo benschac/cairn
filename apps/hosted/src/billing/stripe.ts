@@ -5,7 +5,12 @@ import { HostedEnv } from "../env.ts";
 /** Inject a configured SDK in local fixture tests. Production uses fetch and Web Crypto. */
 export class BillingStripe extends Context.Service<
   BillingStripe,
-  { client: () => Stripe; signingSecret: string }
+  {
+    client: () => Stripe;
+    signingSecret: string;
+    /** Set by the fixture provider (`fixture.ts`): checkout applies the plan at once and no Stripe call is made. */
+    fixture?: true;
+  }
 >()("@prddd/hosted/BillingStripe") {
   static readonly layer = Layer.effect(
     BillingStripe,
