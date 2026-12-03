@@ -4,6 +4,7 @@ import { statusCountsOf } from "@prddd/core/status-tree";
 import { Array, DateTime, Duration, Match, Number, Option, String, Struct } from "effect";
 
 import { detailLinesOf } from "./detail.ts";
+import { keysFor } from "./keys.ts";
 import type { DetailLine, Piece, Tone } from "./detail.ts";
 import { blank, plain, put } from "./frame.ts";
 import type { Frame, Style } from "./frame.ts";
@@ -18,6 +19,9 @@ import type { Symbols } from "./symbols.ts";
  * row gives up indent, never its status or its ID.
  */
 const INDENT_RESERVE = 24;
+
+/** Columns between two keys on the bottom line. */
+const KEY_GAP = 3;
 
 /** At this width or more, the tree and the selected task show side by side. */
 const TWO_PANES = 100;
@@ -287,33 +291,67 @@ const drawDetail = (
   );
 };
 
-/** The keys `update` acts on now, drawn on the bottom line. */
-const keysText = (model: WatchModel) =>
-  model.screen === "task" ? "Up/Down: scroll   Ctrl-C: quit" : "Up/Down: move   Ctrl-C: quit";
+/**
+ * The keys `update` acts on now, packed into as many bottom lines as the width needs, so no key that
+ * works is cut off in a narrow terminal.
+ */
+const legendOf = (model: WatchModel): ReadonlyArray<string> =>
+  Array.reduce(
+    Array.map(keysFor(model), ({ label, name }) => `${name}: ${label}`),
+    [""],
+    (lines, entry) => {
+      const last = Option.getOrElse(Array.last(lines), () => "");
+      return String.isEmpty(last)
+        ? Array.append(Array.dropRight(lines, 1), entry)
+        : widthOf(last) + KEY_GAP + widthOf(entry) <= model.size.columns
+          ? Array.append(Array.dropRight(lines, 1), `${last}${String.repeat(KEY_GAP)(" ")}${entry}`)
+          : Array.append(lines, entry);
+    },
+  );
 
-const bodyOf = (model: WatchModel, trace: Trace, frame: Frame): Frame => {
-  const { columns, rows: height } = model.size;
+/** What sits between the body and the keys: the notice, the filter, and the key list when it is open. */
+const footersOf = (model: WatchModel): ReadonlyArray<Line> => {
   const symbols = symbolsFor(model.terminal.unicode);
   const hasFilter =
     String.isNonEmpty(model.filter.text) ||
     model.filter.isEditing ||
     Option.isSome(model.filter.maybeStatus);
-  const footers = Array.getSomes([
-    Option.map(model.maybeNotice, (notice) => textLine(notice, "plain")),
-    hasFilter
-      ? Option.some(
-          textLine(
-            `Filter: ${model.filter.text}${model.filter.isEditing ? "_" : ""}${Option.match(
-              model.filter.maybeStatus,
-              { onNone: () => "", onSome: (status) => `  status: ${symbols.status[status].word}` },
-            )}`,
-            "plain",
-          ),
-        )
-      : Option.none(),
-  ]);
+  const keyList = model.isShowingHelp
+    ? Array.map(keysFor(model), ({ help, name }) =>
+        textLine(`${String.padEnd(12)(name)} ${help}`, "plain"),
+      )
+    : [];
+  return Array.appendAll(
+    Array.getSomes([
+      Option.map(model.maybeNotice, (notice) => textLine(notice, "plain")),
+      hasFilter
+        ? Option.some(
+            textLine(
+              `Filter: ${model.filter.text}${model.filter.isEditing ? "_" : ""}${Option.match(
+                model.filter.maybeStatus,
+                {
+                  onNone: () => "",
+                  onSome: (status) => `  status: ${symbols.status[status].word}`,
+                },
+              )}`,
+              "plain",
+            ),
+          )
+        : Option.none(),
+    ]),
+    keyList,
+  );
+};
+
+const bodyOf = (model: WatchModel, trace: Trace, frame: Frame): Frame => {
+  const { columns, rows: height } = model.size;
+  const symbols = symbolsFor(model.terminal.unicode);
+  const footers = footersOf(model);
   const top = Option.isSome(model.maybeError) ? 2 : 1;
-  const bodyHeight = Number.max(height - 1 - top - Array.length(footers), 0);
+  const bodyHeight = Number.max(
+    height - Array.length(legendOf(model)) - top - Array.length(footers),
+    0,
+  );
   const rows = rowsOf(trace, model.filter);
   const selected = Option.flatMap(model.maybeSelected, (key) =>
     Array.findFirst(rows, (row) => row.key === key),
@@ -360,11 +398,28 @@ export const view = (model: WatchModel): Frame => {
   });
   const withTop = Option.match(model.maybeTrace, {
     onNone: () =>
-      drawPieces(model, withError, 0, 0, columns, [
-        { text: "prd watch", tone: "bold" },
-        { text: "  waiting for the first trace", tone: "dim" },
-      ]),
+      Array.reduce(
+        footersOf(model),
+        drawPieces(model, withError, 0, 0, columns, [
+          { text: "prd watch", tone: "bold" },
+          { text: "  waiting for the first trace", tone: "dim" },
+        ]),
+        (drawn, footer, at) =>
+          drawPieces(
+            model,
+            drawn,
+            0,
+            (Option.isSome(model.maybeError) ? 2 : 1) + at,
+            columns,
+            footer.pieces,
+          ),
+      ),
     onSome: (trace) => bodyOf(model, trace, topLine(model, trace, withError)),
   });
-  return drawPieces(model, withTop, 0, rows - 1, columns, [{ text: keysText(model), tone: "dim" }]);
+  const legend = legendOf(model);
+  return Array.reduce(legend, withTop, (drawn, line, at) =>
+    drawPieces(model, drawn, 0, rows - Array.length(legend) + at, columns, [
+      { text: line, tone: "dim" },
+    ]),
+  );
 };
