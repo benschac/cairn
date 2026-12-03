@@ -275,3 +275,15 @@ An orchestrator appends these fields to `events.jsonl` with `appendEvent` from
   events it must ignore.
 - Effect code uses `it.effect`.
 - A test has to be able to fail: break the behaviour and watch the test catch it.
+
+## Hosted stack
+
+- Start it with `pnpm dev:hosted` and read the `open` line for the address.
+- Sign in as a seeded person by entering their address and opening the link
+  the terminal prints.
+- Start again with `pnpm dev:hosted --reset` to wipe the data.
+- Each worktree has its own stack and its own address.
+- The stack is for looking. Tests go in the Workers test pool as before.
+- An agent that changes a hosted screen or route opens it in the running local
+  stack before it opens a pull request, and says in the pull request what it
+  looked at.
