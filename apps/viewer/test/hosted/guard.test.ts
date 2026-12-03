@@ -29,30 +29,23 @@ const isExplore = HostedRoute.guards.Explore;
 
 it.prop(
   "signed out, only Explore and the reader are open, and every other route asks for a sign-in",
-  [Schema.String, Schema.String, Schema.String],
-  ([workspace, document, rest]) => {
-    const params = { document, workspace };
-    Array.forEach(
-      [HostedRoute.Explore(), HostedRoute.Reader({ params: Struct.assign(params, { "*": rest }) })],
-      (route) => {
-        expect(guard(route, signedOut)).toEqual(Guarded.Open());
-      },
-    );
-    Array.forEach(
-      [
-        HostedRoute.Home(),
-        HostedRoute.Edit({ params }),
-        HostedRoute.History({ params }),
-        HostedRoute.Revision({ params: Struct.assign(params, { revision: "rev_aaaaaaaaaaaa" }) }),
-        HostedRoute.Members({ params: { workspace } }),
-        HostedRoute.Agents({ params: { workspace } }),
-        HostedRoute.Billing({ params: { workspace } }),
-        workspaceRoute(workspace),
-      ],
-      (route) => {
-        expect(guard(route, signedOut)).toEqual(Guarded.SignInFirst());
-      },
-    );
+  [HostedRoute],
+  ([route]) => {
+    const expected = HostedRoute.match(route, {
+      Agents: () => Guarded.SignInFirst(),
+      Billing: () => Guarded.SignInFirst(),
+      Edit: () => Guarded.SignInFirst(),
+      Explore: () => Guarded.Open(),
+      History: () => Guarded.SignInFirst(),
+      Home: () => Guarded.SignInFirst(),
+      Invite: () => Guarded.SignInFirst(),
+      Members: () => Guarded.SignInFirst(),
+      Reader: () => Guarded.Open(),
+      Revision: () => Guarded.SignInFirst(),
+      Shared: () => Guarded.SignInFirst(),
+      Workspace: () => Guarded.SignInFirst(),
+    });
+    expect(guard(route, signedOut)).toEqual(expected);
   },
 );
 

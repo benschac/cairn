@@ -193,6 +193,7 @@ const prdOnlyReaderView = (
         onNone: () => null,
         onSome: (card) =>
           h.div
+            .attr("data-reader-card", "")
             .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
             .children(card),
       }),
