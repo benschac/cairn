@@ -48,7 +48,7 @@ export default {
                   Console.log(`scheduled: ${pending} pending revocations`),
                 ),
                 // A failed count is only a missing log line: it never holds back the jobs below.
-                Effect.ignore,
+                Effect.catch(() => Console.log("scheduled: could not count pending revocations")),
               ),
               retryRevocations,
               backfillPublicSearch,
