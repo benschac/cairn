@@ -121,21 +121,34 @@ const titleOf = (state: unknown) =>
 /** The config every field of which is its default. */
 export const defaults = Schema.decodeSync(PrdddConfig)({});
 
+/**
+ * A decision model that answers from `script`. `onAsk` runs for each request, and `metadata` is the
+ * response metadata each one carries, such as a reported cost.
+ */
+export const scriptedDecisions = (
+  script: Script = {},
+  options: {
+    readonly metadata?: Readonly<Record<string, { readonly costUsd: number }>>;
+    readonly onAsk?: Effect.Effect<void>;
+  } = {},
+) =>
+  Layer.effect(
+    DecisionModel.DecisionModel,
+    DecisionModel.make({
+      decide: (request) =>
+        Effect.as(
+          Option.getOrElse(Option.fromUndefinedOr(options.onAsk), () => Effect.void),
+          {
+            answers: Record.map(request.decisions, (decision, name) =>
+              answerFor(titleOf(request.state), name, decision, script),
+            ),
+            ...(options.metadata === undefined ? {} : { metadata: options.metadata }),
+            usage: { inputTokens: 1, outputTokens: 1 },
+          },
+        ),
+    }),
+  );
+
 /** The real `Judge` over a decision model that answers from `script`, so verdicts are the real ones. */
 export const scriptedJudge = (script: Script = {}) =>
-  Judge.layerWith(defaults).pipe(
-    Layer.provide(
-      Layer.effect(
-        DecisionModel.DecisionModel,
-        DecisionModel.make({
-          decide: (options) =>
-            Effect.succeed({
-              answers: Record.map(options.decisions, (decision, name) =>
-                answerFor(titleOf(options.state), name, decision, script),
-              ),
-              usage: { inputTokens: 1, outputTokens: 1 },
-            }),
-        }),
-      ),
-    ),
-  );
+  Judge.layerWith(defaults).pipe(Layer.provide(scriptedDecisions(script)));

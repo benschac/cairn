@@ -1,6 +1,6 @@
-import { JudgeFlagged } from "../operations/tool-error.ts";
+import { JudgeFlagged, ToolFailure, toolFailure } from "../operations/tool-error.ts";
 import { JudgmentTarget, Judgments } from "@prddd/contract";
-import type { Config, Judgment, Manifest, ManifestTask } from "@prddd/contract";
+import type { Config, Judgment, Manifest, ManifestTask, OperationError } from "@prddd/contract";
 import { routingOf } from "@prddd/core/catalog";
 import { inputsOf } from "@prddd/core/judging/questions";
 import { activeJudge, policyOf, taskRecommendation, verdictOf } from "@prddd/core/judging/verdicts";
@@ -23,11 +23,12 @@ import {
 import { Command, Flag } from "effect/cli";
 
 import { liveJudgeOperation } from "../operations/judge.ts";
-import { runOperation } from "../operations/run.ts";
+import { errorOf, runOperation } from "../operations/run.ts";
 import { reportOperationError } from "../operations/cli.ts";
 import { WriteLog, writeFileAtomic } from "../write-log.ts";
 import { replaceFile } from "../atomic-write.ts";
-import { Judge } from "../judge.ts";
+import { compareLive } from "../evaluate.ts";
+import { Judge, JudgeError } from "../judge.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { checkedEntry } from "../operations/paths.ts";
 import {
@@ -292,6 +293,39 @@ export const judgePlan = Effect.fn("judgePlan")(function* (options: JudgeOptions
   return options.strict && flags > 0 ? yield* new JudgeFlagged({ flags }) : written;
 });
 
+/** The ids in `--tasks`: comma-separated, with the blanks left out. */
+const taskIdsOf = (text: string) =>
+  Array.filter(Array.map(String.split(text, ","), String.trim), String.isNonEmpty);
+
+/**
+ * A failure of `--compare` as the CLI reports it. A `JudgeError` keeps its message, which names the
+ * model with no price or the task the manifest lacks; anything else is reported as an operation
+ * would report it.
+ */
+const compareFailure = (error: unknown): OperationError =>
+  errorOf(
+    Schema.is(JudgeError)(error)
+      ? new ToolFailure({
+          code: "compare-failed",
+          detail: error.message,
+          hint: "Check --tasks, judge.evaluation and routing.catalog in .cairn/config.json.",
+        })
+      : toolFailure("compare-failed", "Check the judge configuration.")(error),
+    [],
+  );
+
+/**
+ * `prd judge --compare --tasks <ids>` (`spec.judging.comparing-decision-providers`): asks both
+ * providers, within the budget, and records the requests in `cairn.db`. A person runs it: it is a
+ * paid run, and no other command starts it.
+ */
+const compare = (tasks: Option.Option<string>) =>
+  Option.match(tasks, {
+    onNone: () =>
+      Effect.fail(new JudgeError({ reason: "prd judge --compare needs --tasks <ids>" })),
+    onSome: (ids) => compareLive(taskIdsOf(ids)),
+  }).pipe(Effect.mapError(compareFailure), reportOperationError);
+
 export const judgeCommand = Command.make(
   "judge",
   {
@@ -303,10 +337,28 @@ export const judgeCommand = Command.make(
       Flag.withDescription("Exit 1 when any judgment is a flag"),
       Flag.withDefault(false),
     ),
-  },
-  (options) =>
-    // Progress is a line on standard error, so standard output keeps only the judgments.
-    runOperation(liveJudgeOperation, options, (message) => Console.error(message)).pipe(
-      reportOperationError,
+    compare: Flag.Boolean("compare").pipe(
+      Flag.withDescription(
+        "Ask TypeSafe and OpenAI the questions of the tasks in --tasks, record the answers in cairn.db and print them beside the manifest's. A paid run, limited by judge.evaluation",
+      ),
+      Flag.withDefault(false),
     ),
+    tasks: Flag.optional(
+      Flag.String("tasks").pipe(
+        Flag.withDescription("With --compare: the task IDs to ask about, separated by commas"),
+      ),
+    ),
+  },
+  ({ compare: comparing, tasks, ...options }) =>
+    comparing
+      ? compare(tasks)
+      : Option.isSome(tasks)
+        ? Effect.fail(new JudgeError({ reason: "--tasks needs --compare" })).pipe(
+            Effect.mapError(compareFailure),
+            reportOperationError,
+          )
+        : // Progress is a line on standard error, so standard output keeps only the judgments.
+          runOperation(liveJudgeOperation, options, (message) => Console.error(message)).pipe(
+            reportOperationError,
+          ),
 ).pipe(Command.withDescription("Judge the spec and manifest again and write judgments.json"));

@@ -247,6 +247,24 @@ const OpenAiJudge = OpenAiJudgeFields.annotate({
 }).pipe(Schema.check(openAiModelPinned));
 
 /**
+ * The limits of `prd judge --compare` (`spec.judging.comparing-decision-providers`): the comparison
+ * is the one paid run the judge makes, so it stops at whichever limit comes first.
+ */
+const EvaluationFields = Schema.Struct({
+  budgetUsd: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
+    .annotate({
+      description:
+        "The most, in US dollars, a comparison may spend. It stops before a request whose estimated cost would take the total past this.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(5))),
+  maxRequests: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
+    .annotate({
+      description: "The most requests a comparison may send, across both providers.",
+    })
+    .pipe(Schema.withDecodingDefaultKey(Effect.succeed(60))),
+});
+
+/**
  * The judge's fields (`spec.contract.config`). `gatewayTokenEnv` names the variable holding a
  * Cloudflare AI Gateway token, never the token itself.
  */
@@ -261,6 +279,10 @@ const JudgeFields = Schema.Struct({
         "Where to send judge requests in place of TypeSafe, such as a Cloudflare AI Gateway. Required when `gatewayTokenEnv` is set.",
     }),
   ),
+  evaluation: EvaluationFields.annotate({
+    description:
+      "The budget of `prd judge --compare`, which asks both decision providers the same task questions.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   flag: Unit.annotate({
     description: "An answer whose probability is below this is flagged. Must be less than `pass`.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.3))),

@@ -58,7 +58,7 @@ export class JudgeError extends Schema.TaggedError<JudgeError, { readonly brand:
 }
 
 /** How a target is named in a message; also the key that matches a previous judgment to it. */
-const nameOf: (target: JudgmentTarget) => string = JudgmentTarget.match({
+export const nameOf: (target: JudgmentTarget) => string = JudgmentTarget.match({
   draft: ({ title }) => `draft "${title}"`,
   file: ({ path }) => `file ${path}`,
   prd: ({ id }) => `PRD section ${id}`,
@@ -155,14 +155,28 @@ const answerOf = (outcome: Outcome, provider: Config["judge"]["provider"]): Answ
               },
   });
 
-/** One target's request: its hash, the questions it asks, and the call that answers them. */
-interface Request {
-  readonly ask: Effect.Effect<
-    ReadonlyArray<readonly [JudgmentQuestion, Outcome]>,
-    AiError.AiError,
-    DecisionModel.DecisionModel
-  >;
+/**
+ * What a request came back with: each question's outcome, the tokens the provider reported, and
+ * its response metadata, which may carry a reported cost.
+ */
+export interface Reply {
+  readonly metadata: Readonly<Record<string, unknown>>;
+  readonly outcomes: ReadonlyArray<readonly [JudgmentQuestion, Outcome]>;
+  readonly usage: {
+    readonly inputTokens?: number | undefined;
+    readonly outputTokens?: number | undefined;
+  };
+}
+
+/**
+ * One target's request: its hash, the JSON the hash is of, the questions it asks, and the call that
+ * answers them.
+ */
+export interface Request {
+  readonly ask: Effect.Effect<Reply, AiError.AiError, DecisionModel.DecisionModel>;
   readonly hash: Sha256Hex;
+  /** The input as it is sent, encoded as JSON: what `hash` is the SHA-256 of. */
+  readonly json: string;
   readonly questions: ReadonlyArray<JudgmentQuestion>;
   readonly target: JudgmentTarget;
 }
@@ -215,14 +229,16 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
   // `Decision.make` throws on no decisions, so a target left with none asks nothing.
   const asked = (narrowed: Decision.Definition<S, Record<string, Asked>>) =>
     DecisionModel.decideSettled(narrowed, { input }).pipe(
-      Effect.map(({ outcomes }) =>
-        Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
+      Effect.map(({ metadata, outcomes, usage }): Reply => ({
+        metadata,
+        outcomes: Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
           isQuestion(question) ? Result.succeed([question, outcome] as const) : Result.failVoid,
         ),
-      ),
+        usage,
+      })),
     );
   const ask = Array.isReadonlyArrayEmpty(questions)
-    ? Effect.succeed<ReadonlyArray<readonly [JudgmentQuestion, Outcome]>>([])
+    ? Effect.succeed<Reply>({ metadata: {}, outcomes: [], usage: {} })
     : asked(
         Array.length(questions) === Record.size(definition.decisions)
           ? definition
@@ -236,6 +252,7 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
     Effect.map((encodedJson): Request => ({
       ask,
       hash: Sha256Hex.make(createHash("sha256").update(encodedJson).digest("hex")),
+      json: encodedJson,
       questions,
       target,
     })),
@@ -250,7 +267,7 @@ const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["
  * One request per spec section, then per task, then per PRD section, then the stack, then per
  * file, each asking what `asks` keeps.
  */
-const requestsOf = (
+export const requestsOf = (
   inputs: JudgingInputs,
   models: Models,
   categories: Categories,
@@ -356,9 +373,9 @@ export const inputHashesOf = (
  * A request's outcomes as new judgments: round 1, action `none`, verdicts from `verdictOf` against
  * the thresholds of the provider that answered, and that provider and its pinned model recorded.
  */
-const judgmentsOf = (
+export const judgmentsOf = (
   request: Request,
-  outcomes: ReadonlyArray<readonly [JudgmentQuestion, Outcome]>,
+  outcomes: Reply["outcomes"],
   judge: Config["judge"],
 ) =>
   Effect.map(DateTime.now, (at) => {
@@ -482,7 +499,7 @@ export class Judge extends Context.Service<
             Effect.mapError(
               (error) => new JudgeError({ reason: error.message, target: request.target }),
             ),
-            Effect.flatMap((answers) => judgmentsOf(request, answers, config.judge)),
+            Effect.flatMap(({ outcomes }) => judgmentsOf(request, outcomes, config.judge)),
           );
 
         const judge = Effect.fn("Judge.judge")(function* (

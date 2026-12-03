@@ -103,6 +103,7 @@ it.effect("a database file keeps its sessions, and its migration runs once", () 
       { migration_id: 5, name: "usage_reports" },
       { migration_id: 6, name: "plan_decisions" },
       { migration_id: 7, name: "operation_leases" },
+      { migration_id: 8, name: "evaluations" },
     ]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -295,6 +296,7 @@ it.effect(
       yield* upgrade;
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
+        yield* sql`drop table evaluations`;
         yield* sql`drop table usage_reports`;
         yield* sql`drop table plan_decisions`;
         yield* sql`alter table operations drop column renewed_at`;
@@ -324,6 +326,7 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
     yield* upgrade;
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
+      yield* sql`drop table evaluations`;
       yield* sql`drop table usage_reports`;
       yield* sql`alter table operations drop column renewed_at`;
       yield* sql`delete from effect_sql_migrations where migration_id>=6`;
@@ -345,6 +348,7 @@ it.effect("a decision saved by an earlier preview survives the reordered migrati
         { name: "usage_reports" },
         { name: "plan_decisions" },
         { name: "operation_leases" },
+        { name: "evaluations" },
       ]);
     }).pipe(Effect.provide(connection));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
