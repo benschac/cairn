@@ -194,6 +194,7 @@ it.effect(
       const callbacks = {
         checkInvitation: () => Promise.resolve(),
         membershipLimit: () => Promise.resolve(100),
+        sendCloudflareLink: () => Promise.resolve(),
         sendSignInLink: () => Promise.resolve(),
         sessionCreated: () => Promise.resolve(),
         userCreated: () => Promise.resolve(),

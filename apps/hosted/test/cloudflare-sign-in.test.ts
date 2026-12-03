@@ -209,32 +209,35 @@ const startsSession = (response: Response) =>
 
 const SignInReply = Schema.Struct({ url: Schema.String });
 
+/** Posts `payload` as JSON to `path` from `jar`, as the viewer does. */
+const postJson = Effect.fn("postJson")(function* (jar: Browser, path: string, payload: unknown) {
+  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(payload);
+  return yield* visit(jar, path, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin },
+    body,
+  });
+});
+
 /** Asks to sign in with `provider`, as the sign-in screen does, and returns the provider's address. */
-const startSignIn = Effect.fn("startSignIn")(function* (
-  jar: Browser,
-  provider: string,
-  extra: Record<string, unknown> = {},
-) {
-  const body = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))(
+const startSignIn = (jar: Browser, provider: string, extra: Record<string, unknown> = {}) =>
+  postJson(
+    jar,
+    "/api/auth/sign-in/social",
     Struct.assign(
       { provider, callbackURL: "/", errorCallbackURL: "/", disableRedirect: true },
       extra,
     ),
   );
-  const response = yield* visit(jar, "/api/auth/sign-in/social", {
-    method: "POST",
-    headers: { "content-type": "application/json", origin },
-    body,
-  });
-  return response;
-});
 
-/** Signs in with `provider` in `jar`, the provider answering with `code`, and returns the callback's answer. */
-const signInWith = Effect.fn("signInWith")(function* (
+/**
+ * Starts a sign-in with `provider` in `jar` and comes back to its callback with the sign-in's state and
+ * `params` alone, and returns the callback's answer.
+ */
+const callbackWith = Effect.fn("callbackWith")(function* (
   jar: Browser,
   provider: string,
-  code: string,
-  params: Record<string, string> = {},
+  params: Record<string, string>,
 ) {
   const started = yield* startSignIn(jar, provider);
   expect(started.status).toBe(200);
@@ -247,13 +250,20 @@ const signInWith = Effect.fn("signInWith")(function* (
     () => "",
   );
   const callback = new URL(`/api/auth/callback/${provider}`, origin);
-  callback.searchParams.set("code", code);
   callback.searchParams.set("state", state);
   Array.forEach(Record.toEntries(params), ([name, value]) =>
     callback.searchParams.set(name, value),
   );
   return yield* visit(jar, callback.toString());
 });
+
+/** Signs in with `provider` in `jar`, the provider answering with `code`, and returns the callback's answer. */
+const signInWith = (
+  jar: Browser,
+  provider: string,
+  code: string,
+  params: Record<string, string> = {},
+) => callbackWith(jar, provider, Struct.assign({ code }, params));
 
 /** The confirmation link in the last mail the test `Mailer` kept, which went to `email`. */
 const lastLink = Effect.fn("lastLink")(function* (email: string) {
@@ -459,25 +469,30 @@ layer(services)("signing in with Cloudflare", (it) => {
       }),
   );
 
-  it.effect("a Cloudflare callback that carries an error, even a blank one, signs no one in", () =>
-    Effect.gen(function* () {
-      yield* migrate;
-      yield* stubProviders;
-      const gil = address("gil");
-      const before = yield* mailCount;
-      const answers = yield* Effect.forEach(["", "access_denied"], (error) =>
-        signInWith(browser(), "cloudflare", cloudflareCode("cf-gil", gil), { error }),
-      );
-      expect(Array.map(answers, startsSession)).toEqual([false, false]);
-      expect(Array.map(answers, errorOf)).toEqual([
-        Option.some("access_denied"),
-        Option.some("access_denied"),
-      ]);
-      const gils = yield* usersWith(gil);
-      expect(gils).toEqual([]);
-      const after = yield* mailCount;
-      expect(after).toBe(before);
-    }),
+  it.effect(
+    "a Cloudflare callback that carries an error, even a blank one or one without a code, signs no one in",
+    () =>
+      Effect.gen(function* () {
+        yield* migrate;
+        yield* stubProviders;
+        const gil = address("gil");
+        const before = yield* mailCount;
+        const code = cloudflareCode("cf-gil", gil);
+        const answers = yield* Effect.forEach(
+          [{ code, error: "" }, { code, error: "access_denied" }, { error: "access_denied" }],
+          (params) => callbackWith(browser(), "cloudflare", params),
+        );
+        expect(Array.map(answers, startsSession)).toEqual([false, false, false]);
+        expect(Array.map(answers, errorOf)).toEqual([
+          Option.some("access_denied"),
+          Option.some("access_denied"),
+          Option.some("access_denied"),
+        ]);
+        const gils = yield* usersWith(gil);
+        expect(gils).toEqual([]);
+        const after = yield* mailCount;
+        expect(after).toBe(before);
+      }),
   );
 
   it.effect("a retried first sign-in in the same browser leaves the earlier link working", () =>
@@ -515,13 +530,22 @@ layer(services)("signing in with Cloudflare", (it) => {
   );
 
   it.effect.prop(
-    "a Cloudflare sign-in that names a scope of its own is refused with 400",
+    "a Cloudflare sign-in or link that names a scope of its own is refused with 400",
     [Schema.NonEmptyArray(Schema.String)],
     ([scopes]) =>
       Effect.gen(function* () {
         yield* migrate;
+        yield* stubProviders;
         const refused = yield* startSignIn(browser(), "cloudflare", { scopes });
-        expect(refused.status).toBe(400);
+        const signedIn = browser();
+        yield* signInWith(signedIn, "github", address("lee"));
+        const link = yield* postJson(signedIn, "/api/auth/link-social", {
+          provider: "cloudflare",
+          callbackURL: "/",
+          disableRedirect: true,
+          scopes,
+        });
+        expect([refused.status, link.status]).toEqual([400, 400]);
       }),
     { arbitrary: { runs: 10 } },
   );
