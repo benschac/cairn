@@ -1,4 +1,4 @@
-import { Slug, TaskStatus } from "@prddd/contract";
+import { Slug, TaskId, TaskStatus } from "@prddd/contract";
 import type { Trace } from "@prddd/contract";
 import { statusCountsOf } from "@prddd/core/status-tree";
 import { expect, it } from "@effect/vitest";
@@ -247,10 +247,17 @@ it("moves the selection with Up and Down, stops at both ends and ignores a key i
 
 it("opens the viewer link once the server answers, and shows it when it does not", () => {
   const model = modelOf(repoTrace, wide);
-  const [open, commands] = update(model, Message.cases.CheckedServe.make({ isServing: true }));
-  expect(commands).toEqual([{ _tag: "OpenUrl", url: "http://localhost:4310/task/t1" }]);
+  const taskId = TaskId.make("t1");
+  const [open, commands] = update(
+    model,
+    Message.cases.CheckedServe.make({ isServing: true, taskId }),
+  );
+  expect(commands).toEqual([{ _tag: "OpenUrl", taskId, url: "http://localhost:4310/task/t1" }]);
   expect(joined(view(open))).toContain("Opened t1 in the viewer");
-  const [shown, none] = update(model, Message.cases.CheckedServe.make({ isServing: false }));
+  const [shown, none] = update(
+    model,
+    Message.cases.CheckedServe.make({ isServing: false, taskId }),
+  );
   expect(none).toEqual([]);
   expect(joined(view(shown))).toContain("http://localhost:4310/task/t1");
 });
