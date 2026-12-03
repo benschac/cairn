@@ -1,0 +1,41 @@
+apps/viewer/src/model.ts
+  s_5d773912dece9f::t_6ea202aa62810c 191-194,196
+apps/viewer/test/presence.scene.test.ts
+  s_5d773912dece9f::t_1572d5597ff74c 180-195
+apps/viewer/src/init.ts
+  s_5d773912dece9f::t_8ddcdc6183d299 18
+  s_5d773912dece9f::t_a21f5640b56a33 98-100
+apps/viewer/src/view/view.ts
+  s_5d773912dece9f::t_9685f0aabfac2f 24
+apps/viewer/test/presence.test.ts
+  s_5d773912dece9f::t_85191acaf99b76 21
+  s_5d773912dece9f::t_9a1477a6cab6b2 17
+  s_5d773912dece9f::t_0bf7db35f81abf 114-129
+apps/viewer/src/view/topBarView.ts
+  s_5d773912dece9f::t_ad32c8732c552c 66
+  s_5d773912dece9f::t_a28e8fe29c5431 3
+  s_5d773912dece9f::t_f9d5c04a9b75b0 49
+apps/viewer/src/subscription/presence.ts
+  s_5d773912dece9f::t_59a596ca25b950 9
+  s_5d773912dece9f::t_34a4c0d8334d4c 101-102
+  s_5d773912dece9f::t_c5ea6fae7f3172 6
+apps/viewer/src/source.ts
+  s_5d773912dece9f::t_0af185a39d16bd 35-39
+  s_5d773912dece9f::t_93d15224eaf18f 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce9670be9014badee3f622002442bcf10f015c9a",
+  "prompts": {},
+  "sessions": {
+    "s_5d773912dece9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c42bddbe-5d89-47a0-b24f-1cf94c2cf24f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
