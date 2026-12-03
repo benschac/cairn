@@ -406,22 +406,43 @@ export const discussionViewOf = (
   };
 };
 
-/** What the threads' failed load says outside the panel, with the way to ask again; nothing when they are not failed. */
-export const threadsNoticeView = (h: Html.H<Message>, hosted: HostedModel) =>
+/** A failed load's notice, with the way to ask again. */
+const retryNoticeView = (h: Html.H<Message>, attribute: string, text: string) =>
+  h.p
+    .attr("role", "alert")
+    .attr(attribute, "")
+    .children(
+      text,
+      h.button
+        .attr("type", "button")
+        .class("btn")
+        .attr("data-threads-retry", "")
+        .on("click", discussionMessage(DiscussionMessage.ClickedRetryThreads()))
+        .children("Try again"),
+    );
+
+/**
+ * What the threads' failed load says outside the panel, with the way to ask again: a first load
+ * that failed, or a refresh that failed beside the threads still shown; nothing otherwise.
+ */
+export const threadsNoticeView = (h: Html.H<Message>, hosted: HostedModel) => {
+  const { maybeRefreshError, threads } = hosted.discussion;
   // The slot is always drawn, so a notice that arrives does not move the reader.
-  h.div.attr("data-threads-slot", "").children(
-    Threads.guards.Failed(hosted.discussion.threads)
-      ? h.p
-          .attr("role", "alert")
-          .attr("data-threads-failed", "")
-          .children(
-            `The comments could not be loaded: ${hosted.discussion.threads.error} `,
-            h.button
-              .attr("type", "button")
-              .class("btn")
-              .attr("data-threads-retry", "")
-              .on("click", discussionMessage(DiscussionMessage.ClickedRetryThreads()))
-              .children("Try again"),
-          )
-      : null,
+  return h.div.attr("data-threads-slot", "").children(
+    Threads.guards.Failed(threads)
+      ? retryNoticeView(
+          h,
+          "data-threads-failed",
+          `The comments could not be loaded: ${threads.error} `,
+        )
+      : Option.match(maybeRefreshError, {
+          onNone: () => null,
+          onSome: (error) =>
+            retryNoticeView(
+              h,
+              "data-threads-refresh-failed",
+              `The comments could not be refreshed: ${error} `,
+            ),
+        }),
   );
+};

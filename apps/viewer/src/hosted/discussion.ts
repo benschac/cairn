@@ -38,6 +38,10 @@ export const Threads = UiSchema.TaggedEnum({
 });
 export type Threads = typeof Threads.Type;
 
+/** The text a send of a comment went with, and the key that makes the room write it once. */
+export const SentWith = Schema.Struct({ body: Schema.String, clientId: Schema.String });
+export type SentWith = typeof SentWith.Type;
+
 /**
  * What the person is writing: nothing, a new thread, a reply to a thread, or the new text of one of
  * their comments. A failed send keeps what was written, with the reason.
@@ -58,9 +62,11 @@ export const Composer = UiSchema.TaggedEnum({
   Replying: {
     body: Schema.String,
     isSending: Schema.Boolean,
-    /** The key a failed send went with, which the next send reuses: see `Starting`. */
-    maybeClientId: Schema.Option(Schema.String),
     maybeError: Schema.Option(Schema.String),
+    /** The text and key of a send that failed: see `Starting`. */
+    maybeRetry: Schema.Option(SentWith),
+    /** Which send of the discussion is on its way from this composer: see `Starting`. */
+    submission: Schema.Int,
     thread: NoteId,
   },
   Starting: {
@@ -68,12 +74,15 @@ export const Composer = UiSchema.TaggedEnum({
     anchor: Schema.toType(Anchor),
     body: Schema.String,
     isSending: Schema.Boolean,
-    /**
-     * The key a failed send went with, which the next send reuses: a send whose answer was lost may
-     * have been written, and the room answers the same key with what it wrote then, not a second thread.
-     */
-    maybeClientId: Schema.Option(Schema.String),
     maybeError: Schema.Option(Schema.String),
+    /**
+     * The text and key of a send that failed. A send of the same text again reuses the key: the
+     * first may have been written with only its answer lost, and the room answers the same key with
+     * what it wrote then, not a second thread. Changed text is a new write, with a new key.
+     */
+    maybeRetry: Schema.Option(SentWith),
+    /** Which send of the discussion is on its way from this composer, so only its own answer settles it. */
+    submission: Schema.Int,
   },
 });
 export type Composer = typeof Composer.Type;
@@ -92,8 +101,15 @@ export const Discussion = Schema.Struct({
    * for, so a list on its way may lack the change: it is asked for again when it lands.
    */
   isOutdated: Schema.Boolean,
+  /**
+   * Why the last refresh of the threads shown failed. The threads stay, and the room's messages
+   * keep them current; Try again asks for them again.
+   */
+  maybeRefreshError: Schema.Option(Schema.String),
   /** The thread a resolve or a reopen is on its way for. */
   maybeResolving: Schema.Option(NoteId),
+  /** How many comments the composer has sent, which numbers each send so only its answer settles it. */
+  sends: Schema.Int,
   /** Why the last resolve or reopen was refused, and the thread it was for, which alone shows it. */
   maybeRefusal: Schema.Option(Schema.Struct({ message: Schema.String, thread: NoteId })),
   threads: Threads,
@@ -107,8 +123,10 @@ export const NO_DISCUSSION: Discussion = {
   maybeAsked: Option.none(),
   maybeCopied: Option.none(),
   maybeFollowed: Option.none(),
+  maybeRefreshError: Option.none(),
   maybeRefusal: Option.none(),
   maybeResolving: Option.none(),
+  sends: 0,
   threads: Threads.Idle(),
 };
 
@@ -150,9 +168,11 @@ export const DiscussionMessage = UiSchema.TaggedEnum({
   },
   /** `POST /api/documents/:id/threads/:root/replies`: the reply, or why not. */
   SettledReply: {
-    /** The key the reply was sent with, which a send after a failure reuses. */
+    /** The key the reply was sent with, which a send of the same text after a failure reuses. */
     clientId: Schema.String,
     result: Schema.Result(Schema.toType(Comment), CommentFailure),
+    /** Which send it answers. */
+    submission: Schema.Int,
     thread: NoteId,
   },
   /** A resolve or a reopen: the thread as it is now, or why not. */
@@ -164,9 +184,11 @@ export const DiscussionMessage = UiSchema.TaggedEnum({
   SettledStart: {
     /** What the thread is about, which says which composer sent it. */
     anchor: Schema.toType(Anchor),
-    /** The key the thread was sent with, which a send after a failure reuses. */
+    /** The key the thread was sent with, which a send of the same text after a failure reuses. */
     clientId: Schema.String,
     result: Schema.Result(Schema.toType(Comment), CommentFailure),
+    /** Which send it answers. */
+    submission: Schema.Int,
   },
   /** "Send" under the composer. */
   SubmittedComposer: {},
