@@ -94,8 +94,8 @@ export const Discussion = Schema.Struct({
   isOutdated: Schema.Boolean,
   /** The thread a resolve or a reopen is on its way for. */
   maybeResolving: Schema.Option(NoteId),
-  /** Why the last resolve or reopen was refused. */
-  maybeRefusal: Schema.Option(Schema.String),
+  /** Why the last resolve or reopen was refused, and the thread it was for, which alone shows it. */
+  maybeRefusal: Schema.Option(Schema.Struct({ message: Schema.String, thread: NoteId })),
   threads: Threads,
 });
 export type Discussion = typeof Discussion.Type;
@@ -187,18 +187,21 @@ export const NO_THREADS: ThreadsOf = { draft: () => [], thread: () => [] };
 /** The threads of the PRD as the panes mark them. */
 export const NO_THREAD_LIST: ReadonlyArray<ThreadView> = [];
 
-/** What the reader draws of the discussion: the threads to mark, whether the person may comment, and the panel. */
+/**
+ * What the reader draws of the discussion: the threads to mark, whether the person may comment, and
+ * the panel, which a reader with no discussion, such as an earlier revision's, does not open.
+ */
 export interface DiscussionView {
   readonly canComment: boolean;
+  readonly maybeThreadsOf: Option.Option<ThreadsOf>;
   readonly threads: ReadonlyArray<ThreadView>;
-  readonly threadsOf: ThreadsOf;
 }
 
 /** A reader with no discussion. */
 export const NO_DISCUSSION_VIEW: DiscussionView = {
   canComment: false,
+  maybeThreadsOf: Option.none(),
   threads: NO_THREAD_LIST,
-  threadsOf: NO_THREADS,
 };
 
 // THE THREADS

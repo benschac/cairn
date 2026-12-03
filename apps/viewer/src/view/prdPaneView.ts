@@ -334,13 +334,24 @@ const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => (
     "data-marked": Array.contains(markup.marked, id) ? "" : undefined,
   }),
   threaded: markup.threaded,
+  // A mark, not a button, as the passage may hold a link: it takes focus, and Enter or Space opens it.
   threadMark: (root, shown) => [
     h.mark
       .class("thread-mark")
       .attr("data-thread", root)
+      .attr("role", "button")
+      .attr("tabindex", "0")
       .on(
         "click",
         discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) })),
+      )
+      .on(
+        "keydown",
+        ({ key }) =>
+          Array.contains(["Enter", " "], key)
+            ? discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) }))
+            : undefined,
+        { preventDefault: true },
       )
       .children(shown),
   ],
@@ -356,7 +367,10 @@ const titleContentOf = (h: Html.H<Message>, markup: Markup, section: TraceSectio
   return Array.isReadonlyArrayEmpty(rendered) ? [section.title] : rendered;
 };
 
-/** One thread of a section, as a button that opens it in the detail panel. */
+/**
+ * One thread of a section, as a button that opens it in the detail panel. It is one thread, so it
+ * names who started it rather than a number a reader would take for a count of threads.
+ */
 const threadButtonView = (h: Html.H<Message>, thread: ThreadView) =>
   h.button
     .key(thread.root)
@@ -372,7 +386,7 @@ const threadButtonView = (h: Html.H<Message>, thread: ThreadView) =>
       }`,
     )
     .on("click", discussionMessage(DiscussionMessage.ClickedThread({ thread: thread.root })))
-    .children(`◆ ${Array.length(thread.comments)}`);
+    .children(`◆ ${Array.headNonEmpty(thread.comments).author.name}`);
 
 /**
  * What a heading offers for comments: a button for each thread about it, and, to a person who may

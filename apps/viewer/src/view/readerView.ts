@@ -18,7 +18,7 @@ import { chainKeyOf, taskChainOf, type TaskChain } from "../task-chain.ts";
 import { Resize } from "../panes.ts";
 import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
 import { NO_DISCUSSION_VIEW, type DiscussionView } from "../hosted/discussion.ts";
-import { planNodeOf } from "../detail.ts";
+import { isCommentNode, planNodeOf } from "../detail.ts";
 import { NO_APPROVALS, approvalsViewOf } from "../hosted/view/planSourceView.ts";
 import { detailView } from "./detailView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
@@ -183,10 +183,17 @@ const prdOnlyReaderView = (
         discussion.canComment,
       ),
     );
-  // A comment thread opens in the detail panel, as a task does in the planned reader.
+  // A comment thread opens in the detail panel, as a task does in the planned reader. The trail
+  // outlives the screen, so only a reader with a discussion draws it, and only a trail of threads.
   const maybeDetail = Option.map(
-    Array.match(model.detail, { onEmpty: () => Option.none(), onNonEmpty: Option.some }),
-    (trail) =>
+    Option.all({
+      threadsOf: discussion.maybeThreadsOf,
+      trail: Option.filter(
+        Option.liftPredicate(model.detail, Array.isReadonlyArrayNonEmpty),
+        (trail) => Array.every(trail, isCommentNode),
+      ),
+    }),
+    ({ threadsOf, trail }) =>
       detailView(
         h,
         trace,
@@ -199,7 +206,7 @@ const prdOnlyReaderView = (
         undefined,
         model.isCostOpen,
         notesFor(trace, model),
-        discussion.threadsOf,
+        threadsOf,
       ),
   );
   const maybeCardColumn = Option.map(maybeCard, (card) =>

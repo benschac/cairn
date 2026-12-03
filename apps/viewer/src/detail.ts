@@ -36,6 +36,10 @@ const isNode = Schema.is(Node);
 export const planNodeOf = (node: DetailNode): Option.Option<Node> =>
   Option.liftPredicate(node, isNode);
 
+/** Whether a trail node is a comment thread or the composer of one: all the hosted reader's panel draws. */
+export const isCommentNode = (node: DetailNode): boolean =>
+  DetailNode.guards.thread(node) || DetailNode.guards.draft(node);
+
 /** A new trail on one node: what a task row or a chip opens, whatever was open before. */
 export const openedOn = (node: DetailNode): Trail => [node];
 

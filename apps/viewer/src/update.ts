@@ -56,6 +56,7 @@ import { focusElement, scrollElementIntoView, scrollElementIntoViewAfterPaint } 
 import { Opened } from "./hosted/directory.ts";
 import { History, Reading } from "./hosted/historyModel.ts";
 import { Account, Switcher, type HostedModel } from "./hosted/model.ts";
+import { HostedRoute } from "./hosted/route.ts";
 import { Dialog } from "./hosted/sharing.ts";
 import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
@@ -861,11 +862,16 @@ export const update = (model: Model, message: Message): Return =>
         : hostedUpdate(model, hosted, message),
   });
 
-/** Whether the reader of a hosted PRD answers a Message itself: its pane controls, and its passage selection and detail panel. */
+/**
+ * Whether the reader of a hosted PRD answers a Message itself: its pane controls, and its passage
+ * selection and detail panel. The PRD stays loaded on its history and revision screens, but a passage
+ * is selected to comment on only in the reader of the PRD as it is now.
+ */
 const isReaderMessage = (model: Model, hosted: HostedModel, message: Message): boolean => {
   const isShown = Opened.guards.Shown(hosted.documents.opened);
   return (
     (isPrdPaneControl(message) && (isShown || isReadingRevision(hosted))) ||
+    (isSelectedPassage(message) && isShown && isAtReader(hosted)) ||
     (isShown &&
       (isPanelControl(message) ||
         (Message.is("PressedEscape")(message) && isEscapeForPanel(model, hosted))))
@@ -880,6 +886,10 @@ const isEscapeForPanel = (model: Model, hosted: HostedModel): boolean =>
   Array.isReadonlyArrayNonEmpty(model.detail) &&
   Dialog.guards.Closed(hosted.sharing.dialog) &&
   !(Account.guards.SignedIn(hosted.account) && !Switcher.guards.Closed(hosted.account.switcher));
+
+/** The route is the reader of a PRD, not its history or one of its revisions. */
+const isAtReader = (hosted: HostedModel): boolean =>
+  Option.exists(hosted.maybeRoute, HostedRoute.guards.Reader);
 
 /** A revision's text is on the screen, in the same reader as a PRD, so its pane controls work. */
 const isReadingRevision = (hosted: HostedModel): boolean =>
@@ -899,15 +909,16 @@ const isPrdPaneControl = Message.isAnyOf([
 
 /**
  * What the detail panel and the passage selection do by themselves, which the hosted reader of a PRD
- * keeps for its comment threads: selecting a passage to comment on, and closing or stepping back
- * in the panel.
+ * keeps for its comment threads: closing or stepping back in the panel, and a selection that ended.
  */
 const isPanelControl = Message.isAnyOf([
   "ClearedPassageSelection",
   "ClickedCloseDetail",
   "ClickedTrailStep",
-  "SelectedPassage",
 ]);
+
+/** A passage selected to comment on. */
+const isSelectedPassage = Message.is("SelectedPassage");
 
 // THE ADDRESS
 

@@ -1129,7 +1129,8 @@ mark[data-link-passage] {
 
 /*
  * The stretch of the PRD a comment thread is about: a dotted underline, so it shows beside a link's
- * solid one and a search mark, and the text stays readable. It opens the thread, so it has a pointer.
+ * solid one and a search mark, and the text stays readable. It opens the thread, so it has a pointer
+ * and a focus ring.
  */
 mark[data-thread] {
   background: none;
@@ -1139,6 +1140,11 @@ mark[data-thread] {
   text-decoration-color: var(--ink);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
+}
+
+mark[data-thread]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .prd-comments {
@@ -1152,6 +1158,11 @@ mark[data-thread] {
   display: grid;
   gap: 6px;
   margin: 8px 0;
+}
+
+/* A comment is short: the editor's full-height field would fill the panel. */
+.thread-composer .editor-text {
+  min-height: 120px;
 }
 
 .thread-comments {

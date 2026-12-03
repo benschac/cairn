@@ -1,5 +1,13 @@
 import { NoteId, SectionId } from "@prddd/contract";
-import { Anchor, Comment, DocumentView, RoomMessage, ThreadView } from "@prddd/contract/hosted";
+import {
+  Anchor,
+  Comment,
+  DocumentView,
+  Revision,
+  RevisionBody,
+  RoomMessage,
+  ThreadView,
+} from "@prddd/contract/hosted";
 import { Subscription } from "@effect/ui";
 import { it } from "@effect/vitest";
 import { HtmlScene } from "@effect/ui/html/testing";
@@ -20,6 +28,8 @@ import {
 } from "../../src/hosted/discussionUpdate.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
+import { LoadHistory, historyMessage } from "../../src/hosted/history.ts";
+import { HistoryMessage } from "../../src/hosted/historyModel.ts";
 import {
   LoadRoomState,
   RefreshDocument,
@@ -30,8 +40,17 @@ import { LiveMessage, RoomState } from "../../src/hosted/liveModel.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { LoadMe, RememberWorkspace } from "../../src/hosted/update.ts";
 import { Message, hostedMessage } from "../../src/message.ts";
-import { urlFromString } from "../../src/url.ts";
-import { byRole, containing, data, inside, prdScrolledTo, type ViewerSteps } from "../fixtures.ts";
+import { PushUrl } from "../../src/route.ts";
+import { UrlRequest, urlFromString } from "../../src/url.ts";
+import {
+  byRole,
+  containing,
+  data,
+  inside,
+  prdScrolledTo,
+  sent,
+  type ViewerSteps,
+} from "../fixtures.ts";
 import {
   PERSONAL,
   docLinksLoaded,
@@ -232,6 +251,8 @@ it.effect(
         s.subscription(socket, threadSent(replied, 2));
         s.expect(data("comment", REPLY)).toHaveText(containing("Bo"));
         s.expect(data("comment", REPLY)).toHaveText(containing("Yes, ship it."));
+        // The heading's button is one thread, so it names who started it, not its two comments.
+        s.expect(thread(ROOT)).toHaveText("◆ Ada");
         s.subscription(
           socket,
           threadSent(
@@ -891,4 +912,151 @@ it.effect("threads that fail to load again after a revision say so, and Try agai
       s.expect(data("threads-failed")).toBeAbsent();
     }),
   ),
+);
+
+const OTHER = NoteId.make("n_cccccccc");
+
+/** A second thread on the same passage, started by Bo. */
+const otherThread = threadOf([commentOf(OTHER, BO, "And this one?", { thread: OTHER })], {
+  root: OTHER,
+});
+
+it.effect("a refused resolve is told in its own thread, not in the one open when it answers", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment", [
+        threadOf([commentOf(ROOT, BO, "Why this order?")]),
+        otherThread,
+      ]);
+      s.click(thread(ROOT));
+      s.click(byRole("button", { name: "Resolve" }));
+      s.keepPending(PostResolved.make({ document: DOC.id, isResolved: true, thread: ROOT }));
+      s.click(thread(OTHER));
+      s.resolve(
+        PostResolved.make({ document: DOC.id, isResolved: true, thread: ROOT }),
+        discussionMessage(
+          DiscussionMessage.SettledSetResolved({
+            result: Result.fail(CommentFailure.Refused({ message: "You can only read this PRD." })),
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.expect(data("comment", OTHER)).toHaveText(containing("And this one?"));
+      s.expect(data("thread-refusal")).toBeAbsent();
+    }),
+  ),
+);
+
+it.effect(
+  "access that drops to read while a reply is being written keeps the reply to cancel",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* reading("comment", [threadOf([commentOf(ROOT, BO, "Why?")])]);
+        stateSent(s);
+        s.click(thread(ROOT));
+        s.click(byRole("button", { name: "Reply" }));
+        s.type(replyField, "Half written.");
+        s.subscription(socket, roomSent({ access: "read", type: "access" }));
+        s.expect(replyField).toHaveValue("Half written.");
+        s.expect(byRole("button", { name: "Send" })).toBeDisabled();
+        s.click(byRole("button", { name: "Cancel" }));
+        s.expect(replyField).toBeAbsent();
+      }),
+    ),
+);
+
+it.effect("a marked passage takes focus, and Enter opens its thread", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment", [threadOf([commentOf(ROOT, BO, "Why this order?")])]);
+      s.expect(mark).toHaveAttribute("tabindex", "0");
+      s.expect(mark).toHaveAttribute("role", "button");
+      s.keydown(mark, "Enter");
+      s.expect(data("comment", ROOT)).toHaveText(containing("Why this order?"));
+    }),
+  ),
+);
+
+/** A click on an anchor of the page, as the address subscription sends it. */
+const followed = (path: string) =>
+  sent(
+    Message.ClickedLink({
+      request: UrlRequest.Internal({ url: { hash: "", pathname: path, search: "" } }),
+    }),
+  );
+
+const EARLIER = "rev_aaaaaaaaaaaa";
+const EARLIER_PATH = `/w/${PERSONAL.id}/d/${DOC.id}/history/${EARLIER}`;
+
+/** The earlier revision as `GET .../revisions/:rev` sends it, with the PRD's text as it is now. */
+const earlierBody = Schema.decodeUnknownSync(RevisionBody)({
+  at: "2026-11-03T09:05:00.000Z",
+  author: BO,
+  bytes: 10,
+  documentId: DOC.id,
+  hash: String.repeat(64)("a"),
+  id: EARLIER,
+  kind: "prd",
+  markdown: MARKDOWN,
+  number: 1,
+  parent: null,
+  restoredFrom: null,
+});
+
+it.effect(
+  "a thread open in the reader is not drawn over a revision, and a passage selected there is not commented on",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const threads = [threadOf([commentOf(ROOT, BO, "Why this order?")])];
+        const s = yield* reading("comment", threads);
+        s.click(thread(ROOT));
+        s.expect(data("comment", ROOT)).toExist();
+        s.pipe(followed(EARLIER_PATH));
+        s.resolve(PushUrl.make({ path: EARLIER_PATH }), Message.CompletedNavigation());
+        remembered(s);
+        s.resolve(
+          LoadHistory.make({ document: DOC.id, maybeRevision: Option.some(EARLIER) }),
+          historyMessage(
+            HistoryMessage.SettledLoad({
+              document: DOC.id,
+              maybeRevision: Option.some(EARLIER),
+              result: Result.succeed({
+                maybeBody: Option.some(earlierBody),
+                revisions: [
+                  Schema.decodeUnknownSync(Revision)(
+                    Struct.omit(Schema.encodeSync(RevisionBody)(earlierBody), ["markdown"]),
+                  ),
+                ],
+                view: viewOf(DOC, MARKDOWN, "comment"),
+              }),
+            }),
+          ),
+        );
+        s.pipe(prdScrolledTo(FIRST_SECTION));
+        s.expect(data("screen", "revision")).toExist();
+        s.expect(data("detail")).toBeAbsent();
+        // Text selected in the earlier revision is not a passage of the PRD to comment on.
+        s.subscription("selection", Message.SelectedPassage({ quote: QUOTE, section: GOAL }));
+        s.pipe(followed(PATH));
+        s.resolve(PushUrl.make({ path: PATH }), Message.CompletedNavigation());
+        remembered(s);
+        s.resolve(
+          LoadDocument.make({ document: DOC.id }),
+          documentsMessage(
+            DocumentsMessage.SettledLoadDocument({
+              document: DOC.id,
+              result: Result.succeed(viewOf(DOC, MARKDOWN, "comment")),
+            }),
+          ),
+        );
+        s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
+        s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, threads));
+        s.pipe(prdScrolledTo(FIRST_SECTION));
+        s.expect(data("screen", "reader")).toExist();
+        s.expect(byRole("button", { name: "Comment" })).toExist();
+        s.expect(byRole("button", { name: "Comment on selection" })).toBeAbsent();
+      }),
+    ),
 );

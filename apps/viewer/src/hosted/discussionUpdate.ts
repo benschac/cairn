@@ -645,7 +645,7 @@ export const discussionUpdated = (
             onFailure: (failure) =>
               set(
                 UiStruct.evolve(discussion, {
-                  maybeRefusal: () => Option.some(failureText(failure)),
+                  maybeRefusal: () => Option.some({ message: failureText(failure), thread }),
                   maybeResolving: () => Option.none(),
                 }),
               ),
