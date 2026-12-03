@@ -230,7 +230,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
 
     const screen = yield* ansiScreen(output, facts.color);
 
-    /** What a command asks for, run here in the loop's fiber. */
+    /** What a command asks for, each in a fiber of its own: a slow one holds up neither a key nor a frame. */
     const run = (command: Command) =>
       Command_.match(command, {
         CheckServe: ({ url }) =>
@@ -244,7 +244,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
               Effect.scoped,
             );
             yield* Queue.offer(queue, { _tag: "CheckedServe", isServing });
-          }),
+          }).pipe(Effect.forkScoped, Effect.asVoid),
         // The opener runs on its own, outside the loop and outside the Scope: a slow one holds up
         // neither a key nor the terminal's restoring. If it fails, the notice shows the link.
         OpenUrl: ({ url }) =>
@@ -283,7 +283,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
       unicode: facts.unicode,
     });
     const state = yield* Ref.make<readonly [WatchModel, ReadonlyArray<Command>]>([first, []]);
-    // Draws the model, runs what the last batch asked for, then reads the next batch. It is
+    // Draws the model, starts what the last batch asked for, then reads the next batch. It is
     // done once a batch asks to quit.
     const pass = Effect.gen(function* () {
       const [model, pending] = yield* Ref.get(state);
