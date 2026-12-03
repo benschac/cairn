@@ -233,7 +233,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
     /** What a command asks for, each in a fiber of its own: a slow one holds up neither a key nor a frame. */
     const run = (command: Command) =>
       Command_.match(command, {
-        CheckServe: ({ url }) =>
+        CheckServe: ({ taskId, url }) =>
           Effect.gen(function* () {
             const transport = yield* HttpClient.HttpClient;
             const client = HttpClient.filterStatusOk(transport);
@@ -243,11 +243,13 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
               Effect.orElseSucceed(() => false),
               Effect.scoped,
             );
-            yield* Queue.offer(queue, { _tag: "CheckedServe", isServing });
+            yield* Queue.offer(queue, { _tag: "CheckedServe", isServing, taskId });
           }).pipe(Effect.forkScoped, Effect.asVoid),
         // The opener runs on its own, outside the loop and outside the Scope: a slow one holds up
-        // neither a key nor the terminal's restoring. If it fails, the notice shows the link.
-        OpenUrl: ({ url }) =>
+        // neither a key nor the terminal's restoring, and closing the Scope does not kill it (an
+        // opener may be the browser itself). Unreferenced, it does not keep `prd watch` running
+        // after `q` either. If it fails, the notice shows the link.
+        OpenUrl: ({ taskId, url }) =>
           Effect.gen(function* () {
             const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
             const [program, args] = openerOf(session.platform, url);
@@ -258,6 +260,7 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
                 stdout: "ignore",
               }),
             );
+            yield* Effect.asVoid(child.unref);
             const code = yield* child.exitCode;
             return code === 0;
           }).pipe(
@@ -266,7 +269,9 @@ export const watchSession = <E extends { readonly message: string }, R>(session:
             Effect.flatMap((isOpened) =>
               isOpened
                 ? Effect.void
-                : Effect.asVoid(Queue.offer(queue, { _tag: "CheckedServe", isServing: false })),
+                : Effect.asVoid(
+                    Queue.offer(queue, { _tag: "CheckedServe", isServing: false, taskId }),
+                  ),
             ),
             Effect.forkDetach,
             Effect.asVoid,

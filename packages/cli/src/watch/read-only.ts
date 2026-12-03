@@ -18,15 +18,22 @@ const refuse = (operation: string) => (path: string) =>
 const refuseMaking = (what: string) => () =>
   Effect.die(new WriteRefused({ operation: "make", path: what }));
 
-/** A handle opened for reading, whose writing methods refuse the same way. */
+/**
+ * A handle opened for reading, whose writing methods refuse the same way. Each member is named:
+ * a handle keeps its methods on its prototype, which copying its own properties would leave behind.
+ */
 const readOnlyFile = <R>(opened: Effect.Effect<FileSystem.File, PlatformError, R>, path: string) =>
-  Effect.map(opened, (file) =>
-    Struct.assign(file, {
-      truncate: () => Effect.die(new WriteRefused({ operation: "truncate", path })),
-      write: () => Effect.die(new WriteRefused({ operation: "write", path })),
-      writeAll: () => Effect.die(new WriteRefused({ operation: "write", path })),
-    }),
-  );
+  Effect.map(opened, (file): FileSystem.File => ({
+    [FileSystem.FileTypeId]: FileSystem.FileTypeId,
+    read: (buffer, options) => file.read(buffer, options),
+    readAlloc: (size, options) => file.readAlloc(size, options),
+    seek: (offset, from) => file.seek(offset, from),
+    stat: Effect.suspend(() => file.stat),
+    sync: Effect.suspend(() => file.sync),
+    truncate: () => Effect.die(new WriteRefused({ operation: "truncate", path })),
+    write: () => Effect.die(new WriteRefused({ operation: "write", path })),
+    writeAll: () => Effect.die(new WriteRefused({ operation: "write", path })),
+  }));
 
 /**
  * The same `FileSystem` with every write turned into a defect: a failure to write is not something

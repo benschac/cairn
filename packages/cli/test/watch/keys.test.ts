@@ -1,4 +1,4 @@
-import { TaskStatus } from "@prddd/contract";
+import { TaskId, TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Effect, Option, String, Struct } from "effect";
 
@@ -246,17 +246,30 @@ it.effect("draws on the bottom line the keys that apply now", () =>
 
 it.effect("asks whether the server answers on o, then opens the viewer or shows the link", () =>
   Effect.gen(function* () {
-    const [asked, commands] = update(start, Message.cases.PressedKey.make({ key: { char: "o" } }));
-    expect(commands).toEqual([{ _tag: "CheckServe", url: "http://localhost:4310" }]);
-    expect(asked).toEqual(start);
-    const id = Option.getOrThrow(
-      Option.flatMap(start.maybeSelected, (key) => Array.get(String.split(key, ":"), 1)),
+    const id = TaskId.make(
+      Option.getOrThrow(
+        Option.flatMap(start.maybeSelected, (key) => Array.get(String.split(key, ":"), 1)),
+      ),
     );
-    const [serving, open] = update(asked, Message.cases.CheckedServe.make({ isServing: true }));
-    expect(open).toEqual([{ _tag: "OpenUrl", url: `http://localhost:4310/task/${id}` }]);
+    const [asked, commands] = update(start, Message.cases.PressedKey.make({ key: { char: "o" } }));
+    expect(commands).toEqual([{ _tag: "CheckServe", taskId: id, url: "http://localhost:4310" }]);
+    expect(asked).toEqual(start);
+    // The selection moves on before the server answers; the link is still the task o was pressed on.
+    const [moved] = run(asked, pressing("down", "down"));
+    expect(moved.maybeSelected).not.toEqual(start.maybeSelected);
+    const [serving, open] = update(
+      moved,
+      Message.cases.CheckedServe.make({ isServing: true, taskId: id }),
+    );
+    expect(open).toEqual([
+      { _tag: "OpenUrl", taskId: id, url: `http://localhost:4310/task/${id}` },
+    ]);
     const frame18 = yield* drawn(serving);
     expect(text(frame18)).toContain(`Opened ${id} in the viewer`);
-    const [silent, none] = update(asked, Message.cases.CheckedServe.make({ isServing: false }));
+    const [silent, none] = update(
+      moved,
+      Message.cases.CheckedServe.make({ isServing: false, taskId: id }),
+    );
     expect(none).toEqual([]);
     const frame19 = yield* drawn(silent);
     expect(text(frame19)).toContain(`http://localhost:4310/task/${id}`);

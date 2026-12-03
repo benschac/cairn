@@ -17,6 +17,15 @@ type Update = readonly [WatchModel, ReadonlyArray<Command>];
 
 const unchanged = (model: WatchModel): Update => [model, []];
 
+/** The task the selection is on, in the waiting list or the tree. */
+const selectedTaskOf = (model: WatchModel) =>
+  Option.flatMap(Option.all([model.maybeTrace, model.maybeSelected]), ([trace, key]) =>
+    Array.findFirst(
+      trace.tasks,
+      (task) => key === `waiting:${task.id}` || key === `tree:${task.id}`,
+    ),
+  );
+
 /**
  * Keeps the selection on its row, held by key. When the row is gone or filtered out, the selection
  * moves to the row now at its old index, or to the last row; with no selection it takes the first.
@@ -155,7 +164,16 @@ const act = (model: WatchModel, action: KeyAction, key: Key): Update => {
         Struct.assign(model.filter, { maybeStatus: nextStatus(model.filter.maybeStatus) }),
       ),
     ),
-    Match.when("openInViewer", (): Update => [model, [{ _tag: "CheckServe", url: DEFAULT_BASE }]]),
+    // The task is taken now: the selection may move before the server answers.
+    Match.when("openInViewer", (): Update =>
+      Option.match(selectedTaskOf(model), {
+        onNone: () => unchanged(model),
+        onSome: (task): Update => [
+          model,
+          [{ _tag: "CheckServe", taskId: task.id, url: DEFAULT_BASE }],
+        ],
+      }),
+    ),
     Match.when("toggleHelp", (): Update => [
       Struct.assign(model, { isShowingHelp: !model.isShowingHelp }),
       [],
@@ -178,29 +196,15 @@ const pressed = (model: WatchModel, { key }: Message & { readonly _tag: "Pressed
  */
 export const update = (model: WatchModel, message: Message): Update =>
   Message.match(message, {
-    CheckedServe: ({ isServing }): Update =>
-      Option.match(
-        Option.flatMap(Option.all([model.maybeTrace, model.maybeSelected]), ([trace, key]) =>
-          Array.findFirst(
-            trace.tasks,
-            (task) => key === `waiting:${task.id}` || key === `tree:${task.id}`,
-          ),
-        ),
-        {
-          onNone: () => unchanged(model),
-          onSome: (task): Update => {
-            const url = viewerUrlOf(task.id);
-            return isServing
-              ? [
-                  Struct.assign(model, {
-                    maybeNotice: Option.some(`Opened ${task.id} in the viewer`),
-                  }),
-                  [{ _tag: "OpenUrl", url }],
-                ]
-              : [Struct.assign(model, { maybeNotice: Option.some(url) }), []];
-          },
-        },
-      ),
+    CheckedServe: ({ isServing, taskId }): Update => {
+      const url = viewerUrlOf(taskId);
+      return isServing
+        ? [
+            Struct.assign(model, { maybeNotice: Option.some(`Opened ${taskId} in the viewer`) }),
+            [{ _tag: "OpenUrl", taskId, url }],
+          ]
+        : [Struct.assign(model, { maybeNotice: Option.some(url) }), []];
+    },
     FailedTraceLoad: ({ message: text }): Update => [
       Struct.assign(model, { maybeError: Option.some(text) }),
       [],

@@ -14,11 +14,13 @@ import {
   Predicate,
   Result,
   Schedule,
+  Sink,
   Stream,
   String,
   Struct,
 } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
+import { ChildProcessSpawner } from "effect/process";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import type { Trace } from "@prddd/contract";
@@ -102,6 +104,7 @@ const start = <E extends { readonly message: string }, R>(
     readonly env?: Record<string, string>;
     readonly fs?: FileSystem.FileSystem;
     readonly http?: HttpClient.HttpClient;
+    readonly spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"];
     readonly view?: (model: WatchModel) => Frame;
   } = {},
 ) =>
@@ -122,6 +125,9 @@ const start = <E extends { readonly message: string }, R>(
       options.http === undefined
         ? Effect.map((value) => value)
         : Effect.provideService(HttpClient.HttpClient, options.http),
+      options.spawner === undefined
+        ? Effect.map((value) => value)
+        : Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, options.spawner),
       Effect.provide(environment({ LANG: "en_US.UTF-8", ...options.env })),
     ),
   );
@@ -388,6 +394,44 @@ it.live("draws and reads keys while prd serve has not answered", () =>
     terminal.press("?");
     yield* until(() => helped.isDrawn);
     expect(helped.isDrawnWhileWaiting).toBe(true);
+    terminal.press("q");
+    yield* Fiber.join(session);
+    leftClean(terminal);
+  }).pipe(Effect.scoped),
+);
+
+it.live("lets go of a browser opener that is still running, so q can end the process", () =>
+  Effect.gen(function* () {
+    const terminal = fakeTerminal();
+    const serving = HttpClient.make((request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, new Response("{}"))),
+    );
+    const opener = { isUnreferenced: false };
+    // An opener that waits for the browser to close, as xdg-open can.
+    const spawner = ChildProcessSpawner.make(() =>
+      Effect.succeed(
+        ChildProcessSpawner.makeHandle({
+          all: Stream.empty,
+          exitCode: Effect.never,
+          getInputFd: () => Sink.drain,
+          getOutputFd: () => Stream.empty,
+          isRunning: Effect.succeed(true),
+          kill: () => Effect.void,
+          pid: ChildProcessSpawner.ProcessId(1),
+          stderr: Stream.empty,
+          stdin: Sink.drain,
+          stdout: Stream.empty,
+          unref: Effect.sync(() => {
+            opener.isUnreferenced = true;
+            return Effect.void;
+          }),
+        }),
+      ),
+    );
+    const session = yield* start(terminal, scripted(repoTrace), { http: serving, spawner });
+    yield* until(() => Array.some(terminal.writes, String.includes("Redact")));
+    terminal.press("o");
+    yield* until(() => opener.isUnreferenced);
     terminal.press("q");
     yield* Fiber.join(session);
     leftClean(terminal);

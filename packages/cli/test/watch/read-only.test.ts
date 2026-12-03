@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Cause, Effect, Exit, FileSystem, Path, Schema, Stream } from "effect";
+import { Array, Cause, Effect, Exit, FileSystem, Option, Path, Schema, Stream } from "effect";
 
 import { readOnly, WriteRefused } from "../../src/watch/read-only.ts";
 
@@ -58,6 +58,13 @@ it.live("refuses every write with a defect, changes nothing, and reads as before
     const handle = yield* Effect.scoped(
       Effect.gen(function* () {
         const reading = yield* guarded.open(file);
+        // Reading through the handle goes through.
+        const read = yield* reading.readAlloc(16);
+        const info = yield* reading.stat;
+        expect(Option.map(read, (bytes) => new TextDecoder().decode(bytes))).toStrictEqual(
+          Option.some("kept"),
+        );
+        expect(info.type).toBe("File");
         return yield* Effect.all(
           [
             Effect.exit(reading.write(new Uint8Array(1))),
