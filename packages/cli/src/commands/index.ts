@@ -18,6 +18,7 @@ import { planCommand } from "./plan.ts";
 import { sessionCommand } from "./session.ts";
 import { statsCommand } from "./stats.ts";
 import { statusCommand } from "./status.ts";
+import { watchCommand } from "./watch.ts";
 import { serveCommand } from "../serve.ts";
 import { environmentLayer } from "../environment.ts";
 import { otlpLayer } from "../observability.ts";
@@ -42,6 +43,8 @@ export const commands = [
   Command.provide(sessionCommand, runtime),
   Command.provide(statsCommand, runtime),
   Command.provide(statusCommand, runtime),
+  // Not under `runtime`: it reads `.env`, and a refusal must come before anything is read.
+  watchCommand,
   Command.provide(serveCommand, runtime),
   Command.provide(approveCommand, runtime),
 ] as const;
