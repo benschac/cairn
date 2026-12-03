@@ -12,10 +12,11 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedEnv } from "../env.ts";
 import { AccountSettings } from "../auth.ts";
+import { applyPlan } from "../billing/fixture.ts";
 import { BillingStripe } from "../billing/stripe.ts";
 import { synchronize, verifyEvent } from "../billing/webhooks.ts";
 import { authorize, loadFacts } from "../facts.ts";
-import { PlanSettings } from "../plans.ts";
+import { PlanSettings, type PlanSettingsShape } from "../plans.ts";
 import { Principals, currentPrincipal } from "../principal.ts";
 
 const managed = Effect.gen(function* () {
@@ -38,8 +39,26 @@ const owner = Effect.fn("billing.owner")(function* (workspace: WorkspaceId) {
     Effect.orDie,
   );
   const { origin } = yield* AccountSettings;
-  const stripe = (yield* BillingStripe).client();
-  return { plans, sql, sub, stripe, returnUrl: `${origin}/settings/w/${workspace}/billing` };
+  const provider = yield* BillingStripe;
+  return { plans, sql, sub, provider, returnUrl: `${origin}/settings/w/${workspace}/billing` };
+});
+const paidPlan = Effect.fn("billing.paidPlan")(function* (
+  id: WorkspaceId,
+  plans: Extract<PlanSettingsShape, { billing: "managed" }>["plans"],
+  payload: { readonly plan: string; readonly seats: number },
+) {
+  const sql = yield* D1Client.D1Client;
+  const plan = Array.findFirst(plans.paid, (p) => p.name === payload.plan);
+  if (Option.isNone(plan))
+    return yield* Effect.fail(new InvalidInput({ field: "plan", message: "Unknown paid plan." }));
+  const [usage] = yield* sql<{
+    members: number;
+  }>`select members from usage where workspace_id=${id}`.pipe(Effect.orDie);
+  if (usage === undefined || usage.members > payload.seats)
+    return yield* Effect.fail(
+      new InvalidInput({ field: "seats", message: "Seats must cover the current members." }),
+    );
+  return plan.value;
 });
 
 export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers) =>
@@ -57,31 +76,23 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
     return handlers
       .handle("checkout", ({ params: { id }, payload }) =>
         Effect.gen(function* () {
-          const { plans, sql, sub, stripe, returnUrl } = yield* owner(id);
+          const { plans, sql, sub, provider, returnUrl } = yield* owner(id);
+          if (provider.fixture === true) {
+            const chosen = yield* paidPlan(id, plans, payload);
+            yield* applyPlan(id, chosen.name, payload.seats);
+            return { url: returnUrl };
+          }
+          const stripe = provider.client();
           if (sub !== undefined && sub.status !== "canceled" && sub.status !== "incomplete_expired")
             return yield* Effect.fail(
               new InvalidInput({ message: "Manage the existing subscription in the portal." }),
             );
-          const plan = Array.findFirst(plans.paid, (p) => p.name === payload.plan);
-          if (Option.isNone(plan))
-            return yield* Effect.fail(
-              new InvalidInput({ field: "plan", message: "Unknown paid plan." }),
-            );
-          const [usage] = yield* sql<{
-            members: number;
-          }>`select members from usage where workspace_id=${id}`.pipe(Effect.orDie);
-          if (usage === undefined || usage.members > payload.seats)
-            return yield* Effect.fail(
-              new InvalidInput({
-                field: "seats",
-                message: "Seats must cover the current members.",
-              }),
-            );
+          const plan = yield* paidPlan(id, plans, payload);
           // Persist the attempt before contacting Stripe so concurrent requests and retries
           // use one idempotency key even if the Worker stops after Stripe creates the session.
           const attempt = randomId("checkout");
           yield* sql`insert or ignore into billing_checkouts(workspace_id,attempt,price,seats,customer)
-            values (${id},${attempt},${plan.value.priceId},${payload.seats},${sub?.customer ?? null})`.pipe(
+            values (${id},${attempt},${plan.priceId},${payload.seats},${sub?.customer ?? null})`.pipe(
             Effect.orDie,
           );
           const [pending] = yield* sql<{
@@ -156,7 +167,7 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
                 message: "Checkout is complete. Waiting for subscription confirmation.",
               }),
             );
-          if (pending.price !== plan.value.priceId || pending.seats !== payload.seats) {
+          if (pending.price !== plan.priceId || pending.seats !== payload.seats) {
             // A returned checkout page can still be paid. Expire it before allowing a replacement.
             yield* Effect.promise(() => stripe.checkout.sessions.expire(session.id));
             yield* sql`delete from billing_checkouts where workspace_id=${id} and attempt=${pending.attempt}`.pipe(
@@ -171,7 +182,9 @@ export const BillingLive = HttpApiBuilder.group(HostedApi, "billing", (handlers)
       )
       .handle("portal", ({ params: { id } }) =>
         Effect.gen(function* () {
-          const { stripe, sub, returnUrl } = yield* owner(id);
+          const { provider, sub, returnUrl } = yield* owner(id);
+          if (provider.fixture === true) return { url: returnUrl };
+          const stripe = provider.client();
           if (sub === undefined)
             return yield* Effect.fail(
               new InvalidInput({ message: "This workspace has no billing customer." }),
@@ -193,7 +206,8 @@ export const WebhookRoute = HttpRouter.use((router) =>
       Effect.gen(function* () {
         const plans = yield* PlanSettings;
         if (plans.billing === "off") return HttpServerResponse.empty({ status: 404 });
-        const { client, signingSecret } = yield* BillingStripe;
+        const { client, signingSecret, fixture } = yield* BillingStripe;
+        if (fixture === true) return HttpServerResponse.empty({ status: 404 });
         if (String.isEmpty(signingSecret)) return HttpServerResponse.empty({ status: 503 });
         const request = yield* HttpServerRequest.HttpServerRequest;
         const signature = request.headers["stripe-signature"];

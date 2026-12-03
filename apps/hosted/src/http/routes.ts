@@ -4,7 +4,10 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { BillingLive, WebhookRoute } from "./billing.ts";
+import { FixtureBilling } from "../billing/fixture.ts";
 import { BillingStripe } from "../billing/stripe.ts";
+import { decodeDeployment } from "../config.ts";
+import { HostedEnv } from "../env.ts";
 import { BackupRoute } from "../backup.ts";
 import { Auth, AuthenticationLive, AuthRoutes, CloudflareConfirmRoute } from "../auth.ts";
 import { PlanSettings } from "../plans.ts";
@@ -90,4 +93,13 @@ export const RoutesWithBilling = routesFor(
   ),
 ).pipe(Layer.provide(Layer.merge(Auth.layer, PlanSettings.layer)));
 
-export const Routes = RoutesWithBilling.pipe(Layer.provide(BillingStripe.layer));
+/** The payments provider `PRDDD_PAYMENTS` names: Stripe, or the fixture that calls no one. */
+const BillingProvider = Layer.unwrap(
+  Effect.gen(function* () {
+    const bindings = yield* HostedEnv;
+    const { payments } = yield* decodeDeployment(bindings);
+    return payments === "fixture" ? FixtureBilling : BillingStripe.layer;
+  }),
+);
+
+export const Routes = RoutesWithBilling.pipe(Layer.provide(BillingProvider));
