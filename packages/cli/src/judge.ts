@@ -1,15 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
-import type { Config, Judgment, Judgments } from "@prddd/contract";
+import type { Config, Judgment, Judgments, Slug } from "@prddd/contract";
 import {
   catalogTaskQuestions,
   TaskJudgingInput,
   prdSectionQuestions,
   sectionQuestions,
+  sideDecisionsOf,
   stackQuestions,
   taskQuestionsFor,
+  withSideQuestions,
 } from "@prddd/core/judging/questions";
+import type { SideDecision } from "@prddd/core/judging/questions";
+import { SIDE_QUESTIONS } from "@prddd/core/judging/side-questions";
+import type { SideParent } from "@prddd/core/judging/side-questions";
 import { eligibleOf } from "@prddd/core/catalog";
 import { policyOf, verdictOf } from "@prddd/core/judging/verdicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
@@ -130,6 +135,19 @@ export interface Wording {
 }
 
 /**
+ * The answer to one side question (`spec.judging.side-questions.declaring`): the question it was
+ * asked beside, its ID, the wording as it was asked and that wording's SHA-256, which identifies
+ * the side question from then on. An unanswered question is an `Answer` with `unanswered`.
+ */
+export interface SideAsked {
+  readonly answer: Answer;
+  readonly id: Slug;
+  readonly question: SideParent;
+  readonly wording: string;
+  readonly wordingHash: Sha256Hex;
+}
+
+/**
  * What one request asked and what came back, kept in memory for the example store
  * (`spec.judging.labels.example-store`): the input as the model was given it, every decision of the
  * request as answered, and each question's wording. `call` is the request's own ID, made when it
@@ -143,6 +161,8 @@ export interface AskedRequest {
   readonly model: string;
   readonly provider: string;
   readonly round: number;
+  /** The side questions the request held, none unless `judge.sideQuestions` is on. */
+  readonly side: ReadonlyArray<SideAsked>;
   readonly target: JudgmentTarget;
   readonly wordings: Readonly<Record<string, Wording>>;
 }
@@ -151,12 +171,13 @@ export interface AskedRequest {
 export type Judged = Judgments & { readonly asked: ReadonlyArray<AskedRequest> };
 
 /** One target's request: its hash, the questions it asks, and the call that answers them. */
+interface Answered {
+  readonly answers: ReadonlyArray<readonly [JudgmentQuestion, Answer]>;
+  readonly side: ReadonlyArray<SideAsked>;
+}
+
 interface Request {
-  readonly ask: Effect.Effect<
-    ReadonlyArray<readonly [JudgmentQuestion, Answer]>,
-    AiError.AiError,
-    DecisionModel.DecisionModel
-  >;
+  readonly ask: Effect.Effect<Answered, AiError.AiError, DecisionModel.DecisionModel>;
   readonly hash: Sha256Hex;
   /** The input encoded as its definition's schema encodes it, which is what the model is given. */
   readonly input: string;
@@ -193,6 +214,9 @@ export interface JudgeOptions {
   readonly asks?: Predicate.Predicate<JudgmentQuestion>;
 }
 
+/** The SHA-256 of `text`, in hex. */
+const sha256Of = (text: string) => Sha256Hex.make(createHash("sha256").update(text).digest("hex"));
+
 /** The JSON of `input` as `schema` encodes it. */
 const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["Type"]) =>
   Schema.encodeEffect(Schema.fromJsonString(schema))(input);
@@ -200,7 +224,8 @@ const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["
 /**
  * The request for one target, whose hash is the SHA-256, in hex, of `json`. `json` is encoded by
  * schemas, so a field they leave out does not change the hash, and neither does `asks`. The
- * request asks only the questions `asks` keeps; with none it asks nothing.
+ * request asks only the questions `asks` keeps; with none it asks nothing. `sides` names the
+ * side-question decisions `definition` holds; each is kept with the question it belongs to.
  */
 /** The kinds of decision the judging definitions ask; none locates. */
 type Asked = Decision.Classify<string> | Decision.Probability | Decision.Rate<string>;
@@ -211,29 +236,45 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
   input: S["Type"],
   json: Effect.Effect<string, Schema.SchemaError>,
   asks: Predicate.Predicate<JudgmentQuestion>,
+  sides: ReadonlyArray<SideDecision> = [],
 ) => {
   const keeps = (key: string): key is JudgmentQuestion => isQuestion(key) && asks(key);
   const questions = Array.filter(Record.keys(definition.decisions), keeps);
+  const keptSides = Array.filter(sides, ({ parent }) => asks(parent));
+  const keepsDecision = (key: string) =>
+    keeps(key) || Array.some(keptSides, (side) => side.key === key);
+  const kept = Record.filter(definition.decisions, (_, key) => keepsDecision(key));
   // `Decision.make` throws on no decisions, so a target left with none asks nothing.
   const asked = (narrowed: Decision.Definition<S, Record<string, Asked>>) =>
     DecisionModel.decideSettled(narrowed, { input }).pipe(
-      Effect.map(({ outcomes }) =>
-        Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
+      Effect.map(({ outcomes }): Answered => ({
+        answers: Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
           isQuestion(question)
             ? Result.succeed([question, answerOf(outcome)] as const)
             : Result.failVoid,
         ),
-      ),
+        side: Array.getSomes(
+          Array.map(keptSides, ({ id, key, parent, wording }) =>
+            Option.map(
+              Array.findFirst(Record.toEntries(outcomes), ([name]) => name === key),
+              ([, outcome]): SideAsked => ({
+                answer: answerOf(outcome),
+                id,
+                question: parent,
+                wording,
+                wordingHash: sha256Of(wording),
+              }),
+            ),
+          ),
+        ),
+      })),
     );
   const ask = Array.isReadonlyArrayEmpty(questions)
-    ? Effect.succeed<ReadonlyArray<readonly [JudgmentQuestion, Answer]>>([])
+    ? Effect.succeed<Answered>({ answers: [], side: [] })
     : asked(
-        Array.length(questions) === Record.size(definition.decisions)
+        Record.size(kept) === Record.size(definition.decisions)
           ? definition
-          : Decision.make({
-              decisions: Record.filter(definition.decisions, (_, key) => keeps(key)),
-              input: definition.input,
-            }),
+          : Decision.make({ decisions: kept, input: definition.input }),
       );
   const wordings = Record.map(
     Record.filter(definition.decisions, (_, key) => keeps(key)),
@@ -246,7 +287,7 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
     Effect.mapError((error) => new JudgeError({ reason: error.message, target })),
     Effect.map(([encodedJson, text]): Request => ({
       ask,
-      hash: Sha256Hex.make(createHash("sha256").update(encodedJson).digest("hex")),
+      hash: sha256Of(encodedJson),
       input: text,
       questions,
       target,
@@ -265,6 +306,7 @@ const requestsOf = (
   categories: Categories,
   asks: Predicate.Predicate<JudgmentQuestion> = Function.constTrue,
   routing?: Config["routing"],
+  sideQuestions = false,
 ) => {
   const explicit = routing !== undefined && Array.isReadonlyArrayNonEmpty(routing.catalog.models);
   const descriptions = explicit
@@ -287,10 +329,11 @@ const requestsOf = (
       Array.map(inputs.sections, ({ id, input }) =>
         requestOf(
           { id, kind: "section" },
-          sectionQuestions,
+          sideQuestions ? withSideQuestions(sectionQuestions, SIDE_QUESTIONS) : sectionQuestions,
           input,
           encoded(sectionQuestions.input, input),
           asks,
+          sideQuestions ? sideDecisionsOf(SIDE_QUESTIONS) : [],
         ),
       ),
       Array.map(inputs.tasks, ({ id, input }) =>
@@ -423,6 +466,10 @@ export class Judge extends Context.Service<
    *   labelled inputs, each input's `Decision.Outcomes` back in input order, four requests at a
    *   time, with the same rate-limit retries. Any other `AiError` is a `JudgeError` whose reason
    *   names the input's label. It writes no judgments.
+   * - With `judge.sideQuestions` on, a spec section's request also holds one probability decision
+   *   per side question (`withSideQuestions`), so the input is sent once and the request count is
+   *   the same. Each answer is in the request's `side`, with its wording and the wording's hash;
+   *   it is no judgment and changes no verdict. A side question is asked when its main question is.
    * - A new judgment is round 1 with action `none`; its verdict and message are `verdictOf`'s,
    *   with no task to compare a `model` or `reasoning` answer with.
    * - Beside the judgments, `asked` holds each request it sent (`spec.judging.labels.example-store`):
@@ -483,7 +530,7 @@ export class Judge extends Context.Service<
 
         const asked = Effect.fn("Judge.asked")(function* (request: Request) {
           const call = yield* Effect.sync(() => randomUUID());
-          const answers = yield* retried(nameOf(request.target), request.ask).pipe(
+          const { answers, side } = yield* retried(nameOf(request.target), request.ask).pipe(
             Effect.mapError(
               (error) => new JudgeError({ reason: error.message, target: request.target }),
             ),
@@ -498,6 +545,7 @@ export class Judge extends Context.Service<
                 model: config.judge.model,
                 provider: "typesafe",
                 round: 1,
+                side,
                 target: request.target,
                 wordings: request.wordings,
               },
@@ -518,6 +566,7 @@ export class Judge extends Context.Service<
             config.categories,
             asks,
             config.routing,
+            config.judge.sideQuestions,
           );
           const results = yield* Effect.forEach(
             requests,

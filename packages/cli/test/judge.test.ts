@@ -14,6 +14,7 @@ import {
   StackJudgingInput,
   TaskJudgingInput,
 } from "@prddd/core/judging/questions";
+import { SIDE_QUESTIONS } from "@prddd/core/judging/side-questions";
 import { verdictOf, yesNoOf } from "@prddd/core/judging/verdicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
 import { expect, it } from "@effect/vitest";
@@ -1022,4 +1023,122 @@ it.effect(
         Layer.merge(judging({ probability: tenths, takes: Duration.seconds(10) }), RunLog.memory),
       ),
     ),
+);
+
+const withSides = configOf({ judge: { sideQuestions: true } });
+const sectionKeys = ["buildable", "faithful", "inScope", "size"];
+const sideKeys = [
+  "side.faithful.edges",
+  "side.faithful.named",
+  "side.faithful.statements",
+  "side.inScope.no-extra-command",
+  "side.inScope.no-extra-store",
+];
+
+it.effect(
+  "with side questions on, each section is one request holding its questions and every side question",
+  () =>
+    Effect.gen(function* () {
+      const judge = yield* Judge;
+      const result = yield* judge.judge(fixed, none);
+      const seen = yield* seenOf;
+
+      expect(Array.map(seen, decisionsOf)).toEqual([
+        Array.sort(Array.appendAll(sectionKeys, sideKeys), Order.String),
+        Array.sort(Array.appendAll(sectionKeys, sideKeys), Order.String),
+        ["category", "inScope", "matches", "model", "ordered", "reasoning", "size"],
+        ["oneFeature"],
+      ]);
+      expect(Array.length(result.judgments)).toBe(4 + 4 + 7 + 1);
+      const sectionRequest = Array.filter(result.asked, ({ target }) => target.kind === "section");
+      expect(
+        Array.map(sectionRequest, ({ side }) =>
+          Array.map(side, ({ answer, id, question, wording, wordingHash }) => [
+            question,
+            id,
+            wording,
+            wordingHash,
+            answer,
+          ]),
+        ),
+      ).toEqual(
+        Array.replicate(
+          Array.map(
+            Array.appendAll(
+              Array.map(SIDE_QUESTIONS.faithful, (side) => ["faithful", side] as const),
+              Array.map(SIDE_QUESTIONS.inScope, (side) => ["inScope", side] as const),
+            ),
+            ([question, { id, wording }]) => [
+              question,
+              id,
+              wording,
+              createHash("sha256").update(wording).digest("hex"),
+              { probability: 0.9 },
+            ],
+          ),
+          2,
+        ),
+      );
+      expect(
+        Array.every(result.asked, ({ side, target }) =>
+          target.kind === "section" ? true : Array.isReadonlyArrayEmpty(side),
+        ),
+      ).toBe(true);
+    }).pipe(Effect.provide(judging({}, withSides))),
+);
+
+it.effect("a side question is asked only when its main question is", () =>
+  Effect.gen(function* () {
+    const judge = yield* Judge;
+    const result = yield* judge.judge(fixed, none, { asks: (question) => question !== "faithful" });
+    const seen = yield* seenOf;
+    const first = Array.map(seen, decisionsOf)[0];
+    expect(first).toEqual([
+      "buildable",
+      "inScope",
+      "side.inScope.no-extra-command",
+      "side.inScope.no-extra-store",
+      "size",
+    ]);
+    expect(
+      Array.map(Array.take(result.asked, 1), ({ side }) => Array.map(side, ({ id }) => id)),
+    ).toEqual([["no-extra-command", "no-extra-store"]]);
+  }).pipe(Effect.provide(judging({}, withSides))),
+);
+
+/** What the model was sent for `spec.a`, and the judge calls the run log holds. */
+const sectionRun = (config: PrdddConfig) =>
+  Effect.gen(function* () {
+    const judge = yield* Judge;
+    const result = yield* judge.judge(fixed, none);
+    const seen = yield* seenOf;
+    const calls = yield* judgeCalls;
+    return {
+      calls: Array.length(calls),
+      judgments: Array.map(result.judgments, (judgment) =>
+        Struct.pick(judgment, ["answer", "question", "target", "verdict"]),
+      ),
+      sent: Array.length(
+        Array.filter(seen, ({ state }) => Equal.equals(state, section("spec.a", "First").input)),
+      ),
+      sideAsked: Array.flatMap(result.asked, ({ side }) => side),
+    };
+  }).pipe(Effect.provide(Layer.merge(judging({}, config), RunLog.memory)));
+
+it.effect(
+  "side questions add no judge call and the section's input is sent once, with the same judgments",
+  () =>
+    Effect.gen(function* () {
+      const off = yield* sectionRun(defaults);
+      const on = yield* sectionRun(withSides);
+      expect(off.calls).toBe(4);
+      expect(on.calls).toBe(off.calls);
+      expect([off.sent, on.sent]).toEqual([1, 1]);
+      expect(Array.length(off.sideAsked)).toBe(0);
+      expect(Array.length(on.sideAsked)).toBe(10);
+      expect(Array.filter(on.judgments, ({ question }) => question === "faithful")).toEqual(
+        Array.filter(off.judgments, ({ question }) => question === "faithful"),
+      );
+      expect(on.judgments).toEqual(off.judgments);
+    }),
 );
