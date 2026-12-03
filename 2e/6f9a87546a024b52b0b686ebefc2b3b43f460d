@@ -1,0 +1,36 @@
+packages/contract/test/labels.test.ts
+  s_1453c770965b5a::t_067046cfdc4d92 4,93
+  s_1453c770965b5a::t_fb37cad1d0c1df 1-3,5-45,47-58,60-62,64-72,74-76,78-79,90-92,94-101
+  s_1453c770965b5a::t_f3854247df2795 77,80-84,86-87,89
+  s_1453c770965b5a::t_4d9506938b6711 46,59,63,73,85,88
+packages/contract/src/index.ts
+  s_1453c770965b5a::t_3d5f779dd96d1b 81
+packages/contract/src/labels.ts
+  s_1453c770965b5a::t_90796b3773abad 1-25,27-29,31-43,48,60-68,70-84,86,88-89,93-95,101,103-105,108,110-112
+  s_1453c770965b5a::t_3ce7e9b2adbeac 87,90-91,96-100,106-107
+  s_1453c770965b5a::t_5e8e27852f0372 26,30,44-47,49-59,85,92,102,109
+  s_1453c770965b5a::t_9817836d46b8aa 69
+packages/contract/test/schema-drift.test.ts
+  s_1453c770965b5a::t_9ec2574877df0e 50
+packages/contract/scripts/generate-schema.ts
+  s_1453c770965b5a::t_bec0b77804196f 24
+  s_1453c770965b5a::t_fd08abb7c81909 50
+packages/contract/schema/label.schema.json
+  s_1453c770965b5a::t_dd50ca9e621b21 1-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e6f9a87546a024b52b0b686ebefc2b3b43f460d",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
