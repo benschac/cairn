@@ -102,6 +102,11 @@ const publicBindings = {
   PRDDD_SUPPORT: Config.String("PRDDD_SUPPORT").pipe(
     Config.withDefault("https://github.com/benschac/prddd/issues"),
   ),
+  // Cloudflare's OAuth client is public: an ID and no secret. Not a `CLOUDFLARE_` name, which the
+  // local runner leaves out and Cloudflare's own tools read.
+  PRDDD_CLOUDFLARE_CLIENT_ID: Config.String("PRDDD_CLOUDFLARE_CLIENT_ID").pipe(
+    Config.withDefault(""),
+  ),
 };
 
 const secrets = {

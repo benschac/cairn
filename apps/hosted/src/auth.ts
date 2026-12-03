@@ -43,6 +43,7 @@ import { kindsOfOrganization, personalWorkspaceOf, usersWithId } from "./d1/quer
 import { presentSecret, decodeDeployment, SettingsInvalid } from "./config.ts";
 export { SettingsInvalid } from "./config.ts";
 import { HostedEnv } from "./env.ts";
+import { cloudflareSignIn } from "./http/cloudflare-sign-in.ts";
 import { Mailer, type Mail } from "./mailer.ts";
 
 /** What the deployment's settings say about accounts. */
@@ -79,11 +80,17 @@ export class AccountSettings extends Context.Service<AccountSettings, AccountSet
         clientSecret: bindings.GOOGLE_CLIENT_SECRET,
         enabled: HashSet.has(ways, "google"),
       };
+      // A public client: an ID and no secret, so the token request goes with PKCE alone. Its one scope
+      // is the provider's default, `user-details.read`, which reaches none of the person's accounts.
+      const cloudflare = {
+        clientId: bindings.PRDDD_CLOUDFLARE_CLIENT_ID,
+        enabled: HashSet.has(ways, "cloudflare"),
+      };
       return AccountSettings.of({
         billing,
         origin,
         secret: Redacted.make(bindings.AUTH_SECRET),
-        socialProviders: { github, google },
+        socialProviders: { github, google, cloudflare },
         ways,
       });
     }),
@@ -219,6 +226,14 @@ export const cookieOptions = (origin: string) =>
           },
   });
 
+/** The email that carries the link confirming a first Cloudflare sign-in. */
+export const cloudflareLinkMail = (to: string, url: string): Mail => ({
+  html: `<p><a href="${String.replaceAll("&", "&amp;")(url)}">Finish signing in to prddd with Cloudflare</a></p><p>Open the link in the browser where you signed in with Cloudflare. It works once and expires in five minutes. If you did not sign in, ignore this email.</p>`,
+  subject: "Finish signing in to prddd with Cloudflare",
+  text: `Finish signing in to prddd with Cloudflare:\n\n${url}\n\nOpen the link in the browser where you signed in with Cloudflare. It works once and expires in five minutes. If you did not sign in, ignore this email.\n`,
+  to,
+});
+
 const SIGN_IN_PATHS = ["/sign-in/magic-link", "/magic-link/verify"];
 
 /**
@@ -255,6 +270,8 @@ export interface AuthCallbacks {
   /** Makes the personal workspace of a signed-in person who has none, as after a failed sign-up. */
   readonly sessionCreated: (userId: string) => Promise<void>;
   readonly sendSignInLink: (email: string, url: string) => Promise<void>;
+  /** Mails the link that confirms a first Cloudflare sign-in (see `cloudflareSignIn`). */
+  readonly sendCloudflareLink: (email: string, url: string) => Promise<void>;
   /** At most one member in a personal workspace; the plugin's default of 100 in a team one. */
   readonly membershipLimit: (organizationId: string) => Promise<number>;
   /** Rejects with a `403` `APIError` for a personal workspace, which invites no one. */
@@ -262,8 +279,9 @@ export interface AuthCallbacks {
 }
 
 /**
- * Better Auth's options for these settings, apart from the database: GitHub, Google and a magic link
- * that works once for five minutes; linking only on a provider-confirmed email; workspaces on the
+ * Better Auth's options for these settings, apart from the database: GitHub, Google, Cloudflare and
+ * a magic link that works once for five minutes; linking only on a provider-confirmed email, and a
+ * Cloudflare account only once its email is confirmed by a mailed link; workspaces on the
  * organization plugin; and device authorization for `prd connect`.
  */
 export const authOptions = (settings: AccountSettingsShape, callbacks: AuthCallbacks) => ({
@@ -308,6 +326,10 @@ export const authOptions = (settings: AccountSettingsShape, callbacks: AuthCallb
     // sends the session token it is given as a bearer token.
     deviceAuthorization({ verificationUri: "/device", expiresIn: "10m", interval: "5s" }),
     bearer(),
+    cloudflareSignIn({
+      enabled: HashSet.has(settings.ways, "cloudflare"),
+      sendLink: callbacks.sendCloudflareLink,
+    }),
   ],
 });
 
@@ -340,6 +362,7 @@ const makeAuth = Effect.gen(function* () {
       membershipLimit: (organizationId) =>
         run(Effect.map(isPersonal(organizationId), (personal) => (personal ? 1 : 100))),
       sendSignInLink: (email, url) => run(mailer.send(signInMail(email, url))),
+      sendCloudflareLink: (email, url) => run(mailer.send(cloudflareLinkMail(email, url))),
       sessionCreated: (userId) => run(ensurePersonalWorkspaceOf(userId)),
       userCreated: (user) => run(ensurePersonalWorkspace(user)),
     }),
@@ -383,6 +406,15 @@ export class Auth extends Context.Service<
       never,
       HttpServerRequest.HttpServerRequest
     >;
+    /**
+     * `GET /api/cloudflare-sign-in/confirm`: the link a first Cloudflare sign-in mailed, answered by
+     * `cloudflareSignIn`'s server-only endpoint with its redirect and cookies.
+     */
+    readonly confirmCloudflareSignIn: Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      never,
+      HttpServerRequest.HttpServerRequest
+    >;
   }
 >()("@prddd/hosted/Auth") {
   static readonly layer = Layer.effect(
@@ -418,6 +450,23 @@ export class Auth extends Context.Service<
             user: signedIn,
           };
         }).pipe(Effect.provide(RuntimeContext.phantom)),
+        confirmCloudflareSignIn: Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
+          const token = Option.getOrElse(
+            Option.fromNullOr(new URL(web.url).searchParams.get("token")),
+            () => "",
+          );
+          const instance = yield* auth.auth;
+          const response = yield* Effect.promise(() =>
+            instance.api.confirmCloudflareSignIn({
+              headers: web.headers,
+              query: { token },
+              asResponse: true,
+            }),
+          );
+          return HttpServerResponse.fromWeb(response);
+        }).pipe(Effect.provide(RuntimeContext.phantom)),
       });
     }),
   ).pipe(Layer.provide(D1Database));
@@ -426,6 +475,13 @@ export class Auth extends Context.Service<
 /** Better Auth's own routes, under `/api/auth/`, answered with its complete responses. */
 export const AuthRoutes = HttpRouter.use((router) =>
   Effect.flatMap(Effect.service(Auth), (auth) => router.add("*", "/api/auth/*", auth.fetch)),
+);
+
+/** `GET /api/cloudflare-sign-in/confirm`, prddd's own route, not under Better Auth's `/api/auth/`. */
+export const CloudflareConfirmRoute = HttpRouter.use((router) =>
+  Effect.flatMap(Effect.service(Auth), (auth) =>
+    router.add("GET", "/api/cloudflare-sign-in/confirm", auth.confirmCloudflareSignIn),
+  ),
 );
 
 /**

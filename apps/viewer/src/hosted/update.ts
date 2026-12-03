@@ -1,4 +1,4 @@
-import type { Me } from "@prddd/contract/hosted";
+import type { CloudflareSignInNotice, Me } from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Match, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -272,6 +272,25 @@ const callbackNoticeOf = (error: string): string =>
     ? "That link did not work. An email link works once and expires after five minutes. Ask for a new one."
     : `Signing in did not go through (${error}).`;
 
+const CLOUDFLARE_LINK_SENT: CloudflareSignInNotice = "cloudflare_link_sent";
+const CLOUDFLARE_OTHER_BROWSER: CloudflareSignInNotice = "cloudflare_other_browser";
+
+/**
+ * What the sign-in screen says for the error a sign-in sent the person back with. A first Cloudflare
+ * sign-in mailed a link to confirm its email, and that link only works in the browser that signed in.
+ */
+const callbackStatusOf = (error: string): SignInStatus =>
+  Match.value(error).pipe(
+    Match.when(CLOUDFLARE_LINK_SENT, () => SignInStatus.Confirming()),
+    Match.when(CLOUDFLARE_OTHER_BROWSER, () =>
+      SignInStatus.Refused({
+        message:
+          "Open the link in the browser where you signed in with Cloudflare. It signs no one in anywhere else.",
+      }),
+    ),
+    Match.orElse(() => SignInStatus.Refused({ message: callbackNoticeOf(error) })),
+  );
+
 /** What a refused sign-in leaves on the screen: a way the server does not have is taken off it. */
 const refusedWith = (model: Model, hosted: HostedModel, way: Way, refused: Refused): Return =>
   inAccount(model, hosted, "SignedOut", ({ email, ways }) => ({
@@ -468,7 +487,7 @@ const factUpdated = (model: Model, hosted: HostedModel, fact: HostedMessage): Re
                     email: "",
                     status: Option.match(hosted.maybeCallbackError, {
                       onNone: () => SignInStatus.Idle(),
-                      onSome: (error) => SignInStatus.Refused({ message: callbackNoticeOf(error) }),
+                      onSome: callbackStatusOf,
                     }),
                     ways,
                   }),

@@ -100,8 +100,19 @@ export type NewWorkspace = typeof NewWorkspace.Type;
  * A way in. Each one an operator turns on in `PRDDD_AUTH` needs its own secrets. The order here is
  * the order the sign-in screen lists them in, and the order `GET /api/sign-in-ways` answers in.
  */
-export const Way = Schema.Literals(["github", "google", "email"]);
+export const Way = Schema.Literals(["github", "google", "cloudflare", "email"]);
 export type Way = typeof Way.Type;
+
+/**
+ * Why a Cloudflare sign-in sent the browser back signed out, as the `error` of the address it sends
+ * it to: a first sign-in mailed a link that confirms the email (`cloudflare_link_sent`), or that link
+ * was opened in a browser that did not start the sign-in (`cloudflare_other_browser`).
+ */
+export const CloudflareSignInNotice = Schema.Literals([
+  "cloudflare_link_sent",
+  "cloudflare_other_browser",
+]);
+export type CloudflareSignInNotice = typeof CloudflareSignInNotice.Type;
 
 /** What `GET /api/sign-in-ways` returns: the ways the operator turned on, in the order of `Way`. */
 export const WaysIn = Schema.Struct({ ways: Schema.Array(Way) });

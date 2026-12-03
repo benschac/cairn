@@ -117,6 +117,8 @@ export type DeploymentInput = Record<
     GITHUB_CLIENT_SECRET: string;
     GOOGLE_CLIENT_ID: string;
     GOOGLE_CLIENT_SECRET: string;
+    /** The client ID of the operator's public Cloudflare OAuth client, which has no secret. */
+    PRDDD_CLOUDFLARE_CLIENT_ID?: string | undefined;
   };
 
 export class SettingsInvalid extends Schema.TaggedError<
@@ -272,6 +274,10 @@ export const decodeDeployment = Effect.fn("decodeDeployment")(function* (
   )
     return yield* new SettingsInvalid({
       message: "PRDDD_AUTH turns google on, but its client ID or secret is unset.",
+    });
+  if (HashSet.has(ways, "cloudflare") && !presentSecret(raw.PRDDD_CLOUDFLARE_CLIENT_ID))
+    return yield* new SettingsInvalid({
+      message: "PRDDD_AUTH turns cloudflare on, but PRDDD_CLOUDFLARE_CLIENT_ID is unset.",
     });
   // The fixture payments provider calls no one, so it needs no Stripe credential.
   if (

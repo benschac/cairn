@@ -69,6 +69,8 @@ it.effect(
           STRIPE_WEBHOOK_SECRET: "whsec_fixture",
         },
         { PRDDD_AUTH: "github", GITHUB_CLIENT_ID: "fixture", GITHUB_CLIENT_SECRET: "\t" },
+        { PRDDD_AUTH: "cloudflare" },
+        { PRDDD_AUTH: "cloudflare", PRDDD_CLOUDFLARE_CLIENT_ID: " " },
         { OPERATOR_TOKEN: undefined },
       ];
       yield* Effect.forEach(cases, (override) =>
@@ -111,6 +113,24 @@ it.effect("enabled providers require only the secrets they use", () =>
     expect(settings.billing).toBe("managed");
     expect(HashSet.has(settings.ways, "github")).toBe(true);
     expect(HashSet.has(settings.ways, "google")).toBe(false);
+  }),
+);
+
+it.effect("Cloudflare is a way in with a client ID and no secret", () =>
+  Effect.gen(function* () {
+    const settings = yield* decodeDeployment(
+      Struct.assign(local, {
+        PRDDD_AUTH: "cloudflare",
+        PRDDD_CLOUDFLARE_CLIENT_ID: "a-public-cloudflare-client",
+      }),
+    );
+    expect(Array.fromIterable(settings.ways)).toEqual(["cloudflare"]);
+    const missing = yield* Effect.flip(
+      decodeDeployment(Struct.assign(local, { PRDDD_AUTH: "cloudflare" })),
+    );
+    expect(missing.message).toBe(
+      "PRDDD_AUTH turns cloudflare on, but PRDDD_CLOUDFLARE_CLIENT_ID is unset.",
+    );
   }),
 );
 

@@ -14,7 +14,7 @@ import { SettingsModel } from "./settings.ts";
 import { Sharing } from "./sharing.ts";
 
 /** A way in that goes through a provider's own page. */
-export const Provider = Schema.Literals(["github", "google"]);
+export const Provider = Schema.Literals(["github", "google", "cloudflare"]);
 export type Provider = typeof Provider.Type;
 
 // A way into prddd: a provider's page, or a link sent by email. The contract declares them, and the
@@ -37,6 +37,7 @@ export const WAYS: Record<Way, WayOffer> = {
   email: { kind: "link", label: "Email me a link", name: "Email sign-in" },
   github: { kind: "provider", label: "Continue with GitHub", name: "GitHub sign-in" },
   google: { kind: "provider", label: "Continue with Google", name: "Google sign-in" },
+  cloudflare: { kind: "provider", label: "Continue with Cloudflare", name: "Cloudflare sign-in" },
 };
 
 /** The ways, in the order the sign-in screen lists them. */
@@ -49,9 +50,13 @@ export const Identity = UiSchema.TaggedEnum({
 });
 export type Identity = typeof Identity.Type;
 
-/** Where a sign-in stands: nothing asked, a request on its way, a link sent, or a refusal to show. */
+/**
+ * Where a sign-in stands: nothing asked, a request on its way, a link sent, a first Cloudflare sign-in
+ * waiting for its emailed link, or a refusal to show.
+ */
 export const SignInStatus = UiSchema.TaggedEnum({
   Asking: {},
+  Confirming: {},
   Idle: {},
   Refused: { message: Schema.String },
   Sent: { email: Schema.String },

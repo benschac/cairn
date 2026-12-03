@@ -737,6 +737,7 @@ layer(services)("accounts and workspaces", (it) => {
               checkInvitation: none,
               membershipLimit: () => Promise.resolve(1),
               sendSignInLink: none,
+              sendCloudflareLink: none,
               sessionCreated: none,
               userCreated: none,
             }),

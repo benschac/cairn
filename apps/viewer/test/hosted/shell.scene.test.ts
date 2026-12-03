@@ -472,6 +472,7 @@ it.effect(
 const CALLBACK_ERRORS: ReadonlyArray<readonly [error: string, said: RegExp]> = [
   ["INVALID_TOKEN", /link did not work.*works once and expires after five minutes/u],
   ["access_denied", /did not go through \(access_denied\)/u],
+  ["cloudflare_other_browser", /Open the link in the browser where you signed in with Cloudflare/u],
 ];
 
 it.effect.each(CALLBACK_ERRORS)(
@@ -488,6 +489,46 @@ it.effect.each(CALLBACK_ERRORS)(
         s.expect(byRole("alert")).toBeAbsent();
       }),
     ),
+);
+
+it.effect(
+  "ways in that hold Cloudflare draw its button, which asks Better Auth for Cloudflare",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* HtmlScene.make(Viewer, viewerProps);
+        s.resolve(LoadMe, signedOut(["cloudflare"]));
+        s.expect(data("way", "cloudflare")).toHaveText(WAYS.cloudflare.label);
+        s.click(byRole("button", { name: "Continue with Cloudflare" }));
+        const request = SignInWithProvider.make({ callbackURL: "/", provider: "cloudflare" });
+        s.expectExact(request);
+        const href = "https://dash.cloudflare.com/oauth2/auth?state=abc";
+        s.resolve(
+          request,
+          hostedMessage(
+            HostedMessage.SettledProviderSignIn({
+              provider: "cloudflare",
+              result: Result.succeed(href),
+            }),
+          ),
+        );
+        s.resolve(LoadUrl.make({ href }), completed);
+      }),
+    ),
+);
+
+it.effect("after a first Cloudflare sign-in the screen says to open the mail in this browser", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* openedAt("/?error=cloudflare_link_sent");
+      s.resolve(LoadMe, signedOut(["cloudflare", "email"]));
+      s.expect(data("cloudflare-link-sent")).toHaveText(
+        /sent a link to the email on your Cloudflare account\. Open it in this browser/u,
+      );
+      s.expect(byRole("alert")).toBeAbsent();
+      s.expect(data("way", "cloudflare")).toExist();
+    }),
+  ),
 );
 
 // A FAILED LOAD
