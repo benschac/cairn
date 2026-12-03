@@ -255,7 +255,8 @@ export interface JudgeOptions {
 }
 
 /** The SHA-256 of `text`, in hex. */
-const sha256Of = (text: string) => Sha256Hex.make(createHash("sha256").update(text).digest("hex"));
+export const sha256Of = (text: string) =>
+  Sha256Hex.make(createHash("sha256").update(text).digest("hex"));
 
 /** The JSON of `input` as `schema` encodes it. */
 const encoded = <S extends Schema.Codec<unknown, unknown>>(schema: S, input: S["Type"]) =>
