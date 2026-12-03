@@ -1,7 +1,10 @@
 packages/core/src/agent-block.ts
   s_953be5a1cedf37::t_462ba8d8ff9be5 76-78,109
+  s_953be5a1cedf37::t_efe9c15e8bfbf2 76-78
+  s_953be5a1cedf37::t_20ca434f3fff73 109
 packages/core/test/agent-block.test.ts
   s_953be5a1cedf37::t_281f12733e6e66 116-122
+  s_953be5a1cedf37::t_c994008ed1ba7e 116-122
 ---
 {
   "schema_version": "authorship/3.0.0",
