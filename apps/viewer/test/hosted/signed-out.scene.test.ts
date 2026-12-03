@@ -93,7 +93,8 @@ it.effect(
         s.expect(byRole("link", { name: "History" })).toBeAbsent();
         s.expect(byRole("button", { name: "Share" })).toBeAbsent();
         s.expect(byRole("heading", { name: "Connect implementation" })).toBeAbsent();
-        // No empty card column is left beside the PRD pane.
+        // The PRD pane is the reader's only column: no empty card column is left beside it.
+        s.expect(data("unplanned")).toHaveAttribute("data-columns", "1");
         s.expect(data("reader-card")).toBeAbsent();
         s.expect(data("sign-in")).toBeAbsent();
         // The top bar offers the sign-in, and there is no workspace to switch.

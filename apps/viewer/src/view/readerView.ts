@@ -144,10 +144,54 @@ const prdOnlyReaderView = (
   const active = activeNodeOf(model.search);
   const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, previewedNodeOf(model)));
   const maybePassageButton = passageButtonOf(trace, model.maybeSelectedPassage);
+  const prdColumn = h.div
+    .attr("style", styleText({ flex: `1 1 ${PRD_BASIS}`, "min-width": "0" }))
+    .children(
+      prdPaneView(
+        h,
+        trace,
+        maybeCurrent,
+        model.reader.maybePinned,
+        model.reader.isPrdCondensed,
+        model.reader.prdOpened,
+        copiedSectionOf(model.clipboard),
+        copiedLinkOf(model.clipboard),
+        "",
+        resultsOf(model.search),
+        active,
+        model.reader.maybePassage,
+        Option.match(maybePassageButton, {
+          onNone: () => "",
+          onSome: (button) => button.section,
+        }),
+        Option.exists(maybePassageButton, (button) => button.isOverLimit),
+        roomReaders(model.presenceConnection),
+        markedOf(trace, model),
+        heldOf(trace, model),
+        model.reader.maybeLinksOpen,
+        model.reader.isLinksTransitive,
+        docLinks,
+        footer,
+        notesFor(trace, model),
+        model.openedNotes,
+      ),
+    );
+  const columns = Array.appendAll(
+    [prdColumn],
+    Option.toArray(
+      Option.map(maybeCard, (card) =>
+        h.div
+          .attr("data-reader-card", "")
+          .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
+          .children(card),
+      ),
+    ),
+  );
   return h.div
     .class("reader")
     .attr("data-reader", "")
     .attr("data-unplanned", "")
+    .attr("data-columns", String(Array.length(columns)))
     .attr(
       "style",
       styleText({
@@ -158,46 +202,7 @@ const prdOnlyReaderView = (
         "min-width": "0",
       }),
     )
-    .children(
-      h.div.attr("style", styleText({ flex: `1 1 ${PRD_BASIS}`, "min-width": "0" })).children(
-        prdPaneView(
-          h,
-          trace,
-          maybeCurrent,
-          model.reader.maybePinned,
-          model.reader.isPrdCondensed,
-          model.reader.prdOpened,
-          copiedSectionOf(model.clipboard),
-          copiedLinkOf(model.clipboard),
-          "",
-          resultsOf(model.search),
-          active,
-          model.reader.maybePassage,
-          Option.match(maybePassageButton, {
-            onNone: () => "",
-            onSome: (button) => button.section,
-          }),
-          Option.exists(maybePassageButton, (button) => button.isOverLimit),
-          roomReaders(model.presenceConnection),
-          markedOf(trace, model),
-          heldOf(trace, model),
-          model.reader.maybeLinksOpen,
-          model.reader.isLinksTransitive,
-          docLinks,
-          footer,
-          notesFor(trace, model),
-          model.openedNotes,
-        ),
-      ),
-      Option.match(maybeCard, {
-        onNone: () => null,
-        onSome: (card) =>
-          h.div
-            .attr("data-reader-card", "")
-            .attr("style", styleText({ flex: `0 1 ${CARD_BASIS}`, "min-width": "0" }))
-            .children(card),
-      }),
-    );
+    .children(columns);
 };
 
 const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) => {

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Array, Option, Schema, Struct } from "effect";
+import { Array, Option, Record, Schema, Struct } from "effect";
 
 import {
   Guarded,
@@ -27,27 +27,50 @@ const ada = Account.SignedIn({ me: meOf([PERSONAL]), switcher: Switcher.Closed()
 
 const isExplore = HostedRoute.guards.Explore;
 
-it.prop(
-  "signed out, only Explore and the reader are open, and every other route asks for a sign-in",
-  [HostedRoute],
-  ([route]) => {
-    const expected = HostedRoute.match(route, {
-      Agents: () => Guarded.SignInFirst(),
-      Billing: () => Guarded.SignInFirst(),
-      Edit: () => Guarded.SignInFirst(),
-      Explore: () => Guarded.Open(),
-      History: () => Guarded.SignInFirst(),
-      Home: () => Guarded.SignInFirst(),
-      Invite: () => Guarded.SignInFirst(),
-      Members: () => Guarded.SignInFirst(),
-      Reader: () => Guarded.Open(),
-      Revision: () => Guarded.SignInFirst(),
-      Shared: () => Guarded.SignInFirst(),
-      Workspace: () => Guarded.SignInFirst(),
-    });
-    expect(guard(route, signedOut)).toEqual(expected);
-  },
-);
+/** What the guard says to a visitor with no account: Explore and the reader are open, the rest ask for a sign-in. */
+const signedOutExpectation = (route: HostedRoute) =>
+  HostedRoute.match(route, {
+    Agents: () => Guarded.SignInFirst(),
+    Billing: () => Guarded.SignInFirst(),
+    Edit: () => Guarded.SignInFirst(),
+    Explore: () => Guarded.Open(),
+    History: () => Guarded.SignInFirst(),
+    Home: () => Guarded.SignInFirst(),
+    Invite: () => Guarded.SignInFirst(),
+    Members: () => Guarded.SignInFirst(),
+    Reader: () => Guarded.Open(),
+    Revision: () => Guarded.SignInFirst(),
+    Shared: () => Guarded.SignInFirst(),
+    Workspace: () => Guarded.SignInFirst(),
+  });
+
+// One property per route variant, so a run checks every variant, each with generated parameters.
+const variants: Record<string, (a: string, b: string, c: string) => HostedRoute> = {
+  Agents: (a) => HostedRoute.Agents({ params: { workspace: a } }),
+  Billing: (a) => HostedRoute.Billing({ params: { workspace: a } }),
+  Edit: (a, b) => HostedRoute.Edit({ params: { document: b, workspace: a } }),
+  Explore: () => HostedRoute.Explore(),
+  History: (a, b) => HostedRoute.History({ params: { document: b, workspace: a } }),
+  Home: () => HostedRoute.Home(),
+  Invite: (a) => HostedRoute.Invite({ params: { token: a } }),
+  Members: (a) => HostedRoute.Members({ params: { workspace: a } }),
+  Reader: (a, b, c) => HostedRoute.Reader({ params: { "*": c, document: b, workspace: a } }),
+  Revision: (a, b, c) =>
+    HostedRoute.Revision({ params: { document: b, revision: c, workspace: a } }),
+  Shared: () => HostedRoute.Shared(),
+  Workspace: (a) => workspaceRoute(a),
+};
+
+Array.forEach(Record.toEntries(variants), ([name, make]) => {
+  it.prop(
+    `signed out, the ${name} route is ${name === "Explore" || name === "Reader" ? "open" : "a sign-in first"}`,
+    [Schema.String, Schema.String, Schema.String],
+    ([a, b, c]) => {
+      const route = make(a, b, c);
+      expect(guard(route, signedOut)).toEqual(signedOutExpectation(route));
+    },
+  );
+});
 
 it.prop(
   "an account that is being asked for, or could not be, is unknown at every route",
