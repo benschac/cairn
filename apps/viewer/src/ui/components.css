@@ -885,7 +885,7 @@ button.chip:active {
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
-  cursor: text;
+  cursor: pointer;
 }
 
 .search-trigger:focus-visible {
