@@ -250,20 +250,26 @@ const commentView = (context: Context, comment: Comment) => {
     );
 };
 
-/** Reply, Resolve and Reopen as far as the person's access allows; a signed-out reader is asked to sign in. */
+/**
+ * Reply, Resolve and Reopen as far as the person's access allows; a signed-out reader is asked to
+ * sign in. A reply being written stays when the access goes, with Send disabled, so it can be copied
+ * or cancelled.
+ */
 const actionsView = (context: Context, thread: ThreadView): View.Children<Message, never> => {
   const { h } = context;
   const { composer, maybeRefusal, maybeResolving } = context.hosted.discussion;
   const isResolving = Option.contains(maybeResolving, thread.root);
   const isReplying = Composer.guards.Replying(composer) && composer.thread === thread.root;
+  const replying = isReplying ? composerView(h, composer, "Your reply", context.canComment) : null;
   const refusal = Option.getOrUndefined(
-    Option.map(maybeRefusal, (message) =>
-      h.p.attr("role", "alert").attr("data-thread-refusal", "").children(message),
+    Option.map(
+      Option.filter(maybeRefusal, (refused) => refused.thread === thread.root),
+      ({ message }) => h.p.attr("role", "alert").attr("data-thread-refusal", "").children(message),
     ),
   );
   return context.canComment
     ? [
-        isReplying ? composerView(h, composer, "Your reply", context.canComment) : null,
+        replying,
         refusal,
         h.div.class("actions").children(
           isReplying
@@ -302,6 +308,7 @@ const actionsView = (context: Context, thread: ThreadView): View.Children<Messag
       ]
     : isOpenAt(context.hosted.maybeRoute, context.hosted.account)
       ? [
+          replying,
           h.button
             .attr("type", "button")
             .class("btn")
@@ -309,7 +316,7 @@ const actionsView = (context: Context, thread: ThreadView): View.Children<Messag
             .on("click", hostedMessage(HostedMessage.ClickedSignIn()))
             .children("Sign in to comment"),
         ]
-      : [];
+      : [replying];
 };
 
 const threadBodyView = (context: Context, thread: ThreadView): View.Children<Message, never> => {
@@ -391,11 +398,11 @@ export const discussionViewOf = (
   };
   return {
     canComment,
-    threads: threadsOf(hosted.discussion),
-    threadsOf: {
+    maybeThreadsOf: Option.some({
       draft: (section) => draftView(context, section),
       thread: (root) => threadView(context, root),
-    },
+    }),
+    threads: threadsOf(hosted.discussion),
   };
 };
 
