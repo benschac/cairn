@@ -1,0 +1,19 @@
+packages/contract/src/labels.ts
+  s_372828a7ea5d30::t_6a5a5f54556575 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "01288b03bb32e0be2a265a1b85fb325cb4a6889b",
+  "prompts": {},
+  "sessions": {
+    "s_372828a7ea5d30": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21140051-4d8e-4cc0-beb8-a818e1210c79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
