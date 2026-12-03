@@ -3,6 +3,7 @@ import { Presence, PresenceJson, PrdSectionId, ReadingJson } from "@prddd/contra
 import { assert, it } from "@effect/vitest";
 import {
   Array,
+  Context,
   Effect,
   Fiber,
   MutableRef,
@@ -20,7 +21,14 @@ import { Message } from "../src/message.ts";
 import { init } from "../src/init.ts";
 import { PresenceConnection, Screen } from "../src/model.ts";
 import { update } from "../src/update.ts";
-import { decodePresenceFrame, readingFrames, readingOf } from "../src/subscription/presence.ts";
+import { InPage } from "../src/subscription/page.ts";
+import {
+  attachPresence,
+  decodePresenceFrame,
+  readingFrames,
+  readingOf,
+  type Reading,
+} from "../src/subscription/presence.ts";
 import { loaded } from "./fixtures.ts";
 
 const encodePresence = Schema.encodeSync(PresenceJson);
@@ -127,3 +135,48 @@ it("only the prd serve build connects to presence: the demo and the hosted build
   assert.deepStrictEqual(startingPresenceIn("demo"), PresenceConnection.Absent());
   assert.deepStrictEqual(startingPresenceIn("hosted"), PresenceConnection.Absent());
 });
+
+/** A socket that connects to nothing; `made` counts how many the page opened. */
+const stubSockets = () => {
+  const made = MutableRef.make(0);
+  vi.stubGlobal("location", { host: "localhost", protocol: "http:", search: "" });
+  vi.stubGlobal(
+    "WebSocket",
+    class extends EventTarget {
+      static readonly OPEN = 1;
+      readonly readyState = 0;
+      constructor() {
+        super();
+        MutableRef.update(made, Number.increment);
+      }
+      close() {}
+      send() {}
+    },
+  );
+  return made;
+};
+
+/** The controls a direct subscription hands its attach callback, reading no section. */
+const presenceControls = {
+  emit: () => undefined,
+  enter: (f: (latest: Reading) => void) => f({ maybeReading: Option.none() }),
+  fail: () => undefined,
+};
+
+/** How many presence sockets a page of the `kind` build opens while the subscription runs. */
+const socketsOpenedIn = (kind: "demo" | "hosted" | "local") =>
+  Effect.gen(function* () {
+    vi.stubGlobal("__PRDDD_SOURCE__", kind);
+    const made = stubSockets();
+    const detach = attachPresence(Context.make(InPage, true), presenceControls);
+    yield* Effect.sleep("20 millis");
+    detach();
+    return MutableRef.get(made);
+  }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
+
+it.live("only a page of the prd serve build opens the presence socket", () =>
+  Effect.gen(function* () {
+    const opened = yield* Effect.forEach(["local", "demo", "hosted"] as const, socketsOpenedIn);
+    assert.deepStrictEqual(opened, [1, 0, 0]);
+  }),
+);

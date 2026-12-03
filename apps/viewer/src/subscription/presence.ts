@@ -83,9 +83,34 @@ const presenceMessages = (readReading: () => Option.Option<PrdSectionId>) =>
   );
 
 /** What the presence subscription declares on each render: the section being read now. */
-interface Reading {
+export interface Reading {
   readonly maybeReading: Option.Option<PrdSectionId>;
 }
+
+/**
+ * Opens the presence socket for as long as the subscription runs. Only a page of the `prd serve`
+ * build opens one: no other build has a server at `/presence`, so its socket would only fail.
+ */
+export const attachPresence = (
+  context: Context.Context<never>,
+  { emit, enter }: Subscription.DirectControls<Reading, Message>,
+) => {
+  if (!Context.get(context, InPage) || !hasPresence(currentSource())) {
+    return () => undefined;
+  }
+  const readReading = () => {
+    const latest = MutableRef.make(Option.none<PrdSectionId>());
+    enter(({ maybeReading }) => MutableRef.set(latest, maybeReading));
+    return MutableRef.get(latest);
+  };
+  // The fiber runs outside the host's, with the services the host hands `attach`. The host adds
+  // the subscription's Scope to them; the stream opens and closes the socket in a scope of its
+  // own and `close` interrupts the fiber, so that Scope is left out rather than carried along.
+  const fiber = Effect.runForkWith(Context.omit(Scope.Scope)(context))(
+    Stream.runForEach(presenceMessages(readReading), (message) => Effect.sync(() => emit(message))),
+  );
+  return () => fiber.interruptUnsafe();
+};
 
 /**
  * One socket for the life of the page. The section being read is state the stream looks at and is
@@ -97,24 +122,5 @@ export const presenceSubscription = (model: Model) =>
     "presence",
     undefined,
     { maybeReading: readingOf(model) },
-    (context, { emit, enter }) => {
-      // Only `prd serve` answers `/presence`: elsewhere a socket would only fail.
-      if (!Context.get(context, InPage) || !hasPresence(currentSource())) {
-        return () => undefined;
-      }
-      const readReading = () => {
-        const latest = MutableRef.make(Option.none<PrdSectionId>());
-        enter(({ maybeReading }) => MutableRef.set(latest, maybeReading));
-        return MutableRef.get(latest);
-      };
-      // The fiber runs outside the host's, with the services the host hands `attach`. The host adds
-      // the subscription's Scope to them; the stream opens and closes the socket in a scope of its
-      // own and `close` interrupts the fiber, so that Scope is left out rather than carried along.
-      const fiber = Effect.runForkWith(Context.omit(Scope.Scope)(context))(
-        Stream.runForEach(presenceMessages(readReading), (message) =>
-          Effect.sync(() => emit(message)),
-        ),
-      );
-      return () => fiber.interruptUnsafe();
-    },
+    attachPresence,
   );
