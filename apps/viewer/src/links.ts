@@ -456,7 +456,7 @@ const check = (trace: Trace, loaded: Loaded, carry: Carry, step: Step): Outcome 
       });
     },
     note: () => stops("notes-unavailable", "Notes are not stored yet."),
-    statement: () => stops("section-missing", "Statements do not open in the viewer yet."),
+    statement: (step) => opens(step, Needs.Nothing()),
     passage: ({ quote, section }) =>
       Option.match(sectionOf(trace, section), {
         onNone: () => deleted(section),
