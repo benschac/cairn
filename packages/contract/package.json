@@ -2,7 +2,7 @@
   "name": "@prddd/contract",
   "version": "0.0.0",
   "private": true,
-  "homepage": "https://prdtrace.com",
+  "homepage": "https://prddd.com",
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "exports": {

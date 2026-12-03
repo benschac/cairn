@@ -121,7 +121,7 @@ export const buildHostedDocs = Effect.fn("buildHostedDocs")(function* (
   const filename = path.resolve(root, "../hosted/.env");
   /** The managed demo, unless the operator names another viewer that serves the sample plan. */
   const build = Config.String("VITE_DEMO_ORIGIN").pipe(
-    Config.withDefault("https://prdtrace.com"),
+    Config.withDefault("https://prddd.com"),
     Effect.flatMap((origin) => buildDocs(root, origin, generated)),
   );
   if (!(yield* fs.exists(filename))) return yield* build;

@@ -44,7 +44,7 @@ using those versions under it. Later versions are not offered under the AGPL: th
 its Apache-2.0 grant after two years.
 
 **Names.** The project previously used the name Cairn. Its name is now prddd
-and its domain is prddd.com. prdtrace.com hosts the demo. The license and the
+and its domain is prddd.com, which hosts the demo. The license and the
 CLA cover the code under both names. The FSL's Trademarks clause grants no
 right to names, so "prddd" and the domains stay the maintainer's.
 
@@ -80,7 +80,7 @@ each needs the maintainer's approval first.
 | `@prddd/core`     | The machines: planning, linting, stacks, the room. The orchestration engine.                                              | FSL-1.1-ALv2                                                               |
 | `@prddd/cli`      | The local process and the presence server.                                                                                | FSL-1.1-ALv2                                                               |
 | `@prddd/viewer`   | The Effect UI viewer.                                                                                                     | FSL-1.1-ALv2                                                               |
-| `@prddd/site`     | The Alchemy stack that deploys the demo to prdtrace.com.                                                                  | FSL-1.1-ALv2                                                               |
+| `@prddd/site`     | The Alchemy stack that deploys the demo to prddd.com.                                                                     | FSL-1.1-ALv2                                                               |
 | `@prddd/contract` | The Effect Schemas every package shares: the PRD, spec, manifest and trace formats, and the presence protocol's messages. | **Apache-2.0 candidate**                                                   |
 | `adapters`        | Planned in [VISION.md](VISION.md): the integration interfaces to agents and tools.                                        | **Apache-2.0 candidate** for its interface types; implementations stay FSL |
 | Public SDKs       | None exist yet.                                                                                                           | Apache-2.0 candidate when one is written                                   |
@@ -120,7 +120,7 @@ development tools). Production dependencies show the same licenses.
 an FSL-licensed prddd, and with a commercially licensed one. No dependency is
 GPL-only, AGPL, unlicensed or under a non-commercial or field-of-use license.
 **Notice obligation:** `vite build` bundles the
-viewer's dependencies into the files served from prdtrace.com, and MIT, BSD
+viewer's dependencies into the files served from prddd.com, and MIT, BSD
 and Apache-2.0 require their notices to travel with those copies. The build
 does not collect them yet (see [Follow-up work](#follow-up-work)).
 

@@ -23,9 +23,9 @@ export default Alchemy.Stack(
         ],
       },
       domain: {
-        name: "prdtrace.com",
-        aliases: ["prddd.com", "www.prddd.com"],
-        redirects: ["www.prdtrace.com"],
+        name: "prddd.com",
+        // The demo's first address: old links 301 to prddd.com with their path and query.
+        redirects: ["www.prddd.com", "prdtrace.com", "www.prdtrace.com"],
       },
       assets: { notFoundHandling: "single-page-application" },
     });

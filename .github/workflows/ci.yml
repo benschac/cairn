@@ -30,7 +30,7 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-turbo-${{ steps.node.outputs.node-version }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm check
 
-  # Every push to main deploys the viewer to prdtrace.com, alongside the check
+  # Every push to main deploys the viewer to prddd.com, alongside the check
   # rather than after it, so a failing test does not leave the site behind main.
   deploy:
     if: ${{ github.ref == 'refs/heads/main' }}

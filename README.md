@@ -5,8 +5,8 @@ build. Each PRD section traces to its commits and the agent session that wrote
 them. [VISION.md](VISION.md) says what prddd is for, and
 [AGENTS.md](AGENTS.md) says how work on it is done and checked.
 
-The project domain is [prddd.com](https://prddd.com). The current demo runs at
-[prdtrace.com](https://prdtrace.com). From a checkout, run `pnpm prd --help`
+The project domain is [prddd.com](https://prddd.com), where the demo runs.
+From a checkout, run `pnpm prd --help`
 to see the CLI commands.
 
 ## Contributing

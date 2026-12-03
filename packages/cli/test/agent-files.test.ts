@@ -139,7 +139,7 @@ it.effect("a new repo gets the shipped skill and an AGENTS.md whose block names 
       const block = agentBlockOf(agents);
       expect(Option.getOrThrow(block)).toEqual(shipped.block);
       expect(Array.some(shipped.block, String.includes(SKILL_PATH))).toBe(true);
-      expect(Array.some(shipped.block, String.includes("https://prdtrace.com/docs/agents/"))).toBe(
+      expect(Array.some(shipped.block, String.includes("https://prddd.com/docs/agents/"))).toBe(
         true,
       );
       expect(Array.some(shipped.block, String.includes("prd brief <task>"))).toBe(true);

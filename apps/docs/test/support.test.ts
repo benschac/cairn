@@ -65,7 +65,7 @@ it.layer(NodeServices.layer)("operator support", (t) => {
             Effect.flatMap(() => fs.readFileString(path.join(root, "dist/viewer/index.html"))),
           );
         const managed = yield* embedded({});
-        expect(managed).toContain('src="https://prdtrace.com/section/prd.viewer"');
+        expect(managed).toContain('src="https://prddd.com/section/prd.viewer"');
         const own = yield* embedded({ VITE_DEMO_ORIGIN: "https://demo.example.org" });
         expect(own).toContain('src="https://demo.example.org/section/prd.viewer"');
         yield* check({}, "mailto:help@example.org");
