@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { VariantSchema } from "effect/schema";
 
-import { Slug } from "../manifest.ts";
+import { Slug } from "../ids.ts";
 
 export const Dimension = Schema.Literals(["members", "prds", "privatePrds", "publicPrds"]);
 export type Dimension = typeof Dimension.Type;

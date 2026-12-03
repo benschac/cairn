@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { JudgmentQuestion, JudgmentTarget, Sha256Hex } from "@prddd/contract";
-import type { Config, Judgment, Judgments, Slug } from "@prddd/contract";
+import type { Config, Judgment, Judgments, SideAnswer, Slug, Unanswered } from "@prddd/contract";
 import {
   catalogTaskQuestions,
   TaskJudgingInput,
@@ -14,7 +14,7 @@ import {
 } from "@prddd/core/judging/questions";
 import type { SideDecision } from "@prddd/core/judging/questions";
 import { SIDE_QUESTIONS } from "@prddd/core/judging/side-questions";
-import type { SideParent } from "@prddd/core/judging/side-questions";
+import type { SideParent, SideQuestions } from "@prddd/core/judging/side-questions";
 import { eligibleOf } from "@prddd/core/catalog";
 import { policyOf, verdictOf } from "@prddd/core/judging/verdicts";
 import type { JudgingInputs } from "@prddd/core/judging/questions";
@@ -25,6 +25,7 @@ import {
   DateTime,
   Duration,
   Effect,
+  Equivalence,
   Exit,
   Function,
   Layer,
@@ -95,6 +96,39 @@ const providerDelay = Schedule.identity<AiError.AiError>().pipe(
 
 const isQuestion = Schema.is(JudgmentQuestion);
 
+/** An unanswered decision as `judgments.json` stores it. */
+const unansweredOf = ({ description, reason }: Decision.Unanswered): Unanswered => ({
+  description: reason === "NoDistribution" ? `NoDistribution: ${description}` : description,
+  unanswered: reason === "NoDistribution" ? "Invalid" : reason,
+});
+
+/** The probability a side question's outcome gave, or why it gave none. */
+const sideAnswerOf = (
+  outcome: Result.Result<
+    | Decision.ClassifyAnswer<string>
+    | Decision.LocateAnswer
+    | Decision.ProbabilityAnswer
+    | Decision.RateAnswer<string>,
+    Decision.Unanswered
+  >,
+): SideAnswer["answer"] =>
+  Result.match(outcome, {
+    onFailure: unansweredOf,
+    onSuccess: (answer) =>
+      Predicate.hasProperty(answer, "probability")
+        ? { probability: answer.probability }
+        : { description: "a side question asks for a probability", unanswered: "Invalid" },
+  });
+
+/** The cost a provider reports beside its answer, which the run log keeps on the call. */
+const ReportedCost = Schema.Struct({
+  prddd: Schema.Struct({ costUsd: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)) }),
+});
+
+/** A response's reported cost in dollars; none when the provider reports none, as the gateway does not. */
+const costOf = (metadata: unknown) =>
+  Option.map(Schema.decodeUnknownOption(ReportedCost)(metadata), ({ prddd }) => prddd.costUsd);
+
 /** A decision outcome as `judgments.json` stores it. A classify answer takes a rating's shape. */
 const answerOf = (
   outcome: Result.Result<
@@ -106,10 +140,7 @@ const answerOf = (
   >,
 ): Answer =>
   Result.match(outcome, {
-    onFailure: ({ description, reason }) => ({
-      description: reason === "NoDistribution" ? `NoDistribution: ${description}` : description,
-      unanswered: reason === "NoDistribution" ? "Invalid" : reason,
-    }),
+    onFailure: unansweredOf,
     onSuccess: (answer) =>
       Predicate.hasProperty(answer, "probability")
         ? { probability: answer.probability }
@@ -140,7 +171,7 @@ export interface Wording {
  * the side question from then on. An unanswered question is an `Answer` with `unanswered`.
  */
 export interface SideAsked {
-  readonly answer: Answer;
+  readonly answer: SideAnswer["answer"];
   readonly id: Slug;
   readonly question: SideParent;
   readonly wording: string;
@@ -173,6 +204,8 @@ export type Judged = Judgments & { readonly asked: ReadonlyArray<AskedRequest> }
 /** One target's request: its hash, the questions it asks, and the call that answers them. */
 interface Answered {
   readonly answers: ReadonlyArray<readonly [JudgmentQuestion, Answer]>;
+  /** What the provider reported the call cost, in dollars; none when it reported none. */
+  readonly cost: Option.Option<number>;
   readonly side: ReadonlyArray<SideAsked>;
 }
 
@@ -182,8 +215,15 @@ interface Request {
   /** The input encoded as its definition's schema encodes it, which is what the model is given. */
   readonly input: string;
   readonly questions: ReadonlyArray<JudgmentQuestion>;
+  /** The side questions the request holds, as asked; none unless `judge.sideQuestions` is on. */
+  readonly sides: ReadonlyArray<SideSlot>;
   readonly target: JudgmentTarget;
   readonly wordings: Readonly<Record<string, Wording>>;
+}
+
+/** A side question in a request: what it will be recorded with, and its decision's name. */
+interface SideSlot extends Omit<SideAsked, "answer"> {
+  readonly key: string;
 }
 
 type Models = Config["judge"]["models"];
@@ -241,36 +281,43 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
   const keeps = (key: string): key is JudgmentQuestion => isQuestion(key) && asks(key);
   const questions = Array.filter(Record.keys(definition.decisions), keeps);
   const keptSides = Array.filter(sides, ({ parent }) => asks(parent));
+  const slots = Array.map(keptSides, ({ id, key, parent, wording }): SideSlot => ({
+    id,
+    key,
+    question: parent,
+    wording,
+    wordingHash: sha256Of(wording),
+  }));
   const keepsDecision = (key: string) =>
     keeps(key) || Array.some(keptSides, (side) => side.key === key);
   const kept = Record.filter(definition.decisions, (_, key) => keepsDecision(key));
   // `Decision.make` throws on no decisions, so a target left with none asks nothing.
   const asked = (narrowed: Decision.Definition<S, Record<string, Asked>>) =>
     DecisionModel.decideSettled(narrowed, { input }).pipe(
-      Effect.map(({ outcomes }): Answered => ({
+      Effect.map(({ metadata, outcomes }): Answered => ({
         answers: Array.filterMap(Record.toEntries(outcomes), ([question, outcome]) =>
           isQuestion(question)
             ? Result.succeed([question, answerOf(outcome)] as const)
             : Result.failVoid,
         ),
-        side: Array.getSomes(
-          Array.map(keptSides, ({ id, key, parent, wording }) =>
-            Option.map(
-              Array.findFirst(Record.toEntries(outcomes), ([name]) => name === key),
-              ([, outcome]): SideAsked => ({
-                answer: answerOf(outcome),
-                id,
-                question: parent,
-                wording,
-                wordingHash: sha256Of(wording),
-              }),
-            ),
+        cost: costOf(metadata),
+        side: Array.filterMap(slots, (slot) =>
+          Option.match(
+            Array.findFirst(Record.toEntries(outcomes), ([name]) => name === slot.key),
+            {
+              onNone: () => Result.failVoid,
+              onSome: ([, outcome]) =>
+                Result.succeed<SideAsked>({
+                  ...Struct.omit(slot, ["key"]),
+                  answer: sideAnswerOf(outcome),
+                }),
+            },
           ),
         ),
       })),
     );
   const ask = Array.isReadonlyArrayEmpty(questions)
-    ? Effect.succeed<Answered>({ answers: [], side: [] })
+    ? Effect.succeed<Answered>({ answers: [], cost: Option.none(), side: [] })
     : asked(
         Record.size(kept) === Record.size(definition.decisions)
           ? definition
@@ -290,6 +337,7 @@ const requestOf = <S extends Schema.Codec<unknown, unknown>, D extends Record<st
       hash: sha256Of(encodedJson),
       input: text,
       questions,
+      sides: slots,
       target,
       wordings,
     })),
@@ -306,7 +354,7 @@ const requestsOf = (
   categories: Categories,
   asks: Predicate.Predicate<JudgmentQuestion> = Function.constTrue,
   routing?: Config["routing"],
-  sideQuestions = false,
+  sideQuestions: Option.Option<SideQuestions> = Option.none(),
 ) => {
   const explicit = routing !== undefined && Array.isReadonlyArrayNonEmpty(routing.catalog.models);
   const descriptions = explicit
@@ -329,11 +377,14 @@ const requestsOf = (
       Array.map(inputs.sections, ({ id, input }) =>
         requestOf(
           { id, kind: "section" },
-          sideQuestions ? withSideQuestions(sectionQuestions, SIDE_QUESTIONS) : sectionQuestions,
+          Option.match(sideQuestions, {
+            onNone: () => sectionQuestions,
+            onSome: (sides) => withSideQuestions(sectionQuestions, sides),
+          }),
           input,
           encoded(sectionQuestions.input, input),
           asks,
-          sideQuestions ? sideDecisionsOf(SIDE_QUESTIONS) : [],
+          Option.match(sideQuestions, { onNone: () => [], onSome: sideDecisionsOf }),
         ),
       ),
       Array.map(inputs.tasks, ({ id, input }) =>
@@ -404,10 +455,31 @@ export const inputHashesOf = (
     Array.map(({ hash, target }) => ({ hash, target })),
   );
 
+/** The side answers asked beside `question`, as its judgment records them: no verdict. */
+const sideAnswersOf = (
+  side: ReadonlyArray<SideAsked>,
+  question: JudgmentQuestion,
+): ReadonlyArray<SideAnswer> =>
+  Array.filterMap(side, ({ answer, id, question: parent, wording, wordingHash }) =>
+    parent === question ? Result.succeed({ answer, id, wording, wordingHash }) : Result.failVoid,
+  );
+
+/**
+ * Each side question of `side` as its ID and wording hash, sorted, so two sets of side questions
+ * compare by what each one asks: swapped wordings are not the same set.
+ */
+const hashesOf = (side: ReadonlyArray<{ readonly id: Slug; readonly wordingHash: Sha256Hex }>) =>
+  Array.sort(
+    Array.map(side, ({ id, wordingHash }) => `${id}:${wordingHash}`),
+    Order.String,
+  );
+
+const sameHashes = Array.makeEquivalence(Equivalence.String);
+
 /** A request's answers as new judgments: round 1, action `none`, verdicts from `verdictOf`. */
 const judgmentsOf = (
   request: Request,
-  answers: ReadonlyArray<readonly [JudgmentQuestion, Answer]>,
+  { answers, side }: Pick<Answered, "answers" | "side">,
   thresholds: Config["judge"],
 ) =>
   Effect.map(DateTime.now, (at) =>
@@ -421,6 +493,7 @@ const judgmentsOf = (
         message,
         question,
         round: 1,
+        side: sideAnswersOf(side, question),
         target: request.target,
         verdict,
       };
@@ -468,8 +541,11 @@ export class Judge extends Context.Service<
    *   names the input's label. It writes no judgments.
    * - With `judge.sideQuestions` on, a spec section's request also holds one probability decision
    *   per side question (`withSideQuestions`), so the input is sent once and the request count is
-   *   the same. Each answer is in the request's `side`, with its wording and the wording's hash;
-   *   it is no judgment and changes no verdict. A side question is asked when its main question is.
+   *   the same. Each answer is recorded in the request's `side` and on the `faithful` or `inScope`
+   *   judgment it belongs to, with its wording and the wording's hash, and has no verdict. A side
+   *   question is asked when its main question is. A previous judgment is kept only when its side
+   *   wording hashes equal the current set; otherwise the section is asked again. With side
+   *   questions off, a previous judgment is kept with `side` written as `[]` and no call is made.
    * - A new judgment is round 1 with action `none`; its verdict and message are `verdictOf`'s,
    *   with no task to compare a `model` or `reasoning` answer with.
    * - Beside the judgments, `asked` holds each request it sent (`spec.judging.labels.example-store`):
@@ -477,6 +553,7 @@ export class Judge extends Context.Service<
    */
   static readonly layerWith = (
     config: Pick<Config, "categories" | "judge"> & Partial<Pick<Config, "routing">>,
+    sides: SideQuestions = SIDE_QUESTIONS,
   ) =>
     Layer.effect(
       Judge,
@@ -485,10 +562,15 @@ export class Judge extends Context.Service<
 
         /**
          * Runs a `DecisionModel` request with its rate-limit retries, and records a `call` entry
-         * for each try (`spec.planning.telemetry.breakdown`): the gateway reports no tokens or cost
-         * to prddd, so those are left out.
+         * for each try (`spec.planning.telemetry.breakdown`). The gateway reports no tokens to
+         * prddd, so those are left out. The cost is the one the provider reports, `costOfResult`
+         * reads it from the answer, and an entry with none holds none: it is never guessed.
          */
-        const retried = <A, R>(target: string, call: Effect.Effect<A, AiError.AiError, R>) =>
+        const retried = <A, R>(
+          target: string,
+          call: Effect.Effect<A, AiError.AiError, R>,
+          costOfResult: (result: A) => Option.Option<number>,
+        ) =>
           Effect.gen(function* () {
             const tries = yield* Ref.make(0);
             const attempt = Effect.gen(function* () {
@@ -511,6 +593,9 @@ export class Judge extends Context.Service<
                   Effect.flatMap(DateTime.now, (ended) =>
                     RunLog.record({
                       ...entry,
+                      costUsd: Exit.isSuccess(exit)
+                        ? Option.getOrUndefined(costOfResult(exit.value))
+                        : undefined,
                       outcome: Exit.isSuccess(exit) ? "ok" : "failed",
                       seconds: Duration.toSeconds(DateTime.distance(startedAt, ended)),
                     }),
@@ -530,7 +615,11 @@ export class Judge extends Context.Service<
 
         const asked = Effect.fn("Judge.asked")(function* (request: Request) {
           const call = yield* Effect.sync(() => randomUUID());
-          const { answers, side } = yield* retried(nameOf(request.target), request.ask).pipe(
+          const answered = yield* retried(
+            nameOf(request.target),
+            request.ask,
+            Struct.get("cost"),
+          ).pipe(
             Effect.mapError(
               (error) => new JudgeError({ reason: error.message, target: request.target }),
             ),
@@ -538,19 +627,19 @@ export class Judge extends Context.Service<
           return {
             asked: [
               {
-                answers,
+                answers: answered.answers,
                 call,
                 hash: request.hash,
                 input: request.input,
                 model: config.judge.model,
                 provider: "typesafe",
                 round: 1,
-                side,
+                side: answered.side,
                 target: request.target,
                 wordings: request.wordings,
               },
             ] satisfies ReadonlyArray<AskedRequest>,
-            judgments: yield* judgmentsOf(request, answers, config.judge),
+            judgments: yield* judgmentsOf(request, answered, config.judge),
           };
         });
 
@@ -560,13 +649,23 @@ export class Judge extends Context.Service<
           { asks = Function.constTrue }: JudgeOptions = {},
         ) {
           const reusable = previous.model === config.judge.model ? previous.judgments : [];
+          // With side questions on, a judgment is kept only when it was asked the side questions
+          // asked now, by wording. Off, it is kept and its side answers are dropped.
+          const sidesMatch = (request: Request, judgment: Judgment) =>
+            !config.judge.sideQuestions ||
+            sameHashes(
+              hashesOf(judgment.side),
+              hashesOf(
+                Array.filter(request.sides, ({ question }) => question === judgment.question),
+              ),
+            );
           const requests = yield* requestsOf(
             inputs,
             config.judge.models,
             config.categories,
             asks,
             config.routing,
-            config.judge.sideQuestions,
+            config.judge.sideQuestions ? Option.some(sides) : Option.none(),
           );
           const results = yield* Effect.forEach(
             requests,
@@ -576,13 +675,19 @@ export class Judge extends Context.Service<
                 (judgment) =>
                   judgment.inputHash === request.hash &&
                   nameOf(judgment.target) === nameOf(request.target) &&
-                  Array.contains(request.questions, judgment.question),
+                  Array.contains(request.questions, judgment.question) &&
+                  sidesMatch(request, judgment),
               );
               const covered = Array.every(request.questions, (question) =>
                 Array.some(kept, (judgment) => judgment.question === question),
               );
               return covered
-                ? Effect.succeed({ asked: [] as ReadonlyArray<AskedRequest>, judgments: kept })
+                ? Effect.succeed({
+                    asked: [] as ReadonlyArray<AskedRequest>,
+                    judgments: config.judge.sideQuestions
+                      ? kept
+                      : Array.map(kept, Struct.evolve({ side: () => [] })),
+                  })
                 : asked(request);
             },
             { concurrency: CONCURRENT_REQUESTS },
@@ -610,7 +715,9 @@ export class Judge extends Context.Service<
           return yield* Effect.forEach(
             inputs,
             ({ input, label }) =>
-              retried(label, DecisionModel.decideSettled(definition, { input })).pipe(
+              retried(label, DecisionModel.decideSettled(definition, { input }), ({ metadata }) =>
+                costOf(metadata),
+              ).pipe(
                 Effect.map(({ outcomes }) => outcomes),
                 Effect.mapError(
                   (error) =>

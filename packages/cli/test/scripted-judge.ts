@@ -14,6 +14,8 @@ import {
 import { DecisionModel } from "effect/ai";
 import type { Decision } from "effect/ai";
 
+import type { SideQuestions } from "@prddd/core/judging/side-questions";
+
 import { Judge } from "../src/judge.ts";
 
 /** A rated or classified answer: the label and the confidence the model gives it. */
@@ -28,6 +30,8 @@ export interface Script {
   readonly answer?: (title: string, question: string) => Option.Option<Pick>;
   /** The probability of a yes-or-no question about the target titled `title`; none keeps 0.9. */
   readonly probability?: (title: string, question: string) => Option.Option<number>;
+  /** The cost in dollars the provider reports for the request about the target titled `title`; none reports none. */
+  readonly cost?: (title: string) => Option.Option<number>;
 }
 
 /**
@@ -121,9 +125,16 @@ const titleOf = (state: unknown) =>
 /** The config every field of which is its default. */
 export const defaults = Schema.decodeSync(PrdddConfig)({});
 
-/** The real `Judge` over a decision model that answers from `script`, so verdicts are the real ones. */
-export const scriptedJudge = (script: Script = {}) =>
-  Judge.layerWith(defaults).pipe(
+/**
+ * The real `Judge` over a decision model that answers from `script`, so verdicts are the real
+ * ones. `config` is the judge's config, `defaults` unless a test turns something on.
+ */
+export const scriptedJudge = (
+  script: Script = {},
+  config: typeof defaults = defaults,
+  sides?: SideQuestions,
+) =>
+  Judge.layerWith(config, sides).pipe(
     Layer.provide(
       Layer.effect(
         DecisionModel.DecisionModel,
@@ -132,6 +143,15 @@ export const scriptedJudge = (script: Script = {}) =>
             Effect.succeed({
               answers: Record.map(options.decisions, (decision, name) =>
                 answerFor(titleOf(options.state), name, decision, script),
+              ),
+              metadata: Option.match(
+                Option.flatMap(Option.fromUndefinedOr(script.cost), (cost) =>
+                  cost(titleOf(options.state)),
+                ),
+                {
+                  onNone: () => ({}),
+                  onSome: (costUsd) => ({ prddd: { costUsd } }),
+                },
               ),
               usage: { inputTokens: 1, outputTokens: 1 },
             }),

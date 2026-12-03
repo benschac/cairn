@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import type { NonEmptyReadonlyArray } from "effect/Array";
 
-import { PrdSectionId, SpecSectionId, SectionId, StatementId, TaskId } from "./ids.ts";
-import { GateReason, Slug } from "./manifest.ts";
+import { PrdSectionId, SectionId, Slug, SpecSectionId, StatementId, TaskId } from "./ids.ts";
+import { GateReason } from "./manifest.ts";
 import { PlannerProvider } from "./config.ts";
 import { NoteKind } from "./note.ts";
 import { NoteId } from "./link.ts";

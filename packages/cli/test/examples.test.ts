@@ -348,6 +348,7 @@ it.effect("a draft's title goes through the Redactor before it is kept in the ta
           message: "ok",
           question: "faithful",
           round: 1,
+          side: [],
           target,
           verdict: "pass",
         },

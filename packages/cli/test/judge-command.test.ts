@@ -345,6 +345,7 @@ it("prints file:line judge:question verdict message, pointing a task at its firs
     inputHash: Sha256Hex.make(String.repeat(64)("0")),
     message: "probability 0.1 is below flag 0.4",
     round: 1,
+    side: [],
     verdict: "flag",
   } as const;
   const decodeTarget = Schema.decodeUnknownSync(JudgmentTarget);

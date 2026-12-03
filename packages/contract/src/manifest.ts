@@ -2,7 +2,7 @@ import { Array, Effect, Option, Schema, SchemaGetter } from "effect";
 import { VariantSchema } from "effect/schema";
 
 import { Reasoning } from "./reasoning.ts";
-import { KEBAB, PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
+import { KEBAB, PrdSectionId, Slug, SpecSectionId, TaskId } from "./ids.ts";
 import { Sha256Hex } from "./judgments.ts";
 import { SessionId, Sha } from "./trailers.ts";
 
@@ -30,12 +30,6 @@ export const SectionStatus = Schema.Literals([
   "in_progress",
 ]);
 export type SectionStatus = typeof SectionStatus.Type;
-
-/** A lowercase kebab-case name, such as `cairn-mvp`. */
-export const Slug = Schema.String.check(Schema.isPattern(new RegExp(`^${KEBAB}$`, "u"))).pipe(
-  Schema.brand("Slug"),
-);
-export type Slug = typeof Slug.Type;
 
 export { Reasoning } from "./reasoning.ts";
 

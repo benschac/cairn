@@ -1,7 +1,7 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import { Reasoning } from "./reasoning.ts";
-import { PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
+import { PrdSectionId, Slug, SpecSectionId, TaskId } from "./ids.ts";
 
 /** A SHA-256 digest: 64 lowercase hex characters. */
 export const Sha256Hex = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/u)).pipe(
@@ -24,6 +24,19 @@ export const Unanswered = Schema.Struct({
   unanswered: Schema.Literals(["Refused", "Missing", "Invalid"]),
 });
 export type Unanswered = typeof Unanswered.Type;
+
+/**
+ * The answer to one side question (`spec.judging.side-questions.recording`), recorded on the
+ * `faithful` or `inScope` judgment it was asked beside. `wording` is the question as it was
+ * asked and `wordingHash` its SHA-256, which identifies it from then on. It has no verdict.
+ */
+export const SideAnswer = Schema.Struct({
+  answer: Schema.Union([ProbabilityAnswer, Unanswered]),
+  id: Slug,
+  wording: Schema.String,
+  wordingHash: Sha256Hex,
+});
+export type SideAnswer = typeof SideAnswer.Type;
 
 export const JudgmentTarget = Schema.Union([
   Schema.Struct({ id: SpecSectionId, kind: Schema.Literal("section") }),
@@ -103,6 +116,8 @@ export const Judgment = Schema.Struct({
   message: Schema.String,
   question: JudgmentQuestion,
   round: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  /** The side questions asked beside this question; none unless `judge.sideQuestions` was on. */
+  side: Schema.Array(SideAnswer).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   target: JudgmentTarget,
   verdict: Verdict,
 });
