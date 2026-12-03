@@ -141,6 +141,16 @@ it("an escalation that changes the model and raises reasoning labels only the fa
   ]);
 });
 
+it("an escalation that changes model versions under the same name gives no reasoning label", () => {
+  const labels = labelsOf([
+    event(10, "running", { model: "sonnet", modelId: "sonnet-v1", reasoning: "medium" }),
+    event(11, "failed", { failure: "checks" }),
+    event(20, "running", { model: "sonnet", modelId: "sonnet-v2", reasoning: "high" }),
+    event(21, "done"),
+  ]);
+  expect(labels).toEqual([]);
+});
+
 it("an escalation needs a recorded model on both attempts to label reasoning", () => {
   const labels = labelsOf([
     event(10, "running", { reasoning: "medium" }),
@@ -168,16 +178,14 @@ it("an escalation that raises the level gives reasoning not enough for the level
   ]);
 });
 
-it("an escalation that lowers the level gives no reasoning label", () => {
-  const labels = labelsOf(
-    Array.flatten([
-      attempt(10, "sonnet", "high", { failure: "checks", status: "failed" }),
-      attempt(20, "opus", "medium", { status: "done" }),
-    ]),
-  );
-  expect(Array.map(labels, ({ answer, question }) => ({ answer, question }))).toEqual([
-    { answer: { ran: "sonnet", type: "enough", value: "not enough" }, question: "model" },
+it("an escalation that lowers the level on the same model gives no reasoning label", () => {
+  const labels = labelsOf([
+    event(10, "running", { model: "sonnet", reasoning: "high" }),
+    event(11, "failed", { failure: "checks" }),
+    event(20, "running", { attempt: "escalation", model: "sonnet", reasoning: "medium" }),
+    event(21, "done"),
   ]);
+  expect(labels).toEqual([]);
 });
 
 it("haiku failing for infra, sonnet for checks and opus verifying gives not enough for sonnet and nothing for haiku (proves prd.judging-the-plan.labels.outcomes#v2)", () => {
@@ -230,7 +238,14 @@ it("a hand-off to a person gives no model or reasoning label", () => {
     labelsOf(
       Array.flatten([
         attempt(10, "sonnet", "high", { failure: "checks", status: "failed" }),
-        [event(20, "running", { actor: "human:Ada", attempt: "escalation" })],
+        [
+          event(20, "running", {
+            actor: "human:Ada",
+            attempt: "escalation",
+            model: "opus",
+            reasoning: "high",
+          }),
+        ],
         [event(21, "done", { actor: "human:Ada" })],
       ]),
     ),

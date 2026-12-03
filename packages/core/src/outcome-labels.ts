@@ -8,7 +8,7 @@ import type {
   TaskId,
 } from "@prddd/contract";
 import { Label as LabelSchema, Reasoning } from "@prddd/contract";
-import { Array, DateTime, Option, Order, Record, Schema, String } from "effect";
+import { Array, DateTime, Equal, Option, Order, Record, Schema, String } from "effect";
 
 import { EventOrder } from "./event-order.ts";
 
@@ -71,6 +71,7 @@ const ranWith = (lifecycle: ReadonlyArray<StatusEvent>, attempt: Attempt) => {
   ).pipe(Option.filter((event) => !(byHuman(event.actor) && event.attempt === "escalation")));
   return {
     model: Option.flatMap(opened, (event) => Option.fromUndefinedOr(event.model)),
+    modelId: Option.flatMap(opened, (event) => Option.fromUndefinedOr(event.modelId)),
     reasoning: Option.flatMap(opened, (event) => Option.fromUndefinedOr(event.reasoning)),
   };
 };
@@ -140,7 +141,9 @@ const escalated = (
           Option.all([models, was.reasoning, now.reasoning]).pipe(
             Option.filter(
               ([[beforeModel, afterModel], before, after]) =>
-                beforeModel === afterModel && Order.isGreaterThan(reasoningOrder)(after, before),
+                beforeModel === afterModel &&
+                Equal.equals(was.modelId, now.modelId) &&
+                Order.isGreaterThan(reasoningOrder)(after, before),
             ),
             Option.map(([, before]) => ({
               at,
@@ -218,7 +221,7 @@ const labelOf = (example: JudgedExample, task: TaskId, settled: Settled): Label 
  *   for what it ran with;
  * - an attempt that failed for `checks` or `agent`, followed by an escalation that verified, gives
  *   `model` `not enough` for its model when the escalation changed the model, and `reasoning`
- *   `not enough` for its level when the escalation raised the level on the same recorded model;
+ *   `not enough` for its level when the escalation raised the level on the same recorded model name and ID (if present);
  * - an attempt that failed for `checks` or `agent`, followed by a `failed` event from a person that
  *   carries `replacedBy`, gives `size` `too_large`;
  * - an attempt that failed for `infra` or `upstream` gives nothing.
