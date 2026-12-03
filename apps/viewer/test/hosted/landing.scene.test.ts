@@ -108,6 +108,7 @@ it.effect("a saved workspace the person no longer belongs to does not stop the t
         LoadWorkspace.make({ filter: "", workspace: ACME.id }),
         workspaceLoaded(ACME.id, Result.succeed(loadedOf([ROADMAP]))),
       );
+      s.expect(byRole("link", { name: /Roadmap/ })).toExist();
     }),
   ),
 );
