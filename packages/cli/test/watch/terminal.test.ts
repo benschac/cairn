@@ -18,7 +18,7 @@ import {
   String,
   Struct,
 } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import type { Trace } from "@prddd/contract";
@@ -101,6 +101,7 @@ const start = <E extends { readonly message: string }, R>(
   options: {
     readonly env?: Record<string, string>;
     readonly fs?: FileSystem.FileSystem;
+    readonly http?: HttpClient.HttpClient;
     readonly view?: (model: WatchModel) => Frame;
   } = {},
 ) =>
@@ -118,6 +119,9 @@ const start = <E extends { readonly message: string }, R>(
       options.fs === undefined
         ? Effect.map((value) => value)
         : Effect.provideService(FileSystem.FileSystem, options.fs),
+      options.http === undefined
+        ? Effect.map((value) => value)
+        : Effect.provideService(HttpClient.HttpClient, options.http),
       Effect.provide(environment({ LANG: "en_US.UTF-8", ...options.env })),
     ),
   );
@@ -348,6 +352,45 @@ it.live("redraws at the new size when the terminal resizes", () =>
     expect(Array.join(Array.drop(terminal.writes, before), "")).toContain("\x1b[20;1H");
     terminal.press("q");
     yield* Fiber.join(session);
+  }).pipe(Effect.scoped),
+);
+
+it.live("draws and reads keys while prd serve has not answered", () =>
+  Effect.gen(function* () {
+    const terminal = fakeTerminal();
+    const asking = { isWaiting: false };
+    // prd serve that never answers: the check waits until its timeout interrupts it.
+    const silent = HttpClient.make(() =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          asking.isWaiting = true;
+        }),
+        () => Effect.never,
+        () =>
+          Effect.sync(() => {
+            asking.isWaiting = false;
+          }),
+      ),
+    );
+    const helped = { isDrawn: false, isDrawnWhileWaiting: false };
+    const recording = (model: WatchModel) => {
+      if (model.isShowingHelp) {
+        helped.isDrawn = true;
+        helped.isDrawnWhileWaiting ||= asking.isWaiting;
+      }
+      return view(model);
+    };
+    const session = yield* start(terminal, scripted(repoTrace), { http: silent, view: recording });
+    yield* until(() => Array.some(terminal.writes, String.includes("Redact")));
+    terminal.press("down", "down");
+    terminal.press("o");
+    yield* until(() => asking.isWaiting);
+    terminal.press("?");
+    yield* until(() => helped.isDrawn);
+    expect(helped.isDrawnWhileWaiting).toBe(true);
+    terminal.press("q");
+    yield* Fiber.join(session);
+    leftClean(terminal);
   }).pipe(Effect.scoped),
 );
 

@@ -1,6 +1,6 @@
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
-import { Array, Cause, Effect, Exit, FileSystem, Path, Schema } from "effect";
+import { Array, Cause, Effect, Exit, FileSystem, Path, Schema, Stream } from "effect";
 
 import { readOnly, WriteRefused } from "../../src/watch/read-only.ts";
 
@@ -27,10 +27,14 @@ it.live("refuses every write with a defect, changes nothing, and reads as before
       guarded.symlink(file, other),
       guarded.truncate(file),
       guarded.chmod(file, 0o600),
+      guarded.chown(file, 0, 0),
       guarded.utimes(file, 0, 0),
       guarded.makeDirectory(other),
       guarded.makeTempDirectory(),
       guarded.makeTempFile(),
+      guarded.makeTempDirectoryScoped(),
+      guarded.makeTempFileScoped(),
+      Stream.run(Stream.make(new Uint8Array(1)), guarded.sink(file)),
     ];
     const exits = yield* Effect.forEach(writes, Effect.exit);
     expect(
