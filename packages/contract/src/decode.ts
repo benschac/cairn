@@ -32,7 +32,7 @@ export const decodeErrorOf = (source: DecodeSource, error: Schema.SchemaError): 
   );
   return new DecodeError({
     file: source.file,
-    line: pipe(Option.fromUndefinedOr(source.line), Option.filter(Schema.is(Schema.Int))),
+  line: pipe(Option.fromUndefinedOr(source.line), Option.filter(Schema.is(Schema.Int.check(Schema.isGreaterThan(0))))),
     path: Array.join(
       Array.map(issue.path ?? [], (key) => {
         const text = globalThis.String(key);
