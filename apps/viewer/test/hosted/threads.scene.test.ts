@@ -207,12 +207,13 @@ const composerField = byRole("textbox", { name: "Your comment" });
 const replyField = byRole("textbox", { name: "Your reply" });
 const mark = inside(data("prd-pane"), data("thread"));
 const decodeAnchor = Schema.decodeUnknownSync(Anchor);
-const settledStart = (comment: ReturnType<typeof commentOf>) =>
+const settledStart = (comment: ReturnType<typeof commentOf>, submission = 1) =>
   discussionMessage(
     DiscussionMessage.SettledStart({
       anchor: decodeAnchor(ANCHOR),
       clientId: "cl_first",
       result: Result.succeed(decodeComment(comment)),
+      submission,
     }),
   );
 
@@ -238,6 +239,7 @@ it.effect(
             body: "Is this the right order?",
             document: DOC.id,
             maybeClientId: Option.none(),
+            submission: 1,
           }),
           settledStart(first),
         );
@@ -290,12 +292,14 @@ it.effect("a commenter replies to a teammate's thread and resolves it", () =>
           body: "Because of the dates.",
           document: DOC.id,
           maybeClientId: Option.none(),
+          submission: 1,
           thread: ROOT,
         }),
         discussionMessage(
           DiscussionMessage.SettledReply({
             clientId: "cl_reply",
             result: Result.succeed(decodeComment(reply)),
+            submission: 1,
             thread: ROOT,
           }),
         ),
@@ -335,12 +339,14 @@ it.effect("a refused reply says why and keeps what was typed", () =>
           body: "Because.",
           document: DOC.id,
           maybeClientId: Option.none(),
+          submission: 1,
           thread: ROOT,
         }),
         discussionMessage(
           DiscussionMessage.SettledReply({
             clientId: "cl_reply",
             result: Result.fail(CommentFailure.Refused({ message: "You can only read this PRD." })),
+            submission: 1,
             thread: ROOT,
           }),
         ),
@@ -593,12 +599,14 @@ it.effect(
             body: "Second thought.",
             document: DOC.id,
             maybeClientId: Option.none(),
+            submission: 1,
           }),
           discussionMessage(
             DiscussionMessage.SettledStart({
               anchor: other,
               clientId: "cl_first",
               result: Result.succeed(decodeComment(commentOf(ROOT, ADA, "Elsewhere."))),
+              submission: 1,
             }),
           ),
         );
@@ -639,12 +647,14 @@ it.effect(
             body: "Where is the title?",
             document: DOC.id,
             maybeClientId: Option.none(),
+            submission: 1,
           }),
           discussionMessage(
             DiscussionMessage.SettledStart({
               anchor: decodeAnchor(Struct.assign(ANCHOR, { quote: null, section: null })),
               clientId: "cl_first",
               result: Result.succeed(decodeComment(commentOf(ROOT, ADA, "Where is the title?"))),
+              submission: 1,
             }),
           ),
         );
@@ -711,12 +721,13 @@ const threadSentByAda = (s: ViewerSteps) => {
   s.click(byRole("button", { name: "Send" }));
 };
 
-const postedThread = (maybeClientId: Option.Option<string>) =>
+const postedThread = (maybeClientId: Option.Option<string>, submission = 1) =>
   PostThread.make({
     anchor: decodeAnchor(ANCHOR),
     body: QUESTION,
     document: DOC.id,
     maybeClientId,
+    submission,
   });
 
 const LOST = CommentFailure.Refused({ message: "Failed to fetch" });
@@ -733,6 +744,7 @@ it.effect("a thread sent again after its answer was lost goes with the same key"
             anchor: decodeAnchor(ANCHOR),
             clientId: "cl_first",
             result: Result.fail(LOST),
+            submission: 1,
           }),
         ),
       );
@@ -740,8 +752,8 @@ it.effect("a thread sent again after its answer was lost goes with the same key"
       s.click(byRole("button", { name: "Send" }));
       // The room may have written the first send: with its key, it answers with that thread.
       s.resolve(
-        postedThread(Option.some("cl_first")),
-        settledStart(commentOf(ROOT, ADA, QUESTION)),
+        postedThread(Option.some("cl_first"), 2),
+        settledStart(commentOf(ROOT, ADA, QUESTION), 2),
       );
       s.expect(data("comment", ROOT)).toHaveText(containing(QUESTION));
     }),
@@ -756,25 +768,33 @@ it.effect("a reply sent again after its answer was lost goes with the same key",
       s.click(byRole("button", { name: "Reply" }));
       s.type(replyField, "Because.");
       s.click(byRole("button", { name: "Send" }));
-      const posted = (maybeClientId: Option.Option<string>) =>
-        PostReply.make({ body: "Because.", document: DOC.id, maybeClientId, thread: ROOT });
+      const posted = (maybeClientId: Option.Option<string>, submission: number) =>
+        PostReply.make({
+          body: "Because.",
+          document: DOC.id,
+          maybeClientId,
+          submission,
+          thread: ROOT,
+        });
       s.resolve(
-        posted(Option.none()),
+        posted(Option.none(), 1),
         discussionMessage(
           DiscussionMessage.SettledReply({
             clientId: "cl_reply",
             result: Result.fail(LOST),
+            submission: 1,
             thread: ROOT,
           }),
         ),
       );
       s.click(byRole("button", { name: "Send" }));
       s.resolve(
-        posted(Option.some("cl_reply")),
+        posted(Option.some("cl_reply"), 2),
         discussionMessage(
           DiscussionMessage.SettledReply({
             clientId: "cl_reply",
             result: Result.succeed(decodeComment(commentOf(REPLY, ADA, "Because."))),
+            submission: 2,
             thread: ROOT,
           }),
         ),
@@ -895,21 +915,66 @@ it.effect("the address of a comment opens its thread when the thread comes over 
   ),
 );
 
-it.effect("threads that fail to load again after a revision say so, and Try again asks", () =>
+it.effect("a refresh that fails keeps the threads, which the room still updates, and says so", () =>
   inHostedBuild(
     Effect.gen(function* () {
-      const theirs = threadOf([commentOf(ROOT, BO, "Is this still true?")]);
-      const s = yield* reading("comment", [theirs]);
+      const first = commentOf(ROOT, BO, "Is this still true?");
+      const s = yield* reading("comment", [threadOf([first])]);
       stateSent(s);
+      s.click(thread(ROOT));
       newerSaved(s, 2);
       s.resolve(
         LoadThreads.make({ document: DOC.id }),
         threadsLoaded(DOC.id, [], Result.fail("HTTP 500")),
       );
-      s.expect(data("threads-failed")).toHaveText(containing("HTTP 500"));
-      s.click(byRole("button", { name: "Try again" }));
-      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, [theirs]));
+      s.expect(data("threads-refresh-failed")).toHaveText(containing("HTTP 500"));
       s.expect(data("threads-failed")).toBeAbsent();
+      s.expect(data("comment", ROOT)).toHaveText(containing("Is this still true?"));
+      // A reply the room sends after the failure still reaches the thread.
+      const reply = commentOf(REPLY, ADA, "Still true.");
+      s.subscription(socket, threadSent(threadOf([first, reply]), 3));
+      s.expect(data("comment", REPLY)).toHaveText(containing("Still true."));
+      s.click(byRole("button", { name: "Try again" }));
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [threadOf([first, reply])]),
+      );
+      s.expect(data("threads-refresh-failed")).toBeAbsent();
+      s.expect(data("comment", REPLY)).toHaveText(containing("Still true."));
+    }),
+  ),
+);
+
+it.effect("a draft changed after a lost answer is sent with a new key", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment");
+      threadSentByAda(s);
+      s.resolve(
+        postedThread(Option.none()),
+        discussionMessage(
+          DiscussionMessage.SettledStart({
+            anchor: decodeAnchor(ANCHOR),
+            clientId: "cl_first",
+            result: Result.fail(LOST),
+            submission: 1,
+          }),
+        ),
+      );
+      // The first text may have been written: changed text is a write of its own, not its retry.
+      s.type(composerField, "Is this the right order at all?");
+      s.click(byRole("button", { name: "Send" }));
+      s.resolve(
+        PostThread.make({
+          anchor: decodeAnchor(ANCHOR),
+          body: "Is this the right order at all?",
+          document: DOC.id,
+          maybeClientId: Option.none(),
+          submission: 2,
+        }),
+        settledStart(commentOf(ROOT, ADA, "Is this the right order at all?"), 2),
+      );
+      s.expect(data("comment", ROOT)).toHaveText(containing("Is this the right order at all?"));
     }),
   ),
 );
@@ -1059,4 +1124,58 @@ it.effect(
         s.expect(byRole("button", { name: "Comment on selection" })).toBeAbsent();
       }),
     ),
+);
+
+it.effect("an answer to an earlier reply does not settle the reply sent after it", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment", [threadOf([commentOf(ROOT, BO, "Why?")]), otherThread]);
+      const posted = (body: string, submission: number) =>
+        PostReply.make({
+          body,
+          document: DOC.id,
+          maybeClientId: Option.none(),
+          submission,
+          thread: ROOT,
+        });
+      s.click(thread(ROOT));
+      s.click(byRole("button", { name: "Reply" }));
+      s.type(replyField, "First.");
+      s.click(byRole("button", { name: "Send" }));
+      s.keepPending(posted("First.", 1));
+      // Ada turns to another thread while it is on its way, then writes a second reply here.
+      s.click(thread(OTHER));
+      s.click(byRole("button", { name: "Reply" }));
+      s.click(thread(ROOT));
+      s.click(byRole("button", { name: "Reply" }));
+      s.type(replyField, "Second.");
+      s.click(byRole("button", { name: "Send" }));
+      s.keepPending(posted("Second.", 2));
+      s.resolve(
+        posted("First.", 1),
+        discussionMessage(
+          DiscussionMessage.SettledReply({
+            clientId: "cl_first",
+            result: Result.fail(LOST),
+            submission: 1,
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.expect(data("composer-error")).toBeAbsent();
+      s.resolve(
+        posted("Second.", 2),
+        discussionMessage(
+          DiscussionMessage.SettledReply({
+            clientId: "cl_second",
+            result: Result.succeed(decodeComment(commentOf(REPLY, ADA, "Second."))),
+            submission: 2,
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.expect(data("comment", REPLY)).toHaveText(containing("Second."));
+      s.expect(replyField).toBeAbsent();
+    }),
+  ),
 );

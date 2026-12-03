@@ -18,6 +18,7 @@ import {
   DiscussionMessage,
   NO_DISCUSSION,
   Threads,
+  type SentWith,
   commentAdded,
   commentReplaced,
   noteOfSteps,
@@ -59,7 +60,7 @@ export const LoadThreads = Command.make(
     ),
 );
 
-/** The key a send goes with: the one a failed send of the composer went with, else a new one. */
+/** The key a send goes with: the one a failed send of the same text went with, else a new one. */
 const clientIdOf = (maybeClientId: Option.Option<string>) =>
   Option.match(maybeClientId, {
     onNone: () => Effect.sync(() => randomId("cl")),
@@ -75,13 +76,16 @@ export const PostThread = Command.make(
       body: Schema.String,
       document: Schema.String,
       maybeClientId: Schema.Option(Schema.String),
+      submission: Schema.Int,
     },
   },
-  ({ anchor, body, document, maybeClientId }) =>
+  ({ anchor, body, document, maybeClientId, submission }) =>
     Effect.gen(function* () {
       const clientId = yield* clientIdOf(maybeClientId);
       const result = yield* Effect.result(startThread(document, { anchor, body, clientId }));
-      return discussionMessage(DiscussionMessage.SettledStart({ anchor, clientId, result }));
+      return discussionMessage(
+        DiscussionMessage.SettledStart({ anchor, clientId, result, submission }),
+      );
     }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
@@ -93,14 +97,17 @@ export const PostReply = Command.make(
       body: Schema.String,
       document: Schema.String,
       maybeClientId: Schema.Option(Schema.String),
+      submission: Schema.Int,
       thread: NoteId,
     },
   },
-  ({ body, document, maybeClientId, thread }) =>
+  ({ body, document, maybeClientId, submission, thread }) =>
     Effect.gen(function* () {
       const clientId = yield* clientIdOf(maybeClientId);
       const result = yield* Effect.result(replyToThread(document, thread, { body, clientId }));
-      return discussionMessage(DiscussionMessage.SettledReply({ clientId, result, thread }));
+      return discussionMessage(
+        DiscussionMessage.SettledReply({ clientId, result, submission, thread }),
+      );
     }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
@@ -242,8 +249,9 @@ const startedOn = (
                 anchor,
                 body: "",
                 isSending: false,
-                maybeClientId: Option.none(),
                 maybeError: Option.none(),
+                maybeRetry: Option.none(),
+                submission: 0,
               }),
             maybeRefusal: () => Option.none(),
           }),
@@ -303,15 +311,27 @@ const bodyChanged = (composer: Composer, body: string): Composer =>
       starting.isSending ? composer : UiStruct.evolve(starting, { body: () => body }),
   });
 
+/** The key of a failed send to reuse: only for the same text, since changed text is a new write. */
+const retryKeyOf = (composer: {
+  readonly body: string;
+  readonly maybeRetry: Option.Option<SentWith>;
+}): Option.Option<string> =>
+  Option.map(
+    Option.filter(composer.maybeRetry, ({ body }) => String.Equivalence(body, composer.body)),
+    ({ clientId }) => clientId,
+  );
+
 /** The composer with its send on its way, and the Command that sends it. */
 const submitted = (model: Model, hosted: HostedModel, document: string): Return => {
   const { composer } = hosted.discussion;
+  // Each send is numbered, so an answer to an earlier one does not settle a later.
+  const submission = hosted.discussion.sends + 1;
   const sending = (next: Composer, command: NonNullable<Return["commands"]>[number]): Return => ({
     commands: [command],
     model: withDiscussion(
       model,
       hosted,
-      UiStruct.evolve(hosted.discussion, { composer: () => next }),
+      UiStruct.evolve(hosted.discussion, { composer: () => next, sends: () => submission }),
     ),
   });
   return Composer.match(composer, {
@@ -332,11 +352,16 @@ const submitted = (model: Model, hosted: HostedModel, document: string): Return 
       replying.isSending || String.isEmpty(String.trim(replying.body))
         ? { model }
         : sending(
-            UiStruct.evolve(replying, { isSending: () => true, maybeError: () => Option.none() }),
+            UiStruct.evolve(replying, {
+              isSending: () => true,
+              maybeError: () => Option.none(),
+              submission: () => submission,
+            }),
             PostReply.make({
               body: replying.body,
               document,
-              maybeClientId: replying.maybeClientId,
+              maybeClientId: retryKeyOf(replying),
+              submission,
               thread: replying.thread,
             }),
           ),
@@ -344,12 +369,17 @@ const submitted = (model: Model, hosted: HostedModel, document: string): Return 
       starting.isSending || String.isEmpty(String.trim(starting.body))
         ? { model }
         : sending(
-            UiStruct.evolve(starting, { isSending: () => true, maybeError: () => Option.none() }),
+            UiStruct.evolve(starting, {
+              isSending: () => true,
+              maybeError: () => Option.none(),
+              submission: () => submission,
+            }),
             PostThread.make({
               anchor: starting.anchor,
               body: starting.body,
               document,
-              maybeClientId: starting.maybeClientId,
+              maybeClientId: retryKeyOf(starting),
+              submission,
             }),
           ),
   });
@@ -388,17 +418,21 @@ const sendFailed = (composer: Composer, failure: CommentFailure): Composer =>
   });
 
 /**
- * A send of a new thread or a reply that failed keeps the key it went with, so the next send is the
- * same write: the room may have written it and only its answer been lost.
+ * A send of a new thread or a reply that failed keeps the text and the key it went with, so sending
+ * the same text again is the same write: the room may have written it and only its answer been lost.
  */
 const keyKept = (composer: Composer, clientId: string): Composer =>
   Composer.match(composer, {
     Closed: () => composer,
     Editing: () => composer,
     Replying: (replying) =>
-      UiStruct.evolve(replying, { maybeClientId: () => Option.some(clientId) }),
+      UiStruct.evolve(replying, {
+        maybeRetry: () => Option.some({ body: replying.body, clientId }),
+      }),
     Starting: (starting) =>
-      UiStruct.evolve(starting, { maybeClientId: () => Option.some(clientId) }),
+      UiStruct.evolve(starting, {
+        maybeRetry: () => Option.some({ body: starting.body, clientId }),
+      }),
   });
 
 /** A write of the person's own changed the threads: a list on its way may have been read before it. */
@@ -418,6 +452,7 @@ export const threadsAsked = (
   command: LoadThreads.make({ document }),
   discussion: UiStruct.evolve(discussion, {
     isOutdated: () => false,
+    maybeRefreshError: () => Option.none(),
     maybeAsked: (asked) =>
       Option.orElse(
         Option.map(
@@ -524,8 +559,9 @@ export const discussionUpdated = (
             Composer.Replying({
               body: "",
               isSending: false,
-              maybeClientId: Option.none(),
               maybeError: Option.none(),
+              maybeRetry: Option.none(),
+              submission: 0,
               thread,
             }),
         }),
@@ -546,7 +582,8 @@ export const discussionUpdated = (
         }),
       }),
     ClickedRetryThreads: () =>
-      Threads.guards.Failed(discussion.threads)
+      Threads.guards.Failed(discussion.threads) ||
+      (Threads.guards.Shown(discussion.threads) && Option.isSome(discussion.maybeRefreshError))
         ? retried(model, hosted, discussion.threads.document)
         : { model },
     ClickedThread: ({ thread }) => threadOpened(model, hosted, thread),
@@ -590,13 +627,19 @@ export const discussionUpdated = (
       (Threads.guards.Loading(discussion.threads) || Threads.guards.Shown(discussion.threads)) &&
       discussion.threads.document === loaded
         ? Result.match(result, {
-            // A reload that fails says so, as the first load does, and Try again asks again: the
-            // threads held may be of an older revision, or lack what the room sent while it was away.
+            // A first load that fails says so in place of the threads. A reload that fails keeps the
+            // threads shown, which the room's messages keep current, and says so beside them: they
+            // may be of an older revision. Try again asks again either way.
             onFailure: (error) =>
               set(
                 UiStruct.evolve(discussion, {
                   isOutdated: () => false,
-                  threads: () => Threads.Failed({ document: loaded, error }),
+                  maybeRefreshError: () =>
+                    Threads.guards.Shown(discussion.threads) ? Option.some(error) : Option.none(),
+                  threads: (threads) =>
+                    Threads.guards.Shown(threads)
+                      ? threads
+                      : Threads.Failed({ document: loaded, error }),
                 }),
               ),
             onSuccess: (threads) =>
@@ -611,10 +654,11 @@ export const discussionUpdated = (
                   ),
           })
         : { model },
-    SettledReply: ({ clientId, result, thread }) =>
+    SettledReply: ({ clientId, result, submission, thread }) =>
       Composer.guards.Replying(discussion.composer) &&
       discussion.composer.thread === thread &&
-      discussion.composer.isSending
+      discussion.composer.isSending &&
+      discussion.composer.submission === submission
         ? Result.match(result, {
             onFailure: (failure) =>
               set(
@@ -662,11 +706,14 @@ export const discussionUpdated = (
               ),
           })
         : { model },
-    SettledStart: ({ anchor: sent, clientId, result }) =>
+    SettledStart: ({ anchor: sent, clientId, result, submission }) =>
       Option.match(
         Option.filter(
           Option.liftPredicate(discussion.composer, Composer.guards.Starting),
-          (starting) => starting.isSending && sameAnchor(starting.anchor, sent),
+          (starting) =>
+            starting.isSending &&
+            starting.submission === submission &&
+            sameAnchor(starting.anchor, sent),
         ),
         {
           onNone: () => ({ model }),
