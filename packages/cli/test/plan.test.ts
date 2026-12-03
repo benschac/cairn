@@ -993,6 +993,11 @@ it.effect(
         const stack = Array.findFirstIndex(lines, (line) => line === "Stack 1");
         expect(Option.isSome(flagged)).toBe(true);
         expect(Option.getOrThrow(flagged)).toBeGreaterThan(Option.getOrThrow(stack));
+        // The hint follows the flag, and the run finished without a label.
+        expect(Array.take(Array.drop(lines, Option.getOrThrow(flagged) + 1), 2)).toEqual([
+          "prd label stack oneFeature yes",
+          "prd label stack oneFeature no",
+        ]);
       }),
     ),
 );

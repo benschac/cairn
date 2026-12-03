@@ -1,9 +1,9 @@
-import { SpecSectionId } from "@prddd/contract";
-import type { Label } from "@prddd/contract";
+import { SpecSectionId, TaskId } from "@prddd/contract";
+import type { Judgment, Label } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, DateTime, Option, Result, Schema } from "effect";
+import { Array, DateTime, Option, Result, Schema, String } from "effect";
 
-import { allowedAnswersOf, effectiveLabelsOf, labelAnswerOf } from "../src/labels.ts";
+import { allowedAnswersOf, effectiveLabelsOf, labelAnswerOf, labelHintOf } from "../src/labels.ts";
 
 const EXAMPLES = [{ id: "a" }, { id: "b" }] as const;
 
@@ -151,4 +151,40 @@ it("a yes or no question takes yes or no, and a model takes one of its names", (
   const refused = labelAnswerOf("option", models, "yes");
   expect(Result.isFailure(refused) ? refused.failure : "").toContain("opus, sonnet");
   expect(Option.isNone(Result.getSuccess(labelAnswerOf("level", models, "big")))).toBe(true);
+});
+
+const judgedAs = (
+  verdict: "pass" | "flag" | "unsure",
+  target: Judgment["target"],
+  question: Judgment["question"],
+  answer: Judgment["answer"],
+): Pick<Judgment, "answer" | "question" | "target" | "verdict"> => ({
+  answer,
+  question,
+  target,
+  verdict,
+});
+
+it("a flag or unsure judgment gets one complete prd label command per answer, and a pass none", () => {
+  const task: Judgment["target"] = { id: Schema.decodeSync(TaskId)("t12"), kind: "task" };
+  const size = {
+    label: "too_large",
+    probabilities: { too_small: 0.1, right: 0.2, too_large: 0.7 },
+  };
+  expect(labelHintOf(judgedAs("flag", task, "size", size))).toEqual([
+    "prd label t12 size too_small",
+    "prd label t12 size right",
+    "prd label t12 size too_large",
+  ]);
+  expect(labelHintOf(judgedAs("unsure", task, "faithful", { probability: 0.5 }))).toEqual([
+    "prd label t12 faithful yes",
+    "prd label t12 faithful no",
+  ]);
+  expect(labelHintOf(judgedAs("pass", task, "size", size))).toEqual([]);
+  expect(
+    labelHintOf(judgedAs("flag", { kind: "draft", title: "x" }, "faithful", { probability: 0.1 })),
+  ).toEqual([]);
+  expect(Array.some(labelHintOf(judgedAs("flag", task, "size", size)), String.includes("|"))).toBe(
+    false,
+  );
 });
