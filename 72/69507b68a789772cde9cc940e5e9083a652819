@@ -73,6 +73,8 @@ apps/viewer/src/update.ts
   s_1453c770965b5a::t_68cb6cc81365b8 297,300-304
   s_1453c770965b5a::t_57fd52982aa3cf 797
   s_1453c770965b5a::t_66fade6339f33d 1154
+  s_54881f9a8158fd::t_38abeaef542234 1054
+  s_54881f9a8158fd::t_b7a017c8aa6ebb 1189
 apps/viewer/test/statements.scene.test.ts
   s_1453c770965b5a::t_ea7f1c299b6d54 93
   s_1453c770965b5a::t_4ebead5f75afc9 86-88
@@ -94,6 +96,7 @@ apps/viewer/src/init.ts
   s_1453c770965b5a::t_ac5f15d5104d16 107
 apps/viewer/src/message.ts
   s_1453c770965b5a::t_1b536fb4ae84b3 65-69
+  s_54881f9a8158fd::t_7133500daffc2e 6
 apps/viewer/src/view/readerView.ts
   s_1453c770965b5a::t_624e413371f05d 175
   s_1453c770965b5a::t_bba2481cf17f48 14
@@ -163,6 +166,14 @@ apps/viewer/src/model.ts
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
         "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
+        "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
     }
