@@ -1,0 +1,25 @@
+apps/viewer/test/presence.test.ts
+  s_5d773912dece9f::t_577dc9d7b3b7a2 138-178,181-182
+  s_5d773912dece9f::t_bc5e30c902abe3 6
+  s_5d773912dece9f::t_f3b7069192146a 179-180
+  s_5d773912dece9f::t_ab724e5dcf1d18 24-31
+apps/viewer/src/subscription/presence.ts
+  s_5d773912dece9f::t_447a99ac327b92 86,90-97,99-114,125
+  s_5d773912dece9f::t_4a2176403267ad 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed28b938cd42717fd089c2904aac50e184fc23b3",
+  "prompts": {},
+  "sessions": {
+    "s_5d773912dece9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c42bddbe-5d89-47a0-b24f-1cf94c2cf24f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
