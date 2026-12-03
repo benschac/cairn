@@ -105,6 +105,6 @@ export const withAgentBlock = (
   Result.flatMap(agentBlockMarkersOf(linesWithoutEndings(text)), (markers) =>
     Option.match(markers, {
       onNone: () => readable(appended(text, block)),
-      onSome: (found) => Result.succeed(replaced(text, block, found)),
+      onSome: (found) => readable(replaced(text, block, found)),
     }),
   );
