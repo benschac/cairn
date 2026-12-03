@@ -1,0 +1,38 @@
+packages/cli/src/commands/status.ts
+  s_1453c770965b5a::t_ea7ab4e8b2a876 220-223
+  s_1453c770965b5a::t_6eb3e88e029817 5
+  s_1453c770965b5a::t_3e36ef5250d96e 36
+  s_1453c770965b5a::t_7fa1a6d3bc4696 237-239
+  s_1453c770965b5a::t_021d6986d190b1 2
+  s_1453c770965b5a::t_d0788887d07fc4 240-244,319-326
+packages/core/test/conflicts.test.ts
+  s_1453c770965b5a::t_2f3f8f5d300471 915-918,921
+  s_1453c770965b5a::t_e504ff18076fb8 890
+  s_1453c770965b5a::t_e133a978aeb8be 14
+  s_1453c770965b5a::t_c768da9dbd5cd8 2
+  s_1453c770965b5a::t_64f2371d50dd12 892
+  s_1453c770965b5a::t_4cc16841bff156 17-18,881,883-889,891,893-914,919-920,922-928
+  s_1453c770965b5a::t_e98eeefbc2ea64 882
+packages/core/src/conflicts.ts
+  s_1453c770965b5a::t_2ae934dfaee041 688-691
+  s_1453c770965b5a::t_41a585822cf78d 657-679,681-687,692-700
+  s_1453c770965b5a::t_b584a6869cf47c 680
+  s_1453c770965b5a::t_dab5cf8ff7ab05 5
+  s_1453c770965b5a::t_7c1e8f9c495a36 1-4,6-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c926fb1552ed96903cc001f270d58f3237dcf7c",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
