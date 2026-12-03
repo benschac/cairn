@@ -16450,7 +16450,7 @@
         {
           "id": "spec.judging.labels.outcome-labels#r6",
           "level": "must",
-          "text": "When an attempt failed for `checks` or `agent` and a later escalation verified, the task must get `reasoning` `not enough` for the level the failed attempt ran at, when the escalation raised the level."
+          "text": "When an attempt failed for `checks` or `agent` and a later escalation verified, the task must get `reasoning` `not enough` for the level the failed attempt ran at, when both attempts recorded the same model and the escalation raised the level."
         },
         {
           "id": "spec.judging.labels.outcome-labels#r7",
@@ -16593,7 +16593,7 @@
           "spec.judging.labels.prd-label": "e5031a87070f9086c69ca3068659bdd04865de9d8863ffba79d99de7b7eedea1"
         }
       },
-      "indexedFrom": "a26ae1f15bc9e93c98ac026ca104af9dbe412aeee95cd297880b106b913a026b"
+      "indexedFrom": "59ec90d9c20461016c4516c8289b5d777f1a0558fd1eac88c675cc833a62af71"
     },
     {
       "id": "spec.judging.labels.export",
