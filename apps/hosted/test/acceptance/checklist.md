@@ -25,7 +25,7 @@ Record the run:
 - [ ] On each PRD: read it, edit it and save, export it as Markdown, and start a comment thread. No plan has been uploaded, and no screen asks for one.
 - [ ] Invite a second person to the first PRD as a commenter.
 - [ ] As the guest, from the invitation mail: accept, read the first PRD and comment on it. Saving an edit is refused.
-- [ ] As the guest, open the second PRD's address, search for its title, and look in the PRD list and "Shared with me". None of them finds it.
+- [ ] As the guest, open the second PRD's address, search for its title, and look in the PRD list and "Shared with you". None of them finds it.
 
 ## 2. Someone in another workspace
 

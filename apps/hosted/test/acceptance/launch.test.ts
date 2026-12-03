@@ -168,7 +168,7 @@ it.effect(
       const real = yield* lookups(hidden);
       const unknown = yield* lookups(missing);
       expect(Array.map(real, (answer) => answer.status)).toEqual([404, 404, 404, 404]);
-      expect(Array.take(real, 3)).toEqual(Array.take(unknown, 3));
+      expect(real).toEqual(unknown);
       const publicSearch = yield* send("/api/public/documents?q=Bittern", {
         cookie: guest.cookie,
       }).pipe(Effect.flatMap(answerOf(Schema.Array(PublicEntry))));

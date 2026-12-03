@@ -4,6 +4,7 @@ import {
   MyWorkspace,
   type DocumentId,
   type RevisionId,
+  randomId,
 } from "@prddd/contract/hosted";
 import { expect } from "@effect/vitest";
 import { Array, Effect, Ref, Schema, String } from "effect";
@@ -80,7 +81,7 @@ export const startThread = Effect.fn("startThread")(function* (
     {
       anchor: { document: id, on: "prd", quote: null, revision, section: null },
       body,
-      clientId: "thread-" + body,
+      clientId: randomId("thread"),
     },
     cookie,
   ).pipe(Effect.flatMap(answerOf(Comment)));
