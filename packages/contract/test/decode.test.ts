@@ -21,12 +21,16 @@ it.prop("a value the schema accepts decodes", [Doc], ([doc]) => {
   expect(decodeFile(Doc, { file: "f" })(doc)).toEqual(Result.succeed(doc));
 });
 
-it.prop("a refusal names the file and the line it was given", [Schema.Int], ([line]) => {
-  const error = failure({ name: "a", inner: { count: "x" } }, line);
-  expect(error).toBeInstanceOf(DecodeError);
-  expect(error?.file).toBe(".cairn/x.json");
-  expect(error?.line).toEqual(Option.some(line));
-});
+it.prop(
+  "a refusal names the file and the line it was given",
+  [Schema.Int.check(Schema.isGreaterThan(0))],
+  ([line]) => {
+    const error = failure({ name: "a", inner: { count: "x" } }, line);
+    expect(error).toBeInstanceOf(DecodeError);
+    expect(error?.file).toBe(".cairn/x.json");
+    expect(error?.line).toEqual(Option.some(line));
+  },
+);
 
 it("a refusal in a nested field names its path", () => {
   expect(failure({ name: "a", inner: { count: "x" } })?.path).toBe("inner.count");
@@ -57,6 +61,9 @@ it("a key with a dot in it is bracketed", () => {
   expect(Result.isFailure(result) ? result.failure.path : "decoded").toBe("hashes.[prd.a]");
 });
 
-it("a line that is not an integer is dropped, not thrown on", () => {
+it("a line that is not a positive integer is dropped, not thrown on", () => {
   expect(failure({ name: "a", inner: { count: "x" } }, 1.5)?.line).toEqual(Option.none());
+  // Lines count from 1.
+  expect(failure({ name: "a", inner: { count: "x" } }, 0)?.line).toEqual(Option.none());
+  expect(failure({ name: "a", inner: { count: "x" } }, -3)?.line).toEqual(Option.none());
 });

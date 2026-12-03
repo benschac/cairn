@@ -20,7 +20,7 @@ export const documentAddress = (address: string) =>
       return yield* refuse("Copy the PRD address without a name or password in it.");
     if (!Schema.is(HostedOrigin)(url.origin))
       return yield* refuse(
-        `The ${url.protocol.slice(0, -1)} scheme is refused${url.host === "" ? "" : ` for ${url.host}`}: use https, or http on localhost or 127.0.0.1.`,
+        `The ${String.slice(0, -1)(url.protocol)} scheme is refused${url.host === "" ? "" : ` for ${url.host}`}: use https, or http on localhost or 127.0.0.1.`,
       );
     const match = /^\/w\/([^/]+)\/d\/(doc_[a-z0-9]{12})(?:-[^/]*)?(?:\/|$)/u.exec(url.pathname);
     const workspace = Schema.decodeUnknownOption(WorkspaceId)(match?.[1]),
