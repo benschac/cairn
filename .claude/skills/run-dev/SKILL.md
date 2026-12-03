@@ -15,6 +15,15 @@ Run `pnpm dev:hosted` for the hosted stack on its own. Ctrl-C preserves this
 worktree's hosted data. To wipe that data, stop the stack and run
 `pnpm dev:hosted --reset`.
 
+## Hosted stack
+
+- Start it with `pnpm dev:hosted` and read the `open` line for the address.
+- Sign in as a seeded person by entering their address and opening the link
+  the terminal prints.
+- Start again with `pnpm dev:hosted --reset` to wipe the data.
+- Each worktree has its own stack and its own address.
+- The stack is for looking. Tests go in the Workers test pool as before.
+
 Open the checkout viewer in two windows to see two cursors. `?name=Ada` sets
 a name, and `?kind=agent` shows the client as an agent. For a direct Vite
 command, select `--mode demo`, `--mode serve`, or `--mode hosted`.
