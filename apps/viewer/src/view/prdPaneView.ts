@@ -335,25 +335,29 @@ const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => (
   }),
   threaded: markup.threaded,
   // A mark, not a button, as the passage may hold a link: it takes focus, and Enter or Space opens it.
-  threadMark: (root, shown) => [
-    h.mark
-      .class("thread-mark")
-      .attr("data-thread", root)
-      .attr("role", "button")
-      .attr("tabindex", "0")
-      .on(
-        "click",
-        discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) })),
-      )
-      .on(
-        "keydown",
-        ({ key }) =>
-          Array.contains(["Enter", " "], key)
-            ? discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) }))
-            : undefined,
-        { preventDefault: true },
-      )
-      .children(shown),
+  // Inside a link it is only the underline, so the link alone is a control there; the heading's
+  // thread button opens the thread.
+  threadMark: (root, shown, isInLink) => [
+    isInLink
+      ? h.mark.class("thread-mark").attr("data-thread", root).children(shown)
+      : h.mark
+          .class("thread-mark")
+          .attr("data-thread", root)
+          .attr("role", "button")
+          .attr("tabindex", "0")
+          .on(
+            "click",
+            discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) })),
+          )
+          .on(
+            "keydown",
+            ({ key }) =>
+              Array.contains(["Enter", " "], key)
+                ? discussionMessage(DiscussionMessage.ClickedThread({ thread: NoteId.make(root) }))
+                : undefined,
+            { preventDefault: true },
+          )
+          .children(shown),
   ],
 });
 
