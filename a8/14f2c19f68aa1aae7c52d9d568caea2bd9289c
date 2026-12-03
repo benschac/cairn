@@ -1,0 +1,37 @@
+packages/cli/src/watch/message.ts
+  s_372828a7ea5d30::t_5c4362f9bb7262 1
+  s_372828a7ea5d30::t_68d6cdc1904dd5 31-32
+  s_372828a7ea5d30::t_423b0cad23553d 14-15
+packages/cli/test/watch/keys.test.ts
+  s_372828a7ea5d30::t_16d0949a7050c8 255-257
+packages/cli/test/watch/terminal.test.ts
+  s_372828a7ea5d30::t_856ed6e19d386c 403-447,450-454,458,461,466-501
+  s_372828a7ea5d30::t_67c076a34b7246 502-505
+packages/cli/src/watch/terminal.ts
+  s_372828a7ea5d30::t_11417005f8dfa6 1
+  s_372828a7ea5d30::t_1e09ae3371a971 18
+  s_372828a7ea5d30::t_e2035c307c7b33 121-129
+  s_372828a7ea5d30::t_3885055143ced4 246
+  s_372828a7ea5d30::t_90a82d50059e4d 263-266
+  s_372828a7ea5d30::t_5041241bb3c8bc 291
+  s_372828a7ea5d30::t_b1b2e4877d60c9 251,253-257
+packages/cli/src/watch/update.ts
+  s_372828a7ea5d30::t_0806088c889f58 174,176
+  s_372828a7ea5d30::t_30404e0af4d39f 20,23-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a814f2c19f68aa1aae7c52d9d568caea2bd9289c",
+  "prompts": {},
+  "sessions": {
+    "s_372828a7ea5d30": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21140051-4d8e-4cc0-beb8-a818e1210c79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
