@@ -11,12 +11,13 @@ catalog:
   vitest: 5.1.1
   xstate: 6.0.0-beta.5
 
-# Effect UI is not on npm. Both packages come from the pkg.pr.new snapshot of
-# one commit of Effect-TS/ui's main, the same commit for both; moving to a
+# Effect UI is not on npm. Its packages come from the pkg.pr.new snapshot of
+# one commit of Effect-TS/ui's main, the same commit for all; moving to a
 # newer one is its own change (see spec.viewer.effect-ui.spike).
 catalogs:
   effect-ui:
     "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@87a704b
+    "@effect/ui-devtools": https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@87a704b
     "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@87a704b
     "@effect/ui-opentui": https://pkg.pr.new/Effect-TS/ui/@effect/ui-opentui@87a704b
 
