@@ -1,5 +1,7 @@
 packages/cli/test/agent-files.test.ts
   s_953be5a1cedf37::t_56eb285656cd63 86,100-101,103
+  s_953be5a1cedf37::t_5b85cba66649e1 86
+  s_953be5a1cedf37::t_7c69ee80bc0f73 100-101,103
 ---
 {
   "schema_version": "authorship/3.0.0",
