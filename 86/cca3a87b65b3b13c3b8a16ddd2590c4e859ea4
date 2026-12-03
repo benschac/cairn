@@ -1,0 +1,19 @@
+apps/viewer/test/hosted/landing.scene.test.ts
+  s_3d9e003efb4d27::t_3a97eb9b6d08d7 111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "86cca3a87b65b3b13c3b8a16ddd2590c4e859ea4",
+  "prompts": {},
+  "sessions": {
+    "s_3d9e003efb4d27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b60cce16-8cd5-4592-a9e9-df982d956816",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
