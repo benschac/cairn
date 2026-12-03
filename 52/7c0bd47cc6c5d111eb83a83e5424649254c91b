@@ -1,0 +1,27 @@
+packages/cli/src/hosted-client.ts
+  s_372828a7ea5d30::t_12912939f8ca20 23
+packages/contract/src/decode.ts
+  s_372828a7ea5d30::t_514a9a0136a873 41
+  s_372828a7ea5d30::t_eb901a7d1ad809 35-38
+packages/contract/test/decode.test.ts
+  s_372828a7ea5d30::t_6d47c9373af13b 24-27
+  s_372828a7ea5d30::t_20ca11a85f2b1b 64,66-68
+  s_372828a7ea5d30::t_740452021d5693 32-33
+  s_372828a7ea5d30::t_77fe6ca7a5a0c9 28-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "527c0bd47cc6c5d111eb83a83e5424649254c91b",
+  "prompts": {},
+  "sessions": {
+    "s_372828a7ea5d30": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21140051-4d8e-4cc0-beb8-a818e1210c79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
