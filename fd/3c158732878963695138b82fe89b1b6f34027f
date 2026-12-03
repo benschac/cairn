@@ -69,6 +69,14 @@ packages/cli/src/judge.ts
   s_1453c770965b5a::t_29a520a703548b 632
   s_1453c770965b5a::t_10a3c94d50fb1f 150-151
   s_1453c770965b5a::t_871db0926ffe5e 709
+  s_54881f9a8158fd::t_f4974b378ef633 686
+  s_54881f9a8158fd::t_47efb4d9a2a601 4-12
+  s_54881f9a8158fd::t_147b3d82fdd525 247-248
+  s_54881f9a8158fd::t_e0c1407106b750 173-179
+  s_54881f9a8158fd::t_c3b845d8fe80a5 341
+  s_54881f9a8158fd::t_dd091177806611 361
+  s_54881f9a8158fd::t_44a9fb9d7b9fa7 678-681
+  s_54881f9a8158fd::t_194466b322353c 526
 packages/cli/src/operations/judge.ts
   s_1453c770965b5a::t_d665e7b11425b7 4
   s_1453c770965b5a::t_f062959655f2f7 43-45,47
@@ -181,6 +189,14 @@ packages/contract/schema/trace.schema.json
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
