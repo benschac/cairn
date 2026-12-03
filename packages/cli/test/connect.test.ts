@@ -41,6 +41,17 @@ it.effect(
         documentAddress("https://person:password@prddd.example" + route),
       );
       expect(Result.isFailure(bad)).toBe(true);
+      const plain = yield* Effect.flip(documentAddress("http://example.com" + route));
+      expect(plain.message).toContain("http scheme");
+      expect(plain.message).toContain("example.com");
+      const local = yield* Effect.forEach(
+        ["http://localhost:4460", "http://127.0.0.1:4461"],
+        (base) => documentAddress(base + route),
+      );
+      expect(Array.map(local, (found) => found.origin)).toEqual([
+        "http://localhost:4460",
+        "http://127.0.0.1:4461",
+      ]);
       expect(safeRemote("https://name:password@example.com/team/repo.git?token=test")).toBe(
         "https://example.com/team/repo.git",
       );
@@ -210,6 +221,30 @@ it.live("connect signs in again with the device code when the stored session is 
     const saved = yield* credentialsFor(origin).pipe(Effect.provide(repo));
     expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("fresh");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live(
+  "connect signs in against a local origin and keeps its session apart from another port",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const root = yield* fs.makeTempDirectoryScoped();
+      const local = "http://localhost:4460";
+      const sibling = "http://localhost:4461";
+      const calls: Array<string> = [];
+      const repo = inRepo(home, root, hostedApi("local-session", calls));
+      const connected = yield* connect(local + "/w/w_123456789012/d/" + documentId).pipe(
+        hostedTransport,
+        Effect.provide(repo),
+      );
+      expect(connected.origin).toBe(local);
+      expect(calls).toContain("POST /api/auth/device/token");
+      const saved = yield* credentialsFor(local).pipe(Effect.provide(repo));
+      expect(saved.session === null ? null : Redacted.value(saved.session)).toBe("local-session");
+      const other = yield* credentialsFor(sibling).pipe(Effect.provide(repo));
+      expect(other.session).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 const env = (record: Record<string, string>) =>
