@@ -1,13 +1,6 @@
 import { Option, Record, Schema } from "effect";
 
-import {
-  JudgmentQuestion,
-  JudgmentTarget,
-  ProbabilityAnswer,
-  Sha256Hex,
-  Unanswered,
-  Verdict,
-} from "./judgments.ts";
+import { JudgmentQuestion, JudgmentTarget, SideAnswer, Verdict } from "./judgments.ts";
 
 /** The question a label answers: named as its judgment question is named. */
 export const LabelQuestion = JudgmentQuestion;
@@ -117,18 +110,6 @@ export const Label = Schema.Union([
   }),
 ]);
 export type Label = typeof Label.Type;
-
-/**
- * The answer to a side question that was asked beside a judged question, with the wording that was
- * asked and the SHA-256 of that wording, so answers to a reworded question are never mixed.
- */
-export const SideAnswer = Schema.Struct({
-  answer: Schema.Union([ProbabilityAnswer, Unanswered]),
-  id: Schema.String,
-  wording: Schema.String,
-  wordingHash: Sha256Hex,
-});
-export type SideAnswer = typeof SideAnswer.Type;
 
 /**
  * One line of `prd labels export` (`spec.judging.labels.export`): a judged example with what a tool
