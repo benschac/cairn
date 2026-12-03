@@ -1,0 +1,46 @@
+apps/hosted/src/auth.ts
+  s_1453c770965b5a::t_31143ecffa8086 91
+apps/hosted/src/billing/fixture.ts
+  s_1453c770965b5a::t_fa9c60a1c35e0b 1-39
+apps/hosted/src/http/routes.ts
+  s_1453c770965b5a::t_bc84a1839ea68a 96-98,101-105
+  s_1453c770965b5a::t_15a401cee5ad7d 99-100
+  s_1453c770965b5a::t_6af519963f6497 7,9-10
+apps/hosted/src/http/billing.ts
+  s_1453c770965b5a::t_61fdb8464ba17d 79-85
+  s_1453c770965b5a::t_eeea9eca4335ae 185-187
+  s_1453c770965b5a::t_6eb2415ae6c136 90
+  s_1453c770965b5a::t_f8f276cdd82416 42-61
+  s_1453c770965b5a::t_ad8c761f037dac 209-210
+  s_1453c770965b5a::t_4612a564923879 15
+  s_1453c770965b5a::t_b6d81b159aef73 19
+  s_1453c770965b5a::t_7bb9e5f0fcd292 95,170
+apps/hosted/src/billing/stripe.ts
+  s_1453c770965b5a::t_46760430bad98b 8-13
+apps/hosted/test/billing-fixture.test.ts
+  s_1453c770965b5a::t_8e2a218040181b 67-68
+  s_1453c770965b5a::t_d70a8d9e170e2d 1-4,6-55,57-66,69-82,85-103,106-108,111-119,122-127
+  s_1453c770965b5a::t_2d568b3d12ba2a 104-105
+  s_1453c770965b5a::t_7fb2546bde44df 120-121
+  s_1453c770965b5a::t_aa6913da28609a 5
+  s_1453c770965b5a::t_f4a96814d419f2 83-84
+  s_1453c770965b5a::t_53416e43349dcb 109-110
+  s_1453c770965b5a::t_81b2d7c705d4a1 56
+  s_1453c770965b5a::t_dde0c2938c3203 128-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c2b636478be5bb4bde47c935a0004b9322529eea",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
