@@ -1,0 +1,41 @@
+apps/viewer/src/cost.ts
+  s_927881145b489e::t_563499c8ce0afd 1-222
+apps/viewer/src/init.ts
+  s_927881145b489e::t_26735326efad27 71,99
+apps/viewer/src/message.ts
+  s_927881145b489e::t_4c3cbe41b70ddd 75-80
+apps/viewer/src/model.ts
+  s_927881145b489e::t_1bd3dcc8670be7 164-165,208-209
+apps/viewer/src/ui/components.css
+  s_927881145b489e::t_4d5109bfa7b28b 350-401,1386-1422
+apps/viewer/src/update.ts
+  s_927881145b489e::t_5da1ea3b583d8b 215-219,247,670-675,995-1014
+apps/viewer/src/view/costView.ts
+  s_927881145b489e::t_72b8b569600990 1-241
+apps/viewer/src/view/detailView.ts
+  s_927881145b489e::t_c97bec07b19273 29,531,562,646,655,699,751
+apps/viewer/src/view/readerView.ts
+  s_927881145b489e::t_5dab02ceccf780 328
+apps/viewer/src/view/specPaneView.ts
+  s_927881145b489e::t_58e34edad61d1e 11,35,85-86,99,113-122,259,279-284
+apps/viewer/test/cost.scene.test.ts
+  s_927881145b489e::t_aa8563ddf96a0c 1-264
+apps/viewer/test/cost.test.ts
+  s_927881145b489e::t_1f1147f9e3d322 1-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cea38f6082ce7476be4e290605cea9f9476c7b03",
+  "prompts": {},
+  "sessions": {
+    "s_927881145b489e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8e879ec2-880e-4c50-9dd5-0dd9083303ef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
