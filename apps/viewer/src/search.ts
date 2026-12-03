@@ -517,7 +517,8 @@ const qualityOrder: Order.Order<Quality> = Order.combineAll([
   Order.flip(Order.mapInput(Order.Number, (quality: Quality) => quality.score)),
 ]);
 
-const resultOrder: Order.Order<SearchResult> = Order.mapInput(
+/** Better matches first: match class, then field kind, then score. */
+export const resultOrder: Order.Order<SearchResult> = Order.mapInput(
   qualityOrder,
   (result: SearchResult): Quality => ({
     kind: result.field,
