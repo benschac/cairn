@@ -1,0 +1,24 @@
+packages/cli/src/hosted-client.ts
+  s_1453c770965b5a::t_ec7f7078824a21 3
+  s_1453c770965b5a::t_42fad0d4e63986 19-24
+packages/cli/test/connect.test.ts
+  s_1453c770965b5a::t_fd6c0e877855c6 226-247
+  s_1453c770965b5a::t_15e7a9c6841735 44-54
+  s_1453c770965b5a::t_273da3fc6a2740 224-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d5df7f2b24f5f32f6dbdd9363de71886378fc98",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
