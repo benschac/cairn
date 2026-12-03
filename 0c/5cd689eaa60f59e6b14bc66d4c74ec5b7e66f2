@@ -1,0 +1,36 @@
+packages/core/src/agent-block.ts
+  s_953be5a1cedf37::t_5317a086bbc081 75-97,99-103,105-106,108-109,134
+  s_953be5a1cedf37::t_fa23aeb16c65cc 3
+  s_953be5a1cedf37::t_c89053864cd8d3 124-132
+  s_953be5a1cedf37::t_5c873b3672fb41 107
+  s_953be5a1cedf37::t_70dd6aa24ea489 133
+packages/core/src/agent-block-markers.ts
+  s_953be5a1cedf37::t_84b7ffa62200a3 15-17
+  s_953be5a1cedf37::t_29d47319b48f66 23,28-29
+packages/core/test/agent-block.test.ts
+  s_953be5a1cedf37::t_c3aab9151ecced 127-133
+  s_953be5a1cedf37::t_8ff3ad285f9987 110,112-116
+.cairn/spec.md
+  s_953be5a1cedf37::t_91425efa4abdb4 5328
+packages/cli/test/doctor.test.ts
+  s_953be5a1cedf37::t_298a7234d51496 462-465
+  s_953be5a1cedf37::t_aa267cddcc03d0 511
+packages/cli/src/operations/init.ts
+  s_953be5a1cedf37::t_d5264f864fcea5 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c5cd689eaa60f59e6b14bc66d4c74ec5b7e66f2",
+  "prompts": {},
+  "sessions": {
+    "s_953be5a1cedf37": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c9c446e6-c4ca-410f-b271-a674c8a55740",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
