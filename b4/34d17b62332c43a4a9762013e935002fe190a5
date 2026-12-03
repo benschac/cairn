@@ -1,0 +1,25 @@
+packages/cli/src/watch/keys.ts
+  s_927881145b489e::t_24ae420f346e39 1-191
+packages/cli/src/watch/update.ts
+  s_927881145b489e::t_2b0f47746e4d1f 1-2,4,6-7,9-10,14-15,89-172
+packages/cli/src/watch/view.ts
+  s_927881145b489e::t_106732862d4a7b 7,23-25,294-310,312-313,319-349,351-354,401-416,419-424
+packages/cli/test/watch/keys.test.ts
+  s_927881145b489e::t_518cb735a115c0 1-382
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b434d17b62332c43a4a9762013e935002fe190a5",
+  "prompts": {},
+  "sessions": {
+    "s_927881145b489e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8e879ec2-880e-4c50-9dd5-0dd9083303ef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
