@@ -26,14 +26,32 @@ const signedOut = Account.SignedOut({
 const ada = Account.SignedIn({ me: meOf([PERSONAL]), switcher: Switcher.Closed() });
 
 const isExplore = HostedRoute.guards.Explore;
-const isReader = HostedRoute.guards.Reader;
 
 it.prop(
   "signed out, only Explore and the reader are open, and every other route asks for a sign-in",
-  [HostedRoute],
-  ([route]) => {
-    expect(guard(route, signedOut)).toEqual(
-      isExplore(route) || isReader(route) ? Guarded.Open() : Guarded.SignInFirst(),
+  [Schema.String, Schema.String, Schema.String],
+  ([workspace, document, rest]) => {
+    const params = { document, workspace };
+    Array.forEach(
+      [HostedRoute.Explore(), HostedRoute.Reader({ params: Struct.assign(params, { "*": rest }) })],
+      (route) => {
+        expect(guard(route, signedOut)).toEqual(Guarded.Open());
+      },
+    );
+    Array.forEach(
+      [
+        HostedRoute.Home(),
+        HostedRoute.Edit({ params }),
+        HostedRoute.History({ params }),
+        HostedRoute.Revision({ params: Struct.assign(params, { revision: "rev_aaaaaaaaaaaa" }) }),
+        HostedRoute.Members({ params: { workspace } }),
+        HostedRoute.Agents({ params: { workspace } }),
+        HostedRoute.Billing({ params: { workspace } }),
+        workspaceRoute(workspace),
+      ],
+      (route) => {
+        expect(guard(route, signedOut)).toEqual(Guarded.SignInFirst());
+      },
     );
   },
 );
@@ -89,8 +107,18 @@ it.prop(
     });
     // A workspace the person is not in, however it is spelled, is not theirs.
     const foreign = Array.contains(own, other) ? `${other}-x` : other;
-    expect(guard(workspaceRoute(foreign), member)).toEqual(Guarded.NotMember());
-    expect(memberWorkspaceOf(workspaceRoute(foreign), member)).toEqual(Option.none());
+    Array.forEach(
+      [
+        workspaceRoute(foreign),
+        HostedRoute.Members({ params: { workspace: foreign } }),
+        HostedRoute.Agents({ params: { workspace: foreign } }),
+        HostedRoute.Billing({ params: { workspace: foreign } }),
+      ],
+      (route) => {
+        expect(guard(route, member)).toEqual(Guarded.NotMember());
+        expect(memberWorkspaceOf(route, member)).toEqual(Option.none());
+      },
+    );
   },
 );
 
