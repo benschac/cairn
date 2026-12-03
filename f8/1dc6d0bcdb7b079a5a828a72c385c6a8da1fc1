@@ -24,6 +24,7 @@ scripts/dev-hosted/dev-hosted.ts
   s_1453c770965b5a::t_3641d990e2daa1 372-381,385-388,390-391,399
   s_1453c770965b5a::t_b7b6f8c9adfd42 89-91
   s_1453c770965b5a::t_f1c4f75040e940 158
+  s_785c3cc8319c68::t_dd03d73d976378 208-219
 scripts/dev-hosted/seed.test.ts
   s_1453c770965b5a::t_be94a1b4e0b5ff 76-80,87
   s_1453c770965b5a::t_96c32fd86d0716 148
@@ -44,6 +45,14 @@ scripts/dev-hosted/seed.test.ts
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_785c3cc8319c68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "467e15bb-d5f1-4f62-aeaf-36ad9a52f9ce",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
