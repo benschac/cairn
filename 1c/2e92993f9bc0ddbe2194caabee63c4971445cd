@@ -1,0 +1,30 @@
+pnpm-workspace.yaml
+  s_c10b4ef7c51cf9::t_58a00235d71367 20
+  s_c10b4ef7c51cf9::t_627253e6ea7f31 14
+  s_c10b4ef7c51cf9::t_2cb3f3650268ba 15
+apps/viewer/vite.config.ts
+  s_c10b4ef7c51cf9::t_49fc69087e44e2 71-73
+  s_c10b4ef7c51cf9::t_c27b50f04bdc87 1
+apps/viewer/package.json
+  s_c10b4ef7c51cf9::t_b2b6c3c77a0e1d 39-40
+apps/viewer/tsconfig.json
+  s_c10b4ef7c51cf9::t_73765a0eb9715c 9
+pnpm-lock.yaml
+  s_c10b4ef7c51cf9::t_dd203d23b487dd 34-36,234-239,844-856,4233-4240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c2e92993f9bc0ddbe2194caabee63c4971445cd",
+  "prompts": {},
+  "sessions": {
+    "s_c10b4ef7c51cf9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eb38a6b8-c544-468b-ae27-740f23830c69",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
