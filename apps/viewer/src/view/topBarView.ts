@@ -1,5 +1,6 @@
 import type { Trace } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
+import { String } from "effect";
 
 import { switchView } from "../effect-ui/controls.ts";
 import { styleText } from "../effect-ui/attributes.ts";
@@ -45,7 +46,7 @@ export const brandView = (h: Html.H<Message>) =>
 
 /**
  * The bar over the reader: the logo and name, the feature the trace plans, the search, the models
- * switch and who else is here.
+ * switch and, where the build has a presence server, who else is here.
  */
 export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, presence: string) =>
   h.header
@@ -62,5 +63,5 @@ export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, prese
         label: "Models and reasoning",
         onToggle: () => Message.ClickedModelsSwitch(),
       }),
-      h.p.attr("role", "status").children(presence),
+      String.isNonEmpty(presence) ? h.p.attr("role", "status").children(presence) : null,
     );

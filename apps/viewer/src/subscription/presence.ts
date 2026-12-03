@@ -3,8 +3,10 @@ import { Subscription } from "@effect/ui";
 import { Context, Effect, Filter, MutableRef, Option, Schema, Scope, Stream } from "effect";
 
 import { Message } from "../message.ts";
+import { currentSource } from "../load.ts";
 import { loadedTraceOf, type Model } from "../model.ts";
 import { activeNodeOf } from "../search.ts";
+import { hasPresence } from "../source.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { InPage } from "./page.ts";
 
@@ -96,7 +98,8 @@ export const presenceSubscription = (model: Model) =>
     undefined,
     { maybeReading: readingOf(model) },
     (context, { emit, enter }) => {
-      if (!Context.get(context, InPage)) {
+      // Only `prd serve` answers `/presence`: elsewhere a socket would only fail.
+      if (!Context.get(context, InPage) || !hasPresence(currentSource())) {
         return () => undefined;
       }
       const readReading = () => {

@@ -15,6 +15,7 @@ import { NO_SHARING } from "./hosted/sharing.ts";
 import { LoadMe } from "./hosted/update.ts";
 import { noticeOf } from "./links.ts";
 import { currentSource } from "./load.ts";
+import { hasPresence } from "./source.ts";
 import { LinkNavigation, PresenceConnection, Screen, TraceData } from "./model.ts";
 import { INITIAL_WIDTHS, Resize } from "./panes.ts";
 import { linkRoute } from "./route.ts";
@@ -94,7 +95,9 @@ export const init = (url?: Url): Return => {
       maybeHighlightedTurn: Option.none(),
       maybeTurnScroll: Option.none(),
       turnScrollRequest: 0,
-      presenceConnection: PresenceConnection.Connecting(),
+      presenceConnection: hasPresence(source)
+        ? PresenceConnection.Connecting()
+        : PresenceConnection.Absent(),
       reader: {
         chainOpened: {},
         costOpened: {},

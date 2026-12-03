@@ -177,3 +177,19 @@ it.effect("a chip stays through a repeated room and follows a changed reading", 
       .toHaveText("Planner (agent)");
   }),
 );
+
+it.effect("with no presence server the top bar says nothing about who is here", () =>
+  Effect.gen(function* () {
+    const absent = UiStruct.evolve(reader, {
+      presenceConnection: () => PresenceConnection.Absent(),
+    });
+    const status = inside(data("topbar"), byRole("status"));
+    const s = yield* viewerScene(reader);
+    s.pipe(readerMounted)
+      .expect(status)
+      .toHaveText("Nobody else is here.")
+      .pipe(room(absent))
+      .expect(status)
+      .toHaveCount(0);
+  }),
+);

@@ -32,3 +32,9 @@ export const sourceOfMode = (mode: string): Option.Option<Source> => Record.get(
  * hosted service's API do. Only `prd serve` is polled: its first poll is its first load.
  */
 export const loadsOnce = (source: Source): boolean => source.kind !== "local";
+
+/**
+ * Whether a source has a presence server at `/presence`. Only `prd serve` has one: the demo is
+ * static files, and the hosted service keeps who is here on each document's own socket.
+ */
+export const hasPresence = (source: Source): boolean => source.kind === "local";
