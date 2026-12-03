@@ -175,7 +175,7 @@ export interface SideDecision {
 
 /** The side questions as decisions, `faithful`'s first, in the order they are written. */
 export const sideDecisionsOf = (sides: SideQuestions): ReadonlyArray<SideDecision> =>
-  Array.flatMap(Struct.keys(sides), (parent) =>
+  Array.flatMap(["faithful", "inScope"] as const, (parent) =>
     Array.map(sides[parent], ({ id, wording }) => ({
       id,
       key: `side.${parent}.${id}`,
