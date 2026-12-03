@@ -325,6 +325,7 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
               onNone: () => NO_APPROVALS,
               onSome: (hosted) => approvalsViewOf(h, hosted),
             }),
+            model.isCostOpen,
           ),
       }),
     );

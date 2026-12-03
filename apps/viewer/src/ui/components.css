@@ -347,6 +347,58 @@ button.chip:active {
   background-color: var(--tint);
 }
 
+/*
+ * A task row and its estimate sit in a pair, in a cell that is a size container: below 380px the
+ * estimate drops to a second line under the row, and the row keeps its title, model and status.
+ */
+.row-cell {
+  container-type: inline-size;
+}
+
+.row-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+}
+
+.row-pair > .row {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.row-cost {
+  flex: none;
+  max-width: 100%;
+  padding: 2px 6px;
+  border-radius: var(--r-m);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row-cost:hover,
+.row-cost:focus-visible {
+  background-color: var(--tint);
+  color: var(--ink);
+}
+
+.row-cost[data-dimmed] {
+  opacity: 0.3;
+}
+
+@container (max-width: 380px) {
+  .row-pair > .row {
+    flex-basis: 100%;
+  }
+
+  .row-cost {
+    padding-left: 26px;
+  }
+}
+
 .row-title {
   flex: 1;
   min-width: 0;
@@ -1329,6 +1381,43 @@ li[data-item] > p > .links-button {
 .prd-pinrow > .btn[data-copy-link],
 .prd-pinrow > .btn[data-copy-passage] {
   padding: 1px 6px;
+}
+
+/* A spec card's total, in its header after the title. */
+.card-cost {
+  flex: 0 1 auto;
+  max-width: 50%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The disclosure under a card's header that lists the tasks and sessions behind its total. */
+.card-cost-list {
+  padding: 4px 11px 0;
+  font-size: var(--t-xs);
+}
+
+.card-cost-list ul,
+[data-cost-breakdown] ul {
+  margin: 4px 0;
+  padding-left: 16px;
+}
+
+/* The detail panel's expanded cost block: each line is visible text. */
+[data-cost-breakdown] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: var(--t-s);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-cost-breakdown] p {
+  margin: 0;
 }
 
 /* On a spec card, under its header and to the right. */

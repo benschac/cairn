@@ -68,6 +68,7 @@ export const init = (url?: Url): Return => {
     model: {
       diffStyle: "unified",
       detail: [],
+      isCostOpen: false,
       isShowingModels: true,
       clipboard: Clipboard.Idle({ request: 0 }),
       maybeLinkNotice: Result.match(opened, {
@@ -95,6 +96,7 @@ export const init = (url?: Url): Return => {
       presenceConnection: PresenceConnection.Connecting(),
       reader: {
         chainOpened: {},
+        costOpened: {},
         density: "summary",
         isLinksTransitive: false,
         isPrdCondensed: false,

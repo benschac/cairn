@@ -8,7 +8,7 @@ import {
 } from "@prddd/contract";
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
-import { Array, Option, Predicate, Schema, String } from "effect";
+import { Array, Option, Predicate, Record, Schema, String } from "effect";
 
 import { diagramView } from "../diagram.ts";
 import { disclosureView, segmentedView } from "../effect-ui/controls.ts";
@@ -32,6 +32,7 @@ import {
 } from "../trace.ts";
 import { dotView, gateView, labelView, tagView } from "../ui/marks.ts";
 import { hoverChainOf, isSpecDimmed, isTaskDimmed, rowKey, specKey, strayKey } from "../wires.ts";
+import { cardCostListView, cardCostView, costButtonView } from "./costView.ts";
 import { copyButtonView, copyPassageView, passageButtonFor } from "./copyLinkView.ts";
 import { modelChipView, modelSquareView } from "./modelView.ts";
 import { fieldView, matchView, titleView, withSearched } from "./nodeView.ts";
@@ -81,7 +82,8 @@ const taskRowView = (
   maybeActive: Option.Option<Node>,
 ) => {
   const search = nodeSearchOf(results, maybeActive, { id: task.id, kind: "task" });
-  return withSearched(
+  const isDimmed = isTaskDimmed(maybeChain, task.id);
+  const row = withSearched(
     withHover(
       h.button
         .attr("type", "button")
@@ -94,7 +96,7 @@ const taskRowView = (
     ),
     search,
   )
-    .attr("data-dimmed", isTaskDimmed(maybeChain, task.id) ? "" : undefined)
+    .attr("data-dimmed", isDimmed ? "" : undefined)
     .children(
       dotView(h, task.status),
       tagView(h, "task", fieldView(h, search, "id", task.id)),
@@ -107,6 +109,16 @@ const taskRowView = (
       ),
       isShowingModels && modelChipView(h, ranOf(task)),
       h.span.class("row-count").children(progressText(task)),
+    );
+  // The estimate is a button of its own beside the row, which is a button too. The cell is the size
+  // container: below 380px the estimate drops to a second line under the row.
+  return h.div
+    .class("row-cell")
+    .attr("data-row-cell", "")
+    .children(
+      h.div
+        .class("row-pair")
+        .children(row, costButtonView(h, task).attr("data-dimmed", isDimmed ? "" : undefined)),
     );
 };
 
@@ -244,6 +256,7 @@ const cardView = (
                 .class("card-mix")
                 .attr("data-model-squares", section.id)
                 .children(Array.map(tasks, (task) => modelSquareView(h, ranOf(task)))),
+            Option.getOrUndefined(cardCostView(h, tasks)),
             Array.isReadonlyArrayNonEmpty(tasks) &&
               h.span
                 .class("card-count")
@@ -263,6 +276,12 @@ const cardView = (
                 ),
               ),
             ),
+          cardCostListView(
+            h,
+            section.id,
+            tasks,
+            Option.getOrElse(Record.get(reader.costOpened, section.id), () => false),
+          ),
           isOpen
             ? panel(h.div.class("card-body")).children(
                 fullSectionView(h, trace, section, search, results, reader.maybePassage),
