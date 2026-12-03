@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { Effect, Layer, ManagedRuntime } from "effect";
+import { Console, Effect, Layer, ManagedRuntime } from "effect";
 import { HttpRouter } from "effect/http";
 
 import type { WorkerEnv } from "../alchemy.run.ts";
@@ -11,7 +11,7 @@ import { Routes } from "./http/routes.ts";
 import { backfillDocumentLinks } from "./d1/links.ts";
 import { backfillPublicSearch } from "./d1/search.ts";
 import { sweepRestores } from "./backup/restore.ts";
-import { retryRevocations } from "./revocation.ts";
+import { countPendingRevocations, retryRevocations } from "./revocation.ts";
 import { Mailer } from "./mailer.ts";
 
 // The runtime calls `fetch` and `scheduled` outside any fiber. Their services are built once per
@@ -42,6 +42,14 @@ export default {
           Effect.all(
             // The sweep runs last: a failure of it stops nothing that serves readers.
             [
+              // One line per tick, so a person running `pnpm dev:hosted` sees the schedule run.
+              countPendingRevocations.pipe(
+                Effect.flatMap((pending) =>
+                  Console.log(`scheduled: ${pending} pending revocations`),
+                ),
+                // A failed count is only a missing log line: it never holds back the jobs below.
+                Effect.ignore,
+              ),
               retryRevocations,
               backfillPublicSearch,
               backfillDocumentLinks,
