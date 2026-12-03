@@ -1,0 +1,61 @@
+packages/core/src/judging/side-questions.ts
+  s_1453c770965b5a::t_8879785fb6dc98 2
+  s_1453c770965b5a::t_0c9ef2fde04399 15-25
+  s_1453c770965b5a::t_f8030658a5451f 1,3-14,26-75
+packages/core/src/judging/questions.ts
+  s_1453c770965b5a::t_2ad94f561e1308 27
+  s_1453c770965b5a::t_97e3bbec22e074 166-168,170-203
+  s_1453c770965b5a::t_53526b8bae3dd9 169
+packages/contract/src/config.ts
+  s_1453c770965b5a::t_2cb842abfeb479 249-252
+packages/cli/test/judge.test.ts
+  s_1453c770965b5a::t_48aeca91881260 17,1027-1046,1049-1066,1071-1139,1141-1144
+  s_1453c770965b5a::t_b59b6686e65f2b 1047-1048,1067-1070
+  s_1453c770965b5a::t_954025fa3ed1c3 1140
+packages/cli/test/examples.test.ts
+  s_1453c770965b5a::t_d6c2d8b9783930 364
+packages/cli/src/judge.ts
+  s_1453c770965b5a::t_007e2defa5f4e0 290
+  s_1453c770965b5a::t_2698783345bd67 4
+  s_1453c770965b5a::t_e7735817646e64 309
+  s_1453c770965b5a::t_3e22ab320074b2 569
+  s_1453c770965b5a::t_ecf5b0426cac47 239,243-246,250-251,256-258,261-270,273,275,277
+  s_1453c770965b5a::t_f20481d50f6fdb 217-219
+  s_1453c770965b5a::t_a2dd748ef95021 548
+  s_1453c770965b5a::t_f0b2b5256c3f6b 469-472
+  s_1453c770965b5a::t_88b345eaa4cec8 533
+  s_1453c770965b5a::t_d8615e9768e512 227-228
+  s_1453c770965b5a::t_61bba8b3d2858f 138-149
+  s_1453c770965b5a::t_1baf80d3961bf8 10,13,15-17
+  s_1453c770965b5a::t_f7f7d98b5db8bf 332,336
+  s_1453c770965b5a::t_83f96d7f6bb112 174-178,180
+  s_1453c770965b5a::t_39b79a6699a8f8 164-165
+  s_1453c770965b5a::t_1c5cfc03df8d01 259-260
+  s_1453c770965b5a::t_3a411c2afb063c 137
+packages/core/test/side-questions.test.ts
+  s_1453c770965b5a::t_a630787cbe8272 98
+  s_1453c770965b5a::t_8bc5a0bc3c7791 2,4-11,14-16,19-22,27-43,47-50,54-56,73-91,93-97,99-102,106-108,112-127,129-131
+  s_1453c770965b5a::t_36b1fa81ccf50b 3,103,105,128
+  s_1453c770965b5a::t_ff4a44d5ff3d30 1,25
+  s_1453c770965b5a::t_4800270ffe9b82 109-110
+  s_1453c770965b5a::t_699b45f49abce4 12-13,17-18,23-24,26,44-46,51-53,57-71,92
+  s_1453c770965b5a::t_902a5ce423f211 72,104,111
+packages/contract/schema/config.schema.json
+  s_1453c770965b5a::t_18506d3bf148fe 411-414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "300cd844c7731d41646f8b849c269e740d5bc2a8",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
