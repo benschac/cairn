@@ -1,0 +1,21 @@
+.claude/skills/run-dev/SKILL.md
+  s_1453c770965b5a::t_2d7412b557d3a7 18-26
+AGENTS.md
+  s_1453c770965b5a::t_72ec23e2eeb836 259-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e31cd3bad1a08fd0d74629007a4c345d1a1716f",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
