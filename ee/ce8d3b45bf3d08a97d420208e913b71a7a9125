@@ -45,6 +45,7 @@ apps/viewer/src/hosted/update.ts
   s_1453c770965b5a::t_e8f475ccb29e34 628-629
   s_1453c770965b5a::t_9075e18a581a1b 211-215,217
   s_1453c770965b5a::t_aa1457ffc39f3d 450-451
+  s_54881f9a8158fd::t_6a1197141454c3 599
 apps/viewer/src/hosted/live.ts
   s_1453c770965b5a::t_43e89340d4be44 43
   s_1453c770965b5a::t_3233d4a21430c2 383,386-391
@@ -109,6 +110,14 @@ apps/viewer/src/hosted/liveModel.ts
       "agent_id": {
         "tool": "claude",
         "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
         "model": "claude-opus-5-5"
       },
       "human_author": "benjamin <benschac@gmail.com>"
