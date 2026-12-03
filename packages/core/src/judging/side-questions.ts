@@ -6,7 +6,10 @@ import { Array, Result, Schema } from "effect";
  * `faithful` or `inScope` question (`spec.judging.side-questions.declaring`). `wording` is the
  * probability's description, asked as written.
  */
-export const SideQuestion = Schema.Struct({ id: Slug, wording: Schema.String });
+export const SideQuestion = Schema.Struct({
+  id: Slug,
+  wording: Schema.String.check(Schema.isMinLength(1)),
+});
 export type SideQuestion = typeof SideQuestion.Type;
 
 /** The most side questions one main question has. */
