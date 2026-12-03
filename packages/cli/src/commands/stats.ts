@@ -1,13 +1,32 @@
 import { statsOperation } from "../operations/stats.ts";
 import { runOperation } from "../operations/run.ts";
 import { reportOperationError } from "../operations/cli.ts";
-import { LabelledNote, StatsReport, TaskId, type Judgment } from "@prddd/contract";
+import {
+  Judgment as JudgmentSchema,
+  JudgmentTarget,
+  Label,
+  LabelAnswer,
+  LabelledNote,
+  LabelQuestion,
+  SideAnswer,
+  StatsReport,
+  TaskId,
+  Verdict,
+  type Judgment,
+  type ManifestTask,
+} from "@prddd/contract";
 import { metricsOf, type MetricTask } from "@prddd/core/metrics";
 import { activityCostOf, attemptsFor, taskCostOf } from "@prddd/core/attempts";
+import { judgeStatsOf, JudgeStats, MIN_LABELS, type StatsExample } from "@prddd/core/judge-stats";
+import { SIDE_QUESTIONS } from "@prddd/core/judging/side-questions";
+import { effectiveLabelsOf } from "@prddd/core/labels";
+import { outcomeLabelsOf, type JudgedExample } from "@prddd/core/outcome-labels";
 import type { Config } from "@prddd/contract";
 import {
   Array,
   Console,
+  Order,
+  String,
   DateTime,
   Effect,
   FileSystem,
@@ -18,10 +37,18 @@ import {
   Schema,
 } from "effect";
 import { SqliteClient } from "@effect/sql-sqlite-node";
-import { SqlClient } from "effect/sql";
+import { SqlClient, SqlSchema } from "effect/sql";
 import { MainCheckout } from "../main-checkout.ts";
 import { Command, Flag } from "effect/cli";
-import { loadManifest, loadEvents, loadConfig, loadJudgments } from "../workspace.ts";
+import { sha256Of } from "../judge.ts";
+import { checkDatabasePaths, checkedEntry } from "../operations/paths.ts";
+import {
+  CAIRN_DIRECTORY,
+  loadManifest,
+  loadEvents,
+  loadConfig,
+  loadJudgments,
+} from "../workspace.ts";
 
 export { StatsReport } from "@prddd/contract";
 type Report = StatsReport;
@@ -226,6 +253,232 @@ export const statsReport = Effect.fn("statsReport")(function* (options: StatsFil
   }));
   return statsOf(tasks, Option.getOrUndefined(judgments)?.judgments ?? [], config, options);
 });
+/** A `judge_examples` row, as far as the scores need it. */
+const ExampleRow = Schema.Struct({
+  answers: Schema.fromJsonString(
+    Schema.Array(Schema.Struct({ answer: JudgmentSchema.fields.answer, question: Schema.String })),
+  ),
+  at: Schema.DateTimeUtcFromString,
+  id: Schema.String,
+  question: LabelQuestion,
+  side: Schema.fromJsonString(Schema.Array(SideAnswer)),
+  target: Schema.fromJsonString(JudgmentTarget),
+  verdict: Verdict,
+});
+
+/** A `labels` row: a person's answer, as `prd label` wrote it. */
+const LabelRow = Schema.Struct({
+  actor: Schema.String,
+  answer: Schema.fromJsonString(LabelAnswer),
+  at: Schema.String,
+  example: Schema.String,
+  question: Schema.String,
+});
+
+/** The stored examples and person labels of `cairn.db`; none when it has no such tables. */
+const readExamples = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const root = yield* (yield* MainCheckout).root;
+  const filename = path.join(root, CAIRN_DIRECTORY, "cairn.db");
+  const none = { examples: [], labels: [] };
+  // Neither a link to another database nor a missing one is opened: reading must create nothing.
+  yield* checkDatabasePaths(root);
+  if (!(yield* checkedEntry(root, path.join(CAIRN_DIRECTORY, "cairn.db"), "File", true)))
+    return none;
+  return yield* Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const tables =
+      yield* sql`select name from sqlite_master where type = 'table' and name in ('judge_examples', 'labels')`;
+    if (Array.length(tables) < 2) return none;
+    const examples = yield* SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: ExampleRow,
+      execute: () =>
+        sql`select id, target, question, verdict, answers, side, at from judge_examples order by at, rowid`,
+    })(undefined);
+    const labels = yield* SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: LabelRow,
+      execute: () =>
+        sql`select example_id as example, question, answer, actor, at from labels order by at, id`,
+    })(undefined);
+    return { examples, labels };
+  }).pipe(
+    Effect.provide(SqliteClient.layer({ filename, readonly: true, disableWAL: true })),
+    Effect.catchTag(["SqlError", "SchemaError"], Effect.die),
+  );
+});
+
+/**
+ * What the labels say about the judge (`prd stats --judge`): the stored examples, the labels
+ * people gave them, and the labels the tasks' attempts settle, scored by `judgeStatsOf`.
+ */
+export const judgeStatsReport = Effect.gen(function* () {
+  const [tasks, events, config] = yield* Effect.all([
+    // A plan not approved yet has no manifest, hence no outcome to label.
+    loadManifest.pipe(
+      Effect.map((manifest): ReadonlyArray<ManifestTask> => manifest.tasks),
+      Effect.catchTag("MissingFile", () => Effect.succeed<ReadonlyArray<ManifestTask>>([])),
+    ),
+    loadEvents,
+    loadConfig,
+  ]);
+  const { examples, labels } = yield* readExamples;
+  const targets = Record.fromIterableBy(examples, ({ id }) => id);
+  const person = Array.getSomes(
+    Array.map(labels, (row) =>
+      Option.flatMap(Record.get(targets, row.example), ({ target }) =>
+        Schema.decodeUnknownOption(Label)({
+          actor: row.actor,
+          answer: row.answer,
+          at: row.at,
+          example: row.example,
+          question: row.question,
+          reason: null,
+          source: "person",
+          target,
+        }),
+      ),
+    ),
+  );
+  const judged = Array.map(examples, ({ at, id, question, target }): JudgedExample => ({
+    at,
+    id,
+    question,
+    target,
+  }));
+  // The attempts normal stats counts: each task's own model and gate, and its cost limits.
+  const byTask = Array.groupBy(events, (event): string => event.taskId);
+  const attempts = Record.fromIterableWith(tasks, (task) => [
+    task.id,
+    attemptsFor(
+      Option.getOrElse(Record.get(byTask, task.id), () => []),
+      config.routing.catalog,
+      config.attempts,
+      task,
+      task.humanGate.required,
+    ).attempts,
+  ]);
+  const outcome = outcomeLabelsOf(tasks, attempts, judged, events);
+  return judgeStatsOf(
+    Array.map(examples, (row): StatsExample => ({
+      answer: Option.match(
+        Array.findFirst(row.answers, ({ question }) => question === row.question),
+        {
+          onNone: () => ({ description: "the example holds no answer", unanswered: "Missing" }),
+          onSome: ({ answer }) => answer,
+        },
+      ),
+      id: row.id,
+      question: row.question,
+      side: row.side,
+      target: row.target,
+      verdict: row.verdict,
+    })),
+    effectiveLabelsOf(examples, person, outcome),
+    {
+      current: Array.map(
+        Array.appendAll(SIDE_QUESTIONS.faithful, SIDE_QUESTIONS.inScope),
+        ({ id, wording }) => `${id} ${sha256Of(wording)}`,
+      ),
+      thresholds: config.judge,
+    },
+  );
+});
+
+/** `prd stats --judge` as the lines it prints. */
+export const judgeStatsLines = ({ questions }: JudgeStats): ReadonlyArray<string> => {
+  const named = Array.map(questions, (entry) => ({
+    entry,
+    name: `${entry.target} ${entry.question}`,
+  }));
+  const width = Array.match(
+    Array.map(named, ({ name }) => String.length(name)),
+    {
+      onEmpty: () => 0,
+      onNonEmpty: (lengths) => Array.max(lengths, Order.Number),
+    },
+  );
+  const body = Array.flatMap(named, ({ entry, name }) => {
+    const sources = Array.join(
+      Array.getSomes([
+        Option.some(`person ${entry.person}`),
+        Option.some(`outcome ${entry.outcome}`),
+        entry.disputed === 0 ? Option.none() : Option.some(`disputed ${entry.disputed}`),
+      ]),
+      " · ",
+    );
+    const heading = `  ${String.padEnd(width)(name)}  ${entry.labels} labels (${sources})`;
+    const rates = entry.rates;
+    const split = rates === null ? [] : rates.split;
+    const answers = Array.match(split, {
+      onEmpty: () => 0,
+      onNonEmpty: (rows) =>
+        Array.max(
+          Array.map(rows, ({ answer }) => String.length(answer)),
+          Order.Number,
+        ),
+    });
+    return Array.flatten([
+      [
+        rates === null
+          ? `${heading}   rates at ${MIN_LABELS} labels`
+          : `${heading}   agrees ${pct(rates.agreement)}${rates.unscored === 0 ? "" : ` (${rates.unscored} unscored)`}`,
+      ],
+      Array.map(
+        split,
+        (row) =>
+          `    ${String.padEnd(answers)(row.answer)}  pass ${row.pass} · flag ${row.flag} · unsure ${row.unsure}`,
+      ),
+      Array.flatMap(entry.side, (side) => [
+        `    side "${side.wording}"${side.earlier ? " (earlier wording)" : ""}`,
+        `      when yes: label yes ${side.whenYes.yes} · no ${side.whenYes.no}    when no: label yes ${side.whenNo.yes} · no ${side.whenNo.no}`,
+      ]),
+    ]);
+  });
+  return Array.prepend(
+    Array.isReadonlyArrayEmpty(body) ? ["  no labelled examples"] : body,
+    "judge",
+  );
+};
+
+/** `prd stats --judge` was given a filter it does not apply. */
+export class JudgeStatsRefused extends Schema.TaggedError<
+  JudgeStatsRefused,
+  { readonly brand: unique symbol }
+>()("JudgeStatsRefused", { reason: Schema.String }) {
+  override get message() {
+    return this.reason;
+  }
+}
+
+export const judgeStats = Effect.fn("judgeStats")(function* (options: { readonly json: boolean }) {
+  const report = yield* judgeStatsReport;
+  if (options.json)
+    yield* Schema.encodeEffect(Schema.fromJsonString(JudgeStats))(report).pipe(
+      Effect.andThen(Console.log),
+    );
+  else
+    yield* Effect.forEach(judgeStatsLines(report), (line) => Console.log(line), { discard: true });
+  return report;
+});
+
+/** `prd stats --judge`, refusing the filters of the outcome report, which it does not apply. */
+export const judgeStatsWith = (options: {
+  readonly category: Option.Option<string>;
+  readonly json: boolean;
+  readonly since: Option.Option<string>;
+}) =>
+  Effect.filterOrFail(
+    Effect.succeed(options),
+    ({ category, since }) => Option.isNone(category) && Option.isNone(since),
+    () =>
+      new JudgeStatsRefused({
+        reason:
+          "prd stats --judge scores every labelled example: it takes neither --category nor --since",
+      }),
+  ).pipe(Effect.andThen(judgeStats(options)));
+
 export const stats = Effect.fn("stats")(function* (
   options: StatsFilters & { readonly json: boolean },
 ) {
@@ -252,19 +505,25 @@ export const statsCommand = Command.make(
       Flag.withDefault(false),
       Flag.withDescription("Print the outcome report as JSON"),
     ),
-  },
-  ({ category, since, json }) =>
-    runOperation(statsOperation, {
-      category: Option.getOrNull(category),
-      since: Option.getOrNull(since),
-    }).pipe(
-      reportOperationError,
-      Effect.flatMap((report) =>
-        json
-          ? Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
-              Effect.andThen(Console.log),
-            )
-          : Effect.forEach(statsLines(report), (line) => Console.log(line), { discard: true }),
-      ),
+    judge: Flag.Boolean("judge").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Score the judge against its labels instead of reporting outcomes"),
     ),
+  },
+  ({ category, since, json, judge }) =>
+    judge
+      ? judgeStatsWith({ category, json, since }).pipe(Effect.asVoid)
+      : runOperation(statsOperation, {
+          category: Option.getOrNull(category),
+          since: Option.getOrNull(since),
+        }).pipe(
+          reportOperationError,
+          Effect.flatMap((report) =>
+            json
+              ? Schema.encodeEffect(Schema.fromJsonString(StatsReport))(report).pipe(
+                  Effect.andThen(Console.log),
+                )
+              : Effect.forEach(statsLines(report), (line) => Console.log(line), { discard: true }),
+          ),
+        ),
 ).pipe(Command.withDescription("Report local task outcomes and routing decisions"));
