@@ -1,0 +1,26 @@
+apps/hosted/test/printed-mail.test.ts
+  s_3d9e003efb4d27::t_daa442c1098f91 197
+apps/hosted/test/cloudflare-sign-in.test.ts
+  s_3d9e003efb4d27::t_3ea302ae7fe202 491-495
+  s_3d9e003efb4d27::t_25f81e90367c52 260-267
+  s_3d9e003efb4d27::t_f240f39d8e55f8 233-237,240
+  s_3d9e003efb4d27::t_f6bd9d31cdf121 472-490
+  s_3d9e003efb4d27::t_ab5ecd4ee867be 212-221,223-226
+  s_3d9e003efb4d27::t_d04f19e5a43736 533,538,540-548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e055abe03bda580acc499a23fe891e4551a3bc63",
+  "prompts": {},
+  "sessions": {
+    "s_3d9e003efb4d27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b60cce16-8cd5-4592-a9e9-df982d956816",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
