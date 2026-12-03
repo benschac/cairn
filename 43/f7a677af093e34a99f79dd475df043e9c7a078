@@ -1,0 +1,51 @@
+apps/viewer/test/hosted/signed-out.scene.test.ts
+  s_93222020251c34::t_05853fad1aa896 272
+  s_93222020251c34::t_9b18b26458adcd 109
+  s_93222020251c34::t_ec5570bf8673f2 122-137,275
+  s_93222020251c34::t_9153446e80f76a 273-274
+apps/viewer/src/hosted/documents.ts
+  s_93222020251c34::t_5d3189433c45fd 542,547-548,550-551
+  s_93222020251c34::t_f8df95ac63fe91 30
+  s_93222020251c34::t_f5b1edac0bf9b4 314-315
+  s_93222020251c34::t_323839e8a65d47 18
+  s_93222020251c34::t_ed7e38d2db19b9 549
+apps/viewer/test/hosted/shell.scene.test.ts
+  s_93222020251c34::t_dace57ddac0ea8 210
+apps/viewer/src/hosted/editor.ts
+  s_93222020251c34::t_78439dba25615b 70
+apps/viewer/src/hosted/history.ts
+  s_93222020251c34::t_08bba7208f4285 60
+apps/viewer/src/hosted/directory.ts
+  s_93222020251c34::t_8bc80fb526c50b 130
+  s_93222020251c34::t_0201953509e99c 6-7
+  s_93222020251c34::t_4cab28da5c40f2 70-71
+  s_93222020251c34::t_7bc70672138996 57
+apps/viewer/test/hosted/documents.scene.test.ts
+  s_93222020251c34::t_a942b0c2183e7c 634
+apps/viewer/src/hosted/view/documentView.ts
+  s_93222020251c34::t_9663bb3ae1bbef 84,86-89
+  s_93222020251c34::t_085b6c92820de2 129
+apps/viewer/src/hosted/api.ts
+  s_93222020251c34::t_ebee030882adbd 405-421
+apps/viewer/src/hosted/live.ts
+  s_93222020251c34::t_f438cf586f698f 390
+  s_93222020251c34::t_4a939e446fdd56 571
+  s_93222020251c34::t_84e74384a12e94 80
+  s_93222020251c34::t_f35618aea0307f 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "43f7a677af093e34a99f79dd475df043e9c7a078",
+  "prompts": {},
+  "sessions": {
+    "s_93222020251c34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1221c504-0adb-4a99-b36d-1c93bff1ebf1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
