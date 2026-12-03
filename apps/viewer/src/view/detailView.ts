@@ -26,6 +26,7 @@ import { neededByOf, ranOf, relationsOf, statusWordOf } from "../reader.ts";
 import { Node, itemsOfTask, judgmentsOf, nodeKeyOf, sectionTitleOf } from "../trace.ts";
 import { dotView, labelView, tagView } from "../ui/marks.ts";
 import { copyButtonView } from "./copyLinkView.ts";
+import { usageBlockView } from "./costView.ts";
 import { patchView } from "./diffView.ts";
 import { dividerView, handleWidthOf } from "./dividerView.ts";
 import { modelChipView } from "./modelView.ts";
@@ -527,6 +528,7 @@ const taskView = (
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
+  isCostOpen: boolean,
 ): View.Children<Message, never> => {
   const ran = ranOf(task);
   const others = Array.filter(task.dependsOn, (id) => id !== task.parent);
@@ -557,6 +559,7 @@ const taskView = (
         startView(h, task),
       ),
     ],
+    [usageBlockView(h, trace, task, isCostOpen)],
     doneWhenView(h, trace, task),
     approvals(task.id),
     attemptsView(h, trace, task),
@@ -640,6 +643,7 @@ const bodyOf = (
   patches: Record.ReadonlyRecord<string, PatchData>,
   diffStyle: DiffStyle,
   approvals: ApprovalsOf,
+  isCostOpen: boolean,
 ): View.Children<Message, never> =>
   Node.match(node, {
     section: ({ id }) => sectionView(h, trace, id),
@@ -648,7 +652,7 @@ const bodyOf = (
         Array.findFirst(trace.tasks, (task) => task.id === id),
         {
           onNone: () => [headingView(h, id)],
-          onSome: (task) => taskView(h, trace, task, patches, diffStyle, approvals),
+          onSome: (task) => taskView(h, trace, task, patches, diffStyle, approvals, isCostOpen),
         },
       ),
   });
@@ -692,6 +696,7 @@ export const detailView = (
   diffStyle: DiffStyle,
   copy: DetailCopy,
   approvals: ApprovalsOf = NO_APPROVALS,
+  isCostOpen = false,
 ) => {
   const node = Array.lastNonEmpty(trail);
   return h.aside
@@ -743,7 +748,7 @@ export const detailView = (
           trailView(h, trace, trail, copy),
           withHeadingCopy(
             h,
-            bodyOf(h, trace, node, patches, diffStyle, approvals),
+            bodyOf(h, trace, node, patches, diffStyle, approvals, isCostOpen),
             node,
             copy.maybeCopied,
           ),
