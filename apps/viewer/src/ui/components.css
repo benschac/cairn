@@ -741,6 +741,24 @@ button.chip:active {
   animation: panel-in var(--d-move) var(--ease) both;
 }
 
+[data-detail-depends],
+[data-usage-block] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-usage-block] > div {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+[data-detail-part="commits"] > ul > li + li,
+[data-detail-part="traces"] > ul > li + li {
+  margin-block-start: 8px;
+}
+
 @keyframes panel-in {
   from {
     opacity: 0;
@@ -1487,7 +1505,6 @@ li[data-item] > p > .links-button {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 6px;
   font-size: var(--t-s);
   font-variant-numeric: tabular-nums;
 }

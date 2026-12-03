@@ -1,0 +1,240 @@
+.ledger {
+  max-width: 1480px;
+  margin: auto;
+  padding: clamp(28px, 4vw, 64px) clamp(18px, 4vw, 72px) 96px;
+  color: var(--ink);
+  font-family: var(--prose);
+}
+.ledger h1 {
+  font: bold clamp(44px, 5.3vw, 80px)/1 var(--prose);
+  letter-spacing: -0.055em;
+  margin: 12px 0 28px;
+}
+.ledger small,
+.ledger caption {
+  font: 11px/1.4 var(--mono);
+  color: var(--muted);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ledger-toolbar,
+.ledger-progress,
+.ledger-filters {
+  display: flex;
+  align-items: center;
+}
+.ledger-toolbar {
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 38px;
+}
+.ledger-progress {
+  font: 14px var(--mono);
+  gap: 20px;
+}
+.ledger progress {
+  appearance: none;
+  border: 1px solid var(--ink);
+  height: 8px;
+  width: clamp(70px, 17vw, 240px);
+  border-radius: 9px;
+  overflow: hidden;
+  background: transparent;
+}
+.ledger progress::-webkit-progress-bar {
+  background: transparent;
+}
+.ledger progress::-webkit-progress-value {
+  background: var(--green);
+}
+.ledger progress::-moz-progress-bar {
+  background: var(--green);
+}
+.ledger-filters {
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ledger button {
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.ledger-filters button {
+  font: 13px var(--mono);
+  padding: 8px 15px;
+  border-right: 1px solid var(--ink);
+}
+.ledger-filters button:last-child {
+  border: 0;
+}
+.ledger-filters button[aria-pressed="true"] {
+  background: var(--green);
+}
+.ledger button:focus-visible,
+.ledger a:focus-visible {
+  outline: 2px solid #615085;
+  outline-offset: -3px;
+}
+.ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ledger caption {
+  text-align: left;
+  margin: 0 0 13px;
+}
+.ledger thead {
+  border-block: 1px solid var(--ink);
+}
+.ledger thead th {
+  font: 13px var(--mono);
+  padding: 13px 8px;
+}
+.ledger-row {
+  border-top: 1px solid var(--hair);
+}
+.ledger-row td,
+.ledger-row th {
+  padding: 22px 8px;
+  vertical-align: top;
+}
+.ledger-row th {
+  width: 28%;
+}
+.ledger-row td:nth-child(2) {
+  width: 48%;
+}
+.ledger-disclosure {
+  font: 600 clamp(17px, 1.6vw, 24px)/1.22 var(--prose);
+  text-align: left;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 0;
+}
+.ledger-disclosure span {
+  color: var(--muted);
+  font: 17px var(--mono);
+  width: 12px;
+}
+.ledger-disclosure:hover,
+.ledger-detail a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ledger-tasks {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 9px;
+}
+.ledger-tasks li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font: 16px/1.45 var(--prose);
+}
+.ledger-tasks code {
+  font: 12px var(--mono);
+  background: #fbf9f4;
+  border: 1px solid var(--hair);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.ledger-status,
+.ledger-evidence {
+  font: 13px/1.5 var(--mono);
+  white-space: nowrap;
+}
+.ledger-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.ledger-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1px solid #8d795a;
+  border-radius: 50%;
+}
+.ledger-status.done::before {
+  background: #64844a;
+  border-color: #64844a;
+}
+.ledger-detail td {
+  padding: 0 8px 20px;
+}
+.ledger-detail td > div {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+  padding: 18px 24px;
+  background: #faf7ef;
+  border: 1px solid var(--hair);
+  border-left: 3px solid #c8ac6e;
+  border-radius: 4px;
+}
+.ledger-detail p {
+  margin: 7px 0 0;
+  max-width: 60ch;
+  line-height: 1.45;
+}
+.ledger-detail a {
+  display: block;
+  width: fit-content;
+  color: inherit;
+  font: 13px var(--mono);
+  margin-top: 9px;
+}
+@media (max-width: 680px) {
+  .ledger thead {
+    display: none;
+  }
+  .ledger table,
+  .ledger tbody,
+  .ledger tr,
+  .ledger th,
+  .ledger td {
+    display: block;
+  }
+  .ledger tr[hidden] {
+    display: none;
+  }
+  .ledger-row {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    padding: 18px 0;
+  }
+  .ledger-row td,
+  .ledger-row th {
+    width: auto !important;
+    padding: 0;
+  }
+  .ledger-row th,
+  .ledger-row td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .ledger-row td:nth-child(4)::before {
+    content: "Landed ";
+  }
+  .ledger-detail td {
+    padding: 0 0 18px;
+  }
+  .ledger-detail td > div {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .ledger-toolbar {
+    margin-bottom: 26px;
+  }
+  .ledger-progress {
+    gap: 12px;
+  }
+}

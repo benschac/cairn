@@ -1,0 +1,61 @@
+:root {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --card: #fbf9f4;
+  --ink: #1d1b18;
+  --ink-soft: #4c463c;
+  --muted: #736b5e;
+  --hair: #d5cdbd;
+  --spec: #dcd0f4;
+  --green: #cfe7b3;
+  --prd: #f4dc96;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --prose: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--prose);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid #655183;
+  outline-offset: 3px;
+}
+.project-bar {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 clamp(18px, 3.5vw, 64px);
+  border-bottom: 1px solid var(--hair);
+  font: 15px var(--mono);
+  color: var(--ink-soft);
+}
+.project-bar strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: bold 27px var(--prose);
+  letter-spacing: -1px;
+  color: var(--ink);
+}
+.project-bar img {
+  width: 25px;
+  height: 25px;
+}
+.project-slash {
+  color: var(--muted);
+}

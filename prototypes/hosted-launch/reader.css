@@ -1,0 +1,238 @@
+.reader {
+  padding: 0 clamp(20px, 3vw, 64px) 90px;
+  color: var(--ink);
+  font-family: var(--prose);
+}
+.reader button {
+  cursor: pointer;
+  color: inherit;
+}
+.r-tools {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--hair);
+  font: 12px var(--mono);
+}
+.r-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.r-progress i {
+  background: #cb891c;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+}
+.r-progress span {
+  color: var(--muted);
+}
+.r-share,
+.r-search {
+  border: 1px solid var(--hair);
+  background: transparent;
+  color: var(--ink);
+  font: 12px var(--mono);
+  border-radius: 5px;
+  padding: 8px 10px;
+}
+.r-layout {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.85fr) minmax(0, 2.85fr) minmax(180px, 1fr);
+  max-width: 1600px;
+  margin: 32px auto 0;
+}
+.r-layout nav {
+  border-right: 1px solid var(--hair);
+  padding: 5px clamp(14px, 1.8vw, 32px) 0 0;
+}
+.r-label {
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--muted);
+}
+.r-search {
+  margin: 20px 0 12px;
+  width: 100%;
+}
+.r-nav {
+  font: 16px/1.3 var(--prose);
+  display: block;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0 5px 5px 0;
+  text-align: left;
+  width: 100%;
+  padding: 9px 10px;
+  margin: 3px 0;
+}
+.r-nav[hidden] {
+  display: none;
+}
+.r-nav:hover {
+  background: #eae5db;
+}
+.r-nav[aria-current="true"] {
+  background: #e5ddea;
+  border-left-color: var(--ink);
+}
+.r-layout article {
+  padding: 4px clamp(20px, 3vw, 56px) 20px;
+  min-width: 0;
+  font: clamp(18px, 1.6vw, 25px)/1.53 var(--prose);
+}
+.r-layout article:focus {
+  outline: 0;
+}
+.r-layout h1,
+.r-layout h2 {
+  font-family: var(--prose);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+.r-layout h1 {
+  font-size: clamp(42px, 4.25vw, 70px);
+  margin: 18px 0 22px;
+}
+.r-layout h2 {
+  font-size: clamp(28px, 2.65vw, 44px);
+  margin: 1.15em 0 0.45em;
+}
+.r-layout p {
+  margin: 0 0 0.85em;
+}
+.r-layout article ul {
+  padding-left: 1.1em;
+}
+.r-layout article li {
+  margin-bottom: 0.55em;
+}
+.r-layout article details {
+  border-top: 1px solid var(--hair);
+  padding-top: 12px;
+}
+.r-layout article details summary {
+  font: 13px var(--mono);
+}
+.r-passage {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.r-passage mark {
+  background: #f3e2ae;
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-radius: 3px;
+  padding: 0.04em 0.08em;
+}
+.r-passage:hover mark {
+  background: #efd48d;
+}
+.r-layout aside {
+  border-left: 1px solid var(--hair);
+  padding: 5px 0 0 clamp(16px, 2vw, 32px);
+}
+.r-layout summary {
+  cursor: pointer;
+}
+.r-note {
+  margin: 20px 0 12px;
+}
+.r-note summary,
+.r-evidence summary {
+  font: 13px/1.5 var(--mono);
+}
+.r-note summary {
+  padding: 7px 9px;
+  background: var(--green);
+  border-radius: 5px;
+}
+.r-evidence summary b {
+  border: 1px solid var(--hair);
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.r-evidence summary span {
+  color: var(--muted);
+}
+.r-layout aside p {
+  font: 16px/1.5 var(--prose);
+  margin: 0.75em 0;
+}
+.r-evidence a {
+  font: 12px var(--mono);
+  color: inherit;
+}
+.r-empty {
+  font: 12px var(--mono);
+}
+@media (max-width: 780px) {
+  .r-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(160px, 0.45fr);
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .r-layout nav {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    border: 0;
+    border-bottom: 1px solid var(--hair);
+    padding: 0 0 10px;
+  }
+  .r-layout nav .r-label {
+    display: none;
+  }
+  .r-search {
+    min-width: 145px;
+    width: 145px;
+    margin: 0;
+  }
+  .r-nav {
+    width: auto;
+    white-space: nowrap;
+  }
+  .r-layout article {
+    padding: 5px 0;
+  }
+  .r-layout aside {
+    padding-left: 14px;
+  }
+}
+@media (max-width: 560px) {
+  .r-layout {
+    display: flex;
+    flex-direction: column;
+  }
+  .r-layout article {
+    font-size: 19px;
+  }
+  .r-layout aside {
+    border-left: 0;
+    border-top: 1px solid var(--hair);
+    padding: 18px 0;
+  }
+  .r-tools {
+    font-size: 10px;
+    gap: 5px;
+  }
+  .r-share {
+    font-size: 10px;
+  }
+  .r-progress {
+    gap: 5px;
+  }
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hosted launch · prddd</title>
+    <link rel="icon" href="stones.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="reader.css" />
+    <link rel="stylesheet" href="ledger.css" />
+    <link rel="stylesheet" href="picker.css" />
+  </head>
+  <body>
+    <header class="project-bar">
+      <strong><img src="stones.svg" alt="" /> prddd</strong>
+      <span class="project-slash" aria-hidden="true">/</span>
+      <span>cairn-mvp</span>
+    </header>
+    <div id="stage"></div>
+    <nav class="proto-picker" aria-label="Prototype variants">
+      <span class="proto-picker-highlight" aria-hidden="true"></span>
+      <button class="proto-picker-item" data-active aria-current="true">Reader</button>
+      <button class="proto-picker-item">Ledger</button>
+    </nav>
+    <script type="module" src="picker.js"></script>
+  </body>
+</html>
