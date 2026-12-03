@@ -1,7 +1,8 @@
 import { formatStatements } from "@prddd/contract/js";
-import { TaskId, Trace } from "@prddd/contract";
+import { TaskId, Trace, TraceShared } from "@prddd/contract";
 import { Manifest } from "@prddd/contract";
 import type { Note, TraceTask } from "@prddd/contract";
+import type { DerivedTask } from "@prddd/core/derive";
 import { statusTreeOf } from "@prddd/core/status-tree";
 import {
   Array,
@@ -23,7 +24,7 @@ import {
 import { Argument, Command, Flag } from "effect/cli";
 
 import { replaceFile } from "../atomic-write.ts";
-import { buildTrace } from "../api.ts";
+import { buildTrace, noStoredUsage, storedUsage } from "../api.ts";
 import { storedNotes } from "../load-trace.ts";
 import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
@@ -32,7 +33,7 @@ import { TraceStore } from "../trace-store.ts";
 import { CAIRN_DIRECTORY, loadManifest } from "../workspace.ts";
 
 import { errorOf, runOperation } from "../operations/run.ts";
-import { statusOperationFor } from "../operations/status.ts";
+import { privateStatusOperation, statusOperationFor } from "../operations/status.ts";
 import { reportOperationError } from "../operations/cli.ts";
 
 const MANIFEST_FILE = "manifest.json";
@@ -101,14 +102,14 @@ const shasOf = <S extends string>(commits: ReadonlyArray<{ readonly sha: S }>): 
   Array.map(commits, ({ sha }) => sha);
 
 /** Whether the manifest's snapshot of a task, its status and commits, is not what git and the events derive. */
-const isStale = (snapshot: Manifest["tasks"][number], derived: TraceTask) =>
+const isStale = (snapshot: Manifest["tasks"][number], derived: DerivedTask) =>
   snapshot.status !== derived.status || !Equal.equals(snapshot.commits, shasOf(derived.commits));
 
 /**
  * `manifest.json` with each task's `status` and `commits` set to the derived ones, every other
  * byte of its content and its key order kept, printed as oxfmt prints it.
  */
-export const snapshotText = (raw: string, tasks: ReadonlyArray<TraceTask>): string => {
+export const snapshotText = (raw: string, tasks: ReadonlyArray<DerivedTask>): string => {
   const derived = Record.fromIterableBy(tasks, (task) => task.id);
   const document = decodeDocument(raw);
   const patched = Record.map(document, (value, key) =>
@@ -141,7 +142,7 @@ export const snapshotText = (raw: string, tasks: ReadonlyArray<TraceTask>): stri
  */
 export const refreshSnapshot = Effect.fn("status.refreshSnapshot")(function* (
   manifest: Manifest,
-  tasks: ReadonlyArray<TraceTask>,
+  tasks: ReadonlyArray<DerivedTask>,
 ) {
   const stale = Array.filter(manifest.tasks, (snapshot) =>
     Array.some(tasks, (task) => task.id === snapshot.id && isStale(snapshot, task)),
@@ -183,10 +184,14 @@ const readinessOf = (task: Pick<TraceTask, "canStart" | "waitsOn">): Option.Opti
         onNonEmpty: (ids) => Option.some(`waits on ${Array.join(ids, ", ")}`),
       });
 
-const encodeTrace = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 }));
+/** The Trace as JSON, without its private fields: what `prd status --json` prints. */
+const encodeShared = Schema.encodeSync(Schema.fromJsonString(TraceShared, { space: 2 }));
+
+/** The Trace as JSON with the private fields, for the person's own use: `prd status --json --private`. */
+const encodePrivate = Schema.encodeSync(Schema.fromJsonString(Trace, { space: 2 }));
 
 /** The text of `prd status`: each stack as a tree, then one line per warning. */
-export const statusLines = (trace: Trace): ReadonlyArray<string> =>
+export const statusLines = (trace: TraceShared): ReadonlyArray<string> =>
   Array.appendAll(
     withStackHeaders(statusTreeOf(trace), ({ task, depth }) =>
       lineOfTask(
@@ -214,6 +219,7 @@ export class StatusTaskError extends Schema.TaggedError<
  */
 export const status = Effect.fn("status")(function* (options: {
   readonly json: boolean;
+  readonly private?: boolean;
   readonly task?: string | undefined;
 }) {
   const task = Option.fromUndefinedOr(options.task);
@@ -229,17 +235,25 @@ export const status = Effect.fn("status")(function* (options: {
     options.json
       ? storedNotes.pipe(Effect.provide(TraceStore.layer))
       : Effect.succeed<ReadonlyArray<Note>>([]),
+    options.json
+      ? Effect.asSome(storedUsage).pipe(Effect.provide(TraceStore.layer))
+      : noStoredUsage,
   );
   const trace = built.trace();
-  yield* printStatus(trace, { json: options.json, task });
+  yield* printStatus(trace, {
+    json: options.json
+      ? Option.some(options.private === true ? encodePrivate(trace) : encodeShared(trace))
+      : Option.none(),
+    task,
+  });
   yield* refreshSnapshot(built.input.manifest, trace.tasks);
   return trace;
 });
 
 /** The task `--task` names, failing when the manifest has none by that id; none without the flag. */
-const selectedTask = (trace: Trace, task: Option.Option<string>) =>
+const selectedTask = (trace: TraceShared, task: Option.Option<string>) =>
   Option.match(task, {
-    onNone: () => Effect.succeed(Option.none<TraceTask>()),
+    onNone: () => Effect.succeed(Option.none<TraceShared["tasks"][number]>()),
     onSome: (id) =>
       Option.match(
         Array.findFirst(trace.tasks, (candidate) => candidate.id === id),
@@ -252,12 +266,12 @@ const selectedTask = (trace: Trace, task: Option.Option<string>) =>
   });
 
 const printStatus = Effect.fn("status.print")(function* (
-  trace: Trace,
-  options: { readonly json: boolean; readonly task: Option.Option<string> },
+  trace: TraceShared,
+  options: { readonly json: Option.Option<string>; readonly task: Option.Option<string> },
 ) {
   const selected = yield* selectedTask(trace, options.task);
-  if (options.json) {
-    return yield* Console.log(encodeTrace(trace));
+  if (Option.isSome(options.json)) {
+    return yield* Console.log(options.json.value);
   }
   if (Option.isSome(selected)) {
     const task = selected.value;
@@ -288,9 +302,18 @@ export const statusCommand = Command.make(
       Flag.withDescription("Print the Trace the server serves as JSON"),
       Flag.withDefault(false),
     ),
+    private: Flag.Boolean("private").pipe(
+      Flag.withDescription(
+        "With --json, include the private fields: the account's allowance use and each task's allowance shares and allocated fee",
+      ),
+      Flag.withDefault(false),
+    ),
   },
-  ({ json, selected, task }) =>
+  ({ json, selected, task, private: includePrivate }) =>
     Effect.gen(function* () {
+      if (includePrivate && !json) {
+        return yield* new StatusTaskError({ message: "--private needs --json." });
+      }
       if (Option.isSome(task) && (json || Option.isSome(selected))) {
         return yield* new StatusTaskError({
           message: "Choose --task for the task report or use the positional task with --json.",
@@ -309,22 +332,37 @@ export const statusCommand = Command.make(
           message: `${task.value} is not a task in the manifest`,
         });
       }
-      const { trace } = yield* runOperation(statusOperationFor(json), {
-        task: Option.getOrNull(selected),
-      }).pipe(
-        Effect.provide(
-          Layer.unwrap(
-            Effect.gen(function* () {
-              const root = yield* (yield* MainCheckout).root.pipe(
-                Effect.mapError((error) => errorOf(error, [])),
-              );
-              return gitLayer(root);
-            }),
-          ),
-        ),
-        reportOperationError,
+      const input = { task: Option.getOrNull(selected) };
+      const git = Layer.unwrap(
+        Effect.gen(function* () {
+          const root = yield* (yield* MainCheckout).root.pipe(
+            Effect.mapError((error) => errorOf(error, [])),
+          );
+          return gitLayer(root);
+        }),
       );
-      yield* printStatus(trace, { json, task });
+      // The trace as the person asked for it: `--private` keeps the private fields, the rest do not.
+      const { encoded, trace } = yield* includePrivate
+        ? runOperation(privateStatusOperation, input).pipe(
+            Effect.provide(git),
+            reportOperationError,
+            Effect.map((result) => ({
+              encoded: () => encodePrivate(result.trace),
+              trace: result.trace,
+            })),
+          )
+        : runOperation(statusOperationFor(json), input).pipe(
+            Effect.provide(git),
+            reportOperationError,
+            Effect.map((result) => ({
+              encoded: () => encodeShared(result.trace),
+              trace: result.trace,
+            })),
+          );
+      yield* printStatus(trace, {
+        json: json ? Option.some(encoded()) : Option.none(),
+        task,
+      });
       // The manifest read before the operation: one written since is not overwritten.
       return yield* Option.match(planned, {
         onNone: () => Effect.void,

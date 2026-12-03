@@ -2,6 +2,31 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
+    "account": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "allowance": { "type": "string" },
+          "label": { "type": "string" },
+          "observedAt": { "type": "string" },
+          "remainingPercent": { "type": "number" },
+          "resetsAt": { "type": "string" },
+          "usedPercent": { "type": "number" },
+          "windowMinutes": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+        },
+        "required": [
+          "allowance",
+          "label",
+          "observedAt",
+          "remainingPercent",
+          "resetsAt",
+          "usedPercent",
+          "windowMinutes"
+        ],
+        "additionalProperties": true
+      }
+    },
     "baseBranch": { "type": "string", "minLength": 1 },
     "feature": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
     "judgments": {
@@ -899,6 +924,196 @@
             }
           },
           "terminal": { "type": "boolean" },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "allowance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "allowance": { "type": "string" },
+                    "label": { "type": "string" },
+                    "note": { "type": "string" },
+                    "percent": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "resetsAt": { "type": "string" }
+                  },
+                  "required": ["allowance", "label", "note", "percent", "resetsAt"],
+                  "additionalProperties": true
+                }
+              },
+              "allocated": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "currency": { "type": "string" },
+                      "method": { "type": "string" },
+                      "provisional": { "type": "boolean" },
+                      "usd": { "anyOf": [{ "type": "number" }, { "type": "null" }] }
+                    },
+                    "required": ["currency", "method", "provisional", "usd"],
+                    "additionalProperties": true
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "apiEstimate": {
+                "type": "object",
+                "properties": {
+                  "assumptions": { "type": "array", "items": { "type": "string" } },
+                  "coverage": {
+                    "type": "object",
+                    "properties": {
+                      "calls": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "priced": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                    },
+                    "required": ["calls", "priced"],
+                    "additionalProperties": true
+                  },
+                  "excluded": { "type": "array", "items": { "type": "string" } },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "effective": { "type": "string" },
+                        "model": { "type": "string" },
+                        "source": { "type": "string" }
+                      },
+                      "required": ["effective", "model", "source"],
+                      "additionalProperties": true
+                    }
+                  },
+                  "usd": { "anyOf": [{ "type": "number" }, { "type": "null" }] }
+                },
+                "required": ["assumptions", "coverage", "excluded", "sources", "usd"],
+                "additionalProperties": true
+              },
+              "billed": {
+                "type": "object",
+                "properties": {
+                  "unknownAttempts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "usd": { "anyOf": [{ "type": "number" }, { "type": "null" }] }
+                },
+                "required": ["unknownAttempts", "usd"],
+                "additionalProperties": true
+              },
+              "sessions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "billed": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "byModel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cacheWrite": {
+                            "anyOf": [
+                              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                              { "type": "null" }
+                            ]
+                          },
+                          "cachedInput": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "input": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                          "model": { "type": "string" },
+                          "output": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "reasoning": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["low", "medium", "high", "xhigh", "max"]
+                              },
+                              { "type": "null" }
+                            ]
+                          },
+                          "reasoningTokens": {
+                            "anyOf": [
+                              { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "cacheWrite",
+                          "cachedInput",
+                          "input",
+                          "model",
+                          "output",
+                          "reasoning",
+                          "reasoningTokens"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "estimate": {
+                      "type": "object",
+                      "properties": {
+                        "assumptions": { "type": "array", "items": { "type": "string" } },
+                        "coverage": {
+                          "type": "object",
+                          "properties": {
+                            "calls": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "priced": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": ["calls", "priced"],
+                          "additionalProperties": true
+                        },
+                        "excluded": { "type": "array", "items": { "type": "string" } },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "effective": { "type": "string" },
+                              "model": { "type": "string" },
+                              "source": { "type": "string" }
+                            },
+                            "required": ["effective", "model", "source"],
+                            "additionalProperties": true
+                          }
+                        },
+                        "usd": { "anyOf": [{ "type": "number" }, { "type": "null" }] }
+                      },
+                      "required": ["assumptions", "coverage", "excluded", "sources", "usd"],
+                      "additionalProperties": true
+                    },
+                    "purpose": {
+                      "type": "string",
+                      "enum": ["attempt", "review", "conflict", "subagent"]
+                    },
+                    "session": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                    "share": { "type": "number" }
+                  },
+                  "required": ["billed", "byModel", "estimate", "purpose", "session", "share"],
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          },
           "events": {
             "type": "array",
             "items": {

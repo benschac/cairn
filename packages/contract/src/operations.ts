@@ -9,7 +9,7 @@ import { NoteId } from "./link.ts";
 import { Sha, SessionId } from "./trailers.ts";
 import { StatsReport } from "./stats.ts";
 import { Judgment, Sha256Hex } from "./judgments.ts";
-import { Trace } from "./trace.ts";
+import { TraceShared } from "./trace.ts";
 
 /** The rules `lint` checks (see `spec.lint`). */
 export const LintRule = Schema.Literals([
@@ -403,7 +403,8 @@ export const operations = {
     longRunning: false,
     input: Schema.Struct({ task: Schema.NullOr(TaskId) }),
     output: Schema.Struct({
-      trace: Trace,
+      // Without the private fields: an agent reads this, and `prd status --private` is the person's own.
+      trace: TraceShared,
       needsHuman: Schema.Array(
         Schema.Struct({ task: TaskId, reasons: Schema.Array(GateReason), action: Schema.String }),
       ),

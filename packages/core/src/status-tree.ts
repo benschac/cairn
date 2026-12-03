@@ -1,4 +1,4 @@
-import { type TaskStatus, type TaskId, type Trace } from "@prddd/contract";
+import { type TaskStatus, type TaskId, type TraceShared } from "@prddd/contract";
 import { Array, Option, Record, Struct } from "effect";
 
 import { stacksOf, type StackTask } from "./stacks.ts";
@@ -71,5 +71,5 @@ export const stackRowsOf = <T extends StackTask>(tasks: ReadonlyArray<T>) => {
   );
 };
 
-export const statusTreeOf = (trace: Pick<Trace, "tasks">) =>
+export const statusTreeOf = (trace: Pick<TraceShared, "tasks">) =>
   Array.map(stackRowsOf(trace.tasks), (row) => Struct.assign(row, { waitsOn: row.task.waitsOn }));
