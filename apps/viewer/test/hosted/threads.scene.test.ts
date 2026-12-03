@@ -3,8 +3,8 @@ import { Anchor, Comment, DocumentView, RoomMessage, ThreadView } from "@prddd/c
 import { Subscription } from "@effect/ui";
 import { it } from "@effect/vitest";
 import { HtmlScene } from "@effect/ui/html/testing";
-import { Effect, Option, Result, Schema, String, Struct } from "effect";
-import { vi } from "vitest";
+import { Array, Effect, Option, Result, Schema, String, Struct } from "effect";
+import { expect, vi } from "vitest";
 
 import { Viewer } from "../../src/app.ts";
 import { DocumentsMessage } from "../../src/hosted/directory.ts";
@@ -20,7 +20,12 @@ import {
 } from "../../src/hosted/discussionUpdate.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
-import { LoadRoomState, RefreshDocument, liveMessage } from "../../src/hosted/live.ts";
+import {
+  LoadRoomState,
+  RefreshDocument,
+  WaitToReconnect,
+  liveMessage,
+} from "../../src/hosted/live.ts";
 import { LiveMessage, RoomState } from "../../src/hosted/liveModel.ts";
 import { HostedMessage } from "../../src/hosted/message.ts";
 import { LoadMe, RememberWorkspace } from "../../src/hosted/update.ts";
@@ -128,12 +133,8 @@ const remembered = (s: ViewerSteps) =>
     hostedMessage(HostedMessage.CompletedRememberWorkspace()),
   );
 
-/** Ada opens the PRD with `access`, and the threads it holds are `threads`. */
-const reading = (
-  access: string,
-  threads: ReadonlyArray<ReturnType<typeof threadOf>> = [],
-  path = PATH,
-) =>
+/** Ada opens the PRD with `access`; its threads are still on their way. */
+const opening = (access: string, path = PATH) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
       maybeUrl: urlFromString(`https://prddd.test${path}`),
@@ -150,8 +151,19 @@ const reading = (
       ),
     );
     s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
-    s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, threads));
     s.pipe(prdScrolledTo(FIRST_SECTION));
+    return s;
+  });
+
+/** Ada opens the PRD with `access`, and the threads it holds are `threads`. */
+const reading = (
+  access: string,
+  threads: ReadonlyArray<ReturnType<typeof threadOf>> = [],
+  path = PATH,
+) =>
+  Effect.gen(function* () {
+    const s = yield* opening(access, path);
+    s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, threads));
     return s;
   });
 
@@ -180,6 +192,7 @@ const settledStart = (comment: ReturnType<typeof commentOf>) =>
   discussionMessage(
     DiscussionMessage.SettledStart({
       anchor: decodeAnchor(ANCHOR),
+      clientId: "cl_first",
       result: Result.succeed(decodeComment(comment)),
     }),
   );
@@ -205,6 +218,7 @@ it.effect(
             anchor: decodeAnchor(ANCHOR),
             body: "Is this the right order?",
             document: DOC.id,
+            maybeClientId: Option.none(),
           }),
           settledStart(first),
         );
@@ -251,9 +265,15 @@ it.effect("a commenter replies to a teammate's thread and resolves it", () =>
       s.click(byRole("button", { name: "Send" }));
       const reply = commentOf(REPLY, ADA, "Because of the dates.");
       s.resolve(
-        PostReply.make({ body: "Because of the dates.", document: DOC.id, thread: ROOT }),
+        PostReply.make({
+          body: "Because of the dates.",
+          document: DOC.id,
+          maybeClientId: Option.none(),
+          thread: ROOT,
+        }),
         discussionMessage(
           DiscussionMessage.SettledReply({
+            clientId: "cl_reply",
             result: Result.succeed(decodeComment(reply)),
             thread: ROOT,
           }),
@@ -290,9 +310,15 @@ it.effect("a refused reply says why and keeps what was typed", () =>
       s.type(replyField, "Because.");
       s.click(byRole("button", { name: "Send" }));
       s.resolve(
-        PostReply.make({ body: "Because.", document: DOC.id, thread: ROOT }),
+        PostReply.make({
+          body: "Because.",
+          document: DOC.id,
+          maybeClientId: Option.none(),
+          thread: ROOT,
+        }),
         discussionMessage(
           DiscussionMessage.SettledReply({
+            clientId: "cl_reply",
             result: Result.fail(CommentFailure.Refused({ message: "You can only read this PRD." })),
             thread: ROOT,
           }),
@@ -432,6 +458,39 @@ const roomSent = (message: unknown) =>
 
 const NEWER_REVISION = "rev_bbbbbbbbbbbb";
 
+/** Bo saves a newer revision, which the room announces as `seq` and the reader then shows. */
+const newerSaved = (s: ViewerSteps, seq: number) => {
+  s.subscription(
+    socket,
+    roomSent({
+      revision: {
+        at: "2026-11-06T10:00:00.000Z",
+        author: BO,
+        bytes: 10,
+        documentId: DOC.id,
+        hash: String.repeat(64)("a"),
+        id: NEWER_REVISION,
+        kind: "prd",
+        number: 2,
+        parent: null,
+        restoredFrom: null,
+      },
+      seq,
+      type: "revision",
+    }),
+  );
+  const newer = Schema.decodeUnknownSync(DocumentView)(
+    Struct.assign(
+      Schema.encodeSync(DocumentView)(viewOf(DOC, "# Roadmap\n\n## Goal\n\nShip it.\n", "comment")),
+      { current: { prd: NEWER_REVISION, spec: null } },
+    ),
+  );
+  s.resolve(
+    RefreshDocument.make({ document: DOC.id }),
+    liveMessage(LiveMessage.SettledRefresh({ document: DOC.id, result: Result.succeed(newer) })),
+  );
+};
+
 it.effect(
   "a revision someone else saved asks for the threads again, and a changed passage says so",
   () =>
@@ -442,41 +501,7 @@ it.effect(
         ]);
         stateSent(s);
         s.expect(mark).toHaveText(QUOTE);
-        s.subscription(
-          socket,
-          roomSent({
-            revision: {
-              at: "2026-11-06T10:00:00.000Z",
-              author: BO,
-              bytes: 10,
-              documentId: DOC.id,
-              hash: String.repeat(64)("a"),
-              id: NEWER_REVISION,
-              kind: "prd",
-              number: 2,
-              parent: null,
-              restoredFrom: null,
-            },
-            seq: 2,
-            type: "revision",
-          }),
-        );
-        const newer = Schema.decodeUnknownSync(DocumentView)(
-          Struct.assign(
-            Schema.encodeSync(DocumentView)(
-              viewOf(DOC, "# Roadmap\n\n## Goal\n\nShip it.\n", "comment"),
-            ),
-            {
-              current: { prd: NEWER_REVISION, spec: null },
-            },
-          ),
-        );
-        s.resolve(
-          RefreshDocument.make({ document: DOC.id }),
-          liveMessage(
-            LiveMessage.SettledRefresh({ document: DOC.id, result: Result.succeed(newer) }),
-          ),
-        );
+        newerSaved(s, 2);
         s.resolve(
           LoadThreads.make({ document: DOC.id }),
           threadsLoaded(DOC.id, [
@@ -546,10 +571,12 @@ it.effect(
             anchor: decodeAnchor(ANCHOR),
             body: "Second thought.",
             document: DOC.id,
+            maybeClientId: Option.none(),
           }),
           discussionMessage(
             DiscussionMessage.SettledStart({
               anchor: other,
+              clientId: "cl_first",
               result: Result.succeed(decodeComment(commentOf(ROOT, ADA, "Elsewhere."))),
             }),
           ),
@@ -590,10 +617,12 @@ it.effect(
             anchor: decodeAnchor(Struct.assign(ANCHOR, { quote: null, section: null })),
             body: "Where is the title?",
             document: DOC.id,
+            maybeClientId: Option.none(),
           }),
           discussionMessage(
             DiscussionMessage.SettledStart({
               anchor: decodeAnchor(Struct.assign(ANCHOR, { quote: null, section: null })),
+              clientId: "cl_first",
               result: Result.succeed(decodeComment(commentOf(ROOT, ADA, "Where is the title?"))),
             }),
           ),
@@ -646,6 +675,219 @@ it.effect("threads that did not load say so outside the panel, and Try again ask
       s.expect(data("threads-failed")).toHaveText(containing("HTTP 500"));
       s.click(byRole("button", { name: "Try again" }));
       s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id));
+      s.expect(data("threads-failed")).toBeAbsent();
+    }),
+  ),
+);
+
+const QUESTION = "Is this the right order?";
+
+/** Ada writes a new thread on the passage and sends it. */
+const threadSentByAda = (s: ViewerSteps) => {
+  s.subscription("selection", Message.SelectedPassage({ quote: QUOTE, section: GOAL }));
+  s.click(byRole("button", { name: "Comment on selection" }));
+  s.type(composerField, QUESTION);
+  s.click(byRole("button", { name: "Send" }));
+};
+
+const postedThread = (maybeClientId: Option.Option<string>) =>
+  PostThread.make({
+    anchor: decodeAnchor(ANCHOR),
+    body: QUESTION,
+    document: DOC.id,
+    maybeClientId,
+  });
+
+const LOST = CommentFailure.Refused({ message: "Failed to fetch" });
+
+it.effect("a thread sent again after its answer was lost goes with the same key", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment");
+      threadSentByAda(s);
+      s.resolve(
+        postedThread(Option.none()),
+        discussionMessage(
+          DiscussionMessage.SettledStart({
+            anchor: decodeAnchor(ANCHOR),
+            clientId: "cl_first",
+            result: Result.fail(LOST),
+          }),
+        ),
+      );
+      s.expect(data("composer-error")).toHaveText("Failed to fetch");
+      s.click(byRole("button", { name: "Send" }));
+      // The room may have written the first send: with its key, it answers with that thread.
+      s.resolve(
+        postedThread(Option.some("cl_first")),
+        settledStart(commentOf(ROOT, ADA, QUESTION)),
+      );
+      s.expect(data("comment", ROOT)).toHaveText(containing(QUESTION));
+    }),
+  ),
+);
+
+it.effect("a reply sent again after its answer was lost goes with the same key", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment", [threadOf([commentOf(ROOT, BO, "Why?")])]);
+      s.click(thread(ROOT));
+      s.click(byRole("button", { name: "Reply" }));
+      s.type(replyField, "Because.");
+      s.click(byRole("button", { name: "Send" }));
+      const posted = (maybeClientId: Option.Option<string>) =>
+        PostReply.make({ body: "Because.", document: DOC.id, maybeClientId, thread: ROOT });
+      s.resolve(
+        posted(Option.none()),
+        discussionMessage(
+          DiscussionMessage.SettledReply({
+            clientId: "cl_reply",
+            result: Result.fail(LOST),
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.click(byRole("button", { name: "Send" }));
+      s.resolve(
+        posted(Option.some("cl_reply")),
+        discussionMessage(
+          DiscussionMessage.SettledReply({
+            clientId: "cl_reply",
+            result: Result.succeed(decodeComment(commentOf(REPLY, ADA, "Because."))),
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.expect(data("comment", REPLY)).toHaveText(containing("Because."));
+    }),
+  ),
+);
+
+it.effect("a thread started while the threads load is in the list once it lands", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* opening("comment");
+      threadSentByAda(s);
+      const first = commentOf(ROOT, ADA, QUESTION);
+      s.resolve(postedThread(Option.none()), settledStart(first));
+      // The list was read before the thread was written, so it is asked for again.
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, []));
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, [threadOf([first])]));
+      s.expect(data("comment", ROOT)).toHaveText(containing(QUESTION));
+      s.expect(mark).toHaveText(QUOTE);
+    }),
+  ),
+);
+
+it.effect("a thread started after the threads failed to load asks for them again", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* opening("comment");
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [], Result.fail("HTTP 500")),
+      );
+      threadSentByAda(s);
+      const first = commentOf(ROOT, ADA, QUESTION);
+      s.resolve(postedThread(Option.none()), settledStart(first));
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, [threadOf([first])]));
+      s.expect(data("threads-failed")).toBeAbsent();
+      s.expect(data("comment", ROOT)).toHaveText(containing(QUESTION));
+    }),
+  ),
+);
+
+it.effect("a reply that comes over the room while the threads are asked for again stays", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const theirs = commentOf(ROOT, BO, "Is this still true?");
+      const s = yield* reading("comment", [threadOf([theirs])]);
+      stateSent(s);
+      s.click(thread(ROOT));
+      newerSaved(s, 2);
+      const reply = commentOf(REPLY, ADA, "Still true.");
+      s.subscription(socket, threadSent(threadOf([theirs, reply]), 3));
+      s.expect(data("comment", REPLY)).toHaveText(containing("Still true."));
+      // The list was read before the reply: it does not take the reply away, and is asked for again.
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [threadOf([theirs])]),
+      );
+      s.expect(data("comment", REPLY)).toHaveText(containing("Still true."));
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [threadOf([theirs, reply])]),
+      );
+      s.expect(data("comment", REPLY)).toHaveText(containing("Still true."));
+    }),
+  ),
+);
+
+it.effect("a socket that opens again while the first threads load asks for them again", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* opening("comment");
+      stateSent(s);
+      s.subscription(
+        socket,
+        liveMessage(LiveMessage.ClosedSocket({ code: 1006, connection: 0, document: DOC.id })),
+      );
+      s.resolve(
+        WaitToReconnect.make({ connection: 0, document: DOC.id, failures: 1 }),
+        liveMessage(LiveMessage.ElapsedReconnect({ connection: 0, document: DOC.id })),
+      );
+      s.subscription(
+        Subscription.keyOf("live", [DOC.id, 1]),
+        liveMessage(LiveMessage.OpenedSocket({ connection: 1, document: DOC.id })),
+      );
+      s.resolve(
+        LoadRoomState.make({ document: DOC.id }),
+        liveMessage(
+          LiveMessage.SettledLoadState({
+            document: DOC.id,
+            result: Result.succeed(Schema.decodeUnknownSync(RoomState)({ revisions: [], seq: 3 })),
+          }),
+        ),
+      );
+      // The list on its way was asked for before a thread the closed socket missed: a new one replaces it.
+      expect(Array.filter(s.interrupted, ({ name }) => name === "LoadThreads")).toHaveLength(1);
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [threadOf([commentOf(ROOT, BO, "Sent while closed.")])]),
+      );
+      s.expect(mark).toHaveText(QUOTE);
+    }),
+  ),
+);
+
+it.effect("the address of a comment opens its thread when the thread comes over the room", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment", [], `${PATH}/note/${REPLY}`);
+      stateSent(s);
+      s.expect(data("comment", REPLY)).toBeAbsent();
+      const theirs = commentOf(ROOT, BO, "Why this order?");
+      const reply = commentOf(REPLY, ADA, "Because of the dates.");
+      s.subscription(socket, threadSent(threadOf([theirs, reply]), 2));
+      s.expect(data("comment", REPLY)).toHaveText(containing("Ada"));
+    }),
+  ),
+);
+
+it.effect("threads that fail to load again after a revision say so, and Try again asks", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const theirs = threadOf([commentOf(ROOT, BO, "Is this still true?")]);
+      const s = yield* reading("comment", [theirs]);
+      stateSent(s);
+      newerSaved(s, 2);
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [], Result.fail("HTTP 500")),
+      );
+      s.expect(data("threads-failed")).toHaveText(containing("HTTP 500"));
+      s.click(byRole("button", { name: "Try again" }));
+      s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, [theirs]));
       s.expect(data("threads-failed")).toBeAbsent();
     }),
   ),

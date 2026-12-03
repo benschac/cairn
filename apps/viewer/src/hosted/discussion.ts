@@ -58,6 +58,8 @@ export const Composer = UiSchema.TaggedEnum({
   Replying: {
     body: Schema.String,
     isSending: Schema.Boolean,
+    /** The key a failed send went with, which the next send reuses: see `Starting`. */
+    maybeClientId: Schema.Option(Schema.String),
     maybeError: Schema.Option(Schema.String),
     thread: NoteId,
   },
@@ -66,6 +68,11 @@ export const Composer = UiSchema.TaggedEnum({
     anchor: Schema.toType(Anchor),
     body: Schema.String,
     isSending: Schema.Boolean,
+    /**
+     * The key a failed send went with, which the next send reuses: a send whose answer was lost may
+     * have been written, and the room answers the same key with what it wrote then, not a second thread.
+     */
+    maybeClientId: Schema.Option(Schema.String),
     maybeError: Schema.Option(Schema.String),
   },
 });
@@ -80,7 +87,10 @@ export const Discussion = Schema.Struct({
   maybeFollowed: Schema.Option(Schema.String),
   /** The revision of the PRD the threads were last asked at, so a newer one asks again: a changed passage changes its thread's note. */
   maybeAsked: Schema.Option(Schema.String),
-  /** A thread arrived over the room while the first list was on its way, so the list may lack it. */
+  /**
+   * The threads changed (over the room, or by the person's own write) since the list was last asked
+   * for, so a list on its way may lack the change: it is asked for again when it lands.
+   */
   isOutdated: Schema.Boolean,
   /** The thread a resolve or a reopen is on its way for. */
   maybeResolving: Schema.Option(NoteId),
@@ -140,6 +150,8 @@ export const DiscussionMessage = UiSchema.TaggedEnum({
   },
   /** `POST /api/documents/:id/threads/:root/replies`: the reply, or why not. */
   SettledReply: {
+    /** The key the reply was sent with, which a send after a failure reuses. */
+    clientId: Schema.String,
     result: Schema.Result(Schema.toType(Comment), CommentFailure),
     thread: NoteId,
   },
@@ -152,6 +164,8 @@ export const DiscussionMessage = UiSchema.TaggedEnum({
   SettledStart: {
     /** What the thread is about, which says which composer sent it. */
     anchor: Schema.toType(Anchor),
+    /** The key the thread was sent with, which a send after a failure reuses. */
+    clientId: Schema.String,
     result: Schema.Result(Schema.toType(Comment), CommentFailure),
   },
   /** "Send" under the composer. */
@@ -267,7 +281,10 @@ export const threadsWith = (
     },
   );
 
-/** A thread the room sent for the PRD the model holds threads of: it replaces its older self. */
+/**
+ * A thread the room sent for the PRD the model holds threads of: it replaces its older self, and a
+ * list on its way, which may have been read before it, is asked for again when it lands.
+ */
 export const threadReceived = (
   discussion: Discussion,
   document: string,
@@ -275,6 +292,7 @@ export const threadReceived = (
 ): Discussion =>
   Threads.guards.Shown(discussion.threads) && discussion.threads.document === document
     ? UiStruct.evolve(discussion, {
+        isOutdated: () => true,
         threads: () =>
           Threads.Shown({
             document,
