@@ -24,6 +24,7 @@ import {
   type TracedTask,
 } from "../statements.ts";
 import { sectionsOf } from "../sections.ts";
+import type { SideParent, SideQuestions } from "./side-questions.ts";
 
 /** A section as the judge reads it: its heading text and its body. */
 export const SectionText = Schema.Struct({ body: Schema.String, title: Schema.String });
@@ -161,6 +162,44 @@ export const sectionQuestions = Decision.make({
   },
   input: SectionJudgingInput,
 });
+
+/** A side question as one probability decision of a section's definition. */
+export interface SideDecision {
+  /** The decision's name in the request: `side.<question>.<id>`. */
+  readonly key: `side.${SideParent}.${string}`;
+  readonly id: Slug;
+  /** The main question it is asked beside. */
+  readonly parent: SideParent;
+  readonly wording: string;
+}
+
+/** The side questions as decisions, `faithful`'s first, in the order they are written. */
+export const sideDecisionsOf = (sides: SideQuestions): ReadonlyArray<SideDecision> =>
+  Array.flatMap(Struct.keys(sides), (parent) =>
+    Array.map(sides[parent], ({ id, wording }) => ({
+      id,
+      key: `side.${parent}.${id}`,
+      parent,
+      wording,
+    })),
+  );
+
+/**
+ * `definition` with one probability decision per side question, named `side.<question>.<id>`
+ * and asked as the wording is written. The input is the same, so one request asks the section's
+ * own questions and the side ones (`spec.judging.side-questions.declaring`).
+ */
+export const withSideQuestions = (definition: typeof sectionQuestions, sides: SideQuestions) =>
+  Decision.make({
+    decisions: Struct.assign(
+      definition.decisions,
+      Record.fromIterableWith(sideDecisionsOf(sides), ({ key, wording }) => [
+        key,
+        Decision.probability({ instructions: wording }),
+      ]),
+    ),
+    input: definition.input,
+  });
 
 /** The reasoning levels a task can run with, lowest first, as the manifest names them. */
 const REASONING = [

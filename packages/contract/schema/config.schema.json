@@ -408,6 +408,10 @@
           "minimum": 0,
           "maximum": 1,
           "description": "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure."
+        },
+        "sideQuestions": {
+          "type": "boolean",
+          "description": "Whether the judge also asks each side question, a narrower yes or no question about the same input, in the same request as a spec section's `faithful` or `inScope` question. Each one adds to the cost of every call. The answers are recorded and change no verdict."
         }
       },
       "additionalProperties": true,

@@ -246,6 +246,10 @@ const JudgeFields = Schema.Struct({
     description:
       "An answer whose probability is at or above this passes. Between `flag` and `pass` it is unsure.",
   }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(0.7))),
+  sideQuestions: Schema.Boolean.annotate({
+    description:
+      "Whether the judge also asks each side question, a narrower yes or no question about the same input, in the same request as a spec section's `faithful` or `inScope` question. Each one adds to the cost of every call. The answers are recorded and change no verdict.",
+  }).pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 });
 
 /** `judge.pass` must be greater than `judge.flag`. */

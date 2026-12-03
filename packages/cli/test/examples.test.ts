@@ -361,6 +361,7 @@ it.effect("a draft's title goes through the Redactor before it is kept in the ta
           model: "jev",
           provider: "typesafe",
           round: 1,
+          side: [],
           target,
           wordings: { faithful: { criteria: null, wording: "Is it faithful?" } },
         },
