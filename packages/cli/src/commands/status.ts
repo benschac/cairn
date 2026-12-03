@@ -1,7 +1,8 @@
 import { formatStatements } from "@prddd/contract/js";
-import { TaskId, Trace } from "@prddd/contract";
+import { TaskId, Trace, defaultConfig } from "@prddd/contract";
 import { Manifest } from "@prddd/contract";
 import type { Note, TraceTask } from "@prddd/contract";
+import { calibrationLine, calibrationOf } from "@prddd/core/conflicts";
 import { formatLanding } from "@prddd/core/schedule";
 import { stacksOf } from "@prddd/core/stacks";
 import { statusTreeOf } from "@prddd/core/status-tree";
@@ -32,7 +33,7 @@ import { layer as gitLayer } from "../git-live.ts";
 import { MainCheckout } from "../main-checkout.ts";
 import { lineOfTask, withStackHeaders } from "../print-stack.ts";
 import { TraceStore } from "../trace-store.ts";
-import { CAIRN_DIRECTORY, loadManifest } from "../workspace.ts";
+import { CAIRN_DIRECTORY, loadConfig, loadManifest } from "../workspace.ts";
 
 import { errorOf, runOperation } from "../operations/run.ts";
 import { statusOperationFor } from "../operations/status.ts";
@@ -216,7 +217,10 @@ const landingLines = (trace: Trace): ReadonlyArray<string> => {
  * The text of `prd status`: each stack as a tree, then the order conflicting stacks land in
  * (`land stack 12 before stack 9 (shares packages/core/src/lint.ts)`), then one line per warning.
  */
-export const statusLines = (trace: Trace): ReadonlyArray<string> =>
+export const statusLines = (
+  trace: Trace,
+  high: number = defaultConfig.conflicts.high,
+): ReadonlyArray<string> =>
   Array.flatten([
     withStackHeaders(statusTreeOf(trace), ({ task, depth }) =>
       lineOfTask(
@@ -230,6 +234,14 @@ export const statusLines = (trace: Trace): ReadonlyArray<string> =>
     ),
     landingLines(trace),
     Array.map(trace.warnings, (warning) => `warning: ${warning.message}`),
+    Option.toArray(
+      calibrationLine(
+        calibrationOf(
+          Array.flatMap(trace.tasks, ({ events }) => events),
+          high,
+        ),
+      ),
+    ),
   ]);
 
 export class StatusTaskError extends Schema.TaggedError<
@@ -304,7 +316,14 @@ const printStatus = Effect.fn("status.print")(function* (
     );
     return yield* Effect.void;
   }
-  return yield* Effect.forEach(statusLines(trace), (line) => Console.log(line), { discard: true });
+  const config = yield* Effect.option(loadConfig);
+  const high = Option.match(config, {
+    onNone: () => defaultConfig.conflicts.high,
+    onSome: (loaded) => loaded.conflicts.high,
+  });
+  return yield* Effect.forEach(statusLines(trace, high), (line) => Console.log(line), {
+    discard: true,
+  });
 });
 
 export const statusCommand = Command.make(

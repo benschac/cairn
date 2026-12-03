@@ -1,4 +1,5 @@
 import {
+  ConflictEvent,
   Manifest,
   ManifestTask,
   PrdSectionId,
@@ -10,9 +11,11 @@ import {
 } from "@prddd/contract";
 import type { HumanGate } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, HashSet, Option, Result, Schema, Struct } from "effect";
+import { Array, DateTime, HashSet, Option, Result, Schema, Struct } from "effect";
 
 import {
+  calibrationLine,
+  calibrationOf,
   changesOf,
   conflictsOf,
   historyOf,
@@ -874,4 +877,52 @@ it("lint finds an ordering that puts a task above a gate it does not need, or gi
       rule: "bad-ordering",
     },
   ]);
+});
+
+const restack = (pairScore: number, conflicted: boolean, files: ReadonlyArray<string> = []) => ({
+  action: "restack" as const,
+  conflicted,
+  detail: "",
+  files,
+  first: null,
+  kind: "conflict" as const,
+  other: null,
+  score: pairScore,
+  taskId: A,
+  ts: DateTime.makeUnsafe("2026-12-02T00:00:00.000Z"),
+  v: 1 as const,
+});
+
+it("counts every restack once, in high or low by its recorded score", () => {
+  const events = [
+    restack(0.9, true, ["a.ts"]),
+    restack(0.8, false),
+    restack(0.2, true),
+    restack(0.1, false),
+    restack(0, false),
+    { ...restack(0.9, true), action: "hold" as const },
+  ];
+  const calibration = calibrationOf(events, config.high);
+  expect(calibration).toEqual({
+    high: { conflicted: 1, restacks: 2 },
+    low: { conflicted: 1, restacks: 3 },
+  });
+  expect(calibrationOf(events, 0.8).high.restacks).toBe(2);
+  expect(calibrationOf(events, 0.85).high.restacks).toBe(1);
+});
+
+it("keeps a conflicted restack's files and score, and reports the totals once any is recorded", () => {
+  const line = Schema.encodeSync(Schema.fromJsonString(ConflictEvent))(
+    restack(0.9, true, ["a.ts"]),
+  );
+  const conflicted = Schema.decodeUnknownSync(Schema.fromJsonString(ConflictEvent))(line);
+  expect(conflicted.files).toEqual(["a.ts"]);
+  expect(conflicted.score).toBe(0.9);
+  expect(conflicted.conflicted).toBe(true);
+  expect(calibrationLine(calibrationOf([], config.high))).toEqual(Option.none());
+  expect(
+    calibrationLine({ high: { conflicted: 4, restacks: 9 }, low: { conflicted: 1, restacks: 40 } }),
+  ).toEqual(
+    Option.some("conflicts: 4 of 9 high-scoring restacks conflicted; 1 of 40 low-scoring did"),
+  );
 });

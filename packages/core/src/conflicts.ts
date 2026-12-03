@@ -1,4 +1,11 @@
-import type { ConflictsConfig, ManifestTask, TaskId, TaskStatus } from "@prddd/contract";
+import type {
+  ConflictEvent,
+  ConflictsConfig,
+  ManifestTask,
+  TaskEvent,
+  TaskId,
+  TaskStatus,
+} from "@prddd/contract";
 import {
   Array,
   HashMap,
@@ -647,3 +654,47 @@ export const hotspotsOf = (
       : Result.failVoid;
   });
 };
+
+/** How many restacks a score bucket saw, and how many of them git stopped on. */
+export interface Calibration {
+  readonly restacks: number;
+  readonly conflicted: number;
+}
+
+/** Restacks by the score the pair had when the orchestrator ran them (see `spec.status.conflict-record`). */
+export interface ConflictCalibration {
+  readonly high: Calibration;
+  readonly low: Calibration;
+}
+
+const tally = (events: ReadonlyArray<ConflictEvent>): Calibration => ({
+  conflicted: Array.length(Array.filter(events, (event) => event.conflicted === true)),
+  restacks: Array.length(events),
+});
+
+/**
+ * Every restack event counted once: in `high` when its recorded score is at least `high`, in
+ * `low` otherwise. Other events, and other conflict actions, are not counted. Pure.
+ */
+export const calibrationOf = (
+  events: ReadonlyArray<TaskEvent>,
+  high: number,
+): ConflictCalibration => {
+  const restacks = Array.filter(
+    events,
+    (event): event is ConflictEvent =>
+      event.kind === "conflict" && "action" in event && event.action === "restack",
+  );
+  return {
+    high: tally(Array.filter(restacks, (event) => event.score >= high)),
+    low: tally(Array.filter(restacks, (event) => event.score < high)),
+  };
+};
+
+/** `4 of 9 high-scoring restacks conflicted; 1 of 40 low-scoring did`, or none before a restack is recorded. */
+export const calibrationLine = ({ high, low }: ConflictCalibration): Option.Option<string> =>
+  high.restacks + low.restacks === 0
+    ? Option.none()
+    : Option.some(
+        `conflicts: ${high.conflicted} of ${high.restacks} high-scoring restacks conflicted; ${low.conflicted} of ${low.restacks} low-scoring did`,
+      );
