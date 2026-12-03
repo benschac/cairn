@@ -1,0 +1,31 @@
+packages/cli/src/agent-files.ts
+  s_953be5a1cedf37::t_36989e0bf69a68 3,59-60,85,88-89,91,95-96,98,125-163,180-181,183,187-190
+  s_953be5a1cedf37::t_ffd7cf0904b473 3
+  s_953be5a1cedf37::t_e4f19811115a9e 59-60,85,88-89,91,95-96,98,125-134,136-138,142-163,180-181,183,187-190
+  s_953be5a1cedf37::t_76fdec5c896973 135
+  s_953be5a1cedf37::t_9b93c7a06edab4 139-141
+packages/cli/src/doctor.ts
+  s_953be5a1cedf37::t_e749cd20346add 18,200-206
+  s_953be5a1cedf37::t_13d442be313187 18,200-206
+packages/cli/test/doctor.test.ts
+  s_953be5a1cedf37::t_596738c0aa32cb 381,398-456
+  s_953be5a1cedf37::t_a0e5ca3664b727 381
+  s_953be5a1cedf37::t_068195f613ba55 398-440,442-456
+  s_953be5a1cedf37::t_0f3a79b96d1821 441
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c7872315d8567edea1f49f8b8aa51e3657b4aef1",
+  "prompts": {},
+  "sessions": {
+    "s_953be5a1cedf37": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c9c446e6-c4ca-410f-b271-a674c8a55740",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
