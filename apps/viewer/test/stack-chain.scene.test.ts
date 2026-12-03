@@ -38,7 +38,7 @@ import {
 } from "./fixtures.ts";
 
 const reading = UiStruct.evolve(loaded, { screen: () => Screen.Reader() });
-const FOCUS = TaskId.make("t156");
+const FOCUS = TaskId.make("t246");
 const taskOf = (id: string) =>
   Option.getOrThrow(Array.findFirst(demoTrace.tasks, (task) => task.id === id));
 const focusTask = taskOf(FOCUS);
@@ -72,7 +72,7 @@ const clickedChip = (id: string) => (s: ViewerSteps) =>
     .expectMount(PressDivider({ pane: "detail" }))
     .pipe(chainScrolled);
 
-it("t156 needs finished work and pending work, and other tasks need it", () => {
+it("t246 needs finished work and pending work, and other tasks need it", () => {
   assert(focusTask.status).toBe("pending");
   assert(Array.isReadonlyArrayEmpty(focusTask.commits)).toBe(true);
   assert(chain.before).toBeGreaterThan(0);
@@ -81,7 +81,7 @@ it("t156 needs finished work and pending work, and other tasks need it", () => {
 });
 
 it.effect(
-  "clicking t156's chip opens its detail and shows its chain, with spec summaries and finished runs folded",
+  "clicking t246's chip opens its detail and shows its chain, with spec summaries and finished runs folded",
   () =>
     Effect.gen(function* () {
       const specId: string = Array.headNonEmpty(focusTask.specSections);
