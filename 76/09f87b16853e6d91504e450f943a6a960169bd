@@ -1,0 +1,25 @@
+apps/hosted/src/worker.ts
+  s_1453c770965b5a::t_73fb1aa52f7329 50-51
+  s_1453c770965b5a::t_eaa3c60dc4e147 45-47,49,52
+  s_1453c770965b5a::t_b817e51b484d4c 14
+  s_1453c770965b5a::t_455be3723d260d 2
+  s_1453c770965b5a::t_2a77e35ee79af9 48
+apps/hosted/src/revocation.ts
+  s_1453c770965b5a::t_75101cb6198810 58-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7609f87b16853e6d91504e450f943a6a960169bd",
+  "prompts": {},
+  "sessions": {
+    "s_1453c770965b5a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4393472c-b5d8-4eb1-b5f4-fbe5280d6f50",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
