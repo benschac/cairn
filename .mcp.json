@@ -15,6 +15,14 @@
     "cloudflare-docs": {
       "type": "http",
       "url": "https://docs.mcp.cloudflare.com/mcp"
+    },
+    "effect-ui": {
+      "type": "http",
+      "url": "http://127.0.0.1:4774/mcp"
+    },
+    "effect-ui-hosted": {
+      "type": "http",
+      "url": "http://127.0.0.1:4775/mcp"
     }
   }
 }
