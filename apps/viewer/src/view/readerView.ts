@@ -9,6 +9,7 @@ import { linkOf, passageButtonOf, pathOfLink, trailLinkOf } from "../links.ts";
 import { Message } from "../message.ts";
 import { copiedLinkOf, copiedSectionOf } from "../clipboard.ts";
 import { roomReaders, type Model } from "../model.ts";
+import { previewedNodeOf } from "../menu.ts";
 import { activeNodeOf, resultsOf } from "../search.ts";
 import { currentOf, searchedSectionOf } from "../reader.ts";
 import { markedItemsOf } from "../trace.ts";
@@ -113,7 +114,7 @@ const prdOnlyReaderView = (
   footer: View.Children<Message, never>,
 ) => {
   const active = activeNodeOf(model.search);
-  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
+  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, previewedNodeOf(model)));
   const maybePassageButton = passageButtonOf(trace, model.maybeSelectedPassage);
   return h.div
     .class("reader")
@@ -167,8 +168,9 @@ const plannedReaderView = (h: Html.H<Message>, trace: Trace, model: Model, prese
   const copiedLink = copiedLinkOf(model.clipboard);
   const active = activeNodeOf(model.search);
   const results = resultsOf(model.search);
-  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, active));
-  const maybePreview = Option.orElse(model.maybeHovered, () => active);
+  const previewed = previewedNodeOf(model);
+  const maybeCurrent = currentOf(model.reader, searchedSectionOf(trace, previewed));
+  const maybePreview = Option.orElse(model.maybeHovered, () => previewed);
   // The pinned section's link up to its step: the pin's step is the link's first.
   const pinnedPath = Option.match(model.reader.maybePinned, {
     onNone: () => "",

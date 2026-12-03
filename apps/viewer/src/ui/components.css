@@ -872,17 +872,23 @@ button.chip:active {
   margin: 0 0 8px;
 }
 
-.search-box input {
+/* The toolbar's search box is a button that opens the command menu. */
+.search-trigger {
   width: 100%;
   padding: 6px 8px;
   border: var(--line) solid var(--ink);
   border-radius: var(--r-m);
   background-color: var(--card);
-  color: var(--ink);
+  color: var(--muted);
   font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: text;
 }
 
-.search-box input:focus-visible {
+.search-trigger:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
@@ -893,15 +899,6 @@ button.chip:active {
   font-size: var(--t-s);
 }
 
-.search-list {
-  max-height: 240px;
-  margin: 4px 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-/* In the reader's top bar the results float over the panes instead of growing the bar. */
 .reader .topbar .search-box {
   position: relative;
   flex: 0 1 280px;
@@ -909,25 +906,13 @@ button.chip:active {
   margin: 0;
 }
 
-.reader .topbar .search-box input {
+.reader .topbar .search-trigger {
   padding: 3px 10px;
   font-size: var(--t-s);
   line-height: 1.5;
 }
 
-.reader .topbar .search-list {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 10;
-  border: var(--line) solid var(--ink);
-  border-radius: var(--r-m);
-  background-color: var(--card);
-  box-shadow: var(--lift-l);
-}
-
-/* The count stays for assistive tech; the list shows what it counts. */
+/* The count stays for assistive tech; the menu shows the results it counts. */
 .reader .topbar [data-search-status] {
   position: absolute;
   width: 1px;
@@ -937,14 +922,105 @@ button.chip:active {
   clip-path: inset(50%);
 }
 
-.search-list > .row {
+/* The command menu: a dialog over the centre of the window, on a dimmed backdrop. */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 15vh;
+}
+
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.menu-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 92vw);
+  max-height: 70vh;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--r-l);
+  background-color: var(--card);
+  box-shadow: var(--lift-l);
+  animation: menu-in var(--d-fade) ease-out;
+}
+
+.menu-query {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: var(--line) solid var(--hair);
+}
+
+.menu-query input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-l);
+}
+
+.menu-query input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The list is as tall as its results, up to what the dialog has room for. */
+.menu-list {
+  padding: 4px 8px 8px;
+  overflow-y: auto;
+}
+
+.menu-list .label {
   display: block;
+  padding: 6px 6px 2px;
+}
+
+.menu-list .row {
+  display: flex;
   cursor: pointer;
 }
 
-.search-list [data-search-field] {
+.menu-list .row[data-active] {
+  background-color: var(--tint);
+  outline: var(--line) solid var(--ink);
+}
+
+.menu-list [data-menu-kind] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-list [data-menu-field] {
+  margin-left: auto;
   color: var(--muted);
   font-size: var(--t-s);
+}
+
+.menu-empty {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: var(--t-m);
 }
 
 /* A matched stretch is underlined as well as filled, so it is not colour alone. */

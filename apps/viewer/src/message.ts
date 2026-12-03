@@ -3,7 +3,7 @@ import { UiSchema } from "@effect/ui";
 import { Schema } from "effect";
 
 import { HostedMessage } from "./hosted/message.ts";
-import { Density, DiffStyle } from "./model.ts";
+import { Density, DiffStyle, MenuPage } from "./model.ts";
 import { DividerKey, Pane } from "./panes.ts";
 import { Node } from "./trace.ts";
 import { Url, UrlRequest } from "./url.ts";
@@ -68,8 +68,12 @@ export const Message = UiSchema.TaggedEnum({
   ClickedLinkedSection: { id: PrdSectionId },
   /** The open list's "Everything before and after" switch. */
   ClickedLinksTransitiveSwitch: {},
-  /** A result in the search list: it becomes the active result and is brought into view. */
-  ClickedSearchResult: { node: Node },
+  /** The toolbar search box, which is the command menu's trigger. */
+  ClickedMenuTrigger: {},
+  /** A result in the command menu: it becomes the active result and runs. */
+  ClickedMenuResult: { index: Schema.Int },
+  /** The dimmed window behind the command menu. */
+  ClickedMenuBackdrop: {},
   /** A stack's segment: unfolds its finished trunk, or folds it again. Only the window keeps it. */
   ClickedSegment: { root: TaskId },
   /** A task row in a spec card: opens the task's detail. */
@@ -86,8 +90,10 @@ export const Message = UiSchema.TaggedEnum({
   ClickedTreeFile: { path: Schema.String },
   /** A task in the code view's tree. */
   ClickedTreeTask: { id: TaskId },
-  /** The search input's text changed. */
-  ChangedSearchQuery: { query: Schema.String },
+  /** The command menu's query changed. */
+  ChangedMenuQuery: { query: Schema.String },
+  /** A command that opens a page of the menu of its own. */
+  OpenedMenuPage: { page: MenuPage },
   /** The selection left the passage it was in, or has no text. */
   ClearedPassageSelection: {},
   /** The diff's line selection was cleared. */
@@ -100,8 +106,9 @@ export const Message = UiSchema.TaggedEnum({
   CompletedCopyLink: { path: Schema.String, request: Schema.Int, isCopied: Schema.Boolean },
   CompletedFocusDetailHeading: {},
   CompletedScrollPrdSection: {},
-  CompletedFocusSearchInput: {},
-  CompletedScrollSearchResult: {},
+  CompletedFocusMenuInput: {},
+  CompletedFocusMenuReturn: {},
+  CompletedScrollMenuResult: {},
   /** The reader's panes were scrolled to what a selected search result points at. */
   CompletedScrollSearchTargets: {},
   /** The panes were scrolled to the steps a link opened. */
@@ -121,14 +128,30 @@ export const Message = UiSchema.TaggedEnum({
   MeasuredWires: { measured: Measured },
   /** Escape went down on the page and nothing handled it first. */
   PressedEscape: {},
-  /** In the search input: down to the next result. */
-  PressedSearchArrowDown: {},
-  /** In the search input: up to the previous result. */
-  PressedSearchArrowUp: {},
-  /** In the search input: selects the active result. */
-  PressedSearchEnter: {},
-  /** In the search input: clears the search. */
-  PressedSearchEscape: {},
+  /**
+   * The command menu's shortcut, or `/` outside a text field: opens the menu or closes it. It holds
+   * the ID of the element that had focus, which the menu gives focus back to.
+   */
+  PressedMenuShortcut: { maybeReturnFocus: Schema.Option(Schema.String) },
+  /** In the menu's input: down to the next result, wrapping at the end. */
+  PressedMenuArrowDown: {},
+  /** In the menu's input: up to the previous result, wrapping at the start. */
+  PressedMenuArrowUp: {},
+  /** In the menu's input: runs the active result. */
+  PressedMenuEnter: {},
+  /** In the menu's input: back one page, or closes the menu from the first. */
+  PressedMenuEscape: {},
+  /** In the menu's input, with an empty query: back to the first page. */
+  PressedMenuBackspace: {},
+  /** In the menu's input: Tab, which stays where it is. */
+  PressedMenuTab: {},
+  /** The pointer moved onto a result of the menu: it becomes the active result. */
+  HoveredMenuResult: { index: Schema.Int },
+  /** Focus left the menu's input while the menu is open: it goes back, so Tab and keys stay in the dialog. */
+  BlurredMenuInput: {},
+  /** The menu's "Fold finished trunks" and "Unfold finished trunks": every stack's finished trunk folds or opens. */
+  ClickedFoldTrunks: {},
+  ClickedUnfoldTrunks: {},
   /** An arrow key went down on a focused divider. */
   PressedArrowOnDivider: { key: DividerKey, pane: Pane },
   /** The primary button or a touch went down on a divider. */

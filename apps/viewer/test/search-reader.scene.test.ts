@@ -3,12 +3,14 @@ import { PrdSectionId, SectionId, TaskId } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
 import { Effect, Array, HashSet, Option, Record, Schema, String } from "effect";
 
-import { FocusSearchInput, ScrollSearchResult } from "../src/command.ts";
+import { FocusMenuInput, ScrollMenuResult } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
+import { MenuAction, firstActiveOf, menuResultsOf } from "../src/menu.ts";
 import { Message } from "../src/message.ts";
-import { Screen } from "../src/model.ts";
+import { Screen, type Model } from "../src/model.ts";
 import { cardsOf, isCardless, searchedSectionOf, targetsOf } from "../src/reader.ts";
 import { NO_SEARCH, chosen, queried, searchTrace, type SearchResult } from "../src/search.ts";
+import { IS_MAC } from "../src/subscription/menuKeys.ts";
 import { chainOf, nodeKeyOf, type Node } from "../src/trace.ts";
 import { ScrollSearchTargets } from "../src/update.ts";
 import { PressDivider } from "../src/view/dividerView.ts";
@@ -44,9 +46,8 @@ const sectionNode = (id: string): Node => ({
 });
 const taskNode = (id: string): Node => ({ id: TaskId.make(id), kind: "task" });
 
-const searchBox = byRole("combobox", { name: "Search sections and tasks" });
+const menuInput = byRole("combobox", { name: "Search commands, sections and tasks" });
 const status = data("search-status");
-const option = (node: Node) => data("search-result", nodeKeyOf(node));
 
 const heading = (id: string) => inside(data("prd-pane"), data("section", id));
 const statusLine = (id: string) => data("status-line", id);
@@ -105,11 +106,79 @@ const stackOrderTasks = Array.length(
   ),
 );
 
-/** Moving the active search result scrolls the list to it; the test answers for the scroll. */
-const scrolledSearchResult = resolved(ScrollSearchResult, Message.CompletedScrollSearchResult());
+/** Moving the menu's active result scrolls its list to it; the test answers for the scroll. */
+const scrolledMenu = resolved(ScrollMenuResult, Message.CompletedScrollMenuResult());
 
-/** Clicking a search result takes focus from the input, so it is moved back; the test answers for it. */
-const focusedSearchInput = resolved(FocusSearchInput, Message.CompletedFocusSearchInput());
+/** The menu took focus as it opened; the test answers for it. */
+const focusedMenu = resolved(FocusMenuInput, Message.CompletedFocusMenuInput());
+
+/** The menu opened by its shortcut: ⌘K on macOS, Ctrl+K elsewhere. */
+const menuOpened = (s: ViewerSteps) =>
+  s.fireDocument("keydown", { ctrl: !IS_MAC, key: "k", meta: IS_MAC }).pipe(focusedMenu);
+
+/** The index in the menu's list, for `query`, of the first result that selects `isWanted`. */
+const placeOf = (model: Model, query: string, isWanted: (node: Node) => boolean): number =>
+  Option.getOrThrow(
+    Array.findFirstIndex(
+      menuResultsOf(
+        UiStruct.evolve(model, {
+          maybeMenu: () =>
+            Option.some({
+              active: 0,
+              maybeReturnFocus: Option.none(),
+              page: "root" as const,
+              query,
+            }),
+        }),
+      ),
+      (result) => MenuAction.guards.Select(result.action) && isWanted(result.action.node),
+    ),
+  );
+
+/** The model with the PINNED section pinned, as a click on its status line leaves it. */
+const pinnedIn = (model: Model): Model =>
+  UiStruct.evolve(model, {
+    reader: (reader) => UiStruct.evolve(reader, { maybePinned: () => Option.some(prd(PINNED)) }),
+  });
+
+const isNode = (wanted: Node) => (node: Node) => node.id === wanted.id;
+
+/** The model with the menu open on `query`, as typing it leaves it. */
+const typedIn = (model: Model, query: string): Model => {
+  const open = UiStruct.evolve(model, {
+    maybeMenu: () =>
+      Option.some({ active: 0, maybeReturnFocus: Option.none(), page: "root" as const, query }),
+  });
+  return UiStruct.evolve(open, {
+    maybeMenu: (menu) =>
+      Option.map(menu, (each) => UiStruct.evolve(each, { active: () => firstActiveOf(open) })),
+  });
+};
+
+/**
+ * The menu opened and the query typed, then moved with the arrow keys from the best match, which is
+ * active as the query is typed, to the result `isWanted` finds, but not yet run.
+ */
+const queriedFor =
+  (model: Model, query: string, isWanted: (node: Node) => boolean) => (s: ViewerSteps) => {
+    const steps = placeOf(model, query, isWanted) - firstActiveOf(typedIn(model, query));
+    const count = steps > 0 ? steps : -steps;
+    s.pipe(menuOpened).type(menuInput, query);
+    Array.forEach(
+      // `makeBy` makes at least one, so take the count from one more.
+      Array.take(
+        Array.makeBy(count + 1, () => 0),
+        count,
+      ),
+      () => {
+        s.keydown(menuInput, steps > 0 ? "ArrowDown" : "ArrowUp").pipe(scrolledMenu);
+      },
+    );
+    return s;
+  };
+
+/** Escape on the page, after the menu is closed: clears the search. */
+const escaped = (s: ViewerSteps) => s.fireDocument("keydown", { key: "Escape" });
 
 /**
  * A selected result scrolls its targets into view; the test answers for it. Effect UI matches a
@@ -118,6 +187,9 @@ const focusedSearchInput = resolved(FocusSearchInput, Message.CompletedFocusSear
 const scrolledTargets = (s: ViewerSteps) =>
   s.resolve(ScrollSearchTargets, Message.CompletedScrollSearchTargets());
 
+/** Enter on the active result: the menu closes and the search is that query, with the result active. */
+const run = (s: ViewerSteps) => s.keydown(menuInput, "Enter").pipe(scrolledTargets);
+
 const litPaths = inside(data("wire-layer"), both(tag("path"), data("lit")));
 const faintPaths = inside(data("wire-layer"), both(tag("path"), data("dimmed")));
 
@@ -125,17 +197,25 @@ it.effect(
   "selecting a PRD section scrolls the PRD to its heading and makes it current, keeping the pin",
   () =>
     Effect.gen(function* () {
+      const fuzzy = sectionNode("prd.viewer.fuzzy-search");
       const s = yield* viewerScene(reading);
       s.pipe(mounted(unmeasured))
         .click(statusLine(PINNED))
         .pipe(pushedUrl)
         .expect(heading(PINNED))
         .toHaveAttribute("data-current", "")
-        .type(searchBox, "fuzzy search")
-        .pipe(scrolledSearchResult)
+        .pipe(queriedFor(pinnedIn(reading), "fuzzy search", isNode(fuzzy)))
+        // While the menu is open the active result is previewed: it is current ahead of the pin.
+        .expect(heading("prd.viewer.fuzzy-search"))
+        .toHaveAttribute("data-current", "")
+        .expect(heading(PINNED))
+        .toHaveAttribute("data-current", false)
+        .expect(searched)
+        .toHaveCount(0)
+        .pipe(run)
         .expect(status)
         .toHaveText(Array.length(searchTrace(demoTrace, "fuzzy search")) + " results.")
-        // The active result is current ahead of the pin, outlined and marked in its heading.
+        // The chosen result is current ahead of the pin, outlined and marked in its heading.
         .expect(heading("prd.viewer.fuzzy-search"))
         .toHaveAttribute("data-searched", "active")
         .expect(heading("prd.viewer.fuzzy-search"))
@@ -146,13 +226,8 @@ it.effect(
         .toExist()
         .expect(statusLine(PINNED))
         .toHaveAttribute("aria-pressed", "true")
-        // Nothing is scrolled until a result is selected.
-        .keydown(searchBox, "Enter")
-        .expectHandled()
-        .pipe(scrolledTargets)
         // Escape clears the search and its marks; the pin is current again and is still pinned.
-        .keydown(searchBox, "Escape")
-        .expectHandled()
+        .pipe(escaped)
         .expect(searched)
         .toHaveCount(0)
         .expect(mark)
@@ -173,8 +248,7 @@ it.effect(
       s.pipe(mounted(measuredFor(MANIFEST)))
         .click(statusLine(PINNED))
         .pipe(pushedUrl)
-        .type(searchBox, "stkorder")
-        .pipe(scrolledSearchResult)
+        .pipe(queriedFor(pinnedIn(unfoldedReading), "stkorder", isNode(STACK_ORDER)), run)
         // The chain's first PRD section in document order, not the pin; the pin is untouched.
         .expect(heading(MANIFEST))
         .toHaveAttribute("data-current", "")
@@ -197,9 +271,6 @@ it.effect(
         .toHaveAttribute("data-dimmed", "")
         .expect(chip("t20"))
         .toHaveAttribute("data-dimmed", false)
-        .keydown(searchBox, "Enter")
-        .expectHandled()
-        .pipe(scrolledTargets)
         // Hovering is the top preview, and leaving it falls back to the search.
         .fire(chip("t9"), "mouseenter")
         .expect(chip("t20"))
@@ -209,7 +280,7 @@ it.effect(
         .toHaveAttribute("data-dimmed", false)
         .expect(litPaths)
         .toHaveCount(litWires)
-        .keydown(searchBox, "Escape")
+        .pipe(escaped)
         .expect(dimmed)
         .toHaveCount(0)
         .expect(litPaths)
@@ -221,14 +292,18 @@ it.effect(
 
 it.effect("a task scrolls its row and its chip, and its chain is the one previewed", () =>
   Effect.gen(function* () {
+    const t20 = taskNode("t20");
     const s = yield* viewerScene(unfoldedReading);
     s.pipe(mounted(measuredFor(MANIFEST)))
-      .type(searchBox, "stkorder")
-      .pipe(scrolledSearchResult)
-      .keydown(searchBox, "ArrowDown")
-      .pipe(scrolledSearchResult)
+      .pipe(queriedFor(unfoldedReading, "stkorder", isNode(t20)))
+      // Moving to it previews its chain behind the menu, before it is chosen.
       .expect(heading(MANIFEST))
       .toHaveAttribute("data-current", "")
+      .expect(litPaths)
+      .toHaveCount(2)
+      .expect(chip("t9"))
+      .toHaveAttribute("data-dimmed", "")
+      .pipe(run)
       .expect(row("t20"))
       .toHaveAttribute("data-searched", "active")
       .expect(chip("t20"))
@@ -238,10 +313,7 @@ it.effect("a task scrolls its row and its chip, and its chain is the one preview
       .expect(litPaths)
       .toHaveCount(2)
       .expect(chip("t9"))
-      .toHaveAttribute("data-dimmed", "")
-      .keydown(searchBox, "Enter")
-      .expectHandled()
-      .pipe(scrolledTargets);
+      .toHaveAttribute("data-dimmed", "");
   }),
 );
 
@@ -249,29 +321,27 @@ it.effect(
   "a spec section that implements no PRD section opens in the detail panel, and clearing keeps it open",
   () =>
     Effect.gen(function* () {
+      const format = sectionNode("spec.format");
       const s = yield* viewerScene(reading);
       s.pipe(mounted(unmeasured))
         .click(statusLine(PINNED))
         .pipe(pushedUrl)
-        .type(searchBox, "format")
-        .pipe(scrolledSearchResult)
+        .pipe(queriedFor(pinnedIn(reading), "format", isNode(format)))
         // Moving to it only previews: it has no card, so the pin stays current and nothing opens.
         .expect(heading(PINNED))
         .toHaveAttribute("data-current", "")
         .expect(panel)
         .toBeAbsent()
-        .keydown(searchBox, "Enter")
-        .expectHandled()
+        .keydown(menuInput, "Enter")
         .pipe(pushedUrl)
         .expectMount(PressDivider({ pane: "detail" }))
         .expect(panel)
         .toHaveAttribute("data-detail-id", "spec.format")
         .expect(heading(PINNED))
         .toHaveAttribute("data-current", "")
-        .keydown(searchBox, "Escape")
-        .expectHandled()
-        .expect(searchBox)
-        .toHaveValue("")
+        .pipe(escaped)
+        .expect(data("search-query"))
+        .toHaveText("Search sections and tasks")
         .expect(panel)
         .toHaveAttribute("data-detail-id", "spec.format")
         .expect(statusLine(PINNED))
@@ -279,25 +349,21 @@ it.effect(
     }),
 );
 
-it.effect(
-  "a click on a result selects it and returns focus to search, and a task result does not open the panel",
-  () =>
-    Effect.gen(function* () {
-      const s = yield* viewerScene(reading);
-      s.pipe(mounted(unmeasured))
-        .type(searchBox, "stkorder")
-        .pipe(scrolledSearchResult)
-        .click(option(taskNode("t20")))
-        .pipe(scrolledTargets, focusedSearchInput)
-        .expect(option(taskNode("t20")))
-        .toHaveAttribute("aria-selected", "true")
-        .expect(row("t20"))
-        .toHaveAttribute("data-searched", "active")
-        .expect(panel)
-        .toBeAbsent()
-        .expect(data("pins"))
-        .toHaveCount(0);
-    }),
+it.effect("a click on a result selects it, and a task result does not open the panel", () =>
+  Effect.gen(function* () {
+    const t20 = taskNode("t20");
+    const s = yield* viewerScene(reading);
+    s.pipe(mounted(unmeasured), menuOpened)
+      .type(menuInput, "stkorder")
+      .click(data("menu-option", `${placeOf(reading, "stkorder", isNode(t20))}`))
+      .pipe(scrolledTargets)
+      .expect(row("t20"))
+      .toHaveAttribute("data-searched", "active")
+      .expect(panel)
+      .toBeAbsent()
+      .expect(data("pins"))
+      .toHaveCount(0);
+  }),
 );
 
 /** The first result of the query that is prose in a section of the document. */
@@ -323,11 +389,10 @@ it.effect(
       const found = proseOf("trailer", isPrd);
       const offset = Option.getOrThrow(found.maybeOffset);
       const s = yield* viewerScene(reading);
-      s.pipe(mounted(unmeasured))
-        .type(searchBox, "trailer")
-        .pipe(scrolledSearchResult)
-        .click(option(found.node))
-        .pipe(scrolledTargets, focusedSearchInput)
+      s.pipe(mounted(unmeasured), menuOpened)
+        .type(menuInput, "trailer")
+        .click(data("menu-option", `${placeOf(reading, "trailer", isNode(found.node))}`))
+        .pipe(scrolledTargets)
         .expect(inside(data("block", "prd:" + offset), mark))
         .toExist()
         .expect(heading(found.node.id))
@@ -394,17 +459,18 @@ it.effect("a query with no match says so and leaves the panes usable and undimme
     s.pipe(mounted(unmeasured))
       .click(statusLine(PINNED))
       .pipe(pushedUrl)
-      .type(searchBox, "zzzzqqqq")
-      .expect(status)
-      .toHaveText("No results.")
+      .pipe(menuOpened)
+      .type(menuInput, "zzzzqqqq")
+      .expect(data("menu-empty"))
+      .toHaveText('No matches for "zzzzqqqq"')
       .expect(heading(PINNED))
       .toHaveAttribute("data-current", "")
       .expect(dimmed)
       .toHaveCount(0)
       .expect(searched)
       .toHaveCount(0)
-      .keydown(searchBox, "Enter")
-      .expectHandled()
+      .keydown(menuInput, "Enter")
+      .keydown(menuInput, "Escape")
       .click(statusLine(PINNED))
       .pipe(pushedUrl)
       .expect(statusLine(PINNED))

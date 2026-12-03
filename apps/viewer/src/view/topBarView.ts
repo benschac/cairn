@@ -55,7 +55,7 @@ export const topBarView = (h: Html.H<Message>, trace: Trace, model: Model, prese
     .children(
       brandView(h),
       h.span.attr("data-feature", "").children(trace.feature),
-      searchView(h, trace, model.search),
+      searchView(h, model.search),
       switchView(h, {
         id: "models-switch",
         isChecked: model.isShowingModels,

@@ -43,7 +43,7 @@ it.effect("the top bar names prddd and the feature, and shows the search and who
       .toHaveText("prddd")
       .expect(inside(data("topbar"), data("feature")))
       .toHaveText(demoTrace.feature)
-      .expect(byRole("combobox", { name: "Search sections and tasks" }))
+      .expect(byRole("button", { name: "Search sections and tasks" }))
       .toExist()
       .expect(byRole("status"))
       .toHaveText("Nobody else is here.");

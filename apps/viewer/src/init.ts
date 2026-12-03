@@ -23,7 +23,7 @@ import { LoadTrace, type Return } from "./update.ts";
 import { type Url } from "./url.ts";
 
 /** The hosted build at an address: nobody known yet, on the screen the address names. */
-const hostedAt = (url?: Url): HostedModel => ({
+export const hostedAt = (url?: Url): HostedModel => ({
   account: Account.Checking(),
   docLinks: NO_DOC_LINKS,
   documents: NO_DOCUMENTS,
@@ -70,6 +70,7 @@ export const init = (url?: Url): Return => {
       detail: [],
       isShowingModels: true,
       clipboard: Clipboard.Idle({ request: 0 }),
+      maybeMenu: Option.none(),
       maybeLinkNotice: Result.match(opened, {
         onFailure: (error) => noticeOf(Result.fail(error)),
         onSuccess: () => Option.none(),

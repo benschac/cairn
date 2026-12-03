@@ -9,7 +9,7 @@ import { demoTrace } from "../src/demo.ts";
 import { RenderDiff, linesFromText, linesTextOf } from "../src/diff.ts";
 import { Message } from "../src/message.ts";
 import { Screen } from "../src/model.ts";
-import { indexOf } from "../src/search.ts";
+import { indexOf, queried } from "../src/search.ts";
 import { openLink, update } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 import {
@@ -111,10 +111,9 @@ it.effect("a search mark inside the passage still shows, inside the passage's ma
     const word = Option.getOrThrow(
       Array.last(Array.sort(prdPassage.words, Order.mapInput(Order.Number, String.length))),
     );
-    const searching = update(
-      linked([passageStep(prdPassage)]),
-      Message.ChangedSearchQuery({ query: word }),
-    ).model;
+    const searching = UiStruct.evolve(linked([passageStep(prdPassage)]), {
+      search: (search) => queried(search, Option.some(demoTrace), word),
+    });
     const s = yield* viewerScene(searching);
     s.pipe(readerMounted)
       .expect(inside(passageMark, data("search-match")))

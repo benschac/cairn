@@ -5,15 +5,18 @@ import { Message } from "../message.ts";
 
 /**
  * Escape, unless something handled it first: the search input prevents the default of a key it
- * handles, so its own Escape clears the search and goes no further.
+ * handles, so its own Escape clears the search and goes no further. An Escape that cancels an
+ * input method's composition is the method's.
  */
 export const escapeMessage = (event: {
   readonly key: string;
   readonly defaultPrevented: boolean;
+  readonly composing?: boolean;
 }): Option.Option<Message> =>
   Option.liftPredicate(
     event,
-    ({ defaultPrevented, key }) => key === "Escape" && !defaultPrevented,
+    ({ composing, defaultPrevented, key }) =>
+      key === "Escape" && !defaultPrevented && composing !== true,
   ).pipe(Option.map(() => Message.PressedEscape()));
 
 /** The page's Escape, from the document Effect UI's host listens to. */

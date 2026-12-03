@@ -22,7 +22,13 @@ import {
   shownCommitOf,
   taskOf,
 } from "./codeView.ts";
-import { FetchPatch, FetchSession, FocusSearchInput, ScrollSearchResult } from "./command.ts";
+import {
+  FetchPatch,
+  FetchSession,
+  FocusMenuInput,
+  FocusMenuReturn,
+  ScrollMenuResult,
+} from "./command.ts";
 import {
   DETAIL_HEADING_ID,
   cutBackTo,
@@ -48,6 +54,17 @@ import { History, Reading } from "./hosted/historyModel.ts";
 import type { HostedModel } from "./hosted/model.ts";
 import { hostedUpdate } from "./hosted/update.ts";
 import { isDemoBuild, loadTraceOnce } from "./load.ts";
+import {
+  MENU_TRIGGER_ID,
+  MenuAction,
+  activeResultOf,
+  commandMessageOf,
+  firstActiveOf,
+  menuResultsOf,
+  trunksOf,
+  wrappedIndex,
+  type MenuResult,
+} from "./menu.ts";
 import { CopyTarget, dismissCopy, finishCopy, startCopy } from "./clipboard.ts";
 import { Message } from "./message.ts";
 import { keptReaders, readersOf } from "./readers.ts";
@@ -66,18 +83,17 @@ import {
   loadedTraceOf,
   settledTrace,
   type CodeScreen,
+  type Menu,
   type Model,
 } from "./model.ts";
 import {
   NO_SEARCH,
-  activeNodeOf,
+  SearchState,
   resultsOf,
   chosen,
-  moved,
   queried,
   refreshed,
   resultOf,
-  type SearchState,
 } from "./search.ts";
 import { Resize, deltaOf, dividerUsed, draggedTo, fittedTo, resized, stepOf } from "./panes.ts";
 import type { Trail } from "./detail.ts";
@@ -642,7 +658,7 @@ const resizeByPointer = (resize: Resize, pointerId: number) =>
  * A result chosen by Enter or a click in the reader: it is active, which makes its first PRD
  * section current while it stays so. Its place in each pane is brought into view. A spec section
  * that implements no PRD section has no card to go to, so it opens in the detail panel, the one
- * case where a result opens the panel. Nothing here moves focus: it stays in the search input.
+ * case where a result opens the panel. Nothing here moves focus.
  */
 const selectedInReader = (model: Model, node: Node): Return => {
   const chosenModel = UiStruct.evolve(model, {
@@ -671,19 +687,11 @@ const selectedInReader = (model: Model, node: Node): Return => {
   );
 };
 
-/** A result chosen by Enter or a click: it is active; only the reader has results to scroll to. */
+/** A result chosen in the menu: it is active; only the reader has results to scroll to. */
 const selectedResult = (model: Model, node: Node): Return =>
   Screen.guards.Reader(model.screen)
     ? selectedInReader(model, node)
     : { model: UiStruct.evolve(model, { search: (search) => chosen(search, node) }) };
-
-/** The model with this search, and the list scrolled to its active result so it is not offscreen. */
-const searchedWith = (model: Model, search: SearchState) => ({
-  commands: Array.map(Array.fromOption(activeNodeOf(search)), (node) =>
-    ScrollSearchResult.make({ node }),
-  ),
-  model: UiStruct.evolve(model, { search: () => search }),
-});
 
 /** A pinned section is unpinned by a second click on its status line; any other becomes the pin. */
 const pinToggled = (maybePinned: Option.Option<PrdSectionId>, id: PrdSectionId) =>
@@ -872,7 +880,144 @@ const copyLink = (model: Model, path: string): Return => {
   };
 };
 
-const updated = (model: Model, message: Message) =>
+// THE COMMAND MENU
+
+const issuedBy = (result: Return): ReadonlyArray<Command.Issued<Message, never, never, "Effect">> =>
+  Option.getOrElse(Option.fromUndefinedOr(result.commands), () => []);
+
+/** The menu open on its first page, with nothing typed, and its input focused. */
+const menuOpened = (model: Model, maybeReturnFocus: Option.Option<string>): Return => ({
+  commands: [FocusMenuInput.make()],
+  model: UiStruct.evolve(model, {
+    maybeMenu: () => Option.some({ active: 0, maybeReturnFocus, page: "root", query: "" }),
+  }),
+});
+
+/** The menu closed, and focus given back to the element it opened from. */
+const menuClosed = (model: Model): Return =>
+  Option.match(model.maybeMenu, {
+    onNone: () => ({ model }),
+    onSome: ({ maybeReturnFocus }) => ({
+      commands: Array.map(Array.fromOption(maybeReturnFocus), (id) => FocusMenuReturn.make({ id })),
+      model: UiStruct.evolve(model, { maybeMenu: () => Option.none() }),
+    }),
+  });
+
+/** The open menu changed; with no menu open there is nothing to change. */
+const inMenu = (model: Model, change: (menu: Menu) => Menu): Model =>
+  Option.match(model.maybeMenu, {
+    onNone: () => model,
+    onSome: (menu) => UiStruct.evolve(model, { maybeMenu: () => Option.some(change(menu)) }),
+  });
+
+/** Every finished trunk open, or every one folded. */
+const trunksSet = (model: Model, isOpen: boolean): Model =>
+  UiStruct.evolve(model, {
+    reader: (reader) =>
+      UiStruct.evolve(reader, {
+        unfolded: () =>
+          Record.fromEntries(Array.map(trunksOf(model), (trunk) => [trunk.root, isOpen] as const)),
+      }),
+  });
+
+/** The menu's first page, with nothing typed and the first result active. */
+const firstPage = (menu: Menu): Menu =>
+  UiStruct.evolve(menu, { active: () => 0, page: () => "root", query: () => "" });
+
+/** Up or Down: the next result, wrapping at the ends, scrolled to so it is not offscreen. */
+const menuMoved = (model: Model, step: -1 | 1): Return => {
+  const count = Array.length(menuResultsOf(model));
+  const moved = inMenu(model, (menu) =>
+    UiStruct.evolve(menu, { active: (active) => wrappedIndex(active, step, count) }),
+  );
+  return {
+    commands: Array.flatMap(Array.fromOption(moved.maybeMenu), (menu) =>
+      count > 0 ? [ScrollMenuResult.make({ index: menu.active })] : [],
+    ),
+    model: moved,
+  };
+};
+
+/**
+ * Enter or a click: the result runs. A search result closes the menu and sets the search to the
+ * query, with the result active, as selecting it in fuzzy search does; a list with no query is
+ * searched for the result's title. A command closes the menu and sends its message, except one
+ * that opens a page.
+ */
+const menuRan = (model: Model, menu: Menu, result: MenuResult): Return =>
+  MenuAction.match(result.action, {
+    Run: ({ command }) =>
+      Option.match(commandMessageOf(model, command), {
+        onNone: () => ({ model }),
+        onSome: (message) => {
+          // A page's command keeps the menu open on that page.
+          if (Message.is("OpenedMenuPage")(message)) {
+            return updated(model, message);
+          }
+          const closed = menuClosed(model);
+          const ran = updated(closed.model, message);
+          return { commands: Array.appendAll(issuedBy(closed), issuedBy(ran)), model: ran.model };
+        },
+      }),
+    Select: ({ node }) => {
+      const closed = menuClosed(model);
+      const query = String.isEmpty(String.trim(menu.query)) ? result.title : menu.query;
+      const selected = selectedResult(
+        UiStruct.evolve(closed.model, {
+          search: (search) => queried(search, traceOf(model), query),
+        }),
+        node,
+      );
+      return {
+        commands: Array.appendAll(issuedBy(closed), issuedBy(selected)),
+        model: selected.model,
+      };
+    },
+  });
+
+/** Escape, or Backspace on an empty query: back to the first page; from the first page, closed. */
+const menuEscaped = (model: Model): Return =>
+  Option.match(model.maybeMenu, {
+    onNone: () => ({ model }),
+    onSome: (menu) =>
+      menu.page === "root" ? menuClosed(model) : { model: inMenu(model, firstPage) },
+  });
+
+/**
+ * Escape on the reader: with the detail panel open it goes back one step, which closes the panel
+ * at the first; then an open links list closes; then a chain in the stacks pane gives way to every
+ * stack; otherwise it unpins, which takes a linked PRD passage with the pin, and clears a linked
+ * stack's focus. On any other screen it does nothing.
+ */
+const escapedOnReader = (model: Model): Return =>
+  Screen.guards.Reader(model.screen)
+    ? Array.match(model.detail, {
+        onEmpty: () =>
+          Option.isSome(model.reader.maybeLinksOpen)
+            ? {
+                model: UiStruct.evolve(model, {
+                  reader: (reader) =>
+                    UiStruct.evolve(reader, { maybeLinksOpen: () => Option.none() }),
+                }),
+              }
+            : Option.isSome(model.reader.maybeChained)
+              ? { model: withoutChain(model) }
+              : {
+                  model: UiStruct.evolve(unmarked(model), {
+                    clipboard: dismissCopy,
+                    reader: (reader) =>
+                      UiStruct.evolve(reader, {
+                        maybeFocus: () => Option.none(),
+                        maybePassage: Option.filter((passage) => !isPrdSection(passage.section)),
+                        maybePinned: () => Option.none(),
+                      }),
+                  }),
+                },
+        onNonEmpty: (trail) => detailTrailed(model, wentBack(trail)),
+      })
+    : { model };
+
+const updated = (model: Model, message: Message): Return =>
   Message.match(message, {
     // Back, Forward or a hash change opens the address's link without writing history. The address
     // of what is already open, such as the viewer's own entry, does nothing, except that it drops a
@@ -1055,17 +1200,6 @@ const updated = (model: Model, message: Message) =>
           UiStruct.evolve(reader, { isLinksTransitive: (isTransitive) => !isTransitive }),
       }),
     }),
-    // A click takes focus from the input, so it goes back: the keyboard stays in search.
-    ClickedSearchResult: ({ node }) => {
-      const selected = selectedResult(model, node);
-      return {
-        commands: Array.append(
-          Option.getOrElse(Option.fromNullishOr(selected.commands), () => []),
-          FocusSearchInput.make(),
-        ),
-        model: selected.model,
-      };
-    },
     // A turn opens and closes; a turn that was never opened counts as closed. Opening it marks
     // its hunks in the diff, which scrolls to the first; closing the marked turn clears the marks.
     ClickedTurn: ({ id }) => {
@@ -1100,10 +1234,68 @@ const updated = (model: Model, message: Message) =>
     ClickedModelsSwitch: () => ({
       model: UiStruct.evolve(model, { isShowingModels: Boolean.not }),
     }),
+    // The toolbar's search box opens the menu; focus returns to it when the menu closes.
+    ClickedMenuTrigger: () =>
+      Option.isSome(model.maybeMenu) ? { model } : menuOpened(model, Option.some(MENU_TRIGGER_ID)),
+    ClickedMenuBackdrop: () => menuClosed(model),
+    PressedMenuShortcut: ({ maybeReturnFocus }) =>
+      Option.isSome(model.maybeMenu) ? menuClosed(model) : menuOpened(model, maybeReturnFocus),
+    // A new query makes the best match active.
+    ChangedMenuQuery: ({ query }) => {
+      const typed = inMenu(model, (menu) =>
+        UiStruct.evolve(menu, { active: () => 0, query: () => query }),
+      );
+      return {
+        model: inMenu(typed, (menu) =>
+          UiStruct.evolve(menu, { active: () => firstActiveOf(typed) }),
+        ),
+      };
+    },
+    OpenedMenuPage: ({ page }) => ({
+      // A click on a page's result took focus from the input, so it goes back.
+      commands: [FocusMenuInput.make()],
+      model: inMenu(model, (menu) =>
+        UiStruct.evolve(menu, { active: () => 0, page: () => page, query: () => "" }),
+      ),
+    }),
+    PressedMenuArrowDown: () => menuMoved(model, 1),
+    PressedMenuArrowUp: () => menuMoved(model, -1),
+    PressedMenuEnter: () =>
+      Option.match(Option.all({ menu: model.maybeMenu, result: activeResultOf(model) }), {
+        onNone: () => ({ model }),
+        onSome: ({ menu, result }) => menuRan(model, menu, result),
+      }),
+    PressedMenuEscape: () => menuEscaped(model),
+    PressedMenuBackspace: () =>
+      Option.exists(model.maybeMenu, (menu) => String.isEmpty(menu.query))
+        ? menuEscaped(model)
+        : { model },
+    PressedMenuTab: () => ({ model }),
+    // Focus left the input without the menu closing, as a click on a heading does: it comes back.
+    BlurredMenuInput: () =>
+      Option.isSome(model.maybeMenu) ? { commands: [FocusMenuInput.make()], model } : { model },
+    ClickedFoldTrunks: () => ({ model: trunksSet(model, false) }),
+    ClickedUnfoldTrunks: () => ({ model: trunksSet(model, true) }),
+    HoveredMenuResult: ({ index }) => ({
+      model: inMenu(model, (menu) => UiStruct.evolve(menu, { active: () => index })),
+    }),
+    ClickedMenuResult: ({ index }) =>
+      Option.match(
+        Option.all({
+          menu: model.maybeMenu,
+          result: Array.get(menuResultsOf(model), index),
+        }),
+        {
+          onNone: () => ({ model }),
+          onSome: ({ menu, result }) =>
+            menuRan(
+              inMenu(model, (current) => UiStruct.evolve(current, { active: () => index })),
+              menu,
+              result,
+            ),
+        },
+      ),
     // The room is unknown once the socket is gone, so nobody is shown and you are no one.
-    // A new query makes the first result active, so the list goes back to it.
-    ChangedSearchQuery: ({ query }) =>
-      searchedWith(model, queried(model.search, loadedTraceOf(model.trace), query)),
     ClosedPresence: () => ({
       model: UiStruct.evolve(model, {
         presenceConnection: () => PresenceConnection.Disconnected(),
@@ -1133,8 +1325,9 @@ const updated = (model: Model, message: Message) =>
     }),
     CompletedFocusDetailHeading: () => ({ model }),
     CompletedScrollPrdSection: () => ({ model }),
-    CompletedFocusSearchInput: () => ({ model }),
-    CompletedScrollSearchResult: () => ({ model }),
+    CompletedFocusMenuInput: () => ({ model }),
+    CompletedFocusMenuReturn: () => ({ model }),
+    CompletedScrollMenuResult: () => ({ model }),
     CompletedScrollSearchTargets: () => ({ model }),
     CompletedScrollLinkTargets: () => ({ model }),
     // Until a person moves its divider, the stacks pane is as wide as its chart.
@@ -1203,47 +1396,18 @@ const updated = (model: Model, message: Message) =>
         onSome: () => UiStruct.evolve(model, { resize: () => Resize.Idle() }),
       }),
     }),
-    // It is the reader's key: on any other screen it does nothing. With the detail panel open it
-    // goes back one step, which closes the panel at the first; then an open links list closes;
-    // then a chain in the stacks pane gives way to every stack; otherwise it unpins, which takes a
-    // linked PRD passage with the pin, and clears a linked stack's focus.
+    // An open menu takes it first: it goes back a page or closes, and nothing behind it changes.
+    // Then a search clears, as it does from the search it was made in. The rest is the reader's key:
+    // on any other screen it does nothing. With the detail panel open it goes back one step, which
+    // closes the panel at the first; then an open links list closes; then a chain in the stacks
+    // pane gives way to every stack; otherwise it unpins, which takes a linked PRD passage with
+    // the pin, and clears a linked stack's focus.
     PressedEscape: () =>
-      Screen.guards.Reader(model.screen)
-        ? Array.match(model.detail, {
-            onEmpty: () =>
-              Option.isSome(model.reader.maybeLinksOpen)
-                ? {
-                    model: UiStruct.evolve(model, {
-                      reader: (reader) =>
-                        UiStruct.evolve(reader, { maybeLinksOpen: () => Option.none() }),
-                    }),
-                  }
-                : Option.isSome(model.reader.maybeChained)
-                  ? { model: withoutChain(model) }
-                  : {
-                      model: UiStruct.evolve(unmarked(model), {
-                        clipboard: dismissCopy,
-                        reader: (reader) =>
-                          UiStruct.evolve(reader, {
-                            maybeFocus: () => Option.none(),
-                            maybePassage: Option.filter(
-                              (passage) => !isPrdSection(passage.section),
-                            ),
-                            maybePinned: () => Option.none(),
-                          }),
-                      }),
-                    },
-            onNonEmpty: (trail) => detailTrailed(model, wentBack(trail)),
-          })
-        : { model },
-    PressedSearchArrowDown: () => searchedWith(model, moved(model.search, 1)),
-    PressedSearchArrowUp: () => searchedWith(model, moved(model.search, -1)),
-    PressedSearchEnter: () =>
-      Option.match(activeNodeOf(model.search), {
-        onNone: () => ({ model }),
-        onSome: (node) => selectedResult(model, node),
-      }),
-    PressedSearchEscape: () => ({ model: UiStruct.evolve(model, { search: () => NO_SEARCH }) }),
+      Option.isSome(model.maybeMenu)
+        ? menuEscaped(model)
+        : !SearchState.guards.Blank(model.search)
+          ? { model: UiStruct.evolve(model, { search: () => NO_SEARCH }) }
+          : escapedOnReader(model),
     // A patch that arrived stays in the model, loaded or failed, so selecting it again draws it
     // without a fetch, or fetches it again after a failure. A link waiting for data is resolved again.
     ReceivedPatch: ({ path, result }) =>

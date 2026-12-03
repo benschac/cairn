@@ -1,4 +1,5 @@
 import type { Participant, Trace } from "@prddd/contract";
+import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 import { Array, Option } from "effect";
 
@@ -9,6 +10,7 @@ import { PresenceConnection, Screen, TraceData, loadedTraceOf, type Model } from
 import { labelOf } from "../readers.ts";
 import { hostedView } from "../hosted/view/shellView.ts";
 import { codeView, type CodeMessages } from "./codeView.ts";
+import { menuView } from "./menuView.ts";
 import { readerView } from "./readerView.ts";
 
 const joinedText = (others: ReadonlyArray<Participant>) =>
@@ -47,9 +49,16 @@ const alertView = (h: Html.H<Message>, error: string) => h.p.attr("role", "alert
  */
 export const view = (h: Html.H<Message>, model: Model) =>
   Option.match(model.maybeHosted, {
-    onNone: () => viewerView(h, model),
+    onNone: () => withMenuView(h, model, viewerView(h, model)),
     onSome: (hosted) => hostedView(h, model, hosted),
   });
+
+/** The screen, and over it the command menu while it is open. */
+const withMenuView = (h: Html.H<Message>, model: Model, screen: View.Content<Message>) =>
+  h.div.attr("style", styleText({ display: "contents" })).children(
+    screen,
+    Array.map(Array.fromOption(model.maybeMenu), (menu) => menuView(h, model, menu)),
+  );
 
 const viewerView = (h: Html.H<Message>, model: Model) =>
   Screen.match(model.screen, {
