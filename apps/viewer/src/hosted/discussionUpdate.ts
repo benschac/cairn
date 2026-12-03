@@ -276,9 +276,9 @@ const threadOpened = (model: Model, hosted: HostedModel, thread: NoteId): Return
   model: withDiscussion(
     model,
     hosted,
+    // A refusal stays: it names its thread, which alone shows it, so going back to that thread still says why.
     UiStruct.evolve(hosted.discussion, {
       composer: (composer) => composerAfterOpening(composer, thread),
-      maybeRefusal: () => Option.none(),
     }),
     onThread(thread),
   ),

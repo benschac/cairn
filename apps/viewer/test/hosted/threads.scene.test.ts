@@ -153,7 +153,7 @@ const remembered = (s: ViewerSteps) =>
   );
 
 /** Ada opens the PRD with `access`; its threads are still on their way. */
-const opening = (access: string, path = PATH) =>
+const opening = (access: string, path = PATH, markdown = MARKDOWN) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
       maybeUrl: urlFromString(`https://prddd.test${path}`),
@@ -165,7 +165,7 @@ const opening = (access: string, path = PATH) =>
       documentsMessage(
         DocumentsMessage.SettledLoadDocument({
           document: DOC.id,
-          result: Result.succeed(viewOf(DOC, MARKDOWN, access)),
+          result: Result.succeed(viewOf(DOC, markdown, access)),
         }),
       ),
     );
@@ -179,9 +179,10 @@ const reading = (
   access: string,
   threads: ReadonlyArray<ReturnType<typeof threadOf>> = [],
   path = PATH,
+  markdown = MARKDOWN,
 ) =>
   Effect.gen(function* () {
-    const s = yield* opening(access, path);
+    const s = yield* opening(access, path, markdown);
     s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, threads));
     return s;
   });
@@ -1008,6 +1009,9 @@ it.effect("a refused resolve is told in its own thread, not in the one open when
       );
       s.expect(data("comment", OTHER)).toHaveText(containing("And this one?"));
       s.expect(data("thread-refusal")).toBeAbsent();
+      // Back in the thread it was for, the refusal says why the resolve did not happen.
+      s.click(thread(ROOT));
+      s.expect(data("thread-refusal")).toHaveText("You can only read this PRD.");
     }),
   ),
 );
@@ -1178,4 +1182,25 @@ it.effect("an answer to an earlier reply does not settle the reply sent after it
       s.expect(replyField).toBeAbsent();
     }),
   ),
+);
+
+it.effect(
+  "a marked passage inside a link stays the link's, and the heading's button opens its thread",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* reading(
+          "comment",
+          [threadOf([commentOf(ROOT, BO, "Which version?")])],
+          PATH,
+          "# Roadmap\n\n## Goal\n\nShip the [first version](https://example.com/v1), then the second.\n",
+        );
+        const linked = inside(byRole("link", { name: QUOTE }), data("thread", ROOT));
+        s.expect(linked).toHaveText(QUOTE);
+        // Not a control inside the link: no button named for the passage, nothing to tab to.
+        s.expect(byRole("button", { name: QUOTE })).toBeAbsent();
+        s.click(thread(ROOT));
+        s.expect(data("comment", ROOT)).toHaveText(containing("Which version?"));
+      }),
+    ),
 );

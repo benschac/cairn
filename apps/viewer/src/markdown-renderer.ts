@@ -409,8 +409,15 @@ export interface SectionHooks<Message> {
    * in order and apart: each is drawn by `threadMark`, around any other mark inside it.
    */
   readonly threaded?: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
-  /** What a thread's stretch renders as, given the thread's root and what the stretch holds. */
-  readonly threadMark?: (root: string, shown: Rendered<Message>) => Rendered<Message>;
+  /**
+   * What a thread's stretch renders as, given the thread's root, what the stretch holds, and whether
+   * it is inside a link, where it must not be a control of its own.
+   */
+  readonly threadMark?: (
+    root: string,
+    shown: Rendered<Message>,
+    isInLink: boolean,
+  ) => Rendered<Message>;
   /** What a matched stretch of text renders as. */
   readonly markView?: (text: string) => View.Content<Message>;
   /** Attributes for a prose block that holds marks, given its offset in the markdown. */
@@ -439,7 +446,13 @@ interface RenderContext<Message> {
   readonly marks: Marks;
   readonly linked: Record.ReadonlyRecord<string, ReadonlyArray<Range>>;
   readonly threaded: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
-  readonly threadMark: (root: string, shown: Rendered<Message>) => Rendered<Message>;
+  readonly threadMark: (
+    root: string,
+    shown: Rendered<Message>,
+    isInLink: boolean,
+  ) => Rendered<Message>;
+  /** Whether what is rendered is a link's text. */
+  readonly isInLink: boolean;
   readonly textView: (text: string) => Rendered<Message>;
   readonly markView: (text: string) => View.Content<Message>;
   readonly blockAttributesOf: (offset: number) => HookAttributes;
@@ -542,7 +555,7 @@ const leafView = <Message>(
         segment.isMatch
           ? Option.match(Array.get(roots, matched), {
               onNone: () => shown,
-              onSome: (root) => context.threadMark(root, shown),
+              onSome: (root) => context.threadMark(root, shown, context.isInLink),
             })
           : shown,
       ];
@@ -943,7 +956,9 @@ const render = <Message>(
       link: (node) => {
         // A button inside a link is not valid, so an ID in a link's text stays text.
         const text = renderInline(
-          Struct.evolve(context, { prdReference: () => () => Option.none() }),
+          Struct.evolve(Struct.assign(context, { isInLink: true }), {
+            prdReference: () => () => Option.none(),
+          }),
           node.children,
           at,
         );
@@ -1187,6 +1202,7 @@ const contextOf = <Message>(
   docLink,
   h,
   headingOffset,
+  isInLink: false,
   itemAnnotation,
   itemAttributesOf,
   linked,
