@@ -1,4 +1,5 @@
 import { defaultConfig, type Config as PrdddConfig } from "@prddd/contract";
+import { agentBlockOf } from "@prddd/core/agent-block";
 import {
   Array,
   Config,
@@ -14,16 +15,18 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { AGENTS_PATH, SKILL_PATH, shippedAgentFiles } from "./agent-files.ts";
 import { CliNotFound } from "./cli-model.ts";
 import { MainCheckout } from "./main-checkout.ts";
 import { DEFAULT_KEY_VARIABLES } from "./models.ts";
+import { CLI_VERSION } from "./observability.ts";
 import { CAIRN_DIRECTORY, loadConfig } from "./workspace.ts";
 
 /** How a check came out: `warn` is reported but does not fail `prd doctor`. */
 export type CheckLevel = "ok" | "warn" | "fail";
 
 export interface CheckResult {
-  readonly name: "git" | "config" | "planner";
+  readonly name: "git" | "config" | "planner" | "agent-files";
   readonly level: CheckLevel;
   readonly message: string;
 }
@@ -179,6 +182,87 @@ const plannerCheck = Effect.fn("doctor.planner")(function* ({ planner }: PrdddCo
   );
 });
 
+/**
+ * The text of `relative` under `root`, with a leading byte order mark kept, or nothing when there is no
+ * such file. Anything else in the way, or a read that fails, is a message for the report.
+ */
+const textIn = Effect.fn("doctor.textIn")(function* (root: string, relative: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const location = path.join(root, relative);
+  const info = yield* fs.stat(location).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+    Effect.result,
+  );
+  if (Result.isFailure(info))
+    return Result.fail(
+      `Could not read ${relative}: ${info.failure.message} Check its permissions.`,
+    );
+  if (Option.isNone(info.success)) return Result.succeed(Option.none<string>());
+  if (info.success.value.type !== "File")
+    return Result.fail(
+      `${relative} is not a regular file, so prd init cannot refresh it. Fix it by hand.`,
+    );
+  return yield* fs.readFile(location).pipe(
+    Effect.map((bytes) =>
+      Result.succeed(Option.some(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes))),
+    ),
+    Effect.catch((error) =>
+      Effect.succeed(
+        Result.fail(`Could not read ${relative}: ${error.message} Check its permissions.`),
+      ),
+    ),
+  );
+});
+
+const sameLines = Array.makeEquivalence(String.Equivalence);
+
+/**
+ * Whether the repo's copies of the skill and the `AGENTS.md` block are the ones the installed prddd
+ * ships. A copy that differs, or is missing while the other is there, is a `warn`: prddd still runs
+ * with an old skill, and a repo may have chosen `--no-agent-files`.
+ */
+const agentFilesCheck = Effect.fn("doctor.agentFiles")(function* (root: string) {
+  const shipped = yield* shippedAgentFiles.pipe(Effect.result);
+  if (Result.isFailure(shipped))
+    return check(
+      "agent-files",
+      "warn",
+      `Could not read the skill and block that prddd ships: ${shipped.failure.message} Reinstall prddd.`,
+    );
+  const skillRead = yield* textIn(root, SKILL_PATH);
+  const agentsRead = yield* textIn(root, AGENTS_PATH);
+  if (Result.isFailure(skillRead)) return check("agent-files", "warn", skillRead.failure);
+  if (Result.isFailure(agentsRead)) return check("agent-files", "warn", agentsRead.failure);
+  const skill = skillRead.success;
+  const block = Option.flatMap(agentsRead.success, agentBlockOf);
+  if (Option.isNone(skill) && Option.isNone(block))
+    return check("agent-files", "warn", "not installed. Run prd init to add them.");
+  const stale = Array.getSomes([
+    Option.exists(skill, (text) => text === shipped.success.skill)
+      ? Option.none<string>()
+      : Option.some(SKILL_PATH),
+    Option.exists(block, (lines) => sameLines(lines, shipped.success.block))
+      ? Option.none<string>()
+      : Option.some(`the ${AGENTS_PATH} block`),
+  ]);
+  return Array.match(stale, {
+    onEmpty: () =>
+      check(
+        "agent-files",
+        "ok",
+        `${SKILL_PATH} and the ${AGENTS_PATH} block match prddd ${CLI_VERSION}`,
+      ),
+    onNonEmpty: (names) =>
+      check(
+        "agent-files",
+        "warn",
+        `${Array.join(names, " and ")} ${Array.length(names) === 1 ? "is" : "are"} out of date for prddd ${CLI_VERSION}. Run prd init to refresh ${Array.length(names) === 1 ? "it" : "them"}.`,
+      ),
+  });
+});
+
 export const doctor = Effect.fn("doctor")(function* (directory = ".", envFailed: boolean = false) {
   const path = yield* Path.Path;
   const git = yield* gitCheck();
@@ -207,14 +291,16 @@ export const doctor = Effect.fn("doctor")(function* (directory = ".", envFailed:
           )
         : plannerCheck(config),
   });
-  return [git.result, configuration.result, planner];
+  const agentFiles = yield* agentFilesCheck(root);
+  return [git.result, configuration.result, planner, agentFiles];
 });
 
 export const formatChecks = (results: ReadonlyArray<CheckResult>) =>
   Array.join(
     Array.map(
       results,
-      ({ level, name, message }) => `${String.padEnd(6)(level)}${String.padEnd(9)(name)}${message}`,
+      ({ level, name, message }) =>
+        `${String.padEnd(6)(level)}${String.padEnd(13)(name)}${message}`,
     ),
     "\n",
   );

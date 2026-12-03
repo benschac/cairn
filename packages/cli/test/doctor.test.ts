@@ -6,7 +6,9 @@ import {
   Effect,
   FileSystem,
   Layer,
+  Option,
   Path,
+  Predicate,
   Schema,
   Stream,
   String,
@@ -16,6 +18,9 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { fileURLToPath } from "node:url";
 
 import { vi } from "vitest";
+import { withAgentBlock } from "@prddd/core/agent-block";
+import { AGENTS_PATH, SKILL_PATH, shippedAgentFiles } from "../src/agent-files.ts";
+import { CLI_VERSION } from "../src/observability.ts";
 import { doctor, formatChecks, exitCodeOf, type CheckResult } from "../src/doctor.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 const stub = fileURLToPath(new URL("./fixtures/stub-claude/", import.meta.url));
@@ -45,7 +50,11 @@ const fixture = Effect.fn(function* () {
     });
   const snapshot = Effect.gen(function* () {
     const listed = yield* fs.readDirectory(cwd, { recursive: true });
-    const names = Array.sort(listed, String.Order);
+    // git itself may write under .git (for instance a hook wrapper's logs); doctor writes nothing outside it.
+    const names = Array.sort(
+      Array.filter(listed, (name) => name !== ".git" && !String.startsWith(".git/")(name)),
+      String.Order,
+    );
     return yield* Effect.forEach(names, (name) =>
       Effect.gen(function* () {
         const target = path.join(cwd, name);
@@ -56,7 +65,7 @@ const fixture = Effect.fn(function* () {
       }),
     );
   });
-  return { run, fs, directory, file, snapshot };
+  return { run, fs, cwd, directory, file, snapshot };
 });
 
 it.effect(
@@ -72,7 +81,7 @@ it.effect(
         const report = yield* run();
         expect(report.code).toBe(0);
         expect(report.out).toMatch(
-          /^ok +git +git version .*\nok +config +.*cli claude.*\nok +planner +claude 2.1.3 is on PATH$/,
+          /^ok +git +git version .*\nok +config +.*cli claude.*\nok +planner +claude 2.1.3 is on PATH\nwarn +agent-files +not installed\. Run prd init to add them\.$/,
         );
         const after = yield* snapshot;
         expect(after).toEqual(before);
@@ -195,9 +204,9 @@ it.live(
       const stdout = yield* Stream.mkString(Stream.decodeText(child.stdout));
       const code = yield* child.exitCode;
       expect(code).toBe(1);
-      // Three lines and nothing after them: the failure sets the exit status without being logged.
+      // Four lines and nothing after them: the failure sets the exit status without being logged.
       expect(stdout).toMatch(
-        /^fail +git +git rev-parse timed out.*\nok +config .*\nok +planner .*\n$/,
+        /^fail +git +git rev-parse timed out.*\nok +config .*\nok +planner .*\nwarn +agent-files .*\n$/,
       );
       expect(stdout).not.toContain("git init");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -236,7 +245,7 @@ it.effect(
           /^fail +git +git rev-parse failed: fatal: detected dubious ownership in repository at '\/srv\/repo' To add an exception for this directory, call: git config --global --add safe\.directory \/srv\/repo\. Run git rev-parse --git-common-dir and fix the reported error\.\n/,
         );
         expect(dubious.out).not.toContain("git init");
-        expect(String.split("\n")(dubious.out)).toHaveLength(3);
+        expect(String.split("\n")(dubious.out)).toHaveLength(4);
         expect(dubious.out).toContain("safe.directory /srv/repo");
 
         const localBin = yield* fs.makeTempDirectoryScoped();
@@ -280,6 +289,112 @@ it.effect(
   20000,
 );
 
+/** What a snapshot holds under `.cairn/`, apart from `cairn.db`, which every `prd` command opens. */
+const cairnOf = (entries: ReadonlyArray<ReadonlyArray<unknown>>) =>
+  Array.filter(
+    entries,
+    ([name]) =>
+      Predicate.isString(name) && String.startsWith(".cairn")(name) && name !== ".cairn/cairn.db",
+  );
+
+const agentLine = (out: string) =>
+  Option.getOrElse(
+    Array.findFirst(String.split("\n")(out), String.includes("agent-files")),
+    () => "",
+  );
+
+it.effect(
+  "warns when the repo's agent files differ from the shipped ones and says ok once they match",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { run, fs, cwd, directory, file, snapshot } = yield* fixture();
+        const path = yield* Path.Path;
+        const shipped = yield* shippedAgentFiles;
+        const skill = path.join(cwd, SKILL_PATH);
+        const agents = path.join(cwd, AGENTS_PATH);
+        const old = yield* fs.readFileString(
+          fileURLToPath(new URL("./fixtures/agent-files/old-skill/SKILL.md", import.meta.url)),
+        );
+        expect(old).not.toBe(shipped.skill);
+        yield* fs.makeDirectory(directory);
+        yield* fs.writeFileString(file, '{"planner":{"source":"cli","cli":"claude"}}');
+        yield* fs.makeDirectory(path.dirname(skill), { recursive: true });
+        const crlfAgents = yield* Effect.fromResult(
+          withAgentBlock("# Mine\r\n", shipped.block),
+        ).pipe(Effect.orDie);
+
+        yield* fs.writeFileString(skill, old);
+        yield* fs.writeFileString(agents, crlfAgents);
+        const before = yield* snapshot;
+        const stale = yield* run();
+        expect(stale.code).toBe(0);
+        expect(agentLine(stale.out)).toBe(
+          `warn  agent-files  ${SKILL_PATH} is out of date for prddd ${CLI_VERSION}. Run prd init to refresh it.`,
+        );
+        const unchanged = yield* snapshot;
+        expect(unchanged).toEqual(before);
+
+        // The refresh doctor recommends: prd init, which brings the skill up to date and leaves .cairn/ alone.
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const init = yield* spawner.spawn(
+          ChildProcess.make(
+            process.execPath,
+            [fileURLToPath(new URL("../src/main.ts", import.meta.url)), "init"],
+            { cwd, env: { PATH: `${stub}:/usr/bin:/bin` } },
+          ),
+        );
+        const printed = yield* Stream.mkString(Stream.decodeText(init.stdout));
+        const initCode = yield* init.exitCode;
+        expect(initCode).toBe(0);
+        expect(printed).toContain(`updated  ${SKILL_PATH}`);
+        const skillNow = yield* fs.readFileString(skill);
+        expect(skillNow).toBe(shipped.skill);
+        const refreshed = yield* snapshot;
+        expect(cairnOf(refreshed)).toEqual(cairnOf(before));
+        const current = yield* run();
+        expect(current.code).toBe(0);
+        expect(agentLine(current.out)).toBe(
+          `ok    agent-files  ${SKILL_PATH} and the ${AGENTS_PATH} block match prddd ${CLI_VERSION}`,
+        );
+
+        yield* fs.writeFileString(
+          agents,
+          "# Mine\n\n<!-- cairn:agents -->\nan old block\n<!-- /cairn:agents -->\n",
+        );
+        const block2 = yield* run();
+        expect(block2.code).toBe(0);
+        expect(agentLine(block2.out)).toBe(
+          `warn  agent-files  the ${AGENTS_PATH} block is out of date for prddd ${CLI_VERSION}. Run prd init to refresh it.`,
+        );
+
+        yield* fs.remove(agents);
+        expect(agentLine((yield* run()).out)).toBe(
+          `warn  agent-files  the ${AGENTS_PATH} block is out of date for prddd ${CLI_VERSION}. Run prd init to refresh it.`,
+        );
+
+        yield* fs.writeFileString(skill, old);
+        yield* fs.makeDirectory(agents);
+        const unreadable = yield* run();
+        expect(unreadable.code).toBe(0);
+        expect(agentLine(unreadable.out)).toBe(
+          `warn  agent-files  ${AGENTS_PATH} is not a regular file, so prd init cannot refresh it. Fix it by hand.`,
+        );
+        yield* fs.remove(agents, { recursive: true });
+        yield* fs.writeFileString(
+          agents,
+          "# Mine\n\n<!-- cairn:agents -->\nan old block\n<!-- /cairn:agents -->\n",
+        );
+        const both = yield* run();
+        expect(agentLine(both.out)).toContain(
+          `${SKILL_PATH} and the ${AGENTS_PATH} block are out of date`,
+        );
+        expect(both.code).toBe(0);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  20000,
+);
+
 const Level = Schema.Literals(["ok", "warn", "fail"]);
 const results = (levels: ReadonlyArray<CheckResult["level"]>): Array<CheckResult> =>
   Array.map(levels, (level, index) => ({ name: "planner", level, message: `check ${index}` }));
@@ -294,6 +409,6 @@ it.prop(
 
 it.prop("a line starts with its level, padded to six columns", [Level], ([level]) => {
   expect(formatChecks(results([level]))).toMatch(
-    new RegExp(`^${String.padEnd(6)(level)}planner  check 0$`),
+    new RegExp(`^${String.padEnd(6)(level)}planner      check 0$`),
   );
 });

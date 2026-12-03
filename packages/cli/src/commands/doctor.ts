@@ -22,4 +22,6 @@ export const doctorCommand = Command.make(
     yield* Console.log(formatChecks(results));
     return yield* exitCodeOf(results) === 0 ? Effect.void : Effect.fail(new DoctorFailed());
   }),
-).pipe(Command.withDescription("Check git, project configuration and planner availability"));
+).pipe(
+  Command.withDescription("Check git, project configuration, planner availability and agent files"),
+);
