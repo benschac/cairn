@@ -1,0 +1,35 @@
+apps/viewer/src/view/readerView.ts
+  s_6d6a1b827a1d5e::t_420a3b0f5da8a5 168-174
+  s_6d6a1b827a1d5e::t_9e740a049c952a 94,98-103
+  s_6d6a1b827a1d5e::t_512779ddbc191e 119
+  s_6d6a1b827a1d5e::t_84033f67fd3599 4
+  s_6d6a1b827a1d5e::t_2a7ea4a65d9979 80-82,84-88
+apps/viewer/src/hosted/view/documentView.ts
+  s_6d6a1b827a1d5e::t_9a461c748c1138 114-115
+  s_6d6a1b827a1d5e::t_bfbafed0ba132e 125
+  s_6d6a1b827a1d5e::t_e2618ec980d112 113,116-123
+apps/viewer/test/hosted/guard.test.ts
+  s_6d6a1b827a1d5e::t_9e344cf95f980d 113-121
+  s_6d6a1b827a1d5e::t_03665de6c168f8 32-54
+  s_6d6a1b827a1d5e::t_43b08aacad4df5 110-112
+apps/viewer/test/hosted/signed-out.scene.test.ts
+  s_6d6a1b827a1d5e::t_ddb922d06091ca 218
+apps/viewer/src/hosted/view/historyView.ts
+  s_6d6a1b827a1d5e::t_d0a624e1344308 261-263,269
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "51b152de2ad8c8dbc650d650bf38a48791bba204",
+  "prompts": {},
+  "sessions": {
+    "s_6d6a1b827a1d5e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "393fe8e8-d669-4aae-b7c0-038043ef8fbe",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
