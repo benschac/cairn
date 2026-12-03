@@ -76,6 +76,12 @@ export const Message = UiSchema.TaggedEnum({
   ClickedMenuBackdrop: {},
   /** A stack's segment: unfolds its finished trunk, or folds it again. Only the window keeps it. */
   ClickedSegment: { root: TaskId },
+  /** A task row's estimate: opens the task's detail with its usage and cost block expanded. */
+  ClickedCostEstimate: { id: TaskId },
+  /** The detail panel's `Usage and cost` header: expands or folds the block. */
+  ClickedUsageBlock: {},
+  /** A spec card's cost disclosure: lists the tasks and sessions behind the card's total, or folds it. */
+  ClickedCardCost: { id: SectionId },
   /** A task row in a spec card: opens the task's detail. */
   ClickedTask: { id: TaskId },
   /** A chip in the stacks pane, or a task in its chain: opens the task's detail and shows its chain. */

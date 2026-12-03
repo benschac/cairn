@@ -228,7 +228,11 @@ const codeOn = (model: Model, id: TaskId, maybeSha: Option.Option<Sha>): Return 
  * panel's heading; a trail that shows the same node, or none, moves no focus.
  */
 const detailTrailed = (model: Model, trail: Trail): Return => {
-  const trailed = UiStruct.evolve(model, { detail: () => trail });
+  // Another node starts with its cost block folded.
+  const trailed = UiStruct.evolve(model, {
+    detail: () => trail,
+    isCostOpen: (isOpen) => isOpen && sameNode(nodeShownBy(trail), nodeShownBy(model.detail)),
+  });
   // A task with commits shows its whole diff, so it is fetched unless the model has it.
   const requested = Option.match(detailPatchPathOf(trailed), {
     onNone: (): Return => ({ model: trailed }),
@@ -256,6 +260,7 @@ const isPrdSection = Schema.is(PrdSectionId);
 const clearedForLink = (model: Model): Model =>
   UiStruct.evolve(model, {
     detail: () => [],
+    isCostOpen: () => false,
     maybeHighlightedTurn: () => Option.none(),
     maybeTurnScroll: () => Option.none(),
     reader: (reader) =>
@@ -678,7 +683,12 @@ const selectedInReader = (model: Model, node: Node): Return => {
       onNone: () => ({ model: selected }),
       onSome: ({ result, trace }) =>
         isCardless(trace, node)
-          ? { model: UiStruct.evolve(selected, { detail: () => openedOn(node) }) }
+          ? {
+              model: UiStruct.evolve(selected, {
+                detail: () => openedOn(node),
+                isCostOpen: () => false,
+              }),
+            }
           : {
               commands: [ScrollSearchTargets.make({ targets: targetsOf(result) })],
               model: selected,
@@ -1127,7 +1137,26 @@ const updated = (model: Model, message: Message): Return =>
     ClickedAllStacks: () => ({ model: withoutChain(model) }),
     ClickedDetailNode: ({ node }) => detailTrailed(model, extendedBy(model.detail, node)),
     ClickedTrailStep: ({ index }) => detailTrailed(model, cutBackTo(model.detail, index)),
-    ClickedCloseDetail: () => ({ model: UiStruct.evolve(model, { detail: () => [] }) }),
+    ClickedCloseDetail: () => ({
+      model: UiStruct.evolve(model, { detail: () => [], isCostOpen: () => false }),
+    }),
+    // A row's estimate opens its task with the cost block expanded, even when the task is shown.
+    ClickedCostEstimate: ({ id }) => {
+      const opened = detailTrailed(unmarked(model), openedOn({ id, kind: "task" }));
+      return { ...opened, model: UiStruct.evolve(opened.model, { isCostOpen: () => true }) };
+    },
+    ClickedUsageBlock: () => ({ model: UiStruct.evolve(model, { isCostOpen: Boolean.not }) }),
+    ClickedCardCost: ({ id }) => ({
+      model: UiStruct.evolve(model, {
+        reader: (reader) =>
+          UiStruct.evolve(reader, {
+            costOpened: Record.set(
+              id,
+              !Option.getOrElse(Record.get(reader.costOpened, id), () => false),
+            ),
+          }),
+      }),
+    }),
     ClickedDismissLinkNotice: () => ({
       model: UiStruct.evolve(model, { maybeLinkNotice: () => Option.none() }),
     }),

@@ -177,6 +177,8 @@ export const Reader = Schema.Struct({
   maybeChained: Schema.Option(TaskId),
   /** The runs of finished tasks opened in the chain, by their first task. */
   chainOpened: Schema.Record(TaskId, Schema.Boolean),
+  /** The cards whose cost disclosure is open, by section. */
+  costOpened: Schema.Record(SectionId, Schema.Boolean),
   /** The cards opened or closed on their own, apart from the density. */
   opened: Schema.Record(SectionId, Schema.Boolean),
   /** The PRD pane shows its headings without their prose. Off at first. */
@@ -219,6 +221,8 @@ export const Model = Schema.Struct({
   diffStyle: DiffStyle,
   /** The detail panel's trail: empty is a closed panel, and the last node is the one shown. */
   detail: Schema.Array(Node),
+  /** The detail panel's `Usage and cost` block is expanded, as a click on a row's estimate leaves it. */
+  isCostOpen: Schema.Boolean,
   /** The models and reasoning switch: every model chip, mark and square shows. On at first. */
   isShowingModels: Schema.Boolean,
   clipboard: Clipboard,
