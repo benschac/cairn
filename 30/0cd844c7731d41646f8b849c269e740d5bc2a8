@@ -56,6 +56,14 @@ packages/contract/schema/config.schema.json
         "model": "unknown"
       },
       "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_5340016d4e6abe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23849-b2b5-7892-86f8-1df7f2e5ddcd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
     }
   }
 }
