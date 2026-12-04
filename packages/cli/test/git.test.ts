@@ -1,4 +1,12 @@
-import { Manifest, SessionId, Sha, SpecSectionId, TaskId } from "@prddd/contract";
+import {
+  Backfill,
+  Manifest,
+  SessionId,
+  Sha,
+  SpecSectionId,
+  TaskId,
+  emptyBackfill,
+} from "@prddd/contract";
 import type { GitCommit } from "@prddd/core/derive";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -269,7 +277,7 @@ const perform = Effect.fn("perform")(function* (ops: ReadonlyArray<Op>) {
 /** What `Git.log` reads after `ops`, by subject, sorted. */
 const play = Effect.fn("play")(function* (ops: ReadonlyArray<Op>) {
   const all = yield* perform(ops);
-  const log = yield* Git.use((reader) => reader.log(manifest));
+  const log = yield* Git.use((reader) => reader.log(manifest, emptyBackfill));
   const nameOf = (sha: Sha) => Option.getOrElse(HashMap.get(all, sha), () => "Initial commit");
   return Array.sort(
     Array.map(log, (commit): Named =>
@@ -305,7 +313,7 @@ const commitOn = (task: Task, files: Commit["files"], trailered: boolean): Op =>
 /** What `Git.log` lists after `ops`, in the order it lists them. */
 const logged = Effect.fn("logged")(function* (ops: ReadonlyArray<Op>) {
   yield* perform(ops);
-  return yield* Git.use((reader) => reader.log(manifest));
+  return yield* Git.use((reader) => reader.log(manifest, emptyBackfill));
 });
 
 /** The subjects of the commits `log` lists after one of their own parents. */
@@ -361,7 +369,12 @@ it("a commit the ordering walk does not hold, made while the log was read, is li
   ]);
 });
 
-/** The subjects `Git.log` lists for a commit on main with no trailer, recorded for t1 and not. */
+const subjects = (log: ReadonlyArray<GitCommit>) => Array.map(log, ({ subject }) => subject);
+
+/**
+ * The subjects `Git.log` lists for a commit on main with no trailer: backfilled for t1, recorded for
+ * t1 in the manifest alone, and neither.
+ */
 const beforeTrailers = Effect.gen(function* () {
   const history = yield* GitHistory;
   const sha = yield* history.commit("main", {
@@ -374,21 +387,28 @@ const beforeTrailers = Effect.gen(function* () {
   const recorded = Struct.evolve(manifest, {
     tasks: Array.map((task) => (task.id === "t1" ? Struct.assign(task, { commits: [sha] }) : task)),
   });
+  const backfill = yield* Schema.decodeEffect(Backfill)({ commits: { [sha]: "t1" }, version: 1 });
   const reader = yield* Git;
-  const [kept, unrecorded] = yield* Effect.all([reader.log(recorded), reader.log(manifest)]);
+  const [kept, unbackfilled, untouched] = yield* Effect.all([
+    reader.log(manifest, backfill),
+    reader.log(recorded, emptyBackfill),
+    reader.log(manifest, emptyBackfill),
+  ]);
   return {
     kept: Array.map(kept, Struct.pick(["branch", "onBase", "subject", "taskId"])),
-    unrecorded: Array.map(unrecorded, ({ subject }) => subject),
+    unbackfilled: subjects(unbackfilled),
+    untouched: subjects(untouched),
   };
 });
 
 it.effect(
-  "log lists a commit with no trailer that the manifest records and the base reaches, in both layers",
+  "log lists a commit with no trailer that the backfill names and the base reaches, not one the manifest records, in both layers",
   () =>
     Effect.gen(function* () {
       const expected = {
         kept: [{ branch: null, onBase: true, subject: "Before trailers", taskId: null }],
-        unrecorded: [],
+        unbackfilled: [],
+        untouched: [],
       };
       const fromGit = yield* beforeTrailers.pipe(Effect.provide(live));
       const fromMemory = yield* beforeTrailers.pipe(Effect.provide(Git.memory()));
@@ -541,7 +561,7 @@ it.effect(
 it.effect("a base branch git does not have is an error, in both layers", () =>
   Effect.gen(function* () {
     const missing = Struct.assign(manifest, { baseBranch: "trunk" });
-    const read = Git.use((reader) => reader.log(missing)).pipe(Effect.flip);
+    const read = Git.use((reader) => reader.log(missing, emptyBackfill)).pipe(Effect.flip);
     const [fromGit, fromMemory] = yield* Effect.all([
       read.pipe(Effect.provide(live)),
       read.pipe(Effect.provide(Git.memory())),

@@ -1,4 +1,4 @@
-import { Event, Manifest, SessionId, TaskId, parseTrailers } from "@prddd/contract";
+import { Event, Manifest, SessionId, TaskId, emptyBackfill, parseTrailers } from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Result, Schema, String } from "effect";
@@ -55,6 +55,7 @@ const traceOfShapes = (
 ) => {
   const ids = Record.keys(shapes);
   return traceOf({
+    backfill: emptyBackfill,
     commits: [],
     config: { humanPaths: [] },
     events: Array.flatMap(ids, (id, at) =>

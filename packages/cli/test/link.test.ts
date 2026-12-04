@@ -113,7 +113,7 @@ const inCheckout = <A, E>(
   ).pipe(Effect.provide(NodeServices.layer));
 
 it.effect(
-  "a task whose only commit predates the trailers diffs at the commit the manifest records",
+  "a task whose only commit predates the trailers diffs at the commit the backfill names",
   () =>
     inCheckout(() =>
       Effect.gen(function* () {
@@ -129,15 +129,8 @@ it.effect(
         });
         const root = yield* MainCheckout.use((checkout) => checkout.root);
         yield* fs.writeFileString(
-          path.join(root, ".cairn", "manifest.json"),
-          encodeJson({
-            ...MANIFEST,
-            tasks: [
-              taskOf("t74", null),
-              taskOf("t75", "t74"),
-              { ...taskOf("t76", null), commits: [recorded] },
-            ],
-          }),
+          path.join(root, ".cairn", "backfill.json"),
+          encodeJson({ commits: { [recorded]: "t76" }, version: 1 }),
         );
         const line = yield* printed(["t76", "--file", "src/store.ts"], "");
         expect(Option.map(line, (value) => decodePath(value))).toStrictEqual(

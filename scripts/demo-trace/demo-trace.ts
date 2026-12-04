@@ -18,6 +18,7 @@ import {
   SpecIndexJson,
   TraceShared,
   defaultConfig,
+  emptyBackfill,
 } from "@prddd/contract";
 import { GitCommit } from "@prddd/core/derive";
 import { rollupOf } from "@prddd/core/rollup";
@@ -166,6 +167,8 @@ const build = Effect.fn("demo-trace.build")(function* () {
   );
 
   const trace = traceOf({
+    // Every synthesized commit carries its task's trailer, so none needs the backfill.
+    backfill: emptyBackfill,
     commits,
     config: defaultConfig,
     events: yield* decodeEvents(events),

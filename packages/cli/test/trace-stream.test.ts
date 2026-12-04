@@ -1,7 +1,7 @@
 import { copyFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
-import { type Manifest, NoteRecord, type Trace } from "@prddd/contract";
+import { type Backfill, type Manifest, NoteRecord, type Trace } from "@prddd/contract";
 import { SqliteMigrator } from "@effect/sql-sqlite-node";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -252,9 +252,9 @@ const counting = Effect.fn(function* (dir: string) {
       const memory = yield* Git;
       return Git.of(
         Struct.assign(memory, {
-          log: (manifest: Manifest) =>
+          log: (manifest: Manifest, backfill: Backfill) =>
             memory
-              .log(manifest)
+              .log(manifest, backfill)
               .pipe(
                 Effect.ensuring(
                   SubscriptionRef.update(builds, (counts) =>

@@ -1,4 +1,12 @@
-import { Config, Event, Manifest, Section, TaskStatus, UsageEvent } from "@prddd/contract";
+import {
+  Config,
+  Event,
+  Manifest,
+  Section,
+  TaskStatus,
+  UsageEvent,
+  emptyBackfill,
+} from "@prddd/contract";
 import type { Actor, TaskId, TraceWarningKind } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Schema, String, Struct, pipe } from "effect";
@@ -57,7 +65,7 @@ const run = (
   events: ReadonlyArray<Event>,
   sections: ReadonlyArray<Section> = [],
   config: GateConfig = noPaths,
-): Derived => derive(manifest, sections, config, events, []);
+): Derived => derive(manifest, sections, config, events, [], emptyBackfill);
 
 const taskOf = (derived: Derived, id: string): DerivedTask =>
   Option.getOrThrow(Array.findFirst(derived.tasks, (derivedTask) => derivedTask.id === id));
@@ -428,7 +436,7 @@ it("derives a task whose ID names an Object.prototype property like any other", 
     tasks: [task("constructor", "01", null, false)],
     version: 1,
   });
-  const derived = derive(prototypeNamed, [], noPaths, [], []);
+  const derived = derive(prototypeNamed, [], noPaths, [], [], emptyBackfill);
   expect(
     Array.map(derived.tasks, ({ id, status, attempts, usageEvents, terminal }) => ({
       id,

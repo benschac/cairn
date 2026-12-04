@@ -1,4 +1,4 @@
-import { Event, Manifest, TaskId } from "@prddd/contract";
+import { Event, Manifest, TaskId, emptyBackfill } from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, HashSet, Option, Schema } from "effect";
@@ -108,6 +108,7 @@ const eventsOf = (plan: Plan): ReadonlyArray<Event> =>
 
 const traceFor = (plan: Plan) =>
   traceOf({
+    backfill: emptyBackfill,
     commits: [],
     config: { humanPaths: [] },
     events: eventsOf(plan),

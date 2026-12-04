@@ -269,7 +269,7 @@ const connected = <A, E>(
         );
         return Git.of({
           ...inner,
-          log: (manifest) => Effect.andThen(rewrite, inner.log(manifest)),
+          log: (manifest, backfill) => Effect.andThen(rewrite, inner.log(manifest, backfill)),
         });
       }),
     ).pipe(Layer.provideMerge(Git.memory("main")));

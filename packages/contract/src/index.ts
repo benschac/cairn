@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { PrdSectionId } from "./ids.ts";
 
+export * from "./backfill.ts";
 export * from "./config.ts";
 export * from "./decode.ts";
 export * from "./diagram.ts";

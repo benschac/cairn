@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { EventJson, Manifest } from "@prddd/contract";
+import { EventJson, Manifest, emptyBackfill } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Schema, String, pipe } from "effect";
 
@@ -20,7 +20,7 @@ const events = pipe(
 // The backfill covers the tasks built before their commits carried trailers. A task built since lands from its
 // Cairn-Task trailer on main, which this test does not read, so it needs no line here.
 it("this repo's events land every task they name, with no commits, and name only finished tasks", () => {
-  const derived = derive(manifest, [], { humanPaths: [] }, events, []);
+  const derived = derive(manifest, [], { humanPaths: [] }, events, [], emptyBackfill);
   const named = Array.dedupe(Array.map(events, ({ taskId }) => taskId));
   const finished = Array.filter(derived.tasks, ({ id }) => Array.contains(named, id));
   expect(Array.isReadonlyArrayNonEmpty(finished)).toBe(true);

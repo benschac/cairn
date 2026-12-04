@@ -1,4 +1,5 @@
 import type {
+  Backfill,
   Event,
   IndexedSection,
   Manifest,
@@ -44,6 +45,8 @@ export type Rollup = (
 
 /** What `traceOf` reads: the files, git and the judgments, all already loaded. */
 export interface TraceInput {
+  /** The task of each base-branch commit from before the trailers, from `.cairn/backfill.json`. */
+  readonly backfill: Backfill;
   readonly commits: ReadonlyArray<GitCommit>;
   readonly config: GateConfig;
   readonly events: ReadonlyArray<Event>;
@@ -125,7 +128,7 @@ const documentOf = (
 /**
  * Builds the `Trace` the server sends and `prd status --json` prints (`spec.server`): both
  * documents with their sections, the tasks and warnings `derive` recomputes from the manifest,
- * events and commits (`spec.status.derivation`), the section and item statuses `rollup` gives and
+ * events, commits and backfill (`spec.status.derivation`), the section and item statuses `rollup` gives and
  * the judgments as given. Tasks are in manifest order. A PRD section never has keys or a summary.
  * The PRD's items come from `itemsOf`; only those with an ID under a heading with an ID are listed
  * and rolled up. Its statements come from `statementsOf`, and each task lists the statements
@@ -144,6 +147,7 @@ export const traceOf = (input: TraceInput): Trace => {
     input.config,
     input.events,
     input.commits,
+    input.backfill,
     prdItems,
   );
   const usage = usageOf(Option.fromUndefinedOr(input.usage), derived.tasks);
