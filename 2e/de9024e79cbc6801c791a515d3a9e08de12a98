@@ -1,0 +1,20 @@
+packages/cli/test/watch/tui.test.ts
+  s_05a3e34d0bafad::t_35f7b4ed850fd8 13-18,20
+  s_05a3e34d0bafad::t_68ed106f83b79a 4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ede9024e79cbc6801c791a515d3a9e08de12a98",
+  "prompts": {},
+  "sessions": {
+    "s_05a3e34d0bafad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3c856e1-ee95-4cf4-be36-d461fbb17262",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
