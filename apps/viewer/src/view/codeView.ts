@@ -227,9 +227,9 @@ export const codeView = (
         copy,
         messages,
         // The switch is in the bar of a trace that has notes.
-        Option.liftPredicate(isShowingResolvedNotes, () =>
-          Array.isReadonlyArrayNonEmpty(trace.notes),
-        ),
+        Array.isReadonlyArrayNonEmpty(trace.notes)
+          ? Option.some(isShowingResolvedNotes)
+          : Option.none(),
       ),
       Option.getOrUndefined(
         Option.map(maybeNotice, (text) =>
