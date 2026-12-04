@@ -1,0 +1,165 @@
+name: Restore drill
+
+# Proves a backup restores: seed a throwaway stage, back it up, restore into a second empty
+# stage, back that up, compare the body hashes, and destroy both stages. It runs weekly, before
+# each release (a version tag) and by hand. Editing this file is a change to a gated path.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Both stages live under this parent domain, in the drill's own Cloudflare zone.
+      DRILL_DOMAIN: ${{ vars.DRILL_DOMAIN }}
+      # A mailbox the drill can read: GET $DRILL_INBOX_URL?to=<address> answers with the latest
+      # sign-in email's text. A throwaway stage cannot print links, which only localhost may do.
+      DRILL_INBOX_URL: ${{ vars.DRILL_INBOX_URL }}
+      DRILL_EMAIL: ${{ vars.DRILL_EMAIL }}
+      PRDDD_SOCIAL_IMAGE: ${{ vars.PRDDD_SOCIAL_IMAGE }}
+      PRDDD_SUPPORT: ${{ vars.PRDDD_SUPPORT }}
+      SOURCE_STAGE: drill-src-${{ github.run_id }}-${{ github.run_attempt }}
+      TARGET_STAGE: drill-dst-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Choose the stages' settings
+        run: |
+          set -euo pipefail
+          for name in DRILL_DOMAIN DRILL_INBOX_URL DRILL_EMAIL PRDDD_SOCIAL_IMAGE PRDDD_SUPPORT; do
+            if [ -z "${!name}" ]; then echo "::error::The repository variable $name is not set."; exit 1; fi
+          done
+          # The two operator secrets are new each run, and masked before they reach any log.
+          source_token="$(openssl rand -hex 32)"
+          target_token="$(openssl rand -hex 32)"
+          echo "::add-mask::$source_token"
+          echo "::add-mask::$target_token"
+          {
+            echo "SOURCE_TOKEN=$source_token"
+            echo "TARGET_TOKEN=$target_token"
+            echo "SOURCE_ORIGIN=https://$SOURCE_STAGE.$DRILL_DOMAIN"
+            echo "TARGET_ORIGIN=https://$TARGET_STAGE.$DRILL_DOMAIN"
+          } >> "$GITHUB_ENV"
+
+      - name: Deploy the source stage
+        env:
+          PRDDD_STAGE: ${{ env.SOURCE_STAGE }}
+          PRDDD_DOMAIN: ${{ env.SOURCE_STAGE }}.${{ vars.DRILL_DOMAIN }}
+          PRDDD_AUTH: email
+          PRDDD_BILLING: "off"
+          OPERATOR_TOKEN: ${{ env.SOURCE_TOKEN }}
+        run: pnpm --filter @prddd/hosted run deploy
+
+      - name: Seed the source stage through the API
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          # A new hostname can take minutes to answer; wait for it before the first write.
+          for _ in $(seq 1 60); do
+            if curl --silent --fail --max-time 10 "$SOURCE_ORIGIN/api/sign-in-ways" > /dev/null; then break; fi
+            sleep 10
+          done
+          jar="$RUNNER_TEMP/drill-cookies"
+          api() { curl --fail-with-body --silent --show-error --max-time 60 -b "$jar" -c "$jar" -H 'content-type: application/json' "$@"; }
+
+          # Sign in with an emailed link: ask for one, read it from the inbox, follow it.
+          api -X POST "$SOURCE_ORIGIN/api/auth/sign-in/magic-link" \
+            --data "$(jq -n --arg email "$DRILL_EMAIL" '{email: $email}')" > /dev/null
+          link=""
+          for _ in $(seq 1 30); do
+            link="$(curl --silent --fail --max-time 20 "$DRILL_INBOX_URL" --get --data-urlencode "to=$DRILL_EMAIL" | grep -Eo "$SOURCE_ORIGIN/[^ \"<]*magic-link/verify[^ \"<]*" | head -n 1 || true)"
+            if [ -n "$link" ]; then break; fi
+            sleep 5
+          done
+          if [ -z "$link" ]; then echo "::error::No sign-in email reached the inbox."; exit 1; fi
+          curl --fail --silent --show-error --max-time 60 --location -b "$jar" -c "$jar" "$link" > /dev/null
+
+          workspace="$(api "$SOURCE_ORIGIN/api/me" | jq -r '.workspaces[0].id')"
+
+          # Two PRDs, each saved a second time, and comments on the first: one anchored to a passage
+          # the second save rewrites, so the backup holds an anchor that changed.
+          for n in 1 2; do
+            created="$(api -X POST "$SOURCE_ORIGIN/api/workspaces/$workspace/documents" \
+              --data "$(jq -n --arg n "$n" '{clientId: ("drill-create-" + $n), title: ("Drill PRD " + $n), markdown: ("# Drill PRD " + $n + "\n\nThe first draft says drills are optional.\n")}')")"
+            document="$(jq -r '.id' <<< "$created")"
+            first="$(jq -r '.current.prd' <<< "$created")"
+            second="$(api -X POST "$SOURCE_ORIGIN/api/documents/$document/revisions" \
+              --data "$(jq -n --arg base "$first" --arg n "$n" '{kind: "prd", base: $base, clientId: ("drill-save-" + $n), markdown: ("# Drill PRD " + $n + "\n\nThe second draft says drills are required.\n")}')" | jq -r '.id')"
+            if [ "$n" = 1 ]; then
+              thread="$(api -X POST "$SOURCE_ORIGIN/api/documents/$document/threads" \
+                --data "$(jq -n --arg d "$document" --arg r "$first" '{clientId: "drill-thread-1", body: "Is this really optional?", anchor: {document: $d, on: "prd", quote: "drills are optional", revision: $r, section: null}}')" | jq -r '.thread')"
+              api -X POST "$SOURCE_ORIGIN/api/documents/$document/threads/$thread/replies" \
+                --data '{"clientId": "drill-reply-1", "body": "It is required now."}' > /dev/null
+              api -X POST "$SOURCE_ORIGIN/api/documents/$document/threads" \
+                --data "$(jq -n --arg d "$document" --arg r "$second" '{clientId: "drill-thread-2", body: "Looks right.", anchor: {document: $d, on: "prd", quote: "drills are required", revision: $r, section: null}}')" > /dev/null
+            fi
+          done
+
+      - name: Back up the source stage
+        env:
+          PRDDD_OPERATOR_TOKEN: ${{ env.SOURCE_TOKEN }}
+        run: node packages/cli/src/main.ts admin backup --origin "$SOURCE_ORIGIN" --out "$RUNNER_TEMP/source.ndjson"
+
+      - name: Deploy the empty target stage
+        env:
+          PRDDD_STAGE: ${{ env.TARGET_STAGE }}
+          PRDDD_DOMAIN: ${{ env.TARGET_STAGE }}.${{ vars.DRILL_DOMAIN }}
+          PRDDD_AUTH: email
+          PRDDD_BILLING: "off"
+          OPERATOR_TOKEN: ${{ env.TARGET_TOKEN }}
+        run: pnpm --filter @prddd/hosted run deploy
+
+      - name: Restore into the target stage and back it up
+        timeout-minutes: 30
+        env:
+          PRDDD_OPERATOR_TOKEN: ${{ env.TARGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            if curl --silent --fail --max-time 10 "$TARGET_ORIGIN/api/sign-in-ways" > /dev/null; then break; fi
+            sleep 10
+          done
+          node packages/cli/src/main.ts admin restore --origin "$TARGET_ORIGIN" --in "$RUNNER_TEMP/source.ndjson"
+          node packages/cli/src/main.ts admin backup --origin "$TARGET_ORIGIN" --out "$RUNNER_TEMP/target.ndjson"
+
+      - name: Compare the two backups' body hashes
+        run: |
+          set -euo pipefail
+          # Every hash a record carries, in a fixed order. The header's time and the trailer's
+          # digest differ between runs, so they are not compared.
+          hashes() { jq -r '[.. | objects | .hash? | strings] | .[]' "$1" | sort; }
+          hashes "$RUNNER_TEMP/source.ndjson" > "$RUNNER_TEMP/source.hashes"
+          hashes "$RUNNER_TEMP/target.ndjson" > "$RUNNER_TEMP/target.hashes"
+          # Seeding wrote two PRDs with two revisions each, so fewer than four hashes means the seed
+          # or the backup lost them.
+          if [ "$(wc -l < "$RUNNER_TEMP/source.hashes")" -lt 4 ]; then echo "::error::Fewer body hashes than the seed wrote."; exit 1; fi
+          diff "$RUNNER_TEMP/source.hashes" "$RUNNER_TEMP/target.hashes"
+          echo "Both backups hold the same $(wc -l < "$RUNNER_TEMP/source.hashes") body hashes."
+
+      - name: Destroy both stages
+        if: ${{ always() }}
+        run: |
+          failed=0
+          for stage in "$SOURCE_STAGE" "$TARGET_STAGE"; do
+            PRDDD_STAGE="$stage" pnpm --filter @prddd/hosted exec alchemy destroy --stage "$stage" --yes || failed=1
+          done
+          exit $failed
