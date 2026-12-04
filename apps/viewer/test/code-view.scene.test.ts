@@ -6,12 +6,13 @@ import { vi } from "vitest";
 
 import { FetchPatch, FetchSession } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
+import { RenderDiff } from "../src/diff.ts";
 import { init } from "../src/init.ts";
 import { Message } from "../src/message.ts";
 import { PatchData, Screen, Shown, TraceData } from "../src/model.ts";
 import { ScrollPrdSection, update as appUpdate } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
-import rangePatch from "./fixtures/range.patch?raw";
+import plainPatch from "./fixtures/plain.patch?raw";
 import {
   attr,
   both,
@@ -70,8 +71,9 @@ const treeCommit = (value: string) => data("tree-commit", value);
 const treeFile = (path: string) => data("tree-file", path);
 const patch = data("patch-path");
 const currentRow = attr("aria-current");
-const wholePath = `/api/diffs/${sha("0")}/${sha("b")}`;
 const commitPath = (value: string) => `/api/commits/${sha(value)}`;
+/** The whole task's patches: its two commits', oldest first, as the diff's attribute lists them. */
+const wholePath = `${commitPath("a")} ${commitPath("b")}`;
 
 /** The fetch of a path is answered with its text, or with a failure. */
 const fetched = (path: string, result: Result.Result<string, string>) =>
@@ -92,7 +94,8 @@ it.effect("Open code on a task opens its whole diff, and its tree row is the cur
       readerMounted,
       sent(Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() })),
       pushedUrl,
-      fetched(wholePath, Result.succeed(rangePatch)),
+      fetched(commitPath("a"), Result.succeed(commitPatch)),
+      fetched(commitPath("b"), Result.succeed(plainPatch)),
       drawnDiff,
     )
       .expect(treeTask(stacked.id))
@@ -102,7 +105,7 @@ it.effect("Open code on a task opens its whole diff, and its tree row is the cur
       .expect(data("shown"))
       .toHaveText(containing("2 commits"))
       .expect(data("shown"))
-      .toHaveText(containing(`${String.takeLeft(sha("0"), 7)}..${String.takeLeft(sha("b"), 7)}`))
+      .toHaveText(containing(`to ${String.takeLeft(sha("b"), 7)}`))
       .expect(data("code-bar"))
       .toHaveText(containing(stacked.branch));
   }),
@@ -151,8 +154,10 @@ it.effect("the tree selects a task, a commit and a file, one current row at a ti
       .toHaveAttribute("data-file", "src/view/b.ts")
       .expect(patch)
       .toHaveAttribute("data-patch-path", wholePath)
+      // The whole diff already asked for the commit's patch, so it is not fetched again.
       .click(treeCommit(sha("b")))
-      .pipe(pushedUrl, fetched(commitPath("b"), Result.succeed(commitPatch)), drawnDiff)
+      .pipe(pushedUrl)
+      .expectNone()
       .expect(treeCommit(sha("b")))
       .toHaveAttribute("aria-current", "true")
       .expect(patch)
@@ -273,7 +278,101 @@ it("messages that name nothing the trace or the screen holds are ignored", () =>
 
 // PATCHES
 
-it.effect("opening a task asks for its patch route once, and shows it loading", () =>
+/** A `git show --patch` of one commit that adds one line to one file. */
+const showOf = (value: string, path: string) =>
+  `commit ${sha(value)}
+Author: a <a@example.invalid>
+Date:   Sat Nov 21 21:27:03 2026 -0500
+
+    Change ${path}
+
+diff --git a/${path} b/${path}
+index 0000000..1111111 100644
+--- a/${path}
++++ b/${path}
+@@ -1 +1,2 @@
+ one
++two ${value}
+`;
+
+it.effect(
+  "a task whose commits another task's commit sits between shows only its own commits' patches",
+  () =>
+    Effect.gen(function* () {
+      // In history `a`, then `e` of another task, then `b`: a range from `a`'s parent to `b` holds `e`.
+      const other = Option.getOrThrow(
+        Array.findFirst(
+          demoTrace.tasks,
+          (t) => t.id !== stacked.id && Array.isReadonlyArrayNonEmpty(t.commits),
+        ),
+      );
+      const between = Struct.evolve(template, {
+        files: () => ["other/x.ts"],
+        parents: () => [sha("a")],
+        session: () => null,
+        sha: () => sha("e"),
+      });
+      const apart = Struct.evolve(stacked, {
+        commits: () => [
+          Struct.evolve(first, { files: () => ["src/a.ts"] }),
+          Struct.evolve(second, { files: () => ["docs/c.md"], parents: () => [sha("e")] }),
+        ],
+      });
+      const interleaved = UiStruct.evolve(loaded, {
+        trace: () =>
+          TraceData.Success({
+            data: Struct.evolve(demoTrace, {
+              tasks: (tasks) =>
+                Array.map(tasks, (t) =>
+                  t.id === apart.id
+                    ? apart
+                    : t.id === other.id
+                      ? Struct.evolve(other, { commits: () => [between] })
+                      : t,
+                ),
+            }),
+          }),
+      });
+      const opened = appUpdate(
+        interleaved,
+        Message.ClickedOpenCode({ id: apart.id, maybeSha: Option.none() }),
+      );
+      assert(
+        Array.map(
+          Option.getOrElse(Option.fromUndefinedOr(opened.commands), () => []),
+          (command) => [command.name, command.args],
+        ),
+      ).toEqual([
+        ["FetchPatch", { path: commitPath("a") }],
+        ["FetchPatch", { path: commitPath("b") }],
+      ]);
+      const s = yield* viewerScene(interleaved);
+      s.pipe(
+        readerMounted,
+        sent(Message.ClickedOpenCode({ id: apart.id, maybeSha: Option.none() })),
+        pushedUrl,
+        fetched(commitPath("a"), Result.succeed(showOf("a", "src/a.ts"))),
+        fetched(commitPath("b"), Result.succeed(showOf("b", "docs/c.md"))),
+      )
+        .expectMount(
+          RenderDiff({
+            session: Option.none(),
+            texts: [showOf("a", "src/a.ts"), showOf("b", "docs/c.md")],
+          }),
+        )
+        .expect(patch)
+        .toHaveAttribute("data-patch-path", wholePath)
+        .expect(treeFile("src/a.ts"))
+        .toExist()
+        .expect(treeFile("docs/c.md"))
+        .toExist()
+        .expect(treeFile("other/x.ts"))
+        .toBeAbsent()
+        .pipe(drawnDiff);
+    }),
+);
+
+it.effect("opening a task asks for each of its commits' patches once, and shows it loading", () =>
   Effect.gen(function* () {
     const opened = appUpdate(
       model,
@@ -284,7 +383,10 @@ it.effect("opening a task asks for its patch route once, and shows it loading", 
         Option.getOrElse(Option.fromUndefinedOr(opened.commands), () => []),
         (command) => [command.name, command.args],
       ),
-    ).toEqual([["FetchPatch", { path: wholePath }]]);
+    ).toEqual([
+      ["FetchPatch", { path: commitPath("a") }],
+      ["FetchPatch", { path: commitPath("b") }],
+    ]);
     const s = yield* viewerScene(opened.model);
     s.expect(patch).toHaveText(containing("Loading"));
   }),
@@ -295,9 +397,11 @@ it.effect("a failed fetch shows its error, and selecting the path again fetches 
     const s = yield* viewerScene(
       after(
         Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() }),
-        Message.ReceivedPatch({ path: wholePath, result: Result.fail("unknown revision") }),
+        Message.ReceivedPatch({ path: commitPath("a"), result: Result.fail("unknown revision") }),
+        Message.ReceivedPatch({ path: commitPath("b"), result: Result.succeed(plainPatch) }),
       ),
     );
+    // One commit's patch failing fails the whole diff, with its reason.
     s.expect(patch)
       .toHaveText(containing("unknown revision"))
       .click(treeCommit(sha("a")))
@@ -312,7 +416,8 @@ it.effect("a failed fetch shows its error, and selecting the path again fetches 
       .toHaveAttribute("data-patch-path", commitPath("a"))
       .pipe(drawnDiff)
       .click(treeTask(stacked.id))
-      .pipe(pushedUrl, fetched(wholePath, Result.succeed(rangePatch)))
+      .pipe(pushedUrl)
+      .expectNone()
       .expect(patch)
       .toHaveAttribute("data-patch-path", wholePath)
       .pipe(drawnDiff);
@@ -323,19 +428,21 @@ it.effect("a loaded path is not fetched again, and a loading one is not fetched 
   Effect.gen(function* () {
     const loadedWhole = after(
       Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() }),
-      Message.ReceivedPatch({ path: wholePath, result: Result.succeed(rangePatch) }),
+      Message.ReceivedPatch({ path: commitPath("a"), result: Result.succeed(commitPatch) }),
+      Message.ReceivedPatch({ path: commitPath("b"), result: Result.succeed(plainPatch) }),
     );
     const s = yield* viewerScene(loadedWhole);
+    // The whole diff loaded the commit's patch, so only its session is fetched.
     s.pipe(drawnDiff)
       .click(treeCommit(sha("a")))
       .pipe(
         pushedUrl,
-        fetched(commitPath("a"), Result.succeed(commitPatch)),
         // The diff is keyed by its session once it is read, so the session's arrival draws it again.
         drawnDiff,
         fetchedSession(`${template.session}`),
         drawnDiff,
       )
+      .expectNone()
       // A loaded patch swapped for another is a new keyed element, so its mount draws again.
       .click(treeTask(stacked.id))
       .pipe(pushedUrl, drawnDiff)
@@ -362,7 +469,8 @@ it.effect(
       const s = yield* viewerScene(
         after(
           Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() }),
-          Message.ReceivedPatch({ path: wholePath, result: Result.succeed("") }),
+          Message.ReceivedPatch({ path: commitPath("a"), result: Result.succeed("") }),
+          Message.ReceivedPatch({ path: commitPath("b"), result: Result.succeed("") }),
         ),
       );
       s.expect(patch).toHaveAttribute("data-patch-path", wholePath).pipe(drawnDiff);
@@ -391,7 +499,11 @@ it.effect(
         .toHaveText(containing("Loading"))
         .expect(patch)
         .toHaveText(notContaining("prd serve"))
-        .pipe(fetched(wholePath, Result.succeed(rangePatch)), drawnDiff)
+        .pipe(
+          fetched(commitPath("a"), Result.succeed(commitPatch)),
+          fetched(commitPath("b"), Result.succeed(plainPatch)),
+          drawnDiff,
+        )
         .expect(patch)
         .toHaveAttribute("data-patch-path", wholePath);
     }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),

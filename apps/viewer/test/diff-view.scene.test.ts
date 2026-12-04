@@ -11,7 +11,7 @@ import { fetchDemoPatch, fetchPatch, MISSING_PATCH } from "../src/load.ts";
 import { Message } from "../src/message.ts";
 import { DiffStyle, TraceData } from "../src/model.ts";
 import { update as appUpdate } from "../src/update.ts";
-import rangePatch from "./fixtures/range.patch?raw";
+import plainPatch from "./fixtures/plain.patch?raw";
 import {
   both,
   byRole,
@@ -27,7 +27,7 @@ import {
 
 const sha = (character: string) => Sha.make(String.repeat(40)(character));
 
-/** A task with one commit whose parent the trace does not hold, so its whole diff has a route. */
+/** A task with one commit, so its whole diff is that commit's patch. */
 const base = Option.getOrThrow(
   Array.findFirst(demoTrace.tasks, (t) => Array.isReadonlyArrayNonEmpty(t.commits)),
 );
@@ -44,14 +44,14 @@ const trace = Struct.evolve(demoTrace, {
   tasks: (tasks) => Array.map(tasks, (t) => (t.id === task.id ? task : t)),
 });
 const model = UiStruct.evolve(loaded, { trace: () => TraceData.Success({ data: trace }) });
-const wholePath = `/api/diffs/${sha("0")}/${sha("a")}`;
+const wholePath = `/api/commits/${sha("a")}`;
 
 const after = (...messages: ReadonlyArray<Message>) =>
   Array.reduce(messages, model, (current, message) => appUpdate(current, message).model);
 
 const withPatch = after(
   Message.ClickedOpenCode({ id: task.id, maybeSha: Option.none() }),
-  Message.ReceivedPatch({ path: wholePath, result: Result.succeed(rangePatch) }),
+  Message.ReceivedPatch({ path: wholePath, result: Result.succeed(plainPatch) }),
 );
 
 const list = data("patch-path");
@@ -63,7 +63,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const s = yield* viewerScene(withPatch);
-      s.expectMount(RenderDiff({ session: Option.none(), text: rangePatch }))
+      s.expectMount(RenderDiff({ session: Option.none(), texts: [plainPatch] }))
         .expect(list)
         .toHaveAttribute("data-patch-path", wholePath)
         .expect(list)
@@ -86,7 +86,7 @@ const keyedBy = (key: string): Locator.Locator => ({
   description: `key ${key}`,
 });
 
-it.effect("the list is keyed by the patch's route path, so another patch is a new list", () =>
+it.effect("the list is keyed by its patches' route paths, so another patch is a new list", () =>
   Effect.gen(function* () {
     const s = yield* viewerScene(withPatch);
     s.expect(both(list, keyedBy(wholePath)))
@@ -220,8 +220,8 @@ it.effect("a text/html reply is a patch the build does not have, and its pane sa
 
 it.effect("a text/plain reply is the patch's text", () =>
   Effect.gen(function* () {
-    yield* siteReplying(rangePatch, "text/plain");
+    yield* siteReplying(plainPatch, "text/plain");
     const text = yield* fetchPatch(wholePath);
-    assert(text).toBe(rangePatch);
+    assert(text).toBe(plainPatch);
   }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals()))),
 );

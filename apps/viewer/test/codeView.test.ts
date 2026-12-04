@@ -4,7 +4,7 @@ import { Array, Option, Order, Schema, String, Struct } from "effect";
 
 import {
   filesOf,
-  patchPathOf,
+  patchPathsOf,
   stackColumnsOf,
   treeOf,
   treePathsOf,
@@ -32,22 +32,31 @@ const second = Struct.evolve(template, {
 const stacked = Struct.evolve(base, { commits: () => [first, second] });
 const empty = Struct.evolve(base, { commits: () => [] });
 
-it("a whole task's patch runs from its oldest commit's first parent to its newest commit", () => {
-  assert(patchPathOf(stacked, WHOLE_TASK)).toEqual(
-    Option.some(`/api/diffs/${sha("0")}/${sha("b")}`),
-  );
+it("a whole task's patches are its own commits', oldest first, never a range between them", () => {
+  // Another task's commit sits between them in history: `b`'s parent is `e`, not `a`.
+  const apart = Struct.evolve(stacked, {
+    commits: () => [first, Struct.evolve(second, { parents: () => [sha("e")] })],
+  });
+  assert(patchPathsOf(apart, WHOLE_TASK)).toEqual([
+    `/api/commits/${sha("a")}`,
+    `/api/commits/${sha("b")}`,
+  ]);
+  assert(patchPathsOf(apart, Shown.WholeTask({ maybeHead: Option.some(sha("a")) }))).toEqual([
+    `/api/commits/${sha("a")}`,
+  ]);
+  assert(patchPathsOf(apart, Shown.WholeTask({ maybeHead: Option.some(sha("c")) }))).toEqual([]);
 });
 
 it("one commit's patch is its own route, and a commit the task does not hold has none", () => {
-  assert(patchPathOf(stacked, Shown.OneCommit({ sha: sha("a") }))).toEqual(
-    Option.some(`/api/commits/${sha("a")}`),
-  );
-  assert(patchPathOf(stacked, Shown.OneCommit({ sha: sha("c") }))).toEqual(Option.none());
+  assert(patchPathsOf(stacked, Shown.OneCommit({ sha: sha("a") }))).toEqual([
+    `/api/commits/${sha("a")}`,
+  ]);
+  assert(patchPathsOf(stacked, Shown.OneCommit({ sha: sha("c") }))).toEqual([]);
 });
 
 it("a task with no commits has no patch, whole or by commit", () => {
-  assert(patchPathOf(empty, WHOLE_TASK)).toEqual(Option.none());
-  assert(patchPathOf(empty, Shown.OneCommit({ sha: sha("a") }))).toEqual(Option.none());
+  assert(patchPathsOf(empty, WHOLE_TASK)).toEqual([]);
+  assert(patchPathsOf(empty, Shown.OneCommit({ sha: sha("a") }))).toEqual([]);
 });
 
 it("a whole task's files are the union of its commits' files, and a commit's are its own", () => {

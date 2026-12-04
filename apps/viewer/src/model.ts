@@ -60,8 +60,9 @@ export const settledTrace =
     });
 
 /**
- * What the code view shows of its task: the whole stacked diff, or one of its commits. The whole
- * diff runs to `maybeHead`, one of the task's commits, which a link can name; none is its newest.
+ * What the code view shows of its task: its whole diff, or one of its commits. The whole diff is
+ * the patches of the task's own commits, oldest first, up to `maybeHead`, one of them, which a link
+ * can name; none is its newest.
  */
 export const Shown = UiSchema.TaggedEnum({
   OneCommit: { sha: Sha },

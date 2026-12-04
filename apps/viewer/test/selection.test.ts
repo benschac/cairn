@@ -2,7 +2,14 @@ import { SectionId } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, Number, Option, Result, Schema, String } from "effect";
 
-import { diffSelectionOf, itemIdOf, linesOfRange, parsePatch } from "../src/diff.ts";
+import {
+  diffSelectionOf,
+  filesOfPatches,
+  itemIdOf,
+  itemIdsOf,
+  linesOfRange,
+  parsePatch,
+} from "../src/diff.ts";
 import { QUOTE_LIMIT, passageButtonOf } from "../src/links.ts";
 import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
@@ -175,4 +182,16 @@ it("a cleared selection, or one in an item the patch does not hold, selects noth
   expect(
     diffSelectionOf(files, itemIdOf("not/in/the/patch.ts"), Option.some({ end: 2, start: 2 })),
   ).toEqual(Option.none());
+});
+
+it("a selection in an older occurrence of a path names the path, as the newest one does", () => {
+  const twice = Result.getOrThrow(filesOfPatches([commitPatch, commitPatch]));
+  const older = Option.getOrThrow(Array.get(itemIdsOf(twice), 1));
+  expect(older).not.toBe(itemIdOf(second));
+  expect(diffSelectionOf(twice, older, Option.some({ end: 2, start: 2 }))).toEqual(
+    Option.some({ lines: { end: 2, kind: "lines", side: "new", start: 2 }, path: second }),
+  );
+  expect(diffSelectionOf(twice, itemIdOf(second), Option.some({ end: 2, start: 2 }))).toEqual(
+    Option.some({ lines: { end: 2, kind: "lines", side: "new", start: 2 }, path: second }),
+  );
 });

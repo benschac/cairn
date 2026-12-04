@@ -177,9 +177,8 @@ const reportedDuring = Effect.fn("reportedDuring")(function* <A, E, R>(
 
 const revisions = Effect.gen(function* () {
   const { directory } = yield* Repository;
-  const base = yield* git(directory, ["rev-parse", "HEAD~1"]);
   const head = yield* git(directory, ["rev-parse", "HEAD"]);
-  return { base, head };
+  return { head };
 });
 
 const get = Effect.fn("get")(function* (url: string) {
@@ -201,20 +200,6 @@ layer(Server)("patch routes", (it) => {
     }),
   );
 
-  it.effect("a range's route returns the change between the commits as one patch", () =>
-    Effect.gen(function* () {
-      const { base, head } = yield* revisions;
-      const { response, text } = yield* get(`/api/diffs/${base}/${head}`);
-      expect(response.status).toBe(200);
-      expect(response.headers["cache-control"]).toBe("max-age=31536000, immutable");
-      expect(text).toContain("diff --git a/a.txt b/a.txt");
-      expect(text).toContain("+two");
-      expect(text).not.toContain("Second commit");
-      const reversed = yield* get(`/api/diffs/${head}/${base}`);
-      expect(reversed.text).toContain("-two");
-    }),
-  );
-
   it.effect("a malformed SHA is 400, never reaches git and is not reported", () =>
     Effect.gen(function* () {
       const { reported, result } = yield* reportedDuring(
@@ -223,32 +208,23 @@ layer(Server)("patch routes", (it) => {
             "/api/commits/abc123",
             `/api/commits/${String.repeat(40)("A")}`,
             "/api/commits/--output=x",
-            `/api/diffs/${ZEROS}/HEAD`,
           ],
           get,
         ),
       );
-      expect(Array.map(result, ({ response }) => response.status)).toEqual([400, 400, 400, 400]);
+      expect(Array.map(result, ({ response }) => response.status)).toEqual([400, 400, 400]);
       expect(reported).toEqual([]);
     }),
   );
 
-  it.effect(
-    "a SHA git does not know is 404 with git's message, for a commit and either end of a range",
-    () =>
-      Effect.gen(function* () {
-        const { head } = yield* revisions;
-        const { reported, result } = yield* reportedDuring(
-          Effect.forEach(
-            [`/api/commits/${ZEROS}`, `/api/diffs/${head}/${ZEROS}`, `/api/diffs/${ZEROS}/${head}`],
-            get,
-          ),
-        );
-        expect(Array.map(result, ({ response }) => response.status)).toEqual([404, 404, 404]);
-        expect(result[0]?.text).toContain(ZEROS);
-        expect(result[0]?.response.headers["cache-control"]).toBeUndefined();
-        expect(reported).toEqual([]);
-      }),
+  it.effect("a SHA git does not know is 404 with git's message", () =>
+    Effect.gen(function* () {
+      const { reported, result } = yield* reportedDuring(get(`/api/commits/${ZEROS}`));
+      expect(result.response.status).toBe(404);
+      expect(result.text).toContain(ZEROS);
+      expect(result.response.headers["cache-control"]).toBeUndefined();
+      expect(reported).toEqual([]);
+    }),
   );
 
   it.effect("the routes' failures render themselves, and only git's 500 is reported", () =>

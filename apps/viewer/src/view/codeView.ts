@@ -2,14 +2,7 @@ import type { Trace, TraceTask } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Record } from "effect";
 
-import {
-  commitsTo,
-  patchPathOf,
-  rangeOfCommits,
-  shortSha,
-  shownCommitOf,
-  taskOf,
-} from "../codeView.ts";
+import { commitsTo, patchPathsOf, shortSha, shownCommitOf, taskOf } from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import type { CopyLinks } from "../links.ts";
 import type { Message } from "../message.ts";
@@ -18,7 +11,7 @@ import { NO_NOTES, onLinesOf, type Notes } from "../notes.ts";
 import { copyButtonView } from "./copyLinkView.ts";
 import { resolvedNotesSwitchView } from "./noteView.ts";
 import { linkNoticeView } from "./linkNoticeView.ts";
-import { diffStyleToggleView, patchView, type DiffMarks } from "./diffView.ts";
+import { diffStyleToggleView, patchPathsText, patchView, type DiffMarks } from "./diffView.ts";
 import {
   loadedSessionOf,
   sessionView,
@@ -55,8 +48,8 @@ const diffPaneStyle = {
 const plural = (count: number): string => (count === 1 ? "1 commit" : `${count} commits`);
 
 /**
- * What the bar says is shown: a whole task's commit count and range, or one commit. A whole task
- * shown at an older head counts and ranges the commits up to that head, as its diff does.
+ * What the bar says is shown: a whole task's commit count and the head it runs to, or one commit.
+ * A whole task shown at an older head counts the commits up to that head, as its diff does.
  */
 const shownText = (task: TraceTask, shown: Shown): string =>
   Shown.match(shown, {
@@ -70,10 +63,9 @@ const shownText = (task: TraceTask, shown: Shown): string =>
       ),
     WholeTask: ({ maybeHead }) => {
       const commits = commitsTo(task, maybeHead);
-      return Option.match(rangeOfCommits(commits), {
+      return Option.match(Array.last(commits), {
         onNone: () => plural(Array.length(commits)),
-        onSome: ({ base, head }) =>
-          `${plural(Array.length(commits))} ${shortSha(base)}..${shortSha(head)}`,
+        onSome: (head) => `${plural(Array.length(commits))} to ${shortSha(head.sha)}`,
       });
     },
   });
@@ -127,10 +119,10 @@ const marksOf = (
   notes: Notes,
 ): DiffMarks => ({
   maybeLines: code.maybeLines,
-  notes: Option.match(
-    Option.flatMap(task, (found) => patchPathOf(found, code.shown)),
-    { onNone: () => [], onSome: (path) => onLinesOf(notes, path) },
-  ),
+  notes: Option.match(task, {
+    onNone: () => [],
+    onSome: (found) => onLinesOf(notes, patchPathsText(patchPathsOf(found, code.shown))),
+  }),
   maybeSession: Option.flatMap(
     Option.flatMapNullishOr(
       Option.flatMap(task, (found) => shownCommitOf(found, code.shown)),
@@ -159,14 +151,14 @@ const diffPane = (
       Option.match(task, {
         onNone: () => h.p("This task is not in the trace."),
         onSome: (found) =>
-          Option.match(patchPathOf(found, code.shown), {
-            onNone: () =>
+          Array.match(patchPathsOf(found, code.shown), {
+            onEmpty: () =>
               h.p(
                 Array.isReadonlyArrayEmpty(found.commits)
                   ? "This task has no commits."
                   : "This task has no diff to show.",
               ),
-            onSome: (path) => patchView(h, patches, path, diffStyle, code.maybeFile, marks),
+            onNonEmpty: (paths) => patchView(h, patches, paths, diffStyle, code.maybeFile, marks),
           }),
       }),
     );

@@ -8,7 +8,7 @@ import { demoTrace } from "../src/demo.ts";
 import { Message } from "../src/message.ts";
 import { PatchData, Screen, SessionData, TraceData, type Model } from "../src/model.ts";
 import { update } from "../src/update.ts";
-import rangePatch from "./fixtures/range.patch?raw";
+import plainPatch from "./fixtures/plain.patch?raw";
 import {
   both,
   byRole,
@@ -28,16 +28,16 @@ import {
   resolved,
   styled,
   viewerScene,
-  wholePathOf,
+  wholePathsOf,
 } from "./fixtures.ts";
 
 const reading = UiStruct.evolve(loaded, { screen: () => Screen.Reader() });
 const taskId = (id: string) => Schema.decodeSync(TaskId)(id);
 const clickedTask = (id: string) => Message.ClickedTask({ id: taskId(id) });
 
-/** A done task with one commit that has a parent, so its whole diff has a route. */
+/** A done task with one commit, so its whole diff is that commit's patch. */
 const subject = oneCommitTask;
-const wholePath = wholePathOf(subject);
+const wholePath = Option.getOrThrow(Array.head(wholePathsOf(subject)));
 
 /** A task with no commits, once pending and once done. */
 const bare = Option.getOrThrow(
@@ -59,7 +59,7 @@ const statusLine = data("status-line", oneCommitRow.prd);
 
 const fetchedWhole = resolved(
   FetchPatch,
-  Message.ReceivedPatch({ path: wholePath, result: Result.succeed(rangePatch) }),
+  Message.ReceivedPatch({ path: wholePath, result: Result.succeed(plainPatch) }),
 );
 
 const requested = (model: Model, message: Message) => {
@@ -114,13 +114,13 @@ it("a route is requested once across two openings, and not at all when the model
   assert(first.paths).toEqual([wholePath]);
   const loadedBack = update(
     first.model,
-    Message.ReceivedPatch({ path: wholePath, result: Result.succeed(rangePatch) }),
+    Message.ReceivedPatch({ path: wholePath, result: Result.succeed(plainPatch) }),
   ).model;
   assert(requested(loadedBack, clickedTask(subject.id)).paths).toEqual([]);
   // The code view and the panel share what is loaded: a patch the code view loaded is not fetched.
   const viaCode = update(
     UiStruct.evolve(reading, {
-      patches: () => ({ [wholePath]: PatchData.Loaded({ text: rangePatch }) }),
+      patches: () => ({ [wholePath]: PatchData.Loaded({ text: plainPatch }) }),
     }),
     clickedTask(subject.id),
   );

@@ -130,9 +130,8 @@ const git = Effect.fn("git")(function* (args: ReadonlyArray<string>) {
 });
 
 const Commit = Schema.Struct({ sha: Sha });
-const Range = Schema.Struct({ base: Sha, head: Sha });
 
-/** A patch for a pair of SHAs never changes, so it is cached for good. */
+/** A commit's patch never changes, so it is cached for good. */
 const patch = (body: string) =>
   HttpServerResponse.text(body, {
     headers: { "cache-control": "max-age=31536000, immutable" },
@@ -145,14 +144,6 @@ const patch = (body: string) =>
 export const CommitRoute = HttpRouter.add("GET", "/api/commits/:sha", () =>
   paramsOf(Commit).pipe(
     Effect.flatMap(({ sha }) => git(["show", "--patch", sha])),
-    Effect.map(patch),
-  ),
-);
-
-/** `GET /api/diffs/:base/:head` (see `spec.patch-routes`), failing as `CommitRoute` does. */
-export const DiffRoute = HttpRouter.add("GET", "/api/diffs/:base/:head", () =>
-  paramsOf(Range).pipe(
-    Effect.flatMap(({ base, head }) => git(["diff", "--patch", base, head])),
     Effect.map(patch),
   ),
 );
@@ -307,4 +298,4 @@ export const SessionRoute = HttpRouter.add("GET", "/api/sessions/:id", () =>
   paramsOf(SessionParams).pipe(Effect.flatMap(({ id }) => sessionResponse(id))),
 );
 
-export const ApiRoutes = Layer.mergeAll(CommitRoute, DiffRoute, TraceRoute, SessionRoute);
+export const ApiRoutes = Layer.mergeAll(CommitRoute, TraceRoute, SessionRoute);

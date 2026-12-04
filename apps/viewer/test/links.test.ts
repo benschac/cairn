@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String, Struct, pipe } from "effect";
 import { UiStruct } from "@effect/ui";
 
-import { commitPathOf, diffPathOf, rangeOf } from "../src/codeView.ts";
+import { commitPathOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import {
   aloneOf,
@@ -46,15 +46,8 @@ const sessions = Array.dedupe(
   Array.flatMap(commits, (commit) => Array.fromNullishOr(commit.session)),
 );
 
-/** Every route a diff or a commit step over the demo can read. */
-const patchPaths = Array.flatMap(demoTrace.tasks, (task) =>
-  Array.flatMap(task.commits, (commit) =>
-    Array.append(
-      Array.fromOption(Option.map(rangeOf(task), ({ base }) => diffPathOf(base, commit.sha))),
-      commitPathOf(commit.sha),
-    ),
-  ),
-);
+/** Every route a diff or a commit step over the demo can read: each commit's patch. */
+const patchPaths = Array.map(commits, (commit) => commitPathOf(commit.sha));
 
 const pick = <A>(items: ReadonlyArray<A>, at: number): Option.Option<A> =>
   Array.isReadonlyArrayNonEmpty(items) ? Array.get(items, at % Array.length(items)) : Option.none();
@@ -544,6 +537,7 @@ const twoCommits = Option.getOrThrow(
   Array.findFirst(demoTrace.tasks, (task) => Array.length(task.commits) >= 2),
 );
 const older = Option.getOrThrow(Array.head(twoCommits.commits));
+const newer = Option.getOrThrow(Array.get(twoCommits.commits, 1));
 const elsewhere = Option.getOrThrow(
   Array.findFirst(
     commits,
@@ -555,15 +549,10 @@ const fileStep = (path: string) => decodeStep({ kind: "file", path });
 const linesStep = (side: "new" | "old", start: number, end: number) =>
   decodeStep({ end, kind: "lines", side, start });
 
-/** The patch fixture at the route of the task's diff as it stood at its older commit. */
+/** The patch fixture at the route of the task's older commit, all its diff at that commit reads. */
 const atOlder: Loaded = {
   isDemo: false,
-  patches: Record.fromEntries([
-    [
-      diffPathOf(Option.getOrThrow(rangeOf(twoCommits)).base, older.sha),
-      PatchData.Loaded({ text: commitPatch }),
-    ],
-  ]),
+  patches: Record.fromEntries([[commitPathOf(older.sha), PatchData.Loaded({ text: commitPatch })]]),
   sessions: {},
 };
 
@@ -585,8 +574,71 @@ it("a diff head that is not on the task gives commit-not-on-task", () => {
   expect(resolved.missing).toEqual([]);
   expect(Array.map(resolved.resolved, ({ needs }) => needs)).toEqual([
     { _tag: "Nothing" },
-    { _tag: "Patch", path: diffPathOf(Option.getOrThrow(rangeOf(twoCommits)).base, older.sha) },
+    { _tag: "Patch", paths: [commitPathOf(older.sha)] },
   ]);
+});
+
+/** The task's older commit's patch, as `atOlder` has it, and its newer commit's as given. */
+const withNewer = (newerData: PatchData): Loaded => ({
+  isDemo: false,
+  patches: Record.fromEntries([
+    [commitPathOf(older.sha), PatchData.Loaded({ text: commitPatch })],
+    [commitPathOf(newer.sha), newerData],
+  ]),
+  sessions: {},
+});
+
+it("a diff at a later head reads each of the task's commits' patches up to it, oldest first", () => {
+  const link = [taskStep(twoCommits.id), diffStep(newer.sha), fileStep(PATCH_FILES[1])];
+  expect(
+    Array.map(resolveLink(demoTrace, link, NOTHING_LOADED).resolved, ({ needs }) => needs),
+  ).toEqual([
+    { _tag: "Nothing" },
+    { _tag: "Patch", paths: [commitPathOf(older.sha), commitPathOf(newer.sha)] },
+  ]);
+  // With the older patch here, the file step waits for the newer one, and fails with it.
+  expect(resolveLink(demoTrace, link, atOlder).waiting).toEqual(
+    Option.some({ index: 2, resource: { _tag: "Patch", path: commitPathOf(newer.sha) } }),
+  );
+  expect(reasonsOf(demoTrace, link, withNewer(PatchData.Failed({ message: "HTTP 500" })))).toEqual([
+    { index: 2, reason: "patch-unavailable" },
+  ]);
+});
+
+/** A `git show --patch` of the newer commit that changes lines 1 to 3 of the fixture's index.ts. */
+const newerPatch = `commit ${newer.sha}
+Author: a <a@example.invalid>
+Date:   Sat Nov 21 21:27:03 2026 -0500
+
+    Change index.ts again
+
+diff --git a/${PATCH_FILES[1]} b/${PATCH_FILES[1]}
+index 4c135d9..5d246e0 100644
+--- a/${PATCH_FILES[1]}
++++ b/${PATCH_FILES[1]}
+@@ -1,2 +1,3 @@
+ import { Schema } from "effect";
++import { Effect } from "effect";
+ 
+`;
+
+/** The task's diff at its newer commit, the fixture's index.ts in it, and lines there. */
+const linesAt = (lines: Step) => [
+  taskStep(twoCommits.id),
+  diffStep(newer.sha),
+  fileStep(PATCH_FILES[1]),
+  lines,
+];
+
+it("lines in a file two of the task's commits changed land on its newest occurrence", () => {
+  const both = withNewer(PatchData.Loaded({ text: newerPatch }));
+  // The older commit's hunk is new lines 55 to 59; the newer one's, new lines 1 to 3.
+  expect(reasonsOf(demoTrace, linesAt(linesStep("new", 1, 3)), both)).toEqual([]);
+  expect(reasonsOf(demoTrace, linesAt(linesStep("new", 55, 59)), both)).toEqual([
+    { index: 3, reason: "lines-not-in-diff" },
+  ]);
+  // At the older head the diff holds only the older commit, so its lines open.
+  expect(reasonsOf(demoTrace, toLines([linesStep("new", 55, 59)]), both)).toEqual([]);
 });
 
 it("a loaded patch without the file gives file-not-in-diff, and one with it opens the file", () => {
@@ -596,10 +648,7 @@ it("a loaded patch without the file gives file-not-in-diff, and one with it open
   expect(resolveLink(demoTrace, link, NOTHING_LOADED).waiting).toEqual(
     Option.some({
       index: 2,
-      resource: {
-        _tag: "Patch",
-        path: diffPathOf(Option.getOrThrow(rangeOf(twoCommits)).base, older.sha),
-      },
+      resource: { _tag: "Patch", path: commitPathOf(older.sha) },
     }),
   );
   expect(reasonsOf(demoTrace, toLines([]), atOlder)).toEqual([]);

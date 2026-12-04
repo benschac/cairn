@@ -4,9 +4,9 @@
 //   node scripts/demo-patches/demo-patches.ts
 //
 // For each commit in apps/viewer/src/demo-trace.json it writes `git show --patch <sha>` to
-// apps/viewer/public/api/commits/<sha>, and for each task with commits `git diff --patch <base> <head>` to
-// apps/viewer/public/api/diffs/<base>/<head>: the arguments `spec.patch-routes` gives the server. A commit git does
-// not have, as in a shallow clone, is skipped and named; the script still succeeds.
+// apps/viewer/public/api/commits/<sha>: the arguments `spec.patch-routes` gives the server. A task's whole diff is its
+// commits' patches, so it needs nothing more. A commit git does not have, as in a shallow clone, is skipped and named;
+// the script still succeeds.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Trace } from "@prddd/contract";
@@ -29,36 +29,15 @@ import { replaceFile } from "../../packages/cli/src/atomic-write.ts";
 const TRACE = "apps/viewer/src/demo-trace.json";
 const OUTPUT = "apps/viewer/public/api";
 
-/** The range of a task's whole diff: the first parent of its oldest commit to its newest commit. */
-export interface Range {
-  readonly base: string;
-  readonly head: string;
-}
-
-/** What the demo build ships: every commit's patch and every task's whole-diff patch. */
+/** What the demo build ships: every commit's patch, which is also all a task's whole diff reads. */
 export interface Wanted {
   readonly commits: ReadonlyArray<string>;
-  readonly ranges: ReadonlyArray<Range>;
 }
 
-/**
- * The patches a trace needs. A range is the one `rangeOf` gives in the viewer: from the first parent
- * of the task's oldest commit to its newest commit; a task whose oldest commit has no parent has none.
- */
+/** The patches a trace needs: one for each commit a task holds. */
 export const wantedOf = (trace: Trace): Wanted => ({
   commits: Array.dedupe(
     Array.flatMap(trace.tasks, (task) => Array.map(task.commits, (commit) => commit.sha)),
-  ),
-  ranges: Array.dedupeWith(
-    Array.getSomes(
-      Array.map(trace.tasks, (task) =>
-        Option.all({
-          base: Option.flatMap(Array.head(task.commits), (oldest) => Array.head(oldest.parents)),
-          head: Option.map(Array.last(task.commits), (newest) => newest.sha),
-        }),
-      ),
-    ),
-    (a, b) => a.base === b.base && a.head === b.head,
   ),
 });
 
@@ -69,8 +48,8 @@ export interface Written {
 }
 
 /**
- * Runs each wanted patch in `repo` and writes it under `output`, a path of the same shape as the route: `commits/<sha>`
- * and `diffs/<base>/<head>`. A git failure skips that patch.
+ * Runs each wanted patch in `repo` and writes it under `output`, a path of the same shape as the route: `commits/<sha>`.
+ * A git failure skips that patch.
  */
 export const writePatches = Effect.fn("demo-patches.writePatches")(function* (
   repo: string,
@@ -112,21 +91,14 @@ export const writePatches = Effect.fn("demo-patches.writePatches")(function* (
       },
     });
   });
-  const outcomes = yield* Effect.all(
-    Array.appendAll(
-      Array.map(wanted.commits, (sha) => {
-        const name = `commits/${sha}`;
-        return one(name, ["show", "--patch", sha], ["commits", sha]).pipe(
-          Effect.map((maybeWritten) => ({ maybeWritten, name })),
-        );
-      }),
-      Array.map(wanted.ranges, ({ base, head }) => {
-        const name = `diffs/${base}/${head}`;
-        return one(name, ["diff", "--patch", base, head], ["diffs", base, head]).pipe(
-          Effect.map((maybeWritten) => ({ maybeWritten, name })),
-        );
-      }),
-    ),
+  const outcomes = yield* Effect.forEach(
+    wanted.commits,
+    (sha) => {
+      const name = `commits/${sha}`;
+      return one(name, ["show", "--patch", sha], ["commits", sha]).pipe(
+        Effect.map((maybeWritten) => ({ maybeWritten, name })),
+      );
+    },
     { concurrency: 8 },
   );
   return {

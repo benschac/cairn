@@ -20,7 +20,7 @@ import {
   codeScreenOf,
   filesOf,
   ownerOf,
-  patchPathOf,
+  patchPathsOf,
   sessionCommitOf,
   shownCommitOf,
   taskOf,
@@ -159,7 +159,7 @@ interface Fetches {
 }
 
 /**
- * The patch the code view is on must be in the model. A path that is loading or loaded is left
+ * A patch the code view is on must be in the model. A path that is loading or loaded is left
  * alone; one that is new, or failed before, is marked loading and fetched. The demo build fetches
  * the static files its build wrote at the same paths.
  */
@@ -171,13 +171,21 @@ const patchRequested = (model: Model, path: string): Fetches =>
         model: UiStruct.evolve(model, { patches: Record.set(path, PatchData.Loading()) }),
       };
 
+/** Each of the patches requested in order, each on the model the one before it left. */
+const patchesRequested = (model: Model, paths: ReadonlyArray<string>): Fetches =>
+  Array.reduce(paths, { commands: Array.empty(), model }, (fetched: Fetches, path) => {
+    const next = patchRequested(fetched.model, path);
+    return { commands: Array.appendAll(fetched.commands, next.commands), model: next.model };
+  });
+
+/** Each patch of what the code view shows: one commit's, or each of a whole task's commits'. */
 const withPatchRequested = (model: Model): Fetches =>
-  Option.match(
-    Option.flatMap(shownIn(model), ({ code, task }) => patchPathOf(task, code.shown)),
-    {
-      onNone: () => ({ commands: Array.empty(), model }),
-      onSome: (path) => patchRequested(model, path),
-    },
+  patchesRequested(
+    model,
+    Option.match(shownIn(model), {
+      onNone: () => [],
+      onSome: ({ code, task }) => patchPathsOf(task, code.shown),
+    }),
   );
 
 /**
@@ -223,9 +231,15 @@ const detailTaskOf = (model: Model): Option.Option<TraceTask> =>
     }),
   );
 
-/** The route of the whole diff of the task the detail panel is on; none for a section or a task without one. */
-const detailPatchPathOf = (model: Model): Option.Option<string> =>
-  Option.flatMap(detailTaskOf(model), (task) => patchPathOf(task, WHOLE_TASK));
+/**
+ * The routes of the whole diff of the task the detail panel is on, one per commit; none for a
+ * section or a task without commits.
+ */
+const detailPatchPathsOf = (model: Model): ReadonlyArray<string> =>
+  Option.match(detailTaskOf(model), {
+    onNone: () => [],
+    onSome: (task) => patchPathsOf(task, WHOLE_TASK),
+  });
 
 /** The session of the latest commit of the task the detail panel is on, when that commit has one. */
 const detailSessionOf = (model: Model): Option.Option<string> =>
@@ -234,13 +248,13 @@ const detailSessionOf = (model: Model): Option.Option<string> =>
     (commit) => commit.session,
   );
 
-/** The patch and the session the detail panel shows, each fetched when the model lacks it. */
+/** The patches and the session the detail panel shows, each fetched when the model lacks it. */
 const withDetailRequested = (model: Model): Fetches =>
   requestedAll(
     model,
     Array.appendAll(
       Array.map(
-        Array.fromOption(detailPatchPathOf(model)),
+        detailPatchPathsOf(model),
         (path) => (current: Model) => patchRequested(current, path),
       ),
       Array.map(
@@ -512,10 +526,13 @@ const linkRequested = (
   const shown = shownIn(model);
   const paths = Array.dedupe(
     Array.appendAll(
-      Array.getSomes([
-        Option.flatMap(shown, ({ code, task }) => patchPathOf(task, code.shown)),
-        detailPatchPathOf(model),
-      ]),
+      Array.appendAll(
+        Option.match(shown, {
+          onNone: () => [],
+          onSome: ({ code, task }) => patchPathsOf(task, code.shown),
+        }),
+        detailPatchPathsOf(model),
+      ),
       waitedPaths,
     ),
   );

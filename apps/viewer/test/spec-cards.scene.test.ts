@@ -1,14 +1,12 @@
 import { UiStruct } from "@effect/ui";
 import { PrdSectionId, SectionId, TaskId, type TraceTask } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Effect, Option, Result, Schema } from "effect";
+import { Array, Effect, Option, Schema } from "effect";
 
-import { patchPathOf } from "../src/codeView.ts";
-import { FetchPatch } from "../src/command.ts";
 import { demoTrace } from "../src/demo.ts";
 import { RenderDiff } from "../src/diff.ts";
 import { Message } from "../src/message.ts";
-import { Screen, TraceData, WHOLE_TASK } from "../src/model.ts";
+import { Screen, TraceData } from "../src/model.ts";
 import { cardsOf, statusWordOf } from "../src/reader.ts";
 import { FocusDetailHeading, update } from "../src/update.ts";
 import { PressDivider } from "../src/view/dividerView.ts";
@@ -19,6 +17,7 @@ import {
   byRole,
   containing,
   data,
+  fetchedWholeOf,
   forEachStep,
   inside,
   loaded,
@@ -133,13 +132,12 @@ it.effect(
         .pipe(pushedUrl, resolved(FocusDetailHeading, Message.CompletedFocusDetailHeading()))
         .expectMount(PressDivider({ pane: "detail" }))
         .pipe(
-          forEachStep(Option.toArray(patchPathOf(task, WHOLE_TASK)), (step, path) =>
-            step
-              .pipe(
-                resolved(FetchPatch, Message.ReceivedPatch({ path, result: Result.succeed("") })),
-              )
-              .mounted(RenderDiff, Message.CompletedRenderDiff()),
-          ),
+          fetchedWholeOf(task),
+          // The whole diff is drawn once every commit's patch is here; a task with none draws nothing.
+          (step) =>
+            Array.isReadonlyArrayEmpty(task.commits)
+              ? step
+              : step.mounted(RenderDiff, Message.CompletedRenderDiff()),
         );
       const model = update(reading, Message.ClickedTask({ id: task.id })).model;
       assert(model.detail).toStrictEqual([{ id: task.id, kind: "task" }]);

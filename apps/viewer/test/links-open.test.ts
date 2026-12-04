@@ -12,7 +12,7 @@ import { stacksOf } from "@prddd/core/stacks";
 import { expect, it } from "@effect/vitest";
 import { Array, Option, Record, Result, Schema, String, pipe } from "effect";
 
-import { commitPathOf, diffPathOf, filesOf, rangeOf, sessionCommitOf } from "../src/codeView.ts";
+import { commitPathOf, filesOf, sessionCommitOf } from "../src/codeView.ts";
 import { demoTrace } from "../src/demo.ts";
 import { init } from "../src/init.ts";
 import { linkOf, linkTargetsOf, trunkOf } from "../src/links.ts";
@@ -38,16 +38,20 @@ const isSpecSection = Schema.is(SpecSectionId);
 
 // DEMO DATA
 
-/** A task whose stacked diff can be fetched, and the spec section it builds. */
+/**
+ * A task with one commit, so its whole diff is that commit's patch, and the spec section it
+ * builds.
+ */
 const task: TraceTask = Option.getOrThrow(
   Array.findFirst(
     demoTrace.tasks,
     (candidate) =>
-      Option.isSome(rangeOf(candidate)) && Array.isReadonlyArrayNonEmpty(candidate.specSections),
+      Array.length(candidate.commits) === 1 &&
+      Array.isReadonlyArrayNonEmpty(candidate.specSections),
   ),
 );
-const { base, head } = Option.getOrThrow(rangeOf(task));
-const diffPath = diffPathOf(base, head);
+const head = Option.getOrThrow(Array.head(task.commits)).sha;
+const diffPath = commitPathOf(head);
 const specSection = Option.getOrThrow(Array.head(task.specSections));
 
 /** A PRD section with prose, and the first words of it. */
@@ -198,13 +202,12 @@ it("a patch without the link's file drops the file and its lines and says so", (
   );
 });
 
+/** A task with two commits or more. */
+const stacked = Option.getOrThrow(
+  Array.findFirst(demoTrace.tasks, (candidate) => Array.length(candidate.commits) >= 2),
+);
+
 it("a diff at an older head shows and fetches the task's diff to that commit", () => {
-  const stacked = Option.getOrThrow(
-    Array.findFirst(
-      demoTrace.tasks,
-      (candidate) => Array.length(candidate.commits) >= 2 && Option.isSome(rangeOf(candidate)),
-    ),
-  );
   const oldest = Option.getOrThrow(Array.head(stacked.commits));
   const link = Array.map(
     [
@@ -215,9 +218,48 @@ it("a diff at an older head shows and fetches the task's diff to that commit", (
   );
   const opened = openLink(loaded, link);
   expect(linkOf(opened.model)).toEqual(link);
-  expect(argsOf(opened, "FetchPatch")).toContainEqual({
-    path: diffPathOf(Option.getOrThrow(rangeOf(stacked)).base, oldest.sha),
-  });
+  expect(argsOf(opened, "FetchPatch")).toContainEqual({ path: commitPathOf(oldest.sha) });
+});
+
+it("a file and its lines in a whole diff of several commits open once every patch is here", () => {
+  const [oldest, ...later] = stacked.commits;
+  const link = Array.append(
+    Array.map(
+      [
+        { id: stacked.id, kind: "task" },
+        { head: Option.getOrThrow(Array.last(stacked.commits)).sha, kind: "diff" },
+        { kind: "file", path: FILE },
+      ],
+      (step) => decodeStep(step),
+    ),
+    LINES,
+  );
+  const opened = openLink(loaded, link);
+  expect(argsOf(opened, "FetchPatch")).toEqual(
+    Array.map(stacked.commits, (commit) => ({ path: commitPathOf(commit.sha) })),
+  );
+  // The oldest commit's patch holds the file; the later ones change other files.
+  const afterOldest = update(
+    opened.model,
+    Message.ReceivedPatch({
+      path: commitPathOf(Option.getOrThrow(Option.fromUndefinedOr(oldest)).sha),
+      result: Result.succeed(commitPatch),
+    }),
+  ).model;
+  // The file waits for the later commits' patches too.
+  expect(LinkNavigation.guards.AwaitingStep(afterOldest.navigation)).toBe(true);
+  const arrived = Array.reduce(
+    later,
+    afterOldest,
+    (current, commit) =>
+      update(
+        current,
+        Message.ReceivedPatch({ path: commitPathOf(commit.sha), result: Result.succeed("") }),
+      ).model,
+  );
+  expect(arrived.navigation).toEqual(LinkNavigation.Idle());
+  expect(arrived.maybeLinkNotice).toEqual(Option.none());
+  expect(linkOf(arrived)).toEqual(link);
 });
 
 it("a turn opens its session's newest commit and highlights the turn while the session loads", () => {
@@ -447,7 +489,7 @@ it("a link opened in a new window opens on the first trace and writes one histor
     replaced: [pathOf(Array.take(link, 1))],
   });
   expect(argsOf(opened, "FetchPatch")).toEqual([{ path: diffPath }]);
-  expect(diffPath).toBe(`/api/diffs/${base}/${head}`);
+  expect(diffPath).toBe(`/api/commits/${head}`);
   // A later trace writes nothing.
   expect(writtenBy(app(model, firstTrace))).toEqual(NOTHING_WRITTEN);
 });
