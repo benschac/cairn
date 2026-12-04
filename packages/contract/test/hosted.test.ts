@@ -3,6 +3,7 @@ import { Array, Effect, ErrorReporter, Exit, Option, Order, Schema, String, Stru
 import { HttpServerRespondable, HttpServerResponse } from "effect/http";
 
 import { Slug } from "../src/ids.ts";
+import { TaskStatus } from "../src/manifest.ts";
 
 import {
   Access,
@@ -24,6 +25,7 @@ import {
   LimitReached,
   NotFound,
   PlanRecordId,
+  ProgressEvent,
   Revision,
   RevisionBody,
   RevisionId,
@@ -283,6 +285,15 @@ it.prop("an error whose code is not one of the nine is refused", [Schema.String]
   if (Array.contains(codes, code)) return;
   expect(exits(HostedError, { code, message: "x" })).toBe(false);
 });
+
+it.prop(
+  "the room takes progress in every task status but landed, which only Git can report",
+  [TaskStatus],
+  ([status]) => {
+    const event = { status, taskId: "t1", ts: "2026-01-02T03:04:05.000Z" };
+    expect(exits(ProgressEvent, event)).toBe(status !== "landed");
+  },
+);
 
 it.prop("every room message round-trips", [RoomMessage], ([message]) => {
   const encoded = Schema.encodeSync(RoomMessage)(message);

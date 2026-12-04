@@ -1,4 +1,4 @@
-import { EventJson } from "@prddd/contract";
+import { EventJson, SpecSectionId, TaskId } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
 import {
@@ -20,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { vi } from "vitest";
 
 import { approve, ApprovalRefused } from "../src/commands/approve.ts";
-import { Git } from "../src/git.ts";
+import { Git, GitHistory } from "../src/git.ts";
 import { loadEvents } from "../src/workspace.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 
@@ -84,7 +84,7 @@ const inCheckout = <A, E>(
   userName: Option.Option<string>,
   body: (
     root: string,
-  ) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Git | MainCheckout>,
+  ) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path | Git | GitHistory | MainCheckout>,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -191,15 +191,22 @@ it.live("refuses a task that is not blocked_on_human and says its status", () =>
   ),
 );
 
-it.live("refuses a landed task", () =>
-  inCheckout(
-    { "events.jsonl": `${event(1, "t2", "running")}\n${event(2, "t2", "landed")}\n` },
-    ada,
-    () =>
-      Effect.gen(function* () {
-        const error = yield* Effect.flip(approve("t2"));
-        expect(error.message).toContain("t2 is landed, not blocked_on_human");
-      }),
+it.live("refuses a task its commit on main has landed", () =>
+  inCheckout({ "events.jsonl": `${event(1, "t2", "running")}\n` }, ada, () =>
+    Effect.gen(function* () {
+      const history = yield* GitHistory;
+      yield* history.branch("plan/02-task", "main");
+      yield* history.commit("plan/02-task", {
+        files: ["src/store.ts"],
+        sections: [SpecSectionId.make("spec.store")],
+        session: null,
+        subject: "Build the store",
+        taskId: TaskId.make("t2"),
+      });
+      yield* history.merge("plan/02-task", "main");
+      const error = yield* Effect.flip(approve("t2"));
+      expect(error.message).toContain("t2 is landed, not blocked_on_human");
+    }),
   ),
 );
 

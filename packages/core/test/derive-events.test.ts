@@ -1,6 +1,7 @@
 import {
   Config,
   Event,
+  EventStatus,
   Manifest,
   Section,
   TaskStatus,
@@ -82,7 +83,7 @@ interface Line {
   readonly detail?: string;
   readonly session?: string;
   readonly second: number;
-  readonly status: TaskStatus;
+  readonly status: EventStatus;
   readonly taskId: string;
 }
 
@@ -104,7 +105,7 @@ const eventOf = (line: Line): Event => {
 
 const line = (
   taskId: string,
-  status: TaskStatus,
+  status: EventStatus,
   second: number,
   actor: Actor = "orchestrator",
 ): Event => eventOf({ actor, second, status, taskId });
@@ -133,7 +134,7 @@ it.prop("warns about usage naming an unknown task", [UsageEvent], ([usage]) => {
 });
 
 const ActorPool = Schema.Literals(["orchestrator", HUMAN, AGENT]);
-const ReportedStatus = TaskStatus;
+const ReportedStatus = EventStatus;
 const AnyTask = Schema.Literals(["t1", "t2", "t3", "t4", UNKNOWN]);
 /** A sort key that puts the generated lines in another order. */
 const Shuffle = Schema.Int;
@@ -188,12 +189,13 @@ it("lines that differ only in their task or in a missing or empty detail still s
 
 /**
  * The lifecycle written out from spec.status.derivation: for each reported status, the status a
- * task moves from and the one it moves to. A pair missing from the table is ignored.
+ * task moves from and the one it moves to. A pair missing from the table is ignored. No line can
+ * report `landed`, so no line lands a task: only a commit the base branch reaches does.
  */
 const lifecycle = (
   gated: boolean,
   actor: Actor,
-): Record.ReadonlyRecord<TaskStatus, Record.ReadonlyRecord<string, TaskStatus>> => {
+): Record.ReadonlyRecord<EventStatus, Record.ReadonlyRecord<string, TaskStatus>> => {
   const finished: TaskStatus = gated ? "blocked_on_human" : "done";
   return {
     blocked_on_human: { running: finished },
@@ -201,13 +203,6 @@ const lifecycle = (
       ? { blocked_on_human: "done", running: finished }
       : { running: finished },
     failed: { running: "failed" },
-    landed: {
-      blocked_on_human: "landed",
-      done: "landed",
-      failed: "landed",
-      pending: "landed",
-      running: "landed",
-    },
     pending: {},
     running: { failed: "running", pending: "running" },
   };
@@ -217,10 +212,6 @@ interface Modelled {
   readonly kinds: ReadonlyArray<TraceWarningKind>;
   readonly status: TaskStatus;
 }
-
-/** A gated task that lands from anywhere but `done` landed with no human approval. */
-const unapproved = (gated: boolean, from: TaskStatus, to: TaskStatus) =>
-  gated && to === "landed" && from !== "done";
 
 const model = (gated: boolean, lines: ReadonlyArray<Line>): Modelled =>
   Array.reduce(lines, { kinds: [], status: "pending" }, (state: Modelled, { actor, status }) =>
@@ -234,12 +225,7 @@ const model = (gated: boolean, lines: ReadonlyArray<Line>): Modelled =>
         ),
         status: state.status,
       }),
-      onSome: (next) => ({
-        kinds: unapproved(gated, state.status, next)
-          ? Array.append(state.kinds, "landed-without-approval")
-          : state.kinds,
-        status: next,
-      }),
+      onSome: (next) => ({ kinds: state.kinds, status: next }),
     }),
   );
 
@@ -263,15 +249,12 @@ it.prop(
 );
 
 it.prop(
-  "no orchestrator or agent line approves a gated task, and one that lands it is a warning",
+  "no orchestrator or agent line approves a gated task, and no line lands it",
   [WrittenLines(Schema.Literals(["orchestrator", AGENT, "agent:claude"]), Schema.Literal(GATED))],
   ([written]) => {
     const derived = run(Array.map(shuffled(timed(written)), eventOf));
-    const status = taskOf(derived, GATED).status;
-    expect(status).not.toBe("done");
-    expect(status === "landed").toBe(
-      Array.contains(kindsOf(derived, GATED), "landed-without-approval"),
-    );
+    expect(Array.contains(["done", "landed"], taskOf(derived, GATED).status)).toBe(false);
+    expect(Array.contains(kindsOf(derived, GATED), "landed-without-approval")).toBe(false);
   },
 );
 
@@ -334,27 +317,6 @@ it("a line the lifecycle does not allow, or for an unknown task, is a warning", 
     { kind: "illegal-transition", taskId: "t4" },
     { kind: "illegal-transition", taskId: "t4" },
     { kind: "unknown-task", taskId: UNKNOWN },
-  ]);
-});
-
-it("a landed line lands a task from any status, and a gated one no human approved warns", () => {
-  const derived = run([
-    line("t4", "running", 1),
-    line("t4", "landed", 2),
-    line(GATED, "running", 1),
-    line(GATED, "landed", 2),
-  ]);
-  expect(Array.map(["t4", GATED], (id) => taskOf(derived, id).status)).toStrictEqual([
-    "landed",
-    "landed",
-  ]);
-  expect(derived.warnings).toStrictEqual([
-    {
-      kind: "landed-without-approval",
-      message: `t1: orchestrator reported landed at 1970-01-01T00:00:02.000Z while the task was running, with no human approval; it landed`,
-      sha: null,
-      taskId: "t1",
-    },
   ]);
 });
 

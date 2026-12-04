@@ -4,7 +4,7 @@ import {
   Manifest,
   SpecSectionId,
   Trace,
-  TaskStatus,
+  EventStatus,
   emptyBackfill,
 } from "@prddd/contract";
 import type { Actor } from "@prddd/contract";
@@ -104,7 +104,7 @@ const inputOf = (
   ...overrides,
 });
 
-const line = (taskId: string, status: TaskStatus, second: number, actor: Actor = "orchestrator") =>
+const line = (taskId: string, status: EventStatus, second: number, actor: Actor = "orchestrator") =>
   Schema.decodeSync(Event)({
     actor,
     status,
@@ -115,7 +115,7 @@ const line = (taskId: string, status: TaskStatus, second: number, actor: Actor =
 const Lines = Schema.Array(
   Schema.Struct({
     actor: Schema.Literals<ReadonlyArray<Actor>>(["orchestrator", "human:ben"]),
-    status: TaskStatus,
+    status: EventStatus,
     taskId: Schema.Literals(["t1", "t2", "t9"]),
   }),
 ).check(Schema.isMaxLength(12));

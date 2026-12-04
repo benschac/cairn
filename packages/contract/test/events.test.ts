@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateTime, Exit, Schema, Struct } from "effect";
 
-import { Actor, Event, EventJson, StatusEvent } from "../src/events.ts";
+import { Actor, Event, EventJson, EventStatus, StatusEvent } from "../src/events.ts";
 import { Reasoning, TaskStatus } from "../src/index.ts";
 
 const encode = Schema.encodeSync(EventJson);
@@ -49,7 +49,16 @@ it("ts decodes to the instant it names", () => {
   expect(DateTime.formatIso(decode(line({})).ts)).toBe("2026-01-02T03:04:05.000Z");
 });
 
-it.prop("every status decodes", [TaskStatus], ([status]) => {
+it.prop(
+  "every task status but landed decodes, and a landed line is refused",
+  [TaskStatus],
+  ([status]) => {
+    // Landing is a fact about Git: only a commit of the task that the base branch reaches lands it.
+    expect(Exit.isSuccess(decodeExit(line({ status })))).toBe(status !== "landed");
+  },
+);
+
+it.prop("every status an event may report decodes as itself", [EventStatus], ([status]) => {
   expect(decode(line({ status })).status).toBe(status);
 });
 

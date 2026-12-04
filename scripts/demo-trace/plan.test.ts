@@ -53,7 +53,7 @@ await test("parseShown reads each commit's sha, parents, subject, time and files
 
 await test("eventsOf gives a done task running then done, and a gated one a human approval", () => {
   const done = eventsOf(
-    { commits: [], id, model: "sonnet", reasoning: "low", sessions: [session], status: "done" },
+    { id, model: "sonnet", reasoning: "low", sessions: [session], status: "done" },
     false,
     "human:ann",
     at,
@@ -66,14 +66,7 @@ await test("eventsOf gives a done task running then done, and a gated one a huma
     ],
   );
   const gated = eventsOf(
-    {
-      commits: [sha],
-      id,
-      model: "sonnet",
-      reasoning: "low",
-      sessions: [session],
-      status: "landed",
-    },
+    { id, model: "sonnet", reasoning: "low", sessions: [session], status: "landed" },
     true,
     "human:ann",
     at,
@@ -99,7 +92,7 @@ await test("eventsOf gives a done task running then done, and a gated one a huma
 
 await test("eventsOf leaves the model off the running event of a task with no session", () => {
   const [running] = eventsOf(
-    { commits: [], id, model: "sonnet", reasoning: "low", sessions: [], status: "done" },
+    { id, model: "sonnet", reasoning: "low", sessions: [], status: "done" },
     false,
     "human:ann",
     at,
@@ -109,7 +102,7 @@ await test("eventsOf leaves the model off the running event of a task with no se
 });
 
 await test("eventsOf gives a pending task no events, and a running one only running", () => {
-  const task = { commits: [], id, model: "sonnet", reasoning: "low", sessions: [session] } as const;
+  const task = { id, model: "sonnet", reasoning: "low", sessions: [session] } as const;
   assert.deepEqual(eventsOf({ ...task, status: "pending" }, false, "human:ann", at), []);
   assert.deepEqual(
     Array.map(eventsOf({ ...task, status: "running" }, true, "human:ann", at), (e) => e.status),
@@ -162,47 +155,45 @@ const statuses: ReadonlyArray<TaskStatus> = [
 await test("every status the manifest records survives eventsOf and derive, gated or not", () => {
   const template = Array.headNonEmpty(manifest.tasks);
   Array.forEach([false, true], (gated) =>
-    Array.forEach(statuses, (status) =>
-      // A landed task the base branch reaches lands from its commit. One whose commits carry no
-      // trailer has none recorded, and lands from the event.
-      Array.forEach(status === "landed" ? [true, false] : [false], (committed) => {
-        // Only a gated task can wait on a human; the derivation reads an ungated one as done.
-        if (status === "blocked_on_human" && !gated) return;
-        const task = {
-          ...template,
-          commits: committed ? [sha] : [],
-          files: [],
-          humanGate: { required: gated, reasons: [] },
-          status,
-        };
-        const events = eventsOf(task, gated, "human:ann", at);
-        const commit = {
-          branch: null,
-          files: [],
-          onBase: true,
-          parents: [],
-          sections: [],
-          session: null,
-          sha,
-          subject: "build it",
-          taskId: task.id,
-        };
-        const derived = derive(
-          { ...manifest, tasks: [task] },
-          [],
-          defaultConfig,
-          decodeEvents(events),
-          committed ? [Schema.decodeSync(GitCommit)(commit)] : [],
-          emptyBackfill,
-        );
-        const where = `${status}, gated ${gated}, committed ${committed}`;
-        assert.deepEqual(
-          Array.map(derived.tasks, (each) => each.status),
-          [status],
-          where,
-        );
-        assert.deepEqual(derived.warnings, [], where);
-      }),
-    ),
+    Array.forEach(statuses, (status) => {
+      // No event lands a task: a landed one lands from its commit, which the base branch reaches.
+      const committed = status === "landed";
+      // Only a gated task can wait on a human; the derivation reads an ungated one as done.
+      if (status === "blocked_on_human" && !gated) return;
+      const task = {
+        ...template,
+        commits: committed ? [sha] : [],
+        files: [],
+        humanGate: { required: gated, reasons: [] },
+        status,
+      };
+      const events = eventsOf(task, gated, "human:ann", at);
+      const commit = {
+        branch: null,
+        files: [],
+        onBase: true,
+        parents: [],
+        sections: [],
+        session: null,
+        sha,
+        subject: "build it",
+        taskId: task.id,
+      };
+      const derived = derive(
+        { ...manifest, tasks: [task] },
+        [],
+        defaultConfig,
+        decodeEvents(events),
+        committed ? [Schema.decodeSync(GitCommit)(commit)] : [],
+        emptyBackfill,
+      );
+      const where = `${status}, gated ${gated}, committed ${committed}`;
+      assert.deepEqual(
+        Array.map(derived.tasks, (each) => each.status),
+        [status],
+        where,
+      );
+      assert.deepEqual(derived.warnings, [], where);
+    }),
   );
 });

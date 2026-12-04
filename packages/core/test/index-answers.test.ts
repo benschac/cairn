@@ -9,7 +9,7 @@ import {
   TaskId,
   emptyBackfill,
 } from "@prddd/contract";
-import type { TaskStatus } from "@prddd/contract";
+import type { EventStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Record, Schema, String, Struct } from "effect";
 
@@ -82,7 +82,7 @@ const manifestOf = (plan: Plan): Manifest =>
     version: 1,
   });
 
-const PROGRESS: ReadonlyArray<ReadonlyArray<TaskStatus>> = [[], ["running"], ["running", "done"]];
+const PROGRESS: ReadonlyArray<ReadonlyArray<EventStatus>> = [[], ["running"], ["running", "done"]];
 
 const eventsOf = (plan: Plan): ReadonlyArray<Event> =>
   Array.flatMap(plan, ({ progress }, at) =>

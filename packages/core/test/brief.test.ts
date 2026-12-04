@@ -1,9 +1,9 @@
-import { Event, Manifest, TaskId, emptyBackfill } from "@prddd/contract";
-import type { TaskStatus } from "@prddd/contract";
+import { Event, EventStatus, Manifest, TaskId, emptyBackfill } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
-import { Array, DateTime, HashSet, Option, Schema } from "effect";
+import { Array, DateTime, HashSet, Option, Result, Schema, String } from "effect";
 
 import { briefTasksOf } from "../src/brief.ts";
+import { GitCommit } from "../src/derive.ts";
 import { indexOf } from "../src/relation-index.ts";
 import { rollupOf } from "../src/rollup.ts";
 import { TaskIdOrder } from "../src/task-order.ts";
@@ -86,11 +86,12 @@ const manifestOf = (plan: Plan): Manifest =>
     version: 1,
   });
 
-const PROGRESS: ReadonlyArray<ReadonlyArray<TaskStatus>> = [
+// The last step lands: its events end at done and a commit on the base branch carries its trailer.
+const PROGRESS: ReadonlyArray<ReadonlyArray<EventStatus>> = [
   [],
   ["running"],
   ["running", "done"],
-  ["running", "done", "landed"],
+  ["running", "done"],
 ];
 
 const eventsOf = (plan: Plan): ReadonlyArray<Event> =>
@@ -106,10 +107,26 @@ const eventsOf = (plan: Plan): ReadonlyArray<Event> =>
     ),
   );
 
+/** A commit with the task's trailer that the base branch reaches, which is what lands it. */
+const landedCommitOf = (taskId: TaskId, at: number): GitCommit =>
+  Schema.decodeSync(GitCommit)({
+    branch: null,
+    files: [],
+    onBase: true,
+    parents: [],
+    sections: ["spec.server"],
+    session: null,
+    sha: String.padStart(40, "0")(`${at + 1}`),
+    subject: `Land ${taskId}`,
+    taskId,
+  });
+
 const traceFor = (plan: Plan) =>
   traceOf({
     backfill: emptyBackfill,
-    commits: [],
+    commits: Array.filterMap(Array.range(0, Array.length(plan) - 1), (at) =>
+      isLanded(plan, at) ? Result.succeed(landedCommitOf(idAt(at), at)) : Result.failVoid,
+    ),
     config: { humanPaths: [] },
     events: eventsOf(plan),
     judgments: [],

@@ -19,7 +19,13 @@ import {
 } from "./hosted-fixture.ts";
 
 const created = Schema.Struct({ agent: Agent, token: Schema.String });
-const sendEvents = (id: string, credential: string, actor: string, usage = false) =>
+const sendEvents = (
+  id: string,
+  credential: string,
+  actor: string,
+  usage = false,
+  status = "running",
+) =>
   Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))({
     events: [
       {
@@ -43,7 +49,7 @@ const sendEvents = (id: string, credential: string, actor: string, usage = false
               account: "private account marker",
               allocated: 55,
             }
-          : { taskId: "t1", ts: at, status: "running", actor },
+          : { taskId: "t1", ts: at, status, actor },
       },
     ],
   }).pipe(
@@ -91,6 +97,9 @@ it.effect(
       expect(listed).not.toContain(agent.token);
       const forged = yield* sendEvents(doc.id, agent.token, "human:someone");
       expect(forged.status).toBe(403);
+      // Only Git lands a task: a progress event that reports landed is refused like any bad body.
+      const landed = yield* sendEvents(doc.id, agent.token, "orchestrator", false, "landed");
+      expect(landed.status).toBe(400);
       const progress = yield* sendEvents(doc.id, agent.token, "orchestrator").pipe(
         Effect.flatMap(answerOf(Schema.Struct({ stored: Schema.Int }))),
       );

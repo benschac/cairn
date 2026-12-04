@@ -1,4 +1,4 @@
-import { Manifest } from "@prddd/contract";
+import { Manifest, SpecSectionId, TaskId } from "@prddd/contract";
 import type { ManifestTask } from "@prddd/contract";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { PlatformError } from "effect/PlatformError";
@@ -25,7 +25,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { operations } from "@prddd/contract";
 import { trailerProblems } from "../../../scripts/trailers/check.ts";
 import { layer as gitLayer } from "../src/git-live.ts";
-import { Git } from "../src/git.ts";
+import { Git, GitHistory } from "../src/git.ts";
 import { MainCheckout } from "../src/main-checkout.ts";
 import { briefOperation } from "../src/operations/brief.ts";
 import { runOperation } from "../src/operations/run.ts";
@@ -41,8 +41,6 @@ import { clientFor } from "./fixtures/mcp-client.ts";
  */
 const FIXTURE = new URL("./fixtures/brief/.cairn", import.meta.url);
 
-const LANDED_SHA = String.repeat(40)("a");
-
 const STACK = ["t283", "t284", "t285"] as const;
 const SPEC_SECTIONS: Readonly<Record<string, string>> = {
   t283: "spec.contract.links.statement-step",
@@ -50,12 +48,13 @@ const SPEC_SECTIONS: Readonly<Record<string, string>> = {
   t285: "spec.viewer.deep-links.statement-links",
 };
 
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
 
 /** A directory holding the checkout's files, read through an in-memory Git. */
 interface Box {
   readonly root: string;
+  /** The tasks `brief` lands on the in-memory `main` before it runs. */
+  readonly landed: ReadonlyArray<string>;
   /** Every file of `.cairn/` with its text. */
   readonly snapshot: Effect.Effect<
     ReadonlyArray<readonly [string, string]>,
@@ -71,7 +70,7 @@ interface Setup {
   readonly steps?: string;
   /** Makes `.cairn/brief.md` a directory, which cannot be read as the repo's steps. */
   readonly briefIsDirectory?: boolean;
-  /** Task IDs with a `landed` event. */
+  /** Task IDs with a commit on `main` that carries their trailers, which lands them. */
   readonly landed?: ReadonlyArray<string>;
   /** Changes the text of `.cairn/prd.md`. */
   readonly prd?: (text: string) => string;
@@ -96,25 +95,6 @@ const install = (dir: string, setup: Setup) =>
       const text = yield* fs.readFileString(file);
       yield* fs.writeFileString(file, setup.prd(text));
     }
-    if (setup.landed !== undefined)
-      yield* fs.writeFileString(
-        path.join(dir, "events.jsonl"),
-        Array.join(
-          Array.map(
-            setup.landed,
-            (taskId) =>
-              encodeJson({
-                actor: "orchestrator",
-                detail: `landed in ${LANDED_SHA}`,
-                status: "landed",
-                taskId,
-                ts: "2026-12-01T12:00:00.000Z",
-                v: 1,
-              }) + "\n",
-          ),
-          "",
-        ),
-      );
   });
 
 /** A checkout with a copy of the fixture's `.cairn/`, changed as `setup` says. */
@@ -127,6 +107,7 @@ const withFixture = <A, E, R>(setup: Setup, body: (box: Box) => Effect.Effect<A,
       const dir = path.join(root, ".cairn");
       yield* install(dir, setup);
       const box: Box = {
+        landed: setup.landed ?? [],
         root,
         snapshot: Effect.gen(function* () {
           // `cairn.db` is the operation journal every operation keeps, not the plan.
@@ -144,10 +125,24 @@ const withFixture = <A, E, R>(setup: Setup, body: (box: Box) => Effect.Effect<A,
     }),
   ).pipe(withPlatform);
 
+/** What a commit on `main` that lands `taskId` says. */
+const landingOf = (taskId: string) => ({
+  files: [],
+  sections: [SpecSectionId.make(Option.getOrThrow(Record.get(SPEC_SECTIONS, taskId)))],
+  session: null,
+  subject: `Land ${taskId}`,
+  taskId: TaskId.make(taskId),
+});
+
 const brief = (box: Box, tasks: ReadonlyArray<string>, base: string | null = null) =>
-  runOperation(briefOperation, { tasks, base }).pipe(
-    Effect.provide(Layer.merge(Git.memory(), MainCheckout.fixed(box.root))),
-  );
+  Effect.gen(function* () {
+    const history = yield* GitHistory;
+    // A fixture that cannot be written is a broken test, not an error the brief reports.
+    yield* Effect.orDie(
+      Effect.forEach(box.landed, (taskId) => history.commit("main", landingOf(taskId))),
+    );
+    return yield* runOperation(briefOperation, { tasks, base });
+  }).pipe(Effect.provide(Layer.merge(Git.memory(), MainCheckout.fixed(box.root))));
 
 /** The viewer link of t284 when `prd brief t284` is given `base`. */
 const viewersOf = (base: string | null) =>
@@ -503,6 +498,26 @@ const inRepo = <A, E, R>(
       const path = yield* Path.Path;
       const repo = yield* sandbox;
       yield* install(path.join(repo.root, ".cairn"), setup);
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      // A commit on main with a task's trailers lands it.
+      yield* Effect.forEach(setup.landed ?? [], (taskId) =>
+        spawner.exitCode(
+          ChildProcess.make("git", [
+            "-C",
+            repo.root,
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.test",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            `Land ${taskId}`,
+            "-m",
+            `Cairn-Task: ${taskId}\nCairn-Section: ${landingOf(taskId).sections[0]}`,
+          ]),
+        ),
+      );
       const client = yield* clientFor(repo.root);
       return yield* body(legsOf(repo, client));
     }),

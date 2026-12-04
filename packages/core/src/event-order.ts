@@ -1,9 +1,9 @@
-import { EventJson, TaskStatus, type Event } from "@prddd/contract";
+import { EventJson, EventStatus, type Event } from "@prddd/contract";
 import { Array, DateTime, Option, Order, Schema } from "effect";
 
-const statusRank = (status: TaskStatus): number =>
+const statusRank = (status: EventStatus): number =>
   Option.getOrElse(
-    Array.findFirstIndex(TaskStatus.literals, (literal) => literal === status),
+    Array.findFirstIndex(EventStatus.literals, (literal) => literal === status),
     () => 0,
   );
 
@@ -13,7 +13,7 @@ const encodedLine = Schema.encodeSync(EventJson);
 export const EventOrder: Order.Order<Event> = Order.combineAll([
   Order.mapInput(DateTime.Order, (event: Event) => event.ts),
   Order.mapInput(Order.Number, (event: Event) =>
-    event.kind === "usage" ? Array.length(TaskStatus.literals) : statusRank(event.status),
+    event.kind === "usage" ? Array.length(EventStatus.literals) : statusRank(event.status),
   ),
   Order.mapInput(Order.String, (event: Event) => (event.kind === "usage" ? "" : event.actor)),
   Order.mapInput(Order.String, (event: Event) => event.taskId),

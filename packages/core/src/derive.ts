@@ -97,14 +97,10 @@ interface Folded {
 
 /**
  * A gated task lands from any status, but only `done` says a human approved it: a gated task
- * reaches `done` only through `approve`. A gated task that lands from anywhere else still lands,
- * with a warning that says how it landed and names the commit, or `null` for a `landed` line.
+ * reaches `done` only through `approve`. A gated task the base branch reaches from anywhere else
+ * still lands, with a warning that names the commit that reached it.
  */
-const unapproved = (
-  before: Snapshot,
-  landing: string,
-  sha: Sha | null,
-): ReadonlyArray<TraceWarning> => {
+const unapproved = (before: Snapshot, sha: Sha): ReadonlyArray<TraceWarning> => {
   const current = statusOf(before);
   const { gated, task } = before.context;
   return gated && current !== "done"
@@ -112,35 +108,22 @@ const unapproved = (
         warning(
           "landed-without-approval",
           task.id,
-          `${task.id}: ${landing} while the task was ${current}, with no human approval; it landed`,
+          `${task.id}: ${short(sha)} reached the base branch while the task was ${current}, with no human approval; it landed`,
           sha,
         ),
       ]
     : [];
 };
 
-/**
- * One event through the machine. An event that leaves the status where it was is a warning, and so
- * is a `landed` line that lands a gated task no human approved.
- */
-const step = (folded: Folded, event: StatusEvent): Folded => {
-  return Option.match(stepOf(folded.snapshot, event), {
+/** One event through the machine. An event that leaves the status where it was is a warning. */
+const step = (folded: Folded, event: StatusEvent): Folded =>
+  Option.match(stepOf(folded.snapshot, event), {
     onNone: () => ({
       snapshot: folded.snapshot,
       warnings: Array.append(folded.warnings, ignored(event, statusOf(folded.snapshot))),
     }),
-    onSome: (snapshot) => ({
-      snapshot,
-      warnings:
-        statusOf(snapshot) === "landed"
-          ? Array.appendAll(
-              folded.warnings,
-              unapproved(folded.snapshot, `${event.actor} reported landed at ${at(event)}`, null),
-            )
-          : folded.warnings,
-    }),
+    onSome: (snapshot) => ({ snapshot, warnings: folded.warnings }),
   });
-};
 
 /**
  * The task's effective gate: its own `humanGate` and what `gateOf` finds in the sections, the
@@ -185,10 +168,7 @@ const landOn = (folded: Folded, commits: ReadonlyArray<GitCommit>): Folded =>
       onNone: () => folded,
       onSome: ({ sha }) => ({
         snapshot: transition(taskMachine, folded.snapshot, { type: "land" })[0],
-        warnings: Array.appendAll(
-          folded.warnings,
-          unapproved(folded.snapshot, `${short(sha)} reached the base branch`, sha),
-        ),
+        warnings: Array.appendAll(folded.warnings, unapproved(folded.snapshot, sha)),
       }),
     }),
   );
