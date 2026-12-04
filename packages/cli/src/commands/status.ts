@@ -1,7 +1,6 @@
 import { formatStatements } from "@prddd/contract/js";
 import { Trace, TraceShared } from "@prddd/contract";
 import type { Note, TraceTask } from "@prddd/contract";
-import type { DerivedTask } from "@prddd/core/derive";
 import { statusTreeOf } from "@prddd/core/status-tree";
 import { Array, Console, Effect, Layer, Option, Schema, String, Struct } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
