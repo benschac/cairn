@@ -25,6 +25,7 @@ Read [the source guide](../README.md) before applying examples.
 | @effect/sql-sqlite-do | 4.1.6 | 2 | 10 | `apps/hosted/node_modules/@effect/sql-sqlite-do/dist` |
 | @effect/sql-sqlite-node | 4.1.6 | 2 | 11 | `packages/cli/node_modules/@effect/sql-sqlite-node/dist` |
 | @effect/ui | 0.0.0 | 48 | 858 | `apps/docs/node_modules/@effect/ui/dist` |
+| @effect/ui-devtools | 0.0.0 | 5 | 28 | `apps/viewer/node_modules/@effect/ui-devtools/dist` |
 | @effect/ui-kit | 0.0.0 | 48 | 441 | `apps/viewer/node_modules/@effect/ui-kit/dist` |
 | @effect/ui-opentui | 0.0.0 | 7 | 92 | `packages/cli/node_modules/@effect/ui-opentui/dist` |
 | @effect/vitest | 4.1.6 | 1 | 21 | `apps/docs/node_modules/@effect/vitest/dist` |
@@ -701,6 +702,18 @@ Declarations: `apps/docs/node_modules/@effect/ui/dist/<module>.d.ts`. Guides: `a
 | @effect/ui/testing/Story | 12 | 475 | Story tests drive `update` with messages and assert on the Model: pure, with no runtime, no Layers, no host and no view. |
 | @effect/ui/testing/TestHost | 28 | 581 | Runtime tests: mount a component tree on a plain-object host, drive it, and wait for it to settle. |
 | @effect/ui/testing/TestQuery | 12 | 247 | A test harness for `@effect/ui/Query` with controllable host signals, fetch records, read-only entry views, and problem collection. |
+
+## @effect/ui-devtools@0.0.0
+
+Declarations: `apps/viewer/node_modules/@effect/ui-devtools/dist/<module>.d.ts`. Guides: `apps/viewer/node_modules/@effect/ui-devtools/AGENTS.md`, `apps/viewer/node_modules/@effect/ui-devtools/ai-docs`, `apps/viewer/node_modules/@effect/ui-devtools/README.md`.
+
+| Module | Exports | Lines | Summary |
+| --- | ---: | ---: | --- |
+| @effect/ui-devtools/DevTools | 3 | 141 | A read-only inspector overlay for an `@effect/ui` app in the browser. |
+| @effect/ui-devtools/DevToolsHeadless | 1 | 55 | Sends an `@effect/ui` app's log to a DevTools server from a host with no DOM, such as an OpenTUI app in a terminal. |
+| @effect/ui-devtools/Inspector | 12 | 404 | The inspector's core: it reads the Wire entries of a message log and keeps what a devtools view asks of them. |
+| @effect/ui-devtools/node/DevToolsServer | 4 | 66 | A local server that lets an agent inspect and control a running `@effect/ui` app over MCP, and shows its sessions on a page. |
+| @effect/ui-devtools/node/DevToolsVite | 8 | 155 | A Vite plugin that runs the DevTools server beside `vite dev`, mounts the DevTools inspector overlay automatically, and preserves compatible component state across Vite reloads. |
 
 ## @effect/ui-kit@0.0.0
 

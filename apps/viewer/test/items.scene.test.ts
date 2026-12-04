@@ -102,7 +102,7 @@ it.effect("each command shows its own annotation, with no {#id} left in its text
         .toHaveText(containing(annotationText(demoTrace, command.id)))
         .expect(item(command.id))
         .toHaveText(notContaining(`{#${command.id}}`))
-        .expect(inside(item(command.id), data("item-annotation")))
+        .expect(annotation(command.id))
         .toHaveCount(1);
     });
     s.expect(annotation(LINT)).toHaveText(containing("1 spec · 7/7 tasks"));

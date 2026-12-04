@@ -6,16 +6,17 @@ import { sectionQuestions, sideDecisionsOf, withSideQuestions } from "../src/jud
 import {
   MAX_SIDE_QUESTIONS,
   SIDE_QUESTIONS,
+  SideQuestion,
   sideQuestionsFrom,
 } from "../src/judging/side-questions.ts";
 
 /** Wordings for from one entry up to the most one question holds. */
-const Allowed = Schema.Array(Schema.String).check(
+const Allowed = Schema.Array(SideQuestion.fields.wording).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(MAX_SIDE_QUESTIONS),
 );
 /** Wordings for more entries than one question may hold. */
-const TooMany = Schema.Array(Schema.String).check(
+const TooMany = Schema.Array(SideQuestion.fields.wording).check(
   Schema.isMinLength(MAX_SIDE_QUESTIONS + 1),
   Schema.isMaxLength(MAX_SIDE_QUESTIONS + 3),
 );

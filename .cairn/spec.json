@@ -33778,98 +33778,98 @@
       ],
       "artifacts": [
         {
+          "description": "Gives the column of a task's chain: what it needs, the task and what needs it, in build order, with finished runs folded.",
           "id": "spec.viewer.stacks.focus#function:task-chain-of",
           "kind": "function",
-          "name": "taskChainOf",
           "location": "apps/viewer/src/task-chain.ts",
-          "description": "Gives the column of a task's chain: what it needs, the task and what needs it, in build order, with finished runs folded.",
+          "name": "taskChainOf",
           "signature": "taskChainOf(trace, focus, opened): Option<TaskChain>"
         },
         {
+          "description": "The focus, the before, after and done counts, and the rows of the column.",
           "id": "spec.viewer.stacks.focus#type:task-chain",
           "kind": "type",
-          "name": "TaskChain",
           "location": "apps/viewer/src/task-chain.ts",
-          "description": "The focus, the before, after and done counts, and the rows of the column."
+          "name": "TaskChain"
         },
         {
+          "description": "A Task row with its side and direct needs, or a Run of finished tasks with its first ID and whether it is open.",
           "id": "spec.viewer.stacks.focus#type:chain-row",
           "kind": "type",
-          "name": "ChainRow",
           "location": "apps/viewer/src/task-chain.ts",
-          "description": "A Task row with its side and direct needs, or a Run of finished tasks with its first ID and whether it is open."
+          "name": "ChainRow"
         },
         {
+          "description": "Draws the column, its header and the All stacks button in the stacks pane.",
           "id": "spec.viewer.stacks.focus#function:chain-view",
           "kind": "function",
-          "name": "chainView",
           "location": "apps/viewer/src/view/chainView.ts",
-          "description": "Draws the column, its header and the All stacks button in the stacks pane."
+          "name": "chainView"
         },
         {
+          "description": "A chip or a column row was clicked: open the detail and focus the chain on the task.",
           "id": "spec.viewer.stacks.focus#message:clicked-chip",
           "kind": "message",
-          "name": "ClickedChip",
           "location": "apps/viewer/src/message.ts",
-          "description": "A chip or a column row was clicked: open the detail and focus the chain on the task."
+          "name": "ClickedChip"
         },
         {
+          "description": "Opens or closes a run of finished tasks in the column.",
           "id": "spec.viewer.stacks.focus#message:clicked-chain-run",
           "kind": "message",
-          "name": "ClickedChainRun",
           "location": "apps/viewer/src/message.ts",
-          "description": "Opens or closes a run of finished tasks in the column."
+          "name": "ClickedChainRun"
         },
         {
+          "description": "Brings back the whole diagram.",
           "id": "spec.viewer.stacks.focus#message:clicked-all-stacks",
           "kind": "message",
-          "name": "ClickedAllStacks",
           "location": "apps/viewer/src/message.ts",
-          "description": "Brings back the whole diagram."
+          "name": "ClickedAllStacks"
         }
       ],
       "tests": [
         {
           "id": "spec.viewer.stacks.focus#t1",
           "kind": "property",
-          "text": "The tasks below the focus are every task it builds on through `dependsOn` or a parent, and the tasks above it every task built on it, each once.",
-          "proves": []
+          "proves": [],
+          "text": "The tasks below the focus are every task it builds on through `dependsOn` or a parent, and the tasks above it every task built on it, each once."
         },
         {
           "id": "spec.viewer.stacks.focus#t2",
           "kind": "property",
-          "text": "Every task in the column comes after every task in the column it needs or is built on.",
-          "proves": []
+          "proves": [],
+          "text": "Every task in the column comes after every task in the column it needs or is built on."
         },
         {
           "id": "spec.viewer.stacks.focus#t3",
           "kind": "property",
-          "text": "With every run closed, no run holds an unfinished task or the focus, every run holds two or more tasks, and no done Task row sits next to a run or another done Task row on the same side.",
-          "proves": []
+          "proves": [],
+          "text": "With every run closed, no run holds an unfinished task or the focus, every run holds two or more tasks, and no done Task row sits next to a run or another done Task row on the same side."
         },
         {
           "id": "spec.viewer.stacks.focus#t4",
           "kind": "property",
-          "text": "`before + after + 1` is the number of tasks in the column.",
-          "proves": []
+          "proves": [],
+          "text": "`before + after + 1` is the number of tasks in the column."
         },
         {
           "id": "spec.viewer.stacks.focus#t5",
           "kind": "scene",
-          "text": "Clicking t156's chip opens its detail and shows the column with t156 as the focus, what it needs below and what needs it above, a pending row's title and spec summary, and the finished tasks before it folded into a run.",
-          "proves": ["prd.viewer.stacks.focus#v1"]
+          "proves": ["prd.viewer.stacks.focus#v1"],
+          "text": "Clicking t156's chip opens its detail and shows the column with t156 as the focus, what it needs below and what needs it above, a pending row's title and spec summary, and the finished tasks before it folded into a run."
         },
         {
           "id": "spec.viewer.stacks.focus#t6",
           "kind": "scene",
-          "text": "Clicking the run shows its tasks, clicking one focuses the column on it and opens its detail, `All stacks` brings back the boxes, and with the panel closed Escape does too before the next Escape unpins.",
-          "proves": ["prd.viewer.stacks.focus#v2"]
+          "proves": ["prd.viewer.stacks.focus#v2"],
+          "text": "Clicking the run shows its tasks, clicking one focuses the column on it and opens its detail, `All stacks` brings back the boxes, and with the panel closed Escape does too before the next Escape unpins."
         },
         {
           "id": "spec.viewer.stacks.focus#t7",
           "kind": "scene",
-          "text": "Clicking a task row in a spec card opens its detail and leaves the diagram as it was.",
-          "proves": []
+          "proves": [],
+          "text": "Clicking a task row in a spec card opens its detail and leaves the diagram as it was."
         }
       ],
       "decisions": [
@@ -49758,64 +49758,64 @@
       ],
       "artifacts": [
         {
+          "description": "Answers, from a hosted route and the account, whether the route's screen is open, needs sign-in, needs a member, or is allowed.",
           "id": "spec.hosted-launch.route-guard#function:guard",
           "kind": "function",
-          "name": "guard",
           "location": "apps/viewer/src/hosted/guard.ts",
-          "description": "Answers, from a hosted route and the account, whether the route's screen is open, needs sign-in, needs a member, or is allowed.",
+          "name": "guard",
           "signature": "guard(route: HostedRoute, account: Account): Guarded"
         },
         {
+          "description": "The guard's answer: Unknown, Open, SignInFirst, NotMember or Allowed.",
           "id": "spec.hosted-launch.route-guard#type:guarded",
           "kind": "type",
-          "name": "Guarded",
           "location": "apps/viewer/src/hosted/guard.ts",
-          "description": "The guard's answer: Unknown, Open, SignInFirst, NotMember or Allowed."
+          "name": "Guarded"
         },
         {
+          "description": "Asked with no session for a signed-out reader; returns the caller's access with the document, or a refusal.",
           "id": "spec.hosted-launch.route-guard#route:get-api-documents-id",
           "kind": "route",
-          "name": "GET /api/documents/:id",
           "location": null,
-          "description": "Asked with no session for a signed-out reader; returns the caller's access with the document, or a refusal."
+          "name": "GET /api/documents/:id"
         }
       ],
       "tests": [
         {
           "id": "spec.hosted-launch.route-guard#t1",
           "kind": "property",
-          "text": "For every route from the route schema and a signed-out account, `guard` answers `Open` for Explore and the reader only; for a signed-in account it answers `NotMember` only for a workspace or settings route whose workspace is not in `me.workspaces`.",
-          "proves": []
+          "proves": [],
+          "text": "For every route from the route schema and a signed-out account, `guard` answers `Open` for Explore and the reader only; for a signed-in account it answers `NotMember` only for a workspace or settings route whose workspace is not in `me.workspaces`."
         },
         {
           "id": "spec.hosted-launch.route-guard#t2",
           "kind": "scene",
-          "text": "Signed out, a public PRD's address opens the reader with its text and an Export link, with no Edit, History or Share, and no sign-in screen.",
-          "proves": ["prd.launch.sharing#v1"]
+          "proves": ["prd.launch.sharing#v1"],
+          "text": "Signed out, a public PRD's address opens the reader with its text and an Export link, with no Edit, History or Share, and no sign-in screen."
         },
         {
           "id": "spec.hosted-launch.route-guard#t3",
           "kind": "scene",
-          "text": "Signed out, a private PRD's address refused by the stub API shows `Not available` and \"Sign in\", and no title.",
-          "proves": []
+          "proves": [],
+          "text": "Signed out, a private PRD's address refused by the stub API shows `Not available` and \"Sign in\", and no title."
         },
         {
           "id": "spec.hosted-launch.route-guard#t4",
           "kind": "scene",
-          "text": "Signed out at `/w/<ws>`, the sign-in screen shows at that address, and after signing in through the stub the workspace's list opens there.",
-          "proves": []
+          "proves": [],
+          "text": "Signed out at `/w/<ws>`, the sign-in screen shows at that address, and after signing in through the stub the workspace's list opens there."
         },
         {
           "id": "spec.hosted-launch.route-guard#t5",
           "kind": "scene",
-          "text": "Signed in as a guest, `/w/<ws>` of the inviting workspace shows `That workspace is not one of yours.`, and the PRD they were invited to opens.",
-          "proves": []
+          "proves": [],
+          "text": "Signed in as a guest, `/w/<ws>` of the inviting workspace shows `That workspace is not one of yours.`, and the PRD they were invited to opens."
         },
         {
           "id": "spec.hosted-launch.route-guard#t6",
           "kind": "scene",
-          "text": "An anonymous reader's socket closed with 4410 clears the document and shows `Not available`.",
-          "proves": ["prd.launch.sharing#v3"]
+          "proves": ["prd.launch.sharing#v3"],
+          "text": "An anonymous reader's socket closed with 4410 clears the document and shows `Not available`."
         }
       ],
       "decisions": [
@@ -50377,53 +50377,53 @@
       ],
       "artifacts": [
         {
+          "description": "The selected passage that `TrackSelection` already sends, reused to start a thread from a selection.",
           "id": "spec.hosted-launch.comments-in-the-reader#type:selectedpassage",
           "kind": "type",
-          "name": "SelectedPassage",
           "location": null,
-          "description": "The selected passage that `TrackSelection` already sends, reused to start a thread from a selection."
+          "name": "SelectedPassage"
         },
         {
+          "description": "The existing selection tracker that sends `SelectedPassage` when the reader selects text.",
           "id": "spec.hosted-launch.comments-in-the-reader#function:trackselection",
           "kind": "function",
-          "name": "TrackSelection",
           "location": null,
-          "description": "The existing selection tracker that sends `SelectedPassage` when the reader selects text."
+          "name": "TrackSelection"
         },
         {
+          "description": "Link to a single comment; opening it shows the thread node in the detail panel with that comment and its author.",
           "id": "spec.hosted-launch.comments-in-the-reader#route:note-id",
           "kind": "route",
-          "name": "/note/<id>",
           "location": null,
-          "description": "Link to a single comment; opening it shows the thread node in the detail panel with that comment and its author."
+          "name": "/note/<id>"
         },
         {
+          "description": "Room message carrying thread changes, which update the detail panel and the markers.",
           "id": "spec.hosted-launch.comments-in-the-reader#message:thread",
           "kind": "message",
-          "name": "thread",
           "location": null,
-          "description": "Room message carrying thread changes, which update the detail panel and the markers."
+          "name": "thread"
         },
         {
+          "description": "Result of an edit made against outdated text; the view then shows the current text beside the person's edit.",
           "id": "spec.hosted-launch.comments-in-the-reader#status:stale-comment",
           "kind": "status",
-          "name": "stale-comment",
           "location": null,
-          "description": "Result of an edit made against outdated text; the view then shows the current text beside the person's edit."
+          "name": "stale-comment"
         }
       ],
       "tests": [
         {
           "id": "spec.hosted-launch.comments-in-the-reader#t1",
           "kind": "scene",
-          "text": "A commenter selects a passage and starts a thread. A teammate's reply arrives as a `thread` message, and \"Resolve\" marks the thread resolved. Each comment's \"Copy link\" copies its own `/note/<id>`, and opening that link shows the comment with its author.",
-          "proves": ["prd.launch.discussion#v1"]
+          "proves": ["prd.launch.discussion#v1"],
+          "text": "A commenter selects a passage and starts a thread. A teammate's reply arrives as a `thread` message, and \"Resolve\" marks the thread resolved. Each comment's \"Copy link\" copies its own `/note/<id>`, and opening that link shows the comment with its author."
         },
         {
           "id": "spec.hosted-launch.comments-in-the-reader#t2",
           "kind": "scene",
-          "text": "A thread whose anchor changed shows the changed-text note. It shows the original quote to a member and the earlier-revision line to a signed-out reader.",
-          "proves": ["prd.launch.discussion#v2"]
+          "proves": ["prd.launch.discussion#v2"],
+          "text": "A thread whose anchor changed shows the changed-text note. It shows the original quote to a member and the earlier-revision line to a signed-out reader."
         }
       ],
       "decisions": [
