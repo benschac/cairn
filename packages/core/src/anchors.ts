@@ -31,6 +31,9 @@ const HEADING_ID_PATTERN = /\s*\{#([^\s{}]+)\}\s*$/u;
 /** A list item's trailing `{#id}`, or `{#}` asking for one. */
 const ITEM_ATTRIBUTE_PATTERN = /\s*\{#([^\s{}]*)\}\s*$/u;
 
+/** A done-when statement's `{#owner#v<n>}` at the end of its text. */
+const STATEMENT_ATTRIBUTE_PATTERN = /\s*\{#prd(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9][0-9]*\}\s*$/u;
+
 /** The line that starts a section's or an item's done-when statements. */
 const DONE_WHEN_PATTERN = /^\s*Done when:\s*$/u;
 
@@ -151,25 +154,63 @@ const stripItemAttribute = (child: PhrasingContent): PhrasingContent =>
     ? Struct.evolve(child, { value: String.replace(ITEM_ATTRIBUTE_PATTERN, "") })
     : child;
 
+/** A list item with the trailing `{#...}` of its child `at` removed, whatever it holds. */
+const withoutAttributeAt = (node: ListItem, at: number): ListItem =>
+  Struct.evolve(node, {
+    children: Array.map((child, index) =>
+      index === at && child.type === "paragraph"
+        ? Struct.evolve(child, {
+            children: (parts) =>
+              Array.match(parts, {
+                onEmpty: () => parts,
+                onNonEmpty: Array.modifyLastNonEmpty(stripItemAttribute),
+              }),
+          })
+        : child,
+    ),
+  });
+
 /** A list item with its trailing `{#id}` or `{#}` removed from the last of its own paragraphs. */
-const strippedItem = (node: ListItem): ListItem => {
-  const last = Array.length(ownParagraphsOf(node)) - 1;
-  return hasItemAttribute(node)
-    ? Struct.evolve(node, {
-        children: Array.map((child, index) =>
-          index === last && child.type === "paragraph"
-            ? Struct.evolve(child, {
-                children: (parts) =>
-                  Array.match(parts, {
-                    onEmpty: () => parts,
-                    onNonEmpty: Array.modifyLastNonEmpty(stripItemAttribute),
-                  }),
-              })
-            : child,
-        ),
-      })
-    : node;
+const strippedItem = (node: ListItem): ListItem =>
+  hasItemAttribute(node) ? withoutAttributeAt(node, Array.length(ownParagraphsOf(node)) - 1) : node;
+
+/**
+ * The child of a list item that ends in a statement's `{#owner#v<n>}`: the last paragraph before
+ * the item's first block of another kind. A standalone `<!-- human -->` comment between its
+ * paragraphs does not end the text. The viewer finds it the same way.
+ */
+const statementParagraphOf = (node: ListItem): Option.Option<number> => {
+  const leading = Array.takeWhile(
+    node.children,
+    (child, index) =>
+      child.type === "html" || (child.type === "paragraph" && (index === 0 || !isDoneWhen(child))),
+  );
+  return Option.filter(
+    Array.findLastIndex(leading, (child) => child.type === "paragraph"),
+    (index) =>
+      Option.exists(
+        Array.get(leading, index),
+        (child) =>
+          child.type === "paragraph" &&
+          Option.exists(
+            Array.last(child.children),
+            (last) => last.type === "text" && STATEMENT_ATTRIBUTE_PATTERN.test(last.value),
+          ),
+      ),
+  );
 };
+
+/**
+ * A list item as a reader sees it: without an item's `{#id}` or a statement's `{#owner#v<n>}`,
+ * neither of which the page shows, so a quote a reader selected matches across them.
+ */
+const visibleItem = (node: ListItem): ListItem =>
+  strippedItem(
+    Option.match(statementParagraphOf(node), {
+      onNone: () => node,
+      onSome: (at) => withoutAttributeAt(node, at),
+    }),
+  );
 
 /**
  * The visible texts of the prose blocks in a node: paragraphs and table cells, through lists and
@@ -181,7 +222,7 @@ const blocksOf = (node: RootContent): ReadonlyArray<string> =>
     Match.discriminators("type")({
       blockquote: (parent) => blocksIn(parent.children),
       list: (parent) => blocksIn(parent.children),
-      listItem: (parent) => blocksIn(strippedItem(parent).children),
+      listItem: (parent) => blocksIn(visibleItem(parent).children),
       paragraph: (paragraph) => [visibleIn(paragraph.children)],
       table: (table) =>
         Array.flatMap(table.children, (row) =>

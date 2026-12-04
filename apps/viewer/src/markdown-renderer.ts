@@ -299,6 +299,13 @@ const strippedItem = (node: ListItem): ListItem =>
   });
 
 /**
+ * A list item as search reads it: without an item's `{#id}` or a statement's `{#owner#v<n>}`,
+ * which the page does not show, so a query never matches an ID the reader cannot see and a mark's
+ * offsets fall on the text the page has.
+ */
+const searchedItem = (node: ListItem): ListItem => strippedItem(withoutStatementAttribute(node));
+
+/**
  * A diagram's identity in the page: its source and the line its fence starts on. A diagram that is
  * edited or moves gets a new key, so its placeholder is a new element and its Mount draws it again;
  * two identical diagrams on different lines still get different keys.
@@ -927,7 +934,7 @@ const blocksOf = (node: RootContent): ReadonlyArray<OwnedBlock> =>
     Match.discriminators("type")({
       blockquote: (parent) => blocksIn(parent.children),
       list: (parent) => blocksIn(parent.children),
-      listItem: (parent) => blocksIn(strippedItem(parent).children),
+      listItem: (parent) => blocksIn(searchedItem(parent).children),
       paragraph: (paragraph) => Array.fromOption(blockOf(paragraph)),
       table: (table) =>
         Array.flatMap(table.children, (row) =>
@@ -950,7 +957,7 @@ export const pageSearchText = (tree: Root) =>
       return node.lang === "mermaid" || node.lang === "prddd-viewer"
         ? []
         : Array.filter(String.split(node.value, "\n"), String.isNonEmpty);
-    if (node.type === "listItem") return Array.flatMap(strippedItem(node).children, fields);
+    if (node.type === "listItem") return Array.flatMap(searchedItem(node).children, fields);
     if (node.type === "list" || node.type === "blockquote")
       return Array.flatMap(node.children, fields);
     return Array.map(blocksOf(node), (block) => block.text);
