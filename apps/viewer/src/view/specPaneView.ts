@@ -17,9 +17,10 @@ import { memoView } from "../effect-ui/memo.ts";
 import { nodeSearchOf, type NodeSearch } from "../highlight.ts";
 import { linkedMarksOf, sectionPathOf } from "../links.ts";
 import { documentOf, renderSection, type SectionHooks } from "../markdown.ts";
+import { PRD_TOKEN_SEPARATOR } from "../markdown-renderer.ts";
 import { PASSAGE_ATTRIBUTE } from "../subscription/selection.ts";
 import { Message } from "../message.ts";
-import type { Density, Reader } from "../model.ts";
+import type { Density, PrdReference, Reader } from "../model.ts";
 import { cardsOf, coverageOf, isOpenCard, ranOf, statusWordOf, tasksOf } from "../reader.ts";
 import { blockKeyFor, marksOf, type SearchResult } from "../search.ts";
 import {
@@ -36,7 +37,7 @@ import { cardCostListView, cardCostView, costButtonView } from "./costView.ts";
 import { copyButtonView, copyPassageView, passageButtonFor } from "./copyLinkView.ts";
 import { modelChipView, modelSquareView } from "./modelView.ts";
 import { fieldView, matchView, titleView, withSearched } from "./nodeView.ts";
-import { prdReferenceMessageOf } from "./referenceView.ts";
+import { prdReferenceMessageOf, prdReferenceOf, prdReferenceView } from "./referenceView.ts";
 import { withHover } from "./wiresView.ts";
 
 const isPrdSection = Schema.is(PrdSectionId);
@@ -141,11 +142,29 @@ const tasksView = (
       ),
     );
 
-/** Renders inline backtick spans in a plain summary string as `code` elements. */
-const summaryContentOf = (h: Html.H<Message>, summary: string) =>
-  Array.map(String.split(summary, "`"), (part, index) =>
-    index % 2 === 1 ? h.code.children(part) : part,
+/**
+ * Renders inline backtick spans in a plain summary string as `code` elements. A PRD section, item
+ * or statement ID the trace holds, in a span or in the text, is a button that scrolls the PRD to
+ * it, as it is in the card's full text.
+ */
+const summaryContentOf = (
+  h: Html.H<Message>,
+  summary: string,
+  referenceOf: (id: string) => Option.Option<PrdReference>,
+) => {
+  const pieceView = (text: string, isCode: boolean) =>
+    Option.match(referenceOf(text), {
+      onNone: () => (isCode ? h.code.children(text) : text),
+      onSome: (id) => prdReferenceView(h, id),
+    });
+  return Array.flatMap(String.split(summary, "`"), (part, index) =>
+    index % 2 === 1
+      ? [pieceView(part, true)]
+      : Array.map(String.split(part, PRD_TOKEN_SEPARATOR), (piece, at) =>
+          at % 2 === 1 ? pieceView(piece, false) : piece,
+        ),
   );
+};
 
 /**
  * The line with the section's ID, then the section's own markdown, with the matched text of its
@@ -295,7 +314,7 @@ const cardView = (
                     .class("card-body")
                     .attr("data-summary", section.id)
                     .attr("style", styleText({ margin: "0" }))
-                    .children(summaryContentOf(h, summary)),
+                    .children(summaryContentOf(h, summary, prdReferenceOf(trace))),
                 ),
               ),
           tasksView(h, trace, section.id, tasks, isShowingModels, maybeChain, results, maybeActive),
