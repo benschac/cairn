@@ -1,0 +1,19 @@
+packages/cli/src/load-trace.ts
+  s_54881f9a8158fd::t_af920a8a2a41ad 56-57,63,72,74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "26ef4f76edc99c210334744b1e6db5a21ffa711d",
+  "prompts": {},
+  "sessions": {
+    "s_54881f9a8158fd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07114b51-5524-4990-847b-0c112fd62029",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
