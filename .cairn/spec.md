@@ -2,7 +2,7 @@
 
 This spec turns [prd.md](prd.md) into code. It is the first spec prddd has, so it also sets the format that `prd plan` writes.
 
-Current implementation: the contract schemas, section parsing and `prd ids`, the task machine (including `failed`), gate detection, stack order and the stack diagram, `prd lint`, event and commit status derivation, the `Git` service, the trace store, presence, and the viewer’s canvas and reader are built. `prd init` and `prd plan` write the plan, the planner through its CLI and API sources. Judging’s questions, verdicts and decision model, and `replanOf`, are built but `prd plan` does not run them yet. The viewer still loads a bundled demo trace. Building the Trace, section rollup, `prd status`, `prd serve`, sessions and redaction, `prd judge` and planning again remain unfinished. Until live trace integration ships, the manifest and bundled demo are manually reconciled progress snapshots. Historical events are retained; they do not encode reopening completed tasks. The requirements below describe the complete target, not a claim that every section is built.
+Current implementation: the contract schemas, section parsing and `prd ids`, the task machine (including `failed`), gate detection, stack order and the stack diagram, `prd lint`, event and commit status derivation, the `Git` service, the trace store, presence, and the viewer’s canvas and reader are built. `prd init` and `prd plan` write the plan, the planner through its CLI and API sources. Judging’s questions, verdicts and decision model, and `replanOf`, are built but `prd plan` does not run them yet. The viewer still loads a bundled demo trace. Building the Trace, section rollup, `prd status`, `prd serve`, sessions and redaction, `prd judge` and planning again remain unfinished. Until live trace integration ships, the bundled demo is a progress snapshot. The manifest holds only the plan, and no event records a landing: a task lands when the base branch reaches one of its commits. The requirements below describe the complete target, not a claim that every section is built.
 
 ## Format {#spec.format}
 
@@ -137,9 +137,6 @@ ManifestTask = {
   model: NonEmptyString
   reasoning: "low" | "medium" | "high" | "xhigh" | "max"
   humanGate: { required: boolean; reasons: Array<GateReason> }
-  status: TaskStatus
-  commits: Array<Sha>
-  sessions: Array<SessionId>
 }
 
 GateReason = "tag:human" | `path:${string}`
@@ -148,7 +145,7 @@ TaskStatus = "pending" | "running" | "blocked_on_human" | "failed" | "done" | "l
 
 `TaskStatus` gains `failed`. The existing `Task` schema, with one `section` and a `gated` flag, is replaced by `ManifestTask`; the machine and the viewer move to it.
 
-`status`, `commits` and `sessions` are a snapshot. prddd writes them; nothing reads them to decide anything. Derived status (see `spec.status.derivation`) is the truth. Only prddd writes `manifest.json`.
+The manifest holds only the plan. A task has no `status`, `commits` or `sessions`: derivation computes the status and commits from Git and the events every time (see `spec.status.derivation`), and the trace carries them (see `spec.contract.trace`). Such a key in an older manifest is dropped on decode and never written. Only prddd writes `manifest.json`.
 
 ### Events {#spec.contract.events}
 
@@ -162,7 +159,7 @@ Event = {
   v?: 1 // missing means 1
   ts: string // ISO 8601, decoded to a DateTime.Utc
   taskId: TaskId
-  status: TaskStatus
+  status: EventStatus // every TaskStatus but "landed"
   detail?: string
   actor?: "orchestrator" | `human:${string}` | `agent:${string}` // missing means orchestrator
   model?: string // on a running event: the model the task was started with
@@ -170,6 +167,8 @@ Event = {
   reasoning?: Reasoning // on a running event: the reasoning level it was started with
 }
 ```
+
+A task lands only when the base branch reaches one of its commits, which no event can state, so a line that reports `landed` does not decode (see `spec.status.derivation`).
 
 `actor` is new. Approvals need it: only a `human:` actor can move a task out of `blocked_on_human`.
 
@@ -189,7 +188,7 @@ Cairn-Section: spec.contract.events
 Cairn-Session: s_8f2k1q
 ```
 
-One `Cairn-Task` and one `Cairn-Session`. `Cairn-Section` repeats, once per spec section, since a task can have several. `SessionId` matches `^s_[a-z0-9]{6,}$`.
+Exactly one `Cairn-Task` and at most one `Cairn-Session`, which a commit made with no session leaves out. `Cairn-Section` repeats, once per spec section, since a task can have several, and appears at least once. `SessionId` matches `^s_[a-z0-9]{6,}$`. A `Cairn-Session` value that does not match is refused, and `prd status` warns about a commit that carries one; a commit with no `Cairn-Session` raises no warning.
 
 ### Trace {#spec.contract.trace}
 
@@ -236,11 +235,11 @@ TraceSection = {
   }
 }
 
-TraceTask = Omit<ManifestTask, "status" | "commits"> & {
-  status: TaskStatus // derived, not the manifest snapshot
+TraceTask = ManifestTask & {
+  status: TaskStatus // derived from the events and the base branch; the manifest stores none
   waiting: boolean // pending, with a blocked_on_human task below it
   gate: { required: boolean; reasons: Array<GateReason> } // effective: plan time plus the files its commits changed
-  commits: Array<TraceCommit>
+  commits: Array<TraceCommit> // oldest first; once the base branch reaches one, only those it reaches
   events: Array<Event> // sorted as derivation sorts them
 }
 
@@ -455,7 +454,7 @@ Until the CLI exists, `spec.json` is written by hand in this format, and the lin
 `@prddd/contract/js` exports functions that need no Effect:
 
 - `parseManifest(input)`, `parseEvent(line)`, `parseConfig(input)` return the decoded value or throw a `PrdddContractError` with `path` (the field path) and a message.
-- `formatTrailers({ taskId, sections, sessionId })` returns the trailer block. `trailerArgs(...)` returns the same as `--trailer` arguments for `git commit`.
+- `formatTrailers({ taskId, sections, sessionId? })` returns the trailer block, with no `Cairn-Session` line when there is no `sessionId`. `trailerArgs(...)` returns the same as `--trailer` arguments for `git commit`.
 - `appendEvent(path, event)` validates the event and appends it in a single `O_APPEND` write, so concurrent writers never interleave lines.
 - `cairnDir(cwd)` returns the main checkout's `.cairn/` the same way the CLI finds it, so an orchestrator working in a worktree appends to the shared `events.jsonl`.
 - `migrateManifest(input)` upgrades older versions. Version 1 is the only one, so for now it checks the version and returns the input.
@@ -479,7 +478,7 @@ Step =
   | { kind: "task"; id: TaskId }
   | { kind: "stack"; root: TaskId } // the stack that root starts
   | { kind: "segment"; root: TaskId } // that stack's finished trunk
-  | { kind: "diff"; head: Sha } // the task before it, as its stacked diff stood at head
+  | { kind: "diff"; head: Sha } // the task before it: its own commits' patches up to head
   | { kind: "commit"; sha: Sha }
   | { kind: "file"; path: NonEmptyString } // relative to the repo root
   | { kind: "lines"; side: "new" | "old"; start: PositiveInt; end: PositiveInt } // start <= end
@@ -659,7 +658,7 @@ Tests:
 - Files: `packages/contract/src/events.ts`, `packages/contract/src/attempts.ts`, `packages/contract/src/js.ts`, `packages/contract/schema/`, `packages/contract/test/attempts.test.ts`
 - Depends on: `spec.contract.events`, `spec.contract.trailers`
 
-The orchestrator reports what each attempt cost and how it ended on the events it already writes. `Event` becomes a union discriminated by `kind`. A line with no `kind` is a status event, so every existing line still decodes.
+The orchestrator reports what each attempt cost and how it ended on the events it already writes. `Event` becomes a union discriminated by `kind`. A line with no `kind` is a status event, so every existing line still decodes, except one that reports `landed` (see `spec.contract.events`).
 
 ```ts
 Event = StatusEvent | UsageEvent | ConflictEvent // ConflictEvent: see spec.orchestrator-adapter.conflict-aware-running
@@ -2430,7 +2429,7 @@ Step 2, the tasks:
 11. Write `manifest.json`, then `spec.md` with the stack diagram drawn again (see `spec.planning.stack-diagram`) and any split sections, then `spec.json` and `judgments.json`. Each goes through `replaceFile`, so each file is whole. The four are not published together: until the last rename a reader can see the new manifest beside the old diagram, which lint's diagram check reports (see `spec.refactors.atomic-writes`).
 
 - `--yes` answers yes to both questions.
-- `--respec` is refused when the manifest has a task that is not `pending`. It replaces the spec and the manifest; re-planning a started stack from nothing is v2's rebase flow.
+- `--respec` is refused when a task in the manifest has left `pending` by the status `prd status` derives for it, which `derivedStatusesOf` in `packages/cli/src/load-trace.ts` reads. It replaces the spec and the manifest; re-planning a started stack from nothing is v2's rebase flow.
 - A run that finds nothing to write in either step prints `The plan is up to date.` and exits 0.
 
 Tests use the scripted `Planner` and `Judge` in a temporary repository: answering no after the spec leaves `spec.md` written and no manifest; a second run does not call `Planner.spec` and plans from the edited file; `--spec` never asks; `--yes` writes both; a lint error refuses the write and leaves the manifest as it was.
@@ -3029,24 +3028,23 @@ Tests, with a `Tracer` that keeps its spans in memory around a scripted plan: ea
 
 `lint(prd, spec, manifest, config)` is pure and returns a list of `Finding`, each `{ rule, severity, file, line, message }`. The command prints `file:line rule message` and exits 1 on any error.
 
-| Rule                | Severity | Fires when                                                                                                               |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `unknown-section`   | error    | A task or spec key names an ID that no heading has, including a deleted heading                                          |
-| `unmapped-section`  | error    | A PRD section is not covered (see `spec.format`)                                                                         |
-| `missing-id`        | error    | A heading has no ID. The message says to run `prd ids`                                                                   |
-| `duplicate-id`      | error    | Two headings share an ID                                                                                                 |
-| `wrong-prefix`      | error    | A `spec.` ID in `prd.md`, or the reverse                                                                                 |
-| `bad-parent`        | error    | A parent or dependency that is not in the manifest, or a cycle                                                           |
-| `parent-mismatch`   | error    | `parent` differs from what `parentOf` computes from `dependsOn`                                                          |
-| `worktree-clash`    | error    | Two tasks share a `worktree` and neither depends on the other                                                            |
-| `gate-mismatch`     | error    | `humanGate` differs from what plan-time detection computes                                                               |
-| `no-commits-landed` | warning  | A task is `landed` with no commits                                                                                       |
-| `index-drift`       | warning  | A derived field in `spec.json` differs from `spec.md` or `manifest.json`; the message names the section and field        |
-| `bad-diagram`       | error    | A Mermaid block in `prd.md` or `spec.md` does not draw; the message carries the parser's error                           |
-| `diagram-drift`     | error    | The text between the stack diagram's markers differs from `stackDiagramOf(manifest)`. The message says to run `prd plan` |
-| `unclosed-fence`    | error    | A code fence in `prd.md` or `spec.md` is never closed. The finding is at the line that opened it                         |
-| `stale-section`     | warning  | A spec section implements a PRD section that changed after the spec section was written (see `spec.planning.again`)      |
-| `stale-task`        | warning  | A task builds a spec section that is stale or was edited after the task was planned                                      |
+| Rule               | Severity | Fires when                                                                                                               |
+| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `unknown-section`  | error    | A task or spec key names an ID that no heading has, including a deleted heading                                          |
+| `unmapped-section` | error    | A PRD section is not covered (see `spec.format`)                                                                         |
+| `missing-id`       | error    | A heading has no ID. The message says to run `prd ids`                                                                   |
+| `duplicate-id`     | error    | Two headings share an ID                                                                                                 |
+| `wrong-prefix`     | error    | A `spec.` ID in `prd.md`, or the reverse                                                                                 |
+| `bad-parent`       | error    | A parent or dependency that is not in the manifest, or a cycle                                                           |
+| `parent-mismatch`  | error    | `parent` differs from what `parentOf` computes from `dependsOn`                                                          |
+| `worktree-clash`   | error    | Two tasks share a `worktree` and neither depends on the other                                                            |
+| `gate-mismatch`    | error    | `humanGate` differs from what plan-time detection computes                                                               |
+| `index-drift`      | warning  | A derived field in `spec.json` differs from `spec.md` or `manifest.json`; the message names the section and field        |
+| `bad-diagram`      | error    | A Mermaid block in `prd.md` or `spec.md` does not draw; the message carries the parser's error                           |
+| `diagram-drift`    | error    | The text between the stack diagram's markers differs from `stackDiagramOf(manifest)`. The message says to run `prd plan` |
+| `unclosed-fence`   | error    | A code fence in `prd.md` or `spec.md` is never closed. The finding is at the line that opened it                         |
+| `stale-section`    | warning  | A spec section implements a PRD section that changed after the spec section was written (see `spec.planning.again`)      |
+| `stale-task`       | warning  | A task builds a spec section that is stale or was edited after the task was planned                                      |
 
 `drawsOf(mermaid)` in `diagrams.ts` returns the parser's error or nothing. It parses with `pele`, the library the viewer draws with, so a block that passes lint draws in the viewer. Read `pele`'s `core` and `detect` declarations for a parse that needs no DOM; lint runs in Node. `diagram-drift` does not fire on a spec with no markers and no manifest.
 
@@ -3858,23 +3856,23 @@ Add `failed`: `running` goes there on `fail`, and `start` takes it back to `runn
 ### Derivation {#spec.status.derivation}
 
 - Implements: `prd.orchestrator-contract`, `prd.human-gates`
-- Files: `packages/core/src/derive.ts`, `.cairn/events.jsonl`
+- Files: `packages/core/src/derive.ts`, `packages/contract/src/backfill.ts`, `.cairn/backfill.json`, `.cairn/events.jsonl`
 - Depends on: `spec.status.task-machine`, `spec.contract.events`, `spec.contract.trailers`, `spec.gates.detection`
 
-`derive(manifest, sections, config, events, commits)` recomputes every task from scratch each time:
+`derive(manifest, sections, config, events, commits, backfill, items)` recomputes every task from scratch each time:
 
-1. Group commits by their `Cairn-Task` trailer. A commit with no `Cairn-Task` trailer stays with the task whose `commits` the manifest already records it under, as long as `baseBranch` reaches it, so a plan laid over work that predates the trailers keeps its history; one git no longer has, or one the base does not reach, is dropped. The files they change give each task's effective gate.
+1. Group commits by their `Cairn-Task` trailer, with `commitsByTaskOf(backfill, commits)`. A commit with no `Cairn-Task` trailer goes to the task `backfill` names for it, as long as `baseBranch` reaches it, so a plan laid over work that predates the trailers keeps its history; one the backfill does not name, or one the base does not reach, is dropped. The manifest's tasks hold no commits, so it is never read for them. When the base reaches at least one of a task's commits, the task's commits are exactly those it reaches, so a copy left on a stale branch is not listed. The files they change give each task's effective gate.
 2. Sort the task's events by `ts`, then by status and actor, so the order of lines in the file never matters.
-3. Fold them through the task machine. `running` sends `start`; `done` sends `approve` from `blocked_on_human` when the actor is human, and `finish` otherwise; `blocked_on_human` sends `finish`; `failed` sends `fail`; `landed` sends `land`.
-4. Send `land` when the task's commits are reachable from `baseBranch`, or a commit on `baseBranch` carries the task's trailer (a squash merge), whatever the task's status. Git alone finishes a task, so a repo with no orchestrator writing events still sees its tasks land. A gated task that lands with no human approval still lands, with a `landed-without-approval` warning that names the commit.
+3. Fold them through the task machine. `running` sends `start`; `done` sends `approve` from `blocked_on_human` when the actor is human, and `finish` otherwise; `blocked_on_human` sends `finish`; `failed` sends `fail`. No event sends `land`, since none can report `landed` (see `spec.contract.events`).
+4. Send `land` when `baseBranch` reaches one of the task's own commits, by its trailer or by the backfill: its commits after a merge, the commit a squash merge made, or a commit from before the trailers, whatever the task's status. Git alone finishes a task, so a repo with no orchestrator writing events still sees its tasks land. A gated task that lands with no human approval still lands, with a `landed-without-approval` warning that names the commit that reached the base.
 
 An orchestrator that reports `done` for a gated task still leaves it in `blocked_on_human`: the machine enforces the gate, not the orchestrator.
 
-Anything the machine ignores becomes a warning in the result, not an error: an illegal transition, an approval from a non-human actor, an event or trailer for an unknown task, and a commit on a task branch without trailers.
+Anything the machine ignores becomes a warning in the result, not an error: an illegal transition, an approval from a non-human actor, an event, trailer or backfill entry for an unknown task, and a commit on a task branch without its `Cairn-Task` or `Cairn-Section` trailers. A commit with no `Cairn-Session` raises none.
 
 A `pending` task with a `blocked_on_human` task below it is marked `waiting`, so the viewer can show why it has not started.
 
-This repo built its first tasks before their commits carried trailers. `.cairn/events.jsonl` starts with one `landed` line for each task the manifest records as finished, dated by the commit that brought it to `main`, with a `detail` naming that commit, so derivation agrees with the manifest from the start.
+This repo built its first tasks before their commits carried trailers. `.cairn/backfill.json` maps each of those commits on `main` to its task, once: `{ version: 1, commits: Record<Sha, TaskId> }`, decoded by the contract's `Backfill` in `backfill.ts`. `loadBackfill` reads it; an absent file is an empty backfill, and a key that is not a full sha is a `MalformedFile` error, not dropped. `.cairn/events.jsonl` holds no `landed` line.
 
 ### Section rollup {#spec.status.section-rollup}
 
@@ -3898,11 +3896,11 @@ A section's status comes from the tasks linked to it or to any section under it.
 - Files: `packages/cli/src/commands/status.ts`, `packages/cli/src/commands/approve.ts`, `packages/cli/src/git.ts`
 - Depends on: `spec.status.derivation`
 
-`prd status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both refresh the manifest snapshot when it changed. The refresh writes only while `manifest.json` still holds the manifest the trace was derived from, checked again just before the rename, so a file that changed since it was read is left as it is. `prd status --task <id>` checks the task against the manifest before the operation runs, and prints any `interrupted-operation` warnings with the task's view.
+`prd status` prints each stack as a tree, top to bottom, one line per task with status, branch, model and a gate marker, then any warnings. A task that waits for another stack to land names what it waits for. `--json` prints the `Trace` the server serves. Both only read and print: the manifest holds only the plan, so there is nothing to write back. `prd status --task <id>` checks the task against the manifest before the operation runs, and prints any `interrupted-operation` warnings with the task's view.
 
 `prd approve <taskId>` appends `{ status: "done", actor: "human:<git user.name>" }` and prints the new status. It refuses a task that is not `blocked_on_human`. The PRD has no way to approve a gate; this is it.
 
-`Git.log` reads each task branch with `git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session)` and `git show --name-only` for changed files. Its in-memory layer replaces the stand-in `Git` in `packages/core/test/derive.model.test.ts`.
+`Git.log(manifest, backfill)` reads each task branch with `git log --format=%H%x1f%P%x1f%(trailers:key=Cairn-Task,key=Cairn-Section,key=Cairn-Session)` and `git show --name-only` for changed files. From `baseBranch` it lists the commits that carry a `Cairn-Task` trailer and those `backfill` names that the base reaches; the manifest's tasks name no commits. Its in-memory layer replaces the stand-in `Git` in `packages/core/test/derive.model.test.ts`.
 
 ### Trailer check {#spec.status.trailer-check}
 
@@ -3910,7 +3908,7 @@ A section's status comes from the tasks linked to it or to any section under it.
 - Files: `scripts/trailers/commit-msg.ts`, `scripts/trailers/commit-msg.test.ts`, `lefthook.yml`, `package.json`, `AGENTS.md`
 - Depends on: `spec.contract.trailers`
 
-Landing is read from trailers, so a task commit without them never lands. A `commit-msg` hook in `lefthook.yml` runs `scripts/trailers/commit-msg.ts` on the message. On a branch that is a task's `branch` in `.cairn/manifest.json`, it refuses a message without exactly one `Cairn-Task` trailer naming that task and at least one `Cairn-Section` trailer naming a spec section the task lists, and says which trailers to add. `Cairn-Session` is not required, since agents in this repo have no session ID in the form the contract takes. On any other branch, or with no branch checked out, as in a rebase, it passes. `AGENTS.md` says which trailers a task commit carries.
+Landing is read from trailers, so a task commit without them never lands; only a commit from before the trailers, which `.cairn/backfill.json` names, lands without one. A `commit-msg` hook in `lefthook.yml` runs `scripts/trailers/commit-msg.ts` on the message. On a branch that is a task's `branch` in `.cairn/manifest.json`, it refuses a message without exactly one `Cairn-Task` trailer naming that task and at least one `Cairn-Section` trailer naming a spec section the task lists, and says which trailers to add. `Cairn-Session` is not required, since agents in this repo have no session ID in the form the contract takes. On any other branch, or with no branch checked out, as in a rebase, it passes. `AGENTS.md` says which trailers a task commit carries.
 
 ### Attempts {#spec.status.attempts}
 
@@ -3920,7 +3918,7 @@ Landing is read from trailers, so a task commit without them never lands. A `com
 
 `attemptsOf(events, catalog, config)` is pure and returns each task's `Attempt`s, in order.
 
-- Attempts open and close on the task machine's own transitions, through the same step derivation uses. An attempt opens on a `running` event the machine accepts and ends on the event that takes the task out of `running`: `done`, `failed` or `blocked_on_human`. A `running` the machine ignores, such as a repeated start or a start after `done`, opens nothing, and nothing after `landed` changes an attempt. A `running` with no end after it is `open`.
+- Attempts open and close on the task machine's own transitions, through the same step derivation uses. An attempt opens on a `running` event the machine accepts and ends on the event that takes the task out of `running`: `done`, `failed` or `blocked_on_human`. A `running` the machine ignores, such as a repeated start or a start after `done`, opens nothing. No event lands a task, so a `running` task the base branch reaches keeps its attempt open. A `running` with no end after it is `open`.
 - `kind` comes from the event when it is given. Otherwise it is `first` for the first attempt, `retry` when the model and reasoning match the attempt before, and `escalation` when they differ. A hand-off to a person is a `running` event with a `human:` actor and `attempt: "escalation"`.
 - `outcome` is `verified` on `done` and `failed` on `failed`. On a gated task, `blocked_on_human` after `running` ends the attempt as verified, since the checks passed.
 - `cost`:
@@ -4738,7 +4736,7 @@ This section adds four operations:
 
 - `ids` with `check: true` writes nothing, but it keeps the `local-write` effect, since the effect describes the operation and not one call.
 - Lint findings are a result, not an error. The CLI still exits 1 when `errors > 0`.
-- `status` leaves out the private trace fields, as `prd status --json` does without `--private`. It never refreshes the manifest snapshot itself. That stays the `prd status` command's own step.
+- `status` leaves out the private trace fields, as `prd status --json` does without `--private`. It writes nothing, as the `prd status` command writes nothing.
 - `needsHuman` lists each `blocked_on_human` task. Its `action` says what a person does, such as `A person reviews t12 and runs prd approve t12.`. No operation appends an event.
 
 `runOperation(op, rawInput)` in `packages/cli/src/operations/run.ts` is the only entry point both adapters call:
@@ -5092,7 +5090,7 @@ Tests:
 
 3. The first build runs at once, before any watcher or the poll starts, so it waits for no trigger and not for the git common-directory lookup. It still reads the commits through `Git.log`, as every build does, so a git that hangs there holds back the first trace. Watcher triggers are debounced by 100 ms, and the poll joins them after the debounce. Each build reads the inputs and their hash, and the trace is built and emitted only when the hash differs from the last one emitted. A burst of events therefore gives one build. A build that fails emits the error and forgets the last hash, and the next trigger tries again.
 
-The stream keeps the last hash and nothing else. Every build reads the trace again from the files, and derivation recomputes it from scratch, so after an interruption there is nothing to reconcile. The stream never writes: it does not refresh the manifest snapshot, unlike the `prd status` command.
+The stream keeps the last hash and nothing else. Every build reads the trace again from the files, and derivation recomputes it from scratch, so after an interruption there is nothing to reconcile. The stream never writes, and neither does the `prd status` command.
 
 Tests, in a temporary repository:
 
@@ -5446,21 +5444,20 @@ Tests:
 - Implements: `prd.code-view`
 - Files: `packages/cli/src/api.ts`, `packages/cli/src/serve.ts`, `packages/cli/test/api.test.ts`, `apps/viewer/vite.config.ts`
 
-The code view reads its diffs from two routes. They need only git, so they ship on the server `pnpm dev` already runs, before the rest of the API; `spec.server` adds its routes beside them.
+The code view reads its diffs from one route. It needs only git, so it ships on the server `pnpm dev` already runs, before the rest of the API; `spec.server` adds its routes beside it. A task's whole diff has no route of its own: it is its own commits' patches, one fetch of this route per commit (see `spec.viewer.code-view`), never a range that would take in other tasks' commits between them.
 
-| Route                        | Returns                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /api/commits/:sha`      | `git show --patch <sha>`: the commit's header and message, then its patch                  |
-| `GET /api/diffs/:base/:head` | `git diff --patch <base> <head>`: everything `head` changes on top of `base`, as one patch |
+| Route                   | Returns                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `GET /api/commits/:sha` | `git show --patch <sha>`: the commit's header and message, then its patch |
 
 - Each SHA decodes through the contract's `Sha`, 40 lowercase hex characters. Anything else is `400` and never reaches git.
 - Git runs as a child process with an argument list, never through a shell.
 - A SHA git does not know is `404`. Any other git failure is `500` with git's message.
-- The body is `text/plain`. A patch for a pair of SHAs never changes, so it carries `Cache-Control: max-age=31536000, immutable`.
+- The body is `text/plain`. A commit's patch never changes, so it carries `Cache-Control: max-age=31536000, immutable`.
 
 In dev, Vite proxies `/api` to the server, as it proxies `/presence`.
 
-Tests run against a temporary repository with two commits: the commit route returns the second commit's message and patch, the range route returns the change between them, and a malformed SHA, an unknown SHA and a range with an unknown end give `400`, `404` and `404`.
+Tests run against a temporary repository with two commits: the commit route returns the second commit's message and patch, and a malformed SHA and an unknown SHA give `400` and `404`.
 
 ## Server {#spec.server}
 
@@ -5470,14 +5467,13 @@ Tests run against a temporary repository with two commits: the commit route retu
 
 `prd serve` runs the existing server on port 4310 with these routes:
 
-| Route                        | Returns                                                                                                                                                                                                                     |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/trace`             | The `Trace`: both documents' markdown and sections (each spec section with its summary from `spec.json`), the derived tasks, section statuses, commits, events, judgments and warnings. An `ETag` from a hash of the inputs |
-| `GET /api/sessions/:id`      | The `Session`: the stored log read by `sessionOf`, with its redaction counts and notes. `404` for an unknown ID                                                                                                             |
-| `GET /api/commits/:sha`      | `git show --patch` output as text, which `parsePatchFiles` reads (see `spec.patch-routes`)                                                                                                                                  |
-| `GET /api/diffs/:base/:head` | `git diff --patch` output as text for a task's whole diff (see `spec.patch-routes`)                                                                                                                                         |
-| `WS /presence`               | Unchanged                                                                                                                                                                                                                   |
-| `GET /*`                     | The built viewer. In dev, Vite serves it and proxies `/api`                                                                                                                                                                 |
+| Route                   | Returns                                                                                                                                                                                                                     |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/trace`        | The `Trace`: both documents' markdown and sections (each spec section with its summary from `spec.json`), the derived tasks, section statuses, commits, events, judgments and warnings. An `ETag` from a hash of the inputs |
+| `GET /api/sessions/:id` | The `Session`: the stored log read by `sessionOf`, with its redaction counts and notes. `404` for an unknown ID                                                                                                             |
+| `GET /api/commits/:sha` | `git show --patch` output as text, which `parsePatchFiles` reads; a task's whole diff is one of these per commit (see `spec.patch-routes`)                                                                                  |
+| `WS /presence`          | Unchanged                                                                                                                                                                                                                   |
+| `GET /*`                | The built viewer. In dev, Vite serves it and proxies `/api`                                                                                                                                                                 |
 
 The viewer polls `/api/trace` every two seconds with `If-None-Match` (the viewer side is in `spec.viewer.model-and-messages`). A file watcher can replace polling later; the PRD allows either.
 
@@ -6109,13 +6105,13 @@ Two ways in, each sending `ClickedOpenCode` with a task and an optional commit:
 
 A task with no commits opens with a middle pane that says so.
 
-The screen is three panes across the window, under a top bar with "Back to the plan", the task's ID and branch, then for the whole task its commit count and short `base..head`, or for one commit its subject and short SHA, and the diff style toggle:
+The screen is three panes across the window, under a top bar with "Back to the plan", the task's ID and branch, then for the whole task its commit count and the short SHA of the head it runs to, as `3 commits to 1a2b3c4`, or for one commit its subject and short SHA, and the diff style toggle:
 
 - Tree, 280px wide, with its own scroll. Stacks in `stackLayoutOf` column order, each headed by the branch it starts from. Under each stack, its tasks from the bottom of the stack up, each with ID, title, status and gate marker; under each task, its commits, oldest first. The selected task's or commit's files show under it as a directory tree, where a directory with one child joins it (`src/view/`); a whole task's files are the union of its commits' files. `ClickedTreeTask` selects a task's whole diff, `ClickedTreeCommit` one commit and `ClickedTreeFile` a file. Every row is a button, so the tree can be walked with Tab, and the selected row has `aria-current`.
 - Diff, the rest of the width: see `spec.viewer.diff-view`.
 - Session, 420px wide, with its own scroll: see `spec.viewer.session-view`. For a whole task it shows the session of the task's latest commit.
 
-Loading: selecting a whole task fetches `/api/diffs/:base/:head`, where `head` is its newest commit and `base` the first parent of its oldest; selecting one commit fetches `/api/commits/:sha` (see `spec.patch-routes`). Either sends `ReceivedPatch` with the route's path and the patch text or the error. When the selected commit has a session not yet loaded, it fetches `/api/sessions/:id` and sends `ReceivedSession` with the `Session`, decoded through its schema, or the error. The model keeps each patch and session it has received, keyed by route path and session ID, so going back to a task or commit draws it without a fetch. A failed fetch shows its error in its pane and is tried again the next time it is selected.
+Loading: selecting a whole task fetches `/api/commits/:sha` for each of its own commits up to the head, oldest first, which `patchPathsOf(task, shown)` in `codeView.ts` lists; a commit of another task between them in history is never one of them. Selecting one commit fetches that commit's `/api/commits/:sha` (see `spec.patch-routes`). Each fetch sends `ReceivedPatch` with the route's path and the patch text or the error, and a whole task's diff is drawn once every one of its patches is here. When the selected commit has a session not yet loaded, it fetches `/api/sessions/:id` and sends `ReceivedSession` with the `Session`, decoded through its schema, or the error. The model keeps each patch and session it has received, keyed by route path and session ID, so going back to a task or commit draws it without a fetch. A failed fetch shows its error in its pane and is tried again the next time it is selected.
 
 In the demo build there is no server: the tree works, the diff pane shows the patches the build shipped (see `spec.viewer.demo-data`), and the session pane says the demo has no sessions.
 
@@ -6127,9 +6123,9 @@ Tests: Scene tests open the code view from a commit in the detail panel and from
 - Files: `apps/viewer/src/diff.ts`, `apps/viewer/src/view/diffView.ts`, `apps/viewer/package.json`
 - Depends on: `spec.viewer.code-view`, `spec.patch-routes`
 
-`ReceivedPatch` carries the patch text: `git show` output for one commit, `git diff` output for a whole task. `parsePatchFiles` from `@pierre/diffs` turns it into `ParsedPatch`: for a commit, the commit message as `patchMetadata`, then one `FileDiffMetadata` per file with its hunks; a whole task's patch has no message. prddd's code reads that structure; it does not parse hunks itself.
+`ReceivedPatch` carries one commit's patch text, `git show` output; a whole task's diff is several, one per commit. `parsePatchFiles` from `@pierre/diffs` turns each into `ParsedPatch`: the commit message as `patchMetadata`, then one `FileDiffMetadata` per file with its hunks. prddd's code reads that structure; it does not parse hunks itself.
 
-The selected task or commit renders in the code view's middle pane through `@pierre/diffs`' vanilla `CodeView`, a virtualized list that owns its own DOM, inside one Foldkit `Mount`. Each file is one `diff` item with the ID `diff:<path>`, under a sticky header with its path. The mount creates the list, calls `setup` on its element and `setItems` with the commit's files, and calls `cleanUp()` on unmount. The element is keyed by the patch's route path, so another task or commit gets a new list.
+The selected task or commit renders in the code view's middle pane through `@pierre/diffs`' vanilla `CodeView`, a virtualized list that owns its own DOM, inside one Foldkit `Mount`. Each file is one `diff` item, under a sticky header with its path. For a whole task, `occurrencesOf` puts each commit's files after the ones before, so a file two commits change appears once per commit. Its newest occurrence has the ID `diff:<path>`, which a selected file, a link's lines and a turn's hunks resolve on, and an older one `diff@<sha>:<path>`, named by its commit; session marks are kept per file occurrence, in each one whose commit the shown session made. The mount creates the list, calls `setup` on its element and `setItems` with those files, and calls `cleanUp()` on unmount. The element is keyed by its patches' route paths, so another task, commit or head gets a new list.
 
 Mount arguments are fixed when the element appears, so later model changes reach the list the way the viewport reaches the canvas mount: through attributes on the element, which a `MutationObserver` in the mount watches. A change to `data-diff-style` calls `setOptions`, `data-file` scrolls to that file's item with `scrollTo`, and `data-turn` is the highlighted turn (see `spec.viewer.attribution`).
 
@@ -6145,7 +6141,7 @@ Code in a diff is syntax-highlighted. With the Highlights backend a diff uses th
 
 The files touched by a human-gated path are listed first, in the list and in the tree, with the matching pattern as a label. Review notes from `cairn.db` can later use the same line annotations as the turn marks.
 
-Snabbdom hooks do not fire in Scene tests, so a Scene sees the mount element and not the diff inside it. Scene tests check the mount element's key and attributes. Unit tests check the patch-to-files step against real `git show` and `git diff` output, and that `diffOptionsOf` names the Highlights backend and both themes.
+Snabbdom hooks do not fire in Scene tests, so a Scene sees the mount element and not the diff inside it. Scene tests check the mount element's key and attributes. Unit tests check the patch-to-files step against real `git show` output, that several commits' patches give a file once per commit, and that `diffOptionsOf` names the Highlights backend and both themes.
 
 ### Session pane {#spec.viewer.session-view}
 
@@ -6191,11 +6187,11 @@ Tests: a property over generated files and edit sequences applies the edits to a
 
 A task's detail shows the code it changed without leaving the plan.
 
-Code. The task's whole stacked diff is drawn by the mount the code view uses (`patchView`, see `spec.viewer.diff-view`), keyed by the route path. `detailView` wraps it; `diffView.ts` is not changed here. When a task with commits becomes the last node of the trail, the update fetches `patchPathOf(task, WholeTask)` unless `patches` already holds it, and the reply comes back as `ReceivedPatch`. The panel and the code view share `patches`, so neither fetches what the other has loaded. The list scrolls itself, so it sits in a region 60% of the window's height, under a line with the commit count and the files changed. A failed fetch shows its error in that region and is tried again the next time the task is shown. A task with no commits says "No code yet. The task has not started."; a done task with none says no commit carries its `Cairn-Task` trailer.
+Code. The task's whole diff, its own commits' patches oldest first, is drawn by the mount the code view uses (`patchView`, see `spec.viewer.diff-view`), keyed by the route paths. `detailView` wraps it; `diffView.ts` is not changed here. When a task with commits becomes the last node of the trail, the update fetches each route of `patchPathsOf(task, WholeTask)` that `patches` does not already hold, and each reply comes back as `ReceivedPatch`. The panel and the code view share `patches`, so neither fetches what the other has loaded. The list scrolls itself, so it sits in a region 60% of the window's height, under a line with the commit count and the files changed. A failed fetch shows its error in that region and is tried again the next time the task is shown. A task with no commits says "No code yet. The task has not started."; a done task with none says no commit carries its `Cairn-Task` trailer.
 
 Session. Under the code, the agent session of the task's latest commit: the first `PromptTurn`'s text, held to six lines, then up to twelve `ToolTurn`s, one line each with the tool's name and its target, then "... N more tool calls" when there are more, and "Open the session", which opens the code view on that commit. It is loaded as the session pane loads it (see `spec.viewer.session-view`), through `ReceivedSession`, and shares the sessions already loaded. A commit with no session says its code is shown alone. In the demo build it says the demo has no sessions.
 
-Tests: Scene tests open a task with commits and find the diff mount keyed by the whole task's route, with that route requested once across two openings and not again after the code view has loaded it; find "No code yet" on a pending task; and, with a session fixture, find the prompt, twelve tool lines and the count of the rest, and the code view opened by "Open the session".
+Tests: Scene tests open a task with commits and find the diff mount keyed by the whole task's routes, with each route requested once across two openings and not again after the code view has loaded it; find "No code yet" on a pending task; and, with a session fixture, find the prompt, twelve tool lines and the count of the rest, and the code view opened by "Open the session".
 
 ### Replacing the canvas {#spec.viewer.canvas-removal}
 
@@ -6224,20 +6220,20 @@ Tests: a Scene test for a behaviour the reader keeps is moved to the reader, not
 - Files: `apps/viewer/src/demo.ts`, `apps/viewer/src/demo-trace.json`, `scripts/demo-patches/demo-patches.ts`, `apps/viewer/package.json`, `apps/viewer/src/load.ts`, `apps/viewer/src/update.ts`, `apps/viewer/src/view/diffView.ts`, `.github/workflows/ci.yml`, `.gitignore`
 - Depends on: `spec.contract.trace`, `spec.patch-routes`, `spec.viewer.diff-view`
 
-The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `prd status --json`. This replaces the three hand-written rows in `demo.ts`. Until the CLI exists, the fixture is written by hand.
+The demo and the deployed site load a `Trace` built from this repo's own `.cairn/` by `traceOf`, the builder `prd status --json` uses. This replaces the three hand-written rows in `demo.ts`. `pnpm demo-trace` builds it from the commits `git log HEAD` lists and `.cairn/backfill.json`, never from a branch name, so one commit gives the same file on every machine.
 
 What ran. Until an orchestrator writes `model` and `reasoning` on its `running` events (see `spec.contract.events`), the demo trace's `running` events carry what the session records of the first builds say, for the tasks that have such an event: t6 sonnet low, t8 sonnet low, t9 sonnet medium, t10 sonnet medium, t13 sonnet low, t42 sonnet medium, t43 sonnet medium, t44 haiku low, t45 sonnet medium, t46 sonnet medium, t47 sonnet low, t48 sonnet medium, t49 sonnet medium, t50 sonnet high, t51 sonnet medium and t52 sonnet medium. Every other task shows the plan's choice as planned.
 
-Code in the demo. The deployed demo has no server, so its build writes the patches the viewer would fetch as files at the same paths: `api/commits/<sha>` for each commit in the demo trace, and `api/diffs/<base>/<head>` for each task with commits, with the range `rangeOf` gives.
+Code in the demo. The deployed demo has no server, so its build writes the patches the viewer would fetch as files at the same paths: `api/commits/<sha>` for each commit in the demo trace. A task's whole diff is its commits' patches, so it needs no file of its own.
 
-- `scripts/demo-patches/demo-patches.ts` is an Effect script. It reads `demo-trace.json`, runs `git show --patch` and `git diff --patch` with the arguments `spec.patch-routes` gives them, and writes the output under `apps/viewer/public/api/`, which is gitignored.
+- `scripts/demo-patches/demo-patches.ts` is an Effect script. It reads `demo-trace.json`, runs `git show --patch` with the arguments `spec.patch-routes` gives it, and writes the output under `apps/viewer/public/api/`, which is gitignored.
 - It runs before the demo is built. The viewer's `build` script runs it first; if the Alchemy website resource builds with Vite itself, it runs there too. Read `Cloudflare.Website.Foldkit` in the installed Alchemy to see which.
 - A commit git does not have is skipped and named in the output, and the script still succeeds. That is the case in a shallow clone, such as the `check` job's.
 - The `deploy` job checks out the whole history (`fetch-depth: 0`), so the deployed demo has every patch. That edit is to `.github/workflows/ci.yml`, a gated path, so a human approves this task.
 - In the demo build the viewer fetches these paths as it does under `prd serve`: `withPatchRequested` in `update.ts` no longer skips the demo, and `diffView.ts` no longer says the diff needs `prd serve`. The site answers a path it has no file for with its HTML page, so a reply whose `Content-Type` is `text/html` is a missing patch, and its pane says this build does not have that commit's code.
 - No session is shipped. Session logs are not in the repository, and they are not redacted yet (see `spec.sessions.redaction`).
 
-Tests: the script against a temporary repository with two commits writes one file per commit and one per range, and skips a SHA git does not have without failing. A Scene test in the demo build finds the diff mount requesting a commit's path, and a `text/html` reply shown as a missing patch.
+Tests: the script against a temporary repository with two commits writes one file per commit, and skips a SHA git does not have without failing. A Scene test in the demo build finds the diff mount requesting a commit's path, and a `text/html` reply shown as a missing patch.
 
 ### Deep links {#spec.viewer.deep-links}
 
@@ -6259,7 +6255,7 @@ The canvas screen has no links. While it is open the viewer writes no link and l
 
 `resolveLink(trace, link, loaded)` in `links.ts` is pure. `loaded` holds the patches and sessions the model has received. It checks each step in order and returns:
 
-- `resolved`: the steps that open, each with what it needs. A passage step comes with its mark ranges. A diff step comes with its route path.
+- `resolved`: the steps that open, each with what it needs. A passage step comes with its mark ranges. A diff step comes with its route paths, one per commit of the task up to `head`, oldest first, and a commit step with its one.
 - `waiting`: the index of the first step whose data is not loaded yet, or none.
 - `missing`: what did not resolve. At most one miss stops resolution. Passage misses do not stop it.
 
@@ -6274,12 +6270,12 @@ A miss is `{ index, step, reason, message }`:
 | segment | That stack's finished trunk holds two or more tasks                                          | `segment-missing`                                                                            |
 | diff    | `head` is one of the preceding task's commits                                                | `commit-not-on-task`: the branch was restacked or rewritten after the link was copied        |
 | commit  | A task in the trace has the commit, and it is the preceding task when one precedes it        | `commit-missing` or `commit-not-on-task`                                                     |
-| file    | The patch of the diff or commit before it is loaded and has the path                         | `patch-unavailable`, with the fetch error or the demo's missing patch, or `file-not-in-diff` |
+| file    | Every patch of the diff or commit before it is loaded and one has the path                   | `patch-unavailable`, with the fetch error or the demo's missing patch, or `file-not-in-diff` |
 | lines   | The file's hunks show every line from `start` to `end` on that side                          | `lines-not-in-diff`                                                                          |
 | turn    | A commit in the trace has the session, the session is loaded, and it has a turn with that ID | `session-missing`, `sessions-unavailable` in the demo, or `turn-missing`                     |
 | note    | Never yet                                                                                    | `notes-unavailable`: notes are not stored yet                                                |
 
-A step whose patch or session is not in `loaded` makes `waiting` that step's index, and resolution stops there until the data arrives.
+A step whose patch or session is not in `loaded` makes `waiting` that step's index, and resolution stops there until the data arrives. A file two of a whole diff's commits change, and the lines in it, resolve on its newest occurrence, where the diff view draws them (see `spec.viewer.diff-view`).
 
 The finished trunk is defined by `trunkOf(stack, tasks)` in `links.ts`. It starts at the root and takes the run of `done` or `landed` tasks up to the first fork or the first unfinished task, which is the PRD's rule for a folded segment.
 
@@ -6389,7 +6385,7 @@ flowchart LR
 
 Tests, in `links-open.test.ts`, run on `update` with no render loop:
 
-- `init` with the path of a PRD passage, a spec section, a task, its diff, a file and lines, then `SettledLoadTrace` with the demo trace. The result is the pinned section with the passage set, a trail of the spec section and the task, and the code view at that head with the file and the lines. The commands are one `replaceUrl`, five `pushUrl` and one request for `/api/diffs/<base>/<head>`.
+- `init` with the path of a PRD passage, a spec section, a task, its diff, a file and lines, then `SettledLoadTrace` with the demo trace. The result is the pinned section with the passage set, a trail of the spec section and the task, and the code view at that head with the file and the lines. The commands are one `replaceUrl`, five `pushUrl` and one request for `/api/commits/<sha>` per commit of the task up to that head.
 - Sending `ChangedUrl` with each shorter prefix in turn removes the lines, then the file, closes the code view to the panel on the task, then the task, the spec section and the pin. This is the acceptance criterion that Back walks the trail.
 - `ReceivedPatch` without the file shows the notice, drops the file and replaces the address.
 - Clicking a task row after that pushes `/task/<id>`.
@@ -6424,7 +6420,7 @@ Where the buttons are:
 - Lines. The diff mount turns a line selection into `SelectedDiffLines` with the side, start and end, through `@pierre/diffs`' line selection callback, or through a click listener on the line-number gutter if it has none. The selection then joins the link.
 - The session pane. An opened turn has "Copy link" for the path up to its turn.
 
-A link to a line copied from a task's diff carries the `diff` step's head, which is the commit the code view showed when it was copied. The link then opens on the same code after more commits land.
+A link to a line copied from a task's diff carries the `diff` step's head, which is the commit the code view showed when it was copied. A line copied from an older occurrence of a file, one a later commit of the task changes again, carries that occurrence's commit as the head instead. The link then opens on the same code after more commits land.
 
 Tests:
 
@@ -6919,7 +6915,7 @@ The tests fail when Escape unpins while the panel is open, or a move from anothe
 
 Its states are the task's statuses: `pending`, `running`, `blocked_on_human`, `done`, `failed` and `landed`. `derive` recomputes from scratch, so the model keeps facts, not a running status: its context is the reports so far, whether any commit has touched a gated path and whether the task has landed. After each event it replays its reports from the start under those facts, and goes to the status they give with the warnings they give. Nothing is carried over from the step before.
 
-- `reported`, with a status and an actor that is a human or an agent, is a line the orchestrator wrote. A gated task reported `done` goes to `blocked_on_human`, and only a human's `done` takes it on to `done`. A report the lifecycle does not allow leaves the status and adds a warning.
+- `reported`, with a status other than `landed` and an actor that is a human or an agent, is a line the orchestrator wrote. No report lands the task. A gated task reported `done` goes to `blocked_on_human`, and only a human's `done` takes it on to `done`. A report the lifecycle does not allow leaves the status and adds a warning.
 - `committed`, with whether it touches a gated path such as a migration, is a commit with the task's trailers. A gated path gates the task for all its reports, those before the commit too.
 - `merged` and `squashed` make the task's commits reachable from `baseBranch`, or put its trailer on a commit there. That stays true for every later event. The task lands from whatever status its replayed reports end in, and a gated task whose reports do not end in `done` lands with a warning for landing without approval.
 
@@ -6945,12 +6941,12 @@ The test fails when an agent's `done` approves a gated task, or a landing skips 
 | Planning again adds and changes no existing task               | The `replanOf` properties and the temporary repository example in `spec.planning.again`                                              |
 | The stack diagram matches the manifest                         | `stackDiagramOf` of this repo's manifest equals the diagram in this file; a lint test edits the diagram and finds `diagram-drift`    |
 | Planning without `TYPESAFE_API_KEY` still writes               | `prd plan` test with no key: manifest written, skip message printed                                                                  |
-| A task's stacked diff opens highlighted                        | Patch route tests; a Scene opens a task and finds its range requested and mounted; `diffOptionsOf` test                              |
+| A task's stacked diff opens highlighted                        | Patch route tests; a Scene opens a task and finds its commits' patches requested and mounted; `diffOptionsOf` test                   |
 | Hunks reach the turn that wrote them                           | `attributionOf` property test; a story sends `ClickedHunkMark` and a Scene finds the turn                                            |
 | Fuzzy search finds and highlights text and its chain           | Matching properties and Scene tests for navigation, markdown spans, refresh, and preserving the pin on clear                         |
 | Scrolling the PRD changes the cards and the lit stacks         | `sectionAtTop` properties; a Scene sends `ScrolledPrd` and finds the cards and current chips of that section; a pinned section holds |
 | Models and reasoning show what ran or what is planned          | `ranOf` properties; a Scene finds `data-ran` on rows and chips and none of them with the switch off                                  |
-| A task's code shows in the detail panel                        | A Scene clicks a task row and finds the diff mount keyed by the task's range, with the reader still under it                         |
+| A task's code shows in the detail panel                        | A Scene clicks a task row and finds the diff mount keyed by its commits' routes, with the reader still under it                      |
 | A broken broadcast or Escape fails a model-based test          | The presence and reader model tests, each broken once by its task, print the shortest failing event sequence                         |
 
 ## Hosted launch {#spec.hosted-launch}
@@ -7555,6 +7551,7 @@ Progress. `POST /api/documents/:id/events` (`progress.write`) takes `{ events: A
 - The room stores each new ID and broadcasts it. A repeated ID is skipped.
 - The server sets `actor` from the principal: `agent:<agentId>` for an agent, `human:<name>` for a person. An agent's line that claims a `human:` actor is refused with `403`.
 - An agent's `done` on a gated task is stored as what it is. Derivation does not treat it as an approval (see `spec.status.derivation`).
+- An event that reports `landed` does not decode, so it is refused with `400` like any malformed body: only Git lands a task (see `spec.contract.events`).
 
 Gate approvals. `POST /api/documents/:id/tasks/:task/approve` (`gate.approve`) takes `{ clientId }`.
 
@@ -8521,7 +8518,7 @@ Tests: `api.test.ts` serves the routes with `ReportedFailures` and a logger that
 
 `atomic-write.ts` exports two functions. `replaceFile(target, contents)` stages the file and renames it over the target. `createFile(target, contents)` stages it and links it to the target, and fails with `FileAlreadyExists` when the target is there; the link's `AlreadyExists` is caught with `Effect.catchReason`. Each stages in a directory made by `fs.makeTempDirectoryScoped({ directory, prefix: ".write-" })` inside `Effect.scoped`, where `directory` is the target's own directory. The scope removes the staging directory however the write ends: done, failed or interrupted. `replaceFile` copies the old file's permission bits, `mode & 0o7777`, onto the staged file with `fs.stat` and `fs.chmod` before the rename, and a `NotFound` from `stat` means a new file, which keeps the default mode. Nothing in the CLI calls `createFile` yet; it is there for the work still to come.
 
-The CLI writes move onto `replaceFile`: `prd ids`'s `prd.md` and `spec.md`; `prd plan`'s `manifest.json`, `spec.md`, `spec.json`, `judgments.json` and the `prd.md` it saves after each answer about a statement; `prd status`'s manifest snapshot; and `prd judge`'s `judgments.json`. `prd approve` still appends to `events.jsonl`.
+The CLI writes move onto `replaceFile`: `prd ids`'s `prd.md` and `spec.md`; `prd plan`'s `manifest.json`, `spec.md`, `spec.json`, `judgments.json` and the `prd.md` it saves after each answer about a statement; and `prd judge`'s `judgments.json`. `prd status` writes nothing. `prd approve` still appends to `events.jsonl`.
 
 `prd init` checks that `.cairn/` is absent and reads `.gitignore` first, so a `.gitignore` it cannot read fails it before anything is written. It then builds `.cairn/` in a scoped `.init-` directory in the repository root and renames it to `.cairn/`. A rename that fails while `.cairn/` now exists is `AlreadyInitialized`, so an init that loses a race says so. Only after the rename does it read `.gitignore` again, keeping an edit made meanwhile, and write it with `replaceFile`.
 
@@ -8559,7 +8556,7 @@ Tests:
 
 The contract's `spec-index.ts` makes the toolkit for a `spec.json` entry with `VariantSchema.make({ variants: ["entry", "derived", "prose"], defaultVariant: "entry" })`. Each field is `derived`, `FieldOnly(["entry", "derived"])`, or `prose`, `FieldOnly(["entry", "prose"])`. `IndexedSection`, `DerivedSection` and `IndexProse` are extracted from the one declaration, and the contract exports all three: `IndexProse` was a pick in the planner and `DerivedSection` an `Omit` type in core. `specIndexOf` takes an existing entry's prose with `Struct.keys(IndexProse.fields)` instead of a list of names of its own, and lint's `index-drift` compares each derived field with `DerivedSection`'s schema of it.
 
-`manifest.ts` declares a task with the variants `draft` and `manifest`, the default. `branch`, `commits`, `humanGate`, `id`, `orderedAfter`, `parent`, `sessions`, `status` and `worktree` are `byCairn`, `FieldOnly(["manifest"])`. `category`, `dependsOn` and `model` are each a `Field` with a schema for each variant: `category` is required in a draft and optional in the manifest, `dependsOn` is titles in a draft and task IDs in the manifest, and the descriptions written for the model are on the draft's schemas only. `files`, `prdSections`, `reasoning`, `specSections` and `title` are the same in both. `ManifestTask` and `TaskDraft` are extracted from it. `TaskDraft` moves out of `task-draft.ts`, which keeps `TaskDraftsJson`.
+`manifest.ts` declares a task with the variants `draft` and `manifest`, the default. `branch`, `humanGate`, `id`, `orderedAfter`, `parent` and `worktree` are `byCairn`, `FieldOnly(["manifest"])`. A task stores no `status`, `commits` or `sessions`; the trace's task adds the status and commits (see `spec.contract.trace`). `category`, `dependsOn` and `model` are each a `Field` with a schema for each variant: `category` is required in a draft and optional in the manifest, `dependsOn` is titles in a draft and task IDs in the manifest, and the descriptions written for the model are on the draft's schemas only. `files`, `prdSections`, `reasoning`, `specSections` and `title` are the same in both. `ManifestTask` and `TaskDraft` are extracted from it. `TaskDraft` moves out of `task-draft.ts`, which keeps `TaskDraftsJson`.
 
 `trace-store.ts` declares the `sessions` row with `Model.Struct`. `redactions` is `Model.JsonFromString(Redactions)` and `storedAt` is `Model.GeneratedByApp(Schema.DateTimeUtcFromString)`. `SessionRecord`, what `put` takes, is the `jsonCreate` variant, so it has no `storedAt`. `StoredSession`, what `get` returns, is `json`. `put` inserts the `insert` variant and `get` decodes the `select` variant. The table, its migration and what `put` and `get` take and return are as they were.
 
