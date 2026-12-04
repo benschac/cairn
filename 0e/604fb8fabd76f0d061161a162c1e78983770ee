@@ -1,0 +1,39 @@
+apps/viewer/test/detail.scene.test.ts
+  s_23bb7ee1c1e578::t_c401247dd3ab16 4
+  s_23bb7ee1c1e578::t_956d7f630cd857 253
+apps/viewer/src/view/diffView.ts
+  s_23bb7ee1c1e578::t_974f5c8517b89d 76-77
+apps/viewer/src/view/codeView.ts
+  s_23bb7ee1c1e578::t_48bb7d84f9b7b5 122-125
+  s_23bb7ee1c1e578::t_40776d23f28aab 14
+apps/viewer/src/diff.ts
+  s_23bb7ee1c1e578::t_0de7fcb37624a1 285-287,296,298-305,308,391-392,402-403,423-426,435-437,486,745
+apps/viewer/src/view/detailView.ts
+  s_23bb7ee1c1e578::t_58838699cb4ed6 31
+  s_23bb7ee1c1e578::t_699cfeaca03a09 407-410
+apps/viewer/src/notes.ts
+  s_23bb7ee1c1e578::t_ae027680b6bf02 8
+  s_23bb7ee1c1e578::t_c1be9ea547e1fb 107,109
+apps/viewer/test/fixtures.ts
+  s_23bb7ee1c1e578::t_782a123bf92b26 266-267
+  s_23bb7ee1c1e578::t_f0d03436fd3928 34
+  s_23bb7ee1c1e578::t_f830f0f499eaec 285-297
+apps/viewer/src/update.ts
+  s_23bb7ee1c1e578::t_290692b9104f98 170,223-231,240,246,509
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e604fb8fabd76f0d061161a162c1e78983770ee",
+  "prompts": {},
+  "sessions": {
+    "s_23bb7ee1c1e578": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5893d7f3-171a-4580-b0b3-4cce82213429",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
