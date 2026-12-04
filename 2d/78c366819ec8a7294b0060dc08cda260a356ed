@@ -1,0 +1,19 @@
+apps/viewer/src/view/readerView.ts
+  s_712717c1b05177::t_92fa18031c06c8 170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d78c366819ec8a7294b0060dc08cda260a356ed",
+  "prompts": {},
+  "sessions": {
+    "s_712717c1b05177": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56fa4c9d-4117-4904-b247-9e81972d37c2",
+        "model": "unknown"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
