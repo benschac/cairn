@@ -362,6 +362,42 @@ it.effect("a statement ID in a spec section's plain text is a button too", () =>
   }),
 );
 
+const summaryOf = (id: string) => inside(data("spec-pane"), data("summary", id));
+
+it.effect("a PRD ID in a closed spec card's summary is a button too, and an unknown one text", () =>
+  Effect.gen(function* () {
+    const withIds = UiStruct.evolve(pinned("prd.deep-links.targets.statements")(reading), {
+      trace: () =>
+        TraceData.Success({
+          data: Struct.evolve(demoTrace, {
+            spec: (spec) =>
+              Struct.evolve(spec, {
+                sections: Array.map((section) =>
+                  section.id === STEP_SPEC
+                    ? Struct.evolve(section, {
+                        summary: () => `Opens \`prd.cli.lint\` and ${STATEMENT}, not \`prd.gone\`.`,
+                      })
+                    : section,
+                ),
+              }),
+          }),
+        }),
+    });
+    const s = yield* viewerScene(withIds);
+    s.pipe(readerMounted)
+      .expect(inside(summaryOf(STEP_SPEC), reference("prd.cli.lint")))
+      .toExist()
+      .expect(inside(summaryOf(STEP_SPEC), reference("prd.gone")))
+      .toHaveCount(0)
+      .expect(summaryOf(STEP_SPEC))
+      .toHaveText(containing("prd.gone"))
+      .click(inside(summaryOf(STEP_SPEC), reference(STATEMENT)))
+      .pipe(resolved(ScrollPrdSection, Message.CompletedScrollPrdSection()))
+      .expect(statementIn(STATEMENT))
+      .toHaveAttribute("data-marked", "");
+  }),
+);
+
 it.effect("an ID the trace does not hold stays text, not a dead button", () =>
   Effect.gen(function* () {
     const withoutIt = UiStruct.evolve(

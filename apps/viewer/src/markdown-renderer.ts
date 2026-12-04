@@ -56,6 +56,9 @@ const DONE_WHEN_PATTERN = /^\s*Done when:\s*$/u;
 const PRD_TOKEN_PATTERN =
   /(?<![A-Za-z0-9._#-])prd\.[a-z0-9]+(?:[.-][a-z0-9]+)*(?:#v[1-9][0-9]*)?(?![A-Za-z0-9#_-])/gu;
 
+/** The same token as a separator that is kept: splitting text on it puts each ID at an odd index. */
+export const PRD_TOKEN_SEPARATOR = new RegExp(`(${PRD_TOKEN_PATTERN.source})`, "u");
+
 /** A statement's `{#<owner>#v<n>}` at the end of its text. */
 const STATEMENT_ATTRIBUTE_PATTERN = /\s*\{#prd(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+#v[1-9][0-9]*\}\s*$/u;
 
