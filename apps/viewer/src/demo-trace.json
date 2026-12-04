@@ -4037,11 +4037,11 @@
     },
     {
       "id": "prd.judging-the-plan.labels",
-      "status": "in_progress"
+      "status": "landed"
     },
     {
       "id": "prd.judging-the-plan.side-questions",
-      "status": "in_progress"
+      "status": "landed"
     },
     {
       "id": "prd.judging-the-plan.gateway",
@@ -4485,7 +4485,7 @@
     },
     {
       "id": "prd.cli.label",
-      "status": "in_progress"
+      "status": "landed"
     },
     {
       "id": "prd.cli.status",
@@ -4525,7 +4525,7 @@
     },
     {
       "id": "prd.judging-the-plan.labels.record",
-      "status": "in_progress"
+      "status": "landed"
     },
     {
       "id": "prd.judging-the-plan.labels.example",
@@ -4541,7 +4541,7 @@
     },
     {
       "id": "prd.judging-the-plan.labels.export",
-      "status": "pending"
+      "status": "landed"
     },
     {
       "id": "prd.judging-the-plan.labels.stats",
@@ -4565,7 +4565,7 @@
     },
     {
       "id": "prd.judging-the-plan.side-questions.outside",
-      "status": "pending"
+      "status": "landed"
     },
     {
       "id": "prd.deep-links.targets.statements",
@@ -4849,7 +4849,7 @@
     },
     {
       "id": "spec.judging.labels",
-      "status": "in_progress"
+      "status": "landed"
     },
     {
       "id": "spec.judging.labels.example-store",
@@ -4865,11 +4865,11 @@
     },
     {
       "id": "spec.judging.labels.export",
-      "status": "pending"
+      "status": "landed"
     },
     {
       "id": "spec.judging.labels.review-hints",
-      "status": "pending"
+      "status": "landed"
     },
     {
       "id": "spec.judging.labels.judge-stats",
@@ -32346,7 +32346,7 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": ["t301"]
+      "waitedOnBy": []
     },
     {
       "id": "t179",
@@ -48157,7 +48157,7 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": ["t301"]
+      "waitedOnBy": []
     },
     {
       "id": "t299",
@@ -48301,7 +48301,7 @@
       "waiting": false,
       "canStart": false,
       "waitsOn": [],
-      "waitedOnBy": ["t300"]
+      "waitedOnBy": []
     },
     {
       "id": "t300",
@@ -48331,11 +48331,51 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        {
+          "files": [
+            ".gitignore",
+            "packages/cli/src/commands/index.ts",
+            "packages/cli/src/commands/labels.ts",
+            "packages/cli/test/labels-export.test.ts",
+            "packages/contract/src/labels.ts"
+          ],
+          "parents": ["67081f4c52cc305006d42f0d6361359a7334fc98"],
+          "sections": ["spec.judging.labels.export"],
+          "session": null,
+          "sha": "53f6acdef74f801491d130635685f3447596094c",
+          "subject": "Export labelled examples as redacted JSON Lines"
+        }
+      ],
       "sessions": [],
       "category": "feature",
-      "attempts": [],
+      "attempts": [
+        {
+          "task": "t300",
+          "n": 1,
+          "session": null,
+          "kind": "first",
+          "model": "sonnet",
+          "modelId": null,
+          "reasoning": "high",
+          "harness": null,
+          "startedAt": "2026-12-03T20:43:00.000Z",
+          "endedAt": "2026-12-03T20:43:00.000Z",
+          "usage": {
+            "input": null,
+            "cachedInput": null,
+            "cacheWrite": null,
+            "output": null,
+            "reasoning": null
+          },
+          "cost": null,
+          "costSource": "unknown",
+          "route": null,
+          "outcome": "verified",
+          "failure": null
+        }
+      ],
       "usageEvents": [],
       "terminal": false,
       "usage": {
@@ -48350,12 +48390,27 @@
           "usd": null
         },
         "billed": {
-          "unknownAttempts": 0,
+          "unknownAttempts": 1,
           "usd": null
         },
         "sessions": []
       },
-      "events": [],
+      "events": [
+        {
+          "actor": "orchestrator",
+          "status": "running",
+          "taskId": "t300",
+          "ts": "2026-12-03T20:43:00.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "done",
+          "taskId": "t300",
+          "ts": "2026-12-03T20:43:00.000Z",
+          "v": 1
+        }
+      ],
       "gate": {
         "required": false,
         "reasons": []
@@ -48368,7 +48423,7 @@
         "prd.judging-the-plan.labels.export#v2"
       ],
       "waiting": false,
-      "canStart": true,
+      "canStart": false,
       "waitsOn": [],
       "waitedOnBy": []
     },
@@ -48393,11 +48448,51 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": [
+        {
+          "files": [
+            "packages/cli/src/print-judgments.ts",
+            "packages/cli/test/plan.test.ts",
+            "packages/cli/test/print-judgments.test.ts",
+            "packages/core/src/labels.ts",
+            "packages/core/test/labels.test.ts"
+          ],
+          "parents": ["f141a51425f1d07f8bfafc69d909724195823fdf"],
+          "sections": ["spec.judging.labels.review-hints"],
+          "session": null,
+          "sha": "907cac4dd58ff444e2cb51ce85e1e9967fb38428",
+          "subject": "Print the prd label commands under flagged and unsure judgments in reviews"
+        }
+      ],
       "sessions": [],
       "category": "feature",
-      "attempts": [],
+      "attempts": [
+        {
+          "task": "t301",
+          "n": 1,
+          "session": null,
+          "kind": "first",
+          "model": "sonnet",
+          "modelId": null,
+          "reasoning": "medium",
+          "harness": null,
+          "startedAt": "2026-12-03T20:40:56.000Z",
+          "endedAt": "2026-12-03T20:40:56.000Z",
+          "usage": {
+            "input": null,
+            "cachedInput": null,
+            "cacheWrite": null,
+            "output": null,
+            "reasoning": null
+          },
+          "cost": null,
+          "costSource": "unknown",
+          "route": null,
+          "outcome": "verified",
+          "failure": null
+        }
+      ],
       "usageEvents": [],
       "terminal": false,
       "usage": {
@@ -48412,12 +48507,27 @@
           "usd": null
         },
         "billed": {
-          "unknownAttempts": 0,
+          "unknownAttempts": 1,
           "usd": null
         },
         "sessions": []
       },
-      "events": [],
+      "events": [
+        {
+          "actor": "orchestrator",
+          "status": "running",
+          "taskId": "t301",
+          "ts": "2026-12-03T20:40:56.000Z",
+          "v": 1
+        },
+        {
+          "actor": "orchestrator",
+          "status": "done",
+          "taskId": "t301",
+          "ts": "2026-12-03T20:40:56.000Z",
+          "v": 1
+        }
+      ],
       "gate": {
         "required": false,
         "reasons": []
@@ -48428,7 +48538,7 @@
         "prd.judging-the-plan.labels#v3"
       ],
       "waiting": false,
-      "canStart": true,
+      "canStart": false,
       "waitsOn": [],
       "waitedOnBy": []
     },

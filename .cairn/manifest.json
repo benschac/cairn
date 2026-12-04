@@ -8260,8 +8260,8 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": ["53f6acdef74f801491d130635685f3447596094c"],
       "sessions": [],
       "category": "feature"
     },
@@ -8286,8 +8286,8 @@
         "required": false,
         "reasons": []
       },
-      "status": "pending",
-      "commits": [],
+      "status": "landed",
+      "commits": ["907cac4dd58ff444e2cb51ce85e1e9967fb38428"],
       "sessions": [],
       "category": "feature"
     },
