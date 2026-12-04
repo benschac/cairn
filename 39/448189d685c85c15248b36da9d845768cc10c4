@@ -1,0 +1,32 @@
+packages/core/src/anchors.ts
+  s_9ce1a5568e851e::t_79b18e3d65d074 34-36
+  s_9ce1a5568e851e::t_7e5fbd82d6bcd9 157-172,174-200,203-213
+  s_9ce1a5568e851e::t_5af4fe700ab1d0 225
+  s_9ce1a5568e851e::t_60dbafdc2496db 214
+apps/viewer/test/markdown.test.ts
+  s_9ce1a5568e851e::t_891f073391f4e3 1244-1253
+packages/core/test/anchors.test.ts
+  s_9ce1a5568e851e::t_d9f797350df50b 164-181
+apps/viewer/src/markdown-renderer.ts
+  s_9ce1a5568e851e::t_57324db9c053da 299-302,304
+  s_9ce1a5568e851e::t_4a415538c9d348 934
+  s_9ce1a5568e851e::t_aa078fbd8fef25 957
+  s_9ce1a5568e851e::t_00596fe68e2bec 303
+  s_9ce1a5568e851e::t_0432d3600a1fd5 298
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39448189d685c85c15248b36da9d845768cc10c4",
+  "prompts": {},
+  "sessions": {
+    "s_9ce1a5568e851e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a1a11cb5-7b07-433e-a55a-569b056f493f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
