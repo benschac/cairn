@@ -296,11 +296,24 @@ const strippedItem = (node: ListItem): ListItem =>
   });
 
 /**
- * A list item as search reads it: without an item's `{#id}` or a statement's `{#owner#v<n>}`,
- * which the page does not show, so a query never matches an ID the reader cannot see and a mark's
- * offsets fall on the text the page has.
+ * A done-when statement as search reads it: without its `{#owner#v<n>}`, which the PRD pane does
+ * not show, so a query never matches an ID the reader cannot see and a mark's offsets fall on the
+ * text the page has.
  */
-const searchedItem = (node: ListItem): ListItem => strippedItem(withoutStatementAttribute(node));
+const searchedStatement = (node: ListItem): ListItem =>
+  strippedItem(withoutStatementAttribute(node));
+
+/**
+ * Whether the node at `index` is a list of done-when statements: the list right after a
+ * `Done when:` paragraph, as core's scanner finds the statements the PRD pane is given. Its own
+ * items are statements; an item anywhere else keeps a statement-shaped `{#...}` as text.
+ */
+const isStatementList = (nodes: ReadonlyArray<RootContent>, index: number): boolean =>
+  Option.exists(Array.get(nodes, index), (node) => node.type === "list") &&
+  Option.exists(
+    Array.get(nodes, index - 1),
+    (previous) => previous.type === "paragraph" && isDoneWhen(previous),
+  );
 
 /**
  * A diagram's identity in the page: its source and the line its fence starts on. A diagram that is
@@ -931,7 +944,7 @@ const blocksOf = (node: RootContent): ReadonlyArray<OwnedBlock> =>
     Match.discriminators("type")({
       blockquote: (parent) => blocksIn(parent.children),
       list: (parent) => blocksIn(parent.children),
-      listItem: (parent) => blocksIn(searchedItem(parent).children),
+      listItem: (parent) => blocksIn(strippedItem(parent).children),
       paragraph: (paragraph) => Array.fromOption(blockOf(paragraph)),
       table: (table) =>
         Array.flatMap(table.children, (row) =>
@@ -941,10 +954,20 @@ const blocksOf = (node: RootContent): ReadonlyArray<OwnedBlock> =>
     Match.orElse(() => []),
   );
 
+/** The blocks of the node at `index` among its siblings, which say whether it holds key rows or statements. */
+const blocksAt = (nodes: ReadonlyArray<RootContent>, index: number): ReadonlyArray<OwnedBlock> =>
+  Option.match(Array.get(nodes, index), {
+    onNone: () => [],
+    onSome: (node) =>
+      Option.isSome(keyRowsAfterHeading(nodes, index))
+        ? []
+        : node.type === "list" && isStatementList(nodes, index)
+          ? Array.flatMap(node.children, (item) => blocksIn(searchedStatement(item).children))
+          : blocksOf(node),
+  });
+
 const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<OwnedBlock> =>
-  Array.flatMap(nodes, (node, index) =>
-    Option.isSome(keyRowsAfterHeading(nodes, index)) ? [] : blocksOf(node),
-  );
+  Array.flatMap(nodes, (_node, index) => blocksAt(nodes, index));
 
 /** Searchable fields for standalone Markdown pages whose headings do not carry section IDs. */
 export const pageSearchText = (tree: Root) =>
@@ -954,7 +977,7 @@ export const pageSearchText = (tree: Root) =>
       return node.lang === "mermaid" || node.lang === "prddd-viewer"
         ? []
         : Array.filter(String.split(node.value, "\n"), String.isNonEmpty);
-    if (node.type === "listItem") return Array.flatMap(searchedItem(node).children, fields);
+    if (node.type === "listItem") return Array.flatMap(strippedItem(node).children, fields);
     if (node.type === "list" || node.type === "blockquote")
       return Array.flatMap(node.children, fields);
     return Array.map(blocksOf(node), (block) => block.text);
@@ -983,10 +1006,10 @@ const documentOfTree = (tree: Root): MarkdownDocument => {
           Option.match(owner, {
             onNone: () => [],
             onSome: (id) =>
-              Array.map(
-                Option.isSome(keyRowsAfterHeading(tree.children, index)) ? [] : blocksOf(node),
-                (block): ProseBlock => ({ ...block, owner: id }),
-              ),
+              Array.map(blocksAt(tree.children, index), (block): ProseBlock => ({
+                ...block,
+                owner: id,
+              })),
           }),
         ],
   );

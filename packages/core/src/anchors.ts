@@ -201,10 +201,10 @@ const statementParagraphOf = (node: ListItem): Option.Option<number> => {
 };
 
 /**
- * A list item as a reader sees it: without an item's `{#id}` or a statement's `{#owner#v<n>}`,
- * neither of which the page shows, so a quote a reader selected matches across them.
+ * A done-when statement as a reader sees it: without its `{#owner#v<n>}`, which the page does not
+ * show, so a quote a reader selected matches across it.
  */
-const visibleItem = (node: ListItem): ListItem =>
+const visibleStatement = (node: ListItem): ListItem =>
   strippedItem(
     Option.match(statementParagraphOf(node), {
       onNone: () => node,
@@ -222,7 +222,7 @@ const blocksOf = (node: RootContent): ReadonlyArray<string> =>
     Match.discriminators("type")({
       blockquote: (parent) => blocksIn(parent.children),
       list: (parent) => blocksIn(parent.children),
-      listItem: (parent) => blocksIn(visibleItem(parent).children),
+      listItem: (parent) => blocksIn(strippedItem(parent).children),
       paragraph: (paragraph) => [visibleIn(paragraph.children)],
       table: (table) =>
         Array.flatMap(table.children, (row) =>
@@ -232,10 +232,32 @@ const blocksOf = (node: RootContent): ReadonlyArray<string> =>
     Match.orElse(() => []),
   );
 
-const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<string> =>
-  Array.flatMap(nodes, (node, index) =>
-    isKeyRowsAfterHeading(nodes, index) ? [] : blocksOf(node),
+/**
+ * Whether the node at `index` is a list of done-when statements: the list right after a
+ * `Done when:` paragraph, as the line scanner finds them. Its own items are statements; an item
+ * anywhere else keeps a statement-shaped `{#...}` as text, as the viewer shows it.
+ */
+const isStatementList = (nodes: ReadonlyArray<RootContent>, index: number): boolean =>
+  Option.exists(Array.get(nodes, index), (node) => node.type === "list") &&
+  Option.exists(
+    Array.get(nodes, index - 1),
+    (previous) => previous.type === "paragraph" && isDoneWhen(previous),
   );
+
+/** The blocks of the node at `index` among its siblings, which say whether it holds key rows or statements. */
+const blocksAt = (nodes: ReadonlyArray<RootContent>, index: number): ReadonlyArray<string> =>
+  Option.match(Array.get(nodes, index), {
+    onNone: () => [],
+    onSome: (node) =>
+      isKeyRowsAfterHeading(nodes, index)
+        ? []
+        : node.type === "list" && isStatementList(nodes, index)
+          ? Array.flatMap(node.children, (item) => blocksIn(visibleStatement(item).children))
+          : blocksOf(node),
+  });
+
+const blocksIn = (nodes: ReadonlyArray<RootContent>): ReadonlyArray<string> =>
+  Array.flatMap(nodes, (_node, index) => blocksAt(nodes, index));
 
 /** First level-one heading that shows any text, with prddd's optional section marker removed. */
 export const firstDocumentTitle = (markdown: string) =>
@@ -284,13 +306,7 @@ const parseOf = (markdown: string): Parsed => {
     (owner, node, index): readonly [Option.Option<SectionId>, ReadonlyArray<Owned>] =>
       node.type === "heading"
         ? [sectionOf(node), []]
-        : [
-            owner,
-            Array.map(
-              isKeyRowsAfterHeading(tree.children, index) ? [] : blocksOf(node),
-              (text): Owned => ({ owner, text }),
-            ),
-          ],
+        : [owner, Array.map(blocksAt(tree.children, index), (text): Owned => ({ owner, text }))],
   );
   const blocks = Array.flatten(owned);
   const owners = Array.groupBy(
