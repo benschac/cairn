@@ -1,0 +1,27 @@
+apps/viewer/test/items.scene.test.ts
+  s_05a3e34d0bafad::t_ccdff8bfbf90b5 105
+packages/core/test/side-questions.test.ts
+  s_05a3e34d0bafad::t_8bd68956a3a28a 14
+  s_05a3e34d0bafad::t_2f7aa86c697937 19
+  s_05a3e34d0bafad::t_7a2a5e87be78fa 9
+.agent_sources/effect/index.md
+  s_05a3e34d0bafad::t_07dce75b4670b9 28,706-717
+.cairn/spec.json
+  s_05a3e34d0bafad::t_26ab532866b603 33781,33785,33789,33793,33796,33800,33803,33807,33810,33814,33817,33821,33824,33828,33835-33836,33841-33842,33847-33848,33853-33854,33859-33860,33865-33866,33871-33872,49761,49765,49769,49773,49776,49780,49787-49788,49793-49794,49799-49800,49805-49806,49811-49812,49817-49818,50380,50384,50387,50391,50394,50398,50401,50405,50408,50412,50419-50420,50425-50426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ac883a00fd76857342f38532449fcc8e7ec9363",
+  "prompts": {},
+  "sessions": {
+    "s_05a3e34d0bafad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3c856e1-ee95-4cf4-be36-d461fbb17262",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
