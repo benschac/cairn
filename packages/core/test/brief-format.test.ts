@@ -1,9 +1,18 @@
-import { Event, Manifest, SessionId, TaskId, emptyBackfill, parseTrailers } from "@prddd/contract";
+import {
+  Event,
+  EventStatus,
+  Manifest,
+  SessionId,
+  TaskId,
+  emptyBackfill,
+  parseTrailers,
+} from "@prddd/contract";
 import type { TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, DateTime, Option, Order, Record, Result, Schema, String } from "effect";
 
 import { briefDataOf, briefMarkdownOf, briefOf, specRangesOf } from "../src/brief-format.ts";
+import { GitCommit } from "../src/derive.ts";
 import { rollupOf } from "../src/rollup.ts";
 import { TaskIdOrder } from "../src/task-order.ts";
 import { traceOf } from "../src/trace.ts";
@@ -54,22 +63,39 @@ const traceOfShapes = (
   spec: string = SPEC,
 ) => {
   const ids = Record.keys(shapes);
+  const progressOf = (id: string): ReadonlyArray<TaskStatus> =>
+    Option.getOrElse(
+      Option.flatMapNullishOr(Record.get(shapes, id), ({ progress }) => progress),
+      () => [],
+    );
   return traceOf({
     backfill: emptyBackfill,
-    commits: [],
+    // A task lands through a commit with its trailer that the base branch reaches, never an event.
+    commits: Array.filterMap(ids, (id, at) =>
+      Array.contains(progressOf(id), "landed")
+        ? Result.succeed(
+            Schema.decodeSync(GitCommit)({
+              branch: null,
+              files: [],
+              onBase: true,
+              parents: [],
+              sections: ["spec.server"],
+              session: null,
+              sha: String.padStart(40, "0")(`${at + 1}`),
+              subject: `Land ${id}`,
+              taskId: id,
+            }),
+          )
+        : Result.failVoid,
+    ),
     config: { humanPaths: [] },
     events: Array.flatMap(ids, (id, at) =>
-      Array.map(
-        Option.getOrElse(
-          Option.flatMapNullishOr(Record.get(shapes, id), ({ progress }) => progress),
-          () => [],
-        ),
-        (status, step) =>
-          Schema.decodeSync(Event)({
-            status,
-            taskId: TaskId.make(id),
-            ts: DateTime.formatIso(DateTime.makeUnsafe((10 * at + step) * 1000)),
-          }),
+      Array.map(Array.filter(progressOf(id), Schema.is(EventStatus)), (status, step) =>
+        Schema.decodeSync(Event)({
+          status,
+          taskId: TaskId.make(id),
+          ts: DateTime.formatIso(DateTime.makeUnsafe((10 * at + step) * 1000)),
+        }),
       ),
     ),
     judgments: [],
