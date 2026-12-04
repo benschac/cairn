@@ -43,7 +43,7 @@ import {
   type ThreadedRange,
 } from "../markdown.ts";
 import { nodeSearchOf, type NodeSearch } from "../highlight.ts";
-import { NO_RESOLVED, type DocLinkTarget } from "../hosted/docLinks.ts";
+import { DocLinkTarget, NO_RESOLVED } from "../hosted/docLinks.ts";
 import {
   DiscussionMessage,
   NO_THREAD_LIST,
@@ -316,8 +316,11 @@ const statementIdView = (
 const hooksOf = (h: Html.H<Message>, markup: Markup): SectionHooks<Message> => ({
   blockAttributesOf: (offset: number) => ({ "data-block": blockKeyFor("prd", offset) }),
   diagramView: (source, key) => diagramView(h, source, key),
-  docLink: (href, text) =>
-    Option.map(Record.get(markup.docLinks, href), (target) => docLinkView(h, target, text)),
+  // Only a readable target is an anchor; an unavailable one leaves its text, and a thread's mark in it, interactive.
+  docLink: (href, textOf) =>
+    Option.map(Record.get(markup.docLinks, href), (target) =>
+      docLinkView(h, target, textOf(DocLinkTarget.guards.Readable(target))),
+    ),
   itemAnnotation: (id) => itemAnnotationView(h, markup, id),
   itemAttributesOf: (id) => ({
     "data-current": Option.exists(markup.maybeCurrent, (current) => String.Equivalence(current, id))

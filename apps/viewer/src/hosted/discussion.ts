@@ -112,7 +112,14 @@ export const Discussion = Schema.Struct({
   /** How many comments the composer has sent, which numbers each send so only its answer settles it. */
   sends: Schema.Int,
   /** Why the last resolve or reopen was refused, and the thread it was for, which alone shows it. */
-  maybeRefusal: Schema.Option(Schema.Struct({ message: Schema.String, thread: NoteId })),
+  maybeRefusal: Schema.Option(
+    Schema.Struct({
+      message: Schema.String,
+      /** The thread's status when it was refused: a room update with the other one ends the refusal. */
+      status: Schema.Literals(["open", "resolved"]),
+      thread: NoteId,
+    }),
+  ),
   threads: Threads,
 });
 export type Discussion = typeof Discussion.Type;
@@ -319,6 +326,10 @@ export const threadReceived = (
   Threads.guards.Shown(discussion.threads) && discussion.threads.document === document
     ? UiStruct.evolve(discussion, {
         isOutdated: () => true,
+        // A refused resolve or reopen that the room shows done after all says nothing true any more.
+        maybeRefusal: Option.filter(
+          (refused) => refused.thread !== thread.root || refused.status === thread.status,
+        ),
         threads: () =>
           Threads.Shown({
             document,

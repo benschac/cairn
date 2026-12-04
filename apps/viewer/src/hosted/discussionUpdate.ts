@@ -722,7 +722,12 @@ export const discussionUpdated = (
             onFailure: (failure) =>
               set(
                 UiStruct.evolve(discussion, {
-                  maybeRefusal: () => Option.some({ message: failureText(failure), thread }),
+                  maybeRefusal: () =>
+                    Option.map(threadOf(discussion, thread), ({ status }) => ({
+                      message: failureText(failure),
+                      status,
+                      thread,
+                    })),
                   maybeResolving: () => Option.none(),
                 }),
               ),

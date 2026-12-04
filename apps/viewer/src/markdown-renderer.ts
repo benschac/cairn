@@ -391,10 +391,14 @@ export interface SectionHooks<Message> {
   readonly fenceViews?: Record.ReadonlyRecord<string, (source: string) => View.Content<Message>>;
   readonly diagramView?: (source: string, key: string) => View.Content<Message>;
   /**
-   * What a link whose href starts with `doc:` renders as, given the href and the link's text; none
-   * leaves it as any other link. The hosted reader resolves it against what the caller may read.
+   * What a link whose href starts with `doc:` renders as, given the href and the link's text as
+   * drawn inside a link that navigates or outside one; none leaves it as any other link. The hosted
+   * reader resolves it against what the caller may read.
    */
-  readonly docLink?: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
+  readonly docLink?: (
+    href: string,
+    textOf: (isInLink: boolean) => Rendered<Message>,
+  ) => Option.Option<Rendered<Message>>;
   /** What a stretch of plain text renders as, when no search marks it; the session pane turns redactions into chips. */
   readonly textView?: (text: string) => Rendered<Message>;
   /** Matched stretches to wrap, split across the inline elements they cross. */
@@ -442,7 +446,10 @@ interface RenderContext<Message> {
   readonly headingOffset: number;
   readonly fenceViews: NonNullable<SectionHooks<Message>["fenceViews"]>;
   readonly diagramView: (source: string, key: string) => View.Content<Message>;
-  readonly docLink: (href: string, text: Rendered<Message>) => Option.Option<Rendered<Message>>;
+  readonly docLink: (
+    href: string,
+    textOf: (isInLink: boolean) => Rendered<Message>,
+  ) => Option.Option<Rendered<Message>>;
   readonly marks: Marks;
   readonly linked: Record.ReadonlyRecord<string, ReadonlyArray<Range>>;
   readonly threaded: Record.ReadonlyRecord<string, ReadonlyArray<ThreadedRange>>;
@@ -954,23 +961,26 @@ const render = <Message>(
           onSome: (url) => render(context, { type: "link", url, children: node.children }, at),
         }),
       link: (node) => {
-        // A button inside a link is not valid, so an ID in a link's text stays text.
-        const text = renderInline(
-          Struct.evolve(Struct.assign(context, { isInLink: true }), {
-            prdReference: () => () => Option.none(),
-          }),
-          node.children,
-          at,
-        );
+        // The text is in a link only where it is drawn inside an anchor that navigates. A button
+        // inside a link is not valid, so an ID in a link's text stays text.
+        const linkTextOf = (isInLink: boolean) =>
+          renderInline(
+            Struct.evolve(Struct.assign(context, { isInLink }), {
+              prdReference: () => () => Option.none(),
+            }),
+            node.children,
+            at,
+          );
+        const isSafe = SAFE_HREF_PATTERN.test(node.url);
         return Option.getOrElse(
           Option.flatMap(Option.liftPredicate(node.url, String.startsWith("doc:")), (href) =>
-            context.docLink(href, text),
+            context.docLink(href, linkTextOf),
           ),
           () => [
             h.a
               .class("lnk")
-              .attr("href", SAFE_HREF_PATTERN.test(node.url) ? node.url : undefined)
-              .children(text),
+              .attr("href", isSafe ? node.url : undefined)
+              .children(linkTextOf(isSafe)),
           ],
         );
       },
