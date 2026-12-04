@@ -1,6 +1,9 @@
 apps/viewer/src/view/readerView.ts
   s_6d6a1b827a1d5e::t_7fd6f11608da3a 131-157,160-161,179,195,206
   s_6d6a1b827a1d5e::t_61cd64e5d628f0 178
+  s_6d6a1b827a1d5e::t_8a16c37685f3c9 181-184
+  s_6d6a1b827a1d5e::t_203d6bf37b58cb 158-159,162-177
+  s_6d6a1b827a1d5e::t_43318fd00bed0a 180,186
 apps/viewer/test/hosted/guard.test.ts
   s_6d6a1b827a1d5e::t_535cd9694cf4f9 2,30-73
 apps/viewer/test/hosted/signed-out.scene.test.ts
