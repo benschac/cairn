@@ -63,8 +63,8 @@ export const Composer = UiSchema.TaggedEnum({
     body: Schema.String,
     isSending: Schema.Boolean,
     maybeError: Schema.Option(Schema.String),
-    /** The text and key of a send that failed: see `Starting`. */
-    maybeRetry: Schema.Option(SentWith),
+    /** The text and key of each send that failed: see `Starting`. */
+    retries: Schema.Array(SentWith),
     /** Which send of the discussion is on its way from this composer: see `Starting`. */
     submission: Schema.Int,
     thread: NoteId,
@@ -76,11 +76,12 @@ export const Composer = UiSchema.TaggedEnum({
     isSending: Schema.Boolean,
     maybeError: Schema.Option(Schema.String),
     /**
-     * The text and key of a send that failed. A send of the same text again reuses the key: the
-     * first may have been written with only its answer lost, and the room answers the same key with
-     * what it wrote then, not a second thread. Changed text is a new write, with a new key.
+     * The text and key of each send that failed. A send of one of those texts again reuses its key:
+     * the first may have been written with only its answer lost, and the room answers the same key
+     * with what it wrote then, not a second thread. Other text is a new write, with a new key, and a
+     * failure of it keeps the earlier keys.
      */
-    maybeRetry: Schema.Option(SentWith),
+    retries: Schema.Array(SentWith),
     /** Which send of the discussion is on its way from this composer, so only its own answer settles it. */
     submission: Schema.Int,
   },
