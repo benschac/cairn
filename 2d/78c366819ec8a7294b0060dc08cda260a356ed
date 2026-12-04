@@ -1,5 +1,6 @@
 apps/viewer/src/view/readerView.ts
   s_712717c1b05177::t_92fa18031c06c8 170
+  s_23bb7ee1c1e578::t_5474823deeee31 175-176
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,6 +8,14 @@ apps/viewer/src/view/readerView.ts
   "base_commit_sha": "2d78c366819ec8a7294b0060dc08cda260a356ed",
   "prompts": {},
   "sessions": {
+    "s_23bb7ee1c1e578": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5893d7f3-171a-4580-b0b3-4cce82213429",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
     "s_712717c1b05177": {
       "agent_id": {
         "tool": "claude",
