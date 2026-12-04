@@ -62,6 +62,13 @@ const sectionNamed = (trace: Trace, id: string): Option.Option<string> =>
       ),
   );
 
+/** The section a done-when statement sits in: the heading of its owner. */
+const statementSectionOf = (trace: Trace, id: string): Option.Option<string> =>
+  Option.flatMap(
+    Array.findFirst(trace.prd.statements, (statement) => statement.id === id),
+    (statement) => sectionNamed(trace, statement.owner),
+  );
+
 /** The task a step is about: a task or the root of a stack, or the owner of a commit. */
 const taskOfStep = (trace: Trace, step: Step): Option.Option<TaskId> =>
   Step.match(step, {
@@ -73,6 +80,7 @@ const taskOfStep = (trace: Trace, step: Step): Option.Option<TaskId> =>
     passage: () => Option.none(),
     section: () => Option.none(),
     segment: ({ root }) => Option.map(taskOf(trace, root), (task) => task.id),
+    statement: () => Option.none(),
     stack: ({ root }) => Option.map(taskOf(trace, root), (task) => task.id),
     task: ({ id }) => Option.map(taskOf(trace, id), (task) => task.id),
     turn: () => Option.none(),
@@ -89,6 +97,7 @@ const sectionOfStep = (trace: Trace, step: Step): Option.Option<string> =>
     passage: ({ section }) => sectionNamed(trace, section),
     section: ({ id }) => sectionNamed(trace, id),
     segment: () => Option.none(),
+    statement: ({ id }) => statementSectionOf(trace, id),
     stack: () => Option.none(),
     task: () => Option.none(),
     turn: () => Option.none(),
@@ -134,6 +143,8 @@ const spotAt = (trace: Trace, opened: ReadonlyArray<OpenedStep>, at: number): Op
       section: ({ id }) =>
         Option.map(sectionNamed(trace, id), (found) => Spot.Section({ id: found })),
       segment: ({ root }) => Option.map(taskOf(trace, root), (task) => Spot.Task({ id: task.id })),
+      statement: ({ id }) =>
+        Option.map(statementSectionOf(trace, id), (found) => Spot.Section({ id: found })),
       stack: ({ root }) => Option.map(taskOf(trace, root), (task) => Spot.Task({ id: task.id })),
       task: ({ id }) => Option.map(taskOf(trace, id), (task) => Spot.Task({ id: task.id })),
       turn: () => Option.none(),
@@ -147,6 +158,12 @@ const lastSpotOf = (trace: Trace, opened: ReadonlyArray<OpenedStep>): Option.Opt
       spotAt(trace, opened, at),
     ),
   );
+
+/** What the last of `steps` that names one names. */
+const lastNamed = <A>(
+  steps: ReadonlyArray<Step>,
+  named: (step: Step) => Option.Option<A>,
+): Option.Option<A> => Option.firstSomeOf(Array.reverse(Array.map(steps, named)));
 
 const NOTHING_OPENED = "Nothing in the note's anchor opened.";
 
@@ -166,6 +183,8 @@ const entryOf = (trace: Trace, loaded: Loaded, note: Note): Placed => {
     }),
     onSuccess: (link: Link): Placed => {
       const resolution = resolveLink(trace, link, loaded);
+      const sectionOf = (step: Step) => sectionOfStep(trace, step);
+      const taskOfThe = (step: Step) => taskOfStep(trace, step);
       const messages = Array.map(resolution.missing, (miss) => miss.message);
       const spot = Array.isReadonlyArrayNonEmpty(messages)
         ? Spot.Missing({ messages })
@@ -174,14 +193,16 @@ const entryOf = (trace: Trace, loaded: Loaded, note: Note): Placed => {
               messages: [Option.isSome(resolution.waiting) ? STILL_LOADING : NOTHING_OPENED],
             }),
           );
+      // A step that resolved names the note's task and section before one past the first that
+      // did not: an anchor through task A to a commit of task B is about A.
+      const opened = Array.map(resolution.resolved, ({ step }) => step);
       return {
-        maybeSection: Option.firstSomeOf(
-          Array.reverse(Array.map(link, (step) => sectionOfStep(trace, step))),
-        ),
-        maybeTask: Option.orElse(
-          Option.firstSomeOf(Array.reverse(Array.map(link, (step) => taskOfStep(trace, step)))),
-          () => maybeKnownTask,
-        ),
+        maybeSection: Option.orElse(lastNamed(opened, sectionOf), () => lastNamed(link, sectionOf)),
+        maybeTask: Option.firstSomeOf([
+          lastNamed(opened, taskOfThe),
+          lastNamed(link, taskOfThe),
+          maybeKnownTask,
+        ]),
         note,
         spot,
       };

@@ -1,12 +1,13 @@
 import { UiStruct } from "@effect/ui";
 import { LinkFromPath, Note, Link } from "@prddd/contract";
 import { expect as assert, it } from "@effect/vitest";
-import { Array, Option, Order, Result, Schema, String } from "effect";
+import { Array, Equal, Option, Order, Result, Schema, String } from "effect";
 
 import { demoTrace } from "../src/demo.ts";
 import {
   LineNote,
   itemsOf,
+  lineNoteHeadOf,
   lineNotesOf,
   noteAnnotationsOf,
   notesTextOf,
@@ -73,6 +74,15 @@ const onLine = linkOf([
   { end: 2, kind: "lines", side: "new", start: 2 },
 ]);
 
+/** The line `onLine` names, in the task's whole diff. */
+const ON_LINE_SPOT = Spot.Line({
+  end: 2,
+  file: "src/a.ts",
+  patch: wholePath,
+  side: "new",
+  start: 2,
+});
+
 const ANCHORS: ReadonlyArray<string> = [
   linkOf([{ id: prdSection, kind: "section" }]),
   linkOf([{ id: specSection, kind: "section" }]),
@@ -94,6 +104,33 @@ const ANCHORS: ReadonlyArray<string> = [
   "/",
   "not a link at all",
 ];
+
+/**
+ * Where the note on each of `ANCHORS` shows, with the task's patch loaded and without it; none
+ * for a note listed with what is missing. A line waits for its patch at the task before it.
+ */
+const EXPECTED_SPOTS: ReadonlyArray<Option.Option<Spot>> = [
+  Option.some(Spot.Section({ id: prdSection })),
+  Option.some(Spot.Section({ id: specSection })),
+  Option.some(Spot.Task({ id: task.id })),
+  Option.some(Spot.Task({ id: unfinished.id })),
+  Option.some(Spot.Task({ id: task.id })),
+  Option.some(Spot.Task({ id: task.id })),
+  Option.some(ON_LINE_SPOT),
+  Option.none(),
+  Option.none(),
+  Option.none(),
+  Option.none(),
+  Option.none(),
+];
+
+const EXPECTED: ReadonlyArray<{
+  readonly loaded: Option.Option<Spot>;
+  readonly waiting: Option.Option<Spot>;
+}> = Array.map(EXPECTED_SPOTS, (spot) => ({
+  loaded: spot,
+  waiting: Option.map(spot, (each) => (Spot.$is("Line")(each) ? Spot.Task({ id: task.id }) : each)),
+}));
 
 interface Fields {
   readonly anchor: string;
@@ -167,16 +204,19 @@ it.prop(
         Order.String,
       ),
     );
-    // Missing exactly when it says so, and then it says what is missing.
+    // Each note shows where its anchor says, or is listed with what is missing.
     Array.forEach(shown, (each) => {
-      assert(
-        Spot.$match(each.spot, {
-          Line: () => true,
-          Missing: ({ messages }) => Array.isReadonlyArrayNonEmpty(messages),
-          Section: () => true,
-          Task: () => true,
-        }),
-      ).toBe(true);
+      const at = Option.getOrThrow(
+        Array.findFirstIndex(ANCHORS, (anchor) => anchor === each.note.anchor),
+      );
+      const where = Option.getOrThrow(Array.get(EXPECTED, at));
+      Option.match(isLoaded ? where.loaded : where.waiting, {
+        onNone: () =>
+          assert(
+            Spot.$is("Missing")(each.spot) && Array.isReadonlyArrayNonEmpty(each.spot.messages),
+          ).toBe(true),
+        onSome: (spot) => assert(each.spot).toEqual(spot),
+      });
     });
   },
 );
@@ -268,6 +308,21 @@ it("a task and a commit place a note on the task's row and chip", () => {
   assert(Array.length(ofTask(shown, unfinished.id))).toBe(0);
 });
 
+it("a note on a done-when statement shows at the heading it sits in", () => {
+  const statement = Option.getOrThrow(
+    Array.findFirst(demoTrace.prd.statements, (each) =>
+      Array.some(demoTrace.prd.sections, (section) => Equal.equals(section.id, each.owner)),
+    ),
+  );
+  const shown = placed([
+    noteOf({ anchor: linkOf([{ id: statement.id, kind: "statement" }]), id: "n_stmtaa" }),
+  ]);
+  assert(only(shown).spot).toEqual(Spot.Section({ id: statement.owner }));
+  assert(Array.map(atSection(shown, statement.owner), (each) => each.note.id)).toEqual([
+    "n_stmtaa",
+  ]);
+});
+
 it("lines in a diff place a note on that line of the patch's route", () => {
   const shown = placed([noteOf({ anchor: onLine, id: "n_lineaa" })]);
   assert(only(shown).spot).toEqual(
@@ -315,6 +370,21 @@ it("a note on a deleted section is listed under its task with its missing step",
   assert(Spot.$is("Missing")(spot) && Array.join(spot.messages, " ")).toContain("it was deleted");
   assert(Array.map(ofTask(shown, task.id), (each) => each.note.id)).toEqual(["n_deleted"]);
   assert(Array.length(orphans(shown))).toBe(0);
+});
+
+it("a note through one task to another task's commit is listed under the task that opened", () => {
+  const shown = placed([
+    noteOf({
+      anchor: linkOf([
+        { id: unfinished.id, kind: "task" },
+        { kind: "commit", sha: head },
+      ]),
+      id: "n_crossaa",
+    }),
+  ]);
+  assert(Spot.$is("Missing")(only(shown).spot)).toBe(true);
+  assert(Array.map(ofTask(shown, unfinished.id), (each) => each.note.id)).toEqual(["n_crossaa"]);
+  assert(ofTask(shown, task.id)).toEqual([]);
 });
 
 it("a note on a deleted section with no task is an orphan, and its task field names its task", () => {
@@ -392,7 +462,32 @@ it("notesFor gives back the same array until a patch, a session, the switch or t
     notesFor(withNotes, UiStruct.evolve(model, { isShowingResolvedNotes: () => true })),
   ).not.toBe(first);
   assert(notesFor(withNotes, UiStruct.evolve(model, { patches: () => ({}) }))).not.toBe(first);
+  // A session that arrives is new session data, so the notes are worked out again.
+  const withSession = UiStruct.evolve(model, { sessions: () => ({}) });
+  const again = notesFor(withNotes, withSession);
+  assert(again).not.toBe(first);
+  assert(notesFor(withNotes, withSession)).toBe(again);
   assert(notesFor(demoTrace, model)).toEqual([]);
+});
+
+it("a line note's head reads its label as a person does", () => {
+  const lineNote = Schema.decodeUnknownSync(LineNote);
+  const fields = {
+    author: "agent:t2",
+    body: "It breaks `the spec`.",
+    end: 2,
+    file: "src/a.ts",
+    id: "n_headaa",
+    kind: "review",
+    side: "new",
+    start: 2,
+  };
+  assert(lineNoteHeadOf(lineNote({ ...fields, label: "breaks_spec", status: "resolved" }))).toBe(
+    "review · breaks spec · resolved by agent:t2",
+  );
+  assert(lineNoteHeadOf(lineNote({ ...fields, label: null, status: "open" }))).toBe(
+    "review by agent:t2",
+  );
 });
 
 it("the line notes survive the attribute the mount reads them from", () => {

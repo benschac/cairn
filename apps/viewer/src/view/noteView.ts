@@ -1,21 +1,22 @@
 import type { Html } from "@effect/ui/html";
 import { decodeLink, type Note } from "@prddd/contract";
-import { Array, Option, Record, Result, String } from "effect";
+import { Array, Option, Record, Result } from "effect";
 
 import { switchView } from "../effect-ui/controls.ts";
 import { renderMarkdown } from "../markdown.ts";
 import { pathOfLink } from "../links.ts";
 import { Message } from "../message.ts";
+import { labelText } from "../noteText.ts";
 import { Spot, openCountOf, type Notes, type Placed } from "../notes.ts";
+
+/** The main mouse button. */
+const PRIMARY_BUTTON = 0;
 
 /** The mark in front of a count of notes, on a row, a chip and a marker. */
 const NOTE_MARK = "◆";
 
 /** `1 open note`, `2 open notes`. */
 const openText = (count: number): string => `${count} open note${count === 1 ? "" : "s"}`;
-
-/** A label as a person reads it: `breaks_spec` is `breaks spec`. */
-const labelText = (label: string): string => String.replace(/_/gu, " ")(label);
 
 /**
  * "Show resolved notes": lists resolved notes too. It is only in a bar whose trace has notes. The
@@ -73,7 +74,16 @@ const noteLinkView = (h: Html.H<Message>, note: Note) =>
         .class("lnk")
         .attr("href", pathOfLink(link))
         .attr("data-note-link", note.id)
-        .on("click", Message.ClickedNoteLink({ path: note.anchor }), { preventDefault: true })
+        // A click with another button or a modifier key is left to the browser, which opens the
+        // anchor in a new tab or window.
+        .on(
+          "click",
+          ({ alt, button, ctrl, meta, shift }) =>
+            button === PRIMARY_BUTTON && !alt && !ctrl && !meta && !shift
+              ? Message.ClickedNoteLink({ path: note.anchor })
+              : undefined,
+          { preventDefault: true },
+        )
         .children("Open"),
   });
 
