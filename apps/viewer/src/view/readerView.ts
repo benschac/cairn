@@ -178,6 +178,8 @@ const prdOnlyReaderView = (
           model.reader.isLinksTransitive,
           docLinks,
           footer,
+          notesFor(trace, model),
+          model.openedNotes,
         ),
       ),
       h.div

@@ -143,6 +143,25 @@ it.effect("opening the note's link reaches that line in the code view", () =>
   }),
 );
 
+it.effect(
+  "a click on the note's link with a modifier key or another button is left to the browser",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* viewerScene(withNotes(noteOf(NOTE, onLine)));
+      const link = inside(noteIn(NOTE), data("note-link", NOTE));
+      const primary = { alt: false, button: 0, ctrl: false, meta: false, shift: false, x: 0, y: 0 };
+      s.pipe(mountedThrough, detailDividerRunning, drawnDiff)
+        .fire(link, "click", { ...primary, meta: true })
+        .expectIgnored()
+        .fire(link, "click", { ...primary, ctrl: true })
+        .expectIgnored()
+        .fire(link, "click", { ...primary, button: 1 })
+        .expectIgnored()
+        .expect(data("code-view", task.id))
+        .toBeAbsent();
+    }),
+);
+
 it("the note's link is an anchor to its anchor, and a click on it opens the link", () => {
   const opened = update(withNotes(noteOf(NOTE, onLine)), Message.ClickedNoteLink({ path: onLine }));
   assert(Screen.guards.Code(opened.model.screen)).toBe(true);

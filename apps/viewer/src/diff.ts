@@ -33,6 +33,7 @@ import {
   type HunkAttribution,
 } from "./attribution.ts";
 import { Message } from "./message.ts";
+import { labelText } from "./noteText.ts";
 import { DiffStyle, HighlightedTurn } from "./model.ts";
 
 /** The patch text could not be read by `@pierre/diffs`. */
@@ -505,6 +506,19 @@ const markElement = (
   return mark;
 };
 
+/** What a line note's head says: its kind, label and status, as a person reads them, and its author. */
+export const lineNoteHeadOf = (note: LineNote): string =>
+  `${Array.join(
+    Array.appendAll(
+      [note.kind],
+      Array.appendAll(
+        Array.map(Array.fromNullishOr(note.label), labelText),
+        note.status === "resolved" ? ["resolved"] : [],
+      ),
+    ),
+    " · ",
+  )} by ${note.author}`;
+
 /**
  * The notes on one line: a block for each, naming its kind, label, author and status over its
  * body. The library owns this DOM, so it is built here, and the text goes in as text, not as
@@ -519,17 +533,7 @@ const notesElement = (document: Document, { notes }: NoteMark): HTMLElement => {
     item.setAttribute("data-note-kind", note.kind);
     item.setAttribute("data-note-status", note.status);
     const head = document.createElement("strong");
-    const words = Array.join(
-      Array.appendAll(
-        [note.kind],
-        Array.appendAll(
-          Array.fromNullishOr(note.label),
-          note.status === "resolved" ? ["resolved"] : [],
-        ),
-      ),
-      " · ",
-    );
-    head.textContent = `${words} by ${note.author}`;
+    head.textContent = lineNoteHeadOf(note);
     const body = document.createElement("p");
     body.setAttribute("data-line-note-body", "");
     body.textContent = note.body;
