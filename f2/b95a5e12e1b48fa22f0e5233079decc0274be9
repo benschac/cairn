@@ -1,0 +1,60 @@
+apps/viewer/src/view/outlineView.ts
+  s_0511806e8a6bb6::t_03a76a0d133607 32-35
+apps/viewer/src/update.ts
+  s_0511806e8a6bb6::t_ff4e6161887928 871
+  s_0511806e8a6bb6::t_30771374b12cb6 385
+  s_0511806e8a6bb6::t_5d030f109b51b1 897
+  s_2a668cd98ffc39::t_b0aea7236b455d 756-757,765,770
+  s_2a668cd98ffc39::t_aa41d954f4a898 901-902
+  s_0511806e8a6bb6::t_9fc5282eb3aecd 294-296
+  s_2a668cd98ffc39::t_faa829641700c8 758-764,766-769
+  s_2a668cd98ffc39::t_be2bafb8b62c61 317-320,444,447-450,454,737-738,860,1309
+  s_0511806e8a6bb6::t_a96a97a21e1fd1 382,866-867,870,872,891-892
+apps/viewer/src/ui/components.css
+  s_0511806e8a6bb6::t_9d10ecfc8ca03f 2337-2345,2729-2730
+apps/viewer/test/reading.scene.test.ts
+  s_0511806e8a6bb6::t_e6458bf6a12193 366-368,370-371
+  s_2a668cd98ffc39::t_be2bafb8b62c61 2,8,328-333,335-339,342,344-345,351
+  s_0511806e8a6bb6::t_0560ee6c9f6009 307-308,310
+  s_0511806e8a6bb6::t_da8e9df0efcf1d 4,12,303-306,309,311-315,317-318,324-325
+  s_0511806e8a6bb6::t_4d81cdd201c955 289-302,316,319-320,322-323,326-327,334,340-341,343,346-350,352-365,372-373
+  s_6c8ea710858b66::t_4a1f29f5ca4bf0 321,369
+apps/viewer/src/menu.ts
+  s_2a668cd98ffc39::t_aa41d954f4a898 112-113,153,162,168-169,175,206,211-213
+apps/viewer/test/menu.test.ts
+  s_2a668cd98ffc39::t_d74453793da990 168-182
+apps/viewer/test/statement-links.scene.test.ts
+  s_2a668cd98ffc39::t_7718b39e8b082f 87-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2b95a5e12e1b48fa22f0e5233079decc0274be9",
+  "prompts": {},
+  "sessions": {
+    "s_0511806e8a6bb6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d53ea681-a6cd-4698-8cff-a621c19f98b9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    },
+    "s_2a668cd98ffc39": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23ebb-bbb5-7e12-af82-5abe15669453",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": null
+    },
+    "s_6c8ea710858b66": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67ccdaba-3c38-4302-937f-8cc537739d0e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
