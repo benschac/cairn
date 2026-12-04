@@ -1,0 +1,19 @@
+apps/viewer/src/markdown-renderer.ts
+  s_712717c1b05177::t_3d0881635b47e3 934-936
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2565c86fe5e31c00c6adc3dd7ca8d3a465a9eed4",
+  "prompts": {},
+  "sessions": {
+    "s_712717c1b05177": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "56fa4c9d-4117-4904-b247-9e81972d37c2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
