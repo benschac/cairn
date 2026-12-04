@@ -115,6 +115,7 @@ it("Escape pops the trail only on the reader; on the code view it leaves the pan
       Screen.Code({
         maybeFile: Option.none(),
         maybeLines: Option.none(),
+        maybeLinesHead: Option.none(),
         shown: WHOLE_TASK,
         taskId: aTask,
       }),

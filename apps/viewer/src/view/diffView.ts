@@ -1,19 +1,22 @@
-import type { LinesStep, Session } from "@prddd/contract";
+import type { LinesStep, Session, Sha, TraceCommit } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Record } from "effect";
 
 import { styleText } from "../effect-ui/attributes.ts";
 import { segmentedView } from "../effect-ui/controls.ts";
+import { commitPathOf } from "../codeView.ts";
 import {
   DIFF_STYLE_ATTRIBUTE,
   FILE_ATTRIBUTE,
   LINES_ATTRIBUTE,
+  LINES_HEAD_ATTRIBUTE,
   NOTES_ATTRIBUTE,
   linesTextOf,
   notesTextOf,
   RenderDiff,
   TURN_ATTRIBUTE,
   TURN_FROM_ATTRIBUTE,
+  type DiffPatch,
   type LineNote,
 } from "../diff.ts";
 import type { Message } from "../message.ts";
@@ -50,11 +53,13 @@ const noteView = (h: Html.H<Message>, note: string, isAlert: boolean) =>
 
 /**
  * What the diff marks its hunks with: the session of the commit shown, once it is read, the
- * turn a person highlighted from either pane, the lines of the selected file a link names and the
- * notes on its lines.
+ * turn a person highlighted from either pane, the lines of the selected file a link names, with
+ * the commit of the older occurrence of the file they are in, if they are in one, and the notes on
+ * its lines.
  */
 export interface DiffMarks {
   readonly maybeLines: Option.Option<typeof LinesStep.Type>;
+  readonly maybeLinesHead: Option.Option<Sha>;
   readonly notes: ReadonlyArray<LineNote>;
   readonly maybeSession: Option.Option<Session>;
   readonly maybeTurn: Option.Option<HighlightedTurn>;
@@ -63,6 +68,7 @@ export interface DiffMarks {
 /** A diff with no session to mark it, such as the one in the detail panel. */
 export const NO_MARKS: DiffMarks = {
   maybeLines: Option.none(),
+  maybeLinesHead: Option.none(),
   notes: [],
   maybeSession: Option.none(),
   maybeTurn: Option.none(),
@@ -79,7 +85,7 @@ export const NO_MARKS: DiffMarks = {
 const diffListView = (
   h: Html.H<Message>,
   paths: ReadonlyArray<string>,
-  texts: ReadonlyArray<string>,
+  patches: ReadonlyArray<DiffPatch>,
   diffStyle: DiffStyle,
   maybeFile: Option.Option<string>,
   marks: DiffMarks,
@@ -96,13 +102,16 @@ const diffListView = (
       [DIFF_STYLE_ATTRIBUTE]: diffStyle,
       [FILE_ATTRIBUTE]: Option.getOrUndefined(maybeFile),
       [LINES_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeLines, linesTextOf)),
+      [LINES_HEAD_ATTRIBUTE]: Option.getOrUndefined(
+        Option.filter(marks.maybeLinesHead, () => Option.isSome(marks.maybeLines)),
+      ),
       [NOTES_ATTRIBUTE]: notesTextOf(marks.notes),
       [TURN_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeTurn, ({ id }) => id)),
       [TURN_FROM_ATTRIBUTE]: Option.getOrUndefined(Option.map(marks.maybeTurn, ({ from }) => from)),
       // The list scrolls inside the pane and fills it.
       style: styleText({ flex: "1", "min-height": "0", "overflow-y": "auto" }),
     })
-    .onMount(RenderDiff({ session: marks.maybeSession, texts }));
+    .onMount(RenderDiff({ patches, session: marks.maybeSession }));
 
 /** What the diff's `data-patch-path` holds: its patches' route paths, in order, one space apart. */
 export const patchPathsText = (paths: ReadonlyArray<string>): string => Array.join(paths, " ");
@@ -110,17 +119,18 @@ export const patchPathsText = (paths: ReadonlyArray<string>): string => Array.jo
 /**
  * The patches as they stand, as one diff: loading until every one is here, failed with the reason
  * of the first that failed, or loaded and drawn by the mount, the files of each patch after the
- * ones before, their hunks marked with the turns of `marks`' session. `paths` is one commit's
- * route, or each of a whole task's commits' oldest first.
+ * ones before, their hunks marked with the turns of `marks`' session. `commits` is the one commit
+ * shown, or each of a whole task's commits oldest first.
  */
 export const patchView = (
   h: Html.H<Message>,
   patches: Record.ReadonlyRecord<string, PatchData>,
-  paths: ReadonlyArray<string>,
+  commits: ReadonlyArray<TraceCommit>,
   diffStyle: DiffStyle,
   maybeFile: Option.Option<string>,
   marks: DiffMarks = NO_MARKS,
 ) => {
+  const paths = Array.map(commits, (commit) => commitPathOf(commit.sha));
   const note = (text: string, isAlert = false) =>
     h.div
       .attrs({
@@ -137,7 +147,7 @@ export const patchView = (
         ? diffListView(
             h,
             paths,
-            Array.map(each, ({ text }) => text),
+            Array.zipWith(commits, each, ({ session, sha }, { text }) => ({ session, sha, text })),
             diffStyle,
             maybeFile,
             marks,

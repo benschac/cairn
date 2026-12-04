@@ -2,7 +2,14 @@ import type { Trace, TraceTask } from "@prddd/contract";
 import type { Html } from "@effect/ui/html";
 import { Array, Option, Record } from "effect";
 
-import { commitsTo, patchPathsOf, shortSha, shownCommitOf, taskOf } from "../codeView.ts";
+import {
+  commitsTo,
+  patchCommitsOf,
+  patchPathsOf,
+  shortSha,
+  shownCommitOf,
+  taskOf,
+} from "../codeView.ts";
 import { styleText } from "../effect-ui/attributes.ts";
 import type { CopyLinks } from "../links.ts";
 import type { Message } from "../message.ts";
@@ -119,6 +126,7 @@ const marksOf = (
   notes: Notes,
 ): DiffMarks => ({
   maybeLines: code.maybeLines,
+  maybeLinesHead: code.maybeLinesHead,
   notes: Option.match(task, {
     onNone: () => [],
     onSome: (found) => onLinesOf(notes, patchPathsText(patchPathsOf(found, code.shown))),
@@ -151,14 +159,15 @@ const diffPane = (
       Option.match(task, {
         onNone: () => h.p("This task is not in the trace."),
         onSome: (found) =>
-          Array.match(patchPathsOf(found, code.shown), {
+          Array.match(patchCommitsOf(found, code.shown), {
             onEmpty: () =>
               h.p(
                 Array.isReadonlyArrayEmpty(found.commits)
                   ? "This task has no commits."
                   : "This task has no diff to show.",
               ),
-            onNonEmpty: (paths) => patchView(h, patches, paths, diffStyle, code.maybeFile, marks),
+            onNonEmpty: (commits) =>
+              patchView(h, patches, commits, diffStyle, code.maybeFile, marks),
           }),
       }),
     );

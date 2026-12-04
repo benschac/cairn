@@ -611,7 +611,13 @@ it("SelectedDiffLines sets the lines, and the link gains its lines step", () => 
   assert(Option.exists(Array.last(before), (step) => step.kind === "lines")).toBe(false);
   const selected = update(
     fileOpen,
-    Message.SelectedDiffLines({ end: 3, path: FILE, side: "new", start: 1 }),
+    Message.SelectedDiffLines({
+      end: 3,
+      maybeHead: Option.none(),
+      path: FILE,
+      side: "new",
+      start: 1,
+    }),
   ).model;
   assert(Array.drop(linkOf(selected), Array.length(before))).toEqual([
     decodeStep({ end: 3, kind: "lines", side: "new", start: 1 }),
@@ -624,7 +630,13 @@ it("SelectedDiffLines sets the lines, and the link gains its lines step", () => 
   // Selecting again replaces them, and clearing the selection removes them.
   const replaced = update(
     selected,
-    Message.SelectedDiffLines({ end: 7, path: FILE, side: "old", start: 7 }),
+    Message.SelectedDiffLines({
+      end: 7,
+      maybeHead: Option.none(),
+      path: FILE,
+      side: "old",
+      start: 7,
+    }),
   ).model;
   assert(pathOfLink(linkOf(replaced))).toBe(`${TO_FILE}/lines/o7`);
   assert(linkOf(update(replaced, Message.ClearedDiffLines()).model)).toEqual(before);
@@ -640,20 +652,41 @@ it("lines selected in a file nobody opened in the tree open that file and join t
   ).model;
   const selected = update(
     noFile,
-    Message.SelectedDiffLines({ end: 3, path: FILE, side: "new", start: 1 }),
+    Message.SelectedDiffLines({
+      end: 3,
+      maybeHead: Option.none(),
+      path: FILE,
+      side: "new",
+      start: 1,
+    }),
   ).model;
   assert(pathOfLink(linkOf(selected))).toBe(`${TO_FILE}/lines/n1-3`);
   // Lines in another file than the open one move the file with them.
   const moved = update(
     fileOpen,
-    Message.SelectedDiffLines({ end: 9, path: OTHER_FILE, side: "new", start: 9 }),
+    Message.SelectedDiffLines({
+      end: 9,
+      maybeHead: Option.none(),
+      path: OTHER_FILE,
+      side: "new",
+      start: 9,
+    }),
   ).model;
   assert(pathOfLink(linkOf(moved))).toBe(`${OTHER_TO_FILE}/lines/n9`);
 });
 
 it("lines change nothing with no code view open", () => {
   assert(
-    update(loaded, Message.SelectedDiffLines({ end: 3, path: FILE, side: "new", start: 1 })).model,
+    update(
+      loaded,
+      Message.SelectedDiffLines({
+        end: 3,
+        maybeHead: Option.none(),
+        path: FILE,
+        side: "new",
+        start: 1,
+      }),
+    ).model,
   ).toEqual(loaded);
   assert(update(loaded, Message.ClearedDiffLines()).model).toEqual(loaded);
 });
@@ -661,12 +694,26 @@ it("lines change nothing with no code view open", () => {
 it("a range that is not lines leaves the file with none", () => {
   const selected = update(
     fileOpen,
-    Message.SelectedDiffLines({ end: 3, path: FILE, side: "new", start: 1 }),
+    Message.SelectedDiffLines({
+      end: 3,
+      maybeHead: Option.none(),
+      path: FILE,
+      side: "new",
+      start: 1,
+    }),
   ).model;
   assert(
     linkOf(
-      update(selected, Message.SelectedDiffLines({ end: 1, path: FILE, side: "new", start: 3 }))
-        .model,
+      update(
+        selected,
+        Message.SelectedDiffLines({
+          end: 1,
+          maybeHead: Option.none(),
+          path: FILE,
+          side: "new",
+          start: 3,
+        }),
+      ).model,
     ),
   ).toEqual(linkOf(fileOpen));
 });

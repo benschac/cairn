@@ -1,4 +1,4 @@
-import { Array, Option, Result, Schema, String, pipe } from "effect";
+import { Array, Option, Result, Schema, String, Struct, pipe } from "effect";
 
 import { PrdSectionId, SpecSectionId, TaskId } from "./ids.ts";
 
@@ -45,12 +45,19 @@ export const formatTrailers = (trailers: Trailers): string =>
     Array.map(trailers.sections, (section) => `Cairn-Section: ${section}`),
     Array.prepend(`Cairn-Task: ${trailers.taskId}`),
     Array.appendAll(
-      trailers.sessionId === undefined ? [] : [`Cairn-Session: ${trailers.sessionId}`],
+      Array.map(
+        Option.toArray(Option.fromUndefinedOr(trailers.sessionId)),
+        (id) => `Cairn-Session: ${id}`,
+      ),
     ),
     Array.join("\n"),
   );
 
-const TRAILER_LINE = /^Cairn-(Task|Section|Session):[ \t]*(.*?)[ \t]*$/u;
+/**
+ * The key, then the rest of the line as the value. `s` lets the value hold any character, so a stray
+ * carriage return or Unicode line separator in it reaches validation instead of hiding the line.
+ */
+const TRAILER_LINE = /^Cairn-(Task|Section|Session):[ \t]*(.*?)[ \t]*$/su;
 
 const TrailerKey = Schema.Literals(["Task", "Section", "Session"]);
 type TrailerKey = typeof TrailerKey.Type;
@@ -113,11 +120,12 @@ export const parseTrailers = (message: string): Result.Result<Trailers, TrailerE
     if (!Array.isReadonlyArrayNonEmpty(sections)) {
       return yield* Result.fail(refuse("missing-section", "no Cairn-Section trailer"));
     }
-    const sessionId = Option.match(session, {
-      onNone: () => ({}),
-      onSome: (id) => ({ sessionId: id }),
+    const required = { sections, taskId };
+    const input = Option.match(session, {
+      onNone: () => required,
+      onSome: (sessionId) => Struct.assign(required, { sessionId }),
     });
-    return yield* Result.mapError(decodeTrailers({ sections, taskId, ...sessionId }), (error) =>
+    return yield* Result.mapError(decodeTrailers(input), (error) =>
       refuse("invalid", error.message),
     );
   });

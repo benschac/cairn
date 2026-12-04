@@ -340,35 +340,36 @@ const QUOTE_PREVIEW = 80;
 const previewOf = (quote: string): string =>
   String.length(quote) > QUOTE_PREVIEW ? `${String.takeLeft(quote, QUOTE_PREVIEW)}…` : quote;
 
-/** The files of the patch at a route, or why there are none yet: a wait or a miss. */
-const filesOfPath = (
-  loaded: Loaded,
-  path: string,
-): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
+/** The text of the patch at a route, or why it is not here: a wait or a miss. */
+const textOfPath = (loaded: Loaded, path: string): Result.Result<string, Outcome> =>
   Option.match(Record.get(loaded.patches, path), {
     onNone: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
     onSome: (data) =>
       Match.valueTags(data, {
         Failed: ({ message }) => Result.fail(stops("patch-unavailable", message)),
-        Loaded: ({ text }) =>
-          Result.match(parsePatch(text), {
-            onFailure: (error) =>
-              Result.fail(stops("patch-unavailable", describePatchNotParsed(error))),
-            onSuccess: ({ files }) => Result.succeed(files),
-          }),
+        Loaded: ({ text }) => Result.succeed(text),
         Loading: () => Result.fail(Outcome.Wait({ resource: LinkResource.Patch({ path }) })),
       }),
   });
 
+const filesOfText = (text: string): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
+  Result.match(parsePatch(text), {
+    onFailure: (error) => Result.fail(stops("patch-unavailable", describePatchNotParsed(error))),
+    onSuccess: ({ files }) => Result.succeed(files),
+  });
+
 /**
  * The files of the patches at the routes, each patch's after the ones before, or why there are none
- * yet: the first route, in order, that is not here waits, and one that failed stops.
+ * yet: the first route, in order, that is not here waits, and one that failed stops. Every route is
+ * checked before any patch is parsed, so a wait parses nothing.
  */
 const filesAt = (
   loaded: Loaded,
   paths: ReadonlyArray<string>,
 ): Result.Result<ReadonlyArray<FileDiffMetadata>, Outcome> =>
-  Result.map(Result.all(Array.map(paths, (path) => filesOfPath(loaded, path))), Array.flatten);
+  Result.flatMap(Result.all(Array.map(paths, (path) => textOfPath(loaded, path))), (texts) =>
+    Result.map(Result.all(Array.map(texts, filesOfText)), Array.flatten),
+  );
 
 interface Span {
   readonly end: number;
@@ -691,8 +692,18 @@ const codeStepsOf = (model: Model, trace: Trace, code: CodeScreen): ReadonlyArra
       return Option.match(
         Shown.match(code.shown, {
           OneCommit: ({ sha }) => Option.some<Step>({ kind: "commit", sha }),
+          // Lines selected in an older occurrence of their file name its commit as the head: up to
+          // it, that occurrence is the newest, where the link's lines open.
           WholeTask: () =>
-            Option.map(shownCommit, (commit): Step => ({ head: commit.sha, kind: "diff" })),
+            Option.map(
+              Option.orElse(
+                Option.filter(code.maybeLinesHead, () =>
+                  Option.isSome(Option.all([code.maybeFile, code.maybeLines])),
+                ),
+                () => Option.map(shownCommit, (commit) => commit.sha),
+              ),
+              (head): Step => ({ head, kind: "diff" }),
+            ),
         }),
         {
           onNone: () => taskSteps,

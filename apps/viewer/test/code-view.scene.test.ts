@@ -10,7 +10,8 @@ import { RenderDiff } from "../src/diff.ts";
 import { init } from "../src/init.ts";
 import { Message } from "../src/message.ts";
 import { PatchData, Screen, Shown, TraceData } from "../src/model.ts";
-import { ScrollPrdSection, update as appUpdate } from "../src/update.ts";
+import { linkOf, loadedOf, pathOfLink, resolveLink } from "../src/links.ts";
+import { openLink, ScrollPrdSection, update as appUpdate } from "../src/update.ts";
 import commitPatch from "./fixtures/commit.patch?raw";
 import plainPatch from "./fixtures/plain.patch?raw";
 import {
@@ -245,6 +246,7 @@ it("opening the code view and going back changes only the screen", () => {
     Screen.Code({
       maybeFile: Option.none(),
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.OneCommit({ sha: sha("a") }),
       taskId: stacked.id,
     }),
@@ -356,8 +358,11 @@ it.effect(
       )
         .expectMount(
           RenderDiff({
+            patches: [
+              { session: first.session, sha: sha("a"), text: showOf("a", "src/a.ts") },
+              { session: null, sha: sha("b"), text: showOf("b", "docs/c.md") },
+            ],
             session: Option.none(),
-            texts: [showOf("a", "src/a.ts"), showOf("b", "docs/c.md")],
           }),
         )
         .expect(patch)
@@ -371,6 +376,70 @@ it.effect(
         .pipe(drawnDiff);
     }),
 );
+
+/** A file both of the stacked task's commits change, so its whole diff shows it twice. */
+const SHARED = "src/view/b.ts";
+const sharedLink = (value: string) =>
+  `/diff/${sha(value)}/file/${encodeURIComponent(SHARED)}/lines/n2`;
+const selectedIn = (maybeHead: Option.Option<Sha>) =>
+  Message.SelectedDiffLines({ end: 2, maybeHead, path: SHARED, side: "new", start: 2 });
+
+it.effect(
+  "lines selected in an older occurrence of a file copy a link to the diff up to its commit",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* viewerScene(model);
+      s.pipe(
+        readerMounted,
+        sent(Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() })),
+        pushedUrl,
+        fetched(commitPath("a"), Result.succeed(showOf("a", SHARED))),
+        fetched(commitPath("b"), Result.succeed(showOf("b", SHARED))),
+        drawnDiff,
+      )
+        // What the mount sends for a selection in the first commit's occurrence of the file.
+        .pipe((steps) => steps.mounted(RenderDiff, selectedIn(Option.some(sha("a")))))
+        .pipe(pushedUrl)
+        .expect(patch)
+        .toHaveAttribute("data-lines", "n2")
+        .expect(patch)
+        .toHaveAttribute("data-lines-head", sha("a"))
+        .expect(byRole("button", { name: "Copy link" }))
+        .toHaveAttribute("data-copy-link", containing(sharedLink("a")))
+        // The same lines in the newest occurrence link to the whole diff, as before.
+        .pipe((steps) => steps.mounted(RenderDiff, selectedIn(Option.none())))
+        .pipe(pushedUrl)
+        .expect(patch)
+        .toHaveAttribute("data-lines-head", false)
+        .expect(byRole("button", { name: "Copy link" }))
+        .toHaveAttribute("data-copy-link", containing(sharedLink("b")));
+    }),
+);
+
+it("the link copied from an older occurrence reopens the diff up to its commit, with the lines", () => {
+  const selected = after(
+    Message.ClickedOpenCode({ id: stacked.id, maybeSha: Option.none() }),
+    Message.ReceivedPatch({ path: commitPath("a"), result: Result.succeed(showOf("a", SHARED)) }),
+    Message.ReceivedPatch({ path: commitPath("b"), result: Result.succeed(showOf("b", SHARED)) }),
+    selectedIn(Option.some(sha("a"))),
+  );
+  const link = linkOf(selected);
+  assert(String.endsWith(sharedLink("a"))(pathOfLink(link))).toBe(true);
+  const resolution = resolveLink(trace, link, loadedOf(selected));
+  assert(resolution.missing).toEqual([]);
+  const reopened = openLink(model, link).model;
+  assert(reopened.screen).toEqual(
+    Screen.Code({
+      maybeFile: Option.some(SHARED),
+      maybeLines: Option.some({ end: 2, kind: "lines", side: "new", start: 2 }),
+      maybeLinesHead: Option.none(),
+      shown: Shown.WholeTask({ maybeHead: Option.some(sha("a")) }),
+      taskId: stacked.id,
+    }),
+  );
+  // Reopened, the occurrence is the newest, and the link it gives is the one that was copied.
+  assert(pathOfLink(linkOf(reopened))).toBe(pathOfLink(link));
+});
 
 it.effect("opening a task asks for each of its commits' patches once, and shows it loading", () =>
   Effect.gen(function* () {

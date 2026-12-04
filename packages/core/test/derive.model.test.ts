@@ -40,7 +40,9 @@ import { agentApproves, landingSkipsGate } from "./fixtures/derive-gate.ts";
 /**
  * The model of one task's inputs (see spec.testing.derivation-model): what an orchestrator writes
  * to `events.jsonl` and what git shows. It keeps facts, not a running status: the reports so far,
- * whether any commit was made and whether one touched a gated path, and whether the task landed.
+ * whether any commit was made, whether one the base reaches or one only on the branch touched a
+ * gated path, and whether the task landed. Once it has landed, only the commits the base reaches
+ * are the task's, so a commit made on the branch after a landing gates nothing until it lands too.
  * After every event it replays the reports from the start under those facts.
  */
 const Report = Schema.Struct({ actor: ParticipantKind, status: EventStatus });
@@ -48,7 +50,10 @@ type Report = typeof Report.Type;
 
 const Facts = Schema.Struct({
   committed: Schema.Boolean,
-  gated: Schema.Boolean,
+  /** A commit the base reaches touched a gated path. */
+  baseGated: Schema.Boolean,
+  /** A commit on the branch that no landing has reached yet touched a gated path. */
+  branchGated: Schema.Boolean,
   landed: Schema.Boolean,
   reports: Schema.Array(Report),
 });
@@ -100,14 +105,18 @@ const land = (gated: boolean, replayed: Replayed): Replayed => {
  */
 const unreported: Replayed = { status: "pending", warnings: 0 };
 
+/** Whether the task's commits gate it: the landed ones once it landed, else every one. */
+const gatedOf = (facts: Facts): boolean => (facts.landed ? facts.baseGated : facts.branchGated);
+
 const replay = (facts: Facts): Replayed => {
+  const gated = gatedOf(facts);
   const reported = Array.reduce(facts.reports, unreported, (replayed, report) =>
-    Option.match(lifecycle(facts.gated, replayed.status, report), {
+    Option.match(lifecycle(gated, replayed.status, report), {
       onNone: () => warned(replayed),
       onSome: (status) => Struct.evolve(replayed, { status: () => status }),
     }),
   );
-  return facts.landed ? land(facts.gated, reported) : reported;
+  return facts.landed ? land(gated, reported) : reported;
 };
 
 const after = (facts: Facts) => ({ context: facts, target: replay(facts).status });
@@ -116,19 +125,37 @@ const after = (facts: Facts) => ({ context: facts, target: replay(facts).status 
 const on = () => ({
   committed: ({ context, event }: { context: Facts; event: { readonly gated: boolean } }) =>
     after(
-      Struct.evolve(context, { committed: () => true, gated: (gated) => gated || event.gated }),
+      Struct.evolve(context, {
+        branchGated: (gated) => gated || event.gated,
+        committed: () => true,
+      }),
     ),
   // A merge reaches the commits the task has; with none, nothing lands.
   merged: ({ context }: { context: Facts }) =>
-    after(Struct.evolve(context, { landed: (landed) => landed || context.committed })),
+    after(
+      context.committed
+        ? Struct.evolve(context, {
+            baseGated: (gated) => gated || context.branchGated,
+            branchGated: () => false,
+            landed: () => true,
+          })
+        : context,
+    ),
   reported: ({ context, event }: { context: Facts; event: Report }) =>
     after(
       Struct.evolve(context, {
         reports: (reports) => Array.append(reports, { actor: event.actor, status: event.status }),
       }),
     ),
+  // The squash commit changes what the branch's commits not yet landed changed.
   squashed: ({ context }: { context: Facts }) =>
-    after(Struct.evolve(context, { landed: () => true })),
+    after(
+      Struct.evolve(context, {
+        baseGated: (gated) => gated || context.branchGated,
+        branchGated: () => false,
+        landed: () => true,
+      }),
+    ),
 });
 
 const derivationModel = setupEffect({
@@ -142,7 +169,13 @@ const derivationModel = setupEffect({
     },
   },
 }).createMachine({
-  context: { committed: false, gated: false, landed: false, reports: [] },
+  context: {
+    baseGated: false,
+    branchGated: false,
+    committed: false,
+    landed: false,
+    reports: [],
+  },
   id: "derivation",
   initial: "pending",
   states: {

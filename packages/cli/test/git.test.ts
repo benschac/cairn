@@ -101,6 +101,10 @@ const messageOf = (authored: Omit<Authored, "files">) =>
             Option.toArray(Option.fromNullOr(authored.session)),
             (id) => `Cairn-Session: ${id}`,
           ),
+          Array.map(
+            Option.toArray(Option.fromUndefinedOr(authored.malformedSession)),
+            (value) => `Cairn-Session: ${value}`,
+          ),
         ]),
         { onEmpty: () => [], onNonEmpty: (lines) => ["", Array.join(lines, "\n")] },
       ),
@@ -411,6 +415,45 @@ it.effect(
       const fromMemory = yield* beforeTrailers.pipe(Effect.provide(Git.memory()));
       expect(fromGit).toStrictEqual(expected);
       expect(fromMemory).toStrictEqual(expected);
+    }),
+  60_000,
+);
+
+/** What `Git.log` reads of a commit on t1's branch whose session trailer is `session`. */
+const withSession = (session: Pick<Authored, "malformedSession" | "session">) =>
+  Effect.gen(function* () {
+    const history = yield* GitHistory;
+    yield* history.branch(branchOf("t1"), "main");
+    yield* history.commit(
+      branchOf("t1"),
+      Struct.assign(trailers("t1", "Session"), Struct.assign({ files: ["a.txt"] }, session)),
+    );
+    const log = yield* Git.use((reader) => reader.log(manifest, emptyBackfill));
+    return Array.map(log, Struct.omit(["parents", "sha"]));
+  });
+
+const sessionInBoth = (session: Pick<Authored, "malformedSession" | "session">) =>
+  Effect.all([
+    withSession(session).pipe(Effect.provide(live)),
+    withSession(session).pipe(Effect.provide(Git.memory())),
+  ]);
+
+it.effect(
+  "log keeps a malformed Cairn-Session apart from an absent one, in both layers",
+  () =>
+    Effect.gen(function* () {
+      const malformed = { malformedSession: "s_typo", session: null };
+      const absent = { session: null };
+      const [fromGit, fromMemory] = yield* sessionInBoth(malformed);
+      expect(fromMemory).toStrictEqual(fromGit);
+      expect(Array.map(fromGit, Struct.pick(["malformedSession", "session"]))).toStrictEqual([
+        malformed,
+      ]);
+      const [bareGit, bareMemory] = yield* sessionInBoth(absent);
+      expect(bareMemory).toStrictEqual(bareGit);
+      expect(Array.map(bareGit, Struct.pick(["malformedSession", "session"]))).toStrictEqual([
+        absent,
+      ]);
     }),
   60_000,
 );

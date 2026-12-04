@@ -43,6 +43,7 @@ export const codeScreenOf = (
           Screen.Code({
             maybeFile: Option.none(),
             maybeLines: Option.none(),
+            maybeLinesHead: Option.none(),
             shown: WHOLE_TASK,
             taskId: id,
           }),
@@ -52,6 +53,7 @@ export const codeScreenOf = (
           Screen.Code({
             maybeFile: Option.none(),
             maybeLines: Option.none(),
+            maybeLinesHead: Option.none(),
             shown: Shown.OneCommit({ sha: commit.sha }),
             taskId: id,
           }),
@@ -77,18 +79,20 @@ export const commitsTo = (
   });
 
 /**
- * The server routes that hold what is shown, in the order the diff draws them: one commit's
- * `/api/commits/<sha>`, or for a whole task each of its own commits' up to the head, oldest first.
- * A commit of another task between them in history is never one of them. Empty for a task with no
- * commits, and a commit or head the task does not hold.
+ * The commits whose patches are shown, in the order the diff draws them: one commit, or for a
+ * whole task each of its own commits up to the head, oldest first. A commit of another task between
+ * them in history is never one of them. Empty for a task with no commits, and a commit or head the
+ * task does not hold.
  */
-export const patchPathsOf = (task: TraceTask, shown: Shown): ReadonlyArray<string> =>
+export const patchCommitsOf = (task: TraceTask, shown: Shown): ReadonlyArray<TraceCommit> =>
   Shown.match(shown, {
-    OneCommit: ({ sha }) =>
-      Array.fromOption(Option.map(commitOf(task, sha), (commit) => commitPathOf(commit.sha))),
-    WholeTask: ({ maybeHead }) =>
-      Array.map(commitsTo(task, maybeHead), (commit) => commitPathOf(commit.sha)),
+    OneCommit: ({ sha }) => Array.fromOption(commitOf(task, sha)),
+    WholeTask: ({ maybeHead }) => commitsTo(task, maybeHead),
   });
+
+/** The server routes that hold what is shown: each of `patchCommitsOf`'s `/api/commits/<sha>`. */
+export const patchPathsOf = (task: TraceTask, shown: Shown): ReadonlyArray<string> =>
+  Array.map(patchCommitsOf(task, shown), (commit) => commitPathOf(commit.sha));
 
 /** The commit whose session is shown: the selected one, or a whole diff's head. */
 export const shownCommitOf = (task: TraceTask, shown: Shown): Option.Option<TraceCommit> =>

@@ -139,6 +139,7 @@ it("the first trace opens a waiting link step by step, and fetches its diff once
     Screen.Code({
       maybeFile: Option.some(FILE),
       maybeLines: Option.some(LINES),
+      maybeLinesHead: Option.none(),
       shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
       taskId: task.id,
     }),
@@ -186,6 +187,7 @@ it("a patch without the link's file drops the file and its lines and says so", (
     Screen.Code({
       maybeFile: Option.none(),
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
       taskId: task.id,
     }),
@@ -270,6 +272,7 @@ it("a turn opens its session's newest commit and highlights the turn while the s
     Screen.Code({
       maybeFile: Option.none(),
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.OneCommit({ sha: commit.sha }),
       taskId: owner.id,
     }),
@@ -340,6 +343,7 @@ it("a turn of another session than the commit before it opens that session's new
     Screen.Code({
       maybeFile: Option.none(),
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.OneCommit({ sha: newest.commit.sha }),
       taskId: newest.task.id,
     }),
@@ -429,6 +433,7 @@ it("a click on a file drops the lines, and Escape clears the focus with the pin"
     Screen.Code({
       maybeFile: Option.some(path),
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
       taskId: task.id,
     }),
@@ -480,6 +485,7 @@ it("a link opened in a new window opens on the first trace and writes one histor
     Screen.Code({
       maybeFile: Option.some(FILE),
       maybeLines: Option.some(LINES),
+      maybeLinesHead: Option.none(),
       shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
       taskId: task.id,
     }),
@@ -549,6 +555,7 @@ it("Back walks a link one step at a time without writing history, and a click af
     Screen.Code({
       maybeFile,
       maybeLines: Option.none(),
+      maybeLinesHead: Option.none(),
       shown: Shown.WholeTask({ maybeHead: Option.some(head) }),
       taskId: task.id,
     });

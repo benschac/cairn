@@ -10,7 +10,12 @@ import { Sha } from "./trailers.ts";
  * kept, so landed work is read from git and this file, never from the manifest.
  */
 export const Backfill = Schema.Struct({
-  commits: Schema.Record(Sha, TaskId),
+  /**
+   * Keyed by a plain string that then decodes to a `Sha`: a record keyed by `Sha` itself only
+   * selects the keys that pass it and drops the rest, so a short or mistyped sha would vanish.
+   * Selection is by the encoded key, so here every key is selected and a bad one fails.
+   */
+  commits: Schema.Record(Schema.String.pipe(Schema.decodeTo(Sha)), TaskId),
   version: Schema.Literal(1),
 });
 export type Backfill = typeof Backfill.Type;

@@ -136,6 +136,7 @@ const codeModel = (shown: Shown) =>
       Screen.Code({
         maybeFile: Option.none(),
         maybeLines: Option.none(),
+        maybeLinesHead: Option.none(),
         shown,
         taskId: stacked.id,
       }),

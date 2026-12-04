@@ -47,9 +47,10 @@ it.prop("a message without a Cairn-Session parses with no session", [Trailers], 
   expect(parseTrailers(message)).toEqual(Result.succeed(Struct.omit(t, ["sessionId"])));
 });
 
-// The spec of a session id, written out so that loosening SessionId fails this property.
+// The spec of a session id, written out so that loosening SessionId fails this property. A newline
+// ends the line and surrounding spaces or tabs are not part of the value; any other character is.
 const mayPass = (id: string) =>
-  /^s_[a-z0-9]{6,}$/u.test(id) || String.includes("\n")(id) || String.trim(id) !== id;
+  /^s_[a-z0-9]{6,}$/u.test(id) || String.includes("\n")(id) || /^[ \t]|[ \t]$/u.test(id);
 
 it.prop("a session id that does not match is refused", [Schema.String], ([text]) => {
   Array.forEach(Array.filter([text, `s_${text}`], Predicate.not(mayPass)), (bad) => {
@@ -58,6 +59,18 @@ it.prop("a session id that does not match is refused", [Schema.String], ([text])
     );
     expect(Schema.is(SessionId)(bad)).toBe(false);
   });
+});
+
+const withSession = (value: string) =>
+  `Cairn-Task: t1\nCairn-Section: spec.a\nCairn-Session: ${value}`;
+
+it("a trailer value with a stray carriage return or line separator is refused, not dropped", () => {
+  expect(failure(withSession("s_abcdef\rx"))).toBe("invalid");
+  expect(failure(withSession("s_abc\u{2028}def"))).toBe("invalid");
+  expect(failure(withSession("s_abcdef\u{2029}"))).toBe("invalid");
+  expect(failure("Cairn-Task: t1\rx\nCairn-Section: spec.a")).toBe("invalid");
+  expect(failure("Cairn-Task: t1\nCairn-Section: spec.a\u{2028}")).toBe("invalid");
+  expect(failure(withSession("s_abcdef"))).toBe("parsed");
 });
 
 it("a session id is s_ then six or more lowercase letters or digits", () => {

@@ -209,9 +209,14 @@ export const Message = UiSchema.TaggedEnum({
   ReceivedPresence: { presence: Presence },
   /** Text was selected inside one section's passage: the section and the quote, as a link holds it. */
   SelectedPassage: { section: SectionId, quote: Schema.String },
-  /** The diff mount's line selection: the lines of one of the diff's files, on one side. */
+  /**
+   * The diff mount's line selection: the lines of one of the diff's files, on one side. In an older
+   * occurrence of a file a whole task's diff shows twice, `maybeHead` is the commit whose patch
+   * holds it; in the newest it is none.
+   */
   SelectedDiffLines: {
     end: Schema.Int,
+    maybeHead: Schema.Option(Sha),
     path: Schema.String,
     side: Schema.Literals(["new", "old"]),
     start: Schema.Int,

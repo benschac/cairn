@@ -1,4 +1,4 @@
-import { LinesStep, NoteKind, NoteLabel, NoteStatus, Session } from "@prddd/contract";
+import { LinesStep, NoteKind, NoteLabel, NoteStatus, Session, Sha } from "@prddd/contract";
 import {
   CodeView,
   parsePatchFiles,
@@ -13,6 +13,7 @@ import {
   Effect,
   Equal,
   Function,
+  HashSet,
   MutableRef,
   Number,
   Option,
@@ -31,6 +32,7 @@ import {
   markLineOf,
   type Attribution,
   type HunkAttribution,
+  type MarkLine,
 } from "./attribution.ts";
 import { Message } from "./message.ts";
 import { labelText } from "./noteText.ts";
@@ -68,15 +70,87 @@ export const parsePatch = (text: string): Result.Result<PatchFiles, PatchNotPars
   );
 
 /**
+ * One commit's patch as the diff mount is given it: the commit, the session its `Cairn-Session`
+ * names (`null` for none), and the `git show --patch` text.
+ */
+export const DiffPatch = Schema.Struct({
+  session: Schema.NullOr(Schema.String),
+  sha: Sha,
+  text: Schema.String,
+});
+export type DiffPatch = typeof DiffPatch.Type;
+
+/**
+ * One file of one of the diff's patches. A whole task's patches can each change a path, so a path
+ * can occur several times; the newest occurrence is the one no later patch changes.
+ */
+export interface Occurrence {
+  readonly file: FileDiffMetadata;
+  /** Its item ID in the list: `itemIdOf(path)` for the newest occurrence, else `olderItemIdOf`. */
+  readonly id: string;
+  readonly isNewest: boolean;
+  /** The commit whose patch it is in. */
+  readonly sha: Sha;
+  /** That commit's session, if it names one. */
+  readonly session: string | null;
+}
+
+/** The ID of a file's item in the list, which a scroll names: its newest occurrence. */
+export const itemIdOf = (path: string): string => `diff:${path}`;
+
+/** The ID of an older occurrence of a file: the commit whose patch holds it, and the path. */
+export const olderItemIdOf = (sha: Sha, path: string): string => `diff@${sha}:${path}`;
+
+/**
+ * Each file of each patch, in order, with its item ID, worked out in one pass from the newest: a
+ * path's newest occurrence is `itemIdOf(path)`, which a selected file and a turn's hunks land on,
+ * and each older one is `olderItemIdOf` of its commit.
+ */
+export const occurrencesOf = (
+  patches: ReadonlyArray<{
+    readonly files: ReadonlyArray<FileDiffMetadata>;
+    readonly session: string | null;
+    readonly sha: Sha;
+  }>,
+): ReadonlyArray<Occurrence> => {
+  const flat = Array.flatMap(patches, ({ files, session, sha }) =>
+    Array.map(files, (file) => ({ file, session, sha })),
+  );
+  const [, newestFirst] = Array.mapAccum(
+    Array.reverse(flat),
+    HashSet.empty<string>(),
+    (seen, { file, session, sha }) => {
+      const isNewest = !HashSet.has(seen, file.name);
+      return [
+        HashSet.add(seen, file.name),
+        {
+          file,
+          id: isNewest ? itemIdOf(file.name) : olderItemIdOf(sha, file.name),
+          isNewest,
+          session,
+          sha,
+        },
+      ];
+    },
+  );
+  return Array.reverse(newestFirst);
+};
+
+/**
  * The files of several commits' patches, in order: each patch is parsed on its own and its files
  * follow the ones before it. A path two commits changed is in it twice. The first patch that does
  * not parse fails the whole.
  */
-export const filesOfPatches = (
-  texts: ReadonlyArray<string>,
-): Result.Result<ReadonlyArray<FileDiffMetadata>, PatchNotParsed> =>
-  Result.map(Result.all(Array.map(texts, parsePatch)), (patches) =>
-    Array.flatMap(patches, (patch) => patch.files),
+export const occurrencesOfPatches = (
+  patches: ReadonlyArray<DiffPatch>,
+): Result.Result<ReadonlyArray<Occurrence>, PatchNotParsed> =>
+  Result.map(
+    Result.all(
+      Array.map(patches, ({ session, sha, text }) =>
+        Result.map(parsePatch(text), ({ files }) => ({ files, session, sha })),
+      ),
+    ),
+    occurrencesOf,
   );
 
 /** The sentence the viewer shows for a patch that did not parse. */
@@ -95,6 +169,12 @@ export const FILE_ATTRIBUTE = "data-file";
  * the old side.
  */
 export const LINES_ATTRIBUTE = "data-lines";
+
+/**
+ * The commit of the occurrence the lines were selected in reaches the mount through this attribute,
+ * when a later commit of the diff changes the file too.
+ */
+export const LINES_HEAD_ATTRIBUTE = "data-lines-head";
 
 /** The highlighted turn reaches the mount through this attribute on its element. */
 export const TURN_ATTRIBUTE = "data-turn";
@@ -202,27 +282,18 @@ export const diffOptionsOf = (
   themeType: "system",
 });
 
-/** The ID of a file's item in the list, which a scroll names. */
-export const itemIdOf = (path: string): string => `diff:${path}`;
-
 /**
- * Each file's item ID, in order. A whole task's patches can each change a path, and the list wants
- * every ID once: the newest occurrence of a path is `itemIdOf(path)`, which a selected file, a
- * link's lines and a turn's hunks land on, and each older one is `diff@<index>:<path>`.
+ * The marks of the diff, by item ID: each occurrence whose commit is the shown session's, with the
+ * session's turns traced in its own file. Another commit's occurrence is not marked, as another
+ * session wrote it.
  */
-export const itemIdsOf = (files: ReadonlyArray<FileDiffMetadata>): ReadonlyArray<string> =>
-  Array.map(files, (file, index) =>
-    Array.some(Array.drop(files, index + 1), (later) => later.name === file.name)
-      ? `diff@${index}:${file.name}`
-      : itemIdOf(file.name),
-  );
+export type Marks = Record.ReadonlyRecord<string, Attribution>;
 
-/** The newest occurrence of each path, in order: the files a session's turns are traced in. */
-export const newestFilesOf = (
-  files: ReadonlyArray<FileDiffMetadata>,
-): ReadonlyArray<FileDiffMetadata> =>
-  Array.filterMap(Array.zip(files, itemIdsOf(files)), ([file, id]) =>
-    id === itemIdOf(file.name) ? Result.succeed(file) : Result.failVoid,
+export const marksOf = (occurrences: ReadonlyArray<Occurrence>, session: Session): Marks =>
+  Record.fromEntries(
+    Array.filterMap(occurrences, ({ file, id, session: own }) =>
+      own === session.id ? Result.succeed([id, attributionOf([file], session)]) : Result.failVoid,
+    ),
   );
 
 const isWrittenBy = (hunk: HunkAttribution, id: string): boolean =>
@@ -281,28 +352,24 @@ export const noteAnnotationsOf = (
   );
 
 /**
- * One `diff` item per file, in the order the patches have them, with its hunks' marks when the
- * shown commit's session has been read and the notes on its lines. Only the newest occurrence of a
- * path carries marks and notes, as the attribution is traced in those and a link's lines land there
- * (see `newestFilesOf`). A changed mark or note needs a new version for the list to draw it.
+ * One `diff` item per occurrence, in the order the patches have them, with its hunks' marks when
+ * `marks` has them (see `marksOf`) and, on the newest occurrence of a path, the notes on its
+ * lines. A changed mark or note needs a new version for the list to draw it.
  */
 export const itemsOf = (
-  files: ReadonlyArray<FileDiffMetadata>,
-  maybeAttribution: Option.Option<Attribution> = Option.none(),
+  occurrences: ReadonlyArray<Occurrence>,
+  marks: Marks = {},
   maybeTurnId: Option.Option<string> = Option.none(),
   version = 0,
   notes: ReadonlyArray<LineNote> = [],
 ): ReadonlyArray<CodeViewItem<LineMark>> =>
-  Array.map(Array.zip(files, itemIdsOf(files)), ([file, id]) => ({
+  Array.map(occurrences, ({ file, id, isNewest }) => ({
     annotations: Array.appendAll<DiffLineAnnotation<LineMark>, DiffLineAnnotation<LineMark>>(
-      Option.match(
-        Option.filter(maybeAttribution, () => id === itemIdOf(file.name)),
-        {
-          onNone: () => [],
-          onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
-        },
-      ),
-      id === itemIdOf(file.name) ? noteAnnotationsOf(file, notes) : [],
+      Option.match(Record.get(marks, id), {
+        onNone: () => [],
+        onSome: (attribution) => Array.copy(annotationsOf(file, attribution, maybeTurnId)),
+      }),
+      isNewest ? noteAnnotationsOf(file, notes) : [],
     ),
     fileDiff: file,
     id,
@@ -360,6 +427,19 @@ export const linesFromText = (text: string): Option.Option<typeof LinesStep.Type
 export const linesOf = (element: Element): Option.Option<typeof LinesStep.Type> =>
   Option.flatMap(Option.fromNullOr(element.getAttribute(LINES_ATTRIBUTE)), linesFromText);
 
+const decodeSha = Schema.decodeUnknownOption(Sha);
+
+/** The commit in the element's lines head attribute, if it names one. */
+export const linesHeadOf = (element: Element): Option.Option<Sha> =>
+  Option.flatMap(Option.fromNullOr(element.getAttribute(LINES_HEAD_ATTRIBUTE)), decodeSha);
+
+/** The file, the lines and their occurrence's commit, as the element's attributes name them. */
+const shownLinesOf = (element: Element): ShownLines => ({
+  maybeFile: fileOf(element),
+  maybeHead: linesHeadOf(element),
+  maybeLines: linesOf(element),
+});
+
 /**
  * The lines a selection in the list makes: the range ordered, on the side it started on. A range
  * that crosses from one side to the other has no lines on a single side, so it links its first
@@ -379,32 +459,60 @@ export const linesOfRange = (range: SelectedLineRange): Option.Option<typeof Lin
   });
 };
 
-/** The file a selection in the list was made in, and the lines it selected there. */
+/**
+ * The file a selection in the list was made in, the lines it selected there, and, for an older
+ * occurrence of the file, the commit whose patch holds it.
+ */
 export interface DiffSelection {
   readonly lines: typeof LinesStep.Type;
+  /** None in the newest occurrence; in an older one, its commit, up to which it is the newest. */
+  readonly maybeHead: Option.Option<Sha>;
   readonly path: string;
 }
 
 /**
  * What a selection in the list selects: the file whose item it was made in, which a link names even
  * when it was not the one open, and the lines. None when it was cleared, is in no file of the patch
- * or is not lines. A selection in an older occurrence of a path names the path too, so the link it
- * makes opens on the newest occurrence.
+ * or is not lines. A selection in an older occurrence of a path also names its commit, so the link
+ * it makes reopens the diff up to that commit, where the occurrence is the newest.
  */
 export const diffSelectionOf = (
-  files: ReadonlyArray<FileDiffMetadata>,
+  occurrences: ReadonlyArray<Occurrence>,
   id: string,
   maybeRange: Option.Option<SelectedLineRange>,
 ): Option.Option<DiffSelection> =>
-  Option.all({
-    lines: Option.flatMap(maybeRange, linesOfRange),
-    path: Option.map(
-      Array.findFirst(Array.zip(files, itemIdsOf(files)), ([, itemId]) => itemId === id),
-      ([file]) => file.name,
+  Option.map(
+    Option.all({
+      lines: Option.flatMap(maybeRange, linesOfRange),
+      occurrence: Array.findFirst(occurrences, (occurrence) => occurrence.id === id),
+    }),
+    ({ lines, occurrence }) => ({
+      lines,
+      maybeHead: occurrence.isNewest ? Option.none() : Option.some(occurrence.sha),
+      path: occurrence.file.name,
+    }),
+  );
+
+/**
+ * The item a link's lines are shown in: the occurrence of `path` in the patch of `maybeHead`'s
+ * commit when the list holds one, else the newest occurrence.
+ */
+export const linesItemIdOf = (
+  list: Pick<CodeView<LineMark>, "getItem">,
+  path: string,
+  maybeHead: Option.Option<Sha>,
+): string =>
+  Option.getOrElse(
+    Option.filter(
+      Option.map(maybeHead, (head) => olderItemIdOf(head, path)),
+      (id) => Predicate.isNotUndefined(list.getItem(id)),
     ),
-  });
+    () => itemIdOf(path),
+  );
 
 const sameLines = Option.makeEquivalence(Schema.toEquivalence(LinesStep));
+
+const sameHead = Option.makeEquivalence(Schema.toEquivalence(Sha));
 
 const decodeHighlightedTurn = Schema.decodeUnknownOption(HighlightedTurn);
 
@@ -431,78 +539,84 @@ const scrollToFile = (list: CodeView<LineMark>, path: string): void => {
   }
 };
 
+/** The lines a link named, in its file, and the commit of the occurrence they were selected in. */
+interface ShownLines {
+  readonly maybeFile: Option.Option<string>;
+  readonly maybeHead: Option.Option<Sha>;
+  readonly maybeLines: Option.Option<typeof LinesStep.Type>;
+}
+
 /**
  * Selects the lines a link named in its file and scrolls to them, on the side the link names, in
- * the newest occurrence of the file. No lines, or lines in a file the patch does not hold, leave
+ * the occurrence `linesItemIdOf` picks. No lines, or lines in a file the patch does not hold, leave
  * nothing selected.
  */
-const showLines = (
-  list: CodeView<LineMark>,
-  maybeFile: Option.Option<string>,
-  maybeLines: Option.Option<typeof LinesStep.Type>,
-): void =>
+const showLines = (list: CodeView<LineMark>, shown: ShownLines): void =>
   Option.match(
-    Option.filter(Option.all({ lines: maybeLines, path: maybeFile }), ({ path }) =>
-      Predicate.isNotUndefined(list.getItem(itemIdOf(path))),
+    Option.filter(
+      Option.map(
+        Option.all({ lines: shown.maybeLines, path: shown.maybeFile }),
+        ({ lines, path }) => ({
+          id: linesItemIdOf(list, path, shown.maybeHead),
+          lines,
+        }),
+      ),
+      ({ id }) => Predicate.isNotUndefined(list.getItem(id)),
     ),
     {
       onNone: () => {
         list.clearSelectedLines({ notify: false });
       },
-      onSome: ({ lines, path }) => {
+      onSome: ({ id, lines }) => {
         const side = lines.side === "new" ? "additions" : "deletions";
         list.setSelectedLines(
-          {
-            id: itemIdOf(path),
-            range: { end: lines.end, endSide: side, side, start: lines.start },
-          },
+          { id, range: { end: lines.end, endSide: side, side, start: lines.start } },
           { notify: false },
         );
-        list.scrollTo({
-          align: "center",
-          id: itemIdOf(path),
-          lineNumber: lines.start,
-          side,
-          type: "line",
-        });
+        list.scrollTo({ align: "center", id, lineNumber: lines.start, side, type: "line" });
       },
     },
+  );
+
+/** Where a turn's first hunk is: the item of the first marked occurrence it wrote, and the line. */
+export const turnTargetOf = (
+  occurrences: ReadonlyArray<Occurrence>,
+  marks: Marks,
+  turnId: string,
+): Option.Option<{ readonly id: string; readonly line: MarkLine }> =>
+  Array.findFirst(occurrences, ({ file, id }) =>
+    Option.map(
+      Option.flatMap(
+        Option.flatMap(
+          Option.flatMap(Record.get(marks, id), (attribution) =>
+            Option.flatMap(Record.get(attribution.turns, turnId), Array.head),
+          ),
+          ({ index }) => Array.get(file.hunks, index),
+        ),
+        markLineOf,
+      ),
+      (line) => ({ id, line }),
+    ),
   );
 
 /** Scrolls the list to the first hunk the turn wrote. A turn that wrote none scrolls nothing. */
 const scrollToTurn = (
   list: CodeView<LineMark>,
-  files: ReadonlyArray<FileDiffMetadata>,
-  attribution: Attribution,
-  id: string,
+  occurrences: ReadonlyArray<Occurrence>,
+  marks: Marks,
+  turnId: string,
 ): void =>
-  Option.match(
-    Option.flatMap(
-      Option.flatMap(Record.get(attribution.turns, id), Array.head),
-      ({ index, path }) =>
-        Option.map(
-          Option.flatMap(
-            Option.flatMap(
-              Array.findLast(files, (file) => file.name === path),
-              (file) => Array.get(file.hunks, index),
-            ),
-            markLineOf,
-          ),
-          (line) => ({ line, path }),
-        ),
-    ),
-    {
-      onNone: Function.constVoid,
-      onSome: ({ line, path }) =>
-        list.scrollTo({
-          align: "center",
-          id: itemIdOf(path),
-          lineNumber: line.lineNumber,
-          side: line.side,
-          type: "line",
-        }),
-    },
-  );
+  Option.match(turnTargetOf(occurrences, marks, turnId), {
+    onNone: Function.constVoid,
+    onSome: ({ id, line }) =>
+      list.scrollTo({
+        align: "center",
+        id,
+        lineNumber: line.lineNumber,
+        side: line.side,
+        type: "line",
+      }),
+  });
 
 /**
  * A hunk's mark: a button per turn that wrote it, which sends `ClickedHunkMark`, then "Partly
@@ -592,10 +706,10 @@ const showNote = (element: Element, note: string, isAlert: boolean): void => {
   element.replaceChildren(paragraph);
 };
 
-/** What the list was drawn from: the patch's files and, once its session is read, their marks. */
+/** What the list was drawn from: the patches' files and, once the session is read, their marks. */
 interface Drawn {
-  readonly files: ReadonlyArray<FileDiffMetadata>;
-  readonly maybeAttribution: Option.Option<Attribution>;
+  readonly marks: Marks;
+  readonly occurrences: ReadonlyArray<Occurrence>;
   readonly renderMark: RenderMark;
 }
 
@@ -609,13 +723,10 @@ const followTurn = (
   maybeTurn: Option.Option<HighlightedTurn>,
 ): void =>
   Option.match(
-    Option.all({
-      attribution: drawn.maybeAttribution,
-      turn: Option.filter(maybeTurn, ({ from }) => from === "session"),
-    }),
+    Option.filter(maybeTurn, ({ from }) => from === "session"),
     {
       onNone: Function.constVoid,
-      onSome: ({ attribution, turn }) => scrollToTurn(list, drawn.files, attribution, turn.id),
+      onSome: (turn) => scrollToTurn(list, drawn.occurrences, drawn.marks, turn.id),
     },
   );
 
@@ -631,10 +742,7 @@ const watchAttributes = (
   element: Element,
   list: CodeView<LineMark>,
   drawn: Drawn,
-  shown: {
-    readonly file: MutableRef.MutableRef<Option.Option<string>>;
-    readonly lines: MutableRef.MutableRef<Option.Option<typeof LinesStep.Type>>;
-  },
+  shown: MutableRef.MutableRef<ShownLines>,
   linesSelected: LinesSelected,
 ) =>
   Effect.acquireRelease(
@@ -649,20 +757,23 @@ const watchAttributes = (
           MutableRef.set(shownStyle, style);
           list.setOptions(diffOptionsOf(style, drawn.renderMark, linesSelected));
         }
-        const maybeFile = fileOf(element);
-        const isNewFile = !Equal.equals(maybeFile, MutableRef.get(shown.file));
+        const before = MutableRef.get(shown);
+        const now = shownLinesOf(element);
+        const isNewFile = !Equal.equals(now.maybeFile, before.maybeFile);
         if (isNewFile) {
-          MutableRef.set(shown.file, maybeFile);
-          Option.match(maybeFile, {
+          Option.match(now.maybeFile, {
             onNone: Function.constVoid,
             onSome: (path) => scrollToFile(list, path),
           });
         }
-        const maybeLines = linesOf(element);
-        if (isNewFile || !sameLines(maybeLines, MutableRef.get(shown.lines))) {
-          MutableRef.set(shown.lines, maybeLines);
-          showLines(list, maybeFile, maybeLines);
+        if (
+          isNewFile ||
+          !sameLines(now.maybeLines, before.maybeLines) ||
+          !sameHead(now.maybeHead, before.maybeHead)
+        ) {
+          showLines(list, now);
         }
+        MutableRef.set(shown, now);
         const maybeTurn = turnOf(element);
         const notes = lineNotesOf(element);
         const isNewTurn = !sameTurn(maybeTurn, MutableRef.get(shownTurn));
@@ -670,15 +781,12 @@ const watchAttributes = (
         MutableRef.set(shownTurn, maybeTurn);
         MutableRef.set(shownNotes, notes);
         // The marks need the session; the notes do not.
-        if (isNewNotes || (isNewTurn && Option.isSome(drawn.maybeAttribution))) {
+        if (isNewNotes || (isNewTurn && !Record.isEmptyRecord(drawn.marks))) {
           const next = MutableRef.incrementAndGet(version);
           const turnId = Option.map(maybeTurn, ({ id }) => id);
-          Array.forEach(
-            itemsOf(drawn.files, drawn.maybeAttribution, turnId, next, notes),
-            (item) => {
-              list.updateItem(item);
-            },
-          );
+          Array.forEach(itemsOf(drawn.occurrences, drawn.marks, turnId, next, notes), (item) => {
+            list.updateItem(item);
+          });
         }
         if (isNewTurn) {
           followTurn(list, drawn, maybeTurn);
@@ -690,6 +798,7 @@ const watchAttributes = (
           FILE_ATTRIBUTE,
           LINES_ATTRIBUTE,
           NOTES_ATTRIBUTE,
+          LINES_HEAD_ATTRIBUTE,
           TURN_ATTRIBUTE,
           TURN_FROM_ATTRIBUTE,
         ],
@@ -708,7 +817,7 @@ const watchAttributes = (
  */
 const drawFiles = (
   element: HTMLElement,
-  files: ReadonlyArray<FileDiffMetadata>,
+  occurrences: ReadonlyArray<Occurrence>,
   maybeSession: Option.Option<Session>,
   onTurn: (id: string) => void,
   onLines: (maybeSelection: Option.Option<DiffSelection>) => void,
@@ -717,34 +826,42 @@ const drawFiles = (
     // The file and lines the list shows: the attributes' at mount, then each the person selected or
     // the model wrote. A selection is remembered here before it is sent, so the attributes it comes
     // back as are already shown and the list does not scroll to what the person just selected.
-    const shown = {
-      file: MutableRef.make(fileOf(element)),
-      lines: MutableRef.make(linesOf(element)),
-    };
+    const shown = MutableRef.make(shownLinesOf(element));
     const linesSelected: LinesSelected = (id, maybeRange) =>
-      Option.match(diffSelectionOf(files, id, maybeRange), {
+      Option.match(diffSelectionOf(occurrences, id, maybeRange), {
         onNone: () => {
-          if (Option.isSome(MutableRef.get(shown.lines))) {
-            MutableRef.set(shown.lines, Option.none());
+          const before = MutableRef.get(shown);
+          if (Option.isSome(before.maybeLines)) {
+            MutableRef.set(shown, {
+              maybeFile: before.maybeFile,
+              maybeHead: Option.none(),
+              maybeLines: Option.none(),
+            });
             onLines(Option.none());
           }
         },
         onSome: (selection) => {
+          const before = MutableRef.get(shown);
           const isShown =
-            sameLines(Option.some(selection.lines), MutableRef.get(shown.lines)) &&
-            Option.contains(MutableRef.get(shown.file), selection.path);
+            sameLines(Option.some(selection.lines), before.maybeLines) &&
+            sameHead(selection.maybeHead, before.maybeHead) &&
+            Option.contains(before.maybeFile, selection.path);
           if (!isShown) {
-            MutableRef.set(shown.file, Option.some(selection.path));
-            MutableRef.set(shown.lines, Option.some(selection.lines));
+            MutableRef.set(shown, {
+              maybeFile: Option.some(selection.path),
+              maybeHead: selection.maybeHead,
+              maybeLines: Option.some(selection.lines),
+            });
             onLines(Option.some(selection));
           }
         },
       });
     const drawn: Drawn = {
-      files,
-      maybeAttribution: Option.map(maybeSession, (session) =>
-        attributionOf(newestFilesOf(files), session),
-      ),
+      marks: Option.match(maybeSession, {
+        onNone: () => ({}),
+        onSome: (session) => marksOf(occurrences, session),
+      }),
+      occurrences,
       renderMark: ({ metadata }) =>
         isNoteMark(metadata)
           ? notesElement(element.ownerDocument, metadata)
@@ -765,8 +882,8 @@ const drawFiles = (
         list.setup(element);
         list.setItems(
           itemsOf(
-            files,
-            drawn.maybeAttribution,
+            occurrences,
+            drawn.marks,
             Option.map(turnOf(element), ({ id }) => id),
             0,
             lineNotesOf(element),
@@ -778,7 +895,7 @@ const drawFiles = (
         });
         // Lines a link named are selected and scrolled to after the file, so they win the scroll.
         if (Option.isSome(linesOf(element))) {
-          showLines(list, fileOf(element), linesOf(element));
+          showLines(list, shownLinesOf(element));
         }
         // A turn opened in the session pane while the diff was loading is scrolled to as well.
         followTurn(list, drawn, turnOf(element));
@@ -796,8 +913,9 @@ const drawFiles = (
  * clears. Parses the patches, one commit's or each of a whole task's commits' in order, and draws
  * their files one after another into the element with the library's `CodeView`, a
  * virtualized list that owns the DOM inside the element, then watches the element's attributes
- * (see `watchAttributes`). With the commit's session, each hunk carries a mark naming the turns
- * that wrote it (see `attributionOf`), and a click on one of them is sent as `ClickedHunkMark`.
+ * (see `watchAttributes`). With the shown session, each hunk of every file a commit of that
+ * session changed carries a mark naming the turns that wrote it (see `marksOf`), and a click on one
+ * of them is sent as `ClickedHunkMark`.
  * Cleanup calls `cleanUp()` when the element goes. Mount arguments are fixed when the element
  * appears, so the view keys the element by the patch's route path and the session: another patch,
  * or the session arriving, is another element and its own list. A patch that does not parse, or
@@ -806,12 +924,12 @@ const drawFiles = (
 export const RenderDiff = Mount.makeStream(
   "RenderDiff",
   {
-    args: { session: Schema.Option(Schema.toType(Session)), texts: Schema.Array(Schema.String) },
+    args: { patches: Schema.Array(DiffPatch), session: Schema.Option(Schema.toType(Session)) },
   },
-  (element: Element, { session, texts }) =>
+  (element: Element, { patches, session }) =>
     Stream.callback<Message>((queue) =>
       Effect.gen(function* () {
-        yield* Result.match(filesOfPatches(texts), {
+        yield* Result.match(occurrencesOfPatches(patches), {
           onFailure: (error) =>
             Effect.sync(() => showNote(element, describePatchNotParsed(error), true)),
           onSuccess: (files) =>
@@ -832,8 +950,8 @@ export const RenderDiff = Mount.makeStream(
                           queue,
                           Option.match(maybeSelection, {
                             onNone: () => Message.ClearedDiffLines(),
-                            onSome: ({ lines: { end, side, start }, path }) =>
-                              Message.SelectedDiffLines({ end, path, side, start }),
+                            onSome: ({ lines: { end, side, start }, maybeHead, path }) =>
+                              Message.SelectedDiffLines({ end, maybeHead, path, side, start }),
                           }),
                         );
                       },
