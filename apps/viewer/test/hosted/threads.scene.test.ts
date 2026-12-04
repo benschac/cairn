@@ -1204,3 +1204,119 @@ it.effect(
       }),
     ),
 );
+
+it.effect(
+  "an earlier reply that was written joins its thread while a later one is on its way",
+  () =>
+    inHostedBuild(
+      Effect.gen(function* () {
+        const s = yield* reading("comment", [threadOf([commentOf(ROOT, BO, "Why?")]), otherThread]);
+        const posted = (body: string, submission: number) =>
+          PostReply.make({
+            body,
+            document: DOC.id,
+            maybeClientId: Option.none(),
+            submission,
+            thread: ROOT,
+          });
+        s.click(thread(ROOT));
+        s.click(byRole("button", { name: "Reply" }));
+        s.type(replyField, "First.");
+        s.click(byRole("button", { name: "Send" }));
+        s.keepPending(posted("First.", 1));
+        s.click(thread(OTHER));
+        s.click(byRole("button", { name: "Reply" }));
+        s.click(thread(ROOT));
+        s.click(byRole("button", { name: "Reply" }));
+        s.type(replyField, "Second.");
+        s.click(byRole("button", { name: "Send" }));
+        s.keepPending(posted("Second.", 2));
+        s.resolve(
+          posted("First.", 1),
+          discussionMessage(
+            DiscussionMessage.SettledReply({
+              clientId: "cl_first",
+              result: Result.succeed(decodeComment(commentOf(REPLY, ADA, "First."))),
+              submission: 1,
+              thread: ROOT,
+            }),
+          ),
+        );
+        // The first reply is in the thread, and the second is still on its way in the composer.
+        s.expect(data("comment", REPLY)).toHaveText(containing("First."));
+        s.expect(replyField).toHaveValue("Second.");
+        const second = NoteId.make("n_dddddddd");
+        s.resolve(
+          posted("Second.", 2),
+          discussionMessage(
+            DiscussionMessage.SettledReply({
+              clientId: "cl_second",
+              result: Result.succeed(decodeComment(commentOf(second, ADA, "Second."))),
+              submission: 2,
+              thread: ROOT,
+            }),
+          ),
+        );
+        s.expect(data("comment", second)).toHaveText(containing("Second."));
+        s.expect(replyField).toBeAbsent();
+      }),
+    ),
+);
+
+it.effect("a different draft that is refused keeps the key of the text sent first", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("comment");
+      threadSentByAda(s);
+      const failed = (clientId: string, submission: number) =>
+        discussionMessage(
+          DiscussionMessage.SettledStart({
+            anchor: decodeAnchor(ANCHOR),
+            clientId,
+            result: Result.fail(LOST),
+            submission,
+          }),
+        );
+      s.resolve(postedThread(Option.none()), failed("cl_first", 1));
+      s.type(composerField, "Too long.");
+      s.click(byRole("button", { name: "Send" }));
+      s.resolve(
+        PostThread.make({
+          anchor: decodeAnchor(ANCHOR),
+          body: "Too long.",
+          document: DOC.id,
+          maybeClientId: Option.none(),
+          submission: 2,
+        }),
+        failed("cl_long", 2),
+      );
+      // Back to the first text: it may have been written, so it goes with its own key.
+      s.type(composerField, QUESTION);
+      s.click(byRole("button", { name: "Send" }));
+      s.resolve(
+        postedThread(Option.some("cl_first"), 3),
+        settledStart(commentOf(ROOT, ADA, QUESTION), 3),
+      );
+      s.expect(data("comment", ROOT)).toHaveText(containing(QUESTION));
+    }),
+  ),
+);
+
+it.effect("a refresh that fails hides the passages it could not check against the revision", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const s = yield* reading("read", [threadOf([commentOf(ROOT, BO, "Is this still true?")])]);
+      stateSent(s);
+      s.click(thread(ROOT));
+      s.expect(data("thread-quote")).toHaveText(QUOTE);
+      // The newer revision no longer has the passage, and the threads that would say so do not load.
+      newerSaved(s, 2);
+      s.resolve(
+        LoadThreads.make({ document: DOC.id }),
+        threadsLoaded(DOC.id, [], Result.fail("HTTP 500")),
+      );
+      s.expect(data("thread-quote")).toBeAbsent();
+      s.expect(data("comment", ROOT)).toHaveText(containing("Is this still true?"));
+    }),
+  ),
+);

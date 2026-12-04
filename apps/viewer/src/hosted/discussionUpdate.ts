@@ -1,5 +1,11 @@
 import { NoteId, SectionId, type Trace } from "@prddd/contract";
-import { Anchor, atLeast, randomId, type DocumentView } from "@prddd/contract/hosted";
+import {
+  Anchor,
+  atLeast,
+  randomId,
+  type DocumentView,
+  type ThreadView,
+} from "@prddd/contract/hosted";
 import { Command, UiStruct } from "@effect/ui";
 import { Array, Effect, Option, Result, Schema, String } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -250,7 +256,7 @@ const startedOn = (
                 body: "",
                 isSending: false,
                 maybeError: Option.none(),
-                maybeRetry: Option.none(),
+                retries: [],
                 submission: 0,
               }),
             maybeRefusal: () => Option.none(),
@@ -311,15 +317,21 @@ const bodyChanged = (composer: Composer, body: string): Composer =>
       starting.isSending ? composer : UiStruct.evolve(starting, { body: () => body }),
   });
 
-/** The key of a failed send to reuse: only for the same text, since changed text is a new write. */
+/** The key of a failed send to reuse: only one of the same text, since other text is a new write. */
 const retryKeyOf = (composer: {
   readonly body: string;
-  readonly maybeRetry: Option.Option<SentWith>;
+  readonly retries: ReadonlyArray<SentWith>;
 }): Option.Option<string> =>
   Option.map(
-    Option.filter(composer.maybeRetry, ({ body }) => String.Equivalence(body, composer.body)),
+    Array.findFirst(composer.retries, ({ body }) => String.Equivalence(body, composer.body)),
     ({ clientId }) => clientId,
   );
+
+/** The failed sends with this one's text and key added: each text keeps the key it was first sent with. */
+const retriesWith = (retries: ReadonlyArray<SentWith>, sent: SentWith): ReadonlyArray<SentWith> =>
+  Array.some(retries, ({ body }) => String.Equivalence(body, sent.body))
+    ? retries
+    : Array.append(retries, sent);
 
 /** The composer with its send on its way, and the Command that sends it. */
 const submitted = (model: Model, hosted: HostedModel, document: string): Return => {
@@ -418,8 +430,9 @@ const sendFailed = (composer: Composer, failure: CommentFailure): Composer =>
   });
 
 /**
- * A send of a new thread or a reply that failed keeps the text and the key it went with, so sending
- * the same text again is the same write: the room may have written it and only its answer been lost.
+ * A send of a new thread or a reply that failed keeps the text and the key it went with, beside
+ * those of earlier failed sends, so sending any of those texts again is the same write: the room may
+ * have written it and only its answer been lost.
  */
 const keyKept = (composer: Composer, clientId: string): Composer =>
   Composer.match(composer, {
@@ -427,12 +440,24 @@ const keyKept = (composer: Composer, clientId: string): Composer =>
     Editing: () => composer,
     Replying: (replying) =>
       UiStruct.evolve(replying, {
-        maybeRetry: () => Option.some({ body: replying.body, clientId }),
+        retries: (retries) => retriesWith(retries, { body: replying.body, clientId }),
       }),
     Starting: (starting) =>
       UiStruct.evolve(starting, {
-        maybeRetry: () => Option.some({ body: starting.body, clientId }),
+        retries: (retries) => retriesWith(retries, { body: starting.body, clientId }),
       }),
+  });
+
+/**
+ * A thread held but whose anchor could not be checked against the revision shown, after a refresh
+ * failed: its comments stay, without a quoted passage the newer revision may no longer hold, which
+ * a reader who may not open older revisions would otherwise still see.
+ */
+const unverified = (thread: ThreadView): ThreadView =>
+  UiStruct.evolve(thread, {
+    anchor: (anchor) => UiStruct.evolve(anchor, { quote: () => null }),
+    anchorState: (state) =>
+      state.state === "changed" ? UiStruct.evolve(state, { original: () => null }) : state,
   });
 
 /** A write of the person's own changed the threads: a list on its way may have been read before it. */
@@ -560,7 +585,7 @@ export const discussionUpdated = (
               body: "",
               isSending: false,
               maybeError: Option.none(),
-              maybeRetry: Option.none(),
+              retries: [],
               submission: 0,
               thread,
             }),
@@ -638,7 +663,10 @@ export const discussionUpdated = (
                     Threads.guards.Shown(discussion.threads) ? Option.some(error) : Option.none(),
                   threads: (threads) =>
                     Threads.guards.Shown(threads)
-                      ? threads
+                      ? Threads.Shown({
+                          document: threads.document,
+                          threads: Array.map(threads.threads, unverified),
+                        })
                       : Threads.Failed({ document: loaded, error }),
                 }),
               ),
@@ -654,35 +682,40 @@ export const discussionUpdated = (
                   ),
           })
         : { model },
-    SettledReply: ({ clientId, result, submission, thread }) =>
-      Composer.guards.Replying(discussion.composer) &&
-      discussion.composer.thread === thread &&
-      discussion.composer.isSending &&
-      discussion.composer.submission === submission
-        ? Result.match(result, {
-            onFailure: (failure) =>
-              set(
+    // A reply that was written joins its thread whichever composer is open: only the send it
+    // answers is closed by it, or told it failed.
+    SettledReply: ({ clientId, result, submission, thread }) => {
+      const isAwaited =
+        Composer.guards.Replying(discussion.composer) &&
+        discussion.composer.thread === thread &&
+        discussion.composer.isSending &&
+        discussion.composer.submission === submission;
+      return Result.match(result, {
+        onFailure: (failure) =>
+          isAwaited
+            ? set(
                 UiStruct.evolve(discussion, {
                   composer: (composer) => keyKept(sendFailed(composer, failure), clientId),
                 }),
-              ),
-            onSuccess: (reply) =>
-              set(
-                UiStruct.evolve(written(discussion), {
-                  composer: () => Composer.Closed(),
-                  threads: (threads) =>
-                    Threads.guards.Shown(threads)
-                      ? Threads.Shown({
-                          document: threads.document,
-                          threads: Array.map(threads.threads, (each) =>
-                            each.root === thread ? commentAdded(each, reply) : each,
-                          ),
-                        })
-                      : threads,
-                }),
-              ),
-          })
-        : { model },
+              )
+            : { model },
+        onSuccess: (reply) =>
+          set(
+            UiStruct.evolve(written(discussion), {
+              composer: (composer) => (isAwaited ? Composer.Closed() : composer),
+              threads: (threads) =>
+                Threads.guards.Shown(threads)
+                  ? Threads.Shown({
+                      document: threads.document,
+                      threads: Array.map(threads.threads, (each) =>
+                        each.root === thread ? commentAdded(each, reply) : each,
+                      ),
+                    })
+                  : threads,
+            }),
+          ),
+      });
+    },
     SettledSetResolved: ({ result, thread }) =>
       Option.contains(discussion.maybeResolving, thread)
         ? Result.match(result, {
