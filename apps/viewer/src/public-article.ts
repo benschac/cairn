@@ -30,7 +30,7 @@ export const publicArticle = Effect.fn("publicArticle")(function* (
     view: (h) =>
       h.article.children(
         renderMarkdown(markdown, h, {
-          docLink: (href, text) =>
+          docLink: (href, textOf) =>
             Option.map(parseDocHref(href), ({ target, section }) => {
               const resolved = Array.findFirst(links, (l) => l.href === href);
               if (
@@ -40,12 +40,12 @@ export const publicArticle = Effect.fn("publicArticle")(function* (
               ) {
                 const link = resolved.value;
                 const path = `/w/${link.workspaceId}/d/${target}-${slugOfTitle(link.title)}${section === null ? "" : "/section/" + section}`;
-                return [h.a.attr("href", path).attr("title", link.title).children(text)];
+                return [h.a.attr("href", path).attr("title", link.title).children(textOf(true))];
               }
               return [
                 h.span
                   .attr("data-doc-link", "unavailable")
-                  .children(text, " ", h.span.class("chip").children("No access")),
+                  .children(textOf(false), " ", h.span.class("chip").children("No access")),
               ];
             }),
         }),

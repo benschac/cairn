@@ -26,6 +26,7 @@ import {
   PostThread,
   discussionMessage,
 } from "../../src/hosted/discussionUpdate.ts";
+import type { LinkFacts } from "../../src/hosted/docLinks.ts";
 import { LoadDocLinks } from "../../src/hosted/docLinksUpdate.ts";
 import { LoadDocument, documentsMessage } from "../../src/hosted/documents.ts";
 import { LoadHistory, historyMessage } from "../../src/hosted/history.ts";
@@ -52,6 +53,7 @@ import {
   type ViewerSteps,
 } from "../fixtures.ts";
 import {
+  NO_LINK_FACTS,
   PERSONAL,
   docLinksLoaded,
   documentOf,
@@ -153,7 +155,12 @@ const remembered = (s: ViewerSteps) =>
   );
 
 /** Ada opens the PRD with `access`; its threads are still on their way. */
-const opening = (access: string, path = PATH, markdown = MARKDOWN) =>
+const opening = (
+  access: string,
+  path = PATH,
+  markdown = MARKDOWN,
+  links: LinkFacts = NO_LINK_FACTS,
+) =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(Viewer, {
       maybeUrl: urlFromString(`https://prddd.test${path}`),
@@ -169,7 +176,10 @@ const opening = (access: string, path = PATH, markdown = MARKDOWN) =>
         }),
       ),
     );
-    s.resolve(LoadDocLinks.make({ document: DOC.id }), docLinksLoaded(DOC.id));
+    s.resolve(
+      LoadDocLinks.make({ document: DOC.id }),
+      docLinksLoaded(DOC.id, Result.succeed(links)),
+    );
     s.pipe(prdScrolledTo(FIRST_SECTION));
     return s;
   });
@@ -180,9 +190,10 @@ const reading = (
   threads: ReadonlyArray<ReturnType<typeof threadOf>> = [],
   path = PATH,
   markdown = MARKDOWN,
+  links: LinkFacts = NO_LINK_FACTS,
 ) =>
   Effect.gen(function* () {
-    const s = yield* opening(access, path, markdown);
+    const s = yield* opening(access, path, markdown, links);
     s.resolve(LoadThreads.make({ document: DOC.id }), threadsLoaded(DOC.id, threads));
     return s;
   });
@@ -1317,6 +1328,63 @@ it.effect("a refresh that fails hides the passages it could not check against th
       );
       s.expect(data("thread-quote")).toBeAbsent();
       s.expect(data("comment", ROOT)).toHaveText(containing("Is this still true?"));
+    }),
+  ),
+);
+
+it.effect("a refused resolve that the room shows done after all is no longer told", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const theirs = commentOf(ROOT, BO, "Why this order?");
+      const s = yield* reading("comment", [threadOf([theirs])]);
+      stateSent(s);
+      s.click(thread(ROOT));
+      s.click(byRole("button", { name: "Resolve" }));
+      // The resolve was saved, but its answer was lost on the way back.
+      s.resolve(
+        PostResolved.make({ document: DOC.id, isResolved: true, thread: ROOT }),
+        discussionMessage(
+          DiscussionMessage.SettledSetResolved({
+            result: Result.fail(
+              CommentFailure.Refused({ message: "The request did not get through." }),
+            ),
+            thread: ROOT,
+          }),
+        ),
+      );
+      s.expect(data("thread-refusal")).toHaveText("The request did not get through.");
+      s.subscription(
+        socket,
+        threadSent(
+          threadOf([theirs], {
+            resolvedAt: "2026-11-05T11:00:00.000Z",
+            resolvedBy: ADA,
+            status: "resolved",
+          }),
+          2,
+        ),
+      );
+      s.expect(data("thread-status", "resolved")).toHaveText(containing("Resolved by Ada"));
+      s.expect(data("thread-refusal")).toBeAbsent();
+    }),
+  ),
+);
+
+it.effect("a marked passage in a link the reader cannot open still opens its thread", () =>
+  inHostedBuild(
+    Effect.gen(function* () {
+      const hidden = "doc:doc_dddddddddddd";
+      const s = yield* reading(
+        "comment",
+        [threadOf([commentOf(ROOT, BO, "Which version?")])],
+        PATH,
+        `# Roadmap\n\n## Goal\n\nShip the [first version](${hidden}), then the second.\n`,
+        { backlinks: [], links: [{ href: hidden, state: "unavailable" }] },
+      );
+      s.expect(inside(data("doc-link", "unavailable"), data("thread", ROOT))).toHaveText(QUOTE);
+      s.expect(mark).toHaveAttribute("tabindex", "0");
+      s.keydown(mark, "Enter");
+      s.expect(data("comment", ROOT)).toHaveText(containing("Which version?"));
     }),
   ),
 );
