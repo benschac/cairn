@@ -1241,6 +1241,16 @@ it("a PRD ID in plain text is asked for whole, not as the start or end of a long
   assert(MutableRef.get(asked)).toEqual(["prd.cli", "prd.cli.lint#v2", "prd.cli"]);
 });
 
+it("search reads a statement without its ID, as the page shows it", () => {
+  const texts = Array.map(
+    Option.getOrThrow(Record.get(documentOf(statementMarkdown).blocks, "prd.doc.s")),
+    (block) => block.text,
+  );
+  assert(texts).toContain("Draft: The item works.");
+  assert(texts).toContain("The section works {#…} as written.");
+  assert(Array.some(texts, String.includes("#v"))).toBe(false);
+});
+
 it("without the hook no item is a statement, and an ID the caller does not know stays text", () => {
   const plain = render(statementMarkdown);
   assert(Array.some(walk(plain), (element) => attr(element, "data-statement") !== undefined)).toBe(

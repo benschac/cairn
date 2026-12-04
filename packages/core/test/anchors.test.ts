@@ -161,6 +161,24 @@ it("reads a section's prose the way a reader sees it", () => {
   );
 });
 
+it("reads done-when statements without their IDs, as the page shows them", () => {
+  const markdown = Array.join(
+    [
+      "## Title {#prd.alpha}",
+      "",
+      "Done when:",
+      "",
+      "- The first works. {#prd.alpha#v1}",
+      "- A person judges the second. <!-- human --> {#prd.alpha#v2}",
+    ],
+    "\n",
+  );
+  expect(proseOf(markdown, FIRST)).toEqual(
+    Option.some("Done when: The first works. A person judges the second."),
+  );
+  expect(stateOf(markdown, anchorOn(FIRST, "works. A person")).state).toBe("attached");
+});
+
 it("a whole-document anchor is found in prose that no section owns, and a section needs its heading as a section", () => {
   const markdown = "Intro paragraph.\n\n## A {#prd.alpha}\n\nBody.";
   expect(stateOf(markdown, anchorOn(null, "Intro paragraph."))).toEqual({ state: "attached" });
