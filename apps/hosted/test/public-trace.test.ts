@@ -34,7 +34,6 @@ const plantedTask = (task: TraceTask) =>
       reasons: Array.append(task.humanGate.reasons, `path:${MARK}` as const),
     }),
     orderedAfter: Array.map(task.orderedAfter, (after) => Struct.assign(after, { reason: MARK })),
-    sessions: [SESSION],
     worktree: MARK,
   });
 

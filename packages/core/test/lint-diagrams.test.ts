@@ -169,7 +169,6 @@ it("this repository's plan has no bad-diagram or diagram-drift finding", () => {
 
 const task = (number: number, parent: string | null, dependsOn: ReadonlyArray<string>) => ({
   branch: `product/0${number}-store`,
-  commits: [],
   dependsOn,
   files: ["src/store.ts"],
   humanGate: { reasons: [], required: false },
@@ -178,9 +177,7 @@ const task = (number: number, parent: string | null, dependsOn: ReadonlyArray<st
   parent,
   prdSections: ["prd.product"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.spec"],
-  status: "pending",
   title: `Task ${number}`,
   worktree: null,
 });

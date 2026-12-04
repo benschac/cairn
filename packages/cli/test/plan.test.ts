@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft } from "@prddd/contract";
+import { JudgmentsJson, Manifest, SpecIndexJson, TaskDraft, TaskId } from "@prddd/contract";
 import { Judgment } from "@prddd/contract";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -44,7 +44,7 @@ import {
 } from "../src/commands/plan.ts";
 import { inputsOf } from "@prddd/core/judging/questions";
 
-import { Git } from "../src/git.ts";
+import { Git, GitHistory } from "../src/git.ts";
 import { Judge, JudgeError, inputHashesOf } from "../src/judge.ts";
 import { breakdownOf } from "../src/print-run.ts";
 import { RunLog } from "../src/run-log.ts";
@@ -149,6 +149,27 @@ const setup = (files: Readonly<Record<string, string>>) =>
     const write = (name: string, content: string) =>
       fs.writeFileString(path.join(root, ".cairn", name), content);
     const snapshot = Effect.forEach(NAMES, read);
+    // One in-memory repository for every run, so a commit a test makes is what the next run reads.
+    const built = yield* Layer.build(Git.memory());
+    const repository = Layer.succeedContext(built);
+    /** A commit on main with `task`'s Cairn-Task trailer: the base branch reaches it, so the task lands. */
+    const land = (task: string) =>
+      Effect.gen(function* () {
+        const history = yield* GitHistory;
+        return yield* history.commit("main", {
+          files: ["src/capture.ts"],
+          sections: [],
+          session: null,
+          subject: `Build ${task}`,
+          taskId: TaskId.make(task),
+        });
+      }).pipe(Effect.provide(repository));
+    /** An event line that starts `task`, so its derived status leaves pending. */
+    const start = (task: string) =>
+      write(
+        "events.jsonl",
+        `{"ts":"2026-11-30T00:00:00.000Z","taskId":"${task}","status":"running"}\n`,
+      );
     const run = ({
       answers = [],
       drafts = DRAFTS,
@@ -162,7 +183,7 @@ const setup = (files: Readonly<Record<string, string>>) =>
           Seen.use((seen) => Ref.update(seen.shown, Array.append(line))),
         ).pipe(Layer.provideMerge(scriptedPlanner(spec, drafts, split))),
         MainCheckout.fixed(root),
-        Git.memory(),
+        repository,
         ConfigProvider.layer(ConfigProvider.fromEnvRecord({})),
         judge,
       );
@@ -188,8 +209,10 @@ const setup = (files: Readonly<Record<string, string>>) =>
       respec = false,
       spec = false,
     }: { readonly respec?: boolean; readonly spec?: boolean } = {}) =>
-      needsPlanner({ respec, spec, yes: false }).pipe(Effect.provide(MainCheckout.fixed(root)));
-    return { needs, read, root, run, snapshot, text, write };
+      needsPlanner({ respec, spec, yes: false }).pipe(
+        Effect.provide(Layer.mergeAll(MainCheckout.fixed(root), repository)),
+      );
+    return { land, needs, read, root, run, snapshot, start, text, write };
   });
 
 const inRepository = <A, E>(
@@ -658,16 +681,12 @@ it.effect("a lint error refuses the write and leaves the manifest as it was", ()
   ),
 );
 
-it.effect("--respec is refused when a task has left pending, and changes nothing", () =>
+it.effect("--respec is refused when an event has started a task, and changes nothing", () =>
   inRepository(
     Effect.gen(function* () {
-      const { run, snapshot, text, write } = yield* setup({ "prd.md": PRD });
+      const { run, snapshot, start } = yield* setup({ "prd.md": PRD });
       yield* run({ options: { yes: true } });
-      const manifest = yield* text("manifest.json");
-      yield* write(
-        "manifest.json",
-        String.replace('"status": "pending"', '"status": "running"')(manifest),
-      );
+      yield* start("t1");
       const before = yield* snapshot;
       const { calls, result } = yield* run({ options: { respec: true, yes: true } });
       const after = yield* snapshot;
@@ -679,6 +698,29 @@ it.effect("--respec is refused when a task has left pending, and changes nothing
       expect(after).toEqual(before);
     }),
   ),
+);
+
+it.effect(
+  "--respec is refused once a trailered commit on the base lands a task, and changes nothing",
+  () =>
+    inRepository(
+      Effect.gen(function* () {
+        const { land, needs, run, snapshot } = yield* setup({ "prd.md": PRD });
+        yield* run({ options: { yes: true } });
+        const untouched = yield* Effect.result(needs({ respec: true }));
+        yield* land("t1");
+        const before = yield* snapshot;
+        const { calls, result } = yield* run({ options: { respec: true, yes: true } });
+        const after = yield* snapshot;
+        expect(untouched).toEqual(Result.succeed(true));
+        expect(Option.getOrUndefined(Result.getFailure(result))).toMatchObject({
+          code: "respec-refused",
+          message: new RespecRefused({ tasks: ["t1"] }).message,
+        });
+        expect(calls).toEqual({ specs: [], tasks: [] });
+        expect(after).toEqual(before);
+      }),
+    ),
 );
 
 it.effect("--respec writes the spec and the manifest again when every task is pending", () =>
@@ -741,7 +783,7 @@ it.effect.prop(
 it.effect("the model is needed only by a run that calls the planner", () =>
   inRepository(
     Effect.gen(function* () {
-      const { needs, run, text, write } = yield* setup({ "prd.md": PRD });
+      const { land, needs, run } = yield* setup({ "prd.md": PRD });
       const fresh = yield* needs();
       yield* run({ options: { spec: true } });
       const specOnly = yield* needs({ spec: true });
@@ -749,11 +791,7 @@ it.effect("the model is needed only by a run that calls the planner", () =>
       yield* run({ options: { yes: true } });
       const upToDate = yield* needs();
       const respec = yield* needs({ respec: true });
-      const manifest = yield* text("manifest.json");
-      yield* write(
-        "manifest.json",
-        String.replace('"status": "pending"', '"status": "running"')(manifest),
-      );
+      yield* land("t1");
       const refused = yield* Effect.result(needs({ respec: true }));
       expect([fresh, specOnly, tasksToDraft, upToDate, respec]).toEqual([
         true,

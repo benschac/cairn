@@ -14,12 +14,11 @@ const PRD =
   "# Product {#prd.product}\n\n## Store {#prd.store}\n\nDone when:\n\n- A stored note reads back. {#prd.store#v1}\n";
 const SPEC = "# Spec {#spec.spec}\n\n## Store {#spec.store}\n\n- Implements: `prd.store`\n";
 
-/** A one-task manifest for the plan above, with the task's files, gate, status and commits. */
+/** A one-task manifest for the plan above, with the task's files, gate and category. */
 const manifestOf = (task: {
-  readonly commits: ReadonlyArray<string>;
+  readonly category?: string;
   readonly files: ReadonlyArray<string>;
   readonly required: boolean;
-  readonly status: "pending" | "landed";
 }) =>
   encodeJson({
     baseBranch: "main",
@@ -27,8 +26,10 @@ const manifestOf = (task: {
     tasks: [
       {
         branch: "cairn-mvp/01-store",
-        category: "feature",
-        commits: task.commits,
+        ...Option.match(Option.fromUndefinedOr(task.category), {
+          onNone: () => ({}),
+          onSome: (category) => ({ category }),
+        }),
         dependsOn: [],
         files: task.files,
         humanGate: { reasons: task.required ? ["path:*.sql"] : [], required: task.required },
@@ -37,9 +38,7 @@ const manifestOf = (task: {
         parent: null,
         prdSections: ["prd.store"],
         reasoning: "high",
-        sessions: [],
         specSections: ["spec.store"],
-        status: task.status,
         title: "Add the store",
         worktree: null,
       },
@@ -53,10 +52,9 @@ const decodeManifest = Schema.decodeUnknownSync(Schema.fromJsonString(Manifest))
 const drawn = (manifest: string) => withStackDiagram(SPEC, decodeManifest(manifest));
 
 const PENDING = manifestOf({
-  commits: [],
+  category: "feature",
   files: ["src/store.ts"],
   required: false,
-  status: "pending",
 });
 
 /** Runs `prd lint` in a fresh main checkout whose `.cairn/` holds `files`. */
@@ -107,23 +105,18 @@ it.effect("an error fails with LintErrors, which counts the errors", () =>
 
 it.effect("warnings alone do not fail it", () =>
   Effect.gen(function* () {
-    const landed = manifestOf({
-      commits: [],
-      files: ["src/store.ts"],
-      required: false,
-      status: "landed",
-    });
+    const uncategorized = manifestOf({ files: ["src/store.ts"], required: false });
     const findings = yield* lintIn({
-      "manifest.json": landed,
+      "manifest.json": uncategorized,
       "prd.md": PRD,
-      "spec.md": drawn(landed),
+      "spec.md": drawn(uncategorized),
     });
     expect(findings).toEqual([
       {
         file: "manifest.json",
         line: Option.none(),
-        message: "t1 is landed but has no commits.",
-        rule: "no-commits-landed",
+        message: "t1 has no category.",
+        rule: "missing-category",
         severity: "warning",
       },
     ]);
@@ -132,12 +125,7 @@ it.effect("warnings alone do not fail it", () =>
 
 it.effect("reads the high-trust paths from config.json, and uses the defaults without one", () =>
   Effect.gen(function* () {
-    const ungated = manifestOf({
-      commits: [],
-      files: ["db/schema.sql"],
-      required: false,
-      status: "pending",
-    });
+    const ungated = manifestOf({ category: "feature", files: ["db/schema.sql"], required: false });
     const withDefaults = yield* lintIn({
       "manifest.json": ungated,
       "prd.md": PRD,
@@ -177,9 +165,11 @@ it("prints a finding as file:line rule message, under .cairn/, and leaves out a 
     formatFinding({
       file: "manifest.json",
       line: Option.none(),
-      message: "t1 is landed but has no commits.",
-      rule: "no-commits-landed",
-      severity: "warning",
+      message: "t1 and t2 share worktree wt-1 and neither depends on the other.",
+      rule: "worktree-clash",
+      severity: "error",
     }),
-  ).toBe(".cairn/manifest.json no-commits-landed t1 is landed but has no commits.");
+  ).toBe(
+    ".cairn/manifest.json worktree-clash t1 and t2 share worktree wt-1 and neither depends on the other.",
+  );
 });

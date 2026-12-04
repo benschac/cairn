@@ -20,7 +20,6 @@ const task = Schema.Struct({
   parent: fields.parent,
   prdSections: fields.prdSections,
   reasoning: fields.reasoning,
-  sessions: fields.sessions,
   specSections: fields.specSections,
   status: fields.status,
   title: fields.title,

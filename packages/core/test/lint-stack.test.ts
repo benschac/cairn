@@ -1,4 +1,4 @@
-import { Manifest, ManifestTask, Sha, Slug, TaskDraft, TaskId } from "@prddd/contract";
+import { Manifest, ManifestTask, Slug, TaskDraft, TaskId } from "@prddd/contract";
 import type { HumanGate } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Order, Record, Result, Schema, String, Struct } from "effect";
@@ -41,7 +41,6 @@ const sections = Array.appendAll(sectionsOf(PRD), sectionsOf(SPEC));
 const config = { humanPaths: ["**/migrations/**"] };
 const feature = Schema.decodeSync(Slug)("cairn-mvp");
 const decodeDraft = Schema.decodeUnknownSync(TaskDraft);
-const SHA = Schema.decodeSync(Sha)("0123456789abcdef0123456789abcdef01234567");
 
 /**
  * Drafts as a planner might return them. Draft `i` depends on the drafts in `needs` below `i`,
@@ -356,41 +355,3 @@ it("a gate whose reasons are the same in another order is no mismatch", () => {
   );
   expect(only(lint(PRD, SPEC, Option.some(reordered), twoPaths), "gate-mismatch")).toEqual([]);
 });
-
-const Statuses = Schema.Struct({
-  drafts: Drafts,
-  landed: Schema.Array(Schema.Struct({ commits: Schema.Boolean, landed: Schema.Boolean })).check(
-    Schema.isMaxLength(10),
-  ),
-});
-
-it.prop(
-  "a landed task with no commits is a no-commits-landed warning",
-  [Statuses],
-  ([{ drafts, landed }]) => {
-    const planned = plannedOf(drafts);
-    const marked = changed(planned, (task, at) =>
-      Option.match(Array.get(landed, at), {
-        onNone: () => task,
-        onSome: (state) =>
-          Struct.evolve(task, {
-            commits: () => (state.commits ? [SHA] : []),
-            status: () => (state.landed ? "landed" : "pending"),
-          }),
-      }),
-    );
-    const findings = Array.filter(
-      lintOf(marked),
-      (finding) => finding.rule === "no-commits-landed",
-    );
-    expect(Array.map(findings, (finding) => finding.message)).toEqual(
-      Array.filterMap(marked.tasks, (task) =>
-        task.status === "landed" && Array.isReadonlyArrayEmpty(task.commits)
-          ? Result.succeed(`${task.id} is landed but has no commits.`)
-          : Result.failVoid,
-      ),
-    );
-    expect(Array.every(findings, (finding) => finding.severity === "warning")).toBe(true);
-    expect(Array.every(findings, (finding) => finding.file === "manifest.json")).toBe(true);
-  },
-);

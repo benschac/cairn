@@ -686,46 +686,6 @@
                 "required": ["required", "reasons"],
                 "additionalProperties": true
               },
-              "status": {
-                "type": "string",
-                "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
-              },
-              "commits": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "files": { "type": "array", "items": { "type": "string" } },
-                    "parents": {
-                      "type": "array",
-                      "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
-                    },
-                    "sections": {
-                      "type": "array",
-                      "items": {
-                        "anyOf": [
-                          { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
-                          { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
-                        ]
-                      }
-                    },
-                    "session": {
-                      "anyOf": [
-                        { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
-                        { "type": "null" }
-                      ]
-                    },
-                    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
-                    "subject": { "type": "string" }
-                  },
-                  "required": ["files", "parents", "sections", "session", "sha", "subject"],
-                  "additionalProperties": true
-                }
-              },
-              "sessions": {
-                "type": "array",
-                "items": { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" }
-              },
               "category": { "type": "string", "minLength": 1 },
               "orderedAfter": {
                 "type": "array",
@@ -1101,6 +1061,42 @@
                 },
                 "additionalProperties": true
               },
+              "commits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "files": { "type": "array", "items": { "type": "string" } },
+                    "parents": {
+                      "type": "array",
+                      "items": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          { "type": "string", "pattern": "^prd(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" },
+                          { "type": "string", "pattern": "^spec(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$" }
+                        ]
+                      }
+                    },
+                    "session": {
+                      "anyOf": [
+                        { "type": "string", "pattern": "^s_[a-z0-9]{6,}$" },
+                        { "type": "null" }
+                      ]
+                    },
+                    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                    "subject": { "type": "string" }
+                  },
+                  "required": ["files", "parents", "sections", "session", "sha", "subject"],
+                  "additionalProperties": true
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": ["pending", "running", "blocked_on_human", "failed", "done", "landed"]
+              },
               "events": {
                 "type": "array",
                 "items": {
@@ -1260,9 +1256,8 @@
               "model",
               "reasoning",
               "humanGate",
-              "status",
               "commits",
-              "sessions",
+              "status",
               "events",
               "gate",
               "waiting"

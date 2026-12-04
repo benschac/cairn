@@ -9,14 +9,3 @@ commit-msg:
   commands:
     trailers:
       run: node scripts/trailers/commit-msg.ts {1}
-
-# Pulls that fast-forward or merge run post-merge. A pull that replays commits runs post-rewrite.
-post-merge:
-  commands:
-    refresh-manifest:
-      run: node --run prd -- status > /dev/null
-
-post-rewrite:
-  commands:
-    refresh-manifest:
-      run: if [ "{1}" = rebase ]; then node --run prd -- status > /dev/null; fi

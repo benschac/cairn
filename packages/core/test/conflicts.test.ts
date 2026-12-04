@@ -8,7 +8,7 @@ import {
   TaskId,
   defaultConfig,
 } from "@prddd/contract";
-import type { HumanGate } from "@prddd/contract";
+import type { HumanGate, TaskStatus } from "@prddd/contract";
 import { expect, it } from "@effect/vitest";
 import { Array, HashSet, Option, Result, Schema, Struct } from "effect";
 
@@ -32,6 +32,9 @@ import type { History } from "../src/conflicts.ts";
 import type { IndexTask } from "../src/relation-index.ts";
 
 const config = defaultConfig.conflicts;
+
+/** Every task's derived status is `pending`: none has started. */
+const unstarted = (): TaskStatus => "pending";
 
 const A = TaskId.make("t1");
 const B = TaskId.make("t2");
@@ -330,7 +333,7 @@ const planned = (old: PlanDrafts, added: PlanDrafts, history: History = NONE) =>
   const orderings = orderingsOf(
     fresh,
     existing,
-    conflictsOf(existing, fresh, history, config),
+    conflictsOf(existing, fresh, history, config, unstarted),
     config,
   );
   const ordered = Result.getOrThrow(
@@ -404,7 +407,7 @@ it.prop(
     const { existing, orderings, unordered } = planned(old, added);
     const fresh = Array.drop(unordered, Array.length(existing));
     const high = Array.filter(
-      conflictsOf(existing, fresh, NONE, config),
+      conflictsOf(existing, fresh, NONE, config, unstarted),
       (pair) => pair.score.score >= config.high,
     );
     expect(Array.length(orderings.applied) + Array.length(orderings.recommended)).toBe(
@@ -504,11 +507,32 @@ it("hotspotsOf names a source file that enough tasks able to run together share"
   );
   const fresh = Array.drop(unordered, Array.length(existing));
   // t4 needs t1, so it cannot run with it; the lockfile is generated and never a hotspot.
-  expect(hotspotsOf(existing, fresh, config)).toEqual([
+  expect(hotspotsOf(existing, fresh, config, unstarted)).toEqual([
     { path: "src/model.ts", tasks: ["t1", "t2", "t3"] },
   ]);
-  expect(hotspotsOf(existing, fresh, { ...config, hotspot: 4 })).toEqual([]);
+  expect(hotspotsOf(existing, fresh, { ...config, hotspot: 4 }, unstarted)).toEqual([]);
 });
+
+it.prop(
+  "an existing task is paired and counted in hotspots only while its derived status is unfinished",
+  [Schema.Literals(["pending", "running", "blocked_on_human", "failed", "done", "landed"])],
+  ([status]) => {
+    const { existing, unordered } = planned(
+      [one(["src/model.ts"]), one(["src/model.ts"])],
+      [one(["src/model.ts"])],
+    );
+    const fresh = Array.drop(unordered, Array.length(existing));
+    const statusOf = (): TaskStatus => status;
+    const finished = status === "done" || status === "landed";
+    const withOld = Array.filter(conflictsOf(existing, fresh, NONE, config, statusOf), (pair) =>
+      Array.contains(["t1", "t2"], pair.earlier),
+    );
+    expect(Array.isReadonlyArrayEmpty(withOld)).toBe(finished);
+    expect(hotspotsOf(existing, fresh, { ...config, hotspot: 3 }, statusOf)).toEqual(
+      finished ? [] : [{ path: "src/model.ts", tasks: ["t1", "t2", "t3"] }],
+    );
+  },
+);
 
 /** Every task `id` needs, directly or through the tasks it needs. */
 const needsOf = (tasks: ReadonlyArray<ManifestTask>, id: TaskId): ReadonlyArray<TaskId> =>
@@ -565,7 +589,7 @@ it("a trunk task does not hide the siblings that need it from hotspotsOf", () =>
     ],
   );
   const fresh = Array.drop(unordered, Array.length(existing));
-  expect(hotspotsOf(existing, fresh, config)).toEqual([
+  expect(hotspotsOf(existing, fresh, config, unstarted)).toEqual([
     { path: "src/model.ts", tasks: ["t2", "t3", "t4"] },
   ]);
 });
@@ -599,7 +623,7 @@ it("a gated task does not stack on a chain an earlier plan's ordering made", () 
   const orderings = orderingsOf(
     fresh,
     existing,
-    conflictsOf(existing, fresh, history, config),
+    conflictsOf(existing, fresh, history, config, unstarted),
     config,
   );
   const ordered = Result.getOrThrow(
@@ -635,7 +659,7 @@ it("hotspotsOf takes one task from each of many chains that share a file, withou
   ]);
   const existing = Result.getOrThrow(stackOf(feature, [], gates));
   const fresh = Result.getOrThrow(stackOf(feature, draftsOf(chains, "New"), gates, existing));
-  const [hotspot] = hotspotsOf(existing, fresh, config);
+  const [hotspot] = hotspotsOf(existing, fresh, config, unstarted);
   expect(hotspot?.path).toBe("src/model.ts");
   expect(Array.length(hotspot?.tasks ?? [])).toBe(30);
 });
@@ -724,7 +748,7 @@ it("a task that declares a directory counts toward each hotspot file inside it",
   const fresh = Array.map(Array.drop(unordered, Array.length(existing)), (placed) =>
     placed.id === "t3" ? Struct.evolve(placed, { files: () => ["src/"] }) : placed,
   );
-  expect(hotspotsOf(existing, fresh, config)).toEqual([
+  expect(hotspotsOf(existing, fresh, config, unstarted)).toEqual([
     { path: "src/model.ts", tasks: ["t1", "t2", "t3"] },
   ]);
 });

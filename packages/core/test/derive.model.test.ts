@@ -168,7 +168,6 @@ const manifest = Schema.decodeSync(Manifest)({
   tasks: [
     {
       branch: BRANCH,
-      commits: [],
       dependsOn: [],
       files: [PLAIN],
       humanGate: { reasons: [], required: false },
@@ -177,9 +176,7 @@ const manifest = Schema.decodeSync(Manifest)({
       parent: null,
       prdSections: ["prd.orchestrator-contract"],
       reasoning: "low",
-      sessions: [],
       specSections: ["spec.status.derivation"],
-      status: "pending",
       title: "Derive me",
       worktree: null,
     },

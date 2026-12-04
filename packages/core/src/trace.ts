@@ -3,7 +3,6 @@ import type {
   Event,
   IndexedSection,
   Manifest,
-  ManifestTask,
   Note,
   Section,
   SectionId,
@@ -14,6 +13,7 @@ import type {
   TraceStatement,
   TraceJudgment,
   TraceSection,
+  TraceTask,
 } from "@prddd/contract";
 import { Array, HashMap, Option, Struct, pipe } from "effect";
 
@@ -39,7 +39,7 @@ export const SPEC_PATH = ".cairn/spec.md";
 export type Rollup = (
   prd: ReadonlyArray<Section>,
   spec: ReadonlyArray<Section>,
-  tasks: ReadonlyArray<Pick<ManifestTask, "prdSections" | "specSections" | "status">>,
+  tasks: ReadonlyArray<Pick<TraceTask, "prdSections" | "specSections" | "status">>,
   items: ReadonlyArray<RollupItem>,
 ) => ReadonlyArray<{ readonly id: SectionId; readonly status: SectionStatus }>;
 

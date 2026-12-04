@@ -51,7 +51,6 @@ const SPEC = Array.join(
 
 const task = (id: string, prdSections: ReadonlyArray<string>) => ({
   branch: `cairn-mvp/0${String.slice(1)(id)}-task`,
-  commits: [],
   dependsOn: [],
   files: [],
   humanGate: { reasons: [], required: false },
@@ -60,9 +59,7 @@ const task = (id: string, prdSections: ReadonlyArray<string>) => ({
   parent: null,
   prdSections,
   reasoning: "low",
-  sessions: [],
   specSections: ["spec.views"],
-  status: "pending",
   title: `Task ${id}`,
   worktree: null,
 });
@@ -233,7 +230,6 @@ const categoryManifestOf = (category: string | undefined) =>
     tasks: [
       {
         branch: "product/01-store",
-        commits: [],
         dependsOn: [],
         files: [],
         humanGate: { reasons: [], required: false },
@@ -242,9 +238,7 @@ const categoryManifestOf = (category: string | undefined) =>
         parent: null,
         prdSections: ["prd.goal"],
         reasoning: "high",
-        sessions: [],
         specSections: ["spec.store"],
-        status: "pending",
         title: "Add the store",
         worktree: null,
         ...(category === undefined ? {} : { category }),

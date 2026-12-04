@@ -18,7 +18,6 @@ import type { GateConfig } from "../src/gates.ts";
 
 const task = (id: string, n: string, parent: string | null, gated: boolean) => ({
   branch: `cairn-mvp/${n}-task`,
-  commits: [],
   dependsOn: Option.match(Option.fromNullOr(parent), { onNone: () => [], onSome: (p) => [p] }),
   files: [`packages/core/src/${id}.ts`],
   humanGate: { reasons: gated ? ["path:**/migrations/**"] : [], required: gated },
@@ -27,9 +26,7 @@ const task = (id: string, n: string, parent: string | null, gated: boolean) => (
   parent,
   prdSections: ["prd.orchestrator-contract"],
   reasoning: "low",
-  sessions: [],
   specSections: [`spec.status.task-${id}`],
-  status: "pending",
   title: `Task ${id}`,
   worktree: null,
 });

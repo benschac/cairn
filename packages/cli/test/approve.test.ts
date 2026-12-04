@@ -32,7 +32,6 @@ const decodeEvent = Schema.decodeUnknownSync(EventJson);
 
 const taskOf = (number: number, gated: boolean) => ({
   branch: `plan/0${number}-task`,
-  commits: [],
   dependsOn: [],
   files: ["src/store.ts"],
   humanGate: { reasons: gated ? ["tag:human"] : [], required: gated },
@@ -41,9 +40,7 @@ const taskOf = (number: number, gated: boolean) => ({
   parent: null,
   prdSections: ["prd.store"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.store"],
-  status: "pending",
   title: `Title of t${number}`,
   worktree: null,
 });

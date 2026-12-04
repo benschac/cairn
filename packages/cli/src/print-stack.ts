@@ -1,6 +1,9 @@
-import type { ManifestTask } from "@prddd/contract";
+import type { ManifestTask, TaskStatus } from "@prddd/contract";
 import { stackRowsOf } from "@prddd/core/status-tree";
 import { Array, Option, String } from "effect";
+
+/** A planned task with the status `derive` gives it, which the manifest does not hold. */
+export type StatusedTask = ManifestTask & { readonly status: TaskStatus };
 
 /**
  * What `stackLines` says about a task besides its place in a stack: whether to mark it `new`,
@@ -8,12 +11,12 @@ import { Array, Option, String } from "effect";
  */
 export interface StackOptions {
   readonly branch?: boolean;
-  readonly isNew?: (task: ManifestTask) => boolean;
-  readonly note?: (task: ManifestTask) => Option.Option<string>;
+  readonly isNew?: (task: StatusedTask) => boolean;
+  readonly note?: (task: StatusedTask) => Option.Option<string>;
 }
 
 export const lineOfTask = (
-  task: ManifestTask,
+  task: StatusedTask,
   depth: number,
   { branch = false, isNew = () => false, note = () => Option.none() }: StackOptions,
 ) =>
@@ -38,7 +41,7 @@ export const lineOfTask = (
  * once, under the first task of the chain of its parents that is in the manifest.
  */
 export const stackLines = (
-  tasks: ReadonlyArray<ManifestTask>,
+  tasks: ReadonlyArray<StatusedTask>,
   options: StackOptions = {},
 ): ReadonlyArray<string> =>
   withStackHeaders(stackRowsOf(tasks), ({ task, depth }) => lineOfTask(task, depth, options));

@@ -1,4 +1,4 @@
-import { Manifest, Sha, SpecSectionId, TaskId } from "@prddd/contract";
+import { Manifest, SpecSectionId, TaskId } from "@prddd/contract";
 import { traceOf } from "@prddd/core/trace";
 import { NodeServices } from "@effect/platform-node";
 import { expect, it } from "@effect/vitest";
@@ -15,13 +15,7 @@ import {
   Struct,
 } from "effect";
 
-import {
-  refreshSnapshot,
-  snapshotText,
-  status,
-  statusCommand,
-  statusLines,
-} from "../src/commands/status.ts";
+import { status, statusCommand, statusLines } from "../src/commands/status.ts";
 import { stackLines } from "../src/print-stack.ts";
 import { Git, GitHistory } from "../src/git.ts";
 import { traceInputsHash } from "../src/api.ts";
@@ -45,7 +39,6 @@ const taskId = Schema.decodeSync(TaskId);
 
 const taskOf = (number: number, parent: string | null, dependsOn: ReadonlyArray<string>) => ({
   branch: `plan/0${number}-task`,
-  commits: [],
   dependsOn,
   files: ["src/store.ts"],
   humanGate: { reasons: number === 1 ? ["tag:human"] : [], required: number === 1 },
@@ -54,9 +47,7 @@ const taskOf = (number: number, parent: string | null, dependsOn: ReadonlyArray<
   parent,
   prdSections: ["prd.store"],
   reasoning: "high",
-  sessions: [],
   specSections: ["spec.store"],
-  status: "pending",
   title: `Title of t${number}`,
   worktree: null,
 });
@@ -160,7 +151,14 @@ it.effect(
         ]);
         const isHeader = String.startsWith("Stack ");
         expect(Array.filter(lines, isHeader)).toEqual(
-          Array.filter(stackLines(decodeManifest(encodeJson(manifest)).tasks), isHeader),
+          Array.filter(
+            stackLines(
+              Array.map(decodeManifest(encodeJson(manifest)).tasks, (task) =>
+                Struct.assign(task, { status: "pending" as const }),
+              ),
+            ),
+            isHeader,
+          ),
         );
       }),
     );
@@ -225,29 +223,29 @@ it.effect("lists the warnings after the stacks", () =>
 );
 
 it.effect(
-  "refreshes status and commits in manifest.json when git says they changed, and then stops writing",
+  "derives a landed task and its commits from git and leaves manifest.json as it was (spec.status.derivation)",
   () =>
-    inCheckout(encodeJson(MANIFEST), {}, (root) =>
+    inCheckout(`${encodeWide(MANIFEST)}\n`, {}, (root) =>
       Effect.gen(function* () {
-        yield* landT1;
-        const before = yield* traceNow;
-        yield* status({ json: false });
-        const text = yield* manifestFile(root);
-        const written = decodeManifest(text);
-        const [first] = written.tasks;
-        expect(first.status).toBe("landed");
-        expect(first.commits).toEqual(Array.map(before.tasks[0]?.commits ?? [], ({ sha }) => sha));
-        expect(Array.length(first.commits)).toBeGreaterThan(0);
-        const inputs = yield* loadTraceInput;
-        const tasks = traceOf(inputs).tasks;
-        const again = yield* refreshSnapshot(inputs.manifest, tasks);
-        expect(again).toBe(false);
+        const before = yield* manifestFile(root);
+        const squashed = yield* landT1;
+        const trace = yield* status({ json: false });
+        const [first] = trace.tasks;
+        expect(first?.status).toBe("landed");
+        expect(
+          Array.contains(
+            Array.map(first?.commits ?? [], ({ sha }) => sha),
+            squashed,
+          ),
+        ).toBe(true);
+        const after = yield* manifestFile(root);
+        expect(after).toBe(before);
       }),
     ),
 );
 
-it.effect("writes a task's commits to manifest.json oldest first", () =>
-  inCheckout(encodeJson(MANIFEST), {}, (root) =>
+it.effect("derives a task's commits oldest first", () =>
+  inCheckout(encodeJson(MANIFEST), {}, () =>
     Effect.gen(function* () {
       const history = yield* GitHistory;
       const older = yield* commitT1;
@@ -258,16 +256,14 @@ it.effect("writes a task's commits to manifest.json oldest first", () =>
         subject: "Index the store",
         taskId: taskId("t1"),
       });
-      yield* status({ json: false });
-      const text = yield* manifestFile(root);
-      const [first] = decodeManifest(text).tasks;
-      expect(first.commits).toEqual([older, newer]);
+      const trace = yield* status({ json: false });
+      expect(Array.map(trace.tasks[0]?.commits ?? [], ({ sha }) => sha)).toEqual([older, newer]);
     }),
   ),
 );
 
 it.effect(
-  "records a backfilled commit with no trailer while main reaches it, and not one git does not have",
+  "lands a task by a backfilled commit with no trailer while main reaches it, and not one git does not have",
   () =>
     inCheckout(encodeJson(MANIFEST), {}, (root) =>
       Effect.gen(function* () {
@@ -286,61 +282,15 @@ it.effect(
           path.join(root, ".cairn", "backfill.json"),
           encodeJson({ commits: { [gone]: "t3", [sha]: "t3" }, version: 1 }),
         );
-        yield* status({ json: false });
-        const text = yield* manifestFile(root);
-        const third = decodeManifest(text).tasks[2];
-        expect(third?.commits).toEqual([sha]);
+        const trace = yield* status({ json: false });
+        const third = trace.tasks[2];
+        expect(Array.map(third?.commits ?? [], ({ sha: at }) => at)).toEqual([sha]);
         expect(third?.status).toBe("landed");
       }),
     ),
 );
 
-it.effect("does not write status derived from a manifest that has changed since", () =>
-  inCheckout(encodeJson(MANIFEST), {}, (root) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      yield* landT1;
-      const inputs = yield* loadTraceInput;
-      const tasks = traceOf(inputs).tasks;
-      // Another writer, such as a newer refresh or a plan, published its manifest since.
-      const newer = encodeJson(Struct.assign(MANIFEST, { feature: "newer" }));
-      yield* fs.writeFileString(path.join(root, ".cairn", "manifest.json"), newer);
-      const wrote = yield* refreshSnapshot(inputs.manifest, tasks);
-      expect(wrote).toBe(false);
-      const after = yield* manifestFile(root);
-      expect(after).toBe(newer);
-    }),
-  ),
-);
-
-it.effect("keeps a manifest.json published between the refresh's read and its rename", () =>
-  inCheckout(encodeJson(MANIFEST), {}, (root) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const file = path.join(root, ".cairn", "manifest.json");
-      const newer = encodeJson(Struct.assign(MANIFEST, { feature: "newer" }));
-      yield* landT1;
-      const inputs = yield* loadTraceInput;
-      const tasks = traceOf(inputs).tasks;
-      // The other writer lands after the refresh read the manifest and staged its own copy.
-      const racing = Struct.assign(fs, {
-        stat: (at: string) =>
-          at === file
-            ? fs.writeFileString(file, newer).pipe(Effect.andThen(fs.stat(at)))
-            : fs.stat(at),
-      });
-      yield* refreshSnapshot(inputs.manifest, tasks).pipe(
-        Effect.provideService(FileSystem.FileSystem, racing),
-      );
-      const after = yield* manifestFile(root);
-      expect(after).toBe(newer);
-    }),
-  ),
-);
-
-it.effect("refreshes the status when only an event changed it", () =>
+it.effect("reads a status an event gives and writes nothing", () =>
   inCheckout(
     encodeJson(MANIFEST),
     {
@@ -348,26 +298,16 @@ it.effect("refreshes the status when only an event changed it", () =>
     },
     (root) =>
       Effect.gen(function* () {
-        yield* status({ json: false });
-        const text = yield* manifestFile(root);
-        const written = decodeManifest(text);
-        expect(Array.map(written.tasks, ({ status: at }) => at)).toEqual([
+        const before = yield* manifestFile(root);
+        const trace = yield* status({ json: false });
+        expect(Array.map(trace.tasks, ({ status: at }) => at)).toEqual([
           "pending",
           "pending",
           "running",
         ]);
+        const after = yield* manifestFile(root);
+        expect(after).toBe(before);
       }),
-  ),
-);
-
-it.effect("leaves manifest.json alone when it already matches", () =>
-  inCheckout(`${encodeWide(MANIFEST)}\n`, {}, (root) =>
-    Effect.gen(function* () {
-      const before = yield* manifestFile(root);
-      yield* status({ json: false });
-      const after = yield* manifestFile(root);
-      expect(after).toBe(before);
-    }),
   ),
 );
 
@@ -498,57 +438,6 @@ it.effect("the inputs' hash is stable until a commit changes them", () =>
     }),
   ),
 );
-
-it("keeps key order and prints arrays that fit on one line, wrapping the ones that do not", () => {
-  const long = Array.makeBy(4, (at) => `packages/cli/src/a-long-file-name-${at}.ts`);
-  const raw = encodeJson({
-    tasks: [{ id: "t1", files: long, status: "pending", commits: [] }],
-    version: 1,
-  });
-  const sha = Schema.decodeSync(Sha)(String.repeat(40)("a"));
-  const [task] = decodeManifest(encodeJson({ ...MANIFEST, tasks: [taskOf(1, null, [])] })).tasks;
-  const text = snapshotText(raw, [
-    {
-      ...task,
-      attempts: [],
-      usageEvents: [],
-      terminal: false,
-      commits: [{ files: [], parents: [], sections: [], session: null, sha, subject: "s" }],
-      events: [],
-      gate: { reasons: [], required: false },
-      statements: [],
-      status: "done",
-      waiting: false,
-      canStart: false,
-      waitsOn: [],
-      waitedOnBy: [],
-    },
-  ]);
-  expect(text).toBe(
-    Array.join(
-      [
-        "{",
-        '  "tasks": [',
-        "    {",
-        '      "id": "t1",',
-        '      "files": [',
-        '        "packages/cli/src/a-long-file-name-0.ts",',
-        '        "packages/cli/src/a-long-file-name-1.ts",',
-        '        "packages/cli/src/a-long-file-name-2.ts",',
-        '        "packages/cli/src/a-long-file-name-3.ts"',
-        "      ],",
-        '      "status": "done",',
-        `      "commits": ["${sha}"]`,
-        "    }",
-        "  ],",
-        '  "version": 1',
-        "}",
-        "",
-      ],
-      "\n",
-    ),
-  );
-});
 
 it.effect("prints just the chosen task and its done-when statements", () =>
   inCheckout(encodeJson(MANIFEST), {}, (root) =>

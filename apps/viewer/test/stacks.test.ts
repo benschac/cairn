@@ -12,6 +12,7 @@ import {
   Record,
   Schema,
   String,
+  Struct,
   pipe,
 } from "effect";
 
@@ -393,13 +394,17 @@ it("the spec's stack diagram draws the stacks stacksOf finds in the manifest", (
   );
 });
 
+/** The manifest's tasks as boxes draw them. The manifest stores no status, and none moves an arrow. */
+const boxTasksOf = (manifest: Manifest) =>
+  Array.map(manifest.tasks, (planned) => Struct.assign(planned, { status: "pending" as const }));
+
 it("the parent arrows of every box, unfolded, are the solid arrows between tasks in the diagram", () => {
   const manifest = Schema.decodeUnknownSync(Manifest)(manifestJson);
   const drawn = diagramArrows(specMarkdown);
   expect(Array.isReadonlyArrayNonEmpty(drawn)).toBe(true);
   const arrows = Array.flatMap(stacksOf(manifest.tasks), (stack) =>
     Array.map(
-      boxOf(stack, manifest.tasks, true).arrows,
+      boxOf(stack, boxTasksOf(manifest), true).arrows,
       (arrow) => `${keyId(arrow.source)} --> ${keyId(arrow.target)}`,
     ),
   );
@@ -433,7 +438,7 @@ it("the dependency links of every task in focus, unfolded, are the dashed arrows
   );
   expect(Array.isReadonlyArrayNonEmpty(drawn)).toBe(true);
   const boxes = stackBoxesOf(
-    manifest.tasks,
+    boxTasksOf(manifest),
     Record.fromIterableWith(stacks, (stack) => [stack.root, true]),
   );
   const links = Array.dedupe(

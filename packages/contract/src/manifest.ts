@@ -4,7 +4,6 @@ import { VariantSchema } from "effect/schema";
 import { Reasoning } from "./reasoning.ts";
 import { KEBAB, PrdSectionId, Slug, SpecSectionId, TaskId } from "./ids.ts";
 import { Sha256Hex } from "./judgments.ts";
-import { SessionId, Sha } from "./trailers.ts";
 
 export const TaskStatus = Schema.Literals([
   "pending",
@@ -57,11 +56,15 @@ const OrderedAfters = Schema.Array(OrderedAfter).annotate({ default: [] });
 /**
  * The places a task goes. `draft` is a task as the planner proposes it
  * (`spec.planning.planner-service`): only what the model decides. `manifest`, the default, is a task
- * in `manifest.json`, with what `stackOf` and the runs add.
+ * in `manifest.json`, with what `stackOf` adds: the plan, never its progress.
  */
 const Task = VariantSchema.make({ defaultVariant: "manifest", variants: ["draft", "manifest"] });
 
-/** A field the model never writes. IDs, branches, parents, worktrees, gates, order and status come from `stackOf`; commits and sessions from the runs. */
+/**
+ * A field the model never writes. IDs, branches, parents, worktrees, gates and order come from
+ * `stackOf`. A task's status, commits and sessions are not stored: `derive` reads them from Git and
+ * the events.
+ */
 const byCairn = Task.FieldOnly(["manifest"]);
 
 const TaskFields = Task.Struct({
@@ -93,9 +96,6 @@ const TaskFields = Task.Struct({
   }),
   reasoning: Reasoning,
   humanGate: byCairn(HumanGate),
-  status: byCairn(TaskStatus),
-  commits: byCairn(Schema.Array(Sha)),
-  sessions: byCairn(Schema.Array(SessionId)),
   category: Task.Field({
     draft: Schema.NonEmptyString.annotate({
       description:

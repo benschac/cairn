@@ -57,20 +57,34 @@ it.prop("refuses an empty task list", [Manifest], ([manifest]) => {
   expect(Result.isFailure(decode({ ...encode(manifest), tasks: [] }))).toBe(true);
 });
 
-it.prop("refuses a reasoning level or status that does not exist", [Manifest], ([manifest]) => {
+it.prop("refuses a reasoning level that does not exist", [Manifest], ([manifest]) => {
   expect(refused(manifest, (t) => ({ ...t, reasoning: "extreme" }))).toBe(true);
-  expect(refused(manifest, (t) => ({ ...t, status: "merged" }))).toBe(true);
 });
+
+it.prop(
+  "a task's status, commits and sessions are not the manifest's: an old key is dropped as any unknown key is, and never written",
+  [Manifest],
+  ([manifest]) => {
+    const encoded = encode(manifest);
+    const [first, ...rest] = encoded.tasks;
+    const old = { ...first, commits: ["abc123"], sessions: ["s_old"], status: "merged" };
+    const read = Result.getOrThrow(decode({ ...encoded, tasks: Array.prepend(rest, old) }));
+    expect(read).toEqual(manifest);
+    const written = encode(read).tasks[0];
+    expect(Struct.keys(written)).not.toContain("status");
+    expect(Struct.keys(written)).not.toContain("commits");
+    expect(Struct.keys(written)).not.toContain("sessions");
+  },
+);
 
 it.prop("refuses a malformed branch", [Manifest], ([manifest]) => {
   expect(refused(manifest, (t) => ({ ...t, branch: "no-number" }))).toBe(true);
 });
 
-it.prop("refuses a malformed task id, section id and sha", [Manifest], ([manifest]) => {
+it.prop("refuses a malformed task id and section id", [Manifest], ([manifest]) => {
   expect(refused(manifest, (t) => ({ ...t, id: "t 1" }))).toBe(true);
   expect(refused(manifest, (t) => ({ ...t, prdSections: ["spec.contract.manifest"] }))).toBe(true);
   expect(refused(manifest, (t) => ({ ...t, specSections: [] }))).toBe(true);
-  expect(refused(manifest, (t) => ({ ...t, commits: ["abc123"] }))).toBe(true);
 });
 
 it.prop("accepts every gate reason and refuses others", [Manifest, GateReason], ([m, reason]) => {

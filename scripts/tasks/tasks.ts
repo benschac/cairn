@@ -1,15 +1,16 @@
 // Say which of the manifest's tasks can be started, and show one task with what an agent needs to build it.
 //
-//   pnpm tasks          every unfinished task: drifted, active, claimed, ready or blocked
+//   pnpm tasks          every unfinished task: drifted, claimed, ready or blocked
 //   pnpm tasks <id>     one task: what it waits on, its files and its spec sections as line ranges of the spec
 //
-// The manifest alone does not say what is free. This joins .cairn/manifest.json with the Cairn-Task trailers on
-// origin/main, the open and merged pull requests, the git worktrees and the cairn/work channel of the board, so
+// The manifest is the plan only and does not say what is free. This joins .cairn/manifest.json with the Cairn-Task
+// trailers on origin/main, .cairn/backfill.json, the open and merged pull requests, the git worktrees and the
+// cairn/work channel of the board, so
 // nobody has to read the manifest or the spec index whole. A source that cannot be reached is named in a note and
 // left out; the report still prints.
 
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Manifest, SpecIndexJson } from "@prddd/contract";
+import { BackfillJson, Manifest, SpecIndexJson } from "@prddd/contract";
 import {
   Array,
   Console,
@@ -21,6 +22,7 @@ import {
   Logger,
   Option,
   Path,
+  Record,
   Ref,
   Runtime,
   Schema,
@@ -50,6 +52,7 @@ import { judgeThreads, loadConfig } from "./reply-questions.ts";
 const TRUNK = "origin/main";
 const CHANNEL = "cairn/work";
 const MANIFEST = ".cairn/manifest.json";
+const BACKFILL = ".cairn/backfill.json";
 const CONFIG = ".cairn/config.json";
 const SPEC_INDEX = ".cairn/spec.json";
 const LIST_LIMIT = 300;
@@ -79,6 +82,7 @@ class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed",
 
 const decodeManifest = Schema.decodeUnknownEffect(Schema.fromJsonString(Manifest));
 const decodeSpecIndex = Schema.decodeUnknownEffect(SpecIndexJson);
+const decodeBackfill = Schema.decodeUnknownEffect(BackfillJson);
 const decodePulls = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Array(Pull)));
 const decodeBoard = Schema.decodeUnknownEffect(Schema.fromJsonString(BoardRead));
 
@@ -163,11 +167,17 @@ const tasks = Effect.fn("tasks")(function* ({ task }: { task: Option.Option<stri
     yield* note(`this checkout's ${MANIFEST} differs from ${TRUNK}`);
   }
 
-  const [trailers, open, merged, worktrees, threads] = yield* Effect.all(
+  const [trailers, backfilled, open, merged, worktrees, threads] = yield* Effect.all(
     [
       sh("git", ["log", TRUNK, "--format=%B"]).pipe(
         Effect.map(trailerTasks),
         orLeftOut(`the trailers on ${TRUNK}`),
+      ),
+      // The tasks of main's commits from before the trailers, read from origin/main's copy.
+      sh("git", ["show", `${TRUNK}:${BACKFILL}`]).pipe(
+        Effect.flatMap(decodeBackfill),
+        Effect.map((backfill) => Array.dedupe(Record.values(backfill.commits))),
+        orLeftOut(`${BACKFILL} on ${TRUNK}`),
       ),
       pulls("open"),
       pulls("merged"),
@@ -194,7 +204,7 @@ const tasks = Effect.fn("tasks")(function* ({ task }: { task: Option.Option<stri
   );
 
   const now = yield* DateTime.now;
-  const given = { trailers, merged: onTrunk, open, worktrees, threads, now };
+  const given = { trailers, backfilled, merged: onTrunk, open, worktrees, threads, now };
   // The judge's settings are .cairn/config.json's, and building its layer reads its key or gateway token from the
   // environment: without them the layer fails, and the regex of isOpen decides every thread.
   const judge: Layer.Layer<DecisionModel.DecisionModel, { readonly message: string }> =

@@ -195,7 +195,6 @@ const manifestOf = (shape: Shape): Option.Option<Manifest> => {
           feature: "cairn-mvp",
           tasks: Array.map(tasked, ({ index, part }, at) => ({
             branch: `cairn-mvp/0${at + 1}-part`,
-            commits: [],
             dependsOn: [],
             files: [],
             humanGate: { reasons: [], required: false },
@@ -204,9 +203,7 @@ const manifestOf = (shape: Shape): Option.Option<Manifest> => {
             parent: null,
             prdSections: implementsOf(shape, index, part),
             reasoning: "high",
-            sessions: [],
             specSections: [specId(index)],
-            status: "pending",
             title: `Build part ${index}`,
             worktree: at === 0 ? null : `wt-${at}`,
           })),

@@ -13,7 +13,7 @@ import {
   TestId,
 } from "./ids.ts";
 import { Judgment } from "./judgments.ts";
-import { HumanGate, ManifestTask, Reasoning, SectionStatus } from "./manifest.ts";
+import { HumanGate, ManifestTask, Reasoning, SectionStatus, TaskStatus } from "./manifest.ts";
 import { Note } from "./note.ts";
 import { SessionId, Sha } from "./trailers.ts";
 
@@ -224,7 +224,10 @@ const usageIn = Variants.Field({
   shared: TaskUsageShared.pipe(Schema.withDecodingDefaultKey(Effect.succeed(noUsage))),
 });
 
-/** A manifest task as derived state: its status, gate and commits are computed, not snapshotted. */
+/**
+ * A manifest task with its derived state. The manifest holds only the plan; the status, gate and
+ * commits are computed from Git and the events every time, never stored.
+ */
 const TraceTaskFields = Variants.Struct({
   ...ManifestTask.fields,
   attempts: Schema.Array(Attempt).pipe(Schema.withDecodingDefaultKey(emptyArray)),
@@ -233,6 +236,8 @@ const TraceTaskFields = Variants.Struct({
   terminal: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   usage: usageIn,
   commits: Schema.Array(TraceCommit),
+  /** What the task machine reached over the task's events and its commits on the base branch. */
+  status: TaskStatus,
   events: Schema.Array(StatusEvent),
   gate: HumanGate,
   /** The statements the task is to prove; empty in a trace written before statements existed. */

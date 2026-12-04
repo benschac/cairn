@@ -137,7 +137,6 @@ const manifestOf = (tasks: Tasks): Manifest =>
     feature,
     tasks: Array.map(tasks, (task, index) => ({
       branch: `billing/${index + 10}-task`,
-      commits: [],
       dependsOn: Array.map(task.needs, (need) => `t${need}`),
       files: task.files,
       humanGate: { reasons: [], required: false },
@@ -146,9 +145,7 @@ const manifestOf = (tasks: Tasks): Manifest =>
       parent: null,
       prdSections: task.prd,
       reasoning: task.reasoning,
-      sessions: [],
       specSections: task.spec,
-      status: "pending",
       title: task.title,
       worktree: null,
     })),

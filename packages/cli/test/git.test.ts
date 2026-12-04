@@ -48,7 +48,6 @@ const manifest = Schema.decodeSync(Manifest)({
     Array.make({ id: "t1", parent: null }, { id: "t2", parent: "t1" }, { id: "t3", parent: null }),
     ({ id, parent }) => ({
       branch: branchOf(id),
-      commits: [],
       dependsOn: [],
       files: [],
       humanGate: { reasons: [], required: false },
@@ -57,9 +56,7 @@ const manifest = Schema.decodeSync(Manifest)({
       parent,
       prdSections: ["prd.orchestrator-contract"],
       reasoning: "low",
-      sessions: [],
       specSections: [SECTION],
-      status: "pending",
       title: id,
       worktree: null,
     }),

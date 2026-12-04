@@ -16,7 +16,7 @@ import {
 
 import { matchesPath } from "./gates.ts";
 import { indexOf } from "./relation-index.ts";
-import type { RelationIndex } from "./relation-index.ts";
+import type { RelationIndex, StatusOf } from "./relation-index.ts";
 import { lineOf, parentOf, placedOn } from "./stack.ts";
 import type { Ordering, StackLink } from "./stack.ts";
 import { TaskIdOrder } from "./stacks.ts";
@@ -223,11 +223,15 @@ export const scoreOf = (
 const FINISHED: ReadonlyArray<TaskStatus> = ["done", "landed"];
 
 /**
- * The existing tasks a plan scores against its new ones: those that have not finished, which can
- * still run beside a new one. A finished task runs beside nothing.
+ * The existing tasks a plan scores against its new ones: those whose derived status, as `statusOf`
+ * gives it, is not finished, which can still run beside a new one. A finished task runs beside
+ * nothing.
  */
-const openOf = (existing: ReadonlyArray<ManifestTask>): ReadonlyArray<ManifestTask> =>
-  Array.filter(existing, ({ status }) => !Array.contains(FINISHED, status));
+const openOf = (
+  existing: ReadonlyArray<ManifestTask>,
+  statusOf: StatusOf,
+): ReadonlyArray<ManifestTask> =>
+  Array.filter(existing, ({ id }) => !Array.contains(FINISHED, statusOf(id)));
 
 /** The relation index of a plan's tasks: `canRunTogether` reads only their dependencies. */
 const taskIndexOf = (existing: ReadonlyArray<ManifestTask>, drafts: ReadonlyArray<ManifestTask>) =>
@@ -274,14 +278,15 @@ const reasonText = (history: History, reason: Reason): Option.Option<string> =>
 /**
  * The conflicts of a plan (see `spec.planning.conflict-ordering`): every pair of a new task with
  * another new task, or with an existing task that has not finished, that can run at the same time
- * and scores above 0. `drafts` are the new tasks as `stackOf` placed them after `existing`. A
- * task's files are its declared `files`.
+ * and scores above 0. `drafts` are the new tasks as `stackOf` placed them after `existing`, and
+ * `statusOf` is each existing task's derived status. A task's files are its declared `files`.
  */
 export const conflictsOf = (
   existing: ReadonlyArray<ManifestTask>,
   drafts: ReadonlyArray<ManifestTask>,
   history: History,
   config: ScoreConfig,
+  statusOf: StatusOf,
 ): ReadonlyArray<Conflict> => {
   const index = taskIndexOf(existing, drafts);
   const files = Record.fromIterableWith(Array.appendAll(existing, drafts), (task) => [
@@ -291,7 +296,7 @@ export const conflictsOf = (
   const filesOf = (id: TaskId) => Option.getOrElse(Record.get(files, id), () => []);
   return Array.getSomes(
     Array.map(
-      Array.appendAll(Array.cartesian(openOf(existing), drafts), pairsOf(drafts)),
+      Array.appendAll(Array.cartesian(openOf(existing, statusOf), drafts), pairsOf(drafts)),
       ([a, b]) =>
         pipe(
           scoreOf(index, a.id, b.id, filesOf, history, config),
@@ -619,16 +624,17 @@ export interface Hotspot {
  * each plain file, neither generated nor additive nor a directory, that at least `hotspot` of the
  * plan's tasks change and can all run together; a task that declares a directory changes every
  * file in it. The tasks are the new ones and the existing ones
- * that have not finished. The tasks named are the largest set of those that change the file whose
- * tasks can all run with one another, in plan order.
+ * that have not finished, by the derived status `statusOf` gives. The tasks named are the largest
+ * set of those that change the file whose tasks can all run with one another, in plan order.
  */
 export const hotspotsOf = (
   existing: ReadonlyArray<ManifestTask>,
   drafts: ReadonlyArray<ManifestTask>,
   config: Pick<ConflictsConfig, "additive" | "generated" | "hotspot">,
+  statusOf: StatusOf,
 ): ReadonlyArray<Hotspot> => {
   const index = taskIndexOf(existing, drafts);
-  const tasks = Array.appendAll(openOf(existing), drafts);
+  const tasks = Array.appendAll(openOf(existing, statusOf), drafts);
   const files = Array.sort(
     couplable(config, Array.dedupe(Array.flatMap(tasks, ({ files: declared }) => declared))),
     Order.String,

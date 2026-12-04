@@ -48,7 +48,6 @@ const manifestOf = (prd: string, gate: { reasons: string[]; required: boolean })
     tasks: [
       {
         branch: "cairn-mvp/01-task",
-        commits: [],
         dependsOn: [],
         files: [],
         humanGate: gate,
@@ -57,9 +56,7 @@ const manifestOf = (prd: string, gate: { reasons: string[]; required: boolean })
         parent: null,
         prdSections: [prd],
         reasoning: "high",
-        sessions: [],
         specSections: ["spec.plan-implements"],
-        status: "pending",
         title: "Task 1",
         worktree: null,
       },

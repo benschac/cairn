@@ -59,7 +59,6 @@ const manifestOf = (plan: Plan): Manifest =>
     feature: "product",
     tasks: Array.map(plan, ({ needs }, at) => ({
       branch: `product/0${at + 1}-task`,
-      commits: [],
       dependsOn: Array.dedupe(
         Array.map(
           Array.filter(needs, (need) => need < Array.length(plan)),
@@ -73,9 +72,7 @@ const manifestOf = (plan: Plan): Manifest =>
       parent: null,
       prdSections: ["prd.viewer"],
       reasoning: "low",
-      sessions: [],
       specSections: ["spec.server"],
-      status: "pending",
       title: `Task ${at + 1}`,
       worktree: null,
     })),

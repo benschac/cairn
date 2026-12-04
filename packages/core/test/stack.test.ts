@@ -167,7 +167,10 @@ it.prop(
       const draft = Option.getOrThrow(Array.findFirst(drafts, (one) => one.title === task.title));
       expect(Struct.pick(task, fields)).toEqual(Struct.pick(draft, fields));
       expect(task.humanGate).toEqual(gatesOf(plan)(draft));
-      expect([task.status, task.commits, task.sessions]).toEqual(["pending", [], []]);
+      // The manifest holds the plan only: a task's status, commits and sessions are derived.
+      expect(Struct.keys(task)).not.toContain("status");
+      expect(Struct.keys(task)).not.toContain("commits");
+      expect(Struct.keys(task)).not.toContain("sessions");
     });
   },
 );
@@ -567,11 +570,9 @@ const existingOf = (
   title: string,
   parent: string | null,
   worktree: string | null,
-  status: ManifestTask["status"],
 ): ManifestTask =>
   Schema.decodeSync(ManifestTask)({
     branch: `cairn-mvp/0${String.slice(1)(id)}-hand-named`,
-    commits: status === "pending" ? [] : ["0123456789abcdef0123456789abcdef01234567"],
     dependsOn: Option.toArray(Option.fromNullOr(parent)),
     files: [`packages/core/src/${title}.ts`],
     humanGate: gate(false),
@@ -580,18 +581,16 @@ const existingOf = (
     parent,
     prdSections: ["prd.cli"],
     reasoning: "high",
-    sessions: [],
     specSections: ["spec.planning.stack-order"],
-    status,
     title,
     worktree,
   });
 
 it("orders new drafts after a manifest's tasks and continues its IDs, stacks and worktrees", () => {
   const existing = [
-    existingOf("t1", "Add the schema", null, null, "landed"),
-    existingOf("t2", "Add the service", "t1", null, "running"),
-    existingOf("t5", "Add the page", null, "wt-3", "pending"),
+    existingOf("t1", "Add the schema", null, null),
+    existingOf("t2", "Add the service", "t1", null),
+    existingOf("t5", "Add the page", null, "wt-3"),
   ];
   const drafts = [
     draftOf("Wire the page", ["t5", "Add the command"]),
@@ -615,8 +614,8 @@ it("orders new drafts after a manifest's tasks and continues its IDs, stacks and
 it("opens a new worktree when a manifest lists a worktree's tasks out of dependency order", () => {
   // t3 was built after t2 in wt-1 but is listed first, so t2 looks like wt-1's latest task.
   const existing = [
-    existingOf("t3", "Add the status", "t2", "wt-1", "landed"),
-    existingOf("t2", "Land from git", null, "wt-1", "landed"),
+    existingOf("t3", "Add the status", "t2", "wt-1"),
+    existingOf("t2", "Land from git", null, "wt-1"),
   ];
   const tasks = Result.getOrThrow(
     stackOf(feature, [draftOf("Read the trailers", ["t2"])], () => gate(false), existing),
@@ -629,7 +628,7 @@ it("opens a new worktree when a manifest lists a worktree's tasks out of depende
 it("refuses a dependency on an ID the manifest does not have", () => {
   const error = failureOf(
     stackOf(feature, [draftOf("Add the command", ["t9"])], () => gate(false), [
-      existingOf("t1", "Add the schema", null, null, "landed"),
+      existingOf("t1", "Add the schema", null, null),
     ]),
   );
   expect(error.message).toBe(
