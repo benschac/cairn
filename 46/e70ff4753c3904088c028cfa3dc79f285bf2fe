@@ -1,0 +1,21 @@
+.cairn/manifest.json
+  s_05a3e34d0bafad::t_7cc98d2ae0c767 8263-8264,8289-8290
+apps/viewer/src/demo-trace.json
+  s_05a3e34d0bafad::t_bc58331a02ff5f 4040,4044,4488,4528,4544,4568,4852,4868,4872,32349,48160,48304,48334-48350,48353-48378,48393,48398-48413,48426,48451-48467,48470-48495,48510,48515-48530,48541
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "46e70ff4753c3904088c028cfa3dc79f285bf2fe",
+  "prompts": {},
+  "sessions": {
+    "s_05a3e34d0bafad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f3c856e1-ee95-4cf4-be36-d461fbb17262",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "benjamin <benschac@gmail.com>"
+    }
+  }
+}
