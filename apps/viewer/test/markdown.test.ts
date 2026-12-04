@@ -26,6 +26,7 @@ import { indexOf, searchTrace, blockKeyOf } from "../src/search.ts";
 import { passageOf } from "../src/links.ts";
 import {
   documentOf,
+  pageSearchText,
   renderMarkdown,
   renderSection,
   treeOf,
@@ -1249,6 +1250,27 @@ it("search reads a statement without its ID, as the page shows it", () => {
   assert(texts).toContain("Draft: The item works.");
   assert(texts).toContain("The section works {#…} as written.");
   assert(Array.some(texts, String.includes("#v"))).toBe(false);
+});
+
+it("search keeps a statement-shaped ID the page shows: outside a Done when list, and in a docs page", () => {
+  const markdown = Array.join(
+    [
+      "## Section {#prd.doc.s}",
+      "",
+      "- Not a statement. {#prd.doc.s#v1}",
+      "",
+      "Done when:",
+      "",
+      "- A statement. {#prd.doc.s#v2}",
+    ],
+    "\n",
+  );
+  const texts = Array.map(
+    Option.getOrThrow(Record.get(documentOf(markdown).blocks, "prd.doc.s")),
+    (block) => block.text,
+  );
+  assert(texts).toEqual(["Not a statement. {#prd.doc.s#v1}", "Done when:", "A statement."]);
+  assert(pageSearchText(documentOf(markdown).tree)).toContain("A statement. {#prd.doc.s#v2}");
 });
 
 it("without the hook no item is a statement, and an ID the caller does not know stays text", () => {

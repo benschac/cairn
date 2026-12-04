@@ -169,14 +169,36 @@ it("reads done-when statements without their IDs, as the page shows them", () =>
       "Done when:",
       "",
       "- The first works. {#prd.alpha#v1}",
-      "- A person judges the second. <!-- human --> {#prd.alpha#v2}",
+      "- A person judges the second.",
+      "",
+      "  <!-- human -->",
+      "",
+      "  The judge reads it whole. {#prd.alpha#v2}",
+      "- The third works. <!-- human --> {#prd.alpha#v3}",
     ],
     "\n",
   );
   expect(proseOf(markdown, FIRST)).toEqual(
-    Option.some("Done when: The first works. A person judges the second."),
+    Option.some(
+      "Done when: The first works. A person judges the second. The judge reads it whole. The third works.",
+    ),
   );
   expect(stateOf(markdown, anchorOn(FIRST, "works. A person")).state).toBe("attached");
+  expect(stateOf(markdown, anchorOn(FIRST, "it whole. The third")).state).toBe("attached");
+  expect(stateOf(markdown, anchorOn(FIRST, "works. {#prd.alpha#v1}")).state).toBe("changed");
+});
+
+it("keeps a statement-shaped ID on an item outside a Done when list, as the page shows it", () => {
+  const markdown = Array.join(
+    ["## Title {#prd.alpha}", "", "- Not a statement. {#prd.alpha#v1}", "- Next item."],
+    "\n",
+  );
+  expect(proseOf(markdown, FIRST)).toEqual(
+    Option.some("Not a statement. {#prd.alpha#v1} Next item."),
+  );
+  expect(stateOf(markdown, anchorOn(FIRST, "statement. {#prd.alpha#v1} Next")).state).toBe(
+    "attached",
+  );
 });
 
 it("a whole-document anchor is found in prose that no section owns, and a section needs its heading as a section", () => {
