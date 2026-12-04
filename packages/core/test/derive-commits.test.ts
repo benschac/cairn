@@ -317,9 +317,7 @@ it.prop(
     );
     const expected = Array.flatMap(commits, (commit): ReadonlyArray<Flagged> => {
       const incomplete =
-        Predicate.isNull(commit.taskId) ||
-        Predicate.isNull(commit.session) ||
-        !Array.isReadonlyArrayNonEmpty(commit.sections);
+        Predicate.isNull(commit.taskId) || !Array.isReadonlyArrayNonEmpty(commit.sections);
       return Array.flatten([
         pipe(
           Option.fromNullOr(commit.branch),

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Array, Predicate, Result, Schema, String } from "effect";
+import { Array, Predicate, Result, Schema, String, Struct } from "effect";
 
 import {
   PrdSectionId,
@@ -27,16 +27,24 @@ it.prop("a second Cairn-Task is refused", [Trailers], ([trailers]) => {
 });
 
 it.prop("a second Cairn-Session is refused", [Trailers], ([trailers]) => {
-  expect(failure(`${formatTrailers(trailers)}\nCairn-Session: s_abcdef`)).toBe("duplicate-session");
+  const withSession = formatTrailers(
+    Struct.assign(trailers, { sessionId: Schema.decodeSync(SessionId)("s_abcdef") }),
+  );
+  expect(failure(`${withSession}\nCairn-Session: s_abcdef`)).toBe("duplicate-session");
 });
 
-it.prop("a message missing the task, session or sections is refused", [Trailers], ([t]) => {
+it.prop("a message missing the task or sections is refused", [Trailers], ([t]) => {
   const lines = String.split(formatTrailers(t), "\n");
   const without = (key: string) =>
     Array.join(Array.filter(lines, Predicate.not(String.startsWith(key))), "\n");
   expect(failure(without("Cairn-Task"))).toBe("missing-task");
-  expect(failure(without("Cairn-Session"))).toBe("missing-session");
   expect(failure(without("Cairn-Section"))).toBe("missing-section");
+});
+
+it.prop("a message without a Cairn-Session parses with no session", [Trailers], ([t]) => {
+  const message = formatTrailers(Struct.omit(t, ["sessionId"]));
+  expect(String.includes("Cairn-Session")(message)).toBe(false);
+  expect(parseTrailers(message)).toEqual(Result.succeed(Struct.omit(t, ["sessionId"])));
 });
 
 // The spec of a session id, written out so that loosening SessionId fails this property.
